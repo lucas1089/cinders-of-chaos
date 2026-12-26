@@ -394,9 +394,9 @@
 		"siege.when": "Saturday 22:00",
 		"siege.whenPt": "sábado às 22:00",
 		"spell.count": 361,
-		"store.categories": 38,
+		"store.categories": 39,
 		"store.cosmetic": 653,
-		"store.offers": 786,
+		"store.offers": 788,
 		"store.service": 40,
 		"store.unlockCost": 0,
 		"support.count": 20,
@@ -62332,7 +62332,8 @@
 							"cols": ["Category", "Offers", "Coins", "Types"],
 							"w": [22, 12, 16, 50],
 							"rows": [
-								["Starter", "3", "250-750", "Bundle"],
+								["Starter", "1", "250", "Bundle"],
+								["Value Packs", "4", "519-1119", "Bundle"],
 								["Bundles", "6", "-", "Bundle"],
 								["Pacto Completo", "3", "499-2500", "Bundle"],
 								["Premium Time", "3", "299-1500", "Premium time"],
@@ -62409,7 +62410,8 @@
 								"store:36",
 								"store:37",
 								"store:38",
-								"store:39"
+								"store:39",
+								"store:40"
 							]
 						},
 						{
@@ -62427,7 +62429,7 @@
 								["Boost", "1"],
 								["Consumable item", "65"],
 								["Premium time", "3"],
-								["Bundle", "12"]
+								["Bundle", "14"]
 							]
 						}
 					],
@@ -62436,11 +62438,11 @@
 				{
 					"id": "store:1",
 					"name": "Starter",
-					"sub": "3 offers, 250-750 coins. Bundle.",
+					"sub": "1 offers, 250 coins. Bundle.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["3 offers, 250-750 Chaos Coins. Bundle."]},
+						{"h": "Category", "p": ["1 offers, 250 Chaos Coins. Bundle."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -62451,27 +62453,58 @@
 									"250",
 									"Bundle",
 									"Once per account, up to level 50: Gale Ring aura, 100 Great Spirit Potions, 100 Supreme Health Potions. (once per account, up to level 50)"
-								],
-								[
-									"Adventurer Pack",
-									"450",
-									"Bundle",
-									"Once per account, up to level 150: Loot Bag, Armoured War Horse, 100 Ultimate Health and 100 Great Mana Potions. (once per account, up to level 150)"
-								],
-								[
-									"Champion Pack",
-									"750",
-									"Bundle",
-									"Once per account, up to level 300: Auto Seller, Discoverer outfit with addons, 100 Supreme Health Potions. (once per account, up to level 300)"
 								]
 							],
-							"sprites": [{"item": 8472}, {"item": 1988}, {"item": 2160}]
+							"sprites": [{"item": 8472}]
 						}
 					],
 					"icon": "wiki/i/top-daily.png"
 				},
 				{
 					"id": "store:3",
+					"name": "Value Packs",
+					"sub": "4 offers, 519-1119 coins. Bundle.",
+					"color": "#ff70c0",
+					"group": "category",
+					"sections": [
+						{"h": "Category", "p": ["4 offers, 519-1119 Chaos Coins. Bundle."]},
+						{
+							"h": "Offers",
+							"cols": ["Offer", "Coins", "Type", "What it is"],
+							"w": [24, 10, 16, 50],
+							"rows": [
+								[
+									"Essentials Pack",
+									"599",
+									"Bundle",
+									"Once per account: 30 days of Premium, the Loot Bag and the Auto Seller. (once per account)"
+								],
+								[
+									"Total Comfort Pack",
+									"1119",
+									"Bundle",
+									"Once per account: 30 days of the Chaos Pact and Premium, the Loot Bag and the four pouches for orbs, keys, gems and runes. (once per account)"
+								],
+								[
+									"Organizer Pack",
+									"519",
+									"Bundle",
+									"Once per account: the four pouches that sort your orbs, Rift Keys, gems and runes while you hunt. (once per account)"
+								],
+								[
+									"Style Pack",
+									"759",
+									"Bundle",
+									"Once per account: the Armoured War Horse mount, Vorondor Flames wings and the Ember orbiting aura. (once per account)"
+								]
+							],
+							"sprites": [{"item": 32081}, {"item": 16101}, {"item": 32082}, {"item": 2187}]
+						}
+					],
+					"icon": "wiki/i/top-vip.png"
+				},
+				{
+					"id": "store:4",
 					"name": "Bundles",
 					"sub": "6 offers, - coins. Bundle.",
 					"color": "#ff70c0",
@@ -62533,7 +62566,7 @@
 					"icon": "wiki/i/top-stash.png"
 				},
 				{
-					"id": "store:4",
+					"id": "store:5",
 					"name": "Pacto Completo",
 					"sub": "3 offers, 499-2500 coins. Bundle.",
 					"color": "#ff70c0",
@@ -62570,7 +62603,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:5",
+					"id": "store:6",
 					"name": "Premium Time",
 					"sub": "3 offers, 299-1500 coins. Premium time.",
 					"color": "#ff70c0",
@@ -62591,7 +62624,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:6",
+					"id": "store:7",
 					"name": "Chaos Pact",
 					"sub": "1 offers, 299 coins. Chaos Pact.",
 					"color": "#ff70c0",
@@ -62616,7 +62649,7 @@
 					"icon": "wiki/i/top-battlepass.png"
 				},
 				{
-					"id": "store:7",
+					"id": "store:8",
 					"name": "Storage & Slots",
 					"sub": "16 offers, 50-400 coins. Account storage.",
 					"color": "#ff70c0",
@@ -62748,7 +62781,7 @@
 					"icon": "wiki/i/top-stash.png"
 				},
 				{
-					"id": "store:8",
+					"id": "store:9",
 					"name": "Season Pass",
 					"sub": "4 offers, 500-2500 coins. Season pass.",
 					"color": "#ff70c0",
@@ -62791,7 +62824,7 @@
 					"icon": "wiki/i/top-battlepass.png"
 				},
 				{
-					"id": "store:9",
+					"id": "store:10",
 					"name": "Services",
 					"sub": "5 offers, 100-400 coins. Service.",
 					"color": "#ff70c0",
@@ -62840,7 +62873,7 @@
 					"icon": "wiki/i/top-options.png"
 				},
 				{
-					"id": "store:10",
+					"id": "store:11",
 					"name": "Blessings",
 					"sub": "2 offers, 60-300 coins. Boost, Service.",
 					"color": "#ff70c0",
@@ -62871,7 +62904,7 @@
 					"icon": "wiki/i/k-holy-shield.png"
 				},
 				{
-					"id": "store:11",
+					"id": "store:12",
 					"name": "Potions",
 					"sub": "18 offers, 15-189 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -63012,7 +63045,7 @@
 					"icon": "wiki/i/k-blood-drop.png"
 				},
 				{
-					"id": "store:12",
+					"id": "store:13",
 					"name": "Runes",
 					"sub": "29 offers, 3-32 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -63185,7 +63218,7 @@
 					"icon": "wiki/i/k-arcane-burst.png"
 				},
 				{
-					"id": "store:13",
+					"id": "store:14",
 					"name": "Training",
 					"sub": "18 offers, 25-450 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -63331,7 +63364,7 @@
 					"icon": "wiki/i/k-steel-sword.png"
 				},
 				{
-					"id": "store:14",
+					"id": "store:15",
 					"name": "Everfull Potions",
 					"sub": "10 offers, 20-70 coins. Service.",
 					"color": "#ff70c0",
@@ -63421,7 +63454,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:15",
+					"id": "store:16",
 					"name": "Convenience",
 					"sub": "8 offers, 50-250 coins. Convenience.",
 					"color": "#ff70c0",
@@ -63497,7 +63530,7 @@
 					"icon": "wiki/i/top-autoloot.png"
 				},
 				{
-					"id": "store:16",
+					"id": "store:17",
 					"name": "Outfits",
 					"sub": "60 offers, 300-750 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63937,7 +63970,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:17",
+					"id": "store:18",
 					"name": "Costumes",
 					"sub": "6 offers, 300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63999,7 +64032,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:18",
+					"id": "store:19",
 					"name": "Outfit Addons",
 					"sub": "9 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64082,7 +64115,7 @@
 					"icon": "wiki/i/k-holy-hood.png"
 				},
 				{
-					"id": "store:19",
+					"id": "store:20",
 					"name": "Mounts",
 					"sub": "125 offers, 350-690 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64617,7 +64650,7 @@
 					"icon": "wiki/i/k-nature-paw.png"
 				},
 				{
-					"id": "store:20",
+					"id": "store:21",
 					"name": "Wings",
 					"sub": "101 offers, 200-350 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64634,7 +64667,7 @@
 					"icon": "wiki/i/k-holy-arrowup.png"
 				},
 				{
-					"id": "store:21",
+					"id": "store:22",
 					"name": "Auras",
 					"sub": "24 offers, 150-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64649,7 +64682,7 @@
 					"icon": "wiki/i/k-light-ring.png"
 				},
 				{
-					"id": "store:22",
+					"id": "store:23",
 					"name": "Head Accessories",
 					"sub": "84 offers, 150-200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64664,7 +64697,7 @@
 					"icon": "wiki/i/k-holy-burst.png"
 				},
 				{
-					"id": "store:23",
+					"id": "store:24",
 					"name": "Capes",
 					"sub": "86 offers, 200-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64679,7 +64712,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:24",
+					"id": "store:25",
 					"name": "Outfit Shaders",
 					"sub": "22 offers, 120-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64773,7 +64806,7 @@
 					"icon": "wiki/i/k-arcane-swirl.png"
 				},
 				{
-					"id": "store:25",
+					"id": "store:26",
 					"name": "Footprints",
 					"sub": "9 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64856,7 +64889,7 @@
 					"icon": "wiki/i/k-ember-kick.png"
 				},
 				{
-					"id": "store:26",
+					"id": "store:27",
 					"name": "Outlines",
 					"sub": "9 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64939,7 +64972,7 @@
 					"icon": "wiki/i/k-light-shield.png"
 				},
 				{
-					"id": "store:27",
+					"id": "store:28",
 					"name": "Orbiting Auras",
 					"sub": "20 offers, 300-450 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65099,7 +65132,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:28",
+					"id": "store:29",
 					"name": "Level-up Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65148,7 +65181,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:29",
+					"id": "store:30",
 					"name": "Rare Loot Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65197,7 +65230,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:30",
+					"id": "store:31",
 					"name": "Kill Effects",
 					"sub": "4 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65240,7 +65273,7 @@
 					"icon": "wiki/i/k-blood-skull.png"
 				},
 				{
-					"id": "store:31",
+					"id": "store:32",
 					"name": "Spell Effects",
 					"sub": "26 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65442,7 +65475,7 @@
 					"icon": "wiki/i/k-fire-burst.png"
 				},
 				{
-					"id": "store:32",
+					"id": "store:33",
 					"name": "Loot Labels",
 					"sub": "4 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65485,7 +65518,7 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
-					"id": "store:33",
+					"id": "store:34",
 					"name": "Chat Colours",
 					"sub": "5 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65534,7 +65567,7 @@
 					"icon": "wiki/i/top-console.png"
 				},
 				{
-					"id": "store:34",
+					"id": "store:35",
 					"name": "Name Plates",
 					"sub": "13 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65645,7 +65678,7 @@
 					"icon": "wiki/i/k-steel-banner.png"
 				},
 				{
-					"id": "store:35",
+					"id": "store:36",
 					"name": "Pets",
 					"sub": "7 offers, 400 coins. Pet (small abilities).",
 					"color": "#ff70c0",
@@ -65714,7 +65747,7 @@
 					"icon": "wiki/i/k-nature-fang.png"
 				},
 				{
-					"id": "store:36",
+					"id": "store:37",
 					"name": "Appearances",
 					"sub": "9 offers, 300-400 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65797,7 +65830,7 @@
 					"icon": "wiki/i/k-arcane-twin.png"
 				},
 				{
-					"id": "store:37",
+					"id": "store:38",
 					"name": "Portal Styles",
 					"sub": "6 offers, 250-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65859,7 +65892,7 @@
 					"icon": "wiki/i/k-arcane-gate.png"
 				},
 				{
-					"id": "store:38",
+					"id": "store:39",
 					"name": "Hideout Decorations",
 					"sub": "9 offers, 80-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65942,7 +65975,7 @@
 					"icon": "wiki/i/k-ember-banner.png"
 				},
 				{
-					"id": "store:39",
+					"id": "store:40",
 					"name": "Themed Sets",
 					"sub": "12 offers, 250-350 coins. Cosmetic.",
 					"color": "#ff70c0",
