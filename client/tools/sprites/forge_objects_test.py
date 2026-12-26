@@ -105,6 +105,12 @@ class Objects(unittest.TestCase):
         self.write(d)
         self.assertEqual(self.problems(), [])
 
+    def test_side_fits_the_size_byte(self):
+        # O1172: an item of 8 tiles broke the pair build, 32 x 8 does not fit in the size byte
+        for o in (ITEM, OUTFIT):
+            self.assertTrue(any('7 tiles' in q for q in F.object_errors(dict(o, w=8))))
+            self.assertFalse(any('tiles' in q for q in F.object_errors(dict(o, w=7, h=7))))
+
     def test_effects_and_projectiles(self):
         c = t.Case()
         self.addCleanup(shutil.rmtree, c.dir, True)

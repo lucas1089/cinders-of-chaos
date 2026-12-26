@@ -82,7 +82,8 @@ def pictures(how, t, patterns):
     if how[0] == 'wall':
         return [R.WALLS[how[1]](how[2], t, x, y) for y in range(patterns[1]) for x in range(patterns[0])]
     if how[0] == 'decor':
-        return [R.DECOR[how[1]][0](t)]
+        fn, w, h = R.DECOR[how[1]][:3]
+        return [fn(t)[-32 * h:, -32 * w:]]  # the canvas may have an empty margin up and left
     if how[0] == 'rill':
         return [R.rill(how[1], t)]
     if how[0] == 'ground':
