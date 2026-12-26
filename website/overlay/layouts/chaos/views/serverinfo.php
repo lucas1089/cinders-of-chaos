@@ -45,7 +45,7 @@ $sections = array(
 	)),
 	'seasons' => array('Seasons', array(
 		'Start fresh with a <strong>season character</strong> (Adventure > Season, Join, on a new character) and race on the season ladder. Season characters trade, mail, party and loot only with their own season.',
-		'Season uniques, and a reward track of outfits, addons, mounts and titles, unlocked for your whole account and kept forever. When the season ends, season characters join the normal world with everything they earned. See <a href="page?plugin=chaos&amp;p=seasons">Seasons</a>.',
+		'Season uniques, and a reward track of outfits, addons, mounts and titles, unlocked for your whole account and kept forever. When the season ends, season characters join the Eternal realm with everything they earned. See <a href="page?plugin=chaos&amp;p=seasons">Seasons</a>.',
 	)),
 	'pvp' => array('PvP', array(
 		'<strong>Ranked arena</strong> (Adventure > Arena): 1v1 and 2v2 with an Elo rating per mode, matched by rating and level. Nobody really dies; each win pays an Orb of Upheaval.',

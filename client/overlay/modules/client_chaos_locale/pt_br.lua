@@ -2253,6 +2253,7 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_orbexchange/orbexchange.lua
   ["%s exchange   Bank: %s gold"] = "Troca %s   Banco: %s de ouro",
   ["Standard"] = "Padrão",
+  ["Eternal"] = "Eterno",
   ["%s\nYou carry %s."] = "%s\nVocê tem %s.",
   ["You carry %s %s"] = "Você tem %s %s",
   ["Bank: %s gold"] = "Banco: %s de ouro",
@@ -3080,7 +3081,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Season powers:"] = "Poderes da temporada:",
   ["%s (%s, +%d%%): %s"] = "%s (%s, +%d%%): %s",
   ["This character is a %s character. Milestones it reaches unlock their rewards for your whole account."] = "Este personagem é um personagem %s. Os marcos que ele alcança desbloqueiam as recompensas para a conta toda.",
-  ["This character played a season and is a standard character now."] = "Este personagem jogou uma temporada e agora é um personagem padrão.",
+  ["This character played a season and is now an Eternal character."] = "Este personagem jogou uma temporada e agora é um personagem Eterno.",
   ["This character can join %s: it starts over with nothing and plays only with %s characters until the end."] = "Este personagem pode entrar em %s: ele recomeça do zero e só joga com personagens %s até o fim.",
   ["The season has not started yet. Make a fresh character to join it when it starts."] = "A temporada ainda não começou. Crie um personagem novo para entrar quando ela começar.",
   ["The season has ended. Its rewards stay on your account."] = "A temporada acabou. As recompensas ficam na sua conta.",
@@ -6857,7 +6858,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Use letters and spaces only."] = "Use apenas letras e espaços.",
   ["Use one space between words."] = "Use um espaço entre as palavras.",
   ["Every word needs at least two letters."] = "Cada palavra precisa de pelo menos duas letras.",
-  ["No season (standard character)"] = "Sem temporada (personagem padrão)",
+  ["No season (Eternal)"] = "Sem temporada (Eterno)",
   ["The website gave no answer."] = "O site não respondeu.",
   -- Cast bar (castbarmath.lua)
   ["Interrupted: moved"] = "Interrompida: você se mexeu",

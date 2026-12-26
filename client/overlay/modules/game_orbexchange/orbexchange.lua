@@ -94,7 +94,7 @@ end
 -- ---------------------------------------------------------------- wallet and the form
 local function updateWallet()
   if not window or not meta then return end
-  window.walletLabel:setText(tr('%s exchange   Bank: %s gold', meta.realmName or tr('Standard'), V.money(meta.gold or 0)))
+  window.walletLabel:setText(tr('%s exchange   Bank: %s gold', meta.realm == 0 and tr('Eternal') or meta.realmName or tr('Eternal'), V.money(meta.gold or 0)))
   for _, w in ipairs(orbWidgets) do
     local n = meta.have and meta.have[w.key] or 0
     w:setTooltip(tr('%s\nYou carry %s.', V.assetName(meta, w.key), V.money(n)))

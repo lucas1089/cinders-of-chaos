@@ -12,9 +12,9 @@ A season is optional: a fresh start for whoever wants one, with new characters a
 => @reward | Keep the rewards | The season track's rewards stay with the account.
 
 - To join, open Adventure > Season with a new character, up to level {{season.joinMaxLevel}}, with an empty depot and no party.
-- Season characters receive nothing from standard characters.
-- Your standard characters are never wiped or reset by a season. If you do not join, you lose nothing.
-- When the season ends, its character becomes a standard character and keeps its level, skills, items, passive tree and season uniques. The legacy that goes to the account is cosmetic: outfits, mounts and titles of the track.
+- Season characters receive nothing from Eternal characters.
+- Your Eternal characters are never wiped or reset by a season. If you do not join, you lose nothing.
+- When the season ends, its character becomes an Eternal character and keeps its level, skills, items, passive tree and season uniques. The legacy that goes to the account is cosmetic: outfits, mounts and titles of the track.
 - When you join you pick a mode: Standard, Self-Found (only what you find yourself), Hardcore (one death ends the run) or Hardcore Self-Found. The mode stays until the season ends.
 - The Seasonal Journey walks the character through the content, chapter by chapter.
 - The rewards of the season track belong to the account and stay with you afterwards.

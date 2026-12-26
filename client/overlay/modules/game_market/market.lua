@@ -131,11 +131,12 @@ local function updateWallet(gold, coins)
   if gold then meta = meta or {}; meta.gold = gold end
   if coins then meta = meta or {}; meta.coins = coins end
   local m = meta or {}
+  local realmName = m.realm == 0 and tr('Eternal') or m.realmName or tr('Eternal')
   if m.coinsOk == false then
     -- a season market trades for gold only (server season.lua): no coin balance to show
-    window.walletLabel:setText(tr('%s market   Bank: %s gold', m.realmName or tr('Standard'), V.money(m.gold or 0)))
+    window.walletLabel:setText(tr('%s market   Bank: %s gold', realmName, V.money(m.gold or 0)))
   else
-    window.walletLabel:setText(tr('%s market  Bank: %s gold  Chaos Coins: %s', m.realmName or tr('Standard'),
+    window.walletLabel:setText(tr('%s market  Bank: %s gold  Chaos Coins: %s', realmName,
       V.money(m.gold or 0), V.money(m.coins or 0)))
   end
 end

@@ -619,7 +619,7 @@ function S.modesFall(player, killer, corpse)
 	end
 	S.ladderCache = {}
 	log(string.format("%s fell at level %d (%s)", player:getName(), level, cause))
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You have fallen. %s is no longer a Hardcore character: it stays on the %s ladder as fallen and plays on as a standard character, with everything it has.", player:getName(),
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You have fallen. %s is no longer a Hardcore character: it stays on the %s ladder as fallen and plays on as an Eternal character, with everything it has.", player:getName(),
 		season.name))
 	if hc.announce then
 		Chaos.broadcast(MESSAGE_EVENT_ADVANCE, "%s has fallen in Hardcore at level %d (%s).", player:getName(), level, cause)

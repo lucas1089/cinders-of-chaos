@@ -99,9 +99,9 @@ return {
 		exemptGroup = 4, -- gamemasters and up are never blocked (they can hand out test items)
 		messages = {
 			trade = "Season characters can only trade with characters of the same season.",
-			move = "You cannot take or hand over items between season and standard characters.",
+			move = "You cannot take or hand over items between season and Eternal characters.",
 			mail = "Season characters can only send mail to characters of the same season.",
-			house = "This house belongs to a character of another realm (season / standard).",
+			house = "This house belongs to a character of another realm (season / Eternal).",
 			party = "Season characters can only be in a party with characters of the same season.",
 			bank = "Season characters can only transfer gold to characters of the same season."
 		}
@@ -129,7 +129,7 @@ return {
 		unlockPrefixes = {"portal_", "transmog_", "seasonPass", "seasonPack", "cosmetic_", -- cosmetic_: cosmetics.lua
 			"hideout_"}, -- hideout_: hideout decorations (hideout_store.lua), looks only
 		message = "%s is not for season characters: they get only cosmetics and account services from the store. " ..
-			"Buy it with a standard character.",
+			"Buy it with an Eternal character.",
 		giftMessage = "%s is a season character: only cosmetics and account services can be given to it."
 	},
 	-- season pass item rewards (gold and potions) come from the account's shared pass (pass XP of every character,
@@ -137,7 +137,7 @@ return {
 	-- (also by the season character after the season ends, within the pass's grace days).
 	passItems = {
 		seasonCharacters = false,
-		message = "Season characters cannot claim the pass's items while the season runs: claim them with a standard " ..
+		message = "Season characters cannot claim the pass's items while the season runs: claim them with an Eternal " ..
 			"character, or after the season."
 	},
 	-- Chaos Coins across seasons (O919, owner 2026-12-07; coin_buckets_core.lua, server/README.md "Bought and earned coins
@@ -214,7 +214,7 @@ return {
 					"Reward: +25% Item Find and +25% Rarity Find, and the Self-Found ladder."},
 			{key = "hc", name = "Hardcore", short = "Hardcore", ssf = false, hc = true,
 				warning = "Hardcore: one life. If this character dies it falls: it leaves the Hardcore ladder for good, " ..
-					"becomes a standard character at once and its grave stays on the ladder."},
+					"becomes an Eternal character at once and its grave stays on the ladder."},
 			{key = "hcssf", name = "Hardcore Self-Found", short = "HC Self-Found", ssf = true, hc = true,
 				warning = "Hardcore Self-Found: one life AND no trading. Both sets of rules at once."}
 		},

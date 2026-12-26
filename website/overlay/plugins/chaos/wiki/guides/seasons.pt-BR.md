@@ -12,9 +12,9 @@ Uma temporada é opcional: é um recomeço do zero para quem quiser, com persona
 => @reward | Guarde as recompensas | As recompensas da trilha ficam com a conta.
 
 - Para entrar, abra Adventure > Season com um personagem novo, até o nível {{season.joinMaxLevel}}, com o depot vazio e sem grupo.
-- Personagens de temporada não recebem nada dos personagens normais.
-- Seus personagens normais nunca são apagados nem zerados por uma temporada. Quem não entra não perde nada.
-- Quando a temporada acaba, o personagem dela vira um personagem normal e mantém nível, skills, itens, árvore passiva e uniques da temporada. O legado que vai para a conta é cosmético: outfits, montarias e títulos da trilha.
+- Personagens de temporada não recebem nada dos personagens Eternos.
+- Seus personagens Eternos nunca são apagados nem zerados por uma temporada. Quem não entra não perde nada.
+- Quando a temporada acaba, o personagem dela vira um personagem Eterno e mantém nível, skills, itens, árvore passiva e uniques da temporada. O legado que vai para a conta é cosmético: outfits, montarias e títulos da trilha.
 - Na entrada você escolhe um modo: Standard, Self-Found (só o que você mesmo encontra), Hardcore (uma morte encerra a corrida) ou Hardcore Self-Found. O modo não muda até a temporada acabar.
 - O Seasonal Journey guia o personagem pelo conteúdo, capítulo por capítulo.
 - As recompensas da trilha da temporada são da conta e ficam com você depois.

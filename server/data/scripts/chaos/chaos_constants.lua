@@ -1227,11 +1227,11 @@ Chaos.shopServices = {
 	-- restart.
 	worldBuffs = {
 		{id = "xp", name = "World Experience", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% experience from monsters for every standard character"},
+			text = "+25% experience from monsters for every Eternal character"},
 		{id = "loot", name = "World Loot", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% Chaos loot (extra loot rolls and currency drops) for every standard character"},
+			text = "+25% Chaos loot (extra loot rolls and currency drops) for every Eternal character"},
 		{id = "skill", name = "World Training", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% skill and magic level training for every standard character"},
+			text = "+25% skill and magic level training for every Eternal character"},
 		-- monster_tiers.lua: the spawn chance of magic and rare monsters x (1 + bonus), everywhere (beta 2026-10-22)
 		{id = "hunt", name = "World Hunt", bonus = 0.5, minutes = 60, capMinutes = 180,
 			text = "Magic and rare monsters appear 50% more often, everywhere"}

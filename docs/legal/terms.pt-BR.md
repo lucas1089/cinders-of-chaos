@@ -88,7 +88,7 @@ administrador que não aplicou a punição. Há um recurso por punição, e a re
 - **Wipes.** O progresso da fase de testes (beta) será apagado antes do lançamento. Depois do lançamento, um wipe geral
   só acontece com aviso de pelo menos [PRAZO DE AVISO DE WIPE] dias no site e no Discord.
 - **Temporadas.** Personagens de temporada seguem regras próprias, que o jogo mostra antes de você entrar. Uma temporada
-  tem data para acabar. No fim, esses personagens podem ser transferidos para o mundo padrão ou mudar de regras. No modo
+  tem data para acabar. No fim, esses personagens podem ser transferidos para o reino Eterno ou mudar de regras. No modo
   Hardcore, um personagem que morre perde a condição de Hardcore.
 - Se um item ou moeda for dado por erro do jogo ou da equipe, podemos corrigir.
 

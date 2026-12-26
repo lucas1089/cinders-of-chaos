@@ -369,7 +369,7 @@ function D.season(cfg, kind, season)
 		return event(cfg, kind, name .. " has begun", string.format("%s has begun. New characters can join in " ..
 			"Adventure > Season.", name))
 	end
-	return event(cfg, kind, name .. " has ended", string.format("%s has ended. Its characters are standard " ..
+	return event(cfg, kind, name .. " has ended", string.format("%s has ended. Its characters are Eternal " ..
 		"characters now and keep everything.", name))
 end
 
