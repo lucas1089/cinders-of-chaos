@@ -554,6 +554,20 @@ A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os t
 O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
 Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
 
+### Laboratório de builds (O1155)
+
+A aba **Builds** monta dois personagens lado a lado e compara dano, vida e o tempo em cada chefe. Ela só lê o jogo.
+
+1. Escolha a classe e o nível de cada lado. O que ficar sem escolha segue o personagem comum daquele nível.
+2. Escolha a árvore pronta, a rotação de magias ou até cinco magias uma a uma, três pedras-chave, cinco cartas, três joias e os itens únicos.
+3. A tabela mostra a diferença, as barras mostram de qual magia vem o dano, e a lista mostra o tempo em cada chefe perto do nível.
+4. **Melhores combinações** testa toda árvore pronta com toda rotação e uma pedra-chave.
+
+- As contas são dos modelos de `server/tools`: `class_dps_model.py`, `survival_model.py`, `rotation_sim.py`, `keystone_model.py`, `card_set_model.py` e `tree_jewels_model.py`. São estimativas, não medidas no jogo.
+- Ficam de fora as passivas próprias dos itens únicos, o roubo de vida e de mana, e os efeitos de item que a tela lista. A varinha de um mago só conta pela magia que dá.
+- Abaixo do nível 600, mais ou menos, os modelos não têm caçada medida em toda faixa. Nesse caso o tempo de vida aparece como sem medida.
+- Código: `build_lab.py`, `core/build_lab_store.py`, `static/buildlab.js`, `build_lab_test.py`.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
