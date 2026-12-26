@@ -10680,6 +10680,19 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51846282345 (level 150).** The Mystic spent 60 mana potions on the detour and bought 171 at the counter.
+The shield shopper now budgets the weight and gold of the remaining mandatory stacks before choosing stronger tiers.
+The local replay takes 45 doses to 300 with 47,084 gold, or to 299 with 12,749 gold. Each purchase still needs a fresh count.
+When a retreat crosses the pack wait deadline, the walker checks for a stop and reads the actual waypoint distance before
+reporting a timeout. Only a server quest read can confirm story credit.
+
+**Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
+47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
+the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
+Two missing delivery reads leave stock unknown and stop the reserve order. To test progression from the prologue use
+`mode=worldwalk world=campaign only=story:Mystic bots=1 levels=8 minutes=300` in Live testers.
+
+
 Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
 unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
@@ -12458,9 +12471,42 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The story walker checks for a supply stop or flee after the tile reply, before sending a step.
+A retreat does not replay its return steps after such a stop or when shield upkeep has lapsed
+and the bot has recovered health out of combat. Numbered info replies older than a newer info
+request cannot overwrite potion ids. Older coordinates do not rewind a more recent step.
+The hunt takes its use counters before refreshing missing ids. Invalid or duplicate item counts
+leave the last confirmed bag read unchanged. Sent uses are estimates until the next count.
+Before the prologue boss, a shield user with room for at least 100 extra mana potions
+can visit the apothecary for the return journey when the planned reserve is short by that
+much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
+checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
-threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
-doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
+threshold. A deficit of 20 or more prompts a refill only when the trip pays (`trip_mana`, `trip_gain`). The way to the
+shop is estimated at 0.53 doses a tile in a straight line (`MANA_PER_TILE`, the worst of the walks measured). The bot must hold that many, and the doses it can pay
+and carry, less the way back, must leave at least 20 more than it holds. Run 51884270865 left Minas Rachadas with 460 doses for 40
+more and reached the counter with 86. Run 51870899490 left with 253 and arrived with 8.
+An unsuccessful previous trip keeps its normal retry rules. An unknown position makes no optional trip.
+To set out, the bot needs 10 more than the way costs (`TRIP_MARGIN`, `trip_need`; beside the town at most double the cost).
+In an Act I hunt or level gate the shield bot leaves for the shop while its mana still pays for the way (`far_trip`): within 60 doses
+(`TRIP_LEAD`) of that point, and only when it comes back with at least 20 more than it holds. `GRIND_RESTOCK` alone came too late over
+about 170 tiles from the shop. The watch of a leg breaks off at the same count. Each such trip in a hunt needs a new credited kill (a new level
+in the gate) and there are 3 at most (`TRIP_MAX`). The row lists them in `far_trips`, and `trip_refused` says when the limit stopped one.
+Under the cost of the way there is no refill or Gambler trip: the bot hunts on, the step ends under `POTION_RESERVE`, and the row says
+`return_blocked` with the doses held, the cost and the need.
+The walk to an Act I hunt has the same watch (`approach`, `approach_watch`): the bag read at the departure less the potions sent since. In run
+52009605195 all 30 kills of Campos de Varn came on the way there. The bot went from 800 doses to 55 in 40 minutes with no watch armed. When the watch
+fires, the bot reads the server's step and the bag once. A step the server already counted makes no trip. The trips of the walk (`supplies.approach`) and of
+the hunt share one count. A bot whose doses reach neither the shop nor the next hunt stops at the departure (`stranded`), and the reason gives
+the three numbers. In matrix 51931697047 the bots that set out for the shop with 108 and 109 doses from there, and with 51 from the Minas, all ran dry.
+With 800 doses this gives about 120 doses of hunting a trip at Campos de Varn (cost 303) and about 30 at Minas Rachadas (370 to 377).
+From Vilas Dizimadas (471) and the Fortaleza (605) no round trip pays, so those hunts end on the doses the bot arrived with.
+The stop before the Act I boss (`BOSS_SUPPLIES`) asks the same (`boss_stop`): enough to get there, and a gain or health under `BOSS_FLOOR`.
+Without it the bot goes on with what it holds. Under `BOSS_FLOOR` the step fails and the reason names the distance. The row has `stop_skipped`.
+A straight line does not see detours, floors or crowded roads. The rate was measured in Act I only, so other acts keep the old thresholds.
+In Act I the shield reserve of 800 comes before stronger tiers and the 30,000 gold kept for gear. Its doses are held back at
+the plain price. From 500 doses on, 2,000 gold (`GEAR_KEEP`) stays in the purse for a next refill. The Gambler still shops before the
+apothecary and keeps the gold of the 500 target only.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with
