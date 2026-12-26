@@ -1,12 +1,12 @@
-// Slaughtering Grounds HUD (game_slaughter, O1177): top centre of the map while a run goes on. The wave, a bar of the
+// Slaughtering Grounds HUD (game_slaughter, O1177): top centre of the map, under the menu bar, while a run goes on. The wave, a bar of the
 // kills, the wave's clock (red under 20 s), the locked bag, the curses (what each does in the tooltip), the run's time
 // and Leave. The result sits under it for 10 s when the run ends. Kit styles only.
 ChaosKitPanel
   id: slaughterHud
-  width: 280
+  width: 312
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 36
+  margin-top: 58
   padding: 8
   focusable: false
   visible: false
@@ -14,7 +14,8 @@ ChaosKitPanel
     type: verticalBox
     fit-children: true
   $mobile:
-    width: 320
+    width: 340
+    margin-top: 68
 
   ChaosKitHeading
     id: title

@@ -61,12 +61,12 @@ SlaughterCard < ChaosKitCard
     id: cardItem
     anchors.top: cardReward.bottom
     anchors.left: parent.left
-    margin-top: 2
+    margin-top: 6
 
   UILabel
     id: cardItemName
-    anchors.top: cardItem.top
-    anchors.bottom: cardItem.bottom
+    anchors.top: cardReward.bottom
+    anchors.bottom: cardButton.top
     anchors.left: cardItem.right
     anchors.right: parent.right
     margin-left: 6
