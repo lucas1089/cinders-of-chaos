@@ -413,6 +413,8 @@
     ceu: { label: 'Céu em ruínas', floor: 'cinders ruined heaven cracked sky marble', alt: 'cinders ruined heaven blood-soaked marble', rock: 'cinders ruined heaven open sky', wall: 'sky', path: 'cinders ruined heaven rotting gilded floor', water: 'cinders ruined heaven open sky', garden: 'cinders ruined heaven sickly cloud', kit: 'vault', monsters: 'undead' },
     abismo: { label: 'Abismo em brasa', floor: 'cinders abyssal basalt', alt: 'cinders smouldering basalt', rock: 'cinders drifting magma', wall: 'abyss_glass', path: 'cinders furnace grate', water: 'cinders drifting magma', garden: 'cinders living flesh', kit: 'burning_abyss', monsters: 'volcano' },
     astral: { label: 'Céu astral', floor: 'cinders astral marble', alt: 'cinders heaped cloud', rock: 'cinders starry night below', wall: 'astral_marble', path: 'cinders astral marble', water: 'cinders starry night below', garden: 'cinders heaped cloud', kit: 'astral_heaven', monsters: 'undead' },
+    podre: { label: 'Terra podre', floor: 'cinders dead meat', alt: 'cinders bare grey rock', rock: 'cinders sea of blood', wall: 'rot_rock', path: 'cinders bare grey rock', water: 'cinders sea of blood', garden: 'cinders dead meat', kit: 'rot_land', monsters: 'undead' },
+    infestada: { label: 'Cripta infestada', floor: 'cinders blighted crypt slabs', alt: 'cinders blighted crypt paving', rock: 'cinders seething acid', wall: 'blight_crypt', path: 'cinders blighted crypt paving', water: 'cinders seething acid', garden: 'cinders dark leaf mat', kit: 'blight_crypt', monsters: 'undead' },
   };
   /** things by item id: [ids, 1 when they block]; filled by editor_kinds.js */
   const EXTRA = {};

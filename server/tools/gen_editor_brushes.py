@@ -109,8 +109,8 @@ SKYKIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'sky_kit
 HEAVEN = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_heaven.csv')
 VOID_LIP = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'void_lip.csv')
 REALMS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_realms.csv')
-TWO_REALMS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')   # O1121: its ab_* and as_* rows
-REALM_PALETTES = {'ab': 'Cinders abyss', 'as': 'Cinders astral heaven'}
+TWO_REALMS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')   # O1121: its ab_* and as_* rows, O1170: rl_* and tc_*
+REALM_PALETTES = {'ab': 'Cinders abyss', 'as': 'Cinders astral heaven', 'rl': 'Cinders land of rot', 'tc': 'Cinders blighted crypt'}
 HEAVEN_PALETTE = 'Cinders ruined heaven'
 REALMS_PALETTE = 'Cinders heaven'
 VOID_LIP_PALETTE = 'Cinders sky void lips'
@@ -540,19 +540,28 @@ def build_sky(hrows, lrows, rrows, scfg, krows, borders, grounds):
 
 
 def read_two_realms(path=TWO_REALMS):
-    """the abyss and the astral heaven (O1121) in the Forge's object table: key, id (server), kind, name"""
+    """the abyss, the astral heaven (O1121), the land of rot and the blighted crypt (O1170) in the Forge's object table: key, id (server), kind, name"""
     if not os.path.exists(path):
         return []
     with open(path, encoding='utf-8', newline='') as f:
         return [{'key': r['key'], 'id': int(r['server_id']), 'kind': r['kind'], 'name': r['name']} for r in csv.DictReader(f)
-                if r['key'][:3] in ('ab_', 'as_')]
+                if r['key'][:2] in REALM_PALETTES and r['key'][2:3] == '_']
 
 
 def two_realms_config(path=AREAGEN):
-    """areagen_config.lua `tworealms`: ({family: (z, ground id)}, {family: {under or '*': set}}, {set: {slot: id}})"""
+    """areagen_config.lua `tworealms` and `rotrealms` together: the three tables of realms_config()"""
+    out = {}, {}, {}
+    for name in ('tworealms', 'rotrealms'):
+        for whole, part in zip(out, realms_config(name, path)):
+            whole.update(part)
+    return out
+
+
+def realms_config(name, path=AREAGEN):
+    """a block of realms of areagen_config.lua: ({family: (z, ground id)}, {family: {under or '*': set}}, {set: {slot: id}})"""
     with open(path, encoding='utf-8') as f:
         text = f.read()
-    at = text.find('\n\ttworealms = {')
+    at = text.find('\n\t%s = {' % name)
     if at < 0:
         return {}, {}, {}
     block = text[at:text.find('\n\t},', at)]
@@ -566,7 +575,7 @@ def two_realms_config(path=AREAGEN):
 
 
 def build_two_realms(trows, cfg, borders, grounds):
-    """one brush a ground of the two realms with the edges the area generator lays (in place)"""
+    """one brush a ground of the realms with the edges the area generator lays (in place)"""
     fams, rules, pieces = cfg
     name = {r['id']: NAME_PREFIX + r['name'] for r in trows}
     for bset, slots in pieces.items():

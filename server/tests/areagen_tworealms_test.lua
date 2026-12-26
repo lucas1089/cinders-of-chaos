@@ -1,8 +1,8 @@
 -- Run from the server/ folder: luajit tests/areagen_tworealms_test.lua (CI runs it with LuaJIT and Lua 5.3).
--- The abyss and the astral heaven in the area generator, client pair 123 (O1121, server/README.md "Abyss and astral heaven
--- (O1121)"): every id of areagen_config.lua `tworealms` is an object of data/items/forge_objects.csv of the right kind and
+-- The realms drawn by code in the area generator: the abyss and the astral heaven, client pair 123 (O1121), the land of rot and
+-- the blighted crypt, pair 125 (O1170; server/README.md): every id of areagen_config.lua `tworealms` / `rotrealms` is an object of data/items/forge_objects.csv of the right kind and
 -- place, floors walk, the magma and the night block, every edge set is the 12 pieces of its name, scatter lies flat,
--- obstacles block, lights carry a light; both themes need opts.clientPair 123 and a def of another theme leaves cfg alone;
+-- obstacles block, lights carry a light; the themes need opts.clientPair of their set and a def of another theme leaves cfg alone;
 -- with it a waste, a cave and a dungeon of each validate, use their theme's grounds only, and one seed gives one model.
 local checks, fails = 0, 0
 local function ok(cond, what)
@@ -19,7 +19,15 @@ end
 dofile("data/scripts/chaos/areagen_core.lua")
 local A = ChaosAreaGenCore
 local cfg = dofile("data/scripts/chaos/areagen_config.lua")
-local T2 = cfg.tworealms
+-- the sets of realms drawn by code: the lua block, its pair, key of each edge set, grounds nobody walks on, themes
+local SETS = {
+	{block = "tworealms", pair = 123, themes = {"burning_abyss", "astral_heaven"}, still = {as_stars = true, ab_magma = true},
+		art = {as_marble_edge = "as_edge_", as_cloud_edge = "as_cloud_", ab_magma_edge = "ab_magma_", ab_flesh_edge = "ab_flesh_",
+			ab_souls_edge = "ab_souls_"}},
+	{block = "rotrealms", pair = 125, themes = {"rot_land", "blight_crypt"}, still = {rl_blood = true, tc_acid = true},
+		art = {rot_ash_edge = "rl_ash_", rot_meat_edge = "rl_meat_", rot_pool_edge = "tc_edge_", rot_cobble_edge = "tc_cobble_",
+			rot_moss_edge = "tc_moss_", rot_acid_edge = "tc_acid_"}}
+}
 
 local function copy(t)
 	if type(t) ~= "table" then
@@ -67,6 +75,8 @@ do
 	end
 	f:close()
 end
+for _, SET in ipairs(SETS) do
+local T2 = cfg[SET.block]
 local function has(id, what, ...)
 	local it = byId[id]
 	ok(it ~= nil and it.pair == T2.pair, what .. " " .. tostring(id) .. " is an object of the pair")
@@ -81,10 +91,8 @@ local function has(id, what, ...)
 end
 
 -- ====================================================================== the config against the table
-eq(T2.pair, 123, "client pair 123")
-local ART = {as_marble_edge = "as_edge_", as_cloud_edge = "as_cloud_", ab_magma_edge = "ab_magma_", ab_flesh_edge = "ab_flesh_",
-	ab_souls_edge = "ab_souls_"}
-local STILL = {as_stars = true, ab_magma = true}
+eq(T2.pair, SET.pair, "client pair " .. SET.pair)
+local ART, STILL, THEMES = SET.art, SET.still, SET.themes
 local ground, zs = {}, {}
 for f, fd in pairs(T2.families) do
 	ok(cfg.families[f] == nil, f .. " is not in the plain families")
@@ -98,7 +106,7 @@ for f, fd in pairs(T2.families) do
 end
 local LIP = {"n", "e", "s", "w", "cnw", "cne", "csw", "cse", "dnw", "dne", "dse", "dsw"}
 local edge = {}
-eq(count(T2.pieces), 5, "five edge sets")
+eq(count(T2.pieces), count(ART), SET.block .. " edge sets")
 for set, pieces in pairs(T2.pieces) do
 	eq(count(pieces), 12, set .. " has 12 pieces")
 	for _, n in ipairs(LIP) do
@@ -125,11 +133,10 @@ local function items(rows, what, ...)
 		decor[row[1]] = true
 	end
 end
-local THEMES = {"burning_abyss", "astral_heaven"}
 eq(count(T2.themes), 2, "two themes")
 for _, name in ipairs(THEMES) do
 	local T = T2.themes[name]
-	ok(cfg.themes[name] == nil, name .. " only in tworealms")
+	ok(cfg.themes[name] == nil, name .. " only in " .. SET.block)
 	ok(STILL[T.rock], name .. ": magma or night round it")
 	ok(T2.walls[T.wall] ~= nil, name .. ": its own walls")
 	for _, f in ipairs(T.roomFloors) do
@@ -162,7 +169,7 @@ local nFam, nTheme = count(cfg.families), count(cfg.themes)
 local plain = copy(bases.cinderfall)
 plain.size, plain.floors, plain.linksPerFloor, plain.seed = {48, 40}, 1, 1, 77
 plain.spawns.band = nil
-A.generate(cfg, plain, {clientPair = 123})
+A.generate(cfg, plain, {clientPair = SET.pair})
 eq(count(cfg.families), nFam, "off: cfg.families untouched by another theme")
 eq(count(cfg.themes), nTheme, "off: cfg.themes untouched by another theme")
 
@@ -179,12 +186,12 @@ local function defOf(theme, kind, seed)
 end
 for _, theme in ipairs(THEMES) do
 	ok(not pcall(A.generate, copy(cfg), defOf(theme, "waste", 5), {}), "gate: " .. theme .. " without a client pair is refused")
-	local okOld, err = pcall(A.generate, copy(cfg), defOf(theme, "waste", 5), {clientPair = 122})
-	ok(not okOld and tostring(err):find("pair 123"), "gate: " .. theme .. " at pair 122 is refused (" .. tostring(err) .. ")")
+	local okOld, err = pcall(A.generate, copy(cfg), defOf(theme, "waste", 5), {clientPair = SET.pair - 1})
+	ok(not okOld and tostring(err):find("pair " .. SET.pair), "gate: " .. theme .. " one pair before is refused (" .. tostring(err) .. ")")
 end
 
 -- ====================================================================== on: models of the themes
-local opts = {clientPair = 123}
+local opts = {clientPair = SET.pair}
 for _, theme in ipairs(THEMES) do
 	for _, kind in ipairs({"waste", "cave", "dungeon"}) do
 		for seed = 1, 3 do
@@ -215,6 +222,7 @@ for _, theme in ipairs(THEMES) do
 	end
 end
 eq(count(cfg.families), nFam, "the models ran on copies: cfg.families untouched")
+end
 
 print(string.format("areagen two realms: %d checks, %d failed", checks, fails))
 if fails > 0 then

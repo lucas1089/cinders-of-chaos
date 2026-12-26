@@ -168,7 +168,7 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
     doodads = {k: {"items": [[i, 1] for i in g["ids"]], "block": bool(g.get("block")), "light": bool(g.get("light")),
                    "size": g.get("size", 1), "name": g.get("name", k)} for k, g in kits.get("groups", {}).items()}
     kit_sets = dict(kits.get("kits", {}))
-    for theme, kit, groups in realm_kits(repo, text):  # the abyss and the astral heaven (O1121): their decoration by the area generator's weights
+    for theme, kit, groups in realm_kits(repo, text):  # the realms drawn by code (O1121, O1170): their decoration by the area generator's weights
         kit_sets[theme] = kit
         doodads.update(groups)
     scen = _json(ed / "cinders_scenarios.json")
@@ -188,7 +188,7 @@ def build_catalog(repo: Path) -> Dict[str, Any]:
 
 
 def realm_kits(repo: Path, text: str) -> List[Tuple[str, Dict[str, Any], Dict[str, Any]]]:
-    """[(theme, kit, doodad groups)] of areagen_config.lua `tworealms`: one group a piece, named by the object table"""
+    """[(theme, kit, doodad groups)] of areagen_config.lua `tworealms` and `rotrealms`: one group a piece, named by the object table"""
     path = repo / "server" / "data" / "items" / "forge_objects.csv"
     if not path.is_file():
         return []
@@ -197,7 +197,7 @@ def realm_kits(repo: Path, text: str) -> List[Tuple[str, Dict[str, Any], Dict[st
     out = []
     for block in _lua_blocks(text, "themes"):
         for theme, t in block.items() if isinstance(block, dict) else ():
-            if theme not in ("burning_abyss", "astral_heaven") or not isinstance(t, dict):
+            if theme not in ("burning_abyss", "astral_heaven", "rot_land", "blight_crypt") or not isinstance(t, dict):
                 continue
             lists = {"floor": t["decor"]["scatter"], "centre": t["obstacles"]["items"], "wall_side": t["lights"]["items"] + t["obstacles"]["items"],
                      "rare": t["props"]["items"]}

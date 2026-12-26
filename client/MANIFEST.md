@@ -10335,6 +10335,18 @@ pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
 - **Publish.** As any pair: windows-assets, `PAIR_ASSETS`, then `chaosClientPair`. Install step `forgeobjects` reads
   `server/data/items/forge_objects.csv`, each row waits for its lot's pair.
 
+## Land of rot and blighted crypt (O1170, joins pair 125; prepared 2026-12-26, not built)
+
+Two places for the map after a video and a picture the owner sent. Every pixel is drawn by `client/tools/sprites/realms_rot.py`, with the
+shapes and textures of `realms_grounds.py` and `realms_solids.py`. No picture was copied or read.
+
+- **Lot.** 135 items, client 48613-48747, server 52613-52747, keys `rl_*` and `tc_*` in lot 125 of `art_import/forge_objects/objects.json`.
+- **Tool.** `gen_rot_realms.py make --write` draws the sheets, then `forge_objects.py table --write` and `server/tools/gen_editor_brushes.py`.
+  `check` holds the lot, `scene rot|crypt OUT.mp4` films a sample map with the light of its pieces (never committed).
+- **By hand only.** The acid runnels, the drains and falls on a wall, the cliff maw, the walls of rock and meat and of roots, and the acid's own
+  rim are for the map editors. The falls and drains go on the floor tile south-east of the wall tile they pour from.
+- **Pair 125.** `forge_objects.py build P124/Tibia.dat P124/Tibia.spr OUT`; `client_pair.PAIR_ROT`.
+
 ## Abyss and astral heaven (O1121, joins pair 123; prepared 2026-12-24, built 2026-12-24 in pair 123)
 
 Owner 2026-12-24, on two moving pictures of a hell and of a heaven: "replique esses titles e decorações. Faça novos se preciso. Esse ambiente
