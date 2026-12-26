@@ -584,6 +584,17 @@ Testar numa cópia roda os testes de itens do servidor. Gravar escreve quatro ar
 
 O item só aparece no jogo depois da atualização do servidor, e só com o par da peça (100 ou 113) ou mais novo.
 
+### Mapa de ligações (O1157)
+
+Aba Ligações. Procure um item, um monstro ou um NPC pelo nome ou pelo número. A página mostra todos os lugares do jogo que citam ele: saque, missões, chefes, masmorras, mapa, lojas e registros.
+
+- O desenho mostra quem aparece junto dele. Um clique num vizinho troca o centro, e o caminho fica no alto para voltar.
+- A página diz quantos lugares precisam de ajuste se ele sair do jogo. Tabelas de nomes, sons e figuras ficam em Registros e não contam.
+- Abrir leva à ferramenta que edita aquele lugar.
+- Um número igual que pode ser outra coisa, como um tempo ou uma vida, fica na lista Talvez.
+
+A busca lê os arquivos Lua, csv, json e xml do servidor. Arquivos gerados ficam de fora, porque a fonte deles já aparece. O mapa `.otbm` e o cliente não entram. Nada é gravado.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

@@ -250,6 +250,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
   - **Builds:** dois personagens montados lado a lado, com dano, vida e tempo em cada chefe (O1155).
   - **Montador de únicos:** um item único inteiro a partir de uma peça livre, com efeito, texto nos dois idiomas, quem larga e a força contra a faixa (O1156).
+  - **Ligações:** tudo que usa um item, um monstro ou um NPC, e o que precisa de ajuste sem ele (O1157).
   - **Histórico:** o antes e o depois de qualquer conteúdo, separado em partes com nome, e a volta de uma parte só (O1154).
   - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
   - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).
