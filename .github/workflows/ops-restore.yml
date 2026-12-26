@@ -64,6 +64,9 @@ jobs:
       - name: The save wait of backup.sh
         run: python3 -I chaos/server/deploy/backup_save_wait_test.py
 
+      - name: Linux kit restore with fakes
+        run: python3 -I chaos/server/tools/restore_kit_test.py
+
       - name: The system's MariaDB in place of the image's MySQL
         run: |
           sudo systemctl stop mysql || true

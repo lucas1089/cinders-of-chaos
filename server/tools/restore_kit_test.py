@@ -40,12 +40,21 @@ if sock:
 if pidf:
     with open(pidf, 'w') as f:
         f.write(str(os.getpid()))
+if os.environ.get('FAKE_CHECK_FD9') == '1':
+    try:
+        os.fstat(9)
+        with open(logf, 'a') as f:
+            f.write("fd9_leaked\n")
+    except OSError:
+        with open(logf, 'a') as f:
+            f.write("fd9_closed\n")
 stop = False
 def handler(sig, frame):
     global stop
-    stop = True
+    if os.environ.get('FAKE_IGNORE_SHUTDOWN') != '1':
+        stop = True
 signal.signal(signal.SIGTERM, handler)
-while not stop and (not sock or os.path.exists(sock)):
+while not stop and (not sock or os.path.exists(sock) or os.environ.get('FAKE_IGNORE_SHUTDOWN') == '1'):
     time.sleep(0.05)
 with open(logf, 'a') as f:
     f.write("mariadbd_exit\n")
@@ -66,6 +75,8 @@ if cmd == 'ping':
 if cmd == 'shutdown':
     with open(logf, 'a') as f:
         f.write("admin_shutdown\n")
+    if os.environ.get('FAKE_IGNORE_SHUTDOWN') == '1':
+        sys.exit(0)
     if sock and os.path.exists(sock):
         try:
             pid = int(open(sock).read().strip())
@@ -162,13 +173,36 @@ class RestoreKitTest(unittest.TestCase):
         return open(self.log).read() if os.path.exists(self.log) else ''
 
     def test_replace_starts_temp_db_and_shuts_down(self):
-        r = self.run_restore('--replace', self.dump)
+        r = self.run_restore('--replace', self.dump, extra_env={'FAKE_CHECK_FD9': '1'})
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         log = self.read_log()
         self.assertIn('--skip-networking', log)
+        self.assertIn('fd9_closed', log)
+        self.assertNotIn('fd9_leaked', log)
         self.assertIn('DROP DATABASE IF EXISTS `chaos`; CREATE DATABASE `chaos`', log)
         self.assertIn('admin_shutdown', log)
         self.assertIn('mariadbd_exit', log)
+
+    def test_replace_fails_nonzero_when_temp_db_refuses_to_stop(self):
+        r = self.run_restore(
+            '--replace',
+            self.dump,
+            extra_env={'FAKE_IGNORE_SHUTDOWN': '1', 'CHAOS_RESTORE_SHUTDOWN_WAIT': '1'},
+        )
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('did not stop', r.stderr)
+        self.assertNotIn('Start the game', r.stdout)
+        # kill the lingering fake mariadbd and remove kept temp dir
+        import re, signal
+        m = re.search(r'pid (\d+)', r.stderr)
+        if m:
+            try:
+                os.kill(int(m.group(1)), signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        m2 = re.search(r'keeping (\S+)\.', r.stderr)
+        if m2 and os.path.isdir(m2.group(1)):
+            shutil.rmtree(m2.group(1), ignore_errors=True)
 
     def test_replace_refuses_when_kit_pid_running(self):
         with open(os.path.join(self.kit, 'run', 'server.pid'), 'w') as f:

@@ -433,4 +433,111 @@ for d in live now; do sed -i -E 's/DEFINER=`[^`]*`@`[^`]*`/DEFINER=conta/' "$WOR
 check "conteúdo igual, só o dono dos gatilhos muda" same_data "$WORK/live" "$WORK/now"
 check "os gatilhos funcionam na máquina nova" triggers_work
 
+# ================================================================ 10. Linux kit (/opt/chaos-trial) with real MariaDB
+title "10. Kit Linux (/opt/chaos-trial): MariaDB portátil real, dono chaos, restore como root"
+KIT=/opt/chaos-trial
+KIT_BACKUPS=$WORK/kit-backups
+sudo install -d -m 755 "$KIT" "$KIT/mariadb/bin" "$KIT/mariadb/scripts" "$KIT/mariadb/lib" \
+	"$KIT/server/sql-setup" "$KIT/logs" "$KIT_BACKUPS"
+MDB_PLUGIN=$(mariadbd --verbose --help 2>/dev/null | awk '$1 == "plugin-dir" {print $2; exit}')
+[ -n "$MDB_PLUGIN" ] && [ -d "$MDB_PLUGIN" ] || MDB_PLUGIN=/usr/lib/x86_64-linux-gnu/mariadb19/plugin
+MDB_SHARE=""
+for d in /usr/share/mariadb /usr/share/mysql; do
+	if [ -f "$d/mysql_system_tables.sql" ]; then MDB_SHARE=$d; break; fi
+done
+[ -n "$MDB_SHARE" ] || MDB_SHARE=$(mariadbd --verbose --help 2>/dev/null | awk '$1 == "lc-messages-dir" {print $2; exit}')
+sudo ln -s "$(command -v mariadbd)" "$KIT/mariadb/bin/mariadbd"
+sudo ln -s "$(command -v mariadb)" "$KIT/mariadb/bin/mariadb"
+sudo ln -s "$(command -v mariadb-admin)" "$KIT/mariadb/bin/mariadb-admin"
+sudo ln -s "$(command -v mariadb-install-db)" "$KIT/mariadb/scripts/mariadb-install-db"
+for aux in resolveip my_print_defaults; do
+	if command -v "$aux" >/dev/null 2>&1; then sudo ln -s "$(command -v "$aux")" "$KIT/mariadb/bin/$aux"; fi
+done
+sudo ln -s "$MDB_PLUGIN" "$KIT/mariadb/lib/plugin"
+sudo ln -s "$MDB_SHARE" "$KIT/mariadb/share"
+sudo install -m 755 tools/linux/server/start-server.sh "$KIT/start-server.sh"
+sudo install -m 755 tools/linux/server/stop-server.sh "$KIT/stop-server.sh"
+cat > "$WORK/kit-tfs" <<'EOF'
+#!/bin/bash
+trap 'echo "> Saved in steps: 0 players (kit stand-in)"' USR1
+trap 'echo "kit stand-in: stopped"; exit 0' TERM
+echo "Server Online"
+while :; do sleep 1 & wait $!; done
+EOF
+sudo install -m 755 "$WORK/kit-tfs" "$KIT/server/tfs"
+for path in "$SERVER"/SQL_Server/{schema,schema_*,sql_*}.sql; do sudo cp "$path" "$KIT/server/sql-setup/"; done
+sudo chown -R chaos:chaos "$KIT"
+
+wait_kit_online() {
+	local n=$1 i
+	for i in {1..90}; do
+		[ "$(sudo grep -c 'Server Online' "$KIT/logs/server.log" 2>/dev/null || true)" -gt "$n" ] && return 0
+		sleep 1
+	done
+	sudo tail -n 30 "$KIT/logs/server.log" "$KIT/logs/mariadb.err" "$KIT/logs/database-setup.log" 2>/dev/null || true
+	return 1
+}
+kit_sql() {
+	local sock
+	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	sudo -u chaos "$KIT/mariadb/bin/mariadb" --no-defaults --socket="$sock" -u chaos --batch --skip-column-names --default-character-set=utf8mb4 "$@"
+}
+kit_rows() {
+	local sock
+	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	sudo -u chaos mysqldump --no-defaults --socket="$sock" -u chaos --no-create-info --skip-triggers --compact --skip-extended-insert --hex-blob --default-character-set=utf8mb4 "$@" \
+		| LC_ALL=C sort
+}
+kit_fingerprint() {
+	local db=$1 dir=$2 sock
+	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	rm -rf "$dir"
+	mkdir -p "$dir"
+	kit_rows "$db" accounts > "$dir/contas"
+	kit_rows "$db" players > "$dir/personagens"
+	kit_rows "$db" player_items player_depotitems player_inboxitems player_storeinboxitems chaos_stash chaos_stash_items > "$dir/itens"
+	kit_rows "$db" houses house_lists > "$dir/casas"
+	kit_rows "$db" tile_store > "$dir/itens_das_casas"
+	kit_rows "$db" guilds guild_ranks guild_membership guild_invites chaos_guild > "$dir/guildas"
+	kit_sql -e "SELECT TRIGGER_NAME, ACTION_TIMING, EVENT_MANIPULATION, EVENT_OBJECT_TABLE, SQL_MODE, ACTION_STATEMENT
+		FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='$db' ORDER BY 1" > "$dir/gatilhos"
+	{
+		kit_sql -e "SELECT DEFAULT_CHARACTER_SET_NAME, DEFAULT_COLLATION_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$db'"
+		sudo -u chaos mysqldump --no-defaults --socket="$sock" -u chaos --skip-comments --skip-extended-insert --hex-blob --routines --triggers --events \
+			--default-character-set=utf8mb4 "$db" | LC_ALL=C sort
+	} > "$dir/tudo"
+}
+
+sudo -u chaos "$KIT/start-server.sh" -d
+check "kit: primeira partida como chaos (start-server.sh)" wait_kit_online 0
+KIT_DB_PASS=$(sudo sed -n 's/^CHAOS_DB_PASS=//p' "$KIT/chaos.env")
+CHAOS_DB_PASS=$KIT_DB_PASS sudo --preserve-env=CHAOS_DB_PASS python3 -I server/tools/install_all.py "$SERVER" --only sql \
+	--db chaos --db-host 127.0.0.1 --db-port 3307 --db-user chaos | tail -n 6
+kit_sql chaos < tools/ci/ops_seed.sql
+kit_fingerprint chaos "$WORK/kit-live"
+
+sudo bash -c 'set -a; . "$1/chaos.env"; set +a; "$2/backup.sh" --dir "$3" --no-data --save-pid "$(cat "$1/run/server.pid")" --save-log "$1/logs/server.log"' \
+	_ "$KIT" "$TOOLS" "$KIT_BACKUPS"
+KIT_DUMP=$(sudo sh -c "ls -1t $KIT_BACKUPS/db/chaos-db-*.sql.gz | head -n 1")
+check "kit: backup.sh com o chaos.env do kit gerou o dump" sudo test -s "$KIT_DUMP"
+
+rc=0
+sudo "$TOOLS/restore.sh" --kit "$KIT" --replace "$KIT_DUMP" > "$WORK/kit-running.txt" 2>&1 || rc=$?
+check "kit: --kit --replace recusa com o servidor ligado" [ "$rc" != 0 ]
+
+kit_sql chaos -e "DELETE FROM players WHERE id=2; UPDATE player_items SET count=1 WHERE player_id=1; DELETE FROM guilds WHERE id=2"
+kit_fingerprint chaos "$WORK/kit-broken"
+check "kit: o estrago no banco aparece na comparação" no same_data "$WORK/kit-live" "$WORK/kit-broken"
+
+sudo -u chaos "$KIT/stop-server.sh"
+check "kit: --kit --replace como root com database/ de chaos" sudo "$TOOLS/restore.sh" --kit "$KIT" --replace "$KIT_DUMP"
+check "kit: nenhum arquivo fora do usuário chaos em database/" [ -z "$(sudo find "$KIT/database" ! -user chaos -print -quit)" ]
+
+KIT_ON=$(sudo grep -c 'Server Online' "$KIT/logs/server.log" 2>/dev/null || echo 0)
+sudo -u chaos "$KIT/start-server.sh" -d
+check "kit: nova partida como chaos depois da restauração" wait_kit_online "$KIT_ON"
+kit_fingerprint chaos "$WORK/kit-now"
+check "kit: contas, personagens, itens, casas, guildas e gatilhos iguais ao original" same_data "$WORK/kit-live" "$WORK/kit-now"
+sudo -u chaos "$KIT/stop-server.sh"
+
 finish

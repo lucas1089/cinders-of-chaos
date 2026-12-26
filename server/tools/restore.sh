@@ -34,6 +34,8 @@ KIT=""
 KIT_DB_PID=""
 KIT_ADMIN=()
 DB_OWNER=""
+KEEP_WORK=0
+SHUTDOWN_WAIT=${CHAOS_RESTORE_SHUTDOWN_WAIT:-180}
 
 die() { echo "restore: $*" >&2; exit 1; }
 log() { echo "[$(date '+%F %T')] restore: $*"; }
@@ -58,18 +60,31 @@ done
 WORK=$(mktemp -d)
 SCRATCH=""          # a database this run made and drops again when it stops early
 SQL=()
+stop_kit_db() {
+	if [ -z "$KIT_DB_PID" ]; then return 0; fi
+	if ! kill -0 "$KIT_DB_PID" 2>/dev/null; then
+		KIT_DB_PID=""
+		return 0
+	fi
+	log "stopping the temporary kit database"
+	"${KIT_ADMIN[@]}" --no-defaults --socket="$SOCKET" -u "$DB_OWNER" shutdown >/dev/null 2>&1 \
+		|| kill -TERM "$KIT_DB_PID" 2>/dev/null || true
+	for _ in $(seq 1 "$SHUTDOWN_WAIT"); do
+		if ! kill -0 "$KIT_DB_PID" 2>/dev/null; then
+			KIT_DB_PID=""
+			return 0
+		fi
+		sleep 1
+	done
+	KEEP_WORK=1
+	echo "restore: ERROR: temporary kit database (pid $KIT_DB_PID) did not stop within ${SHUTDOWN_WAIT}s; keeping $WORK. Do NOT start $SERVICE until pid $KIT_DB_PID has stopped." >&2
+	return 1
+}
+
 cleanup() {
 	if [ -n "$SCRATCH" ]; then "${SQL[@]}" -e "DROP DATABASE IF EXISTS \`$SCRATCH\`" || true; fi
-	if [ -n "$KIT_DB_PID" ] && kill -0 "$KIT_DB_PID" 2>/dev/null; then
-		log "stopping the temporary kit database"
-		"${KIT_ADMIN[@]}" --no-defaults --socket="$SOCKET" -u "$DB_OWNER" shutdown >/dev/null 2>&1 \
-			|| kill -TERM "$KIT_DB_PID" 2>/dev/null || true
-		for _ in $(seq 1 60); do
-			kill -0 "$KIT_DB_PID" 2>/dev/null || break
-			sleep 1
-		done
-	fi
-	rm -rf "$WORK"
+	stop_kit_db || true
+	if [ "$KEEP_WORK" = 0 ]; then rm -rf "$WORK"; fi
 }
 trap cleanup EXIT
 
@@ -182,7 +197,7 @@ if [ -n "$KIT" ]; then
 			--plugin-dir="$KIT/mariadb/lib/plugin" --lc-messages-dir="$KIT/mariadb/share" \
 			--socket="$SOCKET" --pid-file="$KIT_RUN/mariadb.pid" \
 			--skip-networking --skip-name-resolve --log-error="$KIT_RUN/mariadb.err" \
-			--innodb-buffer-pool-size=256M --max-allowed-packet=1G &
+			--innodb-buffer-pool-size=256M --max-allowed-packet=1G 9>&- &
 		KIT_DB_PID=$!
 		up=0
 		for _ in $(seq 1 60); do
@@ -289,6 +304,7 @@ if [ "$MODE" = into ]; then
 	counts "$SCRATCH" > "$WORK/b"
 	SCRATCH=""
 	table "$DB" "$TARGET"
+	stop_kit_db || exit 1
 	log "done in ${SECONDS}s: \`$TARGET\` holds the dump, \`$DB\` was not touched"
 	exit 0
 fi
@@ -304,4 +320,5 @@ same "$DB" || keep "\`$DB\` is not what the file says"
 q "DROP DATABASE \`$PROVEN\`"
 counts "$DB" > "$WORK/b"
 table before restored
+stop_kit_db || exit 1
 log "done in ${SECONDS}s: \`$DB\` holds the dump. Start the game: systemctl start $SERVICE"
