@@ -696,14 +696,17 @@ do
 		end
 		check(globalRow(D.rift.key.itemId) ~= nil, "global drop row of the Rift Key")
 		local awakening = globalRow(29851)
-		eq(awakening and awakening.v, "global drop, about 1 in 330 kills", "Orb of Awakening: 30 per 10000 normal kills")
+		check(awakening and awakening.v:find("^global drop, about 1 in [%d,]+ kills$") ~= nil, "Orb of Awakening: the chance of a normal kill") -- the words of 30 per 10000: below
 		local total = 0
 		for _, e in ipairs(lootCfg.currency.entries) do
 			total = total + e.weight
 		end
 		check(awakening and awakening.d:find("legendary and boss monsters always draw one entry by weight (this one 20 of " ..
 			total .. ")", 1, true) ~= nil, "and its weight in the guaranteed draw: " .. tostring(awakening and awakening.d))
-		eq(globalRow(32255).v, "global drop, about 1 in 10,000 magic monster kills", "Orb of Ruin: none from normal monsters")
+		for _, e in ipairs(lootCfg.currency.entries) do
+			local first = e.chance.normal > 0 and "kills" or e.chance.magic > 0 and "magic monster kills" or "rare monster kills"
+			check(globalRow(e.id).v:find("^global drop, about 1 in [%d,]+ " .. first) ~= nil, e.name .. ": the lowest tier that drops it, " .. globalRow(e.id).v)
+		end
 		check(globalRow(D.rift.key.itemId).v:find("level " .. Chaos.huntingLevel(60) .. "+", 1, true) ~= nil, "the key's level gate")
 		check(globalRow(gems.firstId + 4).v:find("level " .. Chaos.huntingLevel(300) .. "+", 1, true) ~= nil, "a perfect gem's level gate: " .. globalRow(gems.firstId + 4).v)
 	end

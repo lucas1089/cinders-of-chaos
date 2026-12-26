@@ -102,6 +102,13 @@ s.orc = cfg.soul.maxCopies
 K.addSoul(cfg, s, "orc")
 eq(s.orc, cfg.soul.maxCopies, "never above maxCopies")
 
+-- numbers of this test's own from here on: the config's are held above and by its model, and change without a change here
+local function pin(c)
+	c.bonus.perPage, c.bonus.maxPerFamily, c.bonus.maxTotal, c.dust.soulRecycle = 1, 2, 5, 1
+	return c
+end
+pin(cfg)
+
 -- ---------------------------------------------------------------- pages
 local entries = {}
 for i = 1, 10 do
@@ -224,7 +231,7 @@ local realDofile = dofile
 dofile = function(path)
 	local r = realDofile(path)
 	if path == "data/scripts/chaos/soulalbum_config.lua" then
-		r.enabled = true
+		pin(r).enabled = true
 	end
 	return r
 end

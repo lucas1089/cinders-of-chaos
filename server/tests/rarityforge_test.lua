@@ -81,6 +81,15 @@ end
 check(#K.validate({storage = {}, steps = {{gold = 5, tier = 9, count = 0}}, divine = {chance = 2}, npcFloor = 1}) >= 5,
 	"a broken config gives problems")
 
+-- numbers of this test's own from here on: the config's are held above and by its model, and change without a change here
+local function pin(c)
+	c.steps = {{gold = 10000, tier = 1, count = 1}, {gold = 30000, tier = 1, count = 2}, {gold = 100000, tier = 2, count = 2},
+		{gold = 300000, tier = 3, count = 2}, {gold = 600000, tier = 4, count = 1}}
+	c.minLevel, c.npcFloor = 100, 1.25
+	return c
+end
+pin(cfg)
+
 -- ---------------------------------------------------------------- steps and checks
 eq(K.step(cfg, 1), cfg.steps[1], "Common: the first step")
 eq(K.step(cfg, 5), cfg.steps[5], "Legendary: the Divine step")
@@ -221,7 +230,7 @@ local realDofile = dofile
 dofile = function(path)
 	local r = realDofile(path)
 	if path == "data/scripts/chaos/rarityforge_config.lua" then
-		r.enabled = true
+		pin(r).enabled = true
 	end
 	return r
 end

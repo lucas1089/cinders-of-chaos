@@ -96,6 +96,13 @@ for _, d in ipairs(hcfg.decorations) do
 end
 eq(#cfg.bosses, trophies, "every hideout trophy with a stat has items")
 
+-- numbers of this test's own from here on: the config's are held above and by its model, and change without a change here
+local function pin(c)
+	c.drop.chance, c.fuse.copies, c.fuse.gold = 0.25, 3, {50000, 250000}
+	return c
+end
+pin(cfg)
+
 -- ---------------------------------------------------------------- core
 eq(K.grades(cfg), 3, "three grades")
 eq(K.itemId(cfg, 1, 1), 60301, "first id")
@@ -189,7 +196,7 @@ local realDofile = dofile
 dofile = function(path)
 	local r = realDofile(path)
 	if path == "data/scripts/chaos/trophies_config.lua" then
-		r.enabled = true
+		pin(r).enabled = true
 	end
 	return r
 end

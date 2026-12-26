@@ -252,6 +252,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Montador de únicos:** um item único inteiro a partir de uma peça livre, com efeito, texto nos dois idiomas, quem larga e a força contra a faixa (O1156).
   - **Ligações:** tudo que usa um item, um monstro ou um NPC, e o que precisa de ajuste sem ele (O1157).
   - **Jornada:** o que abre em cada nível, as horas de jogo até lá e os trechos longos sem novidade (O1158).
+  - **Artesanato:** orbes, gemas, essências, runas, cubo, forja de raridade, troféus, joias, álbum e conjuntos de cartas, com abates, ouro e horas ao lado de cada número (O1159).
   - **Histórico:** o antes e o depois de qualquer conteúdo, separado em partes com nome, e a volta de uma parte só (O1154).
   - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
   - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).

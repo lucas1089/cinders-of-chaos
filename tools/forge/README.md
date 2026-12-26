@@ -608,6 +608,18 @@ As horas vêm do modelo de níveis do servidor, para um jogador comum sozinho. E
 
 Um sistema novo com `minLevel` no config precisa de uma linha em `SYSTEMS` de `journey.lua`. O teste avisa.
 
+### Artesanato e coleções (O1159)
+
+Aba Artesanato. Cada sistema mostra seus números e o que eles pedem de um jogador no nível escolhido: abates, ouro e horas. Estão ali orbes, gemas, essências, runas de encaixe, cubo de receitas, forja de raridade, troféus, joias da árvore, álbum de almas e conjuntos de cartas.
+
+- Mude um número e a conta se refaz, com o valor de antes ao lado.
+- A garantia do Divine e a das joias acompanham a chance sozinhas.
+- Testar numa cópia roda os testes e os modelos do servidor que leem aqueles arquivos.
+- Gravar muda só aqueles números, com backup, e refaz os arquivos gerados. Desfazer volta atrás.
+- Cartas e Receitas das mesas são para consulta. Um item abre no mapa de ligações.
+
+As contas usam a caça comum: os abates e o ouro por hora dos modelos do servidor e a mistura de monstros mágicos, raros e lendários. Bônus de achado, eventos e baús ficam de fora, então o tempo real costuma ser menor. As receitas das mesas são do jogo base, e a Forge não muda elas.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
