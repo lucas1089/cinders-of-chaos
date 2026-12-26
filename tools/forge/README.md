@@ -657,6 +657,18 @@ Um bug do Discord em Feito ganha o botão Publicar a correção. Quando o servid
 
 O quadro fica em `tools/forge/out/ideas.json`, só neste computador. A lista não traz nome, conta nem endereço de jogador.
 
+### Estúdio de divulgação (O1163)
+
+Aba Divulgação: a imagem e o texto de um post sobre uma zona da campanha, um chefe ou monstro, ou um item único.
+
+- **Imagem:** quadrado, retrato, story, paisagem e faixa de perfil, com o logo e as letras do site. A figura vem do par do cliente. Numa zona, você escolhe até três monstros.
+- **Fundo:** o castelo do site, uma imagem sua ou a vista do mapa aberto no Editor.
+- **Texto:** um primeiro rascunho com os dados do jogo, em português e em inglês. A Forge avisa se o texto cita outro jogo ou usa uma palavra que o projeto trocou.
+
+A data do beta vem de `website/tools/promo_source.json`, com o aviso de data prevista. Ela sai com um clique.
+
+A Forge não publica nada. Você salva a imagem, copia o texto e posta. Precisa de Pillow e numpy. O fundo que você mandou fica em `tools/forge/out/studio`.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
