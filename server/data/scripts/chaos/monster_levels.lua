@@ -80,9 +80,12 @@ local function hunts()
 	if huntIndex == nil then
 		huntIndex = false
 		local file = (ChaosPoiConfig and ChaosPoiConfig.dataFile) or "data/chaos_poi.lua"
-		local ok, data = pcall(dofile, file)
-		if ok and type(data) == "table" and type(data.marks) == "table" then
-			huntIndex = K.indexHunts(data.marks)
+		if not (ChaosPlace and ChaosPlace.marks) then
+			dofile("data/lib/chaos_place.lua")
+		end
+		local marks = ChaosPlace.marks(file) -- the running map's own (O1168)
+		if marks then
+			huntIndex = K.indexHunts(marks)
 		end
 	end
 	return huntIndex or nil

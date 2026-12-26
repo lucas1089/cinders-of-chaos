@@ -234,7 +234,10 @@ function WM.runAt(pos)
 	return liveRun(i), i
 end
 
-local ticking = false
+-- the chain that runs now: this load's own token, or nil (O1168). After /reload scripts with a map open, the old chain
+-- goes on until a run of the new file starts its own; then the token is another one and the old chain stops. A flag of
+-- the file alone let both run, and the ground of every map hit twice.
+local TOKEN = {}
 local tick
 
 -- a waystone opened map i at tier t with these modifiers (waystone_tiers.lua WT.startRun); a run without modifiers
@@ -270,8 +273,8 @@ function WM.begin(i, t, mods)
 		end
 	end
 	WM.runs[i] = run
-	if not ticking then
-		ticking = true
+	if WM.tickToken ~= TOKEN then
+		WM.tickToken = TOKEN
 		addEvent(tick, cfg.tickMs or 1000)
 	end
 	return run
@@ -642,6 +645,9 @@ local function stormTick(run, players, now)
 end
 
 function tick()
+	if WM.tickToken ~= nil and WM.tickToken ~= TOKEN then
+		return -- a newer load of this file runs the chain
+	end
 	local any = false
 	local now = os.time()
 	local cfgT = tiersCfg()
@@ -685,7 +691,7 @@ function tick()
 	if any then
 		addEvent(tick, C().tickMs or 1000)
 	else
-		ticking = false
+		WM.tickToken = nil
 	end
 end
 

@@ -671,6 +671,20 @@ local repT = P.st.vigil.rep
 registry.ChaosFactionsExtended.onExtendedOpcode(hero, 215, {action = "turnin", data = {f = "vigil"}})
 eq(hero.items[cfg.tokens.vigil.id], 0, "tokens taken")
 check(P.st.vigil.rep > repT, "tokens give reputation")
+-- O1168: with little room left under the weekly cap, only the tokens it pays for are taken
+do
+	local e, id, week = P.st.vigil, cfg.tokens.vigil.id, P.st.vigil.weekGain
+	hero.items[id] = 50
+	e.weekGain = K.weekCap(cfg, e) - 20
+	local rep = e.rep
+	registry.ChaosFactionsExtended.onExtendedOpcode(hero, 215, {action = "turnin", data = {f = "vigil"}})
+	eq(e.rep - rep, 20, "the room is filled")
+	eq(hero.items[id], 49, "one token paid for it, the others stay")
+	eq(K.tokensPaid(cfg, {rep = 0, weekGain = 0, dayGain = 0, carry = 0}, 3, 40), 3, "room for all: all are taken")
+	eq(K.tokensPaid(cfg, {rep = cfg.rep.max - 1, weekGain = 0, dayGain = 0, carry = 0}, 9, 40), 1, "the rank ceiling counts too")
+	hero.items[id] = 0
+	e.weekGain, e.rep = week, rep
+end
 -- away from the Choir NPC: refused
 hero.items[cfg.tokens.choir.id] = 3
 registry.ChaosFactionsExtended.onExtendedOpcode(hero, 215, {action = "turnin", data = {f = "choir"}})

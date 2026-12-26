@@ -24,6 +24,7 @@
 --   ChaosPlace.installed()       a generated world is the running map (its places file matches mapName)
 --   ChaosPlace.oldMap()          not installed: the base map's positions hold
 --   ChaosPlace.poi()             the world's map marks ({version, marks} as data/chaos_poi.lua), or nil
+--   ChaosPlace.marks(file)       the marks of the running map: the world's, else those of data/chaos_poi.lua (or `file`), or nil
 --   ChaosPlace.missing()         the names asked while a world is installed that it does not hold, sorted
 --   ChaosPlace.asked()           every name asked since the load, sorted
 --   ChaosPlace.setData(d, map)   tests: d the places table (nil: none), map the running map's name; reload() reads again
@@ -119,6 +120,17 @@ end
 function M.poi()
 	local w = world()
 	return w and type(w.poi) == "table" and w.poi or nil
+end
+
+-- the map marks ({{k, x, y, z, n}}) of the running map: the world's own, else those of data/chaos_poi.lua (`file`), or nil.
+-- Every reader of the marks asks here (O1168): on a world that file still holds the base map's
+function M.marks(file)
+	if world() then
+		local p = M.poi()
+		return p and type(p.marks) == "table" and p.marks or {}
+	end
+	local ok, d = pcall(dofile, file or "data/chaos_poi.lua")
+	return ok and type(d) == "table" and type(d.marks) == "table" and d.marks or nil
 end
 
 function M.has(name)

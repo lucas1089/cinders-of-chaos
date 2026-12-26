@@ -421,11 +421,8 @@ end
 
 -- give `amount` reputation with faction `key`. source = "kill" | "bounty" | "token" | "rift" | "invasion" |
 -- "worldBoss" | "contract". quiet: no message (kills). Returns the K.gain result.
-function F.gain(player, key, amount, source, quiet)
-	local P = stateOf(player)
-	-- O368: below cfg.minLevel the reputation counts without a word (the factions are not in the menu yet)
-	local young = not F.levelOk(player)
-	quiet = quiet or young
+-- a gain with the community's stage and the placed charms on it
+local function boosted(player, amount)
 	-- community goal's reputation stage and the week's Banner Week (community.lua); 1 when neither is active
 	local cm = ChaosCommunity and ChaosCommunity.repMult and tonumber(ChaosCommunity.repMult(player)) or 1
 	if cm ~= 1 and (tonumber(amount) or 0) > 0 then
@@ -436,6 +433,15 @@ function F.gain(player, key, amount, source, quiet)
 	if charmRep > 0 and (tonumber(amount) or 0) > 0 then
 		amount = math.floor(amount * (100 + charmRep) / 100 + 0.5)
 	end
+	return amount
+end
+
+function F.gain(player, key, amount, source, quiet)
+	local P = stateOf(player)
+	-- O368: below cfg.minLevel the reputation counts without a word (the factions are not in the menu yet)
+	local young = not F.levelOk(player)
+	quiet = quiet or young
+	amount = boosted(player, amount)
 	local res = K.gain(cfg, idx, P.st, key, amount, {day = day(), week = week(), contract = source == "contract", now = now()})
 	local f = idx.byKey[key]
 	if not f then
@@ -840,13 +846,19 @@ function F.turnIn(player, fkey, n)
 	if n <= 0 then
 		return msg(player, Chaos.t(player, "You carry no %s.", tok.plural))
 	end
+	-- only what the week still pays for: the rest stays in the backpack
+	local asked = n
+	n = K.tokensPaid(cfg, e, n, boosted(player, 1000 * cfg.sources.token) / 1000)
 	if not player:removeItem(tok.id, n) then
 		return msg(player, Chaos.t(player, "The tokens could not be taken."))
 	end
 	local res = F.gain(player, fkey, n * cfg.sources.token, "token", true)
 	flush(P)
 	msg(player, Chaos.t(player, "%s takes %d %s: +%d reputation%s.", f.npc.name, n, n == 1 and tok.name or tok.plural,
-		res.gained, res.capped and Chaos.t(player, " (weekly cap reached)") or ""), true)
+		res.gained, (res.capped or n < asked) and Chaos.t(player, " (weekly cap reached)") or ""), true)
+	if n < asked then
+		msg(player, Chaos.t(player, "You keep the other %d: %s has no more reputation to give for them now.", asked - n, f.name))
+	end
 end
 
 function F.deliver(player, key)

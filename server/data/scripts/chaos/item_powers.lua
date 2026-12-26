@@ -33,7 +33,10 @@ ChaosItemModsCache = ChaosItemModsCache or {}
 local cache = ChaosItemModsCache
 
 local guard = false -- the damage of a power never starts another power
-local states = {} -- player id -> {cd = {key -> ms}, rush = {stacks, last}, kills = {monster id -> {hit, at}}}
+-- kept over /reload scripts (O1168): the tick chain of the server start goes on, and must see the fights the reloaded
+-- events write. Tests and the admin tools read it
+ChaosPowersState = ChaosPowersState or {}
+local states = ChaosPowersState -- player id -> {cd = {key -> ms}, rush = {stacks, last}, kills = {monster id -> {hit, at}}}
 
 local function now()
 	return os.mtime and os.mtime() or os.time() * 1000
@@ -525,7 +528,7 @@ local function auraBurn(player, perSecond, t)
 	end
 end
 
-local function auraTick()
+function P.auraRound() -- by its name on the table: the chain runs the code of the last load
 	local t = now()
 	for _, player in ipairs(Game.getPlayers()) do
 		local pw = powersOf(player)
@@ -536,12 +539,12 @@ local function auraTick()
 			end
 		end
 	end
-	addEvent(auraTick, TICK)
+	addEvent(function() ChaosPowers.auraRound() end, TICK)
 end
 
 local startup = GlobalEvent("ChaosPowersStartup")
 function startup.onStartup()
-	addEvent(auraTick, TICK)
+	addEvent(function() ChaosPowers.auraRound() end, TICK)
 	return true
 end
 startup:register()
@@ -563,4 +566,3 @@ function logout.onLogout(player)
 end
 logout:register()
 
-ChaosPowersState = states -- tests and the admin tools read it

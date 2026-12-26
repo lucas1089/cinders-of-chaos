@@ -2955,6 +2955,8 @@ return {
 		["Speak with %s (%s) for that."] = "Fale com %s (%s) para isso.",
 		["%s cannot reward you more this week. Keep your tokens."] =
 			"%s não pode te recompensar mais nesta semana. Guarde seus tokens.",
+		["You keep the other %d: %s has no more reputation to give for them now."] =
+			"Você fica com os outros %d: %s não tem mais reputação para dar por eles agora.",
 		["You carry no %s."] = "Você não carrega %s.",
 		["The tokens could not be taken."] = "Não foi possível tirar os tokens.",
 		["%s takes %d %s: +%d reputation%s."] = "%s recebe %d %s: +%d de reputação%s.",

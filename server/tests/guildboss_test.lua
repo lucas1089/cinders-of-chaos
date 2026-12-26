@@ -810,4 +810,26 @@ do
 	Chaos.select = selectBefore
 end
 
+-- /reload scripts (O1168): guild_hall.lua defines furnish again, and the stone's hook comes back with ChaosWrapChain.refresh
+-- (wrapchain.lua runs it after every script load), not at the next login
+do
+	local g, stones = ChaosGuild, 0
+	local decorate, furnish = ChaosGuildBoss.decorate, g.furnish
+	ChaosGuildBoss.decorate = function() stones = stones + 1 end
+	g.furnish = function() return true end
+	ChaosGuildBoss.wrapFurnish()
+	ChaosGuildBoss.wrapFurnish()
+	g.furnish(4)
+	ok(stones == 1, "hooked once, however often it is asked")
+	g.furnish = function() return true end
+	ChaosWrapChain.refresh()
+	g.furnish(4)
+	ok(stones == 2, "hooked again after a reload")
+	g.furnish = function() return false end
+	ChaosWrapChain.refresh()
+	g.furnish(4)
+	ok(stones == 2, "a hall that was not built gets no stone")
+	ChaosGuildBoss.decorate, g.furnish = decorate, furnish
+end
+
 print(string.format("guildboss_test: %d checks OK", checks))

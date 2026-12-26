@@ -412,6 +412,34 @@ do
 	WM.runs[9] = nil
 end
 
+-- /reload scripts with a map open (O1168): one chain beats, not one a load
+do
+	local W2 = ChaosWaystoneMods
+	pending = {}
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
+	W2.tickToken = nil
+	local function beat()
+		clock = clock + 1
+		local list = pending
+		pending = {}
+		for _, e in ipairs(list) do e.f((table.unpack or unpack)(e.args)) end
+		return #pending
+	end
+	W2.begin(9, 11, mods({"vitality"}))
+	eq(beat(), 1, "one chain")
+	dofile("data/scripts/chaos/waystone_mods.lua")
+	eq(beat(), 1, "the old chain goes on after a reload")
+	W2.begin(8, 12, mods({"vitality"}))
+	beat()
+	eq(beat(), 1, "a map opened after it: still one chain")
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
+	beat()
+	eq(#pending, 0, "no map open: the chain ends")
+	W2.begin(9, 11, mods({"vitality"}))
+	eq(beat(), 1, "and starts again with the next map")
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
+end
+
 print(string.format("waystone_mods_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

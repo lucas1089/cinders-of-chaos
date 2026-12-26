@@ -975,25 +975,15 @@ xpCb.onGainExperience = function(self, source, exp, rawExp)
 end
 xpCb:register(6)
 
-function W.wrapLoot()
-	local LC = ChaosLootConfig
-	if not LC or LC.rateMult == W.lootWrapped then
-		return
-	end
-	local original = LC.rateMult
-	W.lootWrapped = function(ctx)
-		local base = original
-		if type(base) == "function" then
-			local ok, v = pcall(base, ctx)
-			base = ok and tonumber(v) or 1
-		end
-		base = tonumber(base) or 1
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+function W.wrapLoot() -- one hook for good, also next to guild.lua's loot perk (O1168)
+	ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "realmwar", function(res, ctx)
 		if on() and ctx and ctx.player and buffOn(ctx.player) then
-			return base * (1 + cfg.rewards.buff.loot)
+			res[1] = (tonumber(res[1]) or 1) * (1 + cfg.rewards.buff.loot)
 		end
-		return base
-	end
-	LC.rateMult = W.lootWrapped
+	end, log)
 end
 
 -- ---------------------------------------------------------------- board

@@ -366,6 +366,40 @@ check(not T.economy(players[3], "faucet", "autoseller", 120), "staff never count
 local bot = mkPlayer(9, 350, 4)
 function bot:getStorageValue(key) return key == Chaos.storage.tester and 1 or -1 end
 check(not T.economy(bot, "faucet", "autoseller", 120), "tester bots never count")
+-- O1168: the reduced copy of a boss for a tester bot, and a boss only a bot hurt, are no fight of the players
+do
+	local f = T.acc.fight.Grimjaw
+	local seen, kills = f.seen, f.kills
+	ChaosTestersBoss = {creating = true}
+	local copy = mkMonster(9102, "Grimjaw")
+	cbs.onSpawn(copy, copy:getPosition(), false, true)
+	ChaosTestersBoss = nil
+	check(f.seen == seen and not copy.events.ChaosTelemetryBossFall, "a tester's copy is not counted")
+	local real = mkMonster(9103, "Grimjaw")
+	real.map = {[bot:getId()] = {}}
+	events.ChaosTelemetryBossFall.onDeath(real, nil, bot, bot)
+	eq(f.kills, kills, "a boss only a tester bot fought is no kill")
+	local wolf = mkMonster(9104, "Wolf")
+	wolf.master = players[1]
+	real.map[9104] = {}
+	events.ChaosTelemetryBossFall.onDeath(real, nil, wolf, wolf)
+	eq(f.kills, kills + 1, "a summon's hits are its master's")
+	f.seen, f.kills = seen, kills
+end
+-- O1168: on a generated world the marks are the world's own, and a campaign zone counts in its whole width
+do
+	T.poiMarks = nil
+	check(ChaosPlace.setData({schema = ChaosPlace.SCHEMA, world = "w", places = {}, poi = {version = "1", marks = {{k = "hunt", n = "Ash Road (5-9)", x = 40000, y = 40000, z = 7}}}}, "w"), "a world")
+	eq(T.huntAt({x = 40010, y = 40010, z = 7}), "Ash Road (5-9)", "the world's own mark")
+	eq(T.huntAt({x = 40300, y = 40010, z = 7}), nil, "far from it")
+	ChaosCampaignCore = {zoneAt = function(_, p) return p.x > 40200 and {name = "Ash Road", level = {5, 9}} or nil end}
+	ChaosCampaign = {idx = {}}
+	eq(T.huntAt({x = 40300, y = 40010, z = 7}), "Ash Road (5-9)", "the zone round it, under the mark's name")
+	eq(T.huntAt({x = 40300, y = 40010, z = 7}, "Rift"), "Rift", "an instance first")
+	ChaosCampaign, ChaosCampaignCore = nil, nil
+	ChaosPlace.setData(nil, "")
+	T.poiMarks = marks
+end
 creatures[bot:getId()] = nil
 
 -- casts

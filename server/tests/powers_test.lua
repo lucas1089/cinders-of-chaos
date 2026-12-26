@@ -674,6 +674,25 @@ for _, text in ipairs({"Death Blast", "Frost Nova", "Echo", "Hunter's Rush", "Em
 	ok(labels[text] ~= nil, text .. " label shown")
 end
 
+-- ---------------------------------------------------------------- /reload scripts (O1168): the aura of the running chain
+do
+	local function fight() for _, cb in ipairs(callbacks.onTargetCombat) do cb(burner, pack[1]) end end
+	local function beat()
+		hits = {}
+		local t = table.remove(timers)
+		t.fn()
+		return countHits(COMBAT_FIREDAMAGE)
+	end
+	fight()
+	local before = beat()
+	ok(before > 0, "the aura burns")
+	callbacks.onTargetCombat = {}
+	dofile("data/scripts/chaos/item_powers.lua")
+	clock = clock + 1000
+	fight()
+	eq(beat(), before, "the aura burns after a script reload")
+end
+
 -- ---------------------------------------------------------------- logout
 events.ChaosPowersLogout.onLogout(p)
 eq(ChaosPowersState[p:getId()], nil, "state cleared")
