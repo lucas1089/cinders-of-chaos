@@ -19,7 +19,7 @@ sys.path.append(str(FORGE_DIR.parent / "ci"))
 import testskip  # noqa: E402
 import forge  # noqa: E402
 from core.file_plan import PlanError  # noqa: E402
-from core.windows_store import PT, WindowsStore, parse  # noqa: E402
+from core.windows_store import PT, WindowsStore, parse, words_of  # noqa: E402
 
 BOARD = "client/overlay/modules/game_leaderboard/leaderboard.otui"
 
@@ -98,6 +98,12 @@ class WindowsTest(unittest.TestCase):
             self.assertIn(want, labels)
         for c in labels:
             self.assertTrue((REPO / c).is_file(), c)
+
+    def test_words(self) -> None:
+        self.assertEqual(words_of("tr('It\\'s \\\\ here')"), "It's \\ here")
+        self.assertEqual(words_of('tr("a\'b")'), "a'b")
+        for bad in ("tr('a'..x)", "x('a')", "tr('a", 'tr("' + "\\a" * 5000):  # the last one never ends its text: answered at once
+            self.assertIsNone(words_of(bad), bad[:20])
 
     def test_refusals(self) -> None:
         ok = self.one(BOARD, 0, [], "height", "20")

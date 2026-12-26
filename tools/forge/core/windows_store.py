@@ -22,7 +22,7 @@ TOKENS = "client/overlay/modules/client_chaos_theme/kit_tokens.lua"
 HEAD = re.compile(r"^( *)([A-Z]\w*)(?:\s*<\s*(\w+))?\s*$")
 PROP = re.compile(r"^( *)([!@&*]?[\w.\-]+)\s*:(?:\s+(.*?))?\s*$")
 STATE = re.compile(r"^( *)\$([!\w\- ]+):\s*$")
-TR = re.compile(r"""^tr\((["'])((?:\\.|(?!\1).)*)\1\)$""")
+TR = re.compile(r"""^tr\((["'])((?:\\.|(?!\1)[^\\\n])*)\1\)$""")
 WINDOWS = {"UIWindow", "UIMessageBox", "UIInputBox", "UIMiniWindow"}
 INT, PAIR, COLOUR, BOOL = re.compile(r"-?\d{1,4}\Z"), re.compile(r"-?\d{1,4} -?\d{1,4}\Z"), re.compile(r"(#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?|alpha)\Z"), re.compile(r"(true|false)\Z")
 ALIGN = ("left", "right", "center", "top", "bottom", "topLeft", "topRight", "bottomLeft", "bottomRight")
@@ -174,7 +174,7 @@ class WindowsStore(FilePlan):
             out: Dict[str, int] = {}
             for p in (self.repo / OVERLAY).rglob("*"):
                 if p.suffix in (".lua", ".otui") and not p.name.endswith("_test.lua") and p != self.repo / PT:
-                    for q in {m[0] for m in re.findall(r"""\btr\(((["'])(?:\\.|(?!\2).)*\2)""", p.read_text(encoding="utf-8", errors="ignore"))}:
+                    for q in {m[0] for m in re.findall(r"""\btr\(((["'])(?:\\.|(?!\2)[^\\\n])*\2)""", p.read_text(encoding="utf-8", errors="ignore"))}:
                         en = words_of(f"tr({q})") or ""
                         out[en] = out.get(en, 0) + 1
             self._uses = out
