@@ -6970,7 +6970,7 @@ and no work in the kill hook. `state` also sends `interval`, `intervals` and `ne
 
 **Storage keys** (all in `chaos_constants.lua`): 7100100 reserved (the retired Bottomless Loot Pouch), 7100101 Auto Seller,
 7100102 auto seller's corpse selling off, 7100152 "sell every X minutes" (5/10/15/30/60; unset = off), 7100103 the rarities it sells (packed, see Rarities), 7100104 name change tokens, 7100105 vocation change tokens, 7100106 Rarity
-Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death
+Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Infinite Scroll of Identify bought, 7100154 first unidentified drop explained (O1176)
 (`store_food_config.lua`; not in `chaos_constants.lua` yet, as the pouches' keys live in `pouches_config.lua`); global
 7100921-7100924 world buffs. Settings: `Chaos.shopServices`.
 
@@ -15776,6 +15776,28 @@ Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova ca
 - **Rewards** stay within 1.25x of what the Archivist's tales pay at the level (`curve`).
 - **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
   the storages), `tools/forge/hunt_test.py`.
+
+## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
+
+Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
+500 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+
+- **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
+  modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
+  tooltip, chat link or market listing can show what is not there.
+- **A unique** keeps its name and its marker (loot filter, beams and stash see a unique) and gets its numbers when it is
+  identified. Until then its passive and its set do not count.
+- **Where:** monster corpses (`forgeDrop`) and every reward chest or boss reward (`ChaosCrafting.dropItem`, `ChaosDropUnique`). What a
+  player makes or buys (orbs, the Gambler, Conquest, quests, the store, crafting) stays identified.
+- **What refuses it:** the orbs (`unidentified`), the Recipe Cube and item fusion (`hasFixedValues`), the Rarity Forge. It can be worn
+  with its base numbers only, traded, sold and salvaged.
+- **The scroll:** used on an item it takes that item; used any other way it takes everything the character carries, the best rarity
+  first, one scroll an item. The first unidentified drop of a character brings three scrolls and one line of help.
+- **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
+  back at the next login; 7100154 marks the first drop.
+- `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
+- Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
+- Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 

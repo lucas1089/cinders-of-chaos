@@ -206,6 +206,10 @@ HowData = {
 			{id = "who", en = "Every player. Start from a preset, then change any rule.", pt = "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
 			{id = "often", en = "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", pt = "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}
 		}},
+		{key = "identify", title = {en = "Unidentified items", pt = "Itens não identificados"}, rows = {
+			{id = "what", en = "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", pt = "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
+			{id = "who", en = "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 500 gold, and your first drop brings a few.", pt = "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 500 de ouro, e o seu primeiro item traz alguns."}
+		}},
 		{key = "itemfinder", title = {en = "Item Finder", pt = "Item Finder"}, window = "game_itemfinder", rows = {
 			{id = "what", en = "Search any item and see where it comes from: monsters, chests and rewards, recipes, NPC shops, the store, the Gambler and gathering. It also shows who buys it and what uses it.", pt = "Busque qualquer item e veja de onde ele vem: monstros, baús e recompensas, receitas, lojas de NPC, a loja, o Apostador e a coleta. Também mostra quem compra e onde ele é usado."},
 			{id = "who", en = "Every player. Type at least 2 letters of the name.", pt = "Todo jogador. Digite pelo menos 2 letras do nome."}

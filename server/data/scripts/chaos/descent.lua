@@ -1178,7 +1178,8 @@ local function rewardPlayer(run, pe, cleared, player)
 			local item = u and Game.createItem(u.id, 1)
 			if item then
 				if ChaosMakeUnique then
-					ChaosMakeUnique(item)
+					local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+					makeUnique(item)
 				end
 				giveEx(player, item)
 				uniqueId = u.id

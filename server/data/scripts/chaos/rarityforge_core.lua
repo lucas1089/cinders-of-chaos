@@ -27,6 +27,7 @@ local function num(v, d)
 end
 
 K.reasons = {
+	unidentified = "This item is unidentified. Use a Scroll of Identify on it first.",
 	notGear = "Only gear with a rarity can be forged.",
 	unique = "Uniques keep their stats: they cannot be forged.",
 	ruined = "A ruined item cannot be forged.",
@@ -89,6 +90,9 @@ end
 
 function K.check(cfg, info, level)
 	info = info or {}
+	if info.unidentified then
+		return nil, "unidentified"
+	end
 	if info.unique then
 		return nil, "unique"
 	end

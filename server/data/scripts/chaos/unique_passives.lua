@@ -121,7 +121,7 @@ function M.wornIds(player)
 		local item = player:getSlotItem(slot)
 		if item and CFG.passives[item:getId()] then
 			local ok, mark = pcall(item.getCustomAttribute, item, "chaos_unique")
-			if ok and mark and mark ~= 0 then
+			if ok and mark and mark ~= 0 and not (ChaosIdentify and ChaosIdentify.is(item)) then -- O1176: it sleeps until identified
 				ids[#ids + 1] = item:getId()
 			end
 		end

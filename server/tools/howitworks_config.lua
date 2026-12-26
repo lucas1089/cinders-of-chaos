@@ -596,6 +596,15 @@ P.features = {
 		often = {"The loot feed keeps your last {hist} kills. Click an item there to loot it while the corpse is on your screen.",
 			"O registro de saque guarda as suas últimas {hist} mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}},
 
+	{key = "identify", title = {"Unidentified items", "Itens não identificados"},
+		values = function(C, H)
+			return {price = 500}
+		end,
+		what = {"Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.",
+			"Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
+		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few.",
+			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns."}},
+
 	{key = "itemfinder", title = {"Item Finder", "Item Finder"}, window = "game_itemfinder",
 		values = function(C, H)
 			return {min = C.itemfinder.minQuery}
