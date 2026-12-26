@@ -70,6 +70,7 @@ class ForgeConfig:
     game_dir: str = ""
     lang: str = "pt-BR"
     port: int = 8765
+    auto_update: bool = True
     map_style_dirs: List[Dict[str, str]] = field(default_factory=list)
     study_dirs: List[Dict[str, str]] = field(default_factory=list)
 
@@ -133,6 +134,7 @@ class ForgeConfig:
             "game_dir": self.game_dir,
             "lang": self.lang if self.lang in VALID_LANGS else "pt-BR",
             "port": int(self.port) if self.port else 8765,
+            "auto_update": bool(self.auto_update),
             "map_style_dirs_count": len(style_dirs),
             "map_style_dirs": style_dirs,
             "study_dirs_count": len(study_dirs),
@@ -162,13 +164,14 @@ def load_config(path: Optional[Path] = None) -> ForgeConfig:
         game_dir=str(data.get("game_dir") or ""),
         lang=lang,
         port=port,
+        auto_update=data.get("auto_update") is not False,
         map_style_dirs=_clean_dir_entries(data.get("map_style_dirs"), VALID_MAP_STYLE_CATEGORIES),
         study_dirs=_clean_dir_entries(data.get("study_dirs")),
     )
 
 
 def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> ForgeConfig:
-    """Only allow safe UI preferences (lang, port) to be changed via HTTP.
+    """Only allow safe UI preferences (lang, port, auto_update) to be changed via HTTP.
 
     Directory roots (repo_dir, base_dir, pair_dir, map_style_dirs, study_dirs)
     stay controlled by the local tools/forge/forge.json file on disk to avoid
@@ -190,6 +193,7 @@ def validate_config_update(payload: Dict[str, Any], current: ForgeConfig) -> For
         game_dir=current.game_dir,
         lang=lang,
         port=port,
+        auto_update=payload.get("auto_update", current.auto_update) is not False,
         map_style_dirs=list(current.map_style_dirs or []),
         study_dirs=list(current.study_dirs or []),
     )

@@ -1979,6 +1979,7 @@
     openModal,
     closeModals,
     page: pages.page,
+    unsaved: () => pages.unsaved(),
     filesChanged,
     openDiffModal,
     renderDiffHtml,

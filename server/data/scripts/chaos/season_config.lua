@@ -66,6 +66,20 @@ return {
 		-- refused while any depot, the stash, the inbox or the store inbox holds an item, or the market or the Orb Exchange
 		-- holds an offer, an order or a delivery of the character (they would come back to it after the join)
 		requireEmptyDepot = true,
+		-- O1185: no head start. Refused (nothing is removed): a character that trained past these levels, or that bought
+		-- itself something which `store` below does not give to season characters. Gifts received do not count: anyone can
+		-- send one
+		maxSkill = 60, -- fist, club, sword, axe, distance, shielding
+		maxMagicLevel = 8, -- the vocations not listed below (Warrior, Thief and Monk lines)
+		magicLevelByVocation = {
+			[1] = 60, [5] = 60, [10] = 60, -- Mystic line
+			[20] = 60, [21] = 60, [22] = 60, -- Necromancer line
+			[23] = 60, [24] = 60, [25] = 60, -- Templar line
+			-- Ranger line: natural regeneration reaches 9 in 43 minutes (skill_model.lua formulas), 15 in 3 hours with food;
+			-- it cannot use a training rod or wand
+			[3] = 20, [7] = 20, [15] = 20
+		},
+		refuseBought = true, -- read from chaos_shop_purchases (shop.lua logs every purchase and gift)
 		regiveKit = true -- the new-player kit (newplayer.lua) is given again when the character had received it
 	},
 

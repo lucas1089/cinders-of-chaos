@@ -393,10 +393,10 @@ local CFG = {
 					fallback = "CONST_ME_MORTAREA", tip = "It follows you, then stops: walk out."}
 			},
 			timed = {
-				{key = "last_hearth", label = "Last Hearth", kind = "soak", radius = 2, total = 0.5, min = 1, missShare = 0.4,
+				{key = "last_hearth", label = "Last Hearth", kind = "soak", radius = 2, total = 0.3, min = 1, missShare = 0.4,
 					every = 45000, below = 0.8, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
 					text = "%s puts out the Last Hearth! Stand in the circle!",
-					tip = "Stand in the circle: alone you take half your health; nobody in it: 40% to all."}
+					tip = "Stand in the circle: alone you take 30% of your health; nobody in it: 40% to all."}
 			},
 			ref = {health = 163000, dps = 1100, uptime = 1, players = 1, limit = 900, solo = true}
 		},

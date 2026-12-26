@@ -65,6 +65,8 @@ Um sistema desligado não mostra janela nem cartão no menu, e os testes de bot 
 | Altar das Brasas, mecânica da Temporada 1 | `altar_config.lua` `enabled` | **só se passar** | Seção 3.3. |
 | Mapa da campanha, continente contínuo | mundo instalado, `mapName` | **sim, se estável** | Seção 3.5. |
 | PvP | `pvp_optin_config.lua` `enabled` (O986) | **só opcional, por escolha do jogador** | Seção 3.6. |
+| Masmorras novas 11, 12 e 13 | `areagen_config.lua` `enabled` de `cellars`, `cloister` e `priory` | **só se passarem** (O1174) | Um bot conclui cada uma no nível dela: 50, 100 e 300. O tempo medido na dificuldade 6 fica abaixo de 15 minutos. Uma pessoa aprova no cliente. Contingência: `enabled = false` na masmorra que falhar. |
+| Mecanismos das oito masmorras geradas | `dungeon_mechs_config.lua` `enabled` | **só se passarem** (O1173) | O mesmo portão: o bot termina o mecanismo sem o portão ceder, o tempo fica abaixo de 15 minutos na dificuldade 6 e uma pessoa aprova no cliente. Contingência: `enabled = false`. O chefe volta a abrir só com 85% dos monstros. |
 | Moedas de teste | `beta_config.lua` `enabled` | ligado | 500 por conta (dono, 22/12/2026). Desligar no lançamento. |
 | Modo beta, limites diários e semanais | `beta_mode_config.lua` `enabled` | **desligado** (dono, 22/12/2026) | Os limites diários e semanais valem no beta, para medir o ritmo real. |
 | Bazar de personagens | `bazaar_config.lua` | desligado (O868) | |

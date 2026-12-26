@@ -9,6 +9,7 @@
 --                       Vault, the generated dungeons 6-9; dungeons_difficulty.lua D.healthCurves); without it the
 --                       client's panel shows the table's 100-1300%
 --                       weekly = {label, theme, seed, current, resetIn, boards}: the Weekly Challenge (weekly_challenge.lua)
+--                       chestUpTo = N: the boss chest opens for who enters up to level N; absent: no limit
 --                     solo / group {id,diff,top=[{name,time,self?}]}      (time in ms)
 --                     queue {id,joined}   stopQueue   queueUpdate {id,queue,estimated}
 --                     prepare            start {boss,left,duration,objectives,need}
@@ -468,7 +469,9 @@ local function dungeonPayload(player, id, dg)
 		-- the dungeon's own health curves for the difficulty panel (nil: the table's, old clients ignore it)
 		health = DIFF.healthCurves(extra.bossName and extra.bossHealth or nil, extra.trashHealth),
 		-- the Weekly Challenge (weekly_challenge.lua): {label, theme, seed, current, resetIn, boards} (old clients ignore it)
-		weekly = extra.weeklyInfo and extra.weeklyInfo(player) or nil
+		weekly = extra.weeklyInfo and extra.weeklyInfo(player) or nil,
+		-- the highest level at the entry that still gets the boss chest (areagen_config.lua chest.upTo); nil: no limit
+		chestUpTo = extra.chestUpTo
 	}
 end
 
@@ -845,7 +848,7 @@ local function endRun(run, success, reason)
 		-- a generated dungeon's boss chest and achievement counters (areagen.lua registerDungeon)
 		if extra.onClear then
 			pcall(extra.onClear, p, {difficulty = run.difficulty, ms = elapsed, deaths = run.deaths, size = run.size or #memberInfo,
-				total = run.total})
+				total = run.total, level = run.levels[guid]})
 		end
 	end
 
@@ -1170,6 +1173,7 @@ local function startRun(dungeonId, difficulty, players, side)
 		difficultyStart = difficulty, -- competitive records: a run whose difficulty changed is not valid
 		side = side or "player", -- "tester": the testers' own run, never ranked or recorded (O589)
 		members = {}, -- [guid] = origin Position
+		levels = {}, -- [guid] = the level at the entry: the boss chest's limit reads it, so a level won inside closes no chest
 		startedAt = nowMs(),
 		deaths = 0,
 		lastPercent = -1,
@@ -1228,6 +1232,7 @@ local function startRun(dungeonId, difficulty, players, side)
 		leaveQueue(guid, false)
 		send(p, "prepare")
 		run.members[guid] = p:getPosition()
+		run.levels[guid] = p:getLevel()
 		runOfPlayer[guid] = run
 		p:registerEvent("ChaosDungeonKill")
 		p:registerEvent("ChaosDungeonDeath")
@@ -1279,6 +1284,15 @@ local function startRun(dungeonId, difficulty, players, side)
 	if run.mech then
 		ChaosDungeonMechs.greet(run)
 	end
+	if extra.chestUpTo then -- a chest closed to this level is told at the entry, not after the boss
+		for _, p in ipairs(players) do
+			if run.levels[p:getGuid()] > extra.chestUpTo then
+				p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p,
+					"The boss chest of %s stays closed for you in this run: it opens for heroes who enter up to level %d.",
+					titleOf(dungeonId, dg), extra.chestUpTo))
+			end
+		end
+	end
 
 	addEvent(function(runId)
 		local r = runs[runId]
@@ -1328,6 +1342,9 @@ local function stallCheck(run, extra, percent, left, monsterList, bossName)
 	run.progressAt = run.progressAt or run.startedAt
 	if not st or left <= 0 or now - run.progressAt < st.seconds * 1000 then
 		return
+	end
+	if percent >= cfg.progressNeeded then
+		return -- the kills are enough and the mechanism holds the gate (O1173): the last monsters are not what is missing
 	end
 	if percent >= st.minPercent and not (run.mech and ChaosDungeonMechs.holds(run)) then
 		run.unlocked = true
@@ -1518,6 +1535,9 @@ tick = function()
 					for _, p in ipairs(memberPlayers(run)) do
 						send(p, "killed", {percent = percent, left = monsters})
 					end
+				end
+				if percent >= cfg.progressNeeded then
+					run.neededAt = run.neededAt or nowMs() -- the mechanism's wait counts from here: more kills do not start it again
 				end
 				if not run.unlocked and percent >= cfg.progressNeeded then
 					if run.mech and ChaosDungeonMechs.holds(run) then
@@ -1903,9 +1923,22 @@ function ChaosDungeons.probe(player)
 		scaled = scaled, bossScaled = boss and scaledBy[boss:getId()] == run or nil,
 		weekly = (ChaosWeeklyChallengeConfig and ChaosWeeklyChallengeConfig.dungeon and ChaosWeeklyChallengeConfig.dungeon.id == run.dungeonId)
 			and true or nil,
-		endsIn = run.durationMs and math.max(0, math.floor((run.startedAt + run.durationMs - nowMs()) / 1000)) or nil}
+		endsIn = run.durationMs and math.max(0, math.floor((run.startedAt + run.durationMs - nowMs()) / 1000)) or nil,
+		mech = run.mech and {kind = run.mech.spec.kind, done = run.mech.done, need = run.mech.need, optional = run.mech.optional,
+			gaveWay = run.mech.yielded} or nil}
+	-- the next piece of the mechanism (O1173), with what the use packet needs: the client id and the place in the stack
+	local piece = run.mech and ChaosDungeonMechs.nextPiece(run, player) or nil
+	if piece and piece.id then
+		local it = ItemType(piece.id)
+		piece.clientId = it and it:getClientId() or nil
+		local okS, index = pcall(function()
+			local tile = Tile(Position(piece.x, piece.y, piece.z))
+			return tile:getThingIndex(tile:getItemById(piece.id))
+		end)
+		piece.stack = okS and index or 1
+	end
 	out.guide = DC.guide({pos = plain(pos), percent = run.lastPercent, unlocked = run.unlocked and true or false,
-		ended = run.ended and true or false, monster = monster, bossPos = bossPos})
+		ended = run.ended and true or false, monster = monster, bossPos = bossPos, piece = piece, need = cfg.progressNeeded})
 	return out
 end
 

@@ -13,10 +13,12 @@
 -- seconds: what the mechanism adds to a run (dungeons_difficulty.lua D.runSeconds `mech`)
 return {
 	enabled = true,
-	aid = 47142, -- the things a player uses; 47143 .. 47149 free
+	aid = 47142, -- the things a player uses
+	still = 47143, -- the seals and the used pieces: nothing to use, but nobody moves them either; 47144 .. 47149 free
 	tickMs = 1000,
-	-- the gate never stays shut for good: this long with no kill counted and no step of the mechanism, it gives way
-	yieldSeconds = 150,
+	-- the gate never stays shut for good: this long after the kills were enough, or after the last real step of the mechanism, it gives way.
+	-- Longer than any `seconds` below (waiting is never the quick way), short enough for a run at difficulty 6 (tests/areagen_test.lua)
+	yieldSeconds = 120,
 	roomGap = 12, -- tiles between two places of one mechanism, where the map allows it
 	use = {limitMs = 500},
 	sting = 0.10, -- of the full health: a wrong lever
@@ -27,7 +29,7 @@ return {
 	areas = {
 		cellars = {kind = "light", need = 3, seconds = 30, id = 25531, gone = 25532, count = 3,
 			title = "Light the cold braziers",
-			start = "The cellar wakes in the dark. Light the three braziers."},
+			start = "The cellar wakes in the dark. Use the three braziers to light them. Each one calls enemies."},
 		cloister = {kind = "totems", need = 3, seconds = 45, monster = "Spore Totem", health = 1, every = 3, radius = 5, heal = 6, fx = 15,
 			title = "Break the plague totems",
 			start = "Three totems heal whatever stands near them. Break them."},
@@ -40,7 +42,7 @@ return {
 			colours = {{id = 23496, name = "red"}, {id = 23497, name = "yellow"}, {id = 23498, name = "green"}}},
 		marrow = {kind = "seals", need = 3, seconds = 75, id = 17244, gone = 17246, hold = 18, radius = 3, slip = 0.5,
 			waves = {{at = 0.05, count = 3}, {at = 0.55, count = 3}}, ring = 18,
-			title = "Hold the bone seals",
+			title = "Break the bone seals",
 			start = "Three bone seals keep the crypt shut. Stand by each one until it breaks."},
 		crucible = {kind = "valves", need = 3, seconds = 45, id = 23158, gone = 23159,
 			hazard = {element = "fire", pct = 14, warn = 4, hit = 16, every = 4, warnMs = 1400},
@@ -60,7 +62,7 @@ return {
 	},
 	messages = {
 		wrong = "Wrong lever. The order is %s.",
-		lever = "The %s lever holds. %d of %d.",
+		lever = "The %s lever is in place. %d of %d.",
 		lit = "The brazier burns. %d of %d.",
 		seal = "A seal breaks. %d of %d.",
 		valve = "The fire dies here. %d of %d.",
@@ -70,10 +72,11 @@ return {
 		altarGuard = "Something guards the altar. Kill it, then break the altar.",
 		altarLate = "The boss is already awake. The altar is cold.",
 		take = "You carry the flame. It lasts %d seconds.",
-		out = "The flame went out.",
+		out = "The flame went out. Take it again at its source.",
 		cold = "Bring the flame here.",
 		fed = "The hearth burns. %d of %d.",
 		done = "What held the gate is broken.",
+		doneEarly = "Mechanism complete. The gate opens when %d%% of the monsters are dead.",
 		holds = "Enough of them are dead, but the gate still holds: %s.",
 		yields = "The gate gives way by itself."
 	}
