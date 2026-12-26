@@ -249,10 +249,10 @@ local CFG = {
 				{key = "skyfall", label = "Skyfall", kind = "los", hideMs = 3500, every = 60000, below = 0.8, share = 0.6,
 					pillars = {{-4, 0}, {4, 0}, {0, 5}}, hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA",
 					text = "%s calls down the sky! Hide behind a pillar!", tip = "Hide behind a pillar."},
-				{key = "conduit", label = "Conduit", kind = "soak", radius = 2, total = 0.6, min = 1, missShare = 0.45,
+				{key = "conduit", label = "Conduit", kind = "soak", radius = 2, total = 0.35, min = 1, missShare = 0.45,
 					every = 45000, below = 0.6, hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA",
 					text = "%s charges a Conduit! Stand in the circle!",
-					tip = "Stand in the circle: alone you take 60% of your health, a party splits it; nobody in it: 45% to all."}
+					tip = "Stand in the circle: alone you take 35% of your health, a party splits it; nobody in it: 45% to all."}
 			},
 			ref = {health = 1200000, dps = 3000, uptime = 0.75, players = 1, limit = 840, solo = true, weakDps = 1950}
 		},
@@ -415,10 +415,10 @@ local CFG = {
 					tip = "At 50% she takes 70% less damage until the 2 Gilded Wards die."}
 			},
 			timed = {
-				{key = "last_hymn", label = "Last Hymn", kind = "soak", radius = 2, total = 0.6, min = 1, missShare = 0.45,
+				{key = "last_hymn", label = "Last Hymn", kind = "soak", radius = 2, total = 0.35, min = 1, missShare = 0.45,
 					every = 45000, below = 0.8, hit = "holy_hit", fallback = "CONST_ME_HOLYAREA",
 					text = "%s sings the Last Hymn! Stand in the circle!",
-					tip = "Stand in the circle: alone you take 60% of your health; nobody in it: 45% to all."}
+					tip = "Stand in the circle: alone you take 35% of your health; nobody in it: 45% to all."}
 			},
 			ref = {health = 615000, dps = 4106, uptime = 1, players = 1, limit = 900, solo = true}
 		},
@@ -686,10 +686,10 @@ local CFG = {
 					fallback = "CONST_ME_MORTAREA", tip = "Her censer swings a ring: hug her or run out past it."}
 			},
 			timed = {
-				{key = "last_rites", label = "Last Rites", kind = "soak", radius = 2, total = 0.5, min = 1, missShare = 0.4,
+				{key = "last_rites", label = "Last Rites", kind = "soak", radius = 2, total = 0.3, min = 1, missShare = 0.4,
 					every = 45000, below = 0.8, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
 					text = "%s reads the Last Rites! Stand in the circle!",
-					tip = "Stand in the circle: alone you take half your health; nobody in it: 40%."}
+					tip = "Stand in the circle: alone you take 30% of your health; nobody in it: 40%."}
 			},
 			ref = {health = 74153, heal = 0, dps = 583, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},

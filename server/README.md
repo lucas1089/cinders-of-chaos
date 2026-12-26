@@ -17231,7 +17231,7 @@ resistance, the player lives.
 | Ascended Morvane | Dirge of the Empty Throne (channel + totem) | 9.0 s | Kill the Hollow Totem before the cast ends. |
 |  | Crown of Night (line of sight) | 3.5 s | Hide behind a pillar. |
 | Ascended Thalcyra | Skyfall (line of sight) | 3.5 s | Hide behind a pillar. |
-|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 60% of your health, a party splits it; nobody in it: 45% to all. |
+|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 35% of your health, a party splits it; nobody in it: 45% to all. |
 | Ysgrath the Cinderheart | The Last Light (channel + totem) | 9.0 s | Kill the Ember Totem before the cast ends. |
 |  | Cinder Wardstone (adds: immune) | 60% health | At 60% it is immune until the 3 Cinder Wardstones die. |
 |  | Cinderburn (stacks) | on its hits | Its hits stack Cinderburn (+4% damage taken): let it fall off between pulls. |
@@ -17255,7 +17255,7 @@ resistance, the player lives.
 |  | Furnace Heart (channel + totem) | 9.0 s | Kill the Bellows Totem (about 5 s alone) before the cast ends. |
 | Vaelith the Fallen Seraph | Fallen Cross (cross) | 2.7 s | Beams of light through her: stand on a diagonal. |
 |  | Judgement (follow) | 2.7 s + 1.5 s follow | It follows you, then stops: walk out. |
-|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 60% of your health; nobody in it: 45% to all. |
+|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 35% of your health; nobody in it: 45% to all. |
 |  | Gilded Ward (adds: shield) | 50% health | At 50% she takes 70% less damage until the 2 Gilded Wards die. |
 | Azhkarrath the Chained Wyrm | Pyre Breath (line) | 2.6 s | A three-wide beam towards you: sidestep. |
 |  | Chain Lash (ring) | 2.6 s | Her chains sweep a ring: hug her or run out. |
