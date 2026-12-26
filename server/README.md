@@ -6473,11 +6473,29 @@ is owned or cannot apply; items are given first and taken back if a later part f
 
 **Starter packs** (category Starter, `oncePerAccount`, `maxLevel`, not giftable; hidden once the account bought one and
 for characters above the level): Novice 250 (worth 355; up to level 50: Gale Ring aura, 100 Great Spirit Potions,
-100 Supreme Health Potions (5 Stamina Extensions until 2026-10-15), 3 Pact days), Adventurer 450 (worth 855; up to level 150: Loot Bag, Armoured War Horse, 100
-Ultimate Health and 100 Great Mana Potions, 7 Pact days), Champion 750 (worth 1500; up to level 300: Auto Seller,
-Discoverer outfit with addons, 100 Supreme Health Potions, 14 Pact days). No gear, no power, no orbs. Pact days go
+100 Supreme Health Potions (5 Stamina Extensions until 2026-10-15), 3 Pact days). The Adventurer and Champion packs
+went with O1175 ("Value packs" below). No gear, no power, no orbs. Pact days go
 through `ChaosPact.grantDays(player, days, "store")` (`shop_config.lua` `pact`); without the Pact that part is skipped.
 The coin side of a starter offer is the one-time Starter Coins pack below.
+
+**Value packs (O1175)** (owner 2026-12-26, category Value Packs, pt-BR "Kits"): four packs at 20% off, once per account, no
+level limit, not giftable.
+
+| Pack | Parts | Alone | Price |
+|---|---|---|---|
+| Essentials | Premium 30 days, Loot Bag, Auto Seller | 749 | 599 |
+| Total Comfort | Pact and Premium 30 days, Loot Bag, the four pouches | 1399 | 1119 |
+| Organizer | the pouches for orbs, Rift Keys, gems and runes | 650 | 519 |
+| Style | Armoured War Horse, Vorondor Flames, the Ember orbiting aura | 950 | 759 |
+
+- `pack = true` with `cost` and `pct`: the price is the smaller of `cost` and `pct` % off what the parts cost this player now.
+  Parts the character has are left out (pouches too: `ChaosPouches.has`), a sale and the account discount count, so the
+  saving shown is the true one. A pack with nothing new for the player is not shown.
+- The Pact part of Total Comfort costs 200, what the Pacto Completo adds to Premium (499 - 299), so its sum is the cheapest way to
+  buy the parts alone.
+- `hero = true`: a big card on the store's home page (at most two): the parts as pictures with name and price in the tooltip, the
+  struck sum and "You save N". The offer carries `hero` and `parts`; an older client shows a usual card.
+- Tests: `tests/shop_test.lua` (prices, true saving under a sale, owned parts, once per account), client `shop_ui_test.lua`.
 
 **Fairness.** The orbs with a random result are not sold any more (Upheaval, Fate, Awakening, Gilding, Erasure, Unmaking,
 Sockets, Grafting, Tempering, Reforging): Crafting kept 10 Whetstones (5 per week), Orb of Excision and Orb of Binding (3

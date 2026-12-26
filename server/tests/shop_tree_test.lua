@@ -114,7 +114,7 @@ local PARENT = {
 		"Kill Effects", "Spell Effects", "Loot Labels", "Chat Colours", "Name Plates", "Pets", "Appearances",
 		"Portal Styles", "Hideout Decorations"}
 }
-local TOP = {Starter = true, Bundles = true, ["Themed Sets"] = true, ["Founder Pack"] = true}
+local TOP = {Starter = true, ["Value Packs"] = true, Bundles = true, ["Themed Sets"] = true, ["Founder Pack"] = true}
 local byName = {}
 for _, c in ipairs(cfg.categories) do byName[c.name] = c end
 eq(#cfg.groups, 3, "three parents")

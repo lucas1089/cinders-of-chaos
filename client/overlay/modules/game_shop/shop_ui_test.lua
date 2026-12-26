@@ -85,12 +85,13 @@ local WINDOW_IDS = { 'infoPanel', 'points', 'buy', 'searchText', 'rail', 'detail
   'storePages', 'shopPage', 'payPage', 'transferPage', 'sendCoinsButton' }
 for _, id in ipairs(WINDOW_IDS) do eq(hasId(id), true, 'shop.otui defines id ' .. id) end
 for _, st in ipairs({ 'ShopRail', 'ShopRailItem', 'ShopRailCreature', 'ShopRailImage', 'ShopChip', 'ShopCard', 'ShopCardItem',
-  'ShopCardCreature', 'ShopCardImage', 'ShopSection', 'StoreTab', 'StorePage', 'GiftOfferDialog' }) do eq(hasStyle(st), true, 'shop.otui defines style ' .. st) end
+  'ShopCardCreature', 'ShopCardImage', 'ShopSection', 'ShopHeroCard', 'ShopPackSection', 'ShopPartItem', 'ShopPartCreature', 'StoreTab', 'StorePage', 'GiftOfferDialog' }) do eq(hasStyle(st), true, 'shop.otui defines style ' .. st) end
 
 -- the children each style has (ids of shop.otui)
 local STYLE_CHILDREN = {
   ShopRail = { 'bar', 'art', 'name', 'count' }, ShopCard = { 'art', 'title', 'sub', 'coin', 'price', 'oldPrice', 'badge' },
-  ShopSection = { 'title', 'note', 'seeAll', 'grid' },
+  ShopSection = { 'title', 'note', 'seeAll', 'grid' }, ShopPackSection = { 'title', 'heroes', 'grid' },
+  ShopHeroCard = { 'title', 'badge', 'parts', 'sub', 'coin', 'price', 'oldPrice', 'saving' },
 }
 local STYLE_EXTRA = { Item = 'item', Creature = 'creature', Image = 'image' }
 local function createWidget(style, parent)
@@ -246,7 +247,7 @@ local weekly = {}
 for i = 1, 5 do weekly[i] = item('Week ' .. i, 10 * i, i == 1 and { tags = { 'Featured' }, oldCost = 12, cost = 10 } or nil) end
 feed('category_page', { category = 2, page = 1, offers = weekly })
 feed('category_page', { category = 3, page = 1, offers = { item('Frostborn Set', 400, { tags = { 'New' } }), item('Infernal Set', 500) } })
-feed('category_page', { category = 1, page = 1, offers = { item('Novice Pack', 20), item('Adventurer Pack', 90) } })
+feed('category_page', { category = 1, page = 1, offers = { item('Novice Pack', 20), item('Second Pack', 90) } })
 local before = #sent
 homeRetry.fn()
 eq(#sent, before, 'every page came: nothing asked again')
@@ -616,4 +617,34 @@ do
 end
 
 if fails > 0 then print(fails .. ' of ' .. checks .. ' checks FAILED') os.exit(1) end
+-- the packs (O1175): two big cards on top of the home page, the others under them, the true saving, the parts
+do
+  local parts = { { title = 'Loot Bag', cost = 250, type = 'item', item = 32081, count = 1 },
+    { title = 'War Horse', cost = 350, type = 'outfit', outfit = { type = 426 } } }
+  local pcats = { { name = 'Value Packs', size = 3, type = 'item', item = 1988, pages = 1 }, cats[2] }
+  feed('category_groups', {})
+  feed('categories', pcats, { points = 5000, buyUrl = '' })
+  showHome()
+  feed('category_page', { category = 1, page = 1, offers = {
+    item('Essentials Pack', 599, { hero = true, parts = parts, oldCost = 749, tags = { 'Pack -20%' } }),
+    item('Organizer Pack', 519, { parts = parts, oldCost = 650 }),
+    item('Total Comfort Pack', 1119, { hero = true, parts = parts, oldCost = 1399 }) } })
+  local s = id('home'):getChildren()[1]
+  eq(s.style, 'ShopPackSection', 'the packs come first')
+  eq(#s.heroes:getChildren(), 2, 'two big cards')
+  eq(#s.grid:getChildren(), 1, 'the third pack is a usual card')
+  local hero = s.heroes:getChildren()[2]
+  eq(hero.title:getText(), 'Total Comfort Pack', 'the name')
+  eq(hero.saving:getText(), 'You save 280', 'the saving is the two prices apart')
+  eq(hero.oldPrice:isVisible(), true, 'the struck price is always there')
+  eq(#hero.parts:getChildren(), 2, 'a picture per part')
+  eq(hero.parts:getChildren()[1].props.tooltip, 'Loot Bag: 250', 'with its name and price')
+  hero.onMousePress(hero, nil, 1)
+  eq(hero:isChecked(), true, 'a big card is picked as any other')
+  sent = {}
+  hero.parts:getChildren()[1].onMousePress(nil, nil, 1)
+  eq(id('dTitle'):getText(), 'Total Comfort Pack', 'a click on a part picks the card')
+  eq(hero.sel.offer, 3, 'and Buy sends the offer the server has at that place')
+end
+
 print('shop_ui_test: ' .. checks .. ' checks OK')
