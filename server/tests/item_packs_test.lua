@@ -110,9 +110,14 @@ dofile("data/lib/chaos_unique_specs.lua")
 dofile("data/lib/chaos_unique_items.lua")
 dofile("data/scripts/chaos/loot.lua")
 local L = ChaosLoot
-local packUniques = 0
+local packUniques, forge = 0, {}
 for _, e in ipairs(ChaosUniqueItems) do
-	if e.pair then
+	if e.forge then -- a unique of the Forge (O1156): any piece of the packs that is no pack unique, from the piece's pair on
+		local p = P.piece(e.id)
+		forge[e.id] = true
+		check((e.pair == 100 or e.pair == 113) and ChaosUniqueSpecs[e.id] and #e.monsters >= 1, "forge unique: " .. e.name)
+		check(not p or p.tier ~= "unique", "forge unique on a free piece: " .. e.name)
+	elseif e.pair then
 		packUniques = packUniques + 1
 		local p = P.piece(e.id)
 		check(e.pair == 100 and p and p.tier == "unique" and e.level == p.level and e.bossOnly, "pack unique on its piece: " .. e.name)
@@ -126,7 +131,7 @@ P.PAIR100 = false
 local function countPack()
 	local n = 0
 	for _, e in ipairs(L.uniqueList()) do
-		if P.isPack(e.id) then
+		if P.isPack(e.id) and not forge[e.id] then
 			n = n + 1
 		end
 	end

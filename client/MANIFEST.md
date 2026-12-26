@@ -10281,6 +10281,23 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 125 (O1172; built 2026-12-26; `PAIR_ASSETS` 125; windows-assets 7d5ed44b (owner 2026-12-26 "pode montar e publicar o par 125"))
+
+- **Content.** Pair 124 plus the lot 125 of `art_import/forge_objects/objects.json`: the 135 pieces of the land of rot and the blighted crypt
+  (O1170), items 48613-48747. The next Forge lot is pair 126, items from 48748, outfits from 3799.
+- **Build.** `forge_objects.py build P124/Tibia.dat P124/Tibia.spr OUT`, then `live`. md5: dat e61fd7f5e06aaa079607025752f90dbd
+  (17,324,981 bytes), spr 29722cffceece17556ecd2be2e8a164f (1,791,334,795 bytes).
+- **Side limit.** The build stopped at the blight matron, 8 x 8 tiles: the size byte of an item or outfit is 32 x the longer side, so 7 tiles is
+  the most. Her canvas had an empty tile up and left; she is 7 x 7 now, the same pixels at the same place. `forge_objects.py check` and the
+  Forge's assembler refuse 8 tiles for items and outfits (effects keep 8).
+- **Archive**: the pair 124 recipe with `--mtime='2026-12-26 00:00:00Z'`: 218,825,652 bytes, sha256
+  6c1edd07af22c052edb40ea02b38c81ff6cb4a1800e93068421371ff0d2c3453; parts 00
+  1955d819a0d127dca56d25c56838f3d2240d1e90a85e36549e5c07dbf9f57bfe, 01 14807b49819517e7581eb3340fcc25cb0393047bd0e9cca02f5c9ad72c94cfa7,
+  02 (19,596,212 bytes) 4837c3eeadad6d1d4fa57c4fc730960b40b7fbffd05ad910e00301e7738fa235; read back to the md5s above.
+- **Checks run here**: the 85 run lines of the live-pair job. The five pair tables of the client are made again (only the md5 moves).
+- **Left.** Not seen in a client yet. Owner steps: a client package, then admin app Comandos > "Par do cliente" > Gravar 125, then the server
+  update.
+
 ## Pair 124 (O1135; built 2026-12-24; `PAIR_ASSETS` 124; windows-assets 2e7603c6 (owner 2026-12-25, card "Publicar o par 124"))
 
 Owner 2026-12-24: "Slagboarer, slagboarer queen e vharzul são os mais fracos. Pode refazer os 3", then "Aprovar os três" on the pictures.
@@ -10334,6 +10351,18 @@ pair before it must end at effect 10442 and missile 446 (pair 122 after step 9).
   appends the lot, then `live` reads every picture back. Another pair is refused; `--trial` pads an older one, only to look at.
 - **Publish.** As any pair: windows-assets, `PAIR_ASSETS`, then `chaosClientPair`. Install step `forgeobjects` reads
   `server/data/items/forge_objects.csv`, each row waits for its lot's pair.
+
+## Land of rot and blighted crypt (O1170, joins pair 125; prepared and built 2026-12-26)
+
+Two places for the map after a video and a picture the owner sent. Every pixel is drawn by `client/tools/sprites/realms_rot.py`, with the
+shapes and textures of `realms_grounds.py` and `realms_solids.py`. No picture was copied or read.
+
+- **Lot.** 135 items, client 48613-48747, server 52613-52747, keys `rl_*` and `tc_*` in lot 125 of `art_import/forge_objects/objects.json`.
+- **Tool.** `gen_rot_realms.py make --write` draws the sheets, then `forge_objects.py table --write` and `server/tools/gen_editor_brushes.py`.
+  `check` holds the lot, `scene rot|crypt OUT.mp4` films a sample map with the light of its pieces (never committed).
+- **By hand only.** The acid runnels, the drains and falls on a wall, the cliff maw, the walls of rock and meat and of roots, and the acid's own
+  rim are for the map editors. The falls and drains go on the floor tile south-east of the wall tile they pour from.
+- **Pair 125.** `forge_objects.py build P124/Tibia.dat P124/Tibia.spr OUT`; `client_pair.PAIR_ROT`.
 
 ## Abyss and astral heaven (O1121, joins pair 123; prepared 2026-12-24, built 2026-12-24 in pair 123)
 

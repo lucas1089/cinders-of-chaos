@@ -729,7 +729,7 @@ function A.deliver(player, run)
 			end
 			if pick then
 				local rarity = L.upgradeRarity("boss", L.stockRarity(), itemFind * 1.5)
-				local item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(pick.itemId, rarity,
+				local item = ChaosCrafting and ChaosCrafting.createItem and (ChaosCrafting.dropItem or ChaosCrafting.createItem)(pick.itemId, rarity,
 					bossLevel(def)) or Game.createItem(pick.itemId, 1)
 				if item and ChaosVeiled and ChaosVeiled.rollReward then
 					ChaosVeiled.rollReward(item, {ascended = true}) -- veiled.lua
@@ -745,7 +745,8 @@ function A.deliver(player, run)
 				local item = Game.createItem(e.id, 1)
 				if item then
 					if ChaosMakeUnique then
-						ChaosMakeUnique(item)
+						local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+						makeUnique(item)
 					end
 					inbox = giveEx(player, item) or inbox
 					if ChaosUniqueIntro then -- O467

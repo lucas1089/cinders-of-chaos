@@ -1706,6 +1706,217 @@
    "colour": "#d8501a"
   },
   {
+   "key": "rot",
+   "words": [
+    "rot",
+    "podridao",
+    "podre",
+    "apodrecida"
+   ],
+   "role": "area",
+   "source": "brush:cinders dead meat",
+   "grounds": [
+    [
+     52613,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "rl_drops_a",
+     "items": [
+      [
+       52728,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": false
+    },
+    {
+     "name": "rl_drops_b",
+     "items": [
+      [
+       52729,
+       1
+      ]
+     ],
+     "density": 0.02,
+     "block": false
+    },
+    {
+     "name": "rl_boils_small",
+     "items": [
+      [
+       52718,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": false
+    },
+    {
+     "name": "rl_ribs",
+     "items": [
+      [
+       52716,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "rl_knot",
+     "items": [
+      [
+       52731,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": true
+    },
+    {
+     "name": "rl_maw_small",
+     "items": [
+      [
+       52721,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": false
+    }
+   ],
+   "scale": 7,
+   "smooth": 4,
+   "share": 0.34,
+   "width": 3,
+   "colour": "#371019"
+  },
+  {
+   "key": "blood_sea",
+   "words": [
+    "blood",
+    "sangue"
+   ],
+   "role": "water",
+   "source": "brush:cinders sea of blood",
+   "grounds": [
+    [
+     52639,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 9,
+   "smooth": 3,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#8f0d12"
+  },
+  {
+   "key": "blight",
+   "words": [
+    "blight",
+    "infestada",
+    "infestacao",
+    "praga"
+   ],
+   "role": "area",
+   "source": "brush:cinders blighted crypt slabs",
+   "grounds": [
+    [
+     52640,
+     100
+    ]
+   ],
+   "decor": [
+    {
+     "name": "tc_stud",
+     "items": [
+      [
+       52744,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "tc_bloom",
+     "items": [
+      [
+       52739,
+       1
+      ]
+     ],
+     "density": 0.006,
+     "block": true
+    },
+    {
+     "name": "tc_bloom_small",
+     "items": [
+      [
+       52740,
+       1
+      ]
+     ],
+     "density": 0.01,
+     "block": false
+    },
+    {
+     "name": "tc_rubble",
+     "items": [
+      [
+       52738,
+       1
+      ]
+     ],
+     "density": 0.008,
+     "block": true
+    },
+    {
+     "name": "tc_column",
+     "items": [
+      [
+       52735,
+       1
+      ]
+     ],
+     "density": 0.004,
+     "block": true
+    }
+   ],
+   "scale": 10,
+   "smooth": 3,
+   "share": 0.34,
+   "width": 3,
+   "colour": "#1a2620"
+  },
+  {
+   "key": "acid",
+   "words": [
+    "acid",
+    "acido"
+   ],
+   "role": "water",
+   "source": "brush:cinders seething acid",
+   "grounds": [
+    [
+     52667,
+     100
+    ]
+   ],
+   "decor": [],
+   "scale": 9,
+   "smooth": 3,
+   "share": 0.25,
+   "width": 3,
+   "colour": "#4fc21a"
+  },
+  {
    "key": "night",
    "words": [
     "night",

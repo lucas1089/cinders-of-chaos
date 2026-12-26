@@ -996,12 +996,9 @@ local function onBoardData(data)
   showBoard()
 end
 
-local function onExtendedOpcode(protocol, opcode, buffer)
-  local ok, msg = pcall(json.decode, buffer)
-  if not ok or type(msg) ~= 'table' then
-    g_logger.error('[leaderboard] invalid JSON: ' .. tostring(msg))
-    return
-  end
+-- the base client joins the parts of a long answer and decodes it (registerExtendedJSONOpcode)
+local function onExtendedOpcode(protocol, opcode, msg)
+  if type(msg) ~= 'table' then return end
   local data = type(msg.data) == 'table' and msg.data or {}
   if msg.action == 'meta' then
     onMeta(data)
@@ -1096,13 +1093,13 @@ function init()
     return false
   end
   syncPager()
-  ProtocolGame.registerExtendedOpcode(OPCODE, onExtendedOpcode)
+  ProtocolGame.registerExtendedJSONOpcode(OPCODE, onExtendedOpcode)
   connect(g_game, { onGameEnd = onGameEnd })
 end
 
 function terminate()
   disconnect(g_game, { onGameEnd = onGameEnd })
-  ProtocolGame.unregisterExtendedOpcode(OPCODE)
+  ProtocolGame.unregisterExtendedJSONOpcode(OPCODE)
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   closeClassPopup()
   if window then

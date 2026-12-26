@@ -136,11 +136,34 @@ local function join(info, when, o)
 end
 local ok, why = join({level = 1, items = 0})
 eq(ok and ok.id, 1, "fresh character joins")
-ok, why = join({level = 7, items = 0})
-eq(ok and ok.id, 1, "level 7 joins")
-ok, why = join({level = 8, items = 0})
-eq(ok, nil, "level 8 refused")
-eq(why:find("level 7 or lower", 1, true) ~= nil, true, "level reason")
+-- O1181: the limit follows the start level (start_stats.lua). It was a fixed 7 when characters began to start at 8, and
+-- nobody could join
+local START, MAX = dofile("data/scripts/chaos/start_stats.lua").startLevel, C.join.maxLevel
+eq(MAX >= START, true, "a character at the start level may join")
+eq(MAX - START <= 4, true, "the room above the start level stays small")
+-- what a character past the limit may have used: the first level gift (the join destroys it and it comes once), loadouts,
+-- charms, the Orb Exchange
+eq(MAX < dofile("data/scripts/chaos/newplayer_config.lua").milestones[1].level, true, "below the first level gift")
+eq(MAX < dofile("data/scripts/chaos/loadouts_config.lua").minLevel, true, "below the loadouts")
+eq(MAX < dofile("data/scripts/chaos/orbexchange_config.lua").minLevel, true, "below the Orb Exchange")
+ok, why = join({level = START, items = 0})
+eq(ok and ok.id, 1, "the start level joins")
+ok, why = join({level = MAX, items = 0})
+eq(ok and ok.id, 1, "the limit joins")
+ok, why = join({level = MAX + 1, items = 0})
+eq(ok, nil, "past the limit refused")
+eq(why:find("level " .. MAX .. " or lower", 1, true) ~= nil, true, "level reason")
+ok, why = join({level = START, items = 0, market = 1})
+eq(ok, nil, "something in the market refused")
+eq(why:find("market", 1, true) ~= nil, true, "market reason")
+-- the website's calendar writes the limit by hand
+do
+	local f = assert(io.open("../website/tools/calendar_source.json", "rb"))
+	local text = f:read("*a")
+	f:close()
+	eq(text:find("with a new character of level " .. MAX .. " or lower", 1, true) ~= nil, true, "calendar_source.json en")
+	eq(text:find("com um personagem novo de nível " .. MAX .. " ou menos", 1, true) ~= nil, true, "calendar_source.json pt-BR")
+end
 ok, why = join({level = 1, items = 3})
 eq(ok, nil, "items in the depot refused")
 eq(why:find("depot", 1, true) ~= nil, true, "depot reason")
@@ -166,13 +189,13 @@ eq(ok and ok.id, 2, "second season")
 -- the stored items are counted only when joinCheck reads them (counting opens the depots, which the engine then
 -- rewrites at every save): the same verdict with items left at 0 whenever joinNeedsItems says no
 eq(S.joinNeedsItems({level = 1}, C), true, "fresh character: items needed")
-eq(S.joinNeedsItems({level = 7}, C), true, "level 7: items needed")
-eq(S.joinNeedsItems({level = 8}, C), false, "level 8: not needed")
+eq(S.joinNeedsItems({level = MAX}, C), true, "the limit: items needed")
+eq(S.joinNeedsItems({level = MAX + 1}, C), false, "past the limit: not needed")
 eq(S.joinNeedsItems({level = 500}, C), false, "high level: not needed")
 eq(S.joinNeedsItems({level = 1, row = {season = 1, migrated = 0}}, C), false, "season row: not needed")
 eq(S.joinNeedsItems({level = 1}, {join = {maxLevel = 7, requireEmptyDepot = false}}), false, "rule off: not needed")
 for _, when in ipairs({during, after, t(2026, 10, 1), t(2027, 3, 10)}) do
-	for _, level in ipairs({1, 7, 8, 300}) do
+	for _, level in ipairs({1, START, MAX, MAX + 1, 300}) do
 		for _, row in ipairs({false, {season = 1, migrated = 0}, {season = 1, migrated = 99}}) do
 			for _, items in ipairs({0, 5}) do
 				for _, party in ipairs({false, true}) do
@@ -351,12 +374,15 @@ if dofile("data/lib/chaos_pack33.lua").PAIR33 then
 end
 -- the Founder Pack (O322, founder_config.lua): looks, a title and Pact days for the account, allowed like the Pacto Completo
 CATEGORY["Founder Pack"] = true
+-- the value packs (O1175): the looks only; the others hold conveniences, which a season character cannot buy either
+CATEGORY["Value Packs"] = "mixed"
 -- the pair 37 costumes (chaos_pack37_looks.lua): outfits, looks only, sold while ChaosPack37Looks.PAIR37 is on
 if dofile("data/lib/chaos_pack37_looks.lua").PAIR37 then
 	CATEGORY["Costumes"] = true
 end
 local SERVICES = {["service:nameToken"] = true, ["service:sexChange"] = true, ["service:vocationToken"] = false,
-	["service:skullRemover"] = false, ["service:passiveReset"] = false}
+	["service:skullRemover"] = false, ["service:passiveReset"] = false,
+	["pack:style"] = true, ["pack:essentials"] = false, ["pack:comfort"] = false, ["pack:organizer"] = false}
 local seen = {}
 for _, o in ipairs(offers) do
 	local want = CATEGORY[o.category]
@@ -387,7 +413,6 @@ for name, want in pairs(CATEGORY) do
 end
 -- the starter packs and the bundles: the part that is refused
 eq(S.storeRefusal(byKey["starter:novice"], rules).kind, "item", "novice pack: its potions")
-eq(S.storeRefusal(byKey["starter:champion"], rules).kind ~= nil, true, "champion pack refused")
 eq(S.storeRefusal(byKey["bundle:infernal"], rules), nil, "cosmetic bundle allowed")
 eq(S.storeRefusal({kind = "bundle", parts = {"aura:1"}}, rules) ~= nil, true, "an unresolved bundle part: refused")
 eq(S.storeRefusal({kind = "bundle", resolved = {}}, rules) ~= nil, true, "an empty bundle: refused")

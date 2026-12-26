@@ -439,11 +439,11 @@ function M.problems(env)
 		end
 		-- every per-character convenience offer carries it: the pouches, the ration, the Auto Seller, the ten Everfull tiers
 		for _, o in ipairs(env.offers) do
-			local isConv = (env.catOf[o] == "Convenience" and (o.service == "pouch" or o.service == "storeFood" or
+			local isConv = (env.catOf[o] == "Convenience" and (o.service == "pouch" or o.service == "storeFood" or o.service == "identify" or
 				(o.kind == "unlock" and o.unlock == "autoSeller"))) or o.service == "everfullUpgrade"
 			if isConv and not o.accountDiscount then bad("%s: a per-character convenience without the account discount", o.name or o.key) end
 		end
-		if n ~= 17 then bad("%d offers carry the account discount (want 17: 5 pouches, the ration, the Auto Seller, 10 Everfull tiers; Rarity Autoloot retired, O868)", n) end
+		if n ~= 18 then bad("%d offers carry the account discount (want 18: 5 pouches, the ration, the Infinite Scroll of Identify, the Auto Seller, 10 Everfull tiers; Rarity Autoloot retired, O868)", n) end
 	end
 
 	-- Pact Marks (O317): cosmetics of the shelf only, a Mark worth about a coin
@@ -550,7 +550,7 @@ function M.problems(env)
 	end
 	local conv = 0
 	for _, o in ipairs(env.offers) do
-		if env.catOf[o] == "Convenience" and o.cost and (o.service == "pouch" or o.service == "storeFood" or o.kind == "unlock") then
+		if env.catOf[o] == "Convenience" and o.cost and (o.service == "pouch" or o.service == "storeFood" or o.service == "identify" or o.kind == "unlock") then
 			conv = conv + o.cost
 		end
 	end

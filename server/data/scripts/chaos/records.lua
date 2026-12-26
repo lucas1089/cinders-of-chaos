@@ -87,8 +87,14 @@ local function ensureTables()
 		"KEY `chaos_records_view` (`period`, `slot`, `value`)) ENGINE=InnoDB DEFAULT CHARSET=utf8")
 	db.query("CREATE TABLE IF NOT EXISTS `" .. T.firsts .. "` (`season` varchar(16) NOT NULL, `target` varchar(64) NOT NULL, " ..
 		"`board` varchar(48) NOT NULL DEFAULT '', `name` varchar(48) NOT NULL DEFAULT '', `members` varchar(160) NOT NULL " ..
-		"DEFAULT '', `guids` varchar(120) NOT NULL DEFAULT '', `value` bigint(20) NOT NULL DEFAULT 0, `at` int(10) unsigned " ..
+		"DEFAULT '', `guids` varchar(500) NOT NULL DEFAULT '', `value` bigint(20) NOT NULL DEFAULT 0, `at` int(10) unsigned " ..
 		"NOT NULL DEFAULT 0, PRIMARY KEY (`season`, `target`)) ENGINE=InnoDB DEFAULT CHARSET=utf8")
+	-- a table of before O1168 kept 120 letters: too short for the 40 ids of a world boss group
+	local width = Chaos.select("SELECT `CHARACTER_MAXIMUM_LENGTH` AS `n` FROM `information_schema`.`COLUMNS` WHERE " ..
+		"`TABLE_SCHEMA` = DATABASE() AND `TABLE_NAME` = '" .. T.firsts .. "' AND `COLUMN_NAME` = 'guids'", {{"n", "n"}})
+	if width and width[1] and (width[1].n or 0) > 0 and width[1].n < 500 then
+		db.query("ALTER TABLE `" .. T.firsts .. "` MODIFY `guids` varchar(500) NOT NULL DEFAULT ''")
+	end
 	db.query("CREATE TABLE IF NOT EXISTS `" .. T.awards .. "` (`week` int(10) unsigned NOT NULL, `slot` varchar(64) NOT NULL, " ..
 		"`rank` tinyint(3) unsigned NOT NULL, `player_id` int(11) NOT NULL, `cat` varchar(16) NOT NULL DEFAULT '', " ..
 		"`value` bigint(20) NOT NULL DEFAULT 0, PRIMARY KEY (`week`, `slot`, `rank`), KEY `chaos_records_awards_player` " ..
@@ -98,6 +104,20 @@ local function ensureTables()
 		"NOT NULL DEFAULT '', `variants` text NOT NULL, `sizes` varchar(64) NOT NULL DEFAULT '', `ord` smallint(5) unsigned " ..
 		"NOT NULL DEFAULT 0, PRIMARY KEY (`key`)) ENGINE=InnoDB DEFAULT CHARSET=utf8")
 	ready = true
+end
+
+-- the ids of a first kill as the column keeps them: whole ids only, a cut one would be another character's (O1168)
+local GUIDS_WIDTH = 500
+local function guidText(guids)
+	local out = ""
+	for _, g in ipairs(guids) do
+		local add = (out == "" and "" or ",") .. g
+		if #out + #add > GUIDS_WIDTH then
+			break
+		end
+		out = out .. add
+	end
+	return out
 end
 
 local function esc(s)
@@ -271,7 +291,7 @@ local function realmFirst(board, run, members, value)
 	end
 	db.query(string.format("INSERT IGNORE INTO `%s` (`season`, `target`, `board`, `name`, `members`, `guids`, `value`, `at`) " ..
 		"VALUES (%s, %s, %s, %s, %s, %s, %d, %d)", T.firsts, esc(k.season), esc(target), esc(board.key), esc(short),
-		esc(entry.members:sub(1, 160)), esc(table.concat(guids, ","):sub(1, 120)), value, entry.at))
+		esc(entry.members:sub(1, 160)), esc(guidText(guids)), value, entry.at))
 	if cfg.announceFirst then
 		local seasonName = K.seasonName(k.season, season())
 		broadcast(function(lang) return K.firstText(display, members, seasonName, lang) end)

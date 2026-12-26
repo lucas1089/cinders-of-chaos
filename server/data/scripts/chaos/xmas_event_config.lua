@@ -26,7 +26,12 @@ C.enabled = true -- false: no gift, no exchange, no Christmas monster, whatever 
 -- the tree: using this decor item of xmas_decor_config.lua (the town tree beside the temple, a 3 x 3 piece on its
 -- south-east tile) opens the Christmas window (the daily gift and the exchange). The row must be in xmas_decor_config.lua
 -- `rows` (tests/xmas_event_test.lua holds it); the item exists only while the decor stands.
-C.tree = place("xmas.tree", {x = 32380, y = 32253, z = 7, key = "tree_town_giant"})
+local OLD_TREE = {x = 32380, y = 32253, z = 7, key = "tree_town_giant"}
+C.tree = place("xmas.tree", OLD_TREE)
+if C.tree.x ~= OLD_TREE.x or C.tree.y ~= OLD_TREE.y then
+	-- a generated world names the middle of a free 3 x 3 spot; the piece's item lies on its south-east tile (O1168)
+	C.tree.x, C.tree.y = C.tree.x + 1, C.tree.y + 1
+end
 
 -- the christmas token: the event's currency (a stock stackable item that pair 93 draws; no NPC buys it)
 C.token = 6527
@@ -125,11 +130,11 @@ C.messages = {
 	bought = "You trade %d christmas tokens for %s.",
 	full = "You cannot carry that now. Make room and try again.",
 	failed = "That did not work. Your tokens are kept.",
-	opened = "The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift.",
+	opened = "The Christmas event has begun! Use the great Christmas tree near the temple of %s for a daily gift.",
 	closed = "The Christmas event is over. Merry Christmas, and see you next year!"
 }
 
 -- the client calendar (ChaosEvents.dynamic) while open
-C.calendar = {name = "Christmas", description = "A daily gift at Cinderhold's town tree, Christmas monsters in the hunts."}
+C.calendar = {name = "Christmas", description = "A daily gift at the great Christmas tree, Christmas monsters in the hunts."}
 
 return C

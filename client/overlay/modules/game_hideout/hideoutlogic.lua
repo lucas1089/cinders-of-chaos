@@ -55,7 +55,7 @@ end
 function HL.canPlace(r, hideout, inside)
   if not r then return false, tr('Pick a decoration.') end
   if not inside or not inside.isOwner then return false, tr('Enter your hideout to decorate it.') end
-  if not r.owned then return false, 'Locked: ' .. tostring(r.how or '') end
+  if not r.owned then return false, tr('Locked: %s', tostring(r.how or '')) end
   if (r.placed or 0) >= (r.max or 0) then return false, tr('At most %d of it.', r.max or 0) end
   if hideout and (hideout.count or 0) >= (hideout.max or 0) then
     return false, tr('Your hideout holds at most %d decorations.', hideout.max or 0)
@@ -233,8 +233,8 @@ function HL.visitLine(v)
   local parts = { v.name }
   if v.theme then parts[#parts + 1] = v.theme end
   if v.why then parts[#parts + 1] = HL.WHY[v.why] or v.why end
-  if v.likes then parts[#parts + 1] = v.likes .. ' likes' end
-  if v.visits then parts[#parts + 1] = v.visits .. ' visits' end
+  if v.likes then parts[#parts + 1] = tr('%s likes', v.likes) end
+  if v.visits then parts[#parts + 1] = tr('%s visits', v.visits) end
   if v.at then parts[#parts + 1] = v.at end
   return table.concat(parts, '  -  ')
 end

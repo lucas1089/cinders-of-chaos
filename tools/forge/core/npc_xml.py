@@ -1,6 +1,7 @@
 """Surgical byte-exact reader/writer for server/data/npc/*.xml (Phase 4)."""
 from __future__ import annotations
 
+import html
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -22,6 +23,11 @@ def _attr_esc(val: Any) -> str:
     return xml_escape(str(val), {'"': "&quot;"})
 
 
+def _attrs(tag: str) -> Dict[str, str]:
+    """the attributes of a tag as plain text: the writer escapes them again"""
+    return {k: html.unescape(v) for k, v in ATTR_RE.findall(tag)}
+
+
 def read_npc_file(path: Path) -> Dict[str, Any]:
     raw_bytes = path.read_bytes()
     return {
@@ -35,19 +41,19 @@ def parse_npc_xml(raw_text: str) -> Dict[str, Any]:
     nm = NPC_TAG_RE.search(raw_text)
     if not nm:
         raise ValueError("Tag <npc> não encontrada no XML.")
-    npc_attrs = dict(ATTR_RE.findall(nm.group(1)))
+    npc_attrs = _attrs(nm.group(1))
 
     hm = HEALTH_TAG_RE.search(raw_text)
-    health_attrs = dict(ATTR_RE.findall(hm.group(1))) if hm else {"now": "100", "max": "100"}
+    health_attrs = _attrs(hm.group(1)) if hm else {"now": "100", "max": "100"}
 
     lm = LOOK_TAG_RE.search(raw_text)
-    look_attrs = dict(ATTR_RE.findall(lm.group(1))) if lm else {"type": "128", "head": "0", "body": "0", "legs": "0", "feet": "0", "addons": "0"}
+    look_attrs = _attrs(lm.group(1)) if lm else {"type": "128", "head": "0", "body": "0", "legs": "0", "feet": "0", "addons": "0"}
 
     params: List[Dict[str, str]] = []
     pm = PARAMS_BLOCK_RE.search(raw_text)
     if pm:
         for km in PARAM_TAG_RE.finditer(pm.group(2)):
-            params.append({"key": km.group(1), "value": km.group(2)})
+            params.append({"key": html.unescape(km.group(1)), "value": html.unescape(km.group(2))})
 
     return {
         "name": npc_attrs.get("name", ""),

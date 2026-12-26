@@ -66,6 +66,10 @@
 #                               keystones under 5% of their line in the newest build snapshot with a +10..+20% suggestion,
 #                               the most played ones (touched only above +25% in tools/keystone_model.py), attack spells
 #                               no named rotation uses, builds per line; --notes adds a patch notes draft. Read-only
+#   forge-data [--days N] [--text]
+#                               player data for the Forge (O1149, server/README.md "Player data for the Forge (O1149)"): deaths
+#                               and hunting time per square of the map, hunts, bosses and spells of the last N days (default 30,
+#                               1 to 90) as one line to paste into the Forge; --text a short summary. Sums only. Read-only
 #   broadcast TEXT              a message to everyone online     (remote.cmd, server/README.md "Remote admin commands")
 #   kick NAME | open | close    kick one character / let players log in / close the server for login
 #   catalog ACTOR               the admin panel's catalog (all actions and their parameters) for the admin character ACTOR
@@ -542,7 +546,7 @@
 #                               what was refunded when it was confirmed (--already, refunded_cents of pay-find) and is
 #                               refused when that moved (already-changed), or without --already once something was refunded:
 #                               a repeated call never pays twice. Refused (exit 1, "refund=refused reason=CODE"):
-#                               already-changed, refund-pending, not-credited, unknown-order, not-paid, no-charge, charged-back,
+#                               already-changed, refund-pending, unknown-order, not-paid, no-charge, charged-back,
 #                               fully-refunded, bad-amount, amount-too-high, mock-live, no-provider, provider-error, provider-refused, mismatch. Then the
 #                               order is checked again at once: the game server takes the unspent coins back within seconds
 #   oauth-status                login with Google or Discord (O903; server/README.md "Login with Google or Discord (O903)"),
@@ -567,7 +571,7 @@
 #                               (enabled, not started), logrotate. Restarts the bot when it runs and the code changed.
 #                               Also chaos-discordbot-sync.service / .timer (root, every 5 min, enabled and started):
 #                               the game's changes for the patch notes (BOTDATA/changes.json from git log of the repo
-#                               checkout, only when HEAD moved; discord_bot/changes_export.py) and the copy of new
+#                               checkout, only when the installed commit moved; discord_bot/changes_export.py) and the copy of new
 #                               patch note files into SERVER/data/patchnotes; the first run happens during the install
 #   discord-bot set NAME        saves one setting into the env file, the value on stdin (one line, checked per NAME, never
 #                               printed, never on a command line). NAME: DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID
@@ -1303,7 +1307,7 @@ bot_unit_text() {
 bot_sync_text() {
   sed -e "s#/opt/chaos/discord-bot#$BOTDIR#g; s#/var/lib/chaos/discord-bot#$BOTDATA#g; s#/opt/chaos/repo#$REPO#g" \
       -e "s#/opt/chaos/server/data#$SERVER/data#g; s#/var/log/chaos#$(dirname "$BOTLOG")#g" \
-      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g" \
+      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g; s#/var/lib/chaos/kit-update/state#$FSDEPLOY#g" \
       "$REPO/server/deploy/$BOTSYNC.$1"
 }
 # changes.json and the patch note copy, now (the timer does it every 5 minutes); prints its lines
@@ -1313,7 +1317,7 @@ bot_sync_now() {
   # O552: the launcher pictures of the patch notes into the site's assets/launcher (when the site is installed)
   bsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
   [ -d "$bsite/plugins/chaos/assets" ] && sd+=(--site-launcher "$bsite/plugins/chaos/assets/launcher")
-  python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}"
+  python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}" --state "$FSDEPLOY"
 }
 
 # ---- Discord announcements (discord-* commands): CHAOS_DISCORD_WEBHOOK_<CHANNEL> lines of $DENV, mode 600
@@ -1744,7 +1748,8 @@ case $cmd in
     echo "unit=$UNIT"
     echo "unit_state=$(unit_state)"
     echo "service=$(systemctl is-active "$UNIT" 2>/dev/null || true)"
-    echo "since=$(systemctl show "$UNIT" -p ActiveEnterTimestamp --value 2>/dev/null || true)"
+    # in UTC: in the zone the game needs systemd writes "-03", which the installed apps misread
+    echo "since=$(TZ=UTC systemctl show "$UNIT" -p ActiveEnterTimestamp --value 2>/dev/null || true)"
     echo "pid=$(engine_pid || true)"
     ep=""; if p=$(run_pid); then ep=$(proc_user "$p"); fi
     echo "engine_user=$ep"
@@ -2105,6 +2110,34 @@ case $cmd in
     fi
     printf '%s\n' "$srows" | python3 -I "$spy" report ${SARGS[@]+"${SARGS[@]}"}
     ;;
+  forge-data)
+    # read-only (O1149): the SELECT script comes from forge_data.py, built from fixed numbers and a checked day count; no
+    # argument reaches the shell or the SQL as text. Sums of the telemetry only (no names, accounts, IPs or head counts)
+    fdays=30 fargs=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --days) shift; { num "${1:-}" && [ "${#1}" -le 2 ] && [ "$((10#$1))" -ge 1 ] && [ "$((10#$1))" -le 90 ]; } \
+          || die "forge-data --days N (1 to 90)"
+          fdays=$((10#$1)) ;;
+        --text) fargs+=(--text) ;;
+        *) die "forge-data [--days N] [--text]" ;;
+      esac
+      shift
+    done
+    fpy="$REPO/server/tools/forge_data.py"
+    [ -r "$fpy" ] || die "no $fpy"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    fnow=$(date +%s)
+    fsql=$(python3 -I "$fpy" --sql --days "$fdays" --now "$fnow") || die "the query could not be built"
+    frc=0
+    frows=$(mysql_q - <<< "$fsql" 2>&1) || frc=$?
+    if [ "$frc" -ne 0 ]; then
+      case $frows in *"doesn't exist"*) ferr=no-table ;; *) ferr=database ;; esac
+      python3 -I "$fpy" --error "$ferr"
+      exit 1
+    fi
+    printf '%s\n' "$frows" | python3 -I "$fpy" --days "$fdays" --now "$fnow" --server "$SERVER" ${fargs[@]+"${fargs[@]}"}
+    ;;
   feedback)
     # players' bug reports and suggestions (chaos_reports, reason bug) as plain text for the owner and for Claude.
     # Read-only. The SQL holds only checked numbers and one fixed category word; no account id, IP or e-mail is read, and
@@ -2135,14 +2168,19 @@ case $cmd in
     frows=$(mysql_q "SELECT id, created_at, note, pos_x, pos_y, pos_z, chat, status, staff_note, $fwho FROM chaos_reports WHERE $fwhere ORDER BY id DESC LIMIT 200") \
       || die "database-down: the reports could not be read (is the database up?)"
     # the bugs players reported on Discord live in the bot's own store; they come after the in-game reports (no
-    # --category: a Discord bug has none). Read as the bot's user, so the store's WAL files keep their owner.
-    fextra=()
-    if [ -z "$fcat" ] && [ -f "$BOTDATA/bugs.sqlite3" ]; then
+    # --category: a Discord bug has none). The bot's suggestions follow (also with --category suggestion, O1162). Read as
+    # the bot's user, so the stores' WAL files keep their owner.
+    fextra=() fdargs=(--days "$fdays")
+    [ "$fall" = 1 ] && fdargs+=(--all)
+    if [ -d "$BOTDATA" ] && { [ -z "$fcat" ] || [ "$fcat" = suggestion ]; }; then
       fdtmp=$(mktemp) || die "no temp file"
       trap 'rm -f "$fdtmp"' EXIT
-      fdargs=(list "$BOTDATA/bugs.sqlite3" --days "$fdays")
-      [ "$fall" = 1 ] && fdargs+=(--all)
-      bot_feedback "${fdargs[@]}" > "$fdtmp" || true
+      if [ -z "$fcat" ] && [ -f "$BOTDATA/bugs.sqlite3" ]; then
+        bot_feedback list "$BOTDATA/bugs.sqlite3" "${fdargs[@]}" > "$fdtmp" || true
+      fi
+      if [ -f "$BOTDATA/suggestions.sqlite3" ]; then
+        bot_feedback ideas "$BOTDATA/suggestions.sqlite3" "${fdargs[@]}" >> "$fdtmp" || true
+      fi
       fextra=(--extra "$fdtmp")
     fi
     printf '%s\n' "$frows" | python3 -I "$fpy" ${fnarg[@]+"${fnarg[@]}"} ${fextra[@]+"${fextra[@]}"}
@@ -2161,6 +2199,10 @@ s = "".join(c if c not in "\r\n\t" else " " for c in s)
 s = "".join(c for c in s if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn"))
 print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [[ $fhex =~ ^[0-9a-f]*$ ]] || die "bad note"
+    if [ "$((10#$fid))" -gt 800000000 ] && [ "$((10#$fid))" -le 900000000 ]; then
+      # a Discord suggestion (O1162): the players read the decision, so it is taken in the bot's message
+      die "feedback-suggestion: decide this suggestion in the bot's message on Discord (Entra / Não entra), or with /sugestoes there"
+    fi
     if [ "$((10#$fid))" -gt 900000000 ]; then
       # a Discord bug (feedback_discord.py: 900000000 + the bot's id): marked Corrigido in the bot's store
       [ -f "$BOTDATA/bugs.sqlite3" ] || die "feedback-not-found: no Discord bug store ($BOTDATA)"
@@ -3172,6 +3214,12 @@ for r in data if isinstance(data, list) else []:
                             ('android', r'android-([0-9]{1,5})', 'CindersOfChaos-Android.apk'),
                             ('admin', r'adminapp-([0-9]{1,6})', 'CindersAdmin.apk')):
         m = re.fullmatch(pat, tag)
+        # a run that still builds, or that failed, already holds the server package: only a whole release counts (O1168,
+        # the same rule as releases() of chaos_kit_update.sh)
+        if m and kind == 'winpkg' and (not names.issuperset(('CindersOfChaos-Client-Windows.zip', 'CindersOfChaos-Client-Linux.tar.gz'))
+                                       or names & {'server.tar', 'server-exe.tar', 'client.tar'}
+                                       and not re.search(r'^Client build [0-9]', str(r.get('body') or ''), re.M)):
+            continue
         if m and need in names:
             out.append((kind, int(m.group(1)), sha))
 out.sort(key=lambda x: -x[1])
@@ -5591,7 +5639,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         if [ -f "$SYSD/$BOTUNIT.service" ]; then echo unit_installed=yes; else echo unit_installed=no; fi
         echo "unit_enabled=$(systemctl is-enabled "$BOTUNIT" 2>/dev/null | head -n 1 || true)"
         echo "unit_active=$(systemctl is-active "$BOTUNIT" 2>/dev/null | head -n 1 || true)"
-        echo "since=$(systemctl show "$BOTUNIT" -p ActiveEnterTimestamp --value 2>/dev/null | head -n 1)"
+        echo "since=$(TZ=UTC systemctl show "$BOTUNIT" -p ActiveEnterTimestamp --value 2>/dev/null | head -n 1)"
         if [ -e "$BOTENV" ]; then echo "env_file=$(stat -c '%a %U:%G' "$BOTENV" 2>/dev/null)"; else echo "env_file=missing"; fi
         for bk in $BOT_KEYS; do
           if bot_has "$bk"; then echo "set_$bk=yes"; else echo "set_$bk=no"; fi

@@ -195,7 +195,9 @@ check(not M.eligible(cfg, rush, book.entries[3]), "an AFK participant is not eli
 check(M.eligible(cfg, rush, book.entries[1]), "Ann eligible")
 check(M.eligible(cfg, rush, book.entries[2]), "Bob eligible")
 check(not M.eligible(cfg, rush, book.entries[9]), "staff never")
-eq(M.needActive(cfg, rush), 165, "needs a quarter of 11 running minutes")
+-- the numbers of the config may move (Forge, O1150): the rule is what is held here
+eq(M.needActive(cfg, rush), math.min(cfg.minActiveSeconds, math.floor((rush.endsAt - rush.runAt) * cfg.minActiveShare)),
+	"needs a quarter of the running minutes")
 -- a stalled server hands out at most 5 s a tick
 local before = book.entries[1].activeSec
 M.credit(cfg, book, "emberrush", 1, "hit", 1, endT + 60)
@@ -257,22 +259,22 @@ M.join(sb, {guid = 1, name = "Ann", level = 300}, t)
 sb.entries[1].score, sb.entries[1].activeSec = 50, 9999
 eq(M.rewards(cfg, surge, sb, HUNT, {}, d)[1].ok, false, "surge: no reward")
 
--- the daily cap: three a day, never the same event twice, a new day resets
+-- the daily cap (three as shipped): so many a day, never the same event twice, a new day resets
 eq((M.capOk(cfg, nil, d, rush.key)), true, "nothing yet")
 local rec = nil
-for i = 1, 3 do
+for i = 1, cfg.dailyRewards do
 	check(M.capOk(cfg, rec, d, d * 100 + i), "reward " .. i .. " allowed")
 	rec = M.capAfter(rec, d, d * 100 + i)
 end
-eq(rec.count, 3, "three today")
-local ok, why = M.capOk(cfg, rec, d, d * 100 + 4)
-eq(ok, false, "the fourth refused")
+eq(rec.count, cfg.dailyRewards, "the cap reached")
+local ok, why = M.capOk(cfg, rec, d, d * 100 + cfg.dailyRewards + 1)
+eq(ok, false, "one more refused")
 eq(why, "cap", "cap")
 ok, why = M.capOk(cfg, {day = d, count = 1, last = d * 100 + 2}, d, d * 100 + 2)
 eq(why, "twice", "the same event twice refused")
 check(M.capOk(cfg, rec, d + 1, (d + 1) * 100 + 1), "a new Brasilia day resets")
 eq(M.capAfter(rec, d + 1, 7).count, 1, "count from 1 on a new day")
-local capped = M.rewards(cfg, rush, book, HUNT, {[1] = {day = d, count = 3, last = 0}}, d)
+local capped = M.rewards(cfg, rush, book, HUNT, {[1] = {day = d, count = cfg.dailyRewards, last = 0}}, d)
 eq(capped[1].ok, false, "a capped player gets nothing")
 eq(capped[1].why, "cap", "why cap")
 eq(capped[2].ok, true, "the others still do")
@@ -607,11 +609,11 @@ check((bank[2] or 0) > 0, "Bob paid at the login")
 eq(V.pending[2], nil, "nothing pending")
 check(broadcasts[#broadcasts]:find("is over") ~= nil, "the end is announced: " .. broadcasts[#broadcasts])
 
--- the daily cap through the engine: a delivery of a fourth reward the same day is refused
-ann.st[cfg.storage.count] = 3
+-- the daily cap through the engine: a delivery past the cap the same day is refused
+ann.st[cfg.storage.count] = cfg.dailyRewards
 local paid = bank[1]
 check(not V.deliver(ann, {key = 12345, gold = 100, items = {}, passXp = 60, rank = 1, share = 1, eventName = "Ember Rush"}),
-	"the fourth refused")
+	"one more refused")
 eq(bank[1], paid, "no gold past the cap")
 
 -- the staff start and stop; a busy world skips a slot
@@ -623,12 +625,15 @@ check(gm.dialog:find("stopped") ~= nil, "stop reply")
 talks["/minievent"].onSay(gm, "/minievent", "")
 check(gm.dialog:find("Usage") ~= nil, "status and usage")
 ChaosInvasion = {state = {phase = "fighting"}}
-local nxt = M.upcoming(cfg, clock, 1)[1]
+local nxt
+for _, ev in ipairs(M.upcoming(cfg, clock, 3)) do
+	nxt = nxt or (ev.at > clock and ev) or nil -- the slot of the event above may still be open
+end
 clock = nxt.at
 tick.onThink(1000)
 eq(V.run, nil, "an invasion running: the slot is skipped")
 check(V.done[nxt.key], "skipped slot marked")
-check(broadcasts[#broadcasts]:find("skipped") ~= nil, "the skip is announced")
+check(broadcasts[#broadcasts]:find("skipped") ~= nil, "the skip is announced: " .. broadcasts[#broadcasts])
 ChaosInvasion = nil
 -- the calendar leaves the skipped slot out
 for _, r in ipairs(V.calendar(clock)) do

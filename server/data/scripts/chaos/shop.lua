@@ -434,7 +434,7 @@ local function entry(offer, ctx)
 	end
 	if offer.kind == "bundle" and offer.listSum and offer.listSum > cost then
 		oldCost = offer.listSum
-		table.insert(tags, 1, (offer.oncePerAccount and "Starter" or "Bundle") .. " -" ..
+		table.insert(tags, 1, (offer.pack and "Pack" or offer.oncePerAccount and "Starter" or "Bundle") .. " -" ..
 			math.floor((offer.listSum - cost) * 100 / offer.listSum + 0.5) .. "%")
 	end
 	return {offer = offer, cost = cost, oldCost = oldCost, tags = tags}
@@ -442,7 +442,56 @@ end
 
 -- a discount bundle (pct) for this player: the parts the player owns already are left out and lower the price; nil when
 -- every part is owned (the bundle is hidden). Bundles with a fixed cost (the starter packs) stay as they are.
-function Shop.personalBundle(player, o)
+-- A pack (`pack`, O1175) has both a cost and a pct: it costs the smaller of the two, counted on what its parts cost this
+-- player now (a sale, the account discount), so the saving shown is never more than the real one.
+local function packPart(player, p, ctx, owned)
+	local cost = K.price(p, p.category, ctx, p.parent)
+	local mine = Shop.personalOffer(player, p, owned)
+	if mine.accountPct then
+		cost = math.min(cost, K.discountCost(p.cost, mine.accountPct))
+	end
+	return cost
+end
+
+local function partOwned(player, p)
+	local ok, has = pcall(Shop.owns, player, p)
+	if ok and has then
+		return true
+	end
+	if p.kind == "service" and ChaosShopServices and ChaosShopServices.has then
+		ok, has = pcall(ChaosShopServices.has, player, p)
+		return ok and has == true
+	end
+	return false
+end
+
+function Shop.personalBundle(player, o, ctx, owned)
+	if o.pack and o.resolved then
+		local parts, costs, sum, have = {}, {}, 0, 0
+		for _, p in ipairs(o.resolved) do
+			if partOwned(player, p) then
+				have = have + 1
+			else
+				parts[#parts + 1] = p
+				costs[#parts] = packPart(player, p, ctx or Shop.context(), owned)
+				sum = sum + costs[#parts]
+			end
+		end
+		if #parts == 0 then
+			return nil
+		end
+		local c = {}
+		for k, v in pairs(o) do
+			c[k] = v
+		end
+		c.resolved, c.partCosts, c.listSum = parts, costs, sum
+		c.cost = math.min(o.cost, K.bundleCost({pct = o.pct}, sum))
+		if have > 0 then
+			c.ownedParts = have
+			c.description = (o.description or "") .. string.format(" You own %d of its parts: they are left out of the price.", have)
+		end
+		return c
+	end
 	if o.kind ~= "bundle" or not o.pct or not o.resolved then
 		return o
 	end
@@ -531,7 +580,7 @@ function Shop.view(player, t)
 	for _, cat in ipairs(CATS) do
 		local offers = {}
 		for _, o in ipairs(cat.rotationOnly and {} or cat.offers) do -- rotationOnly: sold only through "This week"
-			local mine = visible(o) and Shop.personalBundle(player, o) or nil
+			local mine = visible(o) and Shop.personalBundle(player, o, ctx, owned) or nil
 			if mine then
 				offers[#offers + 1] = entry(Shop.personalOffer(player, mine, owned), ctx)
 			end
@@ -661,7 +710,8 @@ local function localDescription(player, text)
 	return ok and out or text
 end
 
-local function clientOffer(e, player)
+local clientOffer
+function clientOffer(e, player)
 	local offer = e.offer
 	local view = {cost = e.cost, oldCost = e.oldCost, title = offer.name, description = offer.description or ""}
 	if e.tags and #e.tags > 0 then
@@ -728,6 +778,15 @@ local function clientOffer(e, player)
 		end
 	end
 	view.title = view.title or "Offer"
+	-- a pack shows what is in it: the picture, the name and today's price of each part; `hero` is a big card of the home page
+	if offer.pack then
+		view.hero = offer.hero or nil
+		view.parts = {}
+		for i, p in ipairs(offer.resolved or {}) do
+			local v = clientOffer({offer = p, cost = (offer.partCosts or {})[i] or p.cost}, player)
+			view.parts[i] = {title = v.title, cost = v.cost, type = v.type, item = v.item, count = v.count, outfit = v.outfit}
+		end
+	end
 	view.gift = giftable(offer) or nil
 	-- >>> Cosmetics: a preview (an effect only the buyer sees, or the colour) for cosmetic unlocks (cosmetics.lua)
 	if offer.kind == "unlock" and ChaosCosmetics and ChaosCosmetics.offerPreview then
@@ -746,6 +805,8 @@ local function clientOffer(e, player)
 	end
 	return view
 end
+
+Shop.clientOffer = clientOffer
 
 -- the icon of a category or a parent into entry: icon = {item, count?} or {outfit}; first = its first offer
 local function iconInto(entry, icon, first, player)
@@ -1284,34 +1345,79 @@ local function giftsToday(accountId)
 	return rows[1] and rows[1].n or 0
 end
 
--- pending gifts of a character that logs in
+-- Pact and premium days go to the account at once, not with the character's save
+local function accountDays(offer)
+	if offer.kind == "pact" or offer.kind == "premium" then
+		return true
+	end
+	for _, p in ipairs(offer.kind == "bundle" and offer.resolved or {}) do
+		if p.kind == "pact" or p.kind == "premium" then
+			return true
+		end
+	end
+	return false
+end
+
+-- pending gifts of a character that logs in, oldest first. The id of the last gift given goes into a storage of the character,
+-- saved in one transaction with the goods (as candlemarks.lua): a save or a status UPDATE that fails while the character stays
+-- online gives nothing twice and refunds nothing that was kept (O1168). A failed save ends the round: a later gift must not
+-- move the mark past one whose state is not known.
 function Shop.deliverGifts(player)
 	local rows = Chaos.select("SELECT `id`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `bought` FROM `" .. T_GIFTS ..
 		"` WHERE `target_player` = " .. player:getGuid() .. " AND `status` = 0 ORDER BY `id`",
 		{{"id", "n"}, {"offer_key", "s"}, {"title", "s"}, {"price", "n"}, {"from_account", "n"}, {"from_name", "s"}, {"bought", "n"}})
+	local MARK = Chaos.storage.shopGiftMark
+	local function close(id, status)
+		return db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = " .. status .. ", `done` = " .. now() .. " WHERE `id` = " .. id ..
+			" AND `status` = 0")
+	end
 	for _, r in ipairs(rows) do
-		local offer = byKey[r.offer_key]
-		-- Seasons: a gift sent before the receiver joined a season is checked again (refunded when refused)
-		local problem = not offer and "It is no longer sold." or Shop.seasonProblem(player, offer, true) or
-			Shop.partsProblem(player, offer, true)
-		local result = problem or Shop.deliver(player, offer)
-		if result == true then
-			if Chaos.saveCharacter(player) then
-				db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 1, `done` = " .. now() .. " WHERE `id` = " .. r.id)
+		if r.id <= (tonumber(player:getStorageValue(MARK)) or -1) then
+			close(r.id, 1) -- given at an earlier login, only the row was left open
+		else
+			local offer = byKey[r.offer_key]
+			-- Seasons: a gift sent before the receiver joined a season is checked again (refunded when refused)
+			local problem = not offer and "It is no longer sold." or Shop.seasonProblem(player, offer, true) or
+				Shop.partsProblem(player, offer, true)
+			local before = player:getStorageValue(MARK)
+			local early = not problem and accountDays(offer)
+			if early then -- the mark is safe first: a server that dies after the days were given does not give them again
+				player:setStorageValue(MARK, r.id)
+				if not Chaos.saveCharacter(player) then
+					player:setStorageValue(MARK, before)
+					log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+					return
+				end
+			end
+			local result = problem or Shop.deliver(player, offer)
+			if result == true then
+				player:setStorageValue(MARK, r.id)
+				local saved = Chaos.saveCharacter(player)
+				if saved then
+					close(r.id, 1)
+				end
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s gave you %s from the Chaos store.", r.from_name, r.title))
 				afterDelivery(player)
+				if not saved then
+					log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+					return
+				end
 			else
-				log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+				if early then
+					player:setStorageValue(MARK, before)
+				end
+				if close(r.id, 2) == false then -- the row is still open: no coins back yet, or they would go back twice
+					log(string.format("gift %d for %s: the refund could not be written; tried again at the next login", r.id, player:getName()))
+					return
+				end
+				-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
+				local gb = tonumber(r.bought) or -1
+				Shop.addCoins(r.from_account, r.price, gb >= 0 and {bought = math.min(gb, r.price), earned = r.price - math.min(gb, r.price)} or "refund")
+				local why = Chaos.t(player, result):gsub("%.$", "")
+				why = why:sub(1, 1):lower() .. why:sub(2)
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s sent you %s, but %s; the coins went back to them.",
+					r.from_name, r.title, why))
 			end
-		else
-			db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 2, `done` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 0")
-			-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
-			local gb = tonumber(r.bought) or -1
-			Shop.addCoins(r.from_account, r.price, gb >= 0 and {bought = math.min(gb, r.price), earned = r.price - math.min(gb, r.price)} or "refund")
-			local why = Chaos.t(player, result):gsub("%.$", "")
-			why = why:sub(1, 1):lower() .. why:sub(2)
-			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s sent you %s, but %s; the coins went back to them.",
-				r.from_name, r.title, why))
 		end
 	end
 end

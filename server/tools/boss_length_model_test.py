@@ -129,6 +129,15 @@ ok(not any('sangrith' in b or 'thalcyra' in b for b in bad), 'and Sangrith and T
 moved = copy.deepcopy(nums)
 moved['fights'][6]['rows']['5']['hpMult'] += 0.01
 ok(any('must not' in b for b in B.party_problems(moved)), 'a Sangrith that moves is reported')
+# O1146: a hunt boss's ref is the health of the game (the file x the level factor), not the file's
+ok(B.hunt_problems() == [], 'the hunt bosses hold: %s' % B.hunt_problems())
+arena, boss = B.committed_arena, B.hunt_boss
+B.committed_arena = lambda p: (96000,) + arena(p)[1:]
+ok(sum('ref health is 96000' in b for b in B.hunt_problems()) == 2, 'a ref with the file health is reported')
+B.committed_arena = arena
+B.hunt_boss = lambda f: (boss(f)[0], boss(f)[1] / 6, boss(f)[2])
+ok(any('s for the median class alone' in b for b in B.hunt_problems()), 'a hunt boss that falls in half a minute is reported')
+B.hunt_boss = boss
 if fails:
     print('boss_length_model_test: %d failed' % fails)
     sys.exit(1)

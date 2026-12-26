@@ -159,10 +159,16 @@ for _, def in ipairs(cfg.areas) do
 	end
 	names[#names + 1] = def.boss and def.boss.monster
 	for _, name in ipairs(names) do
-		local f = io.open("data/monster/monsters/chaos/" .. name:lower():gsub(" ", "_") .. ".xml", "r")
-		local text = f and f:read("*a") or ""
-		if f then
-			f:close()
+		-- pack30 names its files after the art: found by the name inside
+		local other = {["Gallows Fledgling"] = "pack30/gibbet_fledgling", ["Barrow Haunt"] = "pack30/mound_haunt", ["Doomcrow Flock"] = "pack30/doomcrow_flock"}
+		local text = ""
+		for _, path in ipairs({name:lower():gsub(" ", "_"), "goblins/" .. name:lower():gsub(" ", "_"), "wildwood/" .. name:lower():gsub(" ", "_"),
+			other[name] or ""}) do
+			local f = io.open("data/monster/monsters/chaos/" .. path .. ".xml", "r")
+			if f then
+				text = text .. f:read("*a")
+				f:close()
+			end
 		end
 		ok(text:find('name="' .. name .. '"', 1, true) ~= nil, def.id .. ": monster file of " .. name)
 	end
@@ -199,7 +205,7 @@ for _, def in ipairs(cfg.areas) do
 		end
 	end
 end
-eq(#dungeons, 5, "five generated dungeons")
+ok(#dungeons >= 5, "the five generated dungeons, and those of the Forge (O1150)")
 -- the run model (dungeons_difficulty.lua D.runSeconds, server/README.md "Solo kill times"): from the monster files and
 -- the generated spawns, a capable player at the dungeon's level needs about 10 minutes at difficulty 1 and stays well
 -- inside the 15 minute limit at 6; the boss alone 2-3 minutes at 1 and 5-6 at 6
@@ -208,25 +214,35 @@ do
 	-- pack combat (pace.lua): the trash at the pace curve's health, the walk per pack
 	dofile("data/scripts/chaos/pace_core.lua")
 	local pc = dofile("data/scripts/chaos/pace_config.lua")
+	local mechs = dofile("data/scripts/chaos/dungeon_mechs_config.lua") -- O1173: what the mechanism adds to a run
 	local function fileHp(name)
-		local f = io.open("data/monster/monsters/chaos/" .. name:lower():gsub(" ", "_") .. ".xml", "r")
-		local text = f and f:read("*a") or ""
-		if f then
-			f:close()
+		for _, folder in ipairs({"", "goblins/", "wildwood/", "pack30/"}) do
+			local f = io.open("data/monster/monsters/chaos/" .. folder .. name:lower():gsub(" ", "_") .. ".xml", "r")
+			if f then
+				local text = f:read("*a")
+				f:close()
+				return tonumber(text:match('<health now="(%d+)"')) or 0
+			end
 		end
-		return tonumber(text:match('<health now="(%d+)"')) or 0
+		-- a file under another name than its monster's: the bounty pool's row
+		local f = io.open("data/scripts/chaos/bounty_pool.lua", "r")
+		local text = f:read("*a")
+		f:close()
+		local hp = tonumber(text:match('{name = "' .. name .. '", [^\n]-health = (%d+)')) or 0
+		ok(hp > 0, name .. ": a health")
+		return hp
 	end
 	for _, def in ipairs(dungeons) do
 		local m = A.generate(cfg, def, {})
 		local mons = {}
 		for _, s in ipairs(m.spawns) do
-			mons[#mons + 1] = {hp = fileHp(s.monster), level = s.level, count = s.count,
+			mons[#mons + 1] = {hp = fileHp(s.monster) * (def.spawns.health or 1), level = s.level, count = s.count,
 				pace = ChaosPaceCore.factors(pc, s.level, true, true).health}
 		end
 		local b = def.boss
 		local spec = {level = def.dungeon.level + 25, monsters = mons, need = 0.85, packs = #m.spawns,
 			boss = DD.levelHealth(fileHp(b.monster), b.level) * b.healthMult, bossCurve = def.dungeon.bossHealth,
-			trashCurve = def.dungeon.trashHealth}
+			trashCurve = def.dungeon.trashHealth, mech = (mechs.areas[def.id] or {}).seconds}
 		local r1, r6 = DD.runSeconds(spec, 1), DD.runSeconds(spec, 6)
 		-- the owner's rule (2026-10-14): at least 100 monsters in every queue dungeon, in packs (pace)
 		ok(r1.monsters >= 100, def.id .. string.format(": at least 100 monsters (%d)", r1.monsters))
@@ -240,14 +256,17 @@ do
 end
 local levels = {}
 for _, def in ipairs(dungeons) do
-	levels[#levels + 1] = def.dungeon.level
+	if not def.forge then
+		levels[#levels + 1] = def.dungeon.level
+	end
 end
-eq(table.concat(levels, ","), "800,1000,1300,1600,2000", "the dungeons follow the levels")
+eq(table.concat(levels, ","), "50,100,300,800,1000,1300,1600,2000", "the dungeons follow the levels")
 
 -- ====================================================================== the configured areas
 -- Fixed checksums: change them together with the config (python3 -I server/tools/areagen_export.py summary prints them).
 local SUMS = {emberdeep = 283372836, ossuary = 1221939955, cinderfall = 766991134, vault = 2125522065,
-	marrow = 1928818675, crucible = 26295666, sanctum = 1321453866, throne = 1082124787}
+	marrow = 1928818675, crucible = 26295666, sanctum = 1321453866, throne = 1082124787,
+	cellars = 1388340011, cloister = 1265770410, priory = 884342253}
 
 -- ground id -> family (stock and dark)
 local famOf = {}
@@ -627,8 +646,18 @@ do
 	end
 	ok(boss and boss.hp == math.floor(100000 * A.levelScale(980, em.def.boss.level).health * em.def.boss.healthMult),
 		"the boss: its level and its health multiplier")
-	-- death, then respawn after the spawntime (no hunters: 100%)
+	-- death, then respawn after the spawntime (no hunters: 100%). The loot chain runs after the death event: the point and the
+	-- scaling of the dead monster stay known for it, and go 10 s later (O1168)
+	local later = {}
+	addEvent = function(fn, ms, ...) later[#later + 1] = {fn = fn, ms = ms, args = {...}} end
 	find("ChaosAreaGenDeath").onDeath(m1)
+	eq(AG.pointOf[m1.id], p1, "the loot still finds the point")
+	ok(AG.scaled[m1.id], "and the scaling")
+	eq(#later, 1, "one clean-up is planned")
+	eq(later[1].ms, 10000, "after the corpse is filled")
+	later[1].fn((table.unpack or unpack)(later[1].args))
+	eq(AG.pointOf[m1.id], nil, "then the point is forgotten")
+	eq(AG.scaled[m1.id], nil, "and the scaling")
 	monsters[m1.id] = nil
 	eq(#p1.alive, p1.count - 1, "death frees the point")
 	local tick = find("ChaosAreaGenTick").onThink
@@ -827,7 +856,7 @@ do
 	eq(n2, n, "a second run replaces the monsters, never doubles them")
 	-- every generated dungeon: the gate seals its boss room (a walk from the boss over the walkable tiles of its floor,
 	-- the gate tiles blocked, never leaves the room)
-	for _, id in ipairs({"vault", "marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "vault", "marrow", "crucible", "sanctum", "throne"}) do
 		local a = AG.areas[id]
 		local q, walk = a.model.bossRoom, a.model.walk[a.model.bossRoom.z]
 		local blocked = {}
@@ -853,7 +882,7 @@ do
 		ok(#a.gate >= 3 and outside == 0, id .. ": the gate (" .. #a.gate .. " tiles) seals the boss room")
 	end
 	-- the deep dungeons 6-9: registered with their box, boss and the clear hook
-	for _, id in ipairs({"marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "marrow", "crucible", "sanctum", "throne"}) do
 		local a = AG.areas[id]
 		local dd = a.def.dungeon
 		local dg = DUNGEON_SYSTEM.Dungeons[dd.id]

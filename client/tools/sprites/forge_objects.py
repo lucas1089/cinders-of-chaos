@@ -135,7 +135,7 @@ def object_errors(o):
         if not isinstance(o.get(k), str) or not o[k].strip() or re.search(r'["<>&\r\n]', o[k]):
             out.append('falta %s, ou tem um sinal que não pode' % k)
     fr, ms = o.get('frames'), o.get('ms')
-    big = 3 if o.get('cat') == 'missile' else 8
+    big = {'missile': 3, 'effect': 8}.get(o.get('cat'), 7)  # the size byte of an item or outfit is 32 x the side: 8 tiles do not fit in it
     if not (whole(o.get('w'), 1, big) and whole(o.get('h'), 1, big)):
         out.append('o tamanho vai de 1 a %d tiles' % big)
     if not isinstance(fr, list) or len(fr) not in ((1,) if item or fx else (1, 2)) or not all(whole(f, 1, 64) for f in fr):

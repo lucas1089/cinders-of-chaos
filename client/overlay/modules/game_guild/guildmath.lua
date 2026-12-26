@@ -97,12 +97,15 @@ function GuildMath.topText(t)
   return tr('%d. %s (level %d)', tonumber(t.rank) or 0, t.name or '?', tonumber(t.level) or 0)
 end
 
--- "5k" / "2.5m" / "1500" -> number, or nil
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typed(text)
+  local c = rawget(_G, 'ChaosLocale')
+  if c and c.parseAmount then return c.parseAmount(text) end
+  return tonumber(text)
+end
+
+-- "5k" / "2.5m" / "1500" / "1.500" -> number, or nil
 function GuildMath.parseAmount(s)
-  s = tostring(s or ''):lower():gsub(',', ''):gsub('%s', '')
-  local n, suffix = s:match('^(%d+%.?%d*)([km]?)$')
-  if not n then return nil end
-  n = tonumber(n)
-  if suffix == 'k' then n = n * 1000 elseif suffix == 'm' then n = n * 1000000 end
-  return math.floor(n)
+  local n = typed(s)
+  return n and math.floor(n)
 end

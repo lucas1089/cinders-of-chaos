@@ -124,9 +124,13 @@ function D.parseRows(cfg, ids)
 	return rows, problems
 end
 
--- O1038: the campaign rows: cfg.campaign offsets round each temple {x, y, z} (rows of the same shape as D.parseRows)
-function D.campaignRows(cfg, ids, temples)
+-- O1038: the campaign rows: cfg.campaign offsets round each temple {x, y, z} (rows of the same shape as D.parseRows).
+-- tree {x, y, z, key} (optional): the tree of the Christmas event, the first row; a piece on one of its tiles is left out
+function D.campaignRows(cfg, ids, temples, tree)
 	local out = {}
+	if tree then
+		out[1] = {tree.x, tree.y, tree.z, tree.key, "tree"}
+	end
 	for _, t in ipairs(temples or {}) do
 		for _, o in ipairs(cfg.campaign or {}) do
 			out[#out + 1] = {t.x + o[1], t.y + o[2], t.z, o[3], "campaign"}

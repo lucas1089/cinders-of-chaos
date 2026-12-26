@@ -1304,6 +1304,15 @@ do
 	eq(op:getItemCount(ORB), 0, "the engine does not see the pouch in the purse")
 	eq(PO.countOrbs(op, ORB), 7, "countOrbs sees the orbs in the purse pouch")
 	eq(PO.countOrbs(op, ORB + 1), 2, "and the other orb")
+	-- O1168: the Rift Key Pouch and the Gem Pouch in the purse count and pay too
+	for i, kind in ipairs({"keys", "gems"}) do
+		local other = item(cfg.kinds[kind].id, {custom = {chaos_pouch = kind, chaos_pouch_owner = 80}})
+		other.parent = op.purse op.purse.items[#op.purse.items + 1] = other
+		stack(other, ORB + 1 + i, 60)
+		eq(PO.countOrbs(op, ORB + 1 + i), 60, "what lies in the " .. kind .. " pouch of the purse counts")
+		ok(PO.removeOrbs(op, ORB + 1 + i, 45), "and pays")
+		eq(PO.countOrbs(op, ORB + 1 + i), 15, "15 left")
+	end
 	-- the pouch is another character's: not counted
 	pouch.custom.chaos_pouch_owner = 81
 	eq(PO.countOrbs(op, ORB), 0, "a pouch of another owner adds nothing")

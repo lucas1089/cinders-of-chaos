@@ -14,6 +14,8 @@ local events = {}
 local finished = false
 local waiting            -- {n, done}: the check that waits for its answer
 local checkNo = 0
+local walked = nil       -- L.walkStart: what the walk since the last check did
+local clicks = false     -- the leg walks by clicks: a key down is no proof of it
 local held = nil         -- {since, stoodAt, stops, longest, ms}: a key held on an open lane
 local loginWorld, listening
 
@@ -51,7 +53,16 @@ local function say(text)
   g_game.talk('!walk ' .. text)
 end
 
+-- counts the steps from now on, or stops counting
+local function count(on)
+  local p = me()
+  if not p then return end
+  if on and not walked then walked = L.walkStart(p:getPosition()) end
+  if walked then L.walkSwitch(walked, p:getPosition(), on) end
+end
+
 local function keys(list)
+  count(#list > 0 and not clicks)
   log('keys' .. (#list > 0 and ' ' .. table.concat(list, ' ') or ''))
 end
 
@@ -125,13 +136,15 @@ local function check(round, nextFn)
       else
         log(('check FAULT %s: %s'):format(label, table.concat(faults, '; ')))
       end
+      log(L.walkLine(label, walked, answer.pos))
+      walked = nil
       say('go')
       later(300, nextFn)
     end}
     say('check ' .. n)
     later(L.ANSWER_MS, function()
       if waiting and waiting.n == n then
-        waiting = nil
+        waiting, walked = nil, nil
         log('check FAULT ' .. label .. ': no answer of the server')
         nextFn()
       end
@@ -143,6 +156,7 @@ end
 local function watchHeld()
   if finished then return end
   local p = me()
+  if walked and p then L.walkSee(walked, p:getPosition()) end
   if held and p then
     local now = g_clock.millis()
     if p:isWalking() then
@@ -221,7 +235,10 @@ function moves.path(round, i, nextFn)
     if g_clock.millis() >= stop then return nextFn() end
     keys({})
     local pos = randomTile()
-    if pos then me():autoWalk(pos) end
+    if pos then
+      count(true)
+      me():autoWalk(pos)
+    end
     later(500 + rand(1800), function()
       if rand(3) == 1 then
         keys(L.KEYS[rand(#L.KEYS)])
@@ -255,6 +272,7 @@ local function playLeg(round, nextFn)
   local leg = round.leg
   log(('leg %s %d %s'):format(round.net, round.speed, leg.name))
   local f = leg.from
+  clicks = leg.kind == 'path'
   say(('to %d %d %d'):format(f[1], f[2], f[3]))
   say('speed ' .. round.speed)
   later(1200, function()

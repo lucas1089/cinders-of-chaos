@@ -223,7 +223,11 @@ function W.stateOf(player)
 	if P and P.e.week == wk then
 		return P
 	end
+	if P then
+		W.flush(guid, P) -- last week's points, before their entry is replaced (O1168)
+	end
 	P = P or {}
+	P.weekSide = nil -- the side of the new week: its own row's, else the character's side at the first gain
 	P.row = rowOf(player)
 	P.rec = W.sideRec(P.row)
 	P.tester = Chaos.isTester and Chaos.isTester(player) or false
@@ -851,6 +855,11 @@ function W.settle(wk)
 	W.last = {week = wk, winner = winner}
 	W.lastLoser = winner ~= "" and K.other(winner) or ""
 	W.applyChanges()
+	for _, P in pairs(W.players) do -- a gain between the turn and this settle keeps its side; nobody else does (O1168)
+		if P.e and P.e.week ~= wk and (P.e.points or 0) == 0 then
+			P.weekSide = nil
+		end
+	end
 	-- the last week of a war season: the season's titles and wings for the characters online now (the rest at login)
 	if K.seasonWeek(cfg, wk) == cfg.seasonWeeks then
 		W.seasonCache = {}
@@ -975,25 +984,15 @@ xpCb.onGainExperience = function(self, source, exp, rawExp)
 end
 xpCb:register(6)
 
-function W.wrapLoot()
-	local LC = ChaosLootConfig
-	if not LC or LC.rateMult == W.lootWrapped then
-		return
-	end
-	local original = LC.rateMult
-	W.lootWrapped = function(ctx)
-		local base = original
-		if type(base) == "function" then
-			local ok, v = pcall(base, ctx)
-			base = ok and tonumber(v) or 1
-		end
-		base = tonumber(base) or 1
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
+function W.wrapLoot() -- one hook for good, also next to guild.lua's loot perk (O1168)
+	ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "realmwar", function(res, ctx)
 		if on() and ctx and ctx.player and buffOn(ctx.player) then
-			return base * (1 + cfg.rewards.buff.loot)
+			res[1] = (tonumber(res[1]) or 1) * (1 + cfg.rewards.buff.loot)
 		end
-		return base
-	end
-	LC.rateMult = W.lootWrapped
+	end, log)
 end
 
 -- ---------------------------------------------------------------- board

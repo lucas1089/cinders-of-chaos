@@ -1855,6 +1855,11 @@ return {
 		["Clear the Sepulchre in one sitting in under 30 minutes."] =
 			"Limpe o Sepulchre de uma vez em menos de 30 minutos.",
 		["Slay Varkhul 10 times."] = "Mate Varkhul 10 vezes.",
+		["Clear The Dim Cellars."] = "Limpe The Dim Cellars.",
+		["Clear The Sporebound Cloister."] = "Limpe The Sporebound Cloister.",
+		["Clear The Unlit Priory."] = "Limpe The Unlit Priory.",
+		["The boss chest of %s opens for heroes up to level %d."] = "O baú do chefe de %s abre para heróis até o nível %d.",
+		["%s puts out the Last Hearth! Stand in the circle!"] = "%s apaga a última lareira! Fique no círculo!",
 		["Clear The Marrow Crypts."] = "Limpe The Marrow Crypts.",
 		["Clear The Iron Crucible."] = "Limpe The Iron Crucible.",
 		["Clear The Fallen Sanctum."] = "Limpe The Fallen Sanctum.",
@@ -2955,6 +2960,8 @@ return {
 		["Speak with %s (%s) for that."] = "Fale com %s (%s) para isso.",
 		["%s cannot reward you more this week. Keep your tokens."] =
 			"%s não pode te recompensar mais nesta semana. Guarde seus tokens.",
+		["You keep the other %d: %s has no more reputation to give for them now."] =
+			"Você fica com os outros %d: %s não tem mais reputação para dar por eles agora.",
 		["You carry no %s."] = "Você não carrega %s.",
 		["The tokens could not be taken."] = "Não foi possível tirar os tokens.",
 		["%s takes %d %s: +%d reputation%s."] = "%s recebe %d %s: +%d de reputação%s.",
@@ -4436,8 +4443,8 @@ return {
 		-- the Christmas event (O795: xmas_event.lua, xmas_event_config.lua messages, offers and calendar)
 		["Christmas Tree"] = "Árvore de Natal",
 		["Christmas"] = "Natal",
-		["A daily gift at Cinderhold's town tree, Christmas monsters in the hunts."] =
-			"Um presente por dia na árvore da cidade de Cinderhold, monstros de Natal nas hunts.",
+		["A daily gift at the great Christmas tree, Christmas monsters in the hunts."] =
+			"Um presente por dia na grande árvore de Natal, monstros de Natal nas hunts.",
 		["Merry Christmas! You hold %d christmas tokens. Take today's gift once a day, or trade tokens for a prize."] =
 			"Feliz Natal! Você tem %d christmas tokens. Pegue o presente do dia uma vez por dia, ou troque tokens por um prêmio.",
 		["Take today's gift"] = "Pegar o presente do dia",
@@ -4458,8 +4465,8 @@ return {
 		["You trade %d christmas tokens for %s."] = "Você troca %d christmas tokens por %s.",
 		["You cannot carry that now. Make room and try again."] = "Você não consegue carregar isso agora. Abra espaço e tente de novo.",
 		["That did not work. Your tokens are kept."] = "Não deu certo. Seus tokens foram mantidos.",
-		["The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."] =
-			"O evento de Natal começou! Use a árvore da cidade ao lado do templo de Cinderhold para ganhar um presente por dia.",
+		["The Christmas event has begun! Use the great Christmas tree near the temple of %s for a daily gift."] =
+			"O evento de Natal começou! Use a grande árvore de Natal perto do templo de %s para ganhar um presente por dia.",
 		["The Christmas event is over. Merry Christmas, and see you next year!"] =
 			"O evento de Natal acabou. Feliz Natal, e até o ano que vem!",
 		["Frost Antlers (head piece)"] = "Frost Antlers (peça de cabeça)",
@@ -4825,6 +4832,9 @@ return {
 		["Nobody Kneels"] = "Ninguém Se Ajoelha",
 		["Through Every Door"] = "Por Todas as Portas",
 		["Keeper of the Sepulchre"] = "Guardião do Sepulcro",
+		["Lights On"] = "Luzes Acesas",
+		["Out of Habit"] = "Largou o Hábito",
+		["Out of the Cold"] = "Fora do Frio",
 		["Bones in the Dark"] = "Ossos no Escuro",
 		["Out of the Crucible"] = "Fora do Crisol",
 		["The Light Fell Twice"] = "A Luz Caiu Duas Vezes",
@@ -6387,6 +6397,14 @@ return {
 			"Só um personagem novo pode participar: nível %d ou menor (este personagem é nível %d). Crie um novo personagem para participar.",
 		["Empty your depot, stash items, inbox and store inbox first: season characters start with nothing."] =
 			"Esvazie antes o seu depósito, o estoque, a caixa de entrada e a caixa de entrada da loja: personagens de temporada começam sem nada.",
+		["Cancel your market offers and orders first: season characters start with nothing."] =
+			"Cancele antes as suas ofertas e ordens no mercado: personagens de temporada começam sem nada.",
+		["The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."] =
+			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
+		["Your items and market offers could not be checked right now. Try again in a moment."] =
+			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =
@@ -6766,6 +6784,9 @@ return {
 		["Uniques"] = "Únicos",
 		["Orbs"] = "Orbes",
 		["That loot is gone."] = "Esse loot sumiu.",
+		["Pick the loot up before you trade it."] = "Pegue o loot do chão antes de trocar.",
+		["The item in that slot changed. Look at its price and try again."] =
+			"O item desse espaço mudou. Confira o preço dele e tente de novo.",
 		["That item is not in this corpse."] = "Esse item não está neste corpo.",
 		["You are not the owner."] = "Você não é o dono.",
 		["The corpse is too far away."] = "O corpo está longe demais.",
@@ -8844,6 +8865,34 @@ return {
 			"Qualidade: +%d%%",
 		["Ruined"] =
 			"Arruinado",
+		-- unidentified items (O1176)
+		["Unidentified: use a Scroll of Identify on it."] =
+			"Não identificado: use um Pergaminho de Identificação nele.",
+		["Unidentified: use a Scroll of Identify on it"] =
+			"Não identificado: use um Pergaminho de Identificação nele",
+		["This item is unidentified. Use a Scroll of Identify on it first."] =
+			"Este item não foi identificado. Use um Pergaminho de Identificação nele primeiro.",
+		["This scroll belongs to another character."] =
+			"Este pergaminho é de outro personagem.",
+		["You carry nothing to identify."] =
+			"Você não carrega nada para identificar.",
+		["Identified: %s."] =
+			"Identificado: %s.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Aqui estão %d Pergaminhos de Identificação; Veyra the Apothecary vende mais.",
+		["This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Veyra the Apothecary vende Pergaminhos de Identificação.",
+		["Infinite Scroll of Identify"] =
+			"Pergaminho Infinito de Identificação",
+		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
+			"O Pergaminho Infinito de Identificação está em: %s. Use-o para identificar tudo o que você carrega.",
+		["Identifies every item you carry at once, as often as you like."] =
+			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
+		["Never used up."] = "Nunca acaba.",
+		["Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."] =
+			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item. Usado sobre um item, identifica aquele item.",
+		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
+			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
 		["Corrupted"] =
 			"Corrompido",
 		["Prefixes:"] =
@@ -9571,12 +9620,16 @@ return {
 			"Não vale para personagens de temporada",
 		["Not usable in combat"] =
 			"Não pode ser usado em combate",
-		["Once per account, up to level %d: Auto Seller, Discoverer outfit with addons, %d Supreme Health Potions"] =
-			"Uma vez por conta, até o nível %d: Auto Seller, outfit Discoverer com addons, %d Supreme Health Potions",
+		["Once per account: %d days of Premium, the Loot Bag and the Auto Seller"] =
+			"Uma vez por conta: %d dias de Premium, a Loot Bag e o Auto Seller",
+		["Once per account: %d days of the Chaos Pact and Premium, the Loot Bag and the four pouches for orbs, keys, gems and runes"] =
+			"Uma vez por conta: %d dias do Pacto e do Premium, a Loot Bag e as quatro bolsas de orbes, chaves, gemas e runas",
+		["Once per account: the four pouches that sort your orbs, Rift Keys, gems and runes while you hunt"] =
+			"Uma vez por conta: as quatro bolsas que separam seus orbes, Rift Keys, gemas e runas enquanto você caça",
+		["Once per account: the Armoured War Horse mount, Vorondor Flames wings and the Ember orbiting aura"] =
+			"Uma vez por conta: a montaria Armoured War Horse, as asas Vorondor Flames e a aura orbital Ember",
 		["Once per account, up to level %d: Gale Ring aura, %d Great Spirit Potions, %d Supreme Health Potions"] =
 			"Uma vez por conta, até o nível %d: aura Gale Ring, %d Great Spirit Potions, %d Supreme Health Potions",
-		["Once per account, up to level %d: Loot Bag, Armoured War Horse, %d Ultimate Health and %d Great Mana Potions"] =
-			"Uma vez por conta, até o nível %d: Loot Bag, Armoured War Horse, %d Ultimate Health Potions e %d Great Mana Potions",
 		["Once per character"] =
 			"Uma vez por personagem",
 		["One look for both sexes"] =
@@ -10555,5 +10608,60 @@ return {
 		[" No reward (multi-client)."] = " Sem recompensa (multicliente).",
 		["%s (%s gold)"] = "%s (%s de ouro)",
 		["Not while you are in a fight."] = "Não enquanto você está em luta.",
+		-- O1147: mechanisms of a sent map (map_mechs_config.lua)
+		["Something moved not far away."] = "Algo se moveu não muito longe.",
+		["The mechanism gives. Something still holds the way."] = "O mecanismo cede. Algo ainda prende a passagem.",
+		["The mechanism slips back. The order was wrong."] = "O mecanismo volta. A ordem estava errada.",
+		["The way is open already."] = "A passagem já está aberta.",
+		["It is locked."] = "Está trancada.",
+		["It is locked. You need %dx %s."] = "Está trancada. Você precisa de %dx %s.",
+		["It is locked. What opens it is hidden in this place."] = "Está trancada. O que a abre está escondido neste lugar.",
+		["It is locked. It opens at level %d."] = "Está trancada. Ela abre no nível %d.",
+		["You used %dx %s."] = "Você usou %dx %s.",
+		["Something stands behind the door."] = "Há algo atrás da porta.",
+		["The chest opens at level %d."] = "O baú abre no nível %d.",
+		["You found: %s."] = "Você encontrou: %s.",
+		["%d gold"] = "%d de ouro",
+		["What did not fit is in your inbox."] = "O que não coube está na sua caixa de entrada.",
+		["You stepped on a trap."] = "Você pisou em uma armadilha.",
+		["It is an ambush."] = "É uma emboscada.",
+		["You cannot do that during a fight."] = "Você não pode fazer isso durante uma luta.",
+		-- O1173, O1174: mechanisms on the way to a dungeon's boss (dungeon_mechs_config.lua)
+		["red"] = "vermelha",
+		["yellow"] = "amarela",
+		["green"] = "verde",
+		["Pull the levers in the right order"] = "Puxe as alavancas na ordem certa",
+		["The vault answers to one order only: %s."] = "O cofre só responde a uma ordem: %s.",
+		["Hold the bone seals"] = "Segure os selos de osso",
+		["Three bone seals keep the crypt shut. Stand by each one until it breaks."] = "Três selos de osso mantêm a cripta fechada. Fique perto de cada um até ele quebrar.",
+		["Shut the furnace valves"] = "Feche as válvulas da fornalha",
+		["The floor burns where the furnace breathes. Shut the three valves."] = "O chão queima onde a fornalha respira. Feche as três válvulas.",
+		["Take the halves of the key"] = "Pegue as metades da chave",
+		["Two Keybearers carry the halves of the sanctum key. Find them."] = "Dois Portadores da Chave levam as metades da chave do santuário. Encontre-os.",
+		["Break the altars that feed the wyrm"] = "Quebre os altares que alimentam o wyrm",
+		["Three altars feed the chained wyrm. Each one you break takes a tenth of its life."] = "Três altares alimentam o wyrm acorrentado. Cada um que você quebra tira um décimo da vida dele.",
+		["Wrong lever. The order is %s."] = "Alavanca errada. A ordem é %s.",
+		["The %s lever holds. %d of %d."] = "A alavanca %s ficou presa. %d de %d.",
+		["The brazier burns. %d of %d."] = "O braseiro está aceso. %d de %d.",
+		["A seal breaks. %d of %d."] = "Um selo se quebra. %d de %d.",
+		["The fire dies here. %d of %d."] = "O fogo se apaga aqui. %d de %d.",
+		["A piece of the key is yours. %d of %d."] = "Uma parte da chave é sua. %d de %d.",
+		["A totem falls. %d of %d."] = "Um totem cai. %d de %d.",
+		["The altar breaks. The boss loses %d%% of its life."] = "O altar se quebra. O chefe perde %d%% da vida.",
+		["Something guards the altar. Kill it, then break the altar."] = "Algo guarda o altar. Mate a guarda e depois quebre o altar.",
+		["The boss is already awake. The altar is cold."] = "O chefe já acordou. O altar está frio.",
+		["You carry the flame. It lasts %d seconds."] = "Você carrega a chama. Ela dura %d segundos.",
+		["The flame went out."] = "A chama se apagou.",
+		["Bring the flame here."] = "Traga a chama até aqui.",
+		["The hearth burns. %d of %d."] = "A lareira está acesa. %d de %d.",
+		["What held the gate is broken."] = "O que prendia o portão se quebrou.",
+		["Enough of them are dead, but the gate still holds: %s."] = "Já morreram inimigos o bastante, mas o portão ainda resiste: %s.",
+		["The gate gives way by itself."] = "O portão cede sozinho.",
+		["Light the cold braziers"] = "Acenda os braseiros frios",
+		["The cellar wakes in the dark. Light the three braziers."] = "O porão acorda no escuro. Acenda os três braseiros.",
+		["Break the plague totems"] = "Quebre os totens da praga",
+		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
+		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",
+		["One flame still burns here. Carry it to the three frozen hearths before it goes out."] = "Uma chama ainda arde aqui. Leve-a às três lareiras congeladas antes que ela se apague.",
 	},
 }

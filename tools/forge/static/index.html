@@ -173,6 +173,7 @@
           <div id="item-list" class="monster-list" role="listbox" aria-label="Lista de itens"></div>
           <div class="list-footer item-footer">
             <button id="btn-item-prev" class="btn btn-ghost btn-xs" type="button">◀</button>
+            <button id="btn-unique-make" class="btn btn-secondary btn-xs" type="button">Montar único</button>
             <button id="btn-loot-bulk" class="btn btn-secondary btn-xs" type="button">Saque em massa</button>
             <button id="btn-item-new" class="btn btn-secondary btn-xs" type="button">+ Novo único</button>
             <button id="btn-item-next-id" class="btn btn-secondary btn-xs" type="button">Próx. ID</button>
@@ -1046,6 +1047,110 @@
         </div>
       </section>
 
+      <section id="view-scenes" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Cutscenes</h1></div>
+          <div id="cs-body"></div>
+        </div>
+      </section>
+
+      <section id="view-groups" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Raides e eventos</h1></div>
+          <div id="gr-body"></div>
+        </div>
+      </section>
+
+      <section id="view-history" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Histórico</h1></div>
+          <div class="hy-grid"><div id="hy-list"></div><div id="hy-file" aria-live="polite"></div></div>
+        </div>
+      </section>
+
+      <section id="view-windows" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Janelas do cliente</h1></div>
+          <div id="windows-body"></div>
+        </div>
+      </section>
+
+      <section id="view-studio" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Estúdio de divulgação</h1></div>
+          <div id="studio-body"></div>
+        </div>
+      </section>
+
+      <section id="view-ideas" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Tarefas e ideias</h1></div>
+          <div id="ideas-body"></div>
+        </div>
+      </section>
+
+      <section id="view-feats" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Conquistas, títulos e contos</h1></div>
+          <div id="feats-body"></div>
+        </div>
+      </section>
+
+      <section id="view-shop" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Loja e passe</h1></div>
+          <div id="shop-body"></div>
+        </div>
+      </section>
+
+      <section id="view-crafts" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Artesanato e coleções</h1></div>
+          <div id="crafts-body"></div>
+        </div>
+      </section>
+
+      <section id="view-journey" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Jornada do jogador</h1></div>
+          <div id="journey-body"></div>
+        </div>
+      </section>
+
+      <section id="view-links" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Mapa de ligações</h1></div>
+          <div id="links-body"></div>
+        </div>
+      </section>
+
+      <section id="view-buildlab" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Laboratório de builds</h1></div>
+          <div id="buildlab-body"></div>
+        </div>
+      </section>
+
+      <section id="view-economy" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head"><h1>Economia</h1></div>
+          <div id="economy-body"></div>
+        </div>
+      </section>
+
+      <section id="view-players" class="view-single hidden">
+        <div class="wide-shell">
+          <div class="wide-head">
+            <h1>Jogadores</h1>
+            <div class="form-actions" style="gap:10px">
+              <input id="players-search" class="input" type="search" placeholder="Filtrar as listas" aria-label="Filtrar as listas">
+              <button id="btn-players" class="btn btn-secondary" type="button">Colar dados novos</button>
+            </div>
+          </div>
+          <div id="players-body"></div>
+        </div>
+      </section>
+
       <section id="view-credits" class="view-single hidden">
         <div class="wide-shell">
           <div class="wide-head">
@@ -1162,7 +1267,7 @@
         <h2 id="play-title">Testar no jogo</h2>
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
-      <div class="modal-body" id="play-body"></div>
+      <div class="modal-body"><div id="play-body"></div><div id="robots-body" class="robots"></div></div>
     </div>
 
     <div id="modal-spelldraw" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="sd-title">
@@ -1187,6 +1292,14 @@
         <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
       </div>
       <div class="modal-body" id="lp-body"></div>
+    </div>
+
+    <div id="modal-uniques" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="um-title">
+      <div class="modal-head">
+        <h2 id="um-title">Montador de itens únicos</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="um-body"></div>
     </div>
 
     <div id="modal-bossfight" class="modal modal-xl hidden" role="dialog" aria-modal="true" aria-labelledby="bf-title">
@@ -1417,6 +1530,7 @@
   <script src="/static/npcmaker.js"></script>
   <script src="/static/maker.js"></script>
   <script src="/static/lootplan.js"></script>
+  <script src="/static/uniques.js"></script>
   <script src="/static/sounds.js"></script>
   <script src="/static/news.js"></script>
   <script src="/static/season.js"></script>
@@ -1449,6 +1563,8 @@
   <script src="/static/editor_extras.js"></script>
   <script src="/static/editor_tools.js"></script>
   <script src="/static/editor_looks.js"></script>
+  <script src="/static/editor_mechs.js"></script>
+  <script src="/static/editor_send.js"></script>
   <script src="/static/study.js"></script>
   <script src="/static/pair.js"></script>
   <script src="/static/sprites.js"></script>
@@ -1457,6 +1573,23 @@
   <script src="/static/objects.js"></script>
   <script src="/static/atelier.js"></script>
   <script src="/static/looks.js"></script>
+  <script src="/static/robots.js"></script>
+  <script src="/static/cutscene_play.js"></script>
+  <script src="/static/cutscenes.js"></script>
+  <script src="/static/groups.js"></script>
+  <script src="/static/buildlab.js"></script>
+  <script src="/static/links.js"></script>
+  <script src="/static/journey.js"></script>
+  <script src="/static/crafts.js"></script>
+  <script src="/static/window_layout.js"></script>
+  <script src="/static/windows.js"></script>
+  <script src="/static/studio.js"></script>
+  <script src="/static/ideas.js"></script>
+  <script src="/static/feats.js"></script>
+  <script src="/static/shop.js"></script>
+  <script src="/static/economy.js"></script>
+  <script src="/static/history.js"></script>
+  <script src="/static/players.js"></script>
   <script src="/static/play.js"></script>
   <script src="/static/publish.js"></script>
   <script src="/static/ops.js"></script>

@@ -78,7 +78,7 @@ def lua(script: str) -> str:
     exe = shutil.which("luajit") or shutil.which("lua5.3")
     if not exe:
         raise SystemExit("gen_mechanics.py needs luajit or lua5.3")
-    r = subprocess.run([exe, "-"], input=script, capture_output=True, text=True, cwd=REPO / "server", timeout=60)
+    r = subprocess.run([exe, "-"], input=script, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO / "server", timeout=60)
     if r.returncode:
         raise SystemExit(r.stderr)
     if r.stderr:

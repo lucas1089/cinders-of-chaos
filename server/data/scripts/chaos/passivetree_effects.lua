@@ -145,7 +145,10 @@ local IS_ELEMENT = {
 }
 
 -- per player id: what this script added last time {speed = n, stats = {name = {applied, last}}}
-local applied = {}
+-- on the tree's table (O1168): the listener below is added once more by every /reload scripts, and with a table of its
+-- own each copy added the whole speed again
+ChaosPassiveTree.applied = ChaosPassiveTree.applied or {}
+local applied = ChaosPassiveTree.applied
 
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
 -- scale a damage value (it may be negative) rounding toward zero
@@ -445,7 +448,13 @@ local function applyAll(player, bonuses)
 		state.speed = speed
 	end
 end
-ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = applyAll
+ChaosPassiveTree.applyAll = applyAll
+if not ChaosPassiveTree.effectsListener then -- one listener for good; it calls the code of the last load
+	ChaosPassiveTree.effectsListener = function(player, bonuses)
+		return ChaosPassiveTree.applyAll(player, bonuses)
+	end
+	ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = ChaosPassiveTree.effectsListener
+end
 
 -- the Paragon speed share follows the base speed, which grows with every level (paragon.lua calls this on level up)
 function ChaosPassiveRefreshSpeed(player)

@@ -625,6 +625,8 @@ local function wrapTarget(raw)
 			if origin == O.NONE then
 				before = victim and victim:getHealth()
 			elseif owner then
+				-- the bonuses go on the monster first (O1171): this event reads the hit after them, as on an aimed monster
+				if ChaosAreaHooks and ChaosAreaHooks.before then ChaosAreaHooks.before(cid, target, ctype, mn, mx, origin) end
 				watchMonster(victim)
 			end
 		end

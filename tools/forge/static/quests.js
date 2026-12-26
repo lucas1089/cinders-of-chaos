@@ -102,13 +102,15 @@
     </table></div>`;
   }
 
+  window.ForgeBridge.page({ tab: 'quests', dirty: () => state.doc.dirty, loaded: () => state.loaded, now: true, reload: async () => {
+    state.doc = null; await loadList(); const q = state.items.find((x) => x.id === state.selected) || state.items[0]; if (q) await selectQuest(q.group, q.key, q.id);
+  } });
   async function activate() {
     if (!state.loaded) {
       state.loaded = true;
       $('quest-search').addEventListener('input', (e) => { state.q = e.target.value; loadList(); });
       $('btn-qst-edit').addEventListener('click', () => (state.doc ? selectQuest(state.detail.group, state.detail.key) : startEdit()));
       $('btn-qst-new').addEventListener('click', startNew);
-      document.addEventListener('forge:undo', async () => { state.doc = null; await loadList(); const q = state.items.find((x) => x.id === state.selected) || state.items[0]; if (q) await selectQuest(q.group, q.key, q.id); });
       $('btn-qst-run-ci').addEventListener('click', async () => {
         const { data } = await B().api('/api/checks/run', { method: 'POST', body: { target: 'check_quest_npcs' } });
         B().toast(`check_quest_npcs iniciado (${data.id})`);

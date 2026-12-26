@@ -87,12 +87,28 @@ function X.clearMonsters()
 	return n
 end
 
+-- the city of the tree: on a campaign map the first one (tools/world_campaign.py campaign_places)
+function X.cityName()
+	local CC = rawget(_G, "ChaosCampaign")
+	if CC and CC.active and CC.active() == true then
+		local first = CC.idx and CC.idx.cities and CC.idx.cities[1]
+		if first and first.name then
+			return first.name
+		end
+	end
+	return "Cinderhold"
+end
+
 function X.tick(quiet)
 	local open = X.isOpen()
 	if open ~= X.open then
 		X.open = open
 		if not quiet then
-			Chaos.broadcast(MESSAGE_STATUS_WARNING, open and cfg.messages.opened or cfg.messages.closed)
+			if open then
+				Chaos.broadcast(MESSAGE_STATUS_WARNING, cfg.messages.opened, X.cityName())
+			else
+				Chaos.broadcast(MESSAGE_STATUS_WARNING, cfg.messages.closed)
+			end
 		end
 		if not open then
 			local n = X.clearMonsters()

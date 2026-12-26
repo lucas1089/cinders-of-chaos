@@ -591,8 +591,8 @@ def new_texts(gear):
     xml, pt, lua, pv = unique_parts(gear)
     out = {}
     out[XML] = put_block(read(XML), XML_BEGIN, XML_END, xml, '</items>')
-    rows = [ln for ln in read(PT).splitlines(True) if not (ln.split('\t', 1)[0].isdigit()
-                                                          and 49497 <= int(ln.split('\t', 1)[0]) <= 50031)]
+    ours = {str(g['server_id']) for g in unique_rows(gear)}   # a unique of the Forge (O1156) may sit on another pack item: its row stays
+    rows = [ln for ln in read(PT).splitlines(True) if ln.split('\t', 1)[0] not in ours]
     out[PT] = ''.join(rows) + pt
     items = read(ITEMS_LUA)
     if items.find(LUA_BEGIN) >= 0:

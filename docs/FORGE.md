@@ -220,6 +220,16 @@ Os grupos viram pincel ou paleta. O cache guarda números, e nenhuma imagem sai 
 A aba Sprites ganhou `Criar`: item, decoração, chão com bordas e parede a partir de texto, com o modelo de imagem do Gemini.
 A referência continua presa ao `OWN_ART`. O pedido só com texto passa por `gemini_redraw.py` `send_words` e fica no mesmo registro. Detalhes: `tools/forge/README.md` "Criar sprites e tiles (O1144)".
 
+#### 3.7.11 Enviar mapa ao jogo (O1145)
+
+O painel do editor confere o mapa com as regras do servidor, guarda em `server/tools/areaplan/world/extras/`, abre o Publicar e pede a montagem do mundo.
+O mapa vira um lugar da campanha com portal em uma cidade. Detalhes: `tools/forge/README.md` "Enviar mapa ao jogo (O1145)".
+
+#### 3.7.12 Mecanismos (O1147)
+
+O painel do editor dá função aos tiles: alavanca, parede que abre, baú, porta trancada, passagem secreta, armadilha e emboscada. Eles vão com o mapa enviado
+e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (O1147)".
+
 ### 3.8 Gráficos, sprites e Estúdio de Revisão e Refinamento (fase 6)
 
 - **Temos:**
@@ -236,6 +246,22 @@ A referência continua presa ao `OWN_ART`. O pedido só com texto passa por `gem
   - **Saúde do conteúdo:** faixas com pouca caçada, o que ninguém usa e o que está quebrado, cada linha com o botão que abre a correção (O1081).
   - **Luta por fases:** as fases, os golpes e os ajudantes de um chefe numa linha do tempo, com a luta jogada pelas regras do servidor (O1080).
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).
+  - **Testar com robôs:** robôs com a força da classe típica andam pelo mapa ou lutam com o monstro, usam os mecanismos e falam com os NPCs, e um relatório diz o que acharam (O1148, O1166).
+  - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
+  - **Builds:** dois personagens montados lado a lado, com dano, vida e tempo em cada chefe (O1155).
+  - **Montador de únicos:** um item único inteiro a partir de uma peça livre, com efeito, texto nos dois idiomas, quem larga e a força contra a faixa (O1156).
+  - **Ligações:** tudo que usa um item, um monstro ou um NPC, e o que precisa de ajuste sem ele (O1157).
+  - **Jornada:** o que abre em cada nível, as horas de jogo até lá e os trechos longos sem novidade (O1158).
+  - **Artesanato:** orbes, gemas, essências, runas, cubo, forja de raridade, troféus, joias, álbum e conjuntos de cartas, com abates, ouro e horas ao lado de cada número (O1159).
+  - **Loja:** preços, destaques da semana, promoções, marca de novidade e o que sai da loja, com as regras de preço do servidor e um provador de aparências (O1160).
+  - **Conquistas:** conquistas ligadas a monstro, zona ou conto, nos dois idiomas, os títulos de todos os sistemas com os repetidos à vista, e os contos (O1161).
+  - **Tarefas:** quadro do que fazer, com os bugs e as sugestões dos jogadores colados do app admin, e o botão da ferramenta certa em cada cartão (O1162).
+  - **Divulgação:** imagem e texto de uma zona, um chefe ou um item único, nos dois idiomas e em cinco formatos, para o dono revisar e postar; nada é publicado sozinho (O1163).
+  - **Janelas:** as janelas do cliente desenhadas com as imagens e as letras do jogo; mover, redimensionar, trocar cor, letra e texto, no computador e no celular (O1164).
+  - **Histórico:** o antes e o depois de qualquer conteúdo, separado em partes com nome, e a volta de uma parte só (O1154).
+  - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
+  - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).
+  - **Cutscenes:** cenas numa linha do tempo, com câmera, falas, figuras e efeitos, e o momento em que cada uma toca (O1151).
   - **Publicar:** o que mudou, as checagens, o commit, o envio e o PR em rascunho (O1077).
 - **Na Forge, estúdio visual de revisão, exportação e refinamento iterativo:**
   1. **Catálogo visual com fluxo de aprovação:** campo de busca por nome, slug, tag ou categoria; chips com contadores (`Todos`, `✓ Aprovados`, `✗ Desaprovados`, `Pendentes`); filtro de categoria, botão `Agrupar` e `+ Categoria`. Cada cartão mostra miniatura, nome, `slug`, tag de categoria, **4 amostras de cor da paleta dominante**, rodapé técnico (`Base: <ref>` · `✓ 0 rosa` zero vazamento `#FF00FF` · **âncora `(x, y)`** ex.: `(63,63)` / pé · selo **`sprite_gate.py` PASS/FAIL** e `lean`), botões rápidos de **`Copiar` ID/caminho** e 4 ações rápidas (`✓ Aprovar`, `✗ Desaprovar`, `✎ Renomear/Categoria`, `🗑 Excluir`).
@@ -348,7 +374,7 @@ A aba `Calendário` mostra temporadas, invasões e eventos no ano e na semana, a
 
 ### 3.15 Nova caçada (O1086)
 
-A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)".
+A aba `Nova caçada` junta o que a `Campanha`, o `Saque em massa` e as histórias da Arquivista já fazem: lugar, monstros, saque, inimigo do fim e missão num plano só, com uma diferença, um desfazer e a publicação no fim. Uso e regras: `tools/forge/README.md` "Nova caçada (O1086)". Desde O1152 uma frase como "pântano amaldiçoado, nível 300 a 350" preenche tudo, e o plano leva também um NPC e uma cena.
 
 ### 3.16 Campanha (O1085)
 

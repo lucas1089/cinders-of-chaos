@@ -1,0 +1,33 @@
+{
+  "about": "Facts of the base client's own styles that the overlay's windows build on (names, sizes, paddings, text places): the base client is not in the repository. Used by core/windows_store.py for the preview only.",
+  "vars": {"var-main-font": "verdana-11px-antialised", "var-cip-font": "verdana-11px-rounded", "var-text-color": "#e4d8c0", "var-text-cip-color": "#cdbfa4", "var-text-cip-color-white": "#f4ead6", "var-text-cip-color-grey": "#8c8070", "var-text-cip-color-green": "#44ad25", "var-text-cip-color-orange": "#ff9854", "var-text-cip-color-yellow": "#ffda34"},
+  "styles": {
+    "Panel": ["UIWidget", {}],
+    "ScrollablePanel": ["UIScrollArea", {}],
+    "TextList": ["UIScrollArea", {"image-source": "/images/ui/scrollarea", "image-border": "1", "padding": "1"}, {"type": "verticalBox"}],
+    "Label": ["UILabel", {"font": "verdana-11px-antialised", "color": "#dfdfdf"}],
+    "GameLabel": ["UILabel", {"font": "verdana-11px-antialised", "color": "#afafaf"}],
+    "FlatLabel": ["UILabel", {"font": "verdana-11px-antialised", "color": "#dfdfdf", "size": "86 20", "text-offset": "3 3", "image-source": "/images/ui/panel_flat", "image-border": "1"}],
+    "CheckBox": ["UICheckBox", {"size": "12 12", "text-align": "left", "text-offset": "18 -1", "image-rect": "0 0 12 12", "image-source": "/images/ui/checkbox", "image-clip": "0 0 12 12"}],
+    "Item": ["UIItem", {"size": "34 34", "padding": "1", "image-source": "/images/ui/item", "font": "verdana-11px-rounded", "color": "white"}],
+    "VerticalScrollBar": ["UIScrollBar", {"width": "12", "height": "39", "image-source": "/images/ui/scrollbar", "image-clip": "24 0 12 74", "image-border": "1"}],
+    "HorizontalScrollBar": ["UIScrollBar", {"width": "39", "height": "12", "image-source": "/images/ui/scrollbar", "image-clip": "0 38 24 12", "image-border": "1"}],
+    "HorizontalSeparator": ["UIWidget", {"image-source": "/images/ui/separator_horizontal", "image-border": "1", "margin-bottom": "4", "height": "2"}],
+    "LifeProgressBar": ["UIProgressBar", {"height": "16", "background-color": "green", "border-width": "1", "border-color": "black", "font": "verdana-11px-rounded", "text-offset": "0 2", "margin": "2"}],
+    "MiniPanel": ["UIWidget", {"text-offset": "0 3", "text-align": "top", "image-source": "/images/ui/minipanel", "image-border": "2", "image-border-top": "19", "padding": "24 7 7 7", "color": "#929292"}],
+    "ResizeBorder": ["UIResizeBorder", {"size": "4 4", "opacity": "0"}],
+    "Table": ["UITable", {}, {"type": "verticalBox"}],
+    "TableData": ["UIScrollArea", {}, {"type": "verticalBox"}],
+    "TableRow": ["UITableRow", {"height": "10"}, {"type": "horizontalBox"}],
+    "TableHeaderRow": ["UILabel", {"font": "verdana-11px-antialised", "color": "#dfdfdf", "height": "10"}, {"type": "horizontalBox"}],
+    "TableColumn": ["UILabel", {"font": "verdana-11px-antialised", "color": "#dfdfdf", "width": "30", "text-wrap": "true"}],
+    "ComboBoxPopupMenu": ["UIPopupMenu", {}],
+    "ComboBoxPopupScrollMenu": ["UIPopupScrollMenu", {}],
+    "ComboBoxPopupMenuButton": ["UIButton", {"height": "17", "font": "verdana-11px-rounded", "text-align": "left", "text-offset": "4 0", "color": "#cdbfa4", "margin": "1"}],
+    "ComboBoxPopupScrollMenuButton": ["UIButton", {"height": "17", "font": "verdana-11px-rounded", "text-align": "left", "text-offset": "4 0", "color": "#cdbfa4", "margin": "1"}],
+    "PopupScrollMenu": ["UIPopupScrollMenu", {"width": "50", "padding": "3"}],
+    "PopupScrollMenuButton": ["UIButton", {"size": "0 21", "text-offset": "4 0", "text-align": "left", "font": "verdana-11px-rounded", "color": "#aaaaaa"}],
+    "PopupScrollMenuSeparator": ["UIWidget", {"margin-left": "2", "margin-right": "2", "margin-bottom": "4", "height": "2"}],
+    "PopupScrollMenuShortcutLabel": ["UILabel", {"font": "verdana-11px-rounded", "text-align": "right", "anchors.fill": "parent", "margin-right": "2", "margin-left": "5"}]
+  }
+}

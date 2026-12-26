@@ -11,6 +11,7 @@ Standard library only (Python 3.7+). Three commands:
              python3 -I server/tools/loadtest.py run --count 30 --host 127.0.0.1 --port 7171 --duration 120
                  [--server-pid PID] [--server-log PATH] [--key key.pem] [--ramp 0.5] [--walk 1.0] [--say 20]
                  [--dev-key | --client-key HEX] [--client-build N] [--login-timeout 20] [--hunt]
+                 [--hear FILE: what others say to the bots, a JSON line each (the Forge's robots)]
                  [--reconnect MIN,MAX] [--drop P] [--abort P] [--opcodes FILE] [--opcode-every S] [--pm S] [--party S]
                  [--classes ... --levels ... --server-data SERVER_DIR [--pull STEPS,SECONDS] [--rotation-model CSV]]
   cleanup  delete the bot characters and accounts again
@@ -314,6 +315,8 @@ def read_string(buf, i):
 
 # ------------------------------------------------------------------------------------------------ bot
 class Bot:
+    talk_parser = None
+
     def __init__(self, index, args, n_rsa, stats):
         self.index = index
         self.account = '%s%04d' % (PREFIX, index)
@@ -541,18 +544,33 @@ class Bot:
             self.stats.setdefault('answer_ms', []).append((self.step_at, 1000.0 * (now - self.step_at)))
             self.step_at = None
 
+    def heard(self, plain):
+        """--hear: what somebody else said to this bot, a JSON line each (the Forge's robots talking to an NPC)"""
+        if self.talk_parser is None:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import tester_social
+            self.talk_parser = tester_social.parse_talk
+        rows = [r for r in self.talk_parser(plain) if r['name'] != self.name]
+        if rows:
+            with open(self.args.hear, 'a', encoding='utf-8') as f:
+                f.write(''.join(json.dumps({'bot': self.name, 'who': r['name'], 'text': r['text']}, ensure_ascii=False) + '\n' for r in rows))
+
     async def drain(self):
         last = None
         try:
             while True:
                 last = await self.conn.read_message()
                 self.got_packet()
+                hear = getattr(self.args, 'hear', None)
+                plain = self.conn.decrypt(last) if hear else None   # once a message: the inflater goes on from the one before
+                if hear:
+                    self.heard(plain)
                 if self.guard_wait:
                     if time.monotonic() > self.guard_wait:
                         self.guard_wait = 0
                         self.stats['no_challenge'] += 1
                     else:
-                        nonce = find_challenge(self.conn.decrypt(last))
+                        nonce = find_challenge(plain if hear else self.conn.decrypt(last))
                         if nonce is not None:
                             self.send_guard_answer(self.conn, nonce)
         except asyncio.CancelledError:
@@ -1941,7 +1959,7 @@ def parse(argv):
     a = Args()
     a.cmd = argv[0]
     defaults = {'--count': 30, '--host': '127.0.0.1', '--port': 7171, '--game-port': 0, '--duration': 120,
-                '--server-pid': 0, '--server-log': '', '--key': '', '--ramp': 0.5, '--walk': 1.0, '--say': 20.0,
+                '--server-pid': 0, '--server-log': '', '--key': '', '--hear': '', '--ramp': 0.5, '--walk': 1.0, '--say': 20.0,
                 '--pos': '1500,1500,7', '--town': 1, '--vocation': 4, '--db': '', '--client-key': '',
                 '--client-build': 1, '--login-timeout': 20.0, '--hash-iterations': 120000, '--spread': '',
                 '--town-share': 0.34, '--health': 1500, '--area-level': 150, '--reconnect': '', '--drop': 0.0,

@@ -132,7 +132,7 @@ function event.onHealthChange(creature, attacker, primaryDamage, primaryType, se
 end
 event:register()
 
--- the event has to sit on whatever a Berserker attacks (the spells' area hits go through onTargetCombat too)
+-- the event has to sit on whatever a Berserker attacks (an area spell's other monsters do not get it here: doTargetCombat never asks onTargetCombat)
 -- Chaos.registerOnce / eventKnown (chaos_constants.lua): register on a monster once, not at every hit
 local function registerOnce(creature, name)
 	local f = Chaos and Chaos.registerOnce

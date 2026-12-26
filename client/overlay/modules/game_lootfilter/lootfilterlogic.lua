@@ -420,7 +420,7 @@ end
 function L.countLine(counts, key)
   local s = counts and counts.session and tonumber(counts.session[key]) or 0
   local t = counts and counts.total and tonumber(counts.total[key]) or 0
-  return 'Session ' .. L.number(s) .. '   Total ' .. L.number(t)
+  return tr('Session %s   Total %s', L.number(s), L.number(t))
 end
 
 -- the hunt tracker's rows: { {key, name, color, session, total} } (every rule, in order)

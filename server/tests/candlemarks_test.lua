@@ -333,6 +333,11 @@ db = {
 			DB.tx = snapshot()
 			return true
 		elseif q == "COMMIT" then
+			if DB.lost then -- the connection was lost inside: the database rolled it back (engine patch 0117)
+				DB.lost = nil
+				db.query("ROLLBACK")
+				return false
+			end
 			DB.tx = nil
 			return true
 		elseif q == "ROLLBACK" then
@@ -802,6 +807,17 @@ do
 	end
 	check(iStart and iUpdate and iInsert and iCommit and iStart < iUpdate and iUpdate < iInsert and iInsert < iCommit,
 		"debit and purchase row in one transaction")
+end
+-- O1168: a COMMIT that fails wrote nothing, so nothing is given and nothing is paid
+do
+	local rows, orbs = DB.nextId, a.items[32251]
+	DB.lost = true
+	op(a, "buy", {k = "orb_tempering"})
+	eq(lastSent(a, "result").ok, false, "a purchase the database lost is refused")
+	eq(a.items[32251], orbs, "no orb without its purchase")
+	eq(DB.nextId, rows, "no row of it")
+	op(a, "open", {})
+	eq(lastSent(a, "state").balance, 101 - 8, "the balance is read again, the price not taken")
 end
 -- level
 a.level = 10

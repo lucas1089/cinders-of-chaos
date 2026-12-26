@@ -216,8 +216,10 @@ end
 -- the depots of the map markers (data/chaos_poi.lua, written at install by tools/gen_poi.py) near a temple
 function NP.depotAnchors(temple)
 	if NP.poiMarks == nil then
-		local ok, t = pcall(dofile, NP.POI_FILE or "data/chaos_poi.lua")
-		NP.poiMarks = ok and type(t) == "table" and type(t.marks) == "table" and t.marks or false
+		if not (ChaosPlace and ChaosPlace.marks) then
+			dofile("data/lib/chaos_place.lua")
+		end
+		NP.poiMarks = ChaosPlace.marks(NP.POI_FILE) or false -- the running map's own (O1168)
 	end
 	return K.depotAnchors(temple, NP.poiMarks or {})
 end

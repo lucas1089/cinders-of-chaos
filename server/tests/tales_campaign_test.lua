@@ -110,21 +110,23 @@ local wiki = load(nil)
 eq(#A.apply(wiki, rowsOf(), nil, {["Estrada das Cinzas"] = "Ash Road"}), 0)
 eq(by(wiki, "cinderhold_1").steps[1].text.en, "Defeat Gnawbone the Page-Eater at the marked spot in Ash Road")
 
--- the tales of the Reaches: slots 90 up in order, their own storages, levels rising, rewards within the curve
+-- the tales of the Reaches: every slot from 90 on once, none left out, their own storages, levels rising, rewards within the curve
 local H = dofile(D .. "forge_hunts_core.lua")
 local curve = dofile(D .. "forge_hunts_config.lua")
-local lastSlot, lastLevel, seen = 89, 599, {}
+local lastLevel, seen, slotOf = 599, {}, {}
 for _, h in ipairs(rows.high) do
-	eq(h.slot, lastSlot + 1, "slots in order: " .. h.key) lastSlot = h.slot
+	assert(not slotOf[h.slot], "a slot of its own: " .. h.key) slotOf[h.slot] = true
 	assert(h.minLevel > lastLevel and h.band[1] == h.minLevel and h.band[2] <= 2500, "levels rise: " .. h.key) lastLevel = h.minLevel
 	for _, k in ipairs({M.stateKey(h), M.countKey(h)}) do
-		assert(k >= 7103430 and k <= 7103469 and not seen[k], "own storage: " .. h.key) seen[k] = true
+		assert(k >= 7103430 and k <= 7103499 and not seen[k], "own storage: " .. h.key) seen[k] = true
 	end
 	local gold, xp, rep = H.worth(curve, h.minLevel)
 	assert(h.rewards.gold <= gold * 1.05 and h.rewards.gold >= gold * 0.7, h.key .. " gold " .. h.rewards.gold .. " of " .. gold)
 	assert(h.rewards.xpLevels <= xp * 1.05 and h.rewards.rep <= rep * 1.05, h.key .. " experience and reputation")
 	assert(world.factions[h.faction] and h.zone, h.key)
 end
+for i = 90, 89 + #rows.high do assert(slotOf[i], "slot " .. i .. " is used") end
+eq(M.stateKey({slot = 110}), 7103470) eq(M.countKey({slot = 124}), 7103499)
 eq(M.stateKey({slot = 90}), 7103430) eq(M.countKey({slot = 109}), 7103469) eq(M.stateKey({slot = 89}), 7102169, "the Forge's block stays")
 -- a tale starts at least every 250 levels from 560 up
 local starts = {}

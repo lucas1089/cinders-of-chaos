@@ -272,6 +272,20 @@ WM.choose(player, magic)
 clock = clock + 1000
 okT, got = WM.take(player, 29848)
 check(okT and #got == 0, "a choice from long ago: the fewest again")
+-- O1168: the used one is gone when the map is picked (sold, stacked, destroyed): its handle is never read again
+do
+	local gone = item(29848)
+	WM.write(gone, {tier = 4, mods = mods({"haste"})})
+	WM.choose(player, gone)
+	for k, v in pairs(gone) do
+		if type(v) == "function" then gone[k] = function() error("a freed item was read: " .. k) end end
+	end
+	local okP, okTake, mods2 = pcall(WM.take, player, 29848)
+	check(okP and okTake and #mods2 == 0, "another waystone is taken: " .. tostring(okTake))
+	WM.choose(player, magic)
+	for k in pairs(WM.chosen[5]) do check(k == "id" or k == "facts" or k == "at", "only facts are kept: " .. k) end
+	WM.chosen[5] = nil
+end
 okT = WM.take(player, 41959)
 eq(okT, false, "none of that tier")
 clock = 1000
@@ -410,6 +424,34 @@ do
 	math.random = saveRandom
 	ChaosWaystoneAtlas = saveFx
 	WM.runs[9] = nil
+end
+
+-- /reload scripts with a map open (O1168): one chain beats, not one a load
+do
+	local W2 = ChaosWaystoneMods
+	pending = {}
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
+	W2.tickToken = nil
+	local function beat()
+		clock = clock + 1
+		local list = pending
+		pending = {}
+		for _, e in ipairs(list) do e.f((table.unpack or unpack)(e.args)) end
+		return #pending
+	end
+	W2.begin(9, 11, mods({"vitality"}))
+	eq(beat(), 1, "one chain")
+	dofile("data/scripts/chaos/waystone_mods.lua")
+	eq(beat(), 1, "the old chain goes on after a reload")
+	W2.begin(8, 12, mods({"vitality"}))
+	beat()
+	eq(beat(), 1, "a map opened after it: still one chain")
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
+	beat()
+	eq(#pending, 0, "no map open: the chain ends")
+	W2.begin(9, 11, mods({"vitality"}))
+	eq(beat(), 1, "and starts again with the next map")
+	for i in pairs(W2.runs) do W2.runs[i] = nil end
 end
 
 print(string.format("waystone_mods_test: %d checks, %d failures", count, failures))

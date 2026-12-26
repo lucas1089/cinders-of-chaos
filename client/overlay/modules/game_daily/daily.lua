@@ -184,7 +184,7 @@ local function streakInfo()
 	end
 	panel:show()
 	local streak = tonumber(dailyData.Streak) or 0
-	local text = tr("Streak: %d %s", streak, streak == 1 and "day" or "days")
+	local text = tr(streak == 1 and "Streak: %d day" or "Streak: %d days", streak)
 	if dailyData.Broken == 1 and dailyData.TakenReward ~= 1 then
 		text = text .. "  " .. tr("(your streak was broken: it starts again today)")
 	end

@@ -218,6 +218,54 @@ function L.localize(text, lang)
   return (text:gsub('[,%.]', function(c) return c == ',' and sep.group or sep.decimal end))
 end
 
+-- An amount a player typed: '1500', '1,500', '1.500', '1.234.567', '5k', '2.5m', '2,5m', '2kk', '1b' -> a number, else nil
+-- (also for ''). Groups of three digits are thousands with either sign. With a suffix, or where decimals are allowed
+-- (`decimals`), one group could also be a decimal part: the language's own thousands sign decides ('1.500k' is 1,500,000 in
+-- pt-BR and 1,500 in English). Without a suffix and without `decimals` a decimal part ('2.5') is refused, never cut.
+local MULT = { [''] = 1, k = 1000, kk = 1000000, m = 1000000, b = 1000000000 }
+function L.parseAmount(text, lang, decimals)
+  if type(text) == 'number' then
+    if text ~= text or text < 0 or text == math.huge then return nil end
+    return text
+  end
+  local body, suffix = tostring(text or ''):lower():gsub('%s', ''):match('^([%d.,]+)(%a*)$')
+  local mult = suffix and MULT[suffix]
+  if not mult or not body:find('%d') then return nil end
+  body = body:gsub('[.,]$', '') -- still typing: '1.'
+  local dots, commas = select(2, body:gsub('%.', '')), select(2, body:gsub(',', ''))
+  local int, frac = body, ''
+  local last = body:match('.*([.,])')
+  if last then
+    local group -- the sign that groups the thousands, when there is one
+    if dots > 0 and commas > 0 then
+      group = last == '.' and ',' or '.' -- both: the last one is the decimal sign
+      if (last == '.' and dots or commas) > 1 then return nil end
+    elseif dots + commas > 1 then
+      group = last
+    elseif body:find('^[1-9]%d?%d?[.,]%d%d%d$') and
+      ((mult == 1 and not decimals) or last == L.separators(lang).group) then
+      group = last
+    end
+    if last ~= group then
+      int, frac = body:match('^(.*)[.,](%d*)$')
+    end
+    if group then
+      local first, rest = int:match('^(%d+)(.*)$')
+      if not first or #first > 3 or rest:gsub('%' .. group .. '%d%d%d', '') ~= '' then return nil end
+      int = int:gsub('%D', '')
+    end
+  end
+  if frac ~= '' and mult == 1 and not decimals then return nil end
+  if #int > 15 or #frac > 15 then return nil end
+  local value = (tonumber(int) or 0) * mult
+  if frac ~= '' then
+    value = value + tonumber(frac) * mult / 10 ^ #frac
+    local near = math.floor(value + 0.5)
+    if math.abs(value - near) < 1e-9 * math.max(1, near) then value = near end -- 2.3m is 2,300,000 and not 2,299,999.9
+  end
+  return value
+end
+
 -- the hello for the server (opcode 157, server i18n.lua): the language of its texts
 function L.hello(lang)
   return { action = 'hello', lang = L.normalize(lang) or 'en' }

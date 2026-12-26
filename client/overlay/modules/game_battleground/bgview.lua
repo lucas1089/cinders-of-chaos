@@ -140,7 +140,7 @@ end
 -- a vendor row: {title, sub, button, can}; tokens true (O871 phase 4): the cost and the balance are Conquest Tokens
 function V.vendorRow(o, honor, tokens)
   o = type(o) == 'table' and o or {}
-  local r = { title = o.name or '?', button = tokens and tr('%s tokens', V.number(o.cost)) or (V.number(o.cost) .. ' honor') }
+  local r = { title = o.name or '?', button = tokens and tr('%s tokens', V.number(o.cost)) or tr('%s honor', V.number(o.cost)) }
   if o.owned then
     r.sub, r.can, r.button = tr('Unlocked for your account.'), false, tr('Owned')
   elseif num(honor) < num(o.cost) then
@@ -161,13 +161,13 @@ function V.rewardRows(tiers, seasonId, rate)
     if t.title then parts[#parts + 1] = tr('title "%s (S%d)"', t.title, num(seasonId)) end
     if t.frame then parts[#parts + 1] = tr('%s plate frame', t.frame) end
     local cos = type(t.cosmetics) == 'table' and #t.cosmetics or 0
-    if cos > 0 then parts[#parts + 1] = cos .. (cos == 1 and ' cosmetic' or ' cosmetics') end
+    if cos > 0 then parts[#parts + 1] = tr(cos == 1 and '%d cosmetic' or '%d cosmetics', cos) end
     if num(rate) > 0 then
       parts[#parts + 1] = tr('%s tokens', V.number(math.ceil(num(t.honor) * num(rate) - 0.000001)))
     else
-      parts[#parts + 1] = V.number(t.honor) .. ' honor'
+      parts[#parts + 1] = tr('%s honor', V.number(t.honor))
     end
-    out[#out + 1] = { name = t.name, from = num(t.min) > 0 and (V.number(t.min) .. '+') or 'below ' .. V.number((tiers[2] or {}).min or 0),
+    out[#out + 1] = { name = t.name, from = num(t.min) > 0 and (V.number(t.min) .. '+') or tr('below %s', V.number((tiers[2] or {}).min or 0)),
       text = table.concat(parts, ', '), color = t.color or '#f0e4d0', image = V.tierImage(t.key) }
   end
   return out

@@ -300,6 +300,45 @@ class SpriteProvider:
                 canvas.alpha_composite(Image.fromarray(arr, "RGBA"), ((w - 1 - ww) * 32, (h - 1 - hh) * 32))
         return canvas
 
+    def render_wear_png(self, look: int, kind: str, direction: str = "s", body: int = 128, anchor: Optional[Tuple[int, int]] = None, shift: Tuple[int, int] = (0, 0)) -> Optional[bytes]:
+        """a wing, cape, head piece or aura on a character: the piece's tile `anchor` on the wearer's tile, moved by `shift`; wings and capes lie
+        behind the body, and over it when it is seen from the back"""
+        if look <= 0 or not self._ensure_loaded():
+            return None
+        dname = DIR_MAP.get(direction.lower(), "south")
+        key: Tuple[object, ...] = ("wear", look, kind, dname, body, anchor, shift)
+        with self._lock:
+            hit = self._cache.get(key)
+            if hit is not None:
+                return hit
+            try:
+                from PIL import Image  # type: ignore
+                piece, who = self._dat.outfit(look), self._dat.outfit(body)
+                if piece is None or who is None:
+                    return None
+                side = 224
+                at = side - 96  # the wearer's tile, room for a big piece on every side
+                canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+
+                def lay(thing: object, spot: Optional[Tuple[int, int]], move: Tuple[int, int]) -> None:
+                    disp = getattr(thing, "flags", {}).get("displacement", (0, 0))
+                    ax, ay = spot or (int(thing.w) - 1, int(thing.h) - 1)  # type: ignore[attr-defined]
+                    img = self._render_layer(thing, dname, 0, 0, 0)
+                    whole = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+                    whole.paste(img, (at - ax * 32 - int(disp[0]) + move[0], at - ay * 32 - int(disp[1]) + move[1]))
+                    canvas.alpha_composite(whole)
+                over = kind == "head" or kind in ("wings", "cape") and dname == "north"
+                for thing, spot, move in (((who, None, (0, 0)), (piece, anchor, shift)) if over else ((piece, anchor, shift), (who, None, (0, 0)))):
+                    lay(thing, spot, move)
+                box = canvas.getbbox()
+                if box is None:
+                    return None
+                buf = io.BytesIO()
+                canvas.crop(box).save(buf, format="PNG")
+                return self._cache_put(key, buf.getvalue())
+            except Exception:
+                return None
+
     def outfit_meta(self, look_type: int) -> Optional[Dict[str, object]]:
         if look_type <= 0 or not self._ensure_loaded():
             return None

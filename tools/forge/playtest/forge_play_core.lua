@@ -80,6 +80,95 @@ K.KINDS = {
 	end}
 }
 
+-- the mechanisms and the NPCs of the piece of map that was just laid (core/play_store.py, O1166)
+K.KINDS.mechs = {clean = function(r)
+	if type(r.list) ~= "table" or #r.list > 200 then
+		return nil
+	end
+	for _, m in ipairs(r.list) do
+		if type(m) ~= "table" or not int(m.n, 1, 9999) or type(m.k) ~= "string" or not (type(m.at) == "table" or type(m.tiles) == "table") then
+			return nil
+		end
+	end
+	return {list = r.list, level = int(r.level or 1, 1, 2500) or 1}
+end}
+K.KINDS.npcs = {clean = K.KINDS.spawns.clean}
+K.KINDS.bothear = {clean = function(r)
+	if type(r.list) ~= "table" or #r.list > 200 then
+		return nil
+	end
+	local out = {}
+	for _, h in ipairs(r.list) do
+		if type(h) == "table" and name(h.bot) and name(h.who) then
+			local words = {}
+			for _, w in ipairs(type(h.words) == "table" and h.words or {}) do
+				words[#words + 1] = name(w)
+			end
+			out[#out + 1] = {bot = h.bot, who = h.who, words = words}
+		end
+	end
+	return {list = out}
+end}
+
+-- the robots (forge_bots.lua, O1148)
+local function robot(b)
+	local n = type(b) == "table" and type(b.name) == "string" and b.name:match("^Loadbot %a+$")
+	local out = {name = n, dps1 = int(b.dps1, 1, 1e9), dps5 = int(b.dps5, 1, 1e9), pool = int(b.pool, 1, 2e9), heal = int(b.heal, 0, 1e9), reach = int(b.reach, 1, 7),
+		through = tonumber(b.through)}
+	return n and out.dps1 and out.dps5 and out.pool and out.heal and out.reach and out.through and out.through > 0 and out.through <= 3 and out or nil
+end
+K.KINDS.bots = {clean = function(r)
+	local entry, box = type(r.entry) == "table" and place(r.entry), r.box
+	local seconds = int(r.seconds, 10, 3600)
+	if (r.mode ~= "map" and r.mode ~= "boss") or not entry or not seconds or type(box) ~= "table" or type(r.bots) ~= "table" or #r.bots < 1 or #r.bots > 10 then
+		return nil
+	end
+	local out = {mode = r.mode, entry = entry, seconds = seconds, bots = {}, spawns = {}, care = math.max(0, math.min(1, tonumber(r.care) or 1)),
+		box = {x1 = int(box.x1, 0, 65535), y1 = int(box.y1, 0, 65535), x2 = int(box.x2, 0, 65535), y2 = int(box.y2, 0, 65535)}}
+	if not (out.box.x1 and out.box.y1 and out.box.x2 and out.box.y2) then
+		return nil
+	end
+	for i, b in ipairs(r.bots) do
+		out.bots[i] = robot(b)
+		if not out.bots[i] then
+			return nil
+		end
+	end
+	if r.mode == "map" then
+		if type(r.spawns) ~= "table" or #r.spawns > 5000 then
+			return nil
+		end
+		for i, s in ipairs(r.spawns) do
+			local p, n = place(s), name(s.name)
+			if not p or not n then
+				return nil
+			end
+			p.name, p.every = n, int(s.every or 60, 1, 86400) or 60
+			out.spawns[i] = p
+		end
+		out.npcs = {}
+		for i, s in ipairs(type(r.npcs) == "table" and r.npcs or {}) do
+			local p, n = place(s), name(s.name)
+			if not p or not n or i > 200 then
+				return nil
+			end
+			p.name, p.bad = n, s.bad and true or nil
+			out.npcs[i] = p
+		end
+	else
+		local b = type(r.boss) == "table" and place(r.boss)
+		out.away = type(r.away) == "table" and place(r.away)
+		if not b or not out.away or not name(r.boss.name) then
+			return nil
+		end
+		b.name, b.count = r.boss.name, int(r.boss.count or 1, 1, 20) or 1
+		out.boss = b
+	end
+	return out
+end}
+K.KINDS.botsays = {clean = function(r) return {full = r.full and true or false} end}
+K.KINDS.botstop = {clean = function() return {} end}
+
 -- one decoded line -> {id, kind, args, waits} or nil, reason
 function K.request(r)
 	if type(r) ~= "table" then

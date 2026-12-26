@@ -118,7 +118,8 @@ case "$*" in
   *StandardOutput*) [ -n "${STUB_SVCLOG:-}" ] && echo "append:$STUB_SVCLOG" || echo journal ;;
   list-unit-files*) printf 'chaos-backup.timer enabled\nchaos-helpai.service enabled\nchaos-server.service enabled\napache2.service enabled\nssh.service enabled\n' ;;
   is-active*) if [ -n "${STUB_NOUNIT:-}" ]; then echo inactive; exit 4; else echo active; fi ;;
-  show*) echo "Tue 2026-10-20 06:00:01 UTC" ;;
+  # as systemd does, in the zone of the caller (a machine on America/Sao_Paulo prints -03)
+  show*) TZ="${TZ:-America/Sao_Paulo}" date -d @1792476001 '+%a %Y-%m-%d %H:%M:%S %Z' ;;
   *) [ -z "${STUB_NOUNIT:-}" ] || { echo "Failed to $1 $2.service: Unit $2.service not found." >&2; exit 5; } ;;
 esac
 exit 0
@@ -267,6 +268,7 @@ def main(argv=()):
         out = dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
         check(r.returncode == 0, 'status runs')
         check(out.get('service') == 'active', 'status: service')
+        check(out.get('since') == 'Tue 2026-10-20 06:00:01 UTC', 'status: since in UTC: %s' % out.get('since'))
         check(out.get('players') == '7', 'status: players from the database')
         check(out.get('errors') == '1', 'status: one Lua error in the log')
         check(out.get('backup') == 'none', 'status: no backup yet')
@@ -2061,6 +2063,9 @@ HEALTH_MYSQL = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$STUB/calls"
 case " $* " in *" -e "*) q="$*" ;; *) q=$(cat); echo "STDIN: $q" >> "$STUB/calls" ;; esac
 case "$q" in
+  *chaos_telemetry_place*)
+    [ "${STUB_FD_FAIL:-}" != table ] || { echo "ERROR 1146 (42S02): Table 'chaos.chaos_telemetry_place' doesn't exist" >&2; exit 1; }
+    cat "$STUB/fd.tsv" ;;
   *chaos_telemetry_online*)
     case "${STUB_GH_FAIL:-}" in
       table) echo "ERROR 1146 (42S02) at line 1: Table 'chaos.chaos_telemetry_area' doesn't exist" >&2; exit 1 ;;
@@ -2089,7 +2094,7 @@ def test_health_balance():
         for d in (stub, os.path.join(repo, 'server', 'tools'), os.path.join(repo, 'server', 'deploy'),
                   os.path.join(server, 'data', 'scripts', 'chaos'), sysd, botdata):
             os.makedirs(d)
-        for f in ('game_health.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
+        for f in ('game_health.py', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
             shutil.copy(os.path.join(repo_root, 'server', 'tools', f), os.path.join(repo, 'server', 'tools'))
         for f in ('chaos-balance.service', 'chaos-balance.timer'):
             shutil.copy(os.path.join(HERE, f), os.path.join(repo, 'server', 'deploy'))
@@ -2145,6 +2150,23 @@ def test_health_balance():
             if os.path.exists(os.path.join(stub, 'calls')):
                 os.unlink(os.path.join(stub, 'calls'))
 
+        # ---- forge-data (O1149)
+        with open(os.path.join(stub, 'fd.tsv'), 'w') as f:
+            f.write('pl\t138\t137\t8\t3\t900\npn\t1\nhu\tAshen Caves\t36000\t900\nfi\tGrimjaw\t9\t0\t4\nca\t4\tBrutal Strike\t70\n')
+        r = run('forge-data')
+        check(r.returncode == 0 and re.match(r'^FORGE1:[0-9a-f]{8}:[A-Za-z0-9+/=]+:\n$', r.stdout), 'forge-data: one line: ' + r.stdout[:120] + r.stderr)
+        q = calls()
+        for column in ('player_id', 'account', 'lastip', '`name`', '`players`'):
+            check(column not in q, 'forge-data never reads ' + column)
+        check('secret' not in q, 'forge-data: the password is not on a command line')
+        r = run('forge-data', '--days', '7', '--text')
+        check(r.returncode == 0 and 'últimos 7 dias' in r.stdout and 'Caçadas: 2, 1 sem ninguém' in r.stdout and 'sem nenhuma vitória: 1' in r.stdout, 'forge-data --text: ' + r.stdout)
+        r = run('forge-data', extra={'STUB_FD_FAIL': 'table'})
+        check(r.returncode == 1 and r.stdout.strip() == 'forge-data: no-table', 'forge-data: no table: ' + r.stdout)
+        reset()
+        for args in (('forge-data', '--days'), ('forge-data', '--days', '0'), ('forge-data', '--days', '91'), ('forge-data', '--days', '1;id'), ('forge-data', 'x')):
+            check(run(*args).returncode != 0, 'refuses %r' % (args,))
+        check(calls() == '', 'a refused forge-data never reaches the database')
         # ---- game-health (O397)
         r = run('game-health', '--kv', '--pt')
         kv = r.stdout.splitlines()
@@ -2464,6 +2486,26 @@ def test_feedback():
         check(r.returncode != 0 and 'feedback-not-found' in r.stderr, 'feedback-close Discord: unknown id is an error')
         check('#900000002 | ' in run('feedback').stdout and '#900000001 | ' not in run('feedback').stdout,
               'feedback: a closed Discord bug leaves the open list')
+
+        # the bot's suggestions (O1162): the waiting and the accepted ones, never an author or a link; decided on Discord
+        import suggest_core
+        ideas = suggest_core.SuggestionStore(os.path.join(tmp, 'bot', 'suggestions.sqlite3'), clock=lambda: now)
+        for n, status in ((1, 'nova'), (2, 'aceita'), (3, 'recusada')):
+            sid = ideas.add({'title': 'Ideia %d' % n, 'summary': 'resumo \u202e dela'}, 7000 + n, 515151, 'https://discord.example/y')
+            if status != 'nova':
+                ideas.set_status(sid, status, 'nota')
+        ideas.add_report(2, 7100, 616161)
+        ideas.close()
+        r = run('feedback')
+        heads = [l for l in r.stdout.splitlines() if l.startswith('#8000')]
+        check([h.split(' ')[0] for h in heads] == ['#800000002', '#800000001'] and ' | suggestion | open | pos 0,0,0 | Discord #2 Entra 2 pedidos' in heads[0],
+              'feedback: the suggestions of Discord: ' + r.stdout + r.stderr)
+        check('  Ideia 1: resumo dela' in r.stdout and '#900000002 | ' in r.stdout, 'feedback: suggestions after the bugs: ' + r.stdout)
+        check('515151' not in r.stdout and 'discord.example' not in r.stdout, 'feedback: no author or link of a suggestion')
+        r = run('feedback', '--all', '--category', 'suggestion')
+        check('#800000003 | ' in r.stdout and 'closed: Não entra: nota' in r.stdout and '#9000' not in r.stdout, 'feedback --category suggestion: ' + r.stdout)
+        r = run('feedback-close', '800000001')
+        check(r.returncode != 0 and 'feedback-suggestion' in r.stderr, 'feedback-close: a suggestion is decided on Discord: ' + r.stderr)
 
 
 def test_metrics():
@@ -3938,7 +3980,7 @@ case "$*" in
   enable*) touch "$STUB/enabled" ;;
   start*|restart*) touch "$STUB/active" ;;
   stop*) rm -f "$STUB/active" ;;
-  show*) echo "Tue 2026-10-20 06:00:01 UTC" ;;
+  show*) TZ="${TZ:-America/Sao_Paulo}" date -d @1792476001 '+%a %Y-%m-%d %H:%M:%S %Z' ;;
 esac
 exit 0
 '''
@@ -4014,7 +4056,8 @@ exit 0
                    CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
                    CHAOS_BOT_USER=me, CHAOS_BOT_ENV=envf, CHAOS_BOT_DIR=botdir, CHAOS_BOT_DATA=data, CHAOS_BOT_LOG=blog,
                    CHAOS_BOT_PYTHON=os.path.join(stub, 'fakepython'), CHAOS_BOT_WAIT='0', CHAOS_SYSTEMD_DIR=sysd,
-                   CHAOS_LOGROTATE_FILE=os.path.join(tmp, 'logrotate-chaos'))
+                   CHAOS_LOGROTATE_FILE=os.path.join(tmp, 'logrotate-chaos'),
+                   CHAOS_DEPLOY_STATE=os.path.join(tmp, 'deploy.state'))
         for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
             env.pop(k, None)
         seen = []
@@ -4073,7 +4116,8 @@ exit 0
               in sunit and 'append:%s/discord-bot-sync.log' % os.path.dirname(blog) in sunit
               and '/opt/chaos' not in sunit and '/var/lib/chaos' not in sunit, 'the sync unit gets the paths: ' + sunit)
         check(' --site-launcher ' in sunit and '/plugins/chaos/assets/launcher' in sunit
-              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0],
+              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0]
+              and ' --state ' + os.path.join(tmp, 'deploy.state') + '\n' in sunit,
               'the sync unit copies the launcher pictures to the site (O552): ' + sunit)
         check(os.path.exists(os.path.join(sysd, 'chaos-discordbot-sync.timer'))
               and 'systemctl enable --now chaos-discordbot-sync.timer' in c, 'the sync timer is installed and started')
@@ -4193,6 +4237,7 @@ exit 0
         check('site link' not in r.stdout and ('\n' + open(envf).read()).count('\nDISCORD_BOT_SITE_URL=') == 1, 'copied once: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
         check(run('set', 'DISCORD_BOT_SITE_URL', stdin='https://jogo.cinders.example\n').returncode == 0
               and kvs(run('status')).get('site_url') == 'https://jogo.cinders.example', 'set the site url')
+        check(kvs(run('status')).get('since') == 'Tue 2026-10-20 06:00:01 UTC', 'the bot start time in UTC')
         for bad in ('http://x.org', 'https://x.org/a b', 'https://x.org/?a=1', 'ftp://x'):
             check(run('set', 'DISCORD_BOT_SITE_URL', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_SITE_URL refuses ' + bad)
         k = kvs(run('status'))
@@ -6052,10 +6097,11 @@ esac
             data = []
             for kind, n, sha in rows:
                 tag, asset = {'winpkg': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),
+                              'half': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),  # a run that still builds (O1168)
                               'android': ('android-%d', 'CindersOfChaos-Android.apk'),
                               'admin': ('adminapp-%d', 'CindersAdmin.apk')}[kind]
                 data.append({'tag_name': tag % n, 'draft': False, 'target_commitish': sha,
-                             'assets': [{'name': asset}]})
+                             'assets': [{'name': asset}] + [{'name': 'CindersOfChaos-Client-' + c} for c in ('Windows.zip', 'Linux.tar.gz') if kind == 'winpkg']})
             put('releases.json', json.dumps(data))
 
         def ci(state):
@@ -6173,6 +6219,8 @@ esac
         check(r.returncode == 0 and not dispatches() and s.get('prep_result') == 'nothing', 'prep: nothing changed: %s' % s)
         # a server patch: the Windows package with the same client number; android and admin app stay
         head = commit({'server/src-patches/0002-b.patch': 'b\n'}, 'engine patch')
+        # a run of this very commit that failed after the Linux server is no release (O1168): the build is started again
+        releases(('half', 131, head), ('winpkg', 130, base), ('android', 30, base), ('admin', 50, base))
         r = run('run-prep', '--foreground')
         d = dispatches()
         s = st()

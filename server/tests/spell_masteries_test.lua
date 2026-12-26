@@ -295,4 +295,11 @@ else
 	error("the client data of the repository was not found")
 end
 
+-- /reload scripts (O1168): the listener of the first load stays the only one
+do
+	local n = #ChaosPassiveTree.listeners
+	dofile("data/scripts/chaos/spell_masteries.lua")
+	eq(#ChaosPassiveTree.listeners, n, "a script reload adds no second tree listener")
+end
+
 print(string.format("spell_masteries_test: %d checks OK", checks))

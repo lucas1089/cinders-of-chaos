@@ -53,7 +53,7 @@ check(substr_count($out, '>Download</a>') === 2, 'two download links');
 
 // a file with a checked R2 address (O1138): the button goes there, the release line stays; anything odd keeps the site's own link
 $list = json_decode((string)file_get_contents($json), true);
-$r2 = 'https://dl.example.org/winpkg-47/CindersOfChaos-Client-Windows.zip';
+$r2 = 'https://dl.example.org/winpkg-47/0123456789ab/CindersOfChaos-Client-Windows.zip';
 foreach (array($r2 => true, 'http://dl.example.org/winpkg-47/CindersOfChaos-Client-Windows.zip' => false,
 	'https://dl.example.org/winpkg-47/Other.zip' => false, 'javascript:alert(1)//CindersOfChaos-Client-Windows.zip' => false,
 	"$r2\n" => false, '' => false) as $addr => $taken) {

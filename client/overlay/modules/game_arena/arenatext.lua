@@ -65,9 +65,9 @@ end
 function ArenaText.ago(seconds)
   seconds = math.max(0, math.floor(tonumber(seconds) or 0))
   if seconds < 60 then return tr('just now') end
-  if seconds < 3600 then return math.floor(seconds / 60) .. 'm ago' end
-  if seconds < 86400 then return math.floor(seconds / 3600) .. 'h ago' end
-  return math.floor(seconds / 86400) .. 'd ago'
+  if seconds < 3600 then return tr('%dm ago', math.floor(seconds / 60)) end
+  if seconds < 86400 then return tr('%dh ago', math.floor(seconds / 3600)) end
+  return tr('%dd ago', math.floor(seconds / 86400))
 end
 
 ArenaText.REASON_TEXT = {

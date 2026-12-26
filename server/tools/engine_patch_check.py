@@ -47,6 +47,8 @@ class Test:
             return
         with tempfile.TemporaryDirectory() as tmp:
             for name, parts in self.files.items():
+                if not any(old for old, _ in parts):
+                    continue    # a file the patch creates
                 os.makedirs(os.path.join(tmp, os.path.dirname(name)), exist_ok=True)
                 with open(os.path.join(tmp, name), 'w', encoding='utf-8') as f:
                     f.write('\n'.join('\n'.join(old) + '\n' + '\n' * 200 for old, _ in parts))

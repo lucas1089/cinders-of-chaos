@@ -414,6 +414,7 @@ pub static ACTIONS: &[Action] = &[
     act(Players, "Detecção de bots", "Maiores notas (top 20)", "botcheck-top 20").t(60).h("As maiores notas das últimas 24 horas, uma linha por personagem, com rota, regularidade, reação, cura, sessão e bônus de caminho. Acima de 70 vem marcada. Só leitura: nada é banido nem desconectado. No jogo, /botcheck Nome mostra os números de um personagem."),
     act(Players, "Detecção de bots", "Maiores notas (top 50)", "botcheck-top 50").t(60),
     act(Players, "Saúde do jogo", "Ver como texto", "game-health --pt --days {days}").p(GH_DAYS_P).t(120).h("Online por hora, mortes, hunts mais e menos usadas, ouro e novos jogadores. O gráfico fica no card abaixo."),
+    act(Players, "Saúde do jogo", "Dados para o Forge", "forge-data --days {days}").p(GH_DAYS_P).t(120).h("Uma linha com as mortes no mapa, as caçadas, os chefes e as magias do período. Copie a saída e cole na aba Jogadores do Forge (O1149)."),
     act(Players, "Relatório de equilíbrio", "Últimos dias", "balance-report --pt --days {days}").p(BAL_DAYS_P).t(180).h("Classes por faixa de nível: minutos por nível, mortes e dano por hora, feitiços mais usados e sugestões."),
     act(Players, "Relatório de equilíbrio", "Season atual", "balance-report --pt --season current").t(180),
     act(Players, "Relatório de equilíbrio", "Enviar por DM", "balance-report --pt --days {days} --dm").p(BAL_DAYS_P).t(180).h("Guarda no servidor e o bot do Discord manda por DM em até 1 minuto."),

@@ -225,8 +225,8 @@ end
 
 function RaidView.enrageText(d, left)
   if d.state ~= 'fight' then return '', '#e3c04f' end
-  if d.enraged then return 'ENRAGED', '#f07a66' end
-  return 'Enrage ' .. RaidView.clock(left), (left or 0) <= 60 and '#ec8233' or '#e3c04f'
+  if d.enraged then return tr('ENRAGED'), '#f07a66' end
+  return tr('Enrage %s', RaidView.clock(left)), (left or 0) <= 60 and '#ec8233' or '#e3c04f'
 end
 
 function RaidView.countsLine(d)

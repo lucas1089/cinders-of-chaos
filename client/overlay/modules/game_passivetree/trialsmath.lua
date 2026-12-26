@@ -136,10 +136,7 @@ end
 -- the Enter button of tier i
 function TrialsMath.tierButton(state, i)
   local t = state.tiers[i]
-  local text = 'Enter ' .. t.name
-  if t.cleared then
-    text = text .. ' (cleared)'
-  end
+  local text = tr(t.cleared and 'Enter %s (cleared)' or 'Enter %s', t.name)
   local tip = tr('%s: level %d, %d minutes, %d lives, guardian about %s health.', t.name, t.minLevel,
     math.floor((t.time or 0) / 60), t.lives or 0, TrialsMath.gold(t.bossHealth))
   if state.running then

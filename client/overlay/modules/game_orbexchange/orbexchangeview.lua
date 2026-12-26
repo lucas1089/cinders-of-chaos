@@ -25,29 +25,23 @@ function V.money(n)
   return lnum((sign .. out))
 end
 
--- '5000', '5,000', '5k', '2.5m', '1b' -> a whole number (nil when it is not one)
-function V.parseAmount(text)
-  local s = tostring(text or ''):lower():gsub('[%s,]', '')
-  if s == '' then return nil end
-  local num, suffix = s:match('^(%d*%.?%d+)([kmb]?)$')
-  num = tonumber(num)
-  if not num then return nil end
-  local mult = ({ k = 1000, m = 1000000, b = 1000000000 })[suffix] or 1
-  local v = num * mult
-  if v ~= floor(v) then
-    v = floor(v + 0.5)
-  end
-  return v
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typed(text, decimals)
+  local c = rawget(_G, 'ChaosLocale')
+  if c and c.parseAmount then return c.parseAmount(text, decimals) end
+  return tonumber(text)
 end
 
--- a price: decimals allowed ('0.25', '4.5k')
+-- '5000', '5,000', '5.000', '5k', '2.5m', '1b' -> a whole number (nil when it is not one)
+function V.parseAmount(text)
+  local v = typed(text)
+  return v and floor(v + 0.5)
+end
+
+-- a price: decimals allowed ('0.25', '4.5k'); '1.500' is 1500 in pt-BR and 1.5 in English
 function V.parsePrice(text)
-  local s = tostring(text or ''):lower():gsub('[%s,]', '')
-  if s == '' then return nil end
-  local num, suffix = s:match('^(%d*%.?%d+)([kmb]?)$')
-  num = tonumber(num)
-  if not num or num <= 0 then return nil end
-  return num * (({ k = 1000, m = 1000000, b = 1000000000 })[suffix] or 1)
+  local v = typed(text, true)
+  return v and v > 0 and v or nil
 end
 
 -- 4 significant digits at most, thousands separated (the server's priceText)
@@ -284,12 +278,12 @@ end
 function V.orderSub(o, meta)
   local done = tr('%s / %s given, %s received', V.money(o.given), V.money(o.giveQty), V.money(o.got))
   if o.state == 'active' then
-    return table.concat({ done, V.orderPrice(o, meta), V.timeLeft(o.left) .. ' left' }, '  |  ')
+    return table.concat({ done, V.orderPrice(o, meta), tr('%s left', V.timeLeft(o.left)) }, '  |  ')
   elseif o.state == 'pending' then
-    return table.concat({ done, V.orderPrice(o, meta), 'being placed' }, '  |  ')
+    return table.concat({ done, V.orderPrice(o, meta), tr('being placed') }, '  |  ')
   end
   -- closed: the state first (the row is narrow)
-  return (o.state or '?') .. (o.refunded and (', ' .. V.money(o.refunded) .. ' back') or '') .. '  |  ' .. done
+  return (o.state or '?') .. (o.refunded and tr(', %s back', V.money(o.refunded)) or '') .. '  |  ' .. done
 end
 
 function V.progress(o)
@@ -301,20 +295,21 @@ end
 -- f = {ago, order, gave, gaveQty, got, gotQty, fee, role}
 function V.fillText(f, meta)
   local when = V.ago(f.ago)
-  local s = tr('%s: gave %s, got %s', when == 'now' and tr('just now') or (when .. ' ago'), V.amount(meta, f.gave, f.gaveQty),
+  local s = tr('%s: gave %s, got %s', when == 'now' and tr('just now') or tr('%s ago', when), V.amount(meta, f.gave, f.gaveQty),
     V.amount(meta, f.got, f.gotQty))
   if f.fee then s = s .. tr(' (fee %s)', V.money(f.fee)) end
   return s
 end
 
--- a price as the form's text: up to 6 decimals, rounded up (up = true) or down, no separators
+-- a price as the form's text: up to 6 decimals, rounded up (up = true) or down, no thousands; the decimal sign is the
+-- language's, as V.parsePrice reads it back ('1.125' would be 1125 in pt-BR)
 function V.priceInput(p, up)
   p = tonumber(p) or 0
   local scaled = p * 1000000
   local n = up and math.ceil(scaled - 1e-6) or floor(scaled + 1e-6)
   local s = string.format('%.6f', n / 1000000)
   s = s:gsub('(%..-)0+$', '%1'):gsub('%.$', '')
-  return s
+  return lnum(s)
 end
 
 -- what a click on a book row puts in the form: a click on an ask buys at its price, on a bid sells at its price

@@ -196,6 +196,38 @@ try:
     bw = make_world(os.path.join(tmp, 'bad_house'))
     S.write_houses(os.path.join(bw, 'new_world-house.xml'), [dict(id=7, name='Ghost', entry=(OX + 1, OY + 1, Z))])
     refused(bw, srv2, 'audit HOUSE_', 'a house of the XML that is not on the map (house audit)')
+    # O1145: in a world with sent maps their region may have an odd look, nothing worse
+    def sent_world(name, spot, bad=None, extras=True):
+        ox, oy = spot
+        fl = make_world(os.path.join(tmp, name), extra={(ox, oy, Z): dict(items=[351] + (bad or []))})
+        m = json.load(open(os.path.join(fl, 'new_world.json')))
+        m.update(extras=[dict(id='ilha')] if extras else [])
+        json.dump(m, open(os.path.join(fl, 'new_world.json'), 'w'))
+        return fl
+
+    import audit_map_tiles as AMT
+    real, at = AMT.audit, []
+
+    def odd(w, **kw):       # the audit with one finding on the look at each place of `at`
+        f = real(w, **kw)
+        count, rows = f.count, f.rows
+        f.count = lambda c: len(at) if c == 'ORPHAN_BORDER' else count(c)
+        f.rows = lambda c: [(x, y, Z, '351') for x, y in at] if c == 'ORPHAN_BORDER' else rows(c)
+        return f
+    sx, sy = W.SENT_REGION[0] + 5, W.SENT_REGION[1] + 5
+    AMT.audit = odd
+    try:
+        at[:] = [(sx, sy)]
+        srvx = make_server(os.path.join(tmp, 'srvx'))
+        rc, lines = W.install(srvx, sent_world('sent_ok', (sx, sy)), stamp='X1')
+        ok(rc == 0 and any('1 finding(s) on the look of the sent maps' in l for l in lines), 'an odd look on a sent map installs: %s' % lines)
+        refused(sent_world('sent_none', (sx, sy), extras=False), srv2, 'audit ORPHAN_BORDER', 'the same with no sent map in the world')
+        at[:] = [(OX + 1, OY + 1)]
+        refused(sent_world('sent_out', (sx, sy)), srv2, 'audit ORPHAN_BORDER', 'an odd look outside the sent maps')
+        at[:] = []
+        refused(sent_world('sent_bad', (sx, sy), bad=[9999]), srv2, 'audit UNKNOWN_ID', 'an unknown item on a sent map')
+    finally:
+        AMT.audit = real
     tw = make_world(os.path.join(tmp, 'trunc'))
     raw = open(os.path.join(tw, 'new_world.otbm'), 'rb').read()
     open(os.path.join(tw, 'new_world.otbm'), 'wb').write(raw[:len(raw) // 2])
@@ -298,6 +330,21 @@ try:
     ok(rc == 0 and not os.path.exists(lua) and any('remove data/lib/chaos_campaign.lua' in l for l in lines),
        'a world without campaign removes the old Lua: %s' % lines)
     ok(os.path.isfile(os.path.join(srvc, 'world-backups', 'C3', 'data', 'lib', 'chaos_campaign.lua')), 'the old campaign Lua is backed up')
+
+    # ---- mechanisms of the sent maps (O1147): data/lib/chaos_map_mechs.lua from the manifest, gone with the world that had them
+    with_mechs = make_world(os.path.join(tmp, 'mechs'))
+    mp = os.path.join(with_mechs, 'new_world.json')
+    man = json.load(open(mp, encoding='utf-8'))
+    man['extras'] = [dict(id='ilha', slot=2, level=[50, 80], mechs=[dict(k='lever', n=1, at=[OX, OY, Z], id=1945)]), dict(id='vale', slot=3, level=[8, 20])]
+    json.dump(man, open(mp, 'w', encoding='utf-8'))
+    ml = os.path.join(srvc, 'data', 'lib', 'chaos_map_mechs.lua')
+    rc, lines = W.install(srvc, with_mechs, stamp='M1')
+    text = open(ml, encoding='utf-8').read() if os.path.isfile(ml) else ''
+    ok(rc == 0 and 'id = "ilha"' in text and '"vale"' not in text and 'slot = 2' in text and 'level = 50' in text, 'the mechanisms file: %s %s' % (lines, text))
+    rc, lines = W.install(srvc, with_mechs, stamp='M2')
+    ok(rc == 0 and any('nothing to do' in l for l in lines), 'a second time: nothing to do')
+    rc, lines = W.install(srvc, make_world(os.path.join(tmp, 'nomechs')), stamp='M3')
+    ok(rc == 0 and not os.path.exists(ml) and any('remove data/lib/chaos_map_mechs.lua' in l for l in lines), 'a world without mechanisms removes it: %s' % lines)
 
     # ---- install_all: the step only when asked, the old map steps skipped on a generated world
     def install_all(*args, env=None):

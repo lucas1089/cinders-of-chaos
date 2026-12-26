@@ -48,6 +48,7 @@ return {
 		disabled = "The Rarity Forge is closed.",
 		level = "The Rarity Forge opens at level %d.",
 		noItem = "Nothing to forge in that slot.",
+		changed = "The item in that slot changed. Look at its price and try again.",
 		gold = "Not enough gold (%d needed).",
 		essences = "Not enough %s essences (%d needed).",
 		up = "%s is now %s (%d gold, %d %s essences).",

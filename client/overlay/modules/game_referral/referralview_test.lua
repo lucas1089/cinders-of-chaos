@@ -54,4 +54,67 @@ eq(V.friendsHeader({ friends = { {}, {} } }), 'Referred friends (2)', 'header co
 eq(V.emptyText({ friends = {} }), 'Nobody has joined with your code yet.', 'empty')
 eq(V.monthText({ linksThisMonth = 2, monthlyLinks = 10, paidThisMonth = 1, monthlyRewards = 10, coinsEarned = 25 }):find('2 / 10 new friends', 1, true) ~= nil, true, 'month')
 
+-- ---------------------------------------------------------------- the module on a permissive fake engine: a long answer comes in
+-- parts, so the window must listen with the base client's joining listener, whose handler gets the decoded table
+do
+  local widget
+  local methods = {
+    setText = function(w, t) w.text = tostring(t) end, getText = function(w) return w.text end,
+    show = function(w) w.shown = true end, hide = function(w) w.shown = false end, setVisible = function(w, v) w.shown = v and true or false end,
+    isVisible = function(w) return w.shown end, getChildren = function(w) return w.kids end, getChildCount = function(w) return #w.kids end,
+    destroyChildren = function(w) w.kids = {} end, getChildById = function(w, id) return w[id] end,
+    recursiveGetChildById = function(w, id) return w[id] end, getWidth = function() return 400 end, getHeight = function() return 300 end,
+    getTextSize = function() return { width = 100, height = 14 } end, isDestroyed = function() return false end,
+  }
+  local mt = { __index = function(w, k)
+    if methods[k] then return methods[k] end
+    if k:find('^on%u') then return nil end
+    if k:find('^get') then return function() return 0 end end
+    for _, verb in ipairs({ 'set', 'is', 'add', 'remove', 'clear', 'raise', 'focus', 'destroy', 'fill', 'update', 'break' }) do
+      if k:find('^' .. verb) then return function() return nil end end
+    end
+    local c = widget(w)
+    rawset(w, k, c)
+    return c
+  end }
+  function widget() return setmetatable({ text = '', shown = true, kids = {} }, mt) end
+  local plain, joined, window = {}, {}, nil
+  rootWidget = widget()
+  g_ui = { importStyle = function() end, displayUI = function() window = widget() return window end,
+    createWidget = function(style, parent)
+      local w = widget()
+      if style == 'ReferralWindow' then window = w end
+      if parent then parent.kids[#parent.kids + 1] = w end
+      return w
+    end }
+  g_logger = { warning = function(t) print('FAIL logged: ' .. t) end, error = function(t) print('FAIL logged: ' .. t) end }
+  g_settings = { getNode = function() return {} end, setNode = function() end, getString = function() return '' end, set = function() end }
+  g_clock = { seconds = function() return 100 end, millis = function() return 100000 end }
+  g_game = { isOnline = function() return false end, getProtocolGame = function() return nil end, getLocalPlayer = function() return nil end,
+    getCharacterName = function() return 'Ann' end }
+  function connect() end
+  function disconnect() end
+  function scheduleEvent() return {} end
+  function addEvent() return {} end
+  function removeEvent() end
+  function tr(s, ...) return select('#', ...) > 0 and string.format(s, ...) or s end
+  modules = {}
+  ProtocolGame = {
+    registerExtendedOpcode = function(op, fn) plain[op] = fn end, unregisterExtendedOpcode = function(op) plain[op] = nil end,
+    registerExtendedJSONOpcode = function(op, fn) joined[op] = fn end, unregisterExtendedJSONOpcode = function(op) joined[op] = nil end,
+  }
+  local here = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+  local env = dofile(here .. '../../../tools/sandbox_load.lua').load(here, 'game_referral')
+  env.init()
+  eq(plain[220], nil, 'not the listener that gets the raw parts')
+  eq(type(joined[220]), 'function', 'the joining listener')
+  local friends = {}
+  for i = 1, 60 do friends[i] = { name = 'Friend ' .. i, level = i, linkedAt = 0, steps = {} } end
+  joined[220](nil, 220, { action = 'status', data = { open = true, code = 'ABCDEFGH', friends = friends } })
+  eq(window:isVisible(), true, 'sixty friends: the window opens')
+  eq(#window.friends.kids, 60, 'and lists them all')
+  env.terminate()
+  eq(joined[220], nil, 'released')
+end
+
 print('referralview_test: ' .. n .. ' checks passed')

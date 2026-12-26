@@ -4,14 +4,17 @@
 Runs as root (chaos-discordbot-sync.timer every 5 minutes, chaos-ctl.sh discord-bot install / patchnotes), never as
 the bot: the bot's sandbox cannot read the repository checkout. Two jobs, both idempotent:
 
-  1. changes: DATA/changes.json from `git log --no-merges` of the checkout (REPO). Only commits that touched what
+  1. changes: DATA/changes.json from `git log --no-merges` of the installed commit in the checkout (REPO): the one the
+     update scripts recorded (--state FILE, `deployed_commit` or `deployed`), because the checkout moves to the new
+     commit long before the update is live. HEAD only when no update was recorded yet. Only commits that touched what
      players get (server/tools/gen_changelog.py classify: server data, engine patches, SQL, install steps, client
      overlay and patches, website) and whose subject is not internal (gen_changelog.clean_subject: CI, docs, tests,
      tooling, anything that could carry an address, a path, a key or a name check_names.py refuses) are kept. Each one:
      sha, ts, date, subject, the first paragraph of the body (ids like O123 cut, dropped when it looks private), tags.
      The last DAYS days (120), at most MAX commits (400), newest first, at most 300 KB. Also `fixes`: the Discord
      bugs any commit of the window names in a trailer `Fixes-Discord-Bug: N` (bot_core.fix_ids); the bot closes them. Written only when the
-     checkout's HEAD moved (or --force); owner and group of the DATA folder (the bot user), mode 0640.
+     installed commit moved (or --force); `rollback` is true when it went back to an older one, and the bot makes no
+     patch then; owner and group of the DATA folder (the bot user), mode 0640.
   2. notes: the patch note files the bot wrote (DATA/patchnotes) that the game does not have yet are copied into
      SERVER_DATA/patchnotes (never overwritten), owner of SERVER_DATA (bot_core.sync_new_notes). The game reads the
      folder at least every 60 seconds. With --site-launcher DIR (the site's plugins/chaos/assets/launcher, O552) the
@@ -22,8 +25,8 @@ Exit 1 when the notes were not copied (sync) or the changes not written (changes
 still exits 0 after its line on stderr (the notes matter right now, the changes wait for the next run).
 
 usage: python3 -I changes_export.py sync --repo REPO --data DATA [--server-data DIR] [--site-launcher DIR] [--force]
-                                         [--days N] [--max N]
-       python3 -I changes_export.py changes --repo REPO --data DATA [--force]
+                                         [--days N] [--max N] [--state FILE]
+       python3 -I changes_export.py changes --repo REPO --data DATA [--force] [--state FILE]
 """
 import argparse
 import importlib.util
@@ -38,6 +41,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FORMAT = 2
 MAX_BYTES = 300 * 1024
 MAX_BODY = 500
+# the update scripts' state files (chaos_kit_update.sh, chaos_update.sh) when --state names none: the first that exists
+STATE_FILES = ('/var/lib/chaos/kit-update/state', '/var/lib/chaos/deploy/state')
 TRAILER = re.compile(r'^(Co-Authored-By|Signed-off-by|Claude-Session|Reviewed-by|Change-Id|Fixes-Discord-Bug):', re.I)
 ROADMAP_ID = re.compile(r'\s*\(\s*O\d{1,4}(?:\s*[,/]\s*O?\d{1,4})*\s*\)|\bO\d{2,4}\b')
 ROADMAP_LEAD = re.compile(r'^\s*O\d{1,4}(?:\s*[,/]\s*O?\d{1,4})*\s*:\s*')
@@ -76,11 +81,38 @@ def body_text(body, gc):
     return s
 
 
-def collect(repo, gc, days=120, max_commits=400, now=None):
-    """The player-facing commits of HEAD of `repo`, newest first."""
+def installed_commit(repo, gc, states=STATE_FILES):
+    """The full sha of the commit that is live: the one the update scripts recorded, HEAD when none did yet."""
+    for path in states:
+        try:
+            with open(path, encoding='utf-8', errors='replace') as f:
+                kv = dict(line.rstrip('\n').split('=', 1) for line in f if '=' in line)
+        except FileNotFoundError:
+            continue
+        rev = (kv.get('deployed_commit') or kv.get('deployed') or '').strip()
+        if re.fullmatch(r'[0-9a-f]{7,64}', rev):
+            return gc.git(repo, 'rev-parse', '--verify', rev + '^{commit}').strip()
+        if kv.get('status') == 'running':
+            raise RuntimeError('the first update is running, no installed commit is recorded yet')
+        break
+    return gc.git(repo, 'rev-parse', 'HEAD').strip()
+
+
+def is_older(repo, gc, rev, than):
+    """rev is an ancestor of `than` (a rollback); False when `than` is not in the checkout"""
+    if rev == than or not re.fullmatch(r'[0-9a-f]{40,64}', str(than or '')):
+        return False
+    try:
+        return gc.git(repo, 'merge-base', rev, than).strip() == rev
+    except Exception:  # noqa: BLE001 - an unknown commit is no rollback
+        return False
+
+
+def collect(repo, gc, days=120, max_commits=400, now=None, rev='HEAD'):
+    """The player-facing commits of `rev` of `repo`, newest first."""
     now = int(time.time() if now is None else now)
     out = gc.git(repo, 'log', '--no-merges', '--no-renames', '--since=@%d' % (now - days * 86400),
-                 '--format=%x1e%H%x1f%ct%x1f%s%x1f%b%x1d', '--name-only', 'HEAD', '--')
+                 '--format=%x1e%H%x1f%ct%x1f%s%x1f%b%x1d', '--name-only', rev, '--')
     res = []
     for block in out.split('\x1e')[1:]:
         head, _, paths = block.partition('\x1d')
@@ -102,12 +134,12 @@ def collect(repo, gc, days=120, max_commits=400, now=None):
     return res[:max_commits]
 
 
-def collect_fixes(repo, gc, days=120, now=None, bot_core=None):
-    """The Discord bugs the commits of HEAD fix (trailer Fixes-Discord-Bug: N, bot_core.fix_ids), every commit of the
+def collect_fixes(repo, gc, days=120, now=None, bot_core=None, rev='HEAD'):
+    """The Discord bugs the commits of `rev` fix (trailer Fixes-Discord-Bug: N, bot_core.fix_ids), every commit of the
     window whatever it touched: [{'bug', 'sha', 'ts', 'date'}], oldest first, at most bot_core.MAX_FIXES (the newest)."""
     now = int(time.time() if now is None else now)
     out = gc.git(repo, 'log', '--no-merges', '--since=@%d' % (now - days * 86400), '--format=%x1e%H%x1f%ct%x1f%B',
-                 'HEAD', '--')
+                 rev, '--')
     res = []
     for block in out.split('\x1e')[1:]:
         parts = block.split('\x1f', 2)
@@ -144,28 +176,31 @@ def write_file(path, blob, uid=None, gid=None, mode=0o640):
         raise
 
 
-def export_changes(repo, data, force=False, days=120, max_commits=400, now=None):
+def export_changes(repo, data, force=False, days=120, max_commits=400, now=None,
+                   states=STATE_FILES):
     """Write DATA/changes.json. Returns (written, count)."""
     gc = load_module('chaos_gen_changelog', os.path.join(repo, 'server', 'tools', 'gen_changelog.py'))
     if gc.NAME_HIT is None:
         raise RuntimeError('the names check (tools/ci/check_names.py) did not load')
     repo = os.path.abspath(repo)
-    head = gc.git(repo, 'rev-parse', 'HEAD').strip()
+    head = installed_commit(repo, gc, states)
     path = os.path.join(data, 'changes.json')
-    if not force:
-        try:
-            with open(path, encoding='utf-8') as f:
-                old = json.load(f)
-            if old.get('head') == head and old.get('format') == FORMAT:
-                return False, len(old.get('commits') or [])
-        except (OSError, ValueError, AttributeError):
-            pass
-    commits = collect(repo, gc, days, max_commits, now)
+    try:
+        with open(path, encoding='utf-8') as f:
+            old = json.load(f)
+        if not isinstance(old, dict):
+            old = {}
+    except (OSError, ValueError):
+        old = {}
+    if not force and old.get('head') == head and old.get('format') == FORMAT:
+        return False, len(old.get('commits') or [])
+    rollback = bool(old.get('rollback')) if old.get('head') == head else is_older(repo, gc, head, old.get('head'))
+    commits = collect(repo, gc, days, max_commits, now, head)
     sys.path.insert(0, HERE)
     import bot_core
-    fixes = collect_fixes(repo, gc, days, now, bot_core)
+    fixes = collect_fixes(repo, gc, days, now, bot_core, head)
     doc = {'format': FORMAT, 'head': head, 'generated_at': int(time.time() if now is None else now), 'days': days,
-           'commits': commits, 'fixes': fixes}
+           'commits': commits, 'fixes': fixes, 'rollback': rollback}
     blob = json.dumps(doc, ensure_ascii=False, sort_keys=True).encode('utf-8')
     while commits and len(blob) > MAX_BYTES:
         commits.pop()
@@ -212,6 +247,7 @@ def main(argv=None):
     ap.add_argument('--days', type=int, default=120)
     ap.add_argument('--max', type=int, default=400)
     ap.add_argument('--now', type=int)
+    ap.add_argument('--state', action='append', help='the state file of the update script (installed commit)')
     a = ap.parse_args(argv)
     if not (1 <= a.days <= 3650 and 1 <= a.max <= 2000):
         ap.error('--days 1..3650, --max 1..2000')
@@ -220,7 +256,8 @@ def main(argv=None):
         return 1
     rc = 0
     try:
-        wrote, n = export_changes(a.repo, a.data, a.force, a.days, a.max, a.now)
+        wrote, n = export_changes(a.repo, a.data, a.force, a.days, a.max, a.now,
+                                  tuple(a.state or STATE_FILES))
         print('changes: %d game change%s%s' % (n, '' if n == 1 else 's', '' if wrote else ' (unchanged)'))
     except Exception as e:  # noqa: BLE001 - one line, the notes copy still runs
         print('changes: not written: %s' % str(e)[:200], file=sys.stderr)

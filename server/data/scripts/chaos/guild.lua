@@ -470,31 +470,19 @@ end
 
 -- ---------------------------------------------------------------- perk hooks
 -- loot: ChaosLootConfig.rateMult x (1 + loot perk of the corpse owner's guild)
+-- through ChaosWrapChain, like realmwar.lua's buff (O1168): with a wrapper each, the two wrapped each other again at every
+-- login and the bonuses multiplied without end
 function G.wrapLoot()
-	local LC = ChaosLootConfig
-	if not LC or LC.rateMult == G.lootWrapped then
-		return
-	end
-	local original = LC.rateMult
-	G.lootWrapped = function(ctx)
-		local base = original
-		if type(original) == "function" then
-			base = original(ctx)
-		end
-		base = tonumber(base) or 1
+	ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "guild", function(res, ctx)
 		local p = ctx and ctx.player
 		if type(p) == "userdata" then
 			local gid = G.guildOf(p)
-			if gid then
-				local loot = G.perksOf(gid).loot
-				if loot > 0 then
-					return base * (1 + loot / 100)
-				end
+			local loot = gid and G.perksOf(gid).loot or 0
+			if loot > 0 then
+				res[1] = (tonumber(res[1]) or 1) * (1 + loot / 100)
 			end
 		end
-		return base
-	end
-	LC.rateMult = G.lootWrapped
+	end, function(e) log("guild loot failed: " .. e) end)
 end
 
 -- respec: the respec prices x (1 - respec perk)

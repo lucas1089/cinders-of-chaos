@@ -48,6 +48,7 @@ local ui = {} -- the widgets of the window by id (nested ones are not fields of 
 local pathEndsAt = nil -- the weekly rotation's end while its category is shown (the path's timer)
 
 local CARD_W, CARD_H, CARD_GAP = 168, 72, 8
+local HERO_W, HERO_H = 240, 148 -- the big card of a pack (shop.otui ShopHeroCard)
 local CARD_MAX_W = 232 -- a card widened to fill its row stops here (ShopView.cellWidth)
 local OFFERS_PAD = 14 -- the scroll bar's room in the offers and home panels (their padding-right)
 local SECTION_PAD = 16 -- a home section's padding, both sides
@@ -434,7 +435,10 @@ end
 local TRANSFER_MAX = 1000
 local function transferAmount()
   local edit = transferWindow and transferWindow.coinsAmount
-  local n = edit and tonumber((edit:getText() or ''):match('%d+')) or 0
+  local text = edit and edit:getText() or ''
+  -- '1.000' and '1,000' are a thousand (client_chaos_locale), stray letters are left out
+  local read = ChaosLocale and ChaosLocale.parseAmount or tonumber
+  local n = read(text) or read((text:gsub('[^%d.,]', ''))) or 0
   return math.max(0, math.min(TRANSFER_MAX, math.floor(n)))
 end
 
@@ -783,30 +787,79 @@ function renderHome()
   for _, s in ipairs(HOME) do
     local cat = CATEGORIES[s.index]
     local pageOffers = cat and cat.offers and cat.offers[1] or {}
-    local pick, more = ShopView.homePick(pageOffers, ShopView.homeLimit(s.key, cols), s.size)
-    local section = g_ui.createWidget('ShopSection', ui.home)
-    section.title:setText(tr(s.name))
-    if s.endsIn then
-      -- the weekly strip, highlighted with kit border (no legacy 8px border image), with the time left
-      section:setBorderWidth(1)
-      section:setBorderColor('#7c3a0f')
-      section.rotationEndsAt = g_clock.seconds() + s.endsIn
-      section.note:setText(tr('Ends in %s', RotationView.left(s.endsIn)))
+    if s.key == 'packs' then
+      renderPacks(s, pageOffers, cellW, cols)
+    else
+      local pick, more = ShopView.homePick(pageOffers, ShopView.homeLimit(s.key, cols), s.size)
+      local section = g_ui.createWidget('ShopSection', ui.home)
+      section.title:setText(tr(s.name))
+      if s.endsIn then
+        -- the weekly strip, highlighted with kit border (no legacy 8px border image), with the time left
+        section:setBorderWidth(1)
+        section:setBorderColor('#7c3a0f')
+        section.rotationEndsAt = g_clock.seconds() + s.endsIn
+        section.note:setText(tr('Ends in %s', RotationView.left(s.endsIn)))
+      end
+      if more > 0 or (s.size and s.size > #pick) then
+        section.seeAll:setText(tr('See all (%d)', tonumber(s.size) or #pick + more))
+        section.seeAll:setVisible(true)
+        section.seeAll.onClick = function() selectCategory(s.index) end
+      end
+      setCellWidth(section.grid, cellW)
+      for i, offerData in ipairs(pick) do
+        addOffer(s.index, offerData, { category = s.index, page = 1, offer = i }, section.grid)
+      end
+      local gridHeight = ShopView.gridHeight(#pick, cols, CARD_H, CARD_GAP)
+      section.grid:setHeight(gridHeight)
+      section:setHeight(48 + gridHeight)
     end
-    if more > 0 or (s.size and s.size > #pick) then
-      section.seeAll:setText(tr('See all (%d)', tonumber(s.size) or #pick + more))
-      section.seeAll:setVisible(true)
-      section.seeAll.onClick = function() selectCategory(s.index) end
-    end
-    setCellWidth(section.grid, cellW)
-    for i, offerData in ipairs(pick) do
-      addOffer(s.index, offerData, { category = s.index, page = 1, offer = i }, section.grid)
-    end
-    local gridHeight = ShopView.gridHeight(#pick, cols, CARD_H, CARD_GAP)
-    section.grid:setHeight(gridHeight)
-    section:setHeight(48 + gridHeight)
   end
   updateRotationLabels()
+end
+
+-- the packs (O1175): the big cards side by side, two at most, the others in the grid under them
+function renderPacks(s, pageOffers, cellW, cols)
+  local big, rest = ShopView.heroes(pageOffers, 2)
+  if #big + #rest == 0 then return end
+  local section = g_ui.createWidget('ShopPackSection', ui.home)
+  section.title:setText(tr(s.name))
+  local width = ui.home:getWidth() - OFFERS_PAD - SECTION_PAD
+  local heroW, heroCols = ShopView.cellWidth(width, HERO_W, CARD_GAP)
+  setCellWidth(section.heroes, heroW)
+  setCellWidth(section.grid, cellW)
+  for _, h in ipairs(big) do
+    addOffer(s.index, h.data, { category = s.index, page = 1, offer = h.offer }, section.heroes, true)
+  end
+  for _, h in ipairs(rest) do
+    addOffer(s.index, h.data, { category = s.index, page = 1, offer = h.offer }, section.grid)
+  end
+  local heroH = ShopView.gridHeight(#big, heroCols, HERO_H, CARD_GAP)
+  local gridH = ShopView.gridHeight(#rest, cols, CARD_H, CARD_GAP)
+  section.heroes:setHeight(heroH)
+  section.grid:setHeight(gridH)
+  section:setHeight(56 + heroH + gridH)
+end
+
+-- the pictures of a pack's parts on its big card, the name and price of each in its tooltip
+local function fillParts(card, parts)
+  for _, part in ipairs(type(parts) == 'table' and parts or {}) do
+    local w
+    if part.outfit then
+      w = g_ui.createWidget('ShopPartCreature', card.parts)
+      w:setOutfit(part.outfit)
+    else
+      w = g_ui.createWidget('ShopPartItem', card.parts)
+      w:setItemId(tonumber(part.item) or 0)
+      w:setItemCount(tonumber(part.count) or 1)
+      w:setShowCount(false)
+    end
+    w:setTooltip(ShopView.partText(part, function(k) return tr(k) end, comma_value))
+    -- a click on a part is a click on the card
+    w.onMousePress = function(_, _, button)
+      if button == MouseLeftButton then selectCard(card) end
+      return true
+    end
+  end
 end
 
 -- ---------------------------------------------------------------- the width of the cards
@@ -1196,17 +1249,22 @@ function applyCardState(card)
   if card.accent then card.title:setColor(card.accent) end
   -- V31: the struck old price only when it fits beside the chip (ShopView.oldPriceFits; the details pane always has it)
   if card.sel ~= nil then
-    card.oldPrice:setVisible(st.onSale == true and ShopView.oldPriceFitsPx(card:getWidth(), card.price:getWidth(),
-      card.oldPrice:getWidth(), card.badge:isVisible(), card.price:getText(), card.oldPrice:getText()))
+    card.oldPrice:setVisible(st.onSale == true and (card.saving ~= nil or ShopView.oldPriceFitsPx(card:getWidth(), card.price:getWidth(),
+      card.oldPrice:getWidth(), card.badge:isVisible(), card.price:getText(), card.oldPrice:getText())))
   end
 end
 
 -- an offer card in `parent`; sel = where the server has it ({category, page, offer}: what buy, gift and preview
 -- send), nil for a line of the history
-function addOffer(category, data, sel, parent)
+function addOffer(category, data, sel, parent, hero)
   parent = parent or ui.offers
   local card
-  if data["type"] == "item" then
+  if hero then
+    card = g_ui.createWidget('ShopHeroCard', parent)
+    fillParts(card, data["parts"])
+    local saving = ShopView.saving(data)
+    card.saving:setText(saving and tr('You save %s', comma_value(saving)) or '')
+  elseif data["type"] == "item" then
     card = g_ui.createWidget('ShopCardItem', parent)
     card.item:setItemId(data["item"])
     card.item:setItemCount(data["count"])
@@ -1250,8 +1308,10 @@ function addOffer(category, data, sel, parent)
   end
   -- the name (two lines; the whole of it in the tooltip with the exact price)
   local title = tostring(data["title"] or '')
-  card.title:setText(ShopView.clip(title, NAME_CHARS))
-  card.title:setMarginTop(#title <= ONE_LINE_CHARS and 13 or 7) -- a one line name sits lower, between the icon's top and the price
+  card.title:setText(ShopView.clip(data["parts"] and tr(title) or title, NAME_CHARS))
+  if not hero then
+    card.title:setMarginTop(#title <= ONE_LINE_CHARS and 13 or 7) -- a one line name sits lower, between the icon's top and the price
+  end
   local cost = tonumber(data["cost"])
   card.price:setText(cost and formatShortNumber(cost) or tostring(data["cost"]))
   local oldCost = tonumber(data["oldCost"])
@@ -1264,7 +1324,9 @@ function addOffer(category, data, sel, parent)
   else
     card:setTooltip(title)
   end
-  if sel then
+  if hero then
+    card.sub:setText(tostring(data["description"] or ''))
+  elseif sel then
     card.sub:setText(ShopView.subLine(data))
   else
     card.sub:setText(ShopView.historyDate(data["description"]) or '')

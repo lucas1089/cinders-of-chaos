@@ -442,4 +442,45 @@ do
 	DB.rules, DB.daily, DB.depot, DB.settings = savedRules, savedDaily, savedDepot, savedSettings
 end
 
+-- the SQL file runs at every update that changes server/sql: it must not record a recent member as one of before the wait
+-- (joined_at 0); guild.lua does that once, while the table is empty
+do
+	local f = assert(io.open("sql/chaos_guild.sql"))
+	local sql = f:read("*a"):gsub("%-%-[^\n]*", "")
+	f:close()
+	ok(not sql:find("INSERT[^;]*chaos_guild_stash_members"), "chaos_guild.sql writes no member rows")
+	local real, count, wrote = Chaos.select, 0, nil
+	Chaos.select = function(q)
+		if q:find("COUNT(*)", 1, true) and q:find("chaos_guild_stash_members", 1, true) then return {{n = count}} end
+		return real(q)
+	end
+	local function migrates()
+		local from = #writes
+		G.ensureTables()
+		wrote = false
+		for i = from + 1, #writes do
+			if writes[i]:find("INSERT IGNORE INTO `chaos_guild_stash_members`", 1, true) then wrote = true end
+		end
+		return wrote
+	end
+	ok(migrates(), "the first start records the members of before")
+	count = 3
+	ok(not migrates(), "a later start leaves a member without a row alone")
+	Chaos.select = real
+end
+
+-- O1168: the loot perk is one named hook: logins do not pile it on another module's hook
+do
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+	dofile("data/scripts/chaos/wrapchain.lua")
+	local calls = 0
+	ChaosLootConfig = {rateMult = function() calls = calls + 1 return 1 end}
+	for _ = 1, 5 do
+		G.wrapLoot()
+		ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "other", function(res) res[1] = res[1] * 2 end)
+	end
+	ok(ChaosWrapChain.has(ChaosLootConfig.rateMult, "guild"), "the guild's hook is on")
+	ok(ChaosLootConfig.rateMult({}) == 2 and calls == 1, "each hook once after five logins")
+end
+
 print(string.format("guild_stash_engine_test: %d checks OK", checks))

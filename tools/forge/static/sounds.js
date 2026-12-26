@@ -18,8 +18,9 @@
   const blank = () => ({ sets: {}, events: {}, voices: {}, swaps: {} }), num = (v) => esc(String(v).replace('.', ','));
   const many = () => ['sets', 'events', 'voices', 'swaps'].reduce((n, k) => n + Object.keys(st.ed[k]).length, 0), body = () => ({ ...st.ed, swaps: Object.fromEntries(Object.entries(st.ed.swaps).map(([k, s]) => [k, { cut: s.cut, origin: s.origin }])) });
 
+  const me = window.ForgeBridge.page({ tab: 'sounds', dirty: () => many() || st.up || st.cut, loaded: () => st.d, reload: async () => { stop(); await open(); } });
   async function activate() {
-    if (st.d) return; new MutationObserver(() => { if ($('view-sounds').classList.contains('hidden')) stop(); }).observe($('view-sounds'), { attributes: true, attributeFilter: ['class'] });
+    if (me.fresh(st.d)) return; if (!st.d) new MutationObserver(() => { if ($('view-sounds').classList.contains('hidden')) stop(); }).observe($('view-sounds'), { attributes: true, attributeFilter: ['class'] });
     $('so-body').innerHTML = '<p class="muted">Lendo os sons.</p>'; await open();
   }
   async function open() { st.d = await M().load('sounds'); st.ed = blank(); st.up = st.cut = null; draw(); }

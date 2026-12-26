@@ -1113,4 +1113,12 @@ local corpse = {addItem = function(_, id, n) corpseItems[#corpseItems + 1] = id 
 local names = S.lootDrop(corpse, "boss", 400, 1000, function(a, b) return a end)
 eq(#names, 1, "a boss with a huge rate drops a rune"); ok(S.isRune(corpseItems[1]), "into the corpse")
 
+-- O1168: /reload scripts keeps who has runes (the hit event is put on the next monster only for them)
+do
+	local held = ChaosSupports.active
+	ok(type(held) == "table" and next(held) ~= nil, "somebody has runes")
+	dofile("data/scripts/chaos/supports.lua")
+	eq(ChaosSupports.active, held, "kept over a reload")
+end
+
 print(string.format("supports_test: %d checks OK", checks))

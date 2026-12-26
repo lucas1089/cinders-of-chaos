@@ -1253,7 +1253,7 @@ end
 function fillOrder()
   if not window or not fillState or not fillState.chosen then return end
   local c = fillState.chosen
-  local n = c.stack and tonumber(window.ordersPanel.fillFrame.fillCountEdit:getText()) or 1
+  local n = c.stack and V.parseAmount(window.ordersPanel.fillFrame.fillCountEdit:getText()) or not c.stack and 1
   if not n or n < 1 or n > (c.count or 1) then
     setStatus(tr('How many: from 1 to what the stack holds.'), COLORS.error)
     return
@@ -1286,7 +1286,7 @@ local function initOrders()
   end
   p.fillFrame.fillCountEdit.onTextChange = function(w, text)
     if fillState and fillState.chosen then
-      p.fillFrame.fillPayText:setText(V.fillText(meta, fillState.order, tonumber(text) or 0))
+      p.fillFrame.fillPayText:setText(V.fillText(meta, fillState.order, V.parseAmount(text) or 0))
     end
   end
   fillOrderCombos()

@@ -351,7 +351,11 @@ do
 	-- its death clears the run again, flagged band
 	EG.onMapBossDeath(be, created[1])
 	eq(cleared[#cleared].band, true, "the band boss's death: a band clear")
-	eq(EG.bandEntry(created[1]), nil, "and it is forgotten")
+	check(EG.bandEntry(created[1]) ~= nil, "the loot chain, which runs after the death event, still finds it (O1168)")
+	for _, s in ipairs(scheduled) do
+		if s.ms == 10000 then s.fn(unpack(s.args)) end
+	end
+	eq(EG.bandEntry(created[1]), nil, "and it is forgotten 10 s later")
 	-- the atlas: spend, refuse, reset, actions
 	local ok, why = EG.spend(a, "density")
 	check(ok, "spend a point: " .. tostring(why))

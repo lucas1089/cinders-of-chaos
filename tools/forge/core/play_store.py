@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from . import mechs, send_map
 from .config import FORGE_DIR, ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
 from .otbm_edit import OtbmDoc
@@ -58,6 +59,8 @@ def set_config(text: str) -> str:
         text, n = re.subn(r"^%s[ \t]*=[^\r\n]*" % key, lambda _m: f"{key} = {value}", text, count=1, flags=re.M)
         if n != 1:
             raise PlayError(f"O config.lua do servidor não tem a linha {key}.")
+    # the robots log in without the game's client (O1148); this copy takes connections of this computer only
+    text = re.sub(r"^clientGuardMode[ \t]*=[^\r\n]*", 'clientGuardMode = "off"', text, count=1, flags=re.M)
     return text
 
 
@@ -91,7 +94,7 @@ def cut_map(doc: OtbmDoc, spawns: List[Dict[str, Any]], x: int, y: int, radius: 
         for m in s["m"]:
             px, py = s["x"] + m[1], s["y"] + m[2]
             if inside(px, py) and not m[4]:
-                people.append({"name": m[0], "x": px + dx, "y": py + dy, "z": s["z"]})
+                people.append({"name": m[0], "x": px + dx, "y": py + dy, "z": s["z"], "every": int(m[3] or 60)})
     return new.to_bytes(), people, n
 
 
@@ -106,6 +109,7 @@ class PlayStore:
         self.game: Optional[subprocess.Popen] = None
         self.client: Optional[subprocess.Popen] = None
         self._ids = 0
+        self.laid: Dict[str, Any] = {}
         self._stale: Tuple[float, Dict[str, Any]] = (0.0, {})
 
     # ------------------------------------------------------------ what is there
@@ -247,13 +251,21 @@ class PlayStore:
             files, mode = files + gone, "full"
         return {"mode": mode if files else "none", "files": sorted(files)}
 
-    def _record(self) -> None:
-        direct, data = self._direct(), self.server / "data"
-        files = {}
+    def _snapshot(self) -> Tuple[Dict[str, List[Any]], str]:
+        """the repository as it is now: {file: [digest, time, size]} of what is copied, and one digest of the rest"""
+        direct, files = self._direct(), {}
         for rel, path in direct.items():
-            st, digest, there = path.stat(), sha(path), data / rel
-            files[rel] = [digest, st.st_mtime_ns, st.st_size, there.is_file() and sha(there) == digest]
-        self._remember(files=files, rest=self._rest(direct))
+            st = path.stat()
+            files[rel] = [sha(path), st.st_mtime_ns, st.st_size]
+        return files, self._rest(direct)
+
+    def _record(self, seen: Tuple[Dict[str, List[Any]], str]) -> None:
+        """`seen`: the snapshot of before the copy, so a file saved while it ran still counts as changed"""
+        data, files = self.server / "data", {}
+        for rel, row in seen[0].items():
+            there = data / rel
+            files[rel] = [*row, there.is_file() and sha(there) == row[0]]
+        self._remember(files=files, rest=seen[1])
         self._stale = (0.0, {})
 
     def _make(self, home: Path) -> None:
@@ -275,6 +287,8 @@ class PlayStore:
         here = FORGE_DIR / "playtest"
         shutil.copyfile(here / "forge_play_core.lua", self.server / "data" / "forge_play_core.lua")
         shutil.copyfile(here / "forge_play.lua", self.server / "data" / "scripts" / "zz_forge_play.lua")
+        shutil.copyfile(here / "forge_bots_core.lua", self.server / "data" / "forge_bots_core.lua")
+        shutil.copyfile(here / "forge_bots.lua", self.server / "data" / "scripts" / "zz_forge_robots.lua")
 
     # ------------------------------------------------------------ database and server
     def _env(self) -> Dict[str, str]:
@@ -420,6 +434,7 @@ class PlayStore:
             tell(8, "Copiando o servidor da pasta do jogo.")
             self._make(home)
             self._remember(origin=origin, made="", files={}, rest="", filled=False)
+        seen = self._snapshot()  # before the plan: what is saved from here on waits for the next start
         plan = self.plan()
         only_monsters = plan["mode"] == "quick" and all(f.startswith("monster/") for f in plan["files"])
         if self.ours() and plan["mode"] != "none" and not only_monsters:
@@ -439,7 +454,7 @@ class PlayStore:
                 bad = [q for q in text.splitlines() if re.search(r"\[FAIL|ERROR|failed|exited with", q)]
                 raise PlayError("A instalação falhou: " + (" | ".join(bad[:4]) or text[-400:]))
             self._finish()
-            self._record()
+            self._record(seen)
             self._remember(made=time.strftime("%Y-%m-%d %H:%M"))
         elif plan["mode"] == "quick":
             tell(60, f"Copiando {len(plan['files'])} arquivo(s) mudado(s).")
@@ -448,7 +463,7 @@ class PlayStore:
                 dst = ensure_under(self.server / "data" / rel, self.server / "data")
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(data / rel, dst)
-            self._record()
+            self._record(seen)
             if self.ours():
                 self.ask([{"do": "reload", "what": "monsters"}])
         self._finish()
@@ -463,6 +478,7 @@ class PlayStore:
                 old.unlink()
             log = self.root / "logs" / "server.log"
             self.game = self._spawn([str(self.engine(self.server))], self.server, log, self._env())
+            self._remember(up=True)  # said now: a Forge closed while the server starts finds it again and can stop it
             for _ in range(360):
                 text = log.read_text(encoding="utf-8", errors="replace")
                 if "Server Online" in text and port_open(LOGIN_PORT):
@@ -473,7 +489,6 @@ class PlayStore:
                 time.sleep(0.5)
             else:
                 raise PlayError("O servidor de teste não respondeu em três minutos. Veja o registro.")
-            self._remember(up=True)
 
     # ------------------------------------------------------------ talking to the running game
     def ask(self, wants: List[Dict[str, Any]], wait: float = 6.0) -> List[Dict[str, Any]]:
@@ -521,6 +536,14 @@ class PlayStore:
 
     def lay_map(self, editor: Any, x: int, y: int, z: int, radius: int) -> List[Dict[str, Any]]:
         """the editor's map round a square, laid in an empty part of the running world; the requests that take the character there"""
+        people, (dx, dy), _size = self.lay(editor, x, y, radius, z)
+        wants: List[Dict[str, Any]] = [{"do": "go", "x": x + dx, "y": y + dy, "z": z}]
+        if people:
+            wants.insert(0, {"do": "spawns", "list": people[:5000]})
+        return wants
+
+    def lay(self, editor: Any, x: int, y: int, radius: int, z: int = 7) -> Tuple[List[Dict[str, Any]], Tuple[int, int], int]:
+        """(monsters of the piece at their new places, how far the piece moved, its side)"""
         radius = max(8, min(MAX_RADIUS, radius))
         with editor.lock:
             doc = editor._need()
@@ -543,11 +566,27 @@ class PlayStore:
         got = self.ask([{"do": "map", "file": name}], wait=60)[0]
         if not got.get("ok"):
             raise PlayError(f"O servidor recusou o pedaço do mapa: {got.get('text')}")
-        x0, y0 = max(0, x - radius), max(0, y - radius)
-        wants: List[Dict[str, Any]] = [{"do": "go", "x": x - x0 + to[0], "y": y - y0 + to[1], "z": z}]
-        if people:
-            wants.insert(0, {"do": "spawns", "list": people[:5000]})
-        return wants
+        dx, dy = to[0] - max(0, x - radius), to[1] - max(0, y - radius)
+        self.laid = self._things(editor, spawns, (x, y, z), (max(0, x - radius), max(0, y - radius), max(0, x - radius) + size - 1, max(0, y - radius) + size - 1), dx, dy)
+        return people, (dx, dy), size
+
+    def _things(self, editor: Any, spawns: List[Dict[str, Any]], at: Tuple[int, int, int], box: Tuple[int, int, int, int], dx: int, dy: int) -> Dict[str, Any]:
+        """the NPCs and the mechanisms of the piece, put on the laid map (O1166): {npcs (at their new places), mechs, left (what was not laid and why)}"""
+        npcs = [{"name": m[0], "x": s["x"] + m[1] + dx, "y": s["y"] + m[2] + dy, "z": s["z"]} for s in spawns for m in s["m"]
+                if m[4] and box[0] <= s["x"] + m[1] <= box[2] and box[1] <= s["y"] + m[2] <= box[3]][:200]
+        with editor.lock:
+            good, left = mechs.piece(editor, box, at)
+        if npcs:
+            got = self.ask([{"do": "npcs", "list": npcs}], wait=20)[0]
+            for i in got.get("bad") if got.get("ok") and isinstance(got.get("bad"), list) else []:
+                npcs[i - 1]["bad"] = True
+        if good:
+            moved = send_map._tools(self.repo).MM.moved(good, dx, dy)
+            got = self.ask([{"do": "mechs", "level": 1, "list": moved}], wait=20)[0]
+            if not got.get("ok"):
+                left.append({"pos": list(at), "text": f"Os mecanismos ficaram de fora: {got.get('text')}."})
+                good = []
+        return {"npcs": npcs, "mechs": len(good), "left": left}
 
     def open_client(self) -> bool:
         cmd = self.client_command()

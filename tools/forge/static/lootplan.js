@@ -6,11 +6,12 @@
   const st = { d: null, cat: '', pick: new Set(), rows: [], prices: {}, out: null, q: '', idle: true, many: 60, asked: 0, wait: 0, stale: false, busy: false, opt: { from: 1, to: 2500, each: 3, chance: 1, share: 1, families: [], bosses: false, world: false } };
   const SHOW = 120, box = () => $('lp-body'), name = (i) => { const c = st.items[i]; return c ? c.pt || c.name : `item ${i}`; }, pc = (v) => String(Math.round(v * 100) / 100).replace('.', ',');
 
+  const me = window.ForgeBridge.page({ tab: 'items', name: 'Saque em massa', modal: 'modal-lootplan', draft: () => [st.rows, st.prices], loaded: () => st.d, reload: () => open(st.cat) });
   async function open(cat) {
-    B().openModal('modal-lootplan'); box().innerHTML = '<p class="muted">Lendo os itens e os monstros.</p>';
+    me.base(); clearTimeout(st.wait); st.asked += 1; B().openModal('modal-lootplan'); box().innerHTML = '<p class="muted">Lendo os itens e os monstros.</p>';
     st.d = await M().load('lootplan'); st.items = Object.fromEntries(st.d.items.map((c) => [c.id, c])); st.who = Object.fromEntries(st.d.monsters.map((m) => [m.name, m]));
     Object.assign(st, { rows: JSON.parse(JSON.stringify(st.d.rows)), prices: {}, out: null, pick: new Set(), q: '', many: 60, cat: cat && st.d.categories.some((c) => c.key === cat) ? cat : st.d.categories[0].key });
-    draw(); await ask();
+    me.base(); draw(); await ask();
   }
   const shown = () => st.d.items.filter((c) => c.category === st.cat && (!st.idle || !(count(c.id) || c.elsewhere)));
   const count = (i) => st.rows.reduce((n, r) => n + r.items.filter((it) => it[0] === i).length, 0);
@@ -64,7 +65,8 @@
   const rowOf = (v) => { const at = v.lastIndexOf(':'); return [st.rows.find((r) => r.monster === v.slice(0, at)), Number(v.slice(at + 1))]; };
   const doing = {
     all: () => { shown().forEach((c) => st.pick.add(c.id)); items(); }, none: () => { st.pick.clear(); items(); }, more: () => { st.many += SHOW; table(); }, wipe: () => { st.rows = []; st.prices = {}; items(); table(); soon(); },
-    deal: () => work(async () => { const o = st.opt, r = await M().must('lootplan', 'suggest', { ...body(), ids: [...st.pick], from: o.from, to: o.to, each: o.each, chance: Math.round(o.chance * 1000), families: o.families, bosses: o.bosses, world: o.world });
+    deal: () => work(async () => { const o = st.opt, sent = JSON.stringify(body()), r = await M().must('lootplan', 'suggest', { ...body(), ids: [...st.pick], from: o.from, to: o.to, each: o.each, chance: Math.round(o.chance * 1000), families: o.families, bosses: o.bosses, world: o.world });
+      if (JSON.stringify(body()) !== sent) { B().toast('Você mudou o plano durante a conta. Nada foi distribuído, peça de novo.', true); return; }
       st.asked += 1; st.rows = r.rows.map((q) => ({ monster: q.monster, items: q.items })); st.out = r; st.stale = false; st.pick = new Set(r.left); items(); table(); B().toast(r.left.length ? `${r.left.length} itens ficaram de fora: falta monstro nesse nível e tema.` : 'Itens distribuídos. Confira e grave.'); }),
     try: () => work(async () => { await M().follow(await M().must('lootplan', 'try', { ...body(), prices: st.out.prices }), $('lp-job'), 'Testando numa cópia'); }),
     save: () => M().save('lootplan', { ...body(), prices: st.out.prices }, async () => { await open(st.cat); await work(async () => { await M().follow(await M().must('lootplan', 'remake', {}), $('lp-job'), 'Refazendo a tabela de preços'); }); }),

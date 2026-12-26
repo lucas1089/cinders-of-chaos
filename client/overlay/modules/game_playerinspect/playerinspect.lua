@@ -272,7 +272,7 @@ function inspectName(name)
     return
   end
   show()
-  setStatus('Inspecting ' .. clean .. '...', L.COLORS.dim)
+  setStatus(tr('Inspecting %s...', clean), L.COLORS.dim)
   send('inspect', { name = clean })
 end
 
@@ -283,7 +283,7 @@ end
 function inspectCreature(creature)
   if not creature or not creature:isPlayer() then return end
   show()
-  setStatus('Inspecting ' .. creature:getName() .. '...', L.COLORS.dim)
+  setStatus(tr('Inspecting %s...', creature:getName()), L.COLORS.dim)
   send('inspect', { cid = creature:getId() })
 end
 

@@ -87,7 +87,7 @@
       </button>
     `).join('') || '<div class="muted" style="padding:12px">Nenhum NPC encontrado.</div>';
     el.querySelectorAll('[data-nid]').forEach((btn) => {
-      btn.addEventListener('click', () => selectNpc(btn.dataset.nid));
+      btn.addEventListener('click', () => { if (me.leave()) selectNpc(btn.dataset.nid); });
     });
   }
 
@@ -100,8 +100,10 @@
     renderList();
   }
 
+  const me = window.ForgeBridge.page({ tab: 'npcs', dirty: () => state.dirty, loaded: () => state.loaded, now: true, reload: () => reload() });
   async function selectNpc(id) {
-    const { data } = await B().api(`/api/npcs/detail?id=${encodeURIComponent(id)}`);
+    const mine = state.asked = (state.asked || 0) + 1, { data } = await B().api(`/api/npcs/detail?id=${encodeURIComponent(id)}`);
+    if (mine !== state.asked) return; // another NPC was chosen meanwhile
     state.selectedId = id;
     state.detail = data;
     state.origEntry = JSON.parse(JSON.stringify(data.entry));

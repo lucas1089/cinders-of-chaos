@@ -14,7 +14,9 @@ ChaosTelemetryConfig = {
 		economy = "chaos_telemetry_economy", -- gold sinks and faucets per source and level band
 		online = "chaos_telemetry_online", -- online samples per level band and class (and the total)
 		area = "chaos_telemetry_area", -- O397: hunting samples, time and kills per hunt (instance or hunt marker)
-		class = "chaos_telemetry_class" -- O398: deaths and damage dealt to monsters per level band and class
+		class = "chaos_telemetry_class", -- O398: deaths and damage dealt to monsters per level band and class
+		place = "chaos_telemetry_place", -- O1149: deaths and hunting seconds per square of placeCell tiles of the map
+		fight = "chaos_telemetry_fight" -- O1149: bosses that appeared, bosses killed, characters they killed
 	},
 
 	-- O398: damage per class comes from the combat log's hits (combatlog.lua CL.dealtHook, only while the combat log is
@@ -37,6 +39,9 @@ ChaosTelemetryConfig = {
 	-- bosses fed by the competitive records (records.lua R.submit; only runs the records accept): board -> label
 	-- prefix. Map bosses (bossspawns.lua) are counted at their death with the time since the first player hit.
 	recordBosses = {wb_time = "World boss", ascended = "Ascended", guildboss = "Guild boss", omen = "Omen guardian"},
+	-- O1149, the heat map of the Forge: the side of a map square in tiles. Deaths and hunting time outside the instances
+	-- are added per square, one row a day (never per hour), kept hourlyDays. Changing it mixes old and new squares
+	placeCell = 8,
 	-- party sizes above this are one bucket ("N+")
 	maxParty = 10,
 

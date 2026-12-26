@@ -623,7 +623,7 @@ function TG.fillCorpse(corpse, st, owner)
 			-- rolled now at the goblin's item level (its area level, as a legendary kill) and kept as text through the
 			-- engine's rarity pass of this corpse (ChaosCrafting.shield; item_mods.lua gives it back a tick later)
 			local ilvl = ChaosItemMods.sourceLevel({monsterLevel = level, tier = "legendary"})
-			local item = ChaosCrafting.createItem(id, r, ilvl)
+			local item = (ChaosCrafting.dropItem or ChaosCrafting.createItem)(id, r, ilvl)
 			if item then
 				ChaosCrafting.shield(item)
 				if corpse:addItemEx(item) == RETURNVALUE_NOERROR then
@@ -658,7 +658,8 @@ function TG.fillCorpse(corpse, st, owner)
 		local item = corpse:addItem(e.id, 1)
 		if item then
 			if ChaosMakeUnique then
-				ChaosMakeUnique(item)
+				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+				makeUnique(item)
 			end
 			bonus[#bonus + 1] = "{" .. e.name .. "}"
 			kind = "unique"

@@ -301,5 +301,12 @@ eq(#sent, before + 1, "another opcode or action is ignored")
 events.ChaosCombatStatsLogout.onLogout(player)
 eq(S.last[77], nil, "logout forgets the player")
 
+-- /reload scripts (O1168): the listener of the first load stays the only one
+do
+	local n = #ChaosPassiveTree.listeners
+	dofile("data/scripts/chaos/combat_stats.lua")
+	eq(#ChaosPassiveTree.listeners, n, "a script reload adds no second tree listener")
+end
+
 print(string.format("combat_stats_test: %d checks, %d failed", checks, fails))
 os.exit(fails == 0 and 0 or 1)

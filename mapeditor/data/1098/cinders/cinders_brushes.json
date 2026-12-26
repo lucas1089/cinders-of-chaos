@@ -732,6 +732,96 @@
    52529,
    52530
   ],
+  "cinders_rot_ash_edge": [
+   0,
+   52627,
+   52628,
+   52629,
+   52630,
+   52631,
+   52632,
+   52633,
+   52634,
+   52635,
+   52636,
+   52637,
+   52638
+  ],
+  "cinders_rot_meat_edge": [
+   0,
+   52614,
+   52615,
+   52616,
+   52617,
+   52618,
+   52619,
+   52620,
+   52621,
+   52622,
+   52623,
+   52624,
+   52625
+  ],
+  "cinders_rot_pool_edge": [
+   0,
+   52680,
+   52681,
+   52682,
+   52683,
+   52684,
+   52685,
+   52686,
+   52687,
+   52688,
+   52689,
+   52690,
+   52691
+  ],
+  "cinders_rot_cobble_edge": [
+   0,
+   52642,
+   52643,
+   52644,
+   52645,
+   52646,
+   52647,
+   52648,
+   52649,
+   52650,
+   52651,
+   52652,
+   52653
+  ],
+  "cinders_rot_moss_edge": [
+   0,
+   52655,
+   52656,
+   52657,
+   52658,
+   52659,
+   52660,
+   52661,
+   52662,
+   52663,
+   52664,
+   52665,
+   52666
+  ],
+  "cinders_rot_acid_edge": [
+   0,
+   52668,
+   52669,
+   52670,
+   52671,
+   52672,
+   52673,
+   52674,
+   52675,
+   52676,
+   52677,
+   52678,
+   52679
+  ],
   "cinders_crypt_bone": [
    0,
    50399,
@@ -2371,6 +2461,146 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 5450
+  },
+  "cinders sea of blood": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52639,
+     100
+    ]
+   ],
+   "lookid": 52639,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 61
+  },
+  "cinders bare grey rock": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_rot_ash_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52626,
+     100
+    ]
+   ],
+   "lookid": 52626,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5460
+  },
+  "cinders dead meat": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_rot_meat_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52613,
+     100
+    ]
+   ],
+   "lookid": 52613,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5461
+  },
+  "cinders seething acid": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52667,
+     100
+    ]
+   ],
+   "lookid": 52667,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 62
+  },
+  "cinders blighted crypt slabs": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_rot_pool_edge",
+     "to": "cinders seething acid"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52640,
+     100
+    ]
+   ],
+   "lookid": 52640,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5470
+  },
+  "cinders blighted crypt paving": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_rot_pool_edge",
+     "to": "cinders seething acid"
+    },
+    {
+     "align": "outer",
+     "border": "cinders_rot_cobble_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52641,
+     100
+    ]
+   ],
+   "lookid": 52641,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5471
+  },
+  "cinders dark leaf mat": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_rot_moss_edge",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52654,
+     100
+    ]
+   ],
+   "lookid": 52654,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 5480
   },
   "cinders crypt grave earth": {
    "borders": [

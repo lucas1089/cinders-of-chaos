@@ -363,16 +363,23 @@ final class ChaosPayService {
 			$this->log("order $id: amount or currency does not match, not credited");
 			return 'mismatch';
 		}
+		// a part of the donation given back before the game credited it: the player keeps the coins of the rest. The part is
+		// written first, so the game never credits the order without knowing it; the game credits the whole order and takes
+		// the part back in the same round (Pay.processReversals reads credited orders only)
+		$back = $status === 'refunded' ? (int)$s['refunded_cents'] : 0;
+		$part = $back > 0 && $back < (int)$r['amount_cents'];
+		if ($part) {
+			$cur = $this->db->rows('SELECT status FROM chaos_coin_orders WHERE id = ?', array($id));
+			if (($cur[0]['status'] ?? '') === 'refunded') {
+				return 'already'; // closed by a whole refund or a chargeback
+			}
+			$flagged = $this->flagReversal($id, $status, $back, (int)$r['amount_cents']);
+			$paid = $this->markPaid($r, $s);
+			return $flagged ? 'reversal' : ($paid ? 'paid' : 'already');
+		}
 		switch ($status) {
 			case 'approved':
-				$n = $this->db->exec("UPDATE chaos_coin_orders SET status = 'paid', note = 'donation' WHERE id = ? AND status IN ('pending', 'open', 'expired', 'cancelled', 'failed')", array($id));
-				if ($n > 0) {
-					$this->db->exec('UPDATE chaos_coin_payments SET paid_at = ? WHERE order_id = ?', array($now, $id));
-					$this->recordPayer($r, $s);
-					$this->log(sprintf('order %d: paid (%s %s)', $id, self::money((int)$r['amount_cents'], $r['currency']), $r['psp']));
-					return 'paid';
-				}
-				return 'already';
+				return $this->markPaid($r, $s) ? 'paid' : 'already';
 			case 'refunded':
 			case 'charged_back':
 			case 'disputed':
@@ -383,27 +390,8 @@ final class ChaosPayService {
 					return 'refunded';
 				}
 				$cur = $this->db->rows('SELECT status FROM chaos_coin_orders WHERE id = ?', array($id));
-				if (($cur[0]['status'] ?? '') === 'credited') {
-					$refunded = $status === 'refunded' ? (int)$s['refunded_cents'] : 0;
-					$m = $this->db->exec("UPDATE chaos_coin_payments SET reversal = ?, reversal_cents = ?, reversal_at = ? WHERE order_id = ? AND reversal = ''",
-						array($status, $refunded, $now, $id));
-					if ($m > 0) {
-						$this->log("order $id: $status after crediting, flagged for the game server and staff");
-						return 'reversal';
-					}
-					// a second, larger refund of an order refunded in part: the game server takes back the difference
-					if ($refunded > 0 && $this->db->exec("UPDATE chaos_coin_payments SET reversal_cents = ?, reversal_done = 0, reversal_at = ? " .
-							"WHERE order_id = ? AND reversal = 'refunded' AND reversal_cents > 0 AND reversal_cents < ?",
-							array($refunded, $now, $id, $refunded)) > 0) {
-						$this->log("order $id: refunded further after crediting ($refunded cents in all), flagged again");
-						return 'reversal';
-					}
-					// a chargeback or dispute after a partial refund: the whole donation is reversed now
-					if ($status !== 'refunded' && $this->db->exec("UPDATE chaos_coin_payments SET reversal = ?, reversal_cents = 0, reversal_done = 0, " .
-							"reversal_at = ? WHERE order_id = ? AND reversal = 'refunded' AND reversal_cents > 0", array($status, $now, $id)) > 0) {
-						$this->log("order $id: $status after a partial refund, flagged again");
-						return 'reversal';
-					}
+				if (($cur[0]['status'] ?? '') === 'credited' && $this->flagReversal($id, $status, $back, (int)$r['amount_cents'])) {
+					return 'reversal';
 				}
 				return 'already';
 			case 'expired':
@@ -415,6 +403,43 @@ final class ChaosPayService {
 			default:
 				return 'waiting';
 		}
+	}
+
+	/** The donation is confirmed: the game server credits every 'paid' order. False when it was already. */
+	private function markPaid(array $r, array $s): bool {
+		$id = (int)$r['id'];
+		if ($this->db->exec("UPDATE chaos_coin_orders SET status = 'paid', note = 'donation' WHERE id = ? AND status IN ('pending', 'open', 'expired', 'cancelled', 'failed')", array($id)) === 0) {
+			return false;
+		}
+		$this->db->exec('UPDATE chaos_coin_payments SET paid_at = ? WHERE order_id = ?', array($this->now(), $id));
+		$this->recordPayer($r, $s);
+		$this->log(sprintf('order %d: paid (%s %s)', $id, self::money((int)$r['amount_cents'], $r['currency']), $r['psp']));
+		return true;
+	}
+
+	/** Notes money that went back (cents 0: all of it) for the game server, which takes the coins back once the order is
+	 *  credited. True when this is news: a first reversal, a larger refund, or a chargeback after a part. */
+	private function flagReversal(int $id, string $status, int $cents, int $amount): bool {
+		$now = $this->now();
+		if ($this->db->exec("UPDATE chaos_coin_payments SET reversal = ?, reversal_cents = ?, reversal_at = ? WHERE order_id = ? AND reversal = ''",
+				array($status, $cents, $now, $id)) > 0) {
+			$this->log("order $id: $status, flagged for the game server and staff");
+			return true;
+		}
+		// a second, larger refund of an order refunded in part (0: the provider says all of it): the game takes back the difference
+		$total = $cents > 0 ? $cents : $amount;
+		if ($status === 'refunded' && $this->db->exec("UPDATE chaos_coin_payments SET reversal_cents = ?, reversal_done = 0, reversal_at = ? " .
+				"WHERE order_id = ? AND reversal = 'refunded' AND reversal_cents > 0 AND reversal_cents < ?", array($total, $now, $id, $total)) > 0) {
+			$this->log("order $id: refunded further ($total cents in all), flagged again");
+			return true;
+		}
+		// a chargeback or dispute after a partial refund: the whole donation is reversed now
+		if ($status !== 'refunded' && $this->db->exec("UPDATE chaos_coin_payments SET reversal = ?, reversal_cents = 0, reversal_done = 0, " .
+				"reversal_at = ? WHERE order_id = ? AND reversal = 'refunded' AND reversal_cents > 0", array($status, $now, $id)) > 0) {
+			$this->log("order $id: $status after a partial refund, flagged again");
+			return true;
+		}
+		return false;
 	}
 
 	/**

@@ -455,10 +455,14 @@ jobs:
           # the abyss and the astral heaven (O1121, joins pair 123): 123 pieces drawn by code in the Forge's lot, seams, loops, edges
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms_test.py
+          # the land of rot and the blighted crypt (O1170, joins pair 125): 135 pieces, the same tests
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms_test.py
           /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           /tmp/fxenv/bin/python -I tools/forge/look_groups_test.py  # items grouped by how they look (O1143)
           /tmp/fxenv/bin/python -I tools/forge/spritemaker_test.py  # the sprite and tile maker (O1144)
           /tmp/fxenv/bin/python -I tools/forge/refine_test.py  # the refinement of a sprite (O1088)
+          /tmp/fxenv/bin/python -I tools/forge/studio_test.py  # the studio of posts (O1163)
           # animated decor flames from pixelfx (O623, joins pair 74): table, sums, manifest, strips held to the bar and to style_check (the raw render is never in git); the test fits a synthetic sheet and builds / checks a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_decor_flames_test.py
@@ -1961,6 +1965,25 @@ jobs:
           python3 -I tools/forge/editor_test.py
           python3 -I tools/forge/lua_form_test.py
           python3 -I tools/forge/play_test.py
+          # what the players did, pasted from the admin app (O1149): the line, the lists, the readings, refusals
+          python3 -I tools/forge/players_test.py
+          python3 -I tools/forge/economy_test.py  # the economy simulator (O1153)
+          python3 -I tools/forge/history_test.py  # the visual history (O1154)
+          python3 -I tools/forge/build_lab_test.py  # the build lab (O1155)
+          python3 -I tools/forge/uniques_test.py  # the maker of uniques (O1156)
+          python3 -I tools/forge/links_test.py  # the map of links (O1157)
+          python3 -I tools/forge/journey_test.py  # the player's journey (O1158)
+          python3 -I tools/forge/crafts_test.py  # crafting and collections (O1159)
+          python3 -I tools/forge/shop_test.py  # store and pass (O1160)
+          python3 -I tools/forge/feats_test.py  # achievements, titles and tales (O1161)
+          python3 -I tools/forge/ideas_test.py  # board of tasks and players' reports (O1162)
+          python3 -I tools/forge/windows_test.py  # the client's windows (O1164)
+          # dungeons, the raid, invasions and mini-events (O1150): the store, a new dungeon and faction under the server's tests
+          python3 -I tools/forge/groups_test.py
+          # cutscenes on a timeline (O1151): the store, new scenes under the server's tests, the page's player against the client's maths
+          python3 -I tools/forge/cutscene_test.py
+          # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
+          python3 -I tools/forge/robots_test.py
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
@@ -1968,7 +1991,7 @@ jobs:
           python3 -I tools/forge/npcmaker_test.py  # the NPC maker (O1082)
           python3 -I tools/forge/lootplan_test.py  # loot in bulk (O1084)
           python3 -I tools/forge/campaign_test.py  # the campaign editor (O1085)
-          python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086)
+          python3 -I tools/forge/hunt_test.py  # a whole hunt in one go (O1086), also from a sentence (O1152)
           python3 -I tools/forge/calendar_test.py  # the calendar of events (O1087)
           python3 -I tools/forge/tree_test.py  # the passive tree editor (O1089)
           python3 -I tools/forge/season_editor_test.py  # the season editor (O1090)
@@ -2585,6 +2608,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_queue_expiry_patch_test.py
 
+      - name: A transaction that lost its connection writes nothing more (server src-patch 0117, O1168; live-pair runs the real functions)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/lost_transaction_patch_test.py
+
       - name: Login, guard log, tester queue and forced logout (server src-patches 0111 to 0116, O1130; shape, apply; live-pair runs the real functions)
         if: env.CI_ALL == 'true'
         run: |
@@ -2754,6 +2781,8 @@ jobs:
           python3 -I server/tools/newplayer_report_test.py
           # Game health report (game_health_test.py; online per hour, hunts, deaths, gold, funnel, small numbers, O397)
           python3 -I server/tools/game_health_test.py
+          # player data for the Forge (O1149): the SELECT script, the report and the line of chaos-ctl.sh forge-data
+          python3 -I server/tools/forge_data_test.py
           # Season balance report (balance_report_test.py; class table, flags against the median, suggestions, season window, O398)
           python3 -I server/tools/balance_report_test.py
           # Bottom-up build report of the season (season_balance_report_test.py; keystones under 5% of a line, spells no rotation uses, buffs of 10-20%, the top only above +25%, holdings read without Lua, texts; chaos-ctl.sh season-builds in chaos_ctl_test.py; O873)
@@ -2869,6 +2898,10 @@ jobs:
       - name: Everfull Ration install (items.otb / items.xml, synthetic)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_store_food_test.py
+
+      - name: Scrolls of Identify install (items.otb / items.xml, synthetic, O1176)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/install_identify_test.py
 
       - name: Depot to stash migration tool (SQL, refusals, a stub mysql client)
         if: env.CI_ALL == 'true'
@@ -3704,6 +3737,10 @@ jobs:
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_shape_test.py   # the campaign's hunts are webs of rooms (O1110): spine, arms, loops, boss room, noise, copies
           python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
+          python3 -I server/tools/world_extras.py check   # the maps sent from the Forge keep their rules (O1145)
+          python3 -I server/tools/map_mechs_test.py   # mechanisms of a sent map (O1147): every kind, each refusal, the chest's worth, from the map to the Lua the server reads
+          python3 -I server/tools/world_extras_test.py   # a sent map joined to a campaign world (O1145): slot, portals, sign, houses, refusals
+          python3 -I tools/forge/send_map_test.py   # the Forge's panel that sends a map (O1145): the server's audits, the way back, the world build
           python3 -I server/tools/campaign_audit_test.py   # campaign phase 2 (O968): polish pieces, the small world's audit, city NPCs, no gold loop of the generated shops
           python3 -I server/tools/plan_cache_test.py   # compiled plan cache (O974, campaign-audit job): every file a traced compile reads is in the planner digest, the key, the disk cache
           python3 -I server/tools/area_planner_test.py
@@ -3741,7 +3778,7 @@ jobs:
           python3 -I server/tools/gen_harvest_places.py --check
           python3 -I server/tools/gen_harvest_places_test.py
           python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
-          python3 -I server/tools/area_plan_tworealms_test.py   # the abyss and the astral heaven (O1121): six biomes at pair 123, QA, map tile and look audits
+          python3 -I server/tools/area_plan_tworealms_test.py   # the realms drawn by code (O1121, O1170): six biomes at pair 123 and six at 125, QA, map tile and look audits
           python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
           EOF
 
@@ -4423,6 +4460,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/log_text_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/tester_queue_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
@@ -4438,7 +4476,7 @@ jobs:
             libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
             libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
           cd "$RUNNER_TEMP/base-server/src"
-          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp | xargs -P 4 -I {} \
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp database.cpp | xargs -P 4 -I {} \
             g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
               -include otpch.h {}
 

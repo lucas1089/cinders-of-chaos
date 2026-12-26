@@ -1172,6 +1172,7 @@ pz[key3(hero.pos)] = nil
 req(hero, {make = "Redeem", row = row.id})
 has(lastCancel(hero), "protection zone", "withdraw refused outside a protection zone")
 eq(last("access") and last("access").canWithdraw, false, "the client is told")
+eq(sent[#sent].data.make, "addItems", "the list is sent again: the client emptied it before it asked")
 eq(activeRows(1), 1, "still stored")
 pz[key3(hero.pos)] = true
 req(hero, {make = "Redeem", row = row.id})

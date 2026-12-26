@@ -578,6 +578,25 @@ do
 			"craftcube rejects aliased slot paths " .. table.concat(aliased, ","))
 		eq(G.count(single), 1, "single unique item keeps its 1 socket from aliased paths")
 	end
+	-- O1168: a good path of any depth reaches the item (the path check was a pattern that matched nothing)
+	do
+		local inner = {unique(2342), unique(2342)}
+		local pouch = {getId = function() return 1988 end, isContainer = function() return true end, getSize = function() return 2 end,
+			getItem = function(_, i) return inner[i + 1] end}
+		local top = unique(2342)
+		bp.getSize = function() return 2 end
+		bp.getItem = function(_, i) return ({[0] = top, pouch})[i] end
+		for _, paths in ipairs({{"0", "1.0", "1.1"}, {"0", "1.0", "1.x"}, {"0", "1.0", "x1.1"}}) do
+			pid = pid + 1
+			sent = {}
+			local slots = {}
+			for i, p in ipairs(paths) do slots[i] = {path = p, id = 2342} end
+			onOp(fakePlayer, ChaosOpcodes.craftCube, {action = "preview", data = {recipe = "unique", slots = slots}})
+			local good = paths[3] == "1.1"
+			local d = sent[#sent] and sent[#sent].data
+			eq(d and d.ok == true, good, "the cube " .. (good and "takes" or "refuses") .. " " .. table.concat(paths, ", "))
+		end
+	end
 	Chaos.send = origSend
 	Chaos.decode = origDecode
 	_G.CreatureEvent = origCE

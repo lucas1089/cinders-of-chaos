@@ -188,7 +188,7 @@ local function loadPlayer(player)
 		TABLE, guid, day), {{"contract", "s"}, {"monster", "s"}, {"progress", "n"}, {"required", "n"}, {"status", "n"}, {"mc", "n"}})) do
 		entries[row.contract] = {key = row.contract, day = day, monster = row.monster, progress = row.progress,
 			required = row.required, status = row.status, mc = row.mc}
-		local c = B.current and B.current.byKey[row.contract]
+		local c = B.board().byKey[row.contract] -- rolls it when this is the first login of the server (O1168)
 		if c and row.status == 0 and type(row.monster) == "string" and row.monster:lower() ~= c.name:lower() then
 			B.anyReroll = true -- a rerolled contract: kills of monsters off the board count too (B.onKill)
 		end
@@ -524,7 +524,9 @@ local function creditKill(player, c, tierName, direct)
 		notify(player, Chaos.t(player, "Bounty completed: %s (%d/%d).%s", c.name, e.progress, e.required,
 			paid and "" or Chaos.t(player, " No reward (multi-client).")), c.look)
 		if paid then
+			e.justPaid = true -- factions.lua onBounty pays the reputation of this contract, not of the day's earlier ones (O1168)
 			if ChaosLeaderboard and ChaosLeaderboard.record then ChaosLeaderboard.record("bounty", player, 1) end -- leaderboard.lua
+			e.justPaid = nil
 			if ChaosCharms and ChaosCharms.onSource then -- a charm drop (charms.lua)
 				pcall(ChaosCharms.onSource, player, "bounty", {level = player:getLevel()})
 			end

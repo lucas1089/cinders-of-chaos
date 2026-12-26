@@ -115,6 +115,7 @@ end
 local function installerId(id)
 	return (id >= 32001 and id <= 32035) or id == 32051 or (id >= 32071 and id <= 32072) or (id >= 32081 and id <= 32083)
 		or (id >= 32101 and id <= 32200) or (id >= 32251 and id <= 32260)
+		or id == 60421 -- the Scroll of Identify (install_identify.py, O1176)
 end
 -- stock ids the survey of the base has no row for (nothing in the base buys or drops them); they cannot be checked
 -- here: `python3 tools/ci/check_content.py --base DATA_DIR` reads the real items.xml

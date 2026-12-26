@@ -485,6 +485,15 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     cam = wc['campaign']
     errs = [m for l, m in wc['qa'] if l == 'ERROR']
     ok(not errs and wc['audit'] == {}, 'the campaign world is clean (QA, map tile and house audits): %s %s' % (errs[:3], wc['audit']))
+    # the last passes close tiles after the packs were laid: no monster of the written file stands on one of them
+    lost, crowd = [], 0
+    for sp in ET.parse(pc['spawn']).getroot():
+        for m in sp.findall('monster'):
+            t = (int(sp.get('centerx')) + int(m.get('x')), int(sp.get('centery')) + int(m.get('y')), int(m.get('z')))
+            crowd += 1
+            if t not in wc['walk']:
+                lost.append((m.get('name'), t))
+    ok(crowd > 1000 and not lost, 'every monster of the campaign stands on a walkable tile: %d of %d off it, %s' % (len(lost), crowd, lost[:3]))
     # O974: the map faults the owner found on the renders (land cut against the black, two floors with no edge, stray
     # stair pieces, no ground, a ground as an item) are none on the campaign's floors
     ok(wc['faults'] and not any(wc['faults'].values()), 'no map fault on the campaign floors: %s' % wc['faults'])

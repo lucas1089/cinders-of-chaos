@@ -24,12 +24,29 @@
     total: 0,
     totalPages: 1,
     searchTimer: null,
+    typed: new Map(), // source and key -> what was typed and is not saved yet
+    asked: 0,
   };
+
+  const idOf = (key, source = state.source) => JSON.stringify([source, key]);
+  /** the field keeps what was typed; the same text as the file is nothing to save */
+  function typed(item, value) {
+    if (value === item.pt) state.typed.delete(idOf(item.key)); else state.typed.set(idOf(item.key), value);
+  }
+  const shown = (item) => (state.typed.has(idOf(item.key)) ? state.typed.get(idOf(item.key)) : item.pt);
 
   function esc(s) { return B().esc(s); }
 
   function renderToolbar() {
-    $('txt-toolbar').innerHTML = `
+    if (!$('txt-search')) {
+      $('txt-toolbar').innerHTML = `<div id="txt-chips"></div><input id="txt-search" class="input" type="search" placeholder="🔎 buscar chave EN ou tradução PT..." style="width:280px">`;
+      $('txt-search').addEventListener('input', (e) => {
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(() => { state.q = e.target.value; state.page = 1; loadList(); }, 180);
+      });
+    }
+    if (document.activeElement !== $('txt-search')) $('txt-search').value = state.q; // the field a person types in is left alone
+    $('txt-chips').innerHTML = `
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
         <button type="button" class="btn-chip ${state.source === 'server' ? 'active' : ''}" data-tsrc="server">Servidor <span class="mono muted">${state.counts.server_total || 0}</span></button>
         <button type="button" class="btn-chip ${state.source === 'client' ? 'active' : ''}" data-tsrc="client">Cliente <span class="mono muted">${state.counts.client_total || 0}</span></button>
@@ -39,17 +56,12 @@
           return `<button type="button" class="btn-chip ${state.filter === k ? 'active' : ''}" data-tf="${k}">${esc(lbl)}${c !== '' ? ` <span class="mono muted">${c}</span>` : ''}</button>`;
         }).join('')}
       </div>
-      <input id="txt-search" class="input" type="search" placeholder="🔎 buscar chave EN ou tradução PT..." value="${esc(state.q)}" style="width:280px">
     `;
     $('txt-toolbar').querySelectorAll('[data-tsrc]').forEach((b) => {
       b.addEventListener('click', () => { state.source = b.dataset.tsrc; state.page = 1; loadList(); });
     });
     $('txt-toolbar').querySelectorAll('[data-tf]').forEach((b) => {
       b.addEventListener('click', () => { state.filter = b.dataset.tf; state.page = 1; loadList(); });
-    });
-    $('txt-search').addEventListener('input', (e) => {
-      clearTimeout(state.searchTimer);
-      state.searchTimer = setTimeout(() => { state.q = e.target.value; state.page = 1; loadList(); }, 180);
     });
   }
 
@@ -60,28 +72,38 @@
         <td class="mono muted">${r.line}</td>
         <td style="text-align:left;white-space:normal;font-size:12px">${esc(r.key)}</td>
         <td style="text-align:left;white-space:normal">
-          <input class="input" data-tpt="${i}" value="${esc(r.pt)}" style="font-size:12px;padding:4px 7px">
+          <input class="input" data-tpt="${i}" value="${esc(shown(r))}" style="font-size:12px;padding:4px 7px">
+          <span class="badge badge-gold${shown(r) === r.pt ? ' hidden' : ''}" data-tmark="${i}">Não gravado</span>
           ${r.placeholder_err ? `<div class="val-row err" style="margin-top:3px">✗ ${esc(r.placeholder_err)}</div>` : ''}
         </td>
         <td><button type="button" class="btn btn-secondary btn-xs" data-tsave="${i}">Diff/Salvar</button></td>
       </tr>`).join('') || '<tr><td colspan="4" class="muted" style="text-align:center">Nenhum texto encontrado.</td></tr>'}</tbody>
     </table>`;
+    $('txt-table-wrap').querySelectorAll('[data-tpt]').forEach((input) => {
+      const item = state.items[Number(input.dataset.tpt)];
+      input.addEventListener('input', () => {
+        typed(item, input.value);
+        $('txt-table-wrap').querySelector(`[data-tmark="${input.dataset.tpt}"]`).classList.toggle('hidden', input.value === item.pt);
+      });
+    });
     $('txt-table-wrap').querySelectorAll('[data-tsave]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const idx = Number(btn.dataset.tsave);
         const item = state.items[idx];
         const newPt = $('txt-table-wrap').querySelector(`[data-tpt="${idx}"]`).value;
+        const source = state.source;
         const { data } = await B().api('/api/texts/diff', {
           method: 'POST',
-          body: { source: state.source, key: item.key, pt: newPt, is_new: false },
+          body: { source, key: item.key, pt: newPt, is_new: false },
         });
         B().openDiffModal(data, async () => {
           const res = await B().api('/api/texts/save', {
             method: 'POST',
-            body: { source: state.source, key: item.key, pt: newPt, is_new: false },
+            body: { source, key: item.key, pt: newPt, is_new: false },
             allowError: true,
           });
           if (!res.ok || !res.data.ok) { B().toast(res.data.error || 'Erro ao gravar texto.', true); return; }
+          if (state.typed.get(idOf(item.key, source)) === newPt) state.typed.delete(idOf(item.key, source));
           B().closeModals();
           B().toast('Texto gravado com backup.');
           await loadList();
@@ -108,13 +130,18 @@
       page: String(state.page),
       page_size: String(state.page_size),
     });
+    const mine = ++state.asked;
     const { data } = await B().api(`/api/texts/list?${p.toString()}`);
+    if (mine !== state.asked) return; // another search went out meanwhile
+    const a = document.activeElement, at = a && a.dataset && a.dataset.tpt !== undefined ? { key: state.items[Number(a.dataset.tpt)].key, from: a.selectionStart, to: a.selectionEnd } : null;
     state.items = data.items || [];
     state.counts = data.counts || {};
     state.total = data.total || 0;
     state.totalPages = data.total_pages || 1;
     renderToolbar();
     renderTable();
+    const again = at ? state.items.findIndex((r) => r.key === at.key) : -1;
+    if (again >= 0) { const i = $('txt-table-wrap').querySelector(`[data-tpt="${again}"]`); i.focus({ preventScroll: true }); i.setSelectionRange(at.from, at.to); }
   }
 
   async function activate() {
@@ -155,6 +182,7 @@
     }
   }
 
+  window.ForgeBridge.page({ tab: 'texts', dirty: () => state.typed.size, loaded: () => state.loaded, now: true, keeps: true, reload: () => reload() });
   async function reload() {
     if (!state.loaded) return;
     await loadList();

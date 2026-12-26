@@ -93,7 +93,8 @@ return {
 	clear = {{1, 2.6}, {12, 2.4}, {24, 2.5}, {28, 2.9}, {40, 3.8}, {60, 4.1}, {90, 4.2}, {120, 4.2}},
 
 	-- maximum health of a normal monster by floor (tower_model.py --derive)
-	health = {{1, 765}, {4, 973}, {8, 1570}, {12, 2240}, {16, 3020}, {20, 3760}, {24, 4380}, {28, 5410}, {32, 6730}, {36, 8150}, {40, 9610}, {50, 11900}, {60, 13500}, {70, 15300}, {80, 17200}, {90, 18800}, {100, 18900}, {110, 19700}, {120, 20500}},
+	-- O1171: floors as long as before now that the area hits carry the player's bonuses (up to +8% health)
+	health = {{1, 778}, {4, 993}, {8, 1640}, {12, 2380}, {16, 3200}, {20, 3950}, {24, 4610}, {28, 5660}, {32, 7030}, {36, 8510}, {40, 10000}, {50, 12500}, {60, 14300}, {70, 16300}, {80, 18400}, {90, 20200}, {100, 20300}, {110, 21200}, {120, 22000}},
 	-- maximum health of the boss by boss floor (tower_model.py --derive)
 	bossHealth = {[10] = 56500, [20] = 120000, [30] = 202000, [40] = 308000, [50] = 431000, [60] = 534000, [70] = 640000, [80] = 765000, [90] = 907000, [100] = 1070000, [110] = 1080000, [120] = 1200000},
 	-- damage of a floor's monsters to players (tower_model.py --derive): a monster shown at level L hits like a hunt monster of
@@ -152,7 +153,9 @@ return {
 		},
 		-- every time the floor is cleared in a run, on top of the gold of every floor (floorGold x floor)
 		repeatable = {
-			{every = 5, id = 2160, name = "Crystal Coin", base = 0, perFloor = 0.25},
+			-- 0.1 (0.25 before O1168): with the coins the monsters drop again, a climb must stay under 1.5 x the gold of hunting
+			-- (tools/gold_faucets_model.lua --check)
+			{every = 5, id = 2160, name = "Crystal Coin", base = 0, perFloor = 0.1, min = 1},
 			{every = 10, id = 29856, name = "Orb of Upheaval", base = 0, perFloor = 0.05, min = 1}
 		}
 	},
@@ -165,7 +168,7 @@ return {
 		items = {
 			{id = 29856, name = "Orb of Upheaval", from = 1, chance = 25, min = 1, max = 1, perFloor = 0},
 			{id = 29857, name = "Orb of Fate", from = 20, chance = 12, min = 1, max = 1, perFloor = 0},
-			{id = 2160, name = "Crystal Coin", from = 1, chance = 400, min = 1, max = 2, perFloor = 0.05}
+			{id = 2160, name = "Crystal Coin", from = 1, chance = 165, min = 1, max = 2, perFloor = 0.05}
 		}
 	},
 

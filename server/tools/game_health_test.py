@@ -82,6 +82,22 @@ def main():
         known = gh.poi_hunts(poi)
         check(known == ['Ashen Caves', 'Bone Pits', 'L' * 64], 'hunt markers, cut to 64 bytes: %r' % known)
         check(gh.poi_hunts(os.path.join(tmp, 'missing.lua')) == [], 'no marker file: no list')
+        # O1168: on a generated world data/chaos_poi.lua still holds the base map's marks; the world's own are read
+        import world_places as WP
+        srv = os.path.join(tmp, 'srv')
+        os.makedirs(os.path.join(srv, 'data', 'lib'))
+        old = os.path.join(srv, 'data', 'chaos_poi.lua')
+        with open(old, 'w') as f:
+            f.write('return {marks = {\n\t{k = "hunt", x = 1, y = 2, z = 7, n = "Old Hunt"},\n}}\n')
+        camp = {'zones': [{'id': 'a', 'name': 'Ash Road', 'level': [5, 9], 'start': [40000, 40001, 7]}]}
+        with open(os.path.join(srv, 'data', 'lib', 'chaos_world_places.lua'), 'w') as f:
+            f.write(WP.places_lua('w', {'towns': []}, camp))
+        for name, want in (('w', ['Ash Road (5-9)']), ('base', ['Old Hunt'])):
+            with open(os.path.join(srv, 'config.lua'), 'w') as f:
+                f.write('mapName = "%s"\n' % name)
+            check(gh.poi_hunts(old) == want, 'marks of the running map %s: %s' % (name, gh.poi_hunts(old)))
+            import forge_data as FD
+            check(list(FD.marks(old).values()) == ([[40000, 40001, 7]] if name == 'w' else [[1, 2, 7]]), 'their places')
 
         res = gh.report(gh.parse(rows()), 7, NOW, known)
         o = res['online']

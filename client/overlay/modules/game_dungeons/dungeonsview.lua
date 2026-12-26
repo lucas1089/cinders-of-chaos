@@ -125,7 +125,7 @@ function V.panelText(d, health)
 end
 
 -- banner art lives in /images/dungeons/<short name>.png; the server sends the full title. The Vault and the
--- generated dungeons 6-9 have banners drawn by client/tools/gen_dungeon_banners.py.
+-- generated dungeons 6-9 and 11-13 have banners drawn by client/tools/gen_dungeon_banners.py.
 V.BANNERS = {
   ['Bones Dungeon'] = 'Bones',
   ['Master of the Elements'] = 'MasterElement',
@@ -137,6 +137,9 @@ V.BANNERS = {
   ['The Iron Crucible'] = 'IronCrucible',
   ['The Fallen Sanctum'] = 'FallenSanctum',
   ['The Pyre Throne'] = 'PyreThrone',
+  ['The Dim Cellars'] = 'DimCellars',
+  ['The Sporebound Cloister'] = 'SporeboundCloister',
+  ['The Unlit Priory'] = 'UnlitPriory',
 }
 V.BANNER_FALLBACK = 'Underworld'
 
@@ -170,6 +173,15 @@ function V.weeklyText(w)
     lines[#lines + 1] = tr('New layout in %s.', V.span(w.resetIn))
   end
   return table.concat(lines, '\n')
+end
+
+-- the objectives line of the mechanism on the way to the boss (the server's `mech`, O1173): "Hold the bone seals 1/3 (40%)"
+function V.mechText(mech)
+  local line = string.format('%s %d/%d', tostring(mech.text), tonumber(mech.done) or 0, tonumber(mech.need) or 1)
+  local pct = tonumber(mech.pct)
+  if pct then line = line .. string.format(' (%d%%)', pct) end
+  if mech.optional then line = line .. ' ' .. tr('(optional)') end
+  return line
 end
 
 -- the banner of a dungeon payload: the Weekly Challenge shows its week's theme ("Marrow Crypts" -> The Marrow Crypts)

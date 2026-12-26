@@ -13,6 +13,8 @@ local timerEvent = nil
 local timeLeft = 0
 local timeLeftEvent = nil
 local bossUnlocked = false
+local counterBase = 170 -- the kill counter's height without the mechanism's line
+local MECH_ROW = 34 -- a line of up to two rows
 local bossNeed = 85 -- percent of the run's monsters that unlock the boss (the server's `need` in "start")
 
 local pendingDifficulty = nil
@@ -302,6 +304,8 @@ function onExtendedOpcode(protocol, code, buffer)
     onDungeonObjective(data)
   elseif action == "killed" then
     onDungeonKilled(data)
+  elseif action == "mech" then
+    onDungeonMech(data)
   elseif action == "queueUpdate" then
     onDungeonQueueUpdate(data)
   elseif action == "difficulty" then
@@ -758,6 +762,8 @@ function onDungeonData(data)
   end
   if selectedDungeonId == data.id and window then
     applyDifficultyTexts(data)
+    applyDifficultyLocks(data)
+    applyChallenges(data)
     applyHeader(data.id)
     refreshQueueStatus()
   end
@@ -768,6 +774,13 @@ function onDungeonData(data)
   end
 end
 
+-- new rank rows of the dungeon and difficulty on show (a pending difficulty change draws its own)
+local function redrawRanks(dungeonId, difficulty)
+  if window and selectedDungeonId == dungeonId and lastDifficultyId == difficulty then
+    drawRanks(Dungeons[dungeonId], difficulty)
+  end
+end
+
 function onSoloRunners(data)
   local dungeonId = data.id
   local difficulty = data.diff
@@ -775,6 +788,7 @@ function onSoloRunners(data)
   if not dungeon then return end
   dungeon.solo = dungeon.solo or {}
   dungeon.solo[difficulty] = data.top
+  redrawRanks(dungeonId, difficulty)
 end
 
 function onGroupRunners(data)
@@ -784,6 +798,7 @@ function onGroupRunners(data)
   if not dungeon then return end
   dungeon.group = dungeon.group or {}
   dungeon.group[difficulty] = data.top
+  redrawRanks(dungeonId, difficulty)
 end
 
 function setDungeonMenuInteractable(enabled)
@@ -886,6 +901,111 @@ function applyDifficultyTexts(dungeon)
   end
 end
 
+-- the tiles of the difficulties the character has not unlocked (the Weekly Challenge runs at difficulty 1 only)
+function applyDifficultyLocks(dungeon)
+  if not currentUI.difficultiesPanel then return end
+  for i = 2, 6 do
+    local diffWidget = currentUI.difficultiesPanel:getChildByIndex(i)
+    if diffWidget then
+      if dungeon.difficulty < i or dungeon.weekly then
+        diffWidget:disable()
+        diffWidget:getChildById("lockBg"):show()
+        diffWidget:getChildById("lockImg"):show()
+      else
+        diffWidget:enable()
+        diffWidget:getChildById("lockBg"):hide()
+        diffWidget:getChildById("lockImg"):hide()
+      end
+    end
+  end
+end
+
+function applyChallenges(dungeon)
+  if currentUI.challengesPanel then
+    currentUI.challengesPanel:destroyChildren()
+    local weeklyTitle = DungeonsView.weeklyTitle(dungeon.weekly)
+    if weeklyTitle then
+      local widget = g_ui.createWidget("ChallengePanel", currentUI.challengesPanel)
+      widget:setText(weeklyTitle)
+      widget:getChildById("checkbox"):hide()
+      widget:getChildById("description"):setText(DungeonsView.weeklyText(dungeon.weekly))
+    end
+    for i = 1, #dungeon.challenges do
+      local challenge = dungeon.challenges[i]
+      local widget = g_ui.createWidget("ChallengePanel", currentUI.challengesPanel)
+      -- the server sends English names and lines; tr gives the pt-BR ones (seen in a client 2026-11-25)
+      widget:setText(tr('%s (%s Points)', tr(challenge.title or ''), formatShortNumber(challenge.points)))
+      widget:getChildById("checkbox"):setChecked(challenge.completed)
+      widget:getChildById("description"):setText(tr(challenge.desc or ''))
+    end
+  end
+end
+
+-- the Solo and Group tables of the difficulty shown
+function drawRanks(dungeon, diff)
+  local soloTable = currentUI.soloTable or window:recursiveGetChildById("soloTable")
+  local groupTable = currentUI.groupTable or window:recursiveGetChildById("groupTable")
+  if soloTable then
+    soloTable:clearData()
+    if dungeon.solo and dungeon.solo[diff] then
+      for i, runner in ipairs(dungeon.solo[diff]) do
+        if runner.self then
+          soloTable:addRow(
+            {
+              {text = runner.self},
+              {text = runner.name},
+              {text = MsToShortTime(runner.time)}
+            },
+            nil,
+            "#5c93d9"
+          )
+        else
+          soloTable:addRow(
+            {
+              {text = i},
+              {text = runner.name},
+              {text = MsToShortTime(runner.time)}
+            }
+          )
+        end
+      end
+    end
+  end
+
+  if groupTable then
+    groupTable:clearData()
+    if dungeon.group and dungeon.group[diff] then
+      for i, group in ipairs(dungeon.group[diff]) do
+        local names = select(2, string.gsub(group.name, "\n", ""))
+        local height = names * 21
+        if names == 1 then
+          height = height + 8
+        end
+        if group.self then
+          groupTable:addRow(
+            {
+              {text = group.self},
+              {text = group.name},
+              {text = MsToShortTime(group.time)}
+            },
+            height,
+            "#5c93d9"
+          )
+        else
+          groupTable:addRow(
+            {
+              {text = i},
+              {text = group.name},
+              {text = MsToShortTime(group.time)}
+            },
+            height
+          )
+        end
+      end
+    end
+  end
+end
+
 function selectDungeon(dungeonId)
   local dungeon = Dungeons[dungeonId]
   if not dungeon or not window then return end
@@ -913,20 +1033,7 @@ function selectDungeon(dungeonId)
   local wanted = dungeon.weekly and 1 or math.max(1, math.min(6, tonumber(dungeon.difficulty) or 1))
   lastDifficultyId = nil
   if currentUI.difficultiesPanel then
-    for i = 2, 6 do
-      local diffWidget = currentUI.difficultiesPanel:getChildByIndex(i)
-      if diffWidget then
-        if dungeon.difficulty < i or dungeon.weekly then
-          diffWidget:disable()
-          diffWidget:getChildById("lockBg"):show()
-          diffWidget:getChildById("lockImg"):show()
-        else
-          diffWidget:enable()
-          diffWidget:getChildById("lockBg"):hide()
-          diffWidget:getChildById("lockImg"):hide()
-        end
-      end
-    end
+    applyDifficultyLocks(dungeon)
     local tile = currentUI.difficultiesPanel:getChildByIndex(wanted)
     if tile then currentUI.difficultiesPanel:focusChild(tile) end
   end
@@ -965,24 +1072,7 @@ function selectDungeon(dungeonId)
     currentUI.queueWaiting:setText("00:00:00")
   end
 
-  if currentUI.challengesPanel then
-    currentUI.challengesPanel:destroyChildren()
-    local weeklyTitle = DungeonsView.weeklyTitle(dungeon.weekly)
-    if weeklyTitle then
-      local widget = g_ui.createWidget("ChallengePanel", currentUI.challengesPanel)
-      widget:setText(weeklyTitle)
-      widget:getChildById("checkbox"):hide()
-      widget:getChildById("description"):setText(DungeonsView.weeklyText(dungeon.weekly))
-    end
-    for i = 1, #dungeon.challenges do
-      local challenge = dungeon.challenges[i]
-      local widget = g_ui.createWidget("ChallengePanel", currentUI.challengesPanel)
-      -- the server sends English names and lines; tr gives the pt-BR ones (seen in a client 2026-11-25)
-      widget:setText(tr('%s (%s Points)', tr(challenge.title or ''), formatShortNumber(challenge.points)))
-      widget:getChildById("checkbox"):setChecked(challenge.completed)
-      widget:getChildById("description"):setText(tr(challenge.desc or ''))
-    end
-  end
+  applyChallenges(dungeon)
 
   onDifficultyFocus(wanted, true)
 end
@@ -1011,67 +1101,7 @@ function onDifficultyFocus(difficultyId, focused)
     local dungeon = Dungeons[selectedDungeonId]
     if not dungeon then return end
 
-    local soloTable = currentUI.soloTable or window:recursiveGetChildById("soloTable")
-    local groupTable = currentUI.groupTable or window:recursiveGetChildById("groupTable")
-    if soloTable then
-      soloTable:clearData()
-      if dungeon.solo and dungeon.solo[diff] then
-        for i, runner in ipairs(dungeon.solo[diff]) do
-          if runner.self then
-            soloTable:addRow(
-              {
-                {text = runner.self},
-                {text = runner.name},
-                {text = MsToShortTime(runner.time)}
-              },
-              nil,
-              "#5c93d9"
-            )
-          else
-            soloTable:addRow(
-              {
-                {text = i},
-                {text = runner.name},
-                {text = MsToShortTime(runner.time)}
-              }
-            )
-          end
-        end
-      end
-    end
-
-    if groupTable then
-      groupTable:clearData()
-      if dungeon.group and dungeon.group[diff] then
-        for i, group in ipairs(dungeon.group[diff]) do
-          local names = select(2, string.gsub(group.name, "\n", ""))
-          local height = names * 21
-          if names == 1 then
-            height = height + 8
-          end
-          if group.self then
-            groupTable:addRow(
-              {
-                {text = group.self},
-                {text = group.name},
-                {text = MsToShortTime(group.time)}
-              },
-              height,
-              "#5c93d9"
-            )
-          else
-            groupTable:addRow(
-              {
-                {text = i},
-                {text = group.name},
-                {text = MsToShortTime(group.time)}
-              },
-              height
-            )
-          end
-        end
-      end
-    end
+    drawRanks(dungeon, diff)
   end, 50)
 end
 
@@ -1179,15 +1209,16 @@ function onDungeonStart(data)
       end
       bonusObjectives:setHeight(h)
       bonusObjectives:setMarginTop(5)
-      killCounter:setHeight(170 + h)
+      counterBase = 170 + h
     else
       bonusObjectives:setHeight(0)
       bonusObjectives:setMarginTop(0)
-      killCounter:setHeight(170)
+      counterBase = 170
     end
   end
 
   killCounter:getChildById("label"):setText("0%")
+  killCounter:getChildById("bar"):setWidth(0)
   local mainObjective = killCounter:getChildById("mainObjective")
   bossNeed = tonumber(data.need) or 85
   bossUnlocked = false
@@ -1197,6 +1228,7 @@ function onDungeonStart(data)
   bossObjective:setText(tr('Kill %s', (data.boss or "")))
   bossObjective:setEnabled(false)
   bossObjective:setChecked(false)
+  onDungeonMech(data.mech)
   killCounter:getChildById("monstersLeft"):setText(tr('Monsters remaining %s', (data.left or 0)))
   killCounter:getChildById("timeLeft"):setText(tr('Time left %s', MsToShortTime(data.duration or 0)))
 
@@ -1205,6 +1237,21 @@ function onDungeonStart(data)
   timeLeftEvent = scheduleEvent(doTimeLeft, 100)
   placeKillCounter()
   addEvent(placeKillCounter) -- again after the layout pass: the objectives' wrapped height
+end
+
+-- the mechanism on the way to the boss (O1173): its line, how far it is, or no line at all
+function onDungeonMech(mech)
+  local box = killCounter and killCounter:getChildById("mechObjective")
+  if not box then return end
+  local on = type(mech) == 'table' and type(mech.text) == 'string'
+  box:setVisible(on)
+  box:setMarginTop(on and 5 or 0)
+  killCounter:setHeight(counterBase + (on and MECH_ROW or 0))
+  box:setText(on and DungeonsView.mechText(mech) or '')
+  if not on then
+    box:setHeight(0)
+  end
+  box:setChecked(on and (tonumber(mech.done) or 0) >= (tonumber(mech.need) or 1))
 end
 
 function doTimeLeft()
@@ -1287,21 +1334,7 @@ function onDungeonDifficulty(data)
     dungeon.difficulty = data.difficulty
     refreshCard(data.id)
     if selectedDungeonId and selectedDungeonId == data.id and window then
-      local difficultiesPanel = ui("difficulties")
-      for i = 2, 6 do
-        local diffWidget = difficultiesPanel and difficultiesPanel:getChildByIndex(i)
-        if diffWidget then
-          if dungeon.difficulty < i then
-            diffWidget:disable()
-            diffWidget:getChildById("lockBg"):show()
-            diffWidget:getChildById("lockImg"):show()
-          else
-            diffWidget:enable()
-            diffWidget:getChildById("lockBg"):hide()
-            diffWidget:getChildById("lockImg"):hide()
-          end
-        end
-      end
+      applyDifficultyLocks(dungeon)
       applyHeader(data.id)
     end
   end

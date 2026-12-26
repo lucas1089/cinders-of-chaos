@@ -1181,6 +1181,13 @@ do
 	cfgLive.birth.chance = 100
 end
 
+-- O1168: a death inside the 3 s warning runs no logout event: the next login clears the flag, or the Nemesis never comes again
+do
+	NE.pending[5] = true
+	R.ChaosNemesisLogin.onLogin(player("Varek", 5, {}))
+	ok(NE.pending[5] == nil, "the login forgets a warning the character did not live through")
+end
+
 print(string.format("nemesis_test: %d checks, %d failures", checks, fails))
 if fails > 0 then
 	os.exit(1)

@@ -2,7 +2,9 @@
 """Tests for Cinders Forge Phase 1 (core modules, 318 XML round-trip, local API)."""
 from __future__ import annotations
 
+import ast
 import base64
+import csv
 import glob
 import http.client
 import io
@@ -12,6 +14,7 @@ import re
 import shutil
 import socket
 import struct
+import subprocess
 import sys
 import tempfile
 import threading
@@ -27,6 +30,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 
 from core import closed_lists as cl  # noqa: E402
@@ -188,7 +192,6 @@ class StoreAndValidationTests(unittest.TestCase):
                 name="Ashbound Test",
                 copy_from="xml:captain_bloodbeard.xml",
                 family="humanoid",
-                pt_name="Cinza de Teste",
                 dry_run=True,
             )
             self.assertTrue(dry["ok"], dry["validation"])
@@ -199,7 +202,6 @@ class StoreAndValidationTests(unittest.TestCase):
                 name="Ashbound Test",
                 copy_from="xml:captain_bloodbeard.xml",
                 family="humanoid",
-                pt_name="Cinza de Teste",
                 dry_run=False,
             )
             self.assertTrue(created["ok"])
@@ -221,6 +223,51 @@ class StoreAndValidationTests(unittest.TestCase):
             u2 = tstore.undo_last()
             self.assertTrue(u2["ok"])
             self.assertFalse(new_file.exists())
+
+    def test_a_new_boss_leaves_both_name_tables_right(self) -> None:
+        """a name with a comma, at its place in the order, and the Lua files made from the tables written with it"""
+        with tempfile.TemporaryDirectory() as tmp:
+            trepo = Path(tmp) / "repo"
+            for d in ("server/data/monster", "server/data/scripts/chaos"):
+                shutil.copytree(REPO_DIR / d, trepo / d)
+            tools = [trepo / "server/tools" / f"gen_{n}.py" for n in ("monster_families", "boss_names")]
+            for rel in [t.relative_to(trepo) for t in tools] + ["server/data/lib/chaos_boss_names.lua", "client/overlay/modules/client_chaos_locale/boss_names_data.lua"]:
+                (trepo / rel).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(REPO_DIR / rel, trepo / rel)
+            before = {f: f.read_bytes() for f in trepo.rglob("*") if f.is_file()}
+            tcfg = ForgeConfig(repo_dir=str(trepo))
+            tcfg.backups_dir = lambda: Path(tmp) / "backups"  # type: ignore[method-assign]
+            store = MonsterStore(tcfg, self.items, OwnershipMap(REPO_DIR), self.lists)
+            boss = next(i for i, m in store.entries.items() if m["source"] == "xml" and 'isboss="1"' in Path(m["file_path"]).read_text(encoding="iso-8859-1"))
+            with self.assertRaisesRegex(ValueError, "só para chefes"):
+                store.create_monster(name="Morvath Ashtide", family="undead", pt_name="Morvath das Cinzas")
+            made = store.create_monster(name="Morvath, the Ash Tide", copy_from=boss, family="undead", pt_name="Morvath, a Maré de Cinzas")
+            self.assertTrue(made["ok"], made["validation"])
+            rows = {r["name"]: r for r in csv.DictReader((trepo / "server/data/monster/monster_families.csv").open(encoding="utf-8"))}
+            self.assertEqual(rows["Morvath, the Ash Tide"]["family"], "undead")
+            for t in tools:
+                r = subprocess.run([sys.executable, "-I", str(t), "--check"], capture_output=True, text=True, encoding="utf-8", errors="replace")
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertTrue(store.undo_last()["ok"])
+            self.assertEqual({f: f.read_bytes() for f in trepo.rglob("*") if f.is_file() and "__pycache__" not in f.parts}, before)
+
+
+class TextOfProgramsTests(unittest.TestCase):
+    def test_every_program_is_read_as_utf8(self) -> None:
+        """Windows reads a program's text in its own code page: a pt-BR word came broken, and a letter it lacks stopped the page"""
+        bad, seen = [], 0
+        for p in [*FORGE_DIR.glob("*.py"), *(FORGE_DIR / "core").glob("*.py")]:
+            if p.name.endswith("_test.py"):
+                continue
+            for n in ast.walk(ast.parse(p.read_text(encoding="utf-8"))):
+                if isinstance(n, ast.Call):
+                    kw = {k.arg: k.value for k in n.keywords}
+                    if any(isinstance(kw.get(a), ast.Constant) and kw[a].value for a in ("text", "universal_newlines")):
+                        seen += 1
+                        if "encoding" not in kw:
+                            bad.append(f"{p.name}:{n.lineno}")
+        self.assertGreater(seen, 15)
+        self.assertEqual(bad, [], 'add encoding="utf-8", errors="replace"')
 
 
 class HttpApiTests(unittest.TestCase):
@@ -906,6 +953,25 @@ class Phase4NpcsTests(unittest.TestCase):
             parsed = nx.parse_npc_xml(raw)
             self.assertEqual(nx.apply_npc_edit(raw, parsed), raw, p.name)
 
+    def test_quotes_and_ampersands_survive_a_second_save(self) -> None:
+        name = 'Salt "&" <steel>'
+        raw = (REPO_DIR / "server/data/items/chaos_items.xml").read_text(encoding="utf-8")
+        for weight in ("100", "200"):
+            e = dict(ix.find_item_entry(raw, 8209), name=name, attributes=[{"key": "description", "value": name}, {"key": "weight", "value": weight}])
+            raw = ix.apply_item_edit(raw, 8209, e if weight == "100" else dict(e, name=ix.find_item_entry(raw, 8209)["name"], attributes=[ix.find_item_entry(raw, 8209)["attributes"][0], e["attributes"][1]]))
+        self.assertEqual((ix.find_item_entry(raw, 8209)["name"], ix.find_item_entry(raw, 8209)["attributes"][0]["value"]), (name, name))
+        self.assertEqual(ix.apply_item_edit(raw, 8209, ix.find_item_entry(raw, 8209)), raw)
+        raw = (REPO_DIR / "server/data/spells/chaos/spells_chaos.xml").read_text(encoding="utf-8")
+        for mana in ("101", "102"):
+            e = sx.find_spell_entry(raw, 200)
+            raw = sx.apply_spell_edit(raw, 200, dict(e, attrs=dict(e["attrs"], name=name if mana == "101" else e["attrs"]["name"], mana=mana), vocations=[name] if mana == "101" else e["vocations"]))
+        self.assertEqual((sx.find_spell_entry(raw, 200)["attrs"]["name"], sx.find_spell_entry(raw, 200)["vocations"]), (name, [name]))
+        raw = '<npc name="A" script="a.lua" walkinterval="0">\n\t<health now="100" max="100"/>\n\t<look type="1"/>\n\t<parameters>\n\t\t<parameter key="message_greet" value="x"/>\n\t</parameters>\n</npc>\n'
+        for step in range(2):
+            e = nx.parse_npc_xml(raw)
+            raw = nx.apply_npc_edit(raw, dict(e, name=name if not step else e["name"], parameters=[{"key": "message_greet", "value": name}] if not step else [*e["parameters"], {"key": "k", "value": "v"}], look=dict(e["look"], type=str(step + 5))))
+        self.assertEqual((nx.parse_npc_xml(raw)["name"], nx.parse_npc_xml(raw)["parameters"][0]["value"]), (name, name))
+
     def test_npc_gold_loop_validation_and_temp_save_undo(self) -> None:
         cfg = ForgeConfig(repo_dir=str(REPO_DIR))
         store = NpcStore(cfg)
@@ -958,6 +1024,15 @@ class Phase4QuestsTextsIdsTests(unittest.TestCase):
         ov = istore.overview()
         self.assertEqual(len(ov["storage_collisions"]), 0)
         self.assertEqual(len(ov["opcode_collisions"]), 0)
+        lua = testskip.which("luajit") or testskip.which("lua5.3")
+        if lua:  # the list is what the server has, also the numbers given after the first table
+            code = 'setmetatable(_G, {__index = function(t, k) if type(k) == "string" and k:match("^[A-Z_0-9]+$") then return 1 end end}) pcall(dofile, "data/scripts/chaos/chaos_constants.lua") for _, v in pairs(ChaosOpcodes) do print(v) end'
+            got = subprocess.run([lua, "-e", code], cwd=REPO_DIR / "server", capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.split()
+            self.assertEqual(sorted(map(int, got)), [o["opcode"] for o in ov["opcodes"]])
+        texts = [p.read_text(encoding="utf-8", errors="replace") for d in ("scripts/chaos", "lib") for p in (REPO_DIR / "server/data" / d).rglob("*.lua")]
+        for n in range(ov["next_aid"], ov["next_aid"] + 10):
+            self.assertFalse(any(str(n) in t for t in texts), n)
+        self.assertIn(("aid.arena", 47202), [(a["key"], a["start"]) for a in ov["aids"]])
         cal = istore.calendar_overview()
         self.assertEqual(cal["timezone"], "UTC-3")
         self.assertEqual(len(cal["minievents_slots"]), 9)
@@ -1673,6 +1748,58 @@ class StudyCliModulesTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 server.server_close()
+
+
+class PagesTests(unittest.TestCase):
+    """unsaved work, the undo and the windows of the page (ForgePages, the first part of static/forge.js)"""
+
+    def test_the_real_page(self) -> None:
+        page_run.run(self, "undo", "cancel_the_comparison", "refused_save", "leave_the_browser", "late_answers", "texts_typed")
+
+    def test_the_shared_part(self) -> None:
+        node = testskip.which("node", part="the shared part of the pages")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        r = subprocess.run([node, "-e", PAGES_JS, str(FORGE_DIR / "static" / "forge.js")], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_every_page_that_keeps_its_file_says_so(self) -> None:
+        """a page that reads once and saves through ForgeMaker, or has a `dirty` of its own, is in the register: the undo and the close ask it"""
+        html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
+        backdrop = html[html.index('id="modal-backdrop"'):]
+        saves = 0
+        for f in sorted((FORGE_DIR / "static").glob("*.js")):
+            src = f.read_text(encoding="utf-8")
+            for name in re.findall(r"openModal\('([\w-]+)'\)", src):
+                self.assertIn(f'id="{name}"', backdrop, f"{f.name} opens a window that is not there")
+            if f.name == "maker.js" or not re.search(r"M\(\)\.save\(|/save'", src) or f.name in PAGES_NONE:
+                continue
+            saves += 1
+            self.assertRegex(src, r"(ForgeBridge|pages)\.page\(\{", f"{f.name} saves and is not in the register of pages")
+            self.assertNotIn("addEventListener('forge:undo'", src, f"{f.name}: the register reads the page again, one place for all")
+        self.assertGreater(saves, 20)
+
+
+# atelier.js draws on a picture of the pair and only ever adds an entry; forge.js registers study.js
+PAGES_NONE = {"atelier.js", "study.js"}
+PAGES_JS = r"""
+const assert = require('assert'), { make, saver } = require(process.argv[1]);
+(async () => {
+  const said = [], asked = []; let yes = true, tab = 'a';
+  const win = (id) => ({ id, on: false, classList: { toggle(c, off) { w[id].on = !off; } } }), w = {}; for (const id of ['modal-maker', 'modal-diff', 'modal-other']) w[id] = win(id);
+  const P = make({ tab: () => tab, label: (p) => p.name || p.tab, ask: (t) => { asked.push(t); return yes; }, toast: (t) => said.push(t), windows: () => Object.values(w), sheet() {} });
+  let read = 0, typed = false, draft = null; const a = P.page({ tab: 'a', dirty: () => typed, loaded: () => true, reload: async () => { read++; typed = false; } }), m = P.page({ tab: 'a', name: 'maker', modal: 'modal-maker', draft: () => draft, loaded: () => draft, reload: async () => {} });
+  let kept = 0; P.page({ tab: 'b', keeps: true, dirty: () => true, loaded: () => true, reload: async () => { kept++; } });
+  assert.deepStrictEqual(P.unsaved().map((p) => p.tab), ['b']); assert.ok(P.mayLose()); assert.strictEqual(asked.length, 0); // a draft never opened is no unsaved work, a page that keeps its draft loses nothing
+  typed = true; yes = false; assert.ok(!P.mayLose()); await P.changed(false); assert.strictEqual(read, 0); assert.ok(/ficou na tela: a/.test(said[0])); await P.changed(true); assert.strictEqual(read, 1);
+  tab = 'c'; await P.changed(true); assert.strictEqual(read, 1); assert.strictEqual(a.fresh({}), false); assert.strictEqual(a.fresh({}), true); assert.strictEqual(a.fresh(null), false);
+  // the comparison lies over the maker and gives it back; another window takes its place
+  draft = { n: 1 }; m.base(); P.openModal('modal-maker'); P.openModal('modal-diff'); assert.ok(w['modal-diff'].on && !w['modal-maker'].on); draft.n = 2; assert.ok(P.dismiss()); assert.ok(w['modal-maker'].on); assert.ok(!P.dismiss()); assert.strictEqual(P.shown(), 'modal-maker'); yes = true; assert.ok(P.dismiss()); assert.strictEqual(P.shown(), '');
+  P.openModal('modal-maker'); P.openModal('modal-diff'); P.openModal('modal-other'); P.dismiss(); assert.strictEqual(P.shown(), ''); assert.throws(() => P.openModal('modal-none'));
+  // one save at a time, and again after a refusal
+  const b = { disabled: false }; let open = true, runs = 0; const s = saver(b, () => open, (t) => said.push(t)); s.set(async () => { runs++; await 0; if (runs === 1) throw new Error('em uso'); open = false; }); const first = s.run(); s.run(); await first; assert.strictEqual(runs, 1); assert.ok(!b.disabled); await s.run(); assert.strictEqual(runs, 2); await s.run(); assert.strictEqual(runs, 2);
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
 
 
 if __name__ == "__main__":

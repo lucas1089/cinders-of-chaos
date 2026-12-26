@@ -636,7 +636,7 @@ def check(cfg, info, out=print):
         if items > lim['lootRatio']:
             bad.append('floor %d: the tower gives %.2f x the items an hour of a hunt at level %d (limit %g)' % (f, items, int(Ll), lim['lootRatio']))
         gold = lin(cfg['killGold'], f) * k / (cfg['goldShare'] * gold_per_hour(Ll))
-        if gold > lim['goldRatio']:
+        if gold > lim['goldRatio']:  # the corpse gold only: the Crystal Coins of drops and milestones are held by gold_faucets_model.lua
             bad.append('floor %d: the tower gives %.2f x its share of the gold an hour at level %d (limit %g)' % (f, gold, int(Ll), lim['goldRatio']))
     if '--quiet' not in sys.argv:
         out('\n'.join(rows))

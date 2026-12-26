@@ -399,11 +399,7 @@ do
 	ChaosUniquePassivesCore = {entry = function(c, id) return {name = "Hollow Crown"} end,
 		text = function(c, e, lang) return "Hollow Crown: Every 8th hit echoes for 40% of its damage. For: warriors." end}
 	ChaosUniquePassivesConfig = {}
-	ChaosTelemetryConfig = {poiRange = 60, poiFloors = 3}
-	ChaosTelemetryCore = {huntAreaOf = function(pos, label, marks, c)
-		return label or (marks[1] and pos.x == 100 and marks[1].n) or nil
-	end}
-	ChaosTelemetry = {marks = function() return {{k = "hunt", n = "Ashen Wastes", x = 100, y = 100, z = 7}} end}
+	ChaosTelemetry = {huntAt = function(pos, label) return label or pos.x == 100 and "Ashen Wastes" or nil end}
 	local item = {name = "Hollow Throne Claymore", getId = function() return 4417 end}
 	local monster = {getName = function() return "Demon" end}
 	local d = X.dropDetails(item, monster, {x = 100, y = 100, z = 7})

@@ -9,7 +9,8 @@
 --           a character's progress stays. A row whose monsters are not all on the map is left out: the old story
 --           stays, with the substitute of tales_config.lua (a zone changed in the Forge never leaves a tale without a target);
 --           tools/world_campaign.py tale_faults names such a row in the campaign audit
---   high    tales of the Reaches (level 600 to 2460), only on this map. Slots from 90 on (tales_config.lua storage.reaches), never reused
+--   high    tales of the Reaches (level 600 to 2460), only on this map. In level order; slots from 90 on
+--           (tales_config.lua storage.reaches and storage.beyond), never reused: a new tale takes the next free slot, wherever it stands
 local FATE, GRAFTING, SHARD = 29857, 29855, 32051
 local YSOLDE, BRANNOC, VELITH, BRAMWYN = "Warden Ysolde", "Forgemaster Brannoc", "Cantor Velith", "Elder Bramwyn"
 
@@ -604,6 +605,29 @@ return {
 			outro = {en = "You kept a mask? Put it face down. I will not write why.",
 				pt = "Você guardou uma máscara? Deixe-a virada para baixo. Não vou escrever o motivo."}},
 
+		{key = "hanged_names", slot = 103, minLevel = 1345, band = {1345, 1500}, faction = "choir", zone = "Lodo da Forca",
+			name = {en = "The Unsaid Names", pt = "Os Nomes Calados"},
+			story = {
+				en = "The gallows of the Gallowfen stood on dry ground once. The mire rose to meet them. The condemned were buried "
+					.. "under their boots with no name on the post, and now the ravagers wear the ropes and the revenants search every "
+					.. "traveller for a name that fits. The Choir wants to sing for them. It cannot sing a blank line.",
+				pt = "A forca do lodo ficava em terra seca. O pântano subiu até ela. Os condenados foram enterrados debaixo das "
+					.. "próprias botas, sem nome no poste, e agora os Ravagers usam as cordas e os Revenants revistam cada viajante "
+					.. "atrás de um nome que sirva. O Coro quer cantar por eles. Não dá para cantar uma linha em branco."},
+			steps = {
+				kill(80, {"Gloamfang Ravager", "Rimeshroud Revenant"},
+					"Cut 80 of them loose in the Gallowfen Mire (Gloamfang Ravager, Rimeshroud Revenant)",
+					"Solte 80 deles da corda no Lodo da Forca (Gloamfang Ravager, Rimeshroud Revenant)"),
+				{kind = "talk", npc = VELITH, text = {en = "Tell Cantor Velith in Brenmoor Camp about the tale",
+					pt = "Conte ao Cantor Velith, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "No names? Then we sing the crimes, softly, and forgive them one by one.",
+						pt = "Sem nomes? Então cantamos os crimes, baixinho, e perdoamos um por um."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.3, gold = 3000000, items = {{id = FATE, count = 2, name = "Orb of Fate"}}, rep = 1600},
+			outro = {en = "Most of the crimes were bread. I left the page long on purpose.",
+				pt = "A maioria dos crimes era pão. Deixei a página comprida de propósito."}},
+
 		{key = "shattered_pane", slot = 96, minLevel = 1440, band = {1440, 1600}, faction = "vigil", zone = "Serra dos Calafrios",
 			name = {en = "The Shattered Pane", pt = "A Vidraça Partida"},
 			story = {
@@ -629,6 +653,30 @@ return {
 			outro = {en = "She told you that? In thirty years she never told me. I will leave the line blank.",
 				pt = "Ela contou isso a você? Em trinta anos, nunca me contou. Vou deixar a linha em branco."}},
 
+		{key = "hundredth_anvil", slot = 104, minLevel = 1535, band = {1535, 1700}, faction = "compact", zone = "Ermo da Bigorna",
+			name = {en = "The Hundredth Anvil", pt = "A Centésima Bigorna"},
+			story = {
+				en = "A hundred smiths worked the Anvilmourn Wastes, and ninety-nine anvils still ring at dusk. The hierarchs of ash "
+					.. "strike them to keep the reavers marching in step. The hundredth is silent, because its smith carried it off so "
+					.. "that they could not. Break the march. Then bring me shards enough to write where he went.",
+				pt = "Cem ferreiros trabalhavam no Ermo da Bigorna, e noventa e nove bigornas ainda soam ao anoitecer. Os Hierarchs de "
+					.. "cinza batem nelas para os Reavers marcharem no passo. A centésima está muda, porque o ferreiro a levou embora "
+					.. "para que não pudessem usá-la. Quebre a marcha. Depois traga fragmentos que bastem para eu escrever aonde ele "
+					.. "foi."},
+			steps = {
+				kill(80, {"Cinderskull Reaver", "Ashveil Hierarch"},
+					"Break the march in the Anvilmourn Wastes: 80 kills (Cinderskull Reaver, Ashveil Hierarch)",
+					"Quebre a marcha no Ermo da Bigorna: 80 mortes (Cinderskull Reaver, Ashveil Hierarch)"),
+				{kind = "talk", npc = BRANNOC, text = {en = "Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+					pt = "Conte ao Forgemaster Brannoc, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "He carried it eleven days on his back. I know, because I was the boy who opened the door.",
+						pt = "Ele a carregou onze dias nas costas. Eu sei, porque eu era o menino que abriu a porta."}},
+				shards(40)
+			},
+			rewards = {xpLevels = 0.3, gold = 3700000, items = graft(2), rep = 1750},
+			outro = {en = "Brannoc still works on it. He never told anyone why he will not buy a better one.",
+				pt = "Brannoc ainda trabalha nela. Ele nunca contou a ninguém por que não compra uma melhor."}},
+
 		{key = "broken_oaths", slot = 97, minLevel = 1700, band = {1700, 1880}, faction = "compact", zone = "Cofres do Pavor",
 			name = {en = "The Weight of an Oath", pt = "O Peso de um Juramento"},
 			story = {
@@ -647,6 +695,32 @@ return {
 			rewards = {xpLevels = 0.3, gold = 4200000, items = graft(3), rep = 1850},
 			outro = {en = "One of them was a wedding vow. The Compact files everything under debts.",
 				pt = "Um deles era um voto de casamento. O Pacto arquiva tudo em dívidas."}},
+
+		{key = "scar_stitcher", slot = 105, minLevel = 1860, band = {1860, 2000}, faction = "circle", zone = "Cicatriz do Mundo",
+			name = {en = "Stitches", pt = "Pontos"},
+			story = {
+				en = "The Worldscar is a wound, and wounds close if you let them. The Circle planted along its lips for sixty years. "
+					.. "Every spring the edges came a finger closer, and every spring something pulled them apart again. Elder Bramwyn "
+					.. "went to look and saw only eyes. Clear the edge. Leave the closing to us.",
+				pt = "A Cicatriz do Mundo é uma ferida, e ferida fecha quando deixam. O Círculo plantou ao longo das bordas durante "
+					.. "sessenta anos. A cada primavera elas ficavam um dedo mais perto, e a cada primavera algo as abria de novo. O "
+					.. "Elder Bramwyn foi olhar e só viu olhos. Limpe a borda. O resto é conosco."},
+			steps = {
+				kill(50, {"Hollowgaze Horror"},
+					"Close 50 of the eyes in the Worldscar Abyss (Hollowgaze Horror)",
+					"Feche 50 dos olhos na Cicatriz do Mundo (Hollowgaze Horror)"),
+				kill(40, {"Wraithbone Stalker"},
+					"Drive 40 Wraithbone Stalkers off the edge of the Worldscar Abyss",
+					"Tire 40 Wraithbone Stalkers da borda da Cicatriz do Mundo"),
+				{kind = "talk", npc = BRAMWYN, text = {en = "Tell Elder Bramwyn in Brenmoor Camp about the tale",
+					pt = "Conte ao Elder Bramwyn, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "Sixty years, and you did it in an afternoon. No, I am not angry. Hand me the spade.",
+						pt = "Sessenta anos, e você resolveu numa tarde. Não, não estou bravo. Me passe a pá."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 4600000, items = {{id = FATE, count = 3, name = "Orb of Fate"}}, rep = 1900},
+			outro = {en = "He wrote to me. One finger closer already, he says, and two flowers I have no word for.",
+				pt = "Ele me escreveu. Já está um dedo mais perto, diz, e há duas flores para as quais não tenho palavra."}},
 
 		{key = "endless_maw", slot = 98, minLevel = 1920, band = {1920, 2050}, faction = "circle", zone = "Cratera da Meia-Noite",
 			name = {en = "The Endless", pt = "O Sem Fim"},
@@ -667,6 +741,56 @@ return {
 			rewards = {xpLevels = 0.25, gold = 4800000, items = graft(3), rep = 1950},
 			outro = {en = "So it did have an end. Put your hand on the page: it is still warm where you wrote it.",
 				pt = "Então ele tinha fim. Ponha a mão na página: ainda está morna onde você escreveu."}},
+
+		{key = "firebirds_due", slot = 106, minLevel = 1960, band = {1960, 2110}, faction = "vigil", zone = "Cratera da Meia-Noite",
+			requires = "endless_maw",
+			name = {en = "What the Storks Carry", pt = "O que as Cegonhas Trazem"},
+			story = {
+				en = "With Threnmaw gone, the Duskmarrow Crater should have cooled. It has not. The storks carry coals from it at "
+					.. "night, one in each beak, and drop them on roofs. The Vigil has put out four fires this month and found the same "
+					.. "bird over each. A nest that size wants feeding. Empty it before the wind turns.",
+				pt = "Sem Threnmaw, a Cratera da Meia-Noite devia ter esfriado. Não esfriou. As cegonhas levam brasas de lá à noite, "
+					.. "uma em cada bico, e as soltam nos telhados. A Vigília apagou quatro incêndios neste mês e achou a mesma ave em "
+					.. "cima de cada um. Um ninho desse tamanho pede comida. Esvazie-o antes que o vento vire."},
+			steps = {
+				kill(60, {"Pyre Stork"},
+					"Bring down 60 Pyre Storks in the Duskmarrow Crater",
+					"Derrube 60 Pyre Storks na Cratera da Meia-Noite"),
+				kill(30, {"Gnarlback"},
+					"Clear 30 Gnarlbacks from under the nests in the Duskmarrow Crater",
+					"Tire 30 Gnarlbacks de baixo dos ninhos na Cratera da Meia-Noite"),
+				{kind = "talk", npc = YSOLDE, text = {en = "Tell Warden Ysolde in any city about the tale",
+					pt = "Conte à Warden Ysolde, em qualquer cidade, sobre a história"},
+					reply = {en = "No fire last night. The watch did not know what to do with itself. We played cards.",
+						pt = "Nenhum incêndio ontem à noite. A guarda não sabia o que fazer. Jogamos cartas."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 4850000, items = graft(2), rep = 1950},
+			outro = {en = "One of the coals fell through my own roof, years ago. I kept it. It makes a fair paperweight now.",
+				pt = "Uma das brasas caiu no meu telhado, anos atrás. Guardei. Hoje é um bom peso de papel."}},
+
+		{key = "tyrants_toll", slot = 107, minLevel = 2040, band = {2040, 2180}, faction = "compact", zone = "Atoleiro Sombrio",
+			name = {en = "The Tyrant's Toll", pt = "O Pedágio do Tirano"},
+			story = {
+				en = "There was one dry road through the Gloomsilt Mire, and the Compact paid dearly for it. The pyrewings nest on it "
+					.. "now, because it is dry. They let a cart through if it leaves the horses. The Compact has done the sums and would "
+					.. "rather pay you. So would the horses.",
+				pt = "Havia uma única estrada seca pelo Atoleiro Sombrio, e o Pacto pagou caro por ela. Agora os Pyrewings fazem ninho "
+					.. "ali, porque é seco. Eles deixam a carroça passar se ela deixar os cavalos. O Pacto fez as contas e prefere pagar "
+					.. "a você. Os cavalos também."},
+			steps = {
+				kill(70, {"Pyrewing Tyrant"},
+					"Take the road back from 70 Pyrewing Tyrants in the Gloomsilt Mire",
+					"Retome a estrada de 70 Pyrewing Tyrants no Atoleiro Sombrio"),
+				{kind = "talk", npc = BRANNOC, text = {en = "Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+					pt = "Conte ao Forgemaster Brannoc, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "The first cart came in with all four horses. I counted them twice. I am not ashamed.",
+						pt = "A primeira carroça chegou com os quatro cavalos. Contei duas vezes. Não tenho vergonha."}},
+				shards(45)
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = {{id = FATE, count = 3, name = "Orb of Fate"}}, rep = 2000},
+			outro = {en = "They named the road after you. Then they misspelled it. I have the only correct copy.",
+				pt = "Deram seu nome à estrada. Depois escreveram errado. A única cópia certa é a minha."}},
 
 		{key = "those_who_weep", slot = 99, minLevel = 2080, band = {2080, 2220}, faction = "choir", zone = "Atoleiro Sombrio",
 			name = {en = "Those Who Weep", pt = "As que Choram"},
@@ -689,6 +813,98 @@ return {
 			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(3), rep = 2000},
 			outro = {en = "That took us until morning. I have filled worse nights with less.",
 				pt = "Levamos até de manhã. Já enchi noites piores com menos."}},
+
+		{key = "winter_debt", slot = 108, minLevel = 2125, band = {2125, 2250}, faction = "circle", zone = "Estepe da Ira",
+			name = {en = "A Coat for the Steppe", pt = "Um Casaco para a Estepe"},
+			story = {
+				en = "The herders of the Rimewrath Steppe sheared the maulers every spring and wore the wool all winter. Then a bad "
+					.. "year came, and they skinned one instead. The herd remembers. It has not let a person cross since, and the last "
+					.. "herders are cold. Thin the herd, no more than I ask. They have to live beside each other after.",
+				pt = "Os pastores da Estepe da Ira tosquiavam os Maulers toda primavera e vestiam a lã o inverno inteiro. Veio um ano "
+					.. "ruim, e em vez disso esfolaram um. O rebanho se lembra. Desde então não deixa ninguém atravessar, e os últimos "
+					.. "pastores passam frio. Reduza o rebanho, só até o que eu peço. Depois eles vão ter de morar lado a lado."},
+			steps = {
+				kill(60, {"Rimehide Mauler"},
+					"Thin the herd by 60 Rimehide Maulers on the Rimewrath Steppe",
+					"Reduza o rebanho em 60 Rimehide Maulers na Estepe da Ira"),
+				{kind = "talk", npc = BRAMWYN, text = {en = "Tell Elder Bramwyn in Brenmoor Camp about the tale",
+					pt = "Conte ao Elder Bramwyn, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "Sixty and not one more? Good. A herd can count, whatever the Compact tells you.",
+						pt = "Sessenta e nem um a mais? Ótimo. Rebanho sabe contar, diga o Pacto o que disser."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 4500000, items = {{id = FATE, count = 3, name = "Orb of Fate"}}, rep = 2000},
+			outro = {en = "A herder left this on my step. It itches terribly. I have not taken it off.",
+				pt = "Um pastor deixou isto na minha porta. Coça horrivelmente. Ainda não tirei."}},
+
+		{key = "charge_without_end", slot = 109, minLevel = 2155, band = {2155, 2290}, faction = "vigil", zone = "Estepe da Ira",
+			name = {en = "The Charge", pt = "A Carga"},
+			story = {
+				en = "A thousand lancers rode out onto the Rimewrath Steppe to hold it until relieved. Nobody was sent. They froze in "
+					.. "the saddle, and they are still charging, every dawn, at whatever stands there. The Vigil found the order in a "
+					.. "drawer, unsigned. Warden Ysolde has signed it now. It has to be delivered by hand, to each of them.",
+				pt = "Mil lanceiros saíram para a Estepe da Ira com ordem de resistir até serem rendidos. Ninguém foi mandado. "
+					.. "Congelaram na sela e ainda atacam, toda madrugada, o que estiver na frente. A Vigília achou a ordem de rendição "
+					.. "numa gaveta, sem assinatura. A Warden Ysolde já assinou. Ela precisa ser entregue em mãos, a cada um deles."},
+			steps = {
+				kill(80, {"Rimewrath Lancer"},
+					"Relieve 80 Rimewrath Lancers on the Rimewrath Steppe",
+					"Renda 80 Rimewrath Lancers na Estepe da Ira"),
+				{kind = "talk", npc = YSOLDE, text = {en = "Tell Warden Ysolde in any city about the tale",
+					pt = "Conte à Warden Ysolde, em qualquer cidade, sobre a história"},
+					reply = {en = "Did they stop? Did they salute? Then I will put it on the wall, late as it is.",
+						pt = "Eles pararam? Prestaram continência? Então vou pôr a ordem na parede, mesmo atrasada."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(3), rep = 2000},
+			outro = {en = "I looked for who forgot to sign it. It was a clerk. It is always a clerk. I am one.",
+				pt = "Procurei quem esqueceu de assinar. Foi um escrivão. É sempre um escrivão. Eu sou um deles."}},
+
+		{key = "ferry_of_sorrow", slot = 110, minLevel = 2225, band = {2225, 2350}, faction = "choir", zone = "Travessia da Mágoa",
+			name = {en = "The Ferryman's Song", pt = "A Canção do Barqueiro"},
+			story = {
+				en = "The ferryman of Sorrowmere Crossing sang so that people on the far bank knew where to wait. He drowned in a fog. "
+					.. "The mourners of the bog learned the song from him, a little wrong, and travellers still walk toward it. They "
+					.. "walk well past where the water starts. The Choir would like its song back.",
+				pt = "O barqueiro da Travessia da Mágoa cantava para quem estava na outra margem saber onde esperar. Ele se afogou num "
+					.. "nevoeiro. As Mourners do brejo aprenderam a canção com ele, um pouco errada, e os viajantes ainda caminham na "
+					.. "direção dela. Caminham bem além de onde a água começa. O Coro quer a canção de volta."},
+			steps = {
+				kill(80, {"Bogwake Mourner"},
+					"Silence 80 Bogwake Mourners at Sorrowmere Crossing",
+					"Cale 80 Bogwake Mourners na Travessia da Mágoa"),
+				{kind = "talk", npc = VELITH, text = {en = "Tell Cantor Velith in Brenmoor Camp about the tale",
+					pt = "Conte ao Cantor Velith, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "Hum it for me. No, lower. There. That is where they had it wrong: he never sang the last note. He waited for an answer.",
+						pt = "Cante de boca fechada para mim. Não, mais grave. Aí. Era aí que elas erravam: ele nunca cantava a última nota. Esperava uma resposta."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = {{id = FATE, count = 3, name = "Orb of Fate"}}, rep = 2000},
+			outro = {en = "Velith sings it at the bank now, on foggy nights. Last week somebody answered.",
+				pt = "Velith a canta na margem agora, nas noites de nevoeiro. Na semana passada alguém respondeu."}},
+
+		{key = "tarrasque_shell", slot = 111, minLevel = 2254, band = {2254, 2380}, faction = "compact", zone = "Travessia da Mágoa",
+			name = {en = "A Bridge of Backs", pt = "Uma Ponte de Costas"},
+			story = {
+				en = "The Compact bid on a bridge for Sorrowmere Crossing, and the cheapest offer was twelve stones, already in the "
+					.. "water, wide as houses. They signed. The stones got up on the third day with half a wagon train on them. The "
+					.. "builder is gone, the stones are not, and the Compact would like to lose no more wagons.",
+				pt = "O Pacto abriu concorrência para uma ponte na Travessia da Mágoa, e a oferta mais barata eram doze pedras, já "
+					.. "dentro da água, largas como casas. Assinaram. No terceiro dia as pedras se levantaram com meia caravana em cima. "
+					.. "O construtor sumiu, as pedras não, e o Pacto não quer perder mais carroças."},
+			steps = {
+				kill(60, {"Tarrasque"},
+					"Bring down 60 of the stones at Sorrowmere Crossing (Tarrasque)",
+					"Derrube 60 das pedras na Travessia da Mágoa (Tarrasque)"),
+				{kind = "talk", npc = BRANNOC, text = {en = "Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+					pt = "Conte ao Forgemaster Brannoc, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "I did say twelve stones for that price was too good. I said it after we signed, but I said it.",
+						pt = "Eu disse que doze pedras por aquele preço era bom demais. Disse depois de assinar, mas disse."}},
+				shards(50)
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(3), rep = 2000},
+			outro = {en = "They are building it in timber now. It is ugly and it stays where it is put.",
+				pt = "Agora estão fazendo de madeira. É feia e fica onde a colocam."}},
 
 		{key = "soot_hangman", slot = 100, minLevel = 2300, band = {2300, 2430}, faction = "vigil", zone = "Vilarejo das Cinzas",
 			requires = "those_who_weep",
@@ -713,6 +929,55 @@ return {
 			outro = {en = "I have struck the verdict out. The old ink shows through. Let it. They should see that someone came.",
 				pt = "Risquei a sentença. A tinta velha aparece por baixo. Que apareça. Eles devem ver que alguém veio."}},
 
+		{key = "ember_oxen", slot = 112, minLevel = 2325, band = {2325, 2450}, faction = "compact", zone = "Vilarejo das Cinzas",
+			requires = "soot_hangman",
+			name = {en = "The Last Harvest", pt = "A Última Colheita"},
+			story = {
+				en = "Ashfall Hamlet had good oxen. When the Cinders fell, the oxen kept ploughing, because nobody told them to stop, "
+					.. "and they turned the embers under with the barley. They have eaten from that field ever since. Now each is as big "
+					.. "as a barn and burns inside. The verdict is lifted and people want to go home. The field has to be empty first.",
+				pt = "O Vilarejo das Cinzas tinha bons bois. Quando as Brasas caíram, os bois continuaram arando, porque ninguém "
+					.. "mandou parar, e enterraram as brasas junto com a cevada. Comem daquele campo desde então. Hoje cada um é do "
+					.. "tamanho de um celeiro e queima por dentro. A sentença caiu e as pessoas querem voltar. Antes, o campo precisa "
+					.. "estar vazio."},
+			steps = {
+				kill(70, {"Emberlode Behemoth"},
+					"Clear the field of 70 Emberlode Behemoths in Ashfall Hamlet",
+					"Tire 70 Emberlode Behemoths do campo no Vilarejo das Cinzas"),
+				{kind = "talk", npc = BRANNOC, text = {en = "Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+					pt = "Conte ao Forgemaster Brannoc, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "Tell them I am sending ploughs. And two oxen. Small ones. I looked inside to be sure.",
+						pt = "Diga que estou mandando arados. E dois bois. Pequenos. Olhei por dentro para ter certeza."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = {{id = FATE, count = 3, name = "Orb of Fate"}}, rep = 2000},
+			outro = {en = "First smoke from a chimney there in a lifetime. I had to ask what I was looking at.",
+				pt = "A primeira fumaça de chaminé ali em uma vida inteira. Tive de perguntar o que eu estava vendo."}},
+
+		{key = "vein_penance", slot = 113, minLevel = 2370, band = {2370, 2490}, faction = "circle", zone = "Veios de Brasa",
+			requires = "ember_oxen",
+			name = {en = "Those Who Dug Down", pt = "Os que Cavaram"},
+			story = {
+				en = "Not every penitent of Ashfall climbed the scaffold. Some dug. They meant to bury the fire where it could hurt no "
+					.. "one, and they reached the Cindervein Hollows, where the fire comes from. They have been carrying it back down by "
+					.. "the handful ever since, and wardens from the necropolis stand over them to see it done. Send both home.",
+				pt = "Nem todo penitente de Ashfall subiu ao cadafalso. Alguns cavaram. Queriam enterrar o fogo onde ele não ferisse "
+					.. "ninguém e chegaram aos Veios de Brasa, de onde o fogo vem. Desde então o levam de volta para baixo, um punhado "
+					.. "de cada vez, e Wardens da necrópole vigiam o trabalho. Mande os dois para casa."},
+			steps = {
+				kill(90, {"Ashfall Penitent", "Gravelight Warden"},
+					"End the digging in the Cindervein Hollows: 90 kills (Ashfall Penitent, Gravelight Warden)",
+					"Acabe com a escavação nos Veios de Brasa: 90 mortes (Ashfall Penitent, Gravelight Warden)"),
+				{kind = "talk", npc = BRAMWYN, text = {en = "Tell Elder Bramwyn in Brenmoor Camp about the tale",
+					pt = "Conte ao Elder Bramwyn, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "By the handful. All that way. If they had only planted something, I could have told them it was enough.",
+						pt = "Um punhado de cada vez. Aquele caminho todo. Se tivessem plantado alguma coisa, eu diria a eles que bastava."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(3), rep = 2000},
+			outro = {en = "You have ash under your nails. Leave it a while. It is the only gravestone they get.",
+				pt = "Você tem cinza debaixo das unhas. Deixe um pouco. É a única lápide que eles vão ter."}},
+
 		{key = "gravelight", slot = 101, minLevel = 2400, band = {2400, 2500}, faction = "vigil", zone = "Necrópole da Lanterna",
 			requires = "soot_hangman",
 			name = {en = "The Other End of the Road", pt = "A Outra Ponta da Estrada"},
@@ -733,6 +998,31 @@ return {
 			outro = {en = "They are walking again, and this time toward something. I marked the last grave. The road is whole.",
 				pt = "Eles caminham de novo, e desta vez rumo a algo. Marquei o último túmulo. A estrada está inteira."}},
 
+		{key = "mothers_of_bone", slot = 114, minLevel = 2425, band = {2425, 2500}, faction = "choir", zone = "Necrópole da Lanterna",
+			requires = "gravelight",
+			name = {en = "Lullaby", pt = "Cantiga de Ninar"},
+			story = {
+				en = "The gate is open and the dead walk on, except the smallest. The matriarchs of the Gravelight Necropolis kept "
+					.. "those back. They have rocked them for so long that they no longer know the children are asleep and the cradles "
+					.. "are ribs. The Choir has a song for putting someone down gently. It was never written for the mothers. It will "
+					.. "have to do.",
+				pt = "O portão está aberto e os mortos seguem, menos os menores. As matriarcas da Necrópole da Lanterna ficaram com "
+					.. "eles. Embalam há tanto tempo que já não sabem que as crianças dormem e que os berços são costelas. O Coro tem "
+					.. "uma canção para pôr alguém no berço com cuidado. Não foi escrita para as mães. Vai ter de servir."},
+			steps = {
+				kill(70, {"Ossuary Matriarch"},
+					"Lay 70 Ossuary Matriarchs to rest in the Gravelight Necropolis",
+					"Ponha 70 Ossuary Matriarchs para descansar na Necrópole da Lanterna"),
+				{kind = "talk", npc = VELITH, text = {en = "Tell Cantor Velith in Brenmoor Camp about the tale",
+					pt = "Conte ao Cantor Velith, no Acampamento de Brenmoor, sobre a história"},
+					reply = {en = "Do not tell me how it went. Tell me it was quiet afterwards.",
+						pt = "Não me conte como foi. Me diga que depois ficou quieto."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = {{id = FATE, count = 4, name = "Orb of Fate"}}, rep = 2000},
+			outro = {en = "It was. I listened from the road myself. Then small feet, a great many, running.",
+				pt = "Ficou. Eu mesma escutei da estrada. Depois, pés pequenos, muitos, correndo."}},
+
 		{key = "last_horizon", slot = 102, minLevel = 2460, band = {2460, 2500}, faction = "choir", zone = "Goela Umbral",
 			requires = "gravelight",
 			name = {en = "The Last Horizon", pt = "O Último Horizonte"},
@@ -751,6 +1041,33 @@ return {
 			},
 			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(4), rep = 2000},
 			outro = {en = "More road. Of course. Hand me the pen, and this time you draw it.",
-				pt = "Mais estrada. É claro. Me passe a pena, e desta vez quem desenha é você."}}
+				pt = "Mais estrada. É claro. Me passe a pena, e desta vez quem desenha é você."}},
+
+		{key = "page_beyond", slot = 115, minLevel = 2480, band = {2480, 2500}, faction = "vigil", zone = "Goela Umbral",
+			requires = "last_horizon",
+			name = {en = "The Page After", pt = "A Página Seguinte"},
+			story = {
+				en = "You drew the road past the line, and I followed it with my finger until the paper ended. The Umbral Maw is still "
+					.. "a mouth. Without Noctivar it will starve, or it will learn to hunt. The Vigil wants a lantern standing on the "
+					.. "far side, so that whoever walks there next knows someone did. Clear the ground for one.",
+				pt = "Você desenhou a estrada para além da linha, e eu a segui com o dedo até o papel acabar. A Goela Umbral ainda é "
+					.. "uma boca. Sem Noctivar, ela vai morrer de fome ou aprender a caçar. A Vigília quer uma lanterna acesa do outro "
+					.. "lado, para que o próximo a andar ali saiba que alguém passou. Abra espaço para ela."},
+			steps = {
+				kill(70, {"Umbral Devourer"},
+					"Clear the ground of 70 Umbral Devourers in the Umbral Maw",
+					"Limpe o terreno de 70 Umbral Devourers na Goela Umbral"),
+				kill(30, {"Ossuary Matriarch"},
+					"Send 30 Ossuary Matriarchs away from the lantern in the Umbral Maw",
+					"Afaste 30 Ossuary Matriarchs da lanterna na Goela Umbral"),
+				{kind = "talk", npc = YSOLDE, text = {en = "Tell Warden Ysolde in any city about the tale",
+					pt = "Conte à Warden Ysolde, em qualquer cidade, sobre a história"},
+					reply = {en = "It is lit. You can see it from here if you stand where the first one stood.",
+						pt = "Está acesa. Dá para ver daqui, se você ficar onde ficava a primeira."}},
+				report("Return to the Archivist", "Volte à Arquivista")
+			},
+			rewards = {xpLevels = 0.25, gold = 5000000, items = graft(4), rep = 2000},
+			outro = {en = "That makes two lanterns, one at each end, and a road between. I have started a new book. You are on the first page.",
+				pt = "São duas lanternas, uma em cada ponta, e uma estrada no meio. Comecei um livro novo. Você está na primeira página."}}
 	}
 }

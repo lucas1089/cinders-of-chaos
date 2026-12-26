@@ -805,6 +805,40 @@ do
 	end
 	events.ChaosUPLogout.onLogout(player)
 	eq(ChaosUniquePassives.states[1], nil, "logout clears the state")
+	-- ---------------------------------------------------------------- /reload scripts (O1168): mend goes on healing
+	do
+		local mendId, line
+		for id, ps in pairs(CFG.passives) do
+			if (ps.family or (ps[1] and ps[1].family)) == "mend" then mendId = id end
+		end
+		item.getId = function() return mendId end
+		for _, l in ipairs({"templar", "warrior", "mystic", "monk", "ranger", "samurai", "necromancer", "elementalist"}) do
+			if #C.activeSet(CFG, {mendId}, l) > 0 then line = l break end
+		end
+		ChaosClasses.lineKey = function() return line end
+		local clock, chain = 50000, nil
+		os.mtime = function() return clock end
+		addEvent = function(fn) chain = fn end
+		player.getParty = function() return nil end
+		local FILE = "data/scripts/chaos/unique_passives.lua"
+		dofile(FILE)
+		events.ChaosUPStartup.onStartup()
+		local function run(seconds)
+			player.health = 500
+			for _ = 1, seconds * 1000 / CFG.tickMs do
+				clock = clock + CFG.tickMs
+				ChaosUniquePassives.refresh(player)
+				events.ChaosUPDealt.onHealthChange(mon, player, -100, COMBAT_PHYSICALDAMAGE, 0, COMBAT_PHYSICALDAMAGE, ORIGIN_MELEE, false)
+				chain()
+			end
+			return player.health - 500
+		end
+		local before = run(10)
+		ok(before > 0, "mend heals")
+		dofile(FILE)
+		clock = clock + 60000
+		eq(run(10), before, "mend heals after a script reload")
+	end
 end
 
 print("unique_passives_test: " .. checks .. " checks ok")

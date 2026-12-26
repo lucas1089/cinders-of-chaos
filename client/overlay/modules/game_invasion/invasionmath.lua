@@ -18,15 +18,15 @@ function InvasionMath.countdown(seconds)
   seconds = math.max(0, math.floor(tonumber(seconds) or 0))
   if seconds <= 0 then return 'now' end
   local d, h, m = math.floor(seconds / 86400), math.floor(seconds % 86400 / 3600), math.floor(seconds % 3600 / 60)
-  if d > 0 then return string.format('in %dd %dh', d, h) end
-  if h > 0 then return string.format('in %dh %02dm', h, m) end
-  return string.format('in %dm', math.max(1, m))
+  if d > 0 then return tr('in %dd %dh', d, h) end
+  if h > 0 then return tr('in %dh %02dm', h, m) end
+  return tr('in %dm', math.max(1, m))
 end
 
 function InvasionMath.title(d)
   d = type(d) == 'table' and d or {}
   if d.phase == 'occupied' then return tr('%s is occupied', tostring(d.area or '?')) end
-  return 'Invasion: ' .. tostring(d.area or '?')
+  return tr('Invasion: %s', tostring(d.area or '?'))
 end
 
 function InvasionMath.subtitle(d)

@@ -332,6 +332,15 @@ def note_seen(store, message_id):
         _set_failed(store, tries)
 
 
+def note_pending(store, message_id):
+    """A message whose reading starts now: on the failed list with no attempt counted, so a restart in the middle reads
+    it again although a later message already moved the last seen id. note_seen or note_failed ends it."""
+    tries = _failed_tries(store)
+    if int(message_id) not in tries:
+        tries[int(message_id)] = 0
+        _set_failed(store, tries)
+
+
 def note_failed(store, message_id, now_ts=None):
     """A message whose classification failed: the catch-up (at start and while failures wait) reads it again. After
     FAILED_TRIES attempts it is given up and counts as seen (returns True then). Entries out of the window are dropped."""
@@ -1841,13 +1850,14 @@ def load_changes(path):
         if 1 <= bug < FEEDBACK_ID_BASE:
             fixes.append({'bug': bug, 'sha': x['sha'], 'ts': ts, 'date': clean_line(x.get('date', ''), 10)})
     fixes.sort(key=lambda x: (x['ts'], x['bug']))
-    return {'head': doc['head'], 'generated_at': gen, 'commits': commits, 'fixes': fixes}
+    return {'head': doc['head'], 'generated_at': gen, 'commits': commits, 'fixes': fixes,
+            'rollback': doc.get('rollback') is True}
 
 
 # ---------------------------------------------------------------- bugs closed by the commits that fix them
 # A commit that fixes a Discord bug carries the trailer `Fixes-Discord-Bug: 3` (several: `3, 6`; the admin app's
-# number 900000003 is the same bug). changes_export.py lists them in changes.json (`fixes`) from the server's checkout,
-# so a bug closes once the fix is in the server's repository (the update). The bot marks it Corrigido, answers the
+# number 900000003 is the same bug). changes_export.py lists them in changes.json (`fixes`) up to the installed commit,
+# so a bug closes once the update that brings its fix is live. The bot marks it Corrigido, answers the
 # reports in the channel and tells the owner; the patch notes then name it (fixed_unpatched).
 FIX_TRAILER = re.compile(r'^\s*Fixes-Discord-Bug\s*:\s*(.+)$', re.I | re.M)
 FEEDBACK_ID_BASE = 900000000
@@ -2063,7 +2073,7 @@ def auto_patch_plan(mode, export, handled_head, seen, last_at, now):
     """The automatic patch after a server update: what the bot does with the changes file now.
     mode: Config.patch_auto. handled_head: the head of the last file the bot acted on (meta 'auto_head').
     Returns {'action': 'none'} (off, no file, this head already handled), {'action': 'skip', 'head'} (a new head
-    without a new player-facing change: remember it, log a line) or {'action': 'generate', 'head', 'changes',
+    without a new player-facing change, or an older one after a rollback: remember it, log a line) or {'action': 'generate', 'head', 'changes',
     'since', 'publish'}. 'publish' posts every time, the first one too (owner 2026-11-06: every patch note goes to
     the patch notes channel by itself)."""
     if mode not in ('preview', 'publish') or not export:
@@ -2072,8 +2082,8 @@ def auto_patch_plan(mode, export, handled_head, seen, last_at, now):
     if head == handled_head:
         return {'action': 'none'}
     changes, since = select_changes(export, seen, last_at, now)
-    if not changes:
-        return {'action': 'skip', 'head': head}
+    if not changes or export.get('rollback'):
+        return {'action': 'skip', 'head': head}  # a rollback brings nothing new; the next update takes the changes
     return {'action': 'generate', 'head': head, 'changes': changes, 'since': since, 'publish': mode == 'publish'}
 
 

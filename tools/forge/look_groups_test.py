@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import page_run  # noqa: E402
 from core import look_groups as L  # noqa: E402
 
 
@@ -81,6 +82,11 @@ class LookGroupTests(unittest.TestCase):
                     self.assertGreater(grid[0].sum(), grid[7].sum(), (name, slot))
                 if "w" in slot:
                     self.assertGreater(grid[:, 0].sum(), grid[:, 7].sum(), (name, slot))
+
+
+class PageTest(unittest.TestCase):
+    def test_an_answer_draws_only_its_own_panel(self) -> None:
+        page_run.run(self, "editor_panels")
 
 
 if __name__ == "__main__":

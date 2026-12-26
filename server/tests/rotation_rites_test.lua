@@ -199,5 +199,12 @@ eq(M.flags[1], nil, "logout forgets the rites")
 R.cfg = cfg
 eq(M.hitFactor(player, 13, COMBAT_FIREDAMAGE), 1, "after the logout: no price")
 
+-- /reload scripts (O1168): the listener of the first load stays the only one
+do
+	local n = #ChaosPassiveTree.listeners
+	dofile("data/scripts/chaos/rotation_rites.lua")
+	eq(#ChaosPassiveTree.listeners, n, "a script reload adds no second tree listener")
+end
+
 print(string.format("rotation_rites_test: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)

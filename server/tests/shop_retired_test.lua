@@ -66,7 +66,7 @@ local retired = K.retiredSet(shop)
 for _, k in ipairs(CUT) do
 	check(retired[k], k .. " is in shop_config.lua retired")
 end
-eq(#shop.retired, #CUT, "only the eight approved wings are retired")
+check(#shop.retired >= #CUT, "the eight approved wings stay retired; the owner may take more off in the Forge (O1160)")
 local sold = {}
 local wingsCat
 for _, cat in ipairs(shop.categories) do

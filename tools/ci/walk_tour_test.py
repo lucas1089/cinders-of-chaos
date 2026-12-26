@@ -25,6 +25,7 @@ def read(*parts):
 
 LOGIC = read('client', 'overlay', 'modules', 'test_walktour', 'walktourlogic.lua')
 GOOD = ['walktour: net br', 'walktour: check ok br 220 lane at 1,2,7 monsters 0', 'walktour: check ok br 220 pack at 1,2,7 monsters 3',
+        'walktour: walked br 220 lane steps 9 floors 0 server moved', 'walktour: walked br 220 pack steps 4 floors 0 server moved',
         'walktour: held br 220 lane ms 3000 stood 40 longest 20 stops 0 moved true', 'walktour: done ok']
 
 
@@ -98,6 +99,17 @@ class Verdict(unittest.TestCase):
         self.assertTrue(self.why(['ERROR: no thing at pos:1,1,7, stackpos:10'] + GOOD))
         self.assertTrue(self.why([r.replace('monsters 3', 'monsters 0') for r in GOOD]))
         self.assertTrue(self.why([r.replace('moved true', 'moved false') for r in GOOD]))
+
+    def test_a_leg_nobody_walked_fails(self):
+        for old, new in (('steps 4', 'steps 0'), ('pack steps 4 floors 0 server moved', 'pack steps 4 floors 0 server still')):
+            self.assertEqual(self.why([r.replace(old, new) for r in GOOD]), ['nobody walked: br 220 pack'])
+        self.assertEqual(self.why([r for r in GOOD if 'walked br 220 pack' not in r]), ['nobody walked: br 220 pack'])
+        stairs = [r.replace('pack', 'stairs') for r in GOOD]
+        self.assertEqual(self.why(stairs), ['no floor changed: br 220 stairs'])
+        self.assertEqual(self.why([r.replace('stairs steps 4 floors 0', 'stairs steps 4 floors 1') for r in stairs]), [])
+
+    def test_the_line_is_the_one_the_client_writes(self):
+        self.assertIn("'walked %s steps %d floors %d server %s'", LOGIC)
 
     def test_report(self):
         facts = W.read_log(GOOD)

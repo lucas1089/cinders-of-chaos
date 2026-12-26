@@ -70,7 +70,7 @@ function SeasonJoin.modeLine(mine)
       tostring(mine.fallen.cause or 'died'))
   end
   if mine.mode and mine.mode ~= SeasonJoin.DEFAULT then
-    return 'Mode: ' .. tostring(mine.modeName or mine.mode) .. '.'
+    return tr('Mode: %s.', tostring(mine.modeName or mine.mode))
   end
   return nil
 end

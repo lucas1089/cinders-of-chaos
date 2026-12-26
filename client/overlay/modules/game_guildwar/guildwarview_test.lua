@@ -1,5 +1,9 @@
 -- luajit guildwarview_test.lua && lua5.3 guildwarview_test.lua (CI runs every client/overlay/modules/*/*_test.lua)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(dir .. 'guildwarview.lua')
 local fails = 0
 local function eq(a, b, what)
@@ -17,6 +21,15 @@ eq(V.hoursText(168), '7 days', 'days')
 eq(V.parseAmount('500k'), 500000, 'parse k')
 eq(V.parseAmount(''), 0, 'empty is no stake')
 eq(V.parseAmount('x'), nil, 'parse bad')
+-- a thousands dot or comma is never a decimal point: 100.000 was read as 100
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  ChaosLocale.lang = lang
+  eq(V.parseAmount('100.000'), 100000, lang .. ': dot thousands')
+  eq(V.parseAmount('100,000'), 100000, lang .. ': comma thousands')
+  eq(V.parseAmount('1.234.567'), 1234567, lang .. ': two groups')
+  eq(V.parseAmount('2,5m'), 2500000, lang .. ': a comma decimal with a suffix')
+end
+ChaosLocale.lang = 'en'
 eq(V.winnings(500000, 10), 900000, 'winnings')
 eq(V.stakeText(0, 10), 'no stake', 'no stake')
 eq(V.stakeText(500000, 10), '500,000 gold per side (the winner gets 900,000)', 'stake text')

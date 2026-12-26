@@ -416,7 +416,10 @@ local function credit(pl, acc, gained, asTokens)
 	db.query(string.format("UPDATE `%s` SET `balance` = `balance` + %d, `earned` = `earned` + %d, `day` = %d, `today` = %d, " ..
 		"`updated` = %d WHERE `account_id` = %d", T.accounts, toBalance, gained, acc.day, acc.today, now(), pl.account))
 	db.query(progressQuery(pl))
-	db.query("COMMIT")
+	if db.query("COMMIT") == false then -- the database went away inside it: nothing was written (engine patch 0117)
+		db.query("ROLLBACK")
+		M.accounts[pl.account] = nil -- read again
+	end
 	pl.ticks = 0
 end
 
@@ -547,7 +550,11 @@ local function refund(pl, id, price, currency, guid)
 		end
 	end
 	db.query(string.format("UPDATE `%s` SET `state` = 2, `done_at` = %d WHERE `id` = %d", T.purchases, now(), id))
-	db.query("COMMIT")
+	if db.query("COMMIT") == false then -- nothing was written (engine patch 0117)
+		db.query("ROLLBACK")
+		M.accounts[pl.account] = nil
+		log("the refund of purchase " .. id .. " could not be written: give the price back by hand")
+	end
 	M.used[pl.account] = nil
 end
 
@@ -637,7 +644,8 @@ local function buyNow(player, d)
 			id = db.lastInsertId and tonumber(db.lastInsertId()) or 0
 		end
 	end
-	if paid ~= 1 or id <= 0 then
+	-- a COMMIT that fails wrote nothing: nothing was paid, nothing is given (engine patch 0117)
+	if paid ~= 1 or id <= 0 or db.query("COMMIT") == false then
 		db.query("ROLLBACK")
 		M.accounts[pl.account] = nil -- read the balance again
 		if asTokens and type(ChaosConquest.bal) == "table" then
@@ -645,7 +653,6 @@ local function buyNow(player, d)
 		end
 		return result(player, false, msg(player, paid ~= 1 and (asTokens and "balanceTokens" or "balance") or "failed", o.price))
 	end
-	db.query("COMMIT")
 	if not asTokens then
 		acc.balance, acc.spent = acc.balance - o.price, acc.spent + o.price
 	end

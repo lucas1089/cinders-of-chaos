@@ -243,24 +243,17 @@ function GB.decorate(gid)
 	end
 end
 
--- wrap G.furnish (again after a reload of guild_hall.lua)
+-- the stone and the trophies after G.furnish, through ChaosWrapChain (O1168): a wrapper of our own was lost by /reload
+-- scripts until the next login, and a hall built before it had no Summoning Stone
+if not (ChaosWrapChain and ChaosWrapChain.wrap) then
+	dofile("data/scripts/chaos/wrapchain_core.lua")
+end
 function GB.wrapFurnish()
-	local g = G()
-	if not g or not g.furnish or g.furnish == GB.wrappedFurnish then
-		return
-	end
-	local original = g.furnish
-	GB.wrappedFurnish = function(gid)
-		local ok = original(gid)
-		if ok then
-			local fine, err = pcall(GB.decorate, gid)
-			if not fine then
-				log("decorate failed: " .. tostring(err))
-			end
+	ChaosWrapChain.wrap(G(), "furnish", "guildboss", function(res, gid)
+		if res[1] then
+			GB.decorate(gid)
 		end
-		return ok
-	end
-	g.furnish = GB.wrappedFurnish
+	end, log)
 end
 
 local stone = Action()

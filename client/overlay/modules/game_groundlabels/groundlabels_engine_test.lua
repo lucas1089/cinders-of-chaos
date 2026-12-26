@@ -311,5 +311,49 @@ do
   eq(moves[1] and moves[1].thing, old, 'the item with the old rarity id is the one the server means')
 end
 
+-- ---------------------------------------------------------------- the tooltip is the one of the item that lies there now
+do
+  local tpos, shown = { x = 102, y = 101, z = 7 }, nil
+  modules.game_itemtooltip = { showTip = function(_, _, tip) shown = tip end, hideTip = function() shown = nil end }
+  local function rest(name, rarity) -- an item lies there, its row came, the pointer rests on its label; true when the server is asked
+    addTile(tpos, { newItem(3425, 1, 1, { [1] = rarity }) })
+    clock = clock + 60
+    cycle(400)
+    answer({ { pos = tpos, rows = { { s = 1, id = 3425, c = 1, nm = name, r = rarity, g = 'equipment' } } } })
+    placeBlocks()
+    sentOpcodes, shown = {}, nil
+    for _, l in ipairs(getLabels()) do
+      if l.pos.x == tpos.x and l.pos.y == tpos.y then
+        connected.onMouseMove(panel, { x = 1, y = 1 })
+        connected.onMouseMove(panel, { x = l.rect.x + l.rect.width / 2, y = l.rect.y + l.rect.height / 2 })
+      end
+    end
+    local o = sentOpcodes[#sentOpcodes]
+    return o ~= nil and o.data.action == 'tip'
+  end
+  local function tipAnswer(id, text)
+    opcodeHandler(protocol, 230, json.encode({ action = 'tip', data = { p = { 102, 101, 7 }, s = 1, id = id, tip = { name = text } } }))
+  end
+  local function pickedUp()
+    connected.onMouseMove(panel, { x = 1, y = 1 })
+    addTile(tpos, {})
+    clock = clock + 5
+    cycle(400)
+  end
+  eq(rest('sturdy great shield', 4), true, 'the first shield: the server is asked')
+  tipAnswer(3425, 'sturdy')
+  eq(shown and shown.name, 'sturdy', 'its tooltip')
+  pickedUp()
+  eq(rest('godly great shield', 5), true, 'another roll on the same tile: asked again')
+  eq(shown, nil, 'the old tooltip is not shown')
+  tipAnswer(3000, 'another item')
+  eq(shown, nil, 'a late answer for another item is not its tooltip')
+  tipAnswer(3425, 'godly')
+  eq(shown and shown.name, 'godly', 'the new tooltip')
+  pickedUp()
+  eq(rest('godly great shield', 5), true, 'the same name and rarity again: still another item, asked')
+  modules.game_itemtooltip = nil
+end
+
 print(string.format('groundlabels_engine_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

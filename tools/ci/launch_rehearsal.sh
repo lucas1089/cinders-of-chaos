@@ -120,7 +120,8 @@ done
 [ -n "$FT_LIB" ] || die "libfaketime.so.1 not found"
 
 # ---------------------------------------------------------------------------------------------------- 1. the server
-read_env() { tr -d '\r' < "$1" | sed -n "s/^\(export \)\{0,1\}$2=//p" | head -n 1 | sed "s/^['\"]//; s/['\"]\$//"; }
+# unity_live_check.sh writes the values as bash quotes them (Live\ Aldric\ A): the core takes the quoting off
+read_env() { python3 -I "$CORE" readenv "$1" "$2"; }
 
 cfg_value() { tr -d '\r' < "$SERVER/config.lua" | sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*\"\{0,1\}\([^\" ]*\).*/\1/p" | head -n 1; }
 
@@ -182,6 +183,8 @@ cp -p "$SERVER/data/globalevents/globalevents.xml" "$ASIDE/globalevents.xml"
 # the daily save time, as the VPS setup gives it (server/tools/prod_config.py --save-time)
 python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import prod_config; print("   " + prod_config.save_time(sys.argv[2], sys.argv[3], False))' \
   "$REPO/server/tools" "$SERVER" "$SAVE_TIME"
+# unity_live_check.sh keeps its server up through the daily save; the launch server stops there, as prod_config.py sets it
+if [ -n "$UL_BASE" ]; then python3 -I "$CORE" prodsave --server "$SERVER" | sed 's/^/   config.lua: /'; fi
 # the probe character is a staff character (group 4): "/weekend status" is a staff command
 PROBE_GROUP=$(dbn "SELECT group_id FROM players WHERE name='$(sqlq "$CHAOS_LIVE_CHARACTER")'")
 [ -n "$PROBE_GROUP" ] || die "the probe character is not in the database"

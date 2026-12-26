@@ -12,13 +12,14 @@
   const box = () => $('sd-body'), go = (fn) => Promise.resolve().then(fn).catch((e) => B().toast(e.message, true));
   const copy = (v) => JSON.parse(JSON.stringify(v)), fmt = (n) => B().fmtNum(n);
 
+  const me = window.ForgeBridge.page({ tab: 'spells', name: 'Desenhar magia', modal: 'modal-spelldraw', draft: () => [st.s, st.a, st.t5], loaded: () => st.d, reload: () => open(st.d.id) });
   async function open(id) {
-    B().openModal('modal-spelldraw'); box().innerHTML = '<p class="muted">Abrindo a magia.</p>';
+    me.base(); clearTimeout(st.wait); st.asked += 1; B().openModal('modal-spelldraw'); box().innerHTML = '<p class="muted">Abrindo a magia.</p>';
     const { ok, data } = await B().api(`/api/spelldraw?id=${id}`, { allowError: true });
     if (!ok) { box().innerHTML = `<p>${esc(data.error)}</p>`; return; }
     start(data);
   }
-  function start(d) { Object.assign(st, { d, s: copy(d.spec), a: { ...d.attrs }, t5: null, frame: 0, out: null, cls: d.classes.includes(st.cls) ? st.cls : d.classes[0], from: performance.now() }); $('sd-title').textContent = `Desenhar: ${d.namePt || d.name}`; draw(); ask(); clearInterval(st.timer); st.timer = setInterval(tick, 40); }
+  function start(d) { Object.assign(st, { d, s: copy(d.spec), a: { ...d.attrs }, t5: null, frame: 0, out: null, cls: d.classes.includes(st.cls) ? st.cls : d.classes[0], from: performance.now() }); $('sd-title').textContent = `Desenhar: ${d.namePt || d.name}`; draw(); me.base(); ask(); clearInterval(st.timer); st.timer = setInterval(tick, 40); }
   const isSelf = (s) => s.shape === 'around' || (st.d.at.includes(s.shape) && s.at === 'self');
   const dist = () => (st.d.fixed.melee || st.s.shape === 'around' || (!isSelf(st.s) && (st.s.range || 5) < 3) ? 1 : 3);
   const target = () => [S.STEP[st.dir][0] * dist(), S.STEP[st.dir][1] * dist()];
@@ -79,7 +80,7 @@
   function sprite(g, t, frame, px, py, X, Y) { const im = strip(t, px, py); if (!im) return false; const w = t.w * T, h = t.h * T, cols = Math.max(1, Math.round(im.naturalWidth / w)); g.drawImage(im, frame % cols * w, Math.floor(frame / cols) * h, w, h, (X + 1) * T - w, (Y + 1) * T - h, w, h); return true; }
   const NINE = (dx, dy) => { const d = S.STEP[S.dirTo([0, 0], [dx, dy])]; return [d[0] + 1, d[1] + 1]; };
   function tick() {
-    const cv = $('sd-stage'); if (!cv || cv.offsetParent === null) { if (!cv || $('modal-spelldraw').classList.contains('hidden') || $('modal-backdrop').classList.contains('hidden')) { clearInterval(st.timer); st.timer = 0; } return; }
+    const cv = $('sd-stage'); if (!cv || cv.offsetParent === null) { if (!cv || $('modal-backdrop').classList.contains('hidden')) { clearInterval(st.timer); st.timer = 0; } return; }
     const g = cv.getContext('2d'), now = performance.now(), list = steps(), sent = (st.out && st.out.play && st.out.play.steps) || null, last = Math.max(0, ...list.map((q) => q.atMs), ...(sent || []).map((q) => q[q.length - 1])), cycle = last + 1700, t = (now - st.from) % cycle, at = (v) => v + MID;
     g.imageSmoothingEnabled = false;
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { g.fillStyle = (x + y) % 2 ? '#2b2724' : '#322d29'; g.fillRect(x * T, y * T, T, T); }

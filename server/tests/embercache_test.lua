@@ -282,8 +282,16 @@ ChaosHunt.addSupply(sess, 2268, 5, 10)
 eq(E.book[a:getId()].sup, 70, "supplies")
 callbacks[1].fn(a, nil, 12345, 12345)
 eq(E.book[a:getId()].xp, 12345, "experience")
+-- no logout event runs at a death, and the next login is a new creature: the death closes the session itself (O1168)
+clock = clock + 120
+local secsBefore = E.book[a:getId()].seconds
 registry.ChaosEmberCacheDeath.onDeath(a)
+eq(E.book[a:getId()], nil, "the memory of the dead creature is freed")
+registry.ChaosEmberCacheLogin.onLogin(a)
 eq(E.book[a:getId()].deaths, 1, "death")
+eq(E.book[a:getId()].xp, 12345, "the experience of that session is kept")
+check(E.book[a:getId()].seconds >= secsBefore + 120, "and its time")
+local bookSeconds = E.book[a:getId()].seconds
 
 -- the window
 registry.ChaosEmberCacheExtended.onExtendedOpcode(a, 174, "open")
@@ -299,7 +307,7 @@ clock = clock + 600
 registry.ChaosEmberCacheLogout.onLogout(a)
 eq(E.st[a:getId()], nil, "memory freed")
 local secs = a.st[cfg.daybook.base + cfg.daybook.seconds]
-eq(secs, 600, "time played saved")
+eq(secs, bookSeconds + 600, "time played saved")
 clock = clock + 86400
 toasts = {}
 registry.ChaosEmberCacheLogin.onLogin(a)

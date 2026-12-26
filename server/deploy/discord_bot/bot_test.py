@@ -6,6 +6,7 @@ catch-up reads it again, then it is classified once."""
 import asyncio
 import os
 import sys
+import tempfile
 import types
 from types import SimpleNamespace as NS
 
@@ -156,7 +157,7 @@ def fake_bot(store, claude, channel):
     vars(b).update(store=store, suggest=sc.SuggestionStore(), claude=claude, user=NS(id=1), tz=None, ignored_seen={},
                    cfg=NS(bugs_channel_id=5, suggestions_channel_id=None, owner_id=77, admin_role_id=None),
                    suggest_channel_id=None, lock=asyncio.Lock(), catch_lock=asyncio.Lock(), dm_lock=asyncio.Lock(),
-                   limiter=core.RateLimiter(100), get_channel=lambda cid: channel, warn_failure=nothing,
+                   limiter=core.RateLimiter(100), reading=set(), get_channel=lambda cid: channel, warn_failure=nothing,
                    dm_owner=nothing, bot_role_ids=lambda m: [])
 
     async def read_shots(mid, atts, urls, room):
@@ -199,6 +200,129 @@ async def scenario():
     check(claude.calls == calls + core.FAILED_TRIES, 'a permanent failure is tried %d times, not for ever (%d)'
           % (core.FAILED_TRIES, claude.calls - calls))
     check(core.failed_ids(store) == set(), 'nothing keeps the retry loop going')
+
+
+async def restart_while_reading():
+    """A restart in the middle of a classification: the report is read again, although a later short message moved the
+    last seen id. A live message the catch-up finds too is read once."""
+    base = core.snowflake_at(__import__('time').time() - 3600)
+    m1, m2 = Msg(base + 10, 'o baú do templo não abre quando clico'), Msg(base + 20, 'ok')
+    ch, store, gate = Source([m1, m2]), core.Store(), asyncio.Event()
+
+    class Slow(Claude):
+        async def classify(self, *a):
+            await gate.wait()
+            return await Claude.classify(self, *a)
+    slow = Slow()
+    slow.down = False
+    b = fake_bot(store, slow, ch)
+    task = asyncio.ensure_future(b.handle_report(m1))
+    await asyncio.sleep(0)
+    await b.handle_report(m2)
+    task.cancel()                                   # the bot stops here
+    await asyncio.gather(task, return_exceptions=True)
+    check(int(store.meta_get(core.LAST_SEEN_KEY, 0)) == m2.id and not core.already_handled(store, m1.id),
+          'stopped: the later message is seen, the report is not stored')
+    claude = Claude()
+    claude.down = False
+    b = fake_bot(store, claude, ch)
+    await b.catch_up()
+    check(core.already_handled(store, m1.id) and claude.calls == 1 and core.failed_ids(store) == set(),
+          'after the restart the report is read (%d calls)' % claude.calls)
+
+    m3 = Msg(base + 30, 'a loja trava ao vender poções')
+    ch.msgs.append(m3)
+    slow.calls = 0
+    b = fake_bot(store, slow, ch)
+    task = asyncio.ensure_future(b.handle_report(m3))
+    await asyncio.sleep(0)
+    back = asyncio.ensure_future(b.catch_up())
+    await asyncio.sleep(0)
+    gate.set()
+    await asyncio.gather(task, back)
+    check(slow.calls == 1 and len(m3.replies) == 1, 'read live and by the catch-up at once: one call (%d)' % slow.calls)
+
+
+async def outage_over_the_limit():
+    """Hours of one player's reports are read in one minute at the start: the hourly limit is for live messages only."""
+    base = core.snowflake_at(__import__('time').time() - 4 * 3600)
+    msgs = [Msg(base + 10 * i, 'o baú número %d do templo não abre' % i) for i in range(1, 26)]
+    store, claude = core.Store(), Claude()
+    claude.down = False
+    b = fake_bot(store, claude, Source(msgs))
+    b.limiter = core.RateLimiter(20)
+    await b.catch_up()
+    check(all(core.already_handled(store, m.id) for m in msgs), 'the catch-up stores all 25 (%d calls)' % claude.calls)
+    live = [Msg(base + 1000 + i, 'a loja trava ao vender poções %d' % i) for i in range(25)]
+    for m in live:
+        await b.handle_report(m)
+    check(sum(core.already_handled(store, m.id) for m in live) == 20, 'live the limit still holds')
+
+
+async def publish_twice():
+    """Publicar, then Publicar, Editar and Cancelar while the translation runs: one post, one record, no swap."""
+    pt = core.parse_hand_written('Patch', {'new': 'Baú novo', 'changes': '', 'fixes': '', 'balance': ''})
+    gate, posts = asyncio.Event(), []
+
+    class Translator(Claude):
+        async def translate_patch(self, notes):
+            self.calls += 1
+            await gate.wait()
+            return notes
+
+    class PatchChannel:
+        fail = 0
+
+        async def send(self, text='', embeds=None, **k):
+            if PatchChannel.fail and len(posts) == PatchChannel.fail:
+                PatchChannel.fail = 0
+                raise HTTPException('down')
+            posts.append(text or embeds)
+    with tempfile.TemporaryDirectory() as tmp:
+        store, claude = core.Store(), Translator()
+        b = fake_bot(store, claude, PatchChannel())
+        b.cfg.patch_channel_id, b.cfg.patchnotes_dir = 8, tmp
+        plain, core.render_plain = core.render_plain, lambda *a: ['um', 'dois', 'três']
+        dis, bot.post_of = bot.post_of, lambda s: []
+        embed_ok = NS(guild=NS(me=1), permissions_for=lambda me: NS(embed_links=False))
+        PatchChannel.guild, PatchChannel.permissions_for = embed_ok.guild, lambda self, me: NS(embed_links=False)
+        try:
+            s = bot.PatchSession('1.0', '2026-12-26', pt, None, [])
+            view = object.__new__(bot.PatchView)
+            view.bot, view.session, stops = b, s, []
+            view.stop = lambda: stops.append(1)
+
+            def click():
+                i = Interaction(1)
+                i.edits = []
+
+                async def edit(**k):
+                    i.edits.append(k.get('content'))
+                i.edit_original_response = i.response.edit_message = edit
+                return i
+            clicks = [click() for _ in range(4)]
+            PatchChannel.fail = 2                    # the third message fails the first time
+            first = asyncio.ensure_future(view.publish(clicks[0], None))
+            await asyncio.sleep(0)
+            await view.publish(clicks[1], None)
+            await view.edit(clicks[2], None)
+            await view.cancel(clicks[3], None)
+            check(all('sendo publicado' in ' '.join(c.log) for c in clicks[1:]) and clicks[2].modal is None and not stops,
+                  'while it publishes the buttons answer so: %s' % [c.log for c in clicks])
+            gate.set()
+            await first
+            check(posts == ['um', 'dois'] and not s.publishing and 'só o resto' in clicks[0].log[0],
+                  'an error after two messages: said, and open again: %s %s' % (posts, clicks[0].log))
+            again = click()
+            await view.publish(again, None)
+            check(posts == ['um', 'dois', 'três'] and claude.calls == 1 and again.edits and stops == [1],
+                  'the second try sends only the rest: %s' % posts)
+            late = click()
+            await view.publish(late, None)
+            check(len(posts) == 3 and store.db.execute('SELECT COUNT(*) FROM patches').fetchone()[0] == 1
+                  and len(os.listdir(tmp)) == 2, 'one patch row, two note files: %s' % os.listdir(tmp))
+        finally:
+            core.render_plain, bot.post_of = plain, dis
 
 
 async def marks():
@@ -476,6 +600,9 @@ async def announcements():
 
 
 asyncio.run(scenario())
+asyncio.run(restart_while_reading())
+asyncio.run(outage_over_the_limit())
+asyncio.run(publish_twice())
 asyncio.run(suggestions())
 asyncio.run(suggestion_failures())
 asyncio.run(find_channel())

@@ -25,6 +25,12 @@ public final class StatusInfoTest {
         eq(StatusInfo.size("512M"), "512 MB", "df megabytes");
         eq(StatusInfo.size("odd"), "odd", "unknown size kept");
         eq(StatusInfo.parse("service=active\ndisk=?\n").diskText(), "?", "no disk");
+        // systemd names the zone the game needs "-03"
+        for (String since : new String[] {"Tue 2026-10-20 06:00:01 UTC", "Tue 2026-10-20 03:00:01 -03",
+                "Tue 2026-10-20 03:00:01 -0300"}) {
+            eq(String.valueOf(StatusInfo.parse("service=active\nsince=" + since + "\n").uptimeSec(1792476301000L)), "300",
+                    "uptime from " + since);
+        }
         if (fails > 0) {
             System.out.println(fails + " failure(s)");
             System.exit(1);

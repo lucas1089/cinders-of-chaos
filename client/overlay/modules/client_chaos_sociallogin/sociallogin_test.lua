@@ -13,8 +13,8 @@ local TOKEN = 'chaos-sso1:' .. string.rep('0f', 32)
 local RID = string.rep('a', 32)
 local SITE = 'https://www.example.org/'
 
-local function run(remember, autologin, saved)
-  local queue, settings, logins, opened, adopted = {}, { password = saved }, {}, {}, nil
+local function run(remember, autologin, saved, twice)
+  local queue, settings, logins, opened, adopted, boxes = {}, { password = saved }, {}, {}, nil, {}
   local function widget(text, checked)
     return { text = text or '', checked = checked,
       isDestroyed = function(w) return w.dead == true end, destroy = function(w) w.dead = true end,
@@ -40,7 +40,7 @@ local function run(remember, autologin, saved)
     Services = { account = SITE .. 'chaos_client_api.php' },
     scheduleEvent = function(f) queue[#queue + 1] = f return f end,
     removeEvent = function() end,
-    displayCancelBox = function() return widget() end,
+    displayCancelBox = function(_, text) boxes[#boxes + 1] = text return widget() end,
     displayErrorBox = function(_, text) error('error box: ' .. text) end,
     g_platform = { openUrl = function(url) opened[#opened + 1] = url end },
     g_ui = { getRootWidget = function() return { recursiveGetChildById = function() return form end } end },
@@ -82,9 +82,15 @@ local function run(remember, autologin, saved)
   end
   env.init()
   drain()
+  local early = env.ChaosSocialLogin.again('note')
   start('google')
   drain()
-  return { logins = logins, settings = settings, fields = fields, opened = opened, adopted = adopted }
+  local again
+  if twice then
+    again = env.ChaosSocialLogin.again('Newbie was created.')
+    drain()
+  end
+  return { early = early, again = again, boxes = boxes, logins = logins, settings = settings, fields = fields, opened = opened, adopted = adopted }
 end
 
 for _, case in ipairs({ { false, false }, { true, false }, { true, true } }) do
@@ -104,6 +110,14 @@ for _, case in ipairs({ { false, false }, { true, false }, { true, true } }) do
   eq(r.fields.rememberPasswordBox:isChecked(), case[1], what .. 'the remember box as it was')
   eq(r.fields.autoLoginBox:isChecked(), case[2], what .. 'the auto login box as it was')
 end
+
+-- the token is used up: the same provider once more
+local r = run(false, false, 'kept', true)
+eq(r.early, false, 'again: nothing before a first login')
+eq(r.again, true, 'again: the last provider')
+eq(#r.opened, 2, 'again: a new code page')
+eq(#r.logins, 2, 'again: a new login')
+eq((r.boxes[2] or ''):find('Newbie was created.', 1, true), 1, 'again: the reason stands above the code')
 
 if fails > 0 then print('sociallogin: ' .. fails .. ' failure(s)') os.exit(1) end
 print('sociallogin: all tests passed')

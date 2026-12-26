@@ -125,7 +125,8 @@ end
 
 -- ---------------------------------------------------------------- effects per player and spell (cached)
 local fxCache = {} -- pid -> {[spell id] = {level =, fx =}}
-local active = {} -- pid -> true when any spell carries a rune
+S.active = S.active or {} -- kept over /reload scripts (O1168)
+local active = S.active -- pid -> true when any spell carries a rune
 
 local function effectsFor(player, spellId)
 	local pid = player:getId()
@@ -854,7 +855,7 @@ local function sendState(player)
 	end
 	local orb = ChaosGems and ChaosGems.config.socketOrb or {id = 24692, name = "Orb of Sockets"}
 	sendBig(player, "state", {level = player:getLevel(), orbId = orb.id, orbClientId = clientIdOf(orb.id),
-		orbName = orb.name, orbCount = player:getItemCount(orb.id), orbsNeeded = cfg.third.orbs, spells = spells,
+		orbName = orb.name, orbCount = Chaos.countItem(player, orb.id), orbsNeeded = cfg.third.orbs, spells = spells,
 		runes = runesOf(player)})
 end
 S.sendState = sendState
@@ -1003,7 +1004,7 @@ function S.unlock(player, spellId)
 	end
 	local orb = ChaosGems and ChaosGems.config.socketOrb or {id = 24692, name = "Orb of Sockets"}
 	local n = cfg.third.orbs
-	if player:getItemCount(orb.id) < n or not player:removeItem(orb.id, n) then
+	if Chaos.countItem(player, orb.id) < n or not Chaos.takeItem(player, orb.id, n) then
 		return false, string.format("Opening the third socket takes %d %s.", n, n > 1 and "Orbs of Sockets" or orb.name)
 	end
 	S.setOpened(player, info.id)

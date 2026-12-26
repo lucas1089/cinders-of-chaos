@@ -110,6 +110,18 @@ final class GameHealthInfo {
         return "balance-report timer " + (what.equals("on") || what.equals("off") ? what : "status");
     }
 
+    /** One line with the player data for the Forge (O1149): days as a string of digits, 30 when it is no number of 1 to 90. */
+    static String forgeDataArgs(String value) {
+        int d = days(value, MAX_DAYS);
+        return "forge-data --days " + (d < 0 ? 30 : d);
+    }
+
+    /** The line of forge-data in an answer, or null. */
+    static String forgeLine(String out) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("FORGE1:[0-9a-f]{8}:[A-Za-z0-9+/=]+:").matcher(out == null ? "" : out);
+        return m.find() ? m.group() : null;
+    }
+
     /** The bottom-up build report of the season (O873): keystones under 5%, unused spells, notes draft in Portuguese. */
     static String seasonBuildsArgs() {
         return "season-builds --pt --notes";

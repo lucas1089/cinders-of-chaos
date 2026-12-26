@@ -216,7 +216,10 @@ function E.onMapBossDeath(e, creature)
 		return
 	end
 	if e.band then
-		E.bandIds[creature:getId()] = nil
+		-- the loot chain runs after the death event and still asks for this id (O1168)
+		addEvent(function(id)
+			E.bandIds[id] = nil
+		end, 10000, creature:getId())
 		fire({map = e.map, tier = e.run, level = ChaosWaystoneTiersCore.tierLevel(TC(), e.run), band = true, boss = creature:getName(),
 			opener = select(2, E.openerOf(e.map)), fragmentChance = E.fragmentChance(e.map), corrupted = false})
 		return

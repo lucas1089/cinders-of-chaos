@@ -327,6 +327,16 @@ do
   local before = #corpse.added
   lootCallbacks[#lootCallbacks](other, corpse)
   assertEq(#corpse.added, before, "O144: other monsters get no tower drops")
+  -- the engine runs the death event before onDropLoot (O1168): the floor of a dead monster is still known then
+  do
+    registry["ChaosTowerMonsterDeath"].onDeath(mon)
+    assertEq(ChaosTowerRun.lootLevelOf(mon), ChaosTowerBalanceCore.lootLevel(BC, 1), "O1168: the loot level after the death event")
+    local n = #corpse.added
+    local roll = math.random; math.random = function(a, b) if b then return a end return 1 end
+    lootCallbacks[#lootCallbacks](mon, corpse)
+    math.random = roll
+    assert(#corpse.added > n, "O1168: tower drops after the death event")
+  end
   -- O328: loot follows the floor: the loot level, the pace factors of that level x lootShare, the floor's gold in coins
   assertEq(ChaosTowerRun.lootLevelOf(mon), ChaosTowerBalanceCore.lootLevel(BC, 1), "O328: a floor 1 monster loots at level 100")
   assertEq(ChaosTowerRun.lootLevelOf(other), nil, "O328: any other monster has no tower loot level")

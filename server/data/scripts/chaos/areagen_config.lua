@@ -678,6 +678,89 @@ return {
 		}
 	},
 
+	-- the land of rot and the blighted crypt of client pair 125 (O1170), drawn by code (client/tools/sprites/gen_rot_realms.py)
+	-- and installed as objects of the Forge, merged like `tworealms` above. z: the sea of blood under everything, the meat over
+	-- the grey rock and both over the blood; the acid under the crypt's slabs and paving, which hang their stone edge over it,
+	-- the leaf mat over all. The walls rot_flesh and rot_root and the acid's own rim (rot_acid_edge) are for the map editors.
+	rotrealms = {
+		pair = 125,
+		families = {
+			rl_blood = {z = 61, grounds = {{52639, 1}}, walk = false},
+			rl_ash = {z = 5460, grounds = {{52626, 1}}},
+			rl_meat = {z = 5461, grounds = {{52613, 1}}},
+			tc_acid = {z = 62, grounds = {{52667, 1}}, walk = false},
+			tc_flags = {z = 5470, grounds = {{52640, 1}}},
+			tc_cobble = {z = 5471, grounds = {{52641, 1}}},
+			tc_moss = {z = 5480, grounds = {{52654, 1}}}
+		},
+		borders = {
+			rl_ash = {["*"] = "rot_ash_edge"},
+			rl_meat = {["*"] = "rot_meat_edge"},
+			tc_flags = {tc_acid = "rot_pool_edge"},
+			tc_cobble = {tc_acid = "rot_pool_edge", ["*"] = "rot_cobble_edge"},
+			tc_moss = {["*"] = "rot_moss_edge"}
+		},
+		pieces = {
+			rot_ash_edge = {n = 52627, e = 52628, s = 52629, w = 52630, cnw = 52631, cne = 52632, csw = 52633, cse = 52634,
+				dnw = 52635, dne = 52636, dse = 52637, dsw = 52638},
+			rot_meat_edge = {n = 52614, e = 52615, s = 52616, w = 52617, cnw = 52618, cne = 52619, csw = 52620, cse = 52621,
+				dnw = 52622, dne = 52623, dse = 52624, dsw = 52625},
+			rot_pool_edge = {n = 52680, e = 52681, s = 52682, w = 52683, cnw = 52684, cne = 52685, csw = 52686, cse = 52687,
+				dnw = 52688, dne = 52689, dse = 52690, dsw = 52691},
+			rot_cobble_edge = {n = 52642, e = 52643, s = 52644, w = 52645, cnw = 52646, cne = 52647, csw = 52648, cse = 52649,
+				dnw = 52650, dne = 52651, dse = 52652, dsw = 52653},
+			rot_moss_edge = {n = 52655, e = 52656, s = 52657, w = 52658, cnw = 52659, cne = 52660, csw = 52661, cse = 52662,
+				dnw = 52663, dne = 52664, dse = 52665, dsw = 52666},
+			rot_acid_edge = {n = 52668, e = 52669, s = 52670, w = 52671, cnw = 52672, cne = 52673, csw = 52674, cse = 52675,
+				dnw = 52676, dne = 52677, dse = 52678, dsw = 52679}
+		},
+		walls = {
+			rot_rock = {horizontal = {{52700, 1}}, vertical = {{52701, 1}}, corner = {{52702, 1}}, pole = {{52703, 1}}},
+			rot_flesh = {horizontal = {{52704, 1}}, vertical = {{52705, 1}}, corner = {{52706, 1}}, pole = {{52707, 1}}},
+			rot_root = {horizontal = {{52708, 1}}, vertical = {{52709, 1}}, corner = {{52710, 1}}, pole = {{52711, 1}}},
+			blight_crypt = {horizontal = {{52712, 1}}, vertical = {{52713, 1}}, corner = {{52714, 1}}, pole = {{52715, 1}}}
+		},
+		themes = {
+			-- the land of rot (biomes rot_land, _cave, _hall): dead meat over grey rock by a sea of blood; drops of rot, sores and
+			-- mouths on the ground, rib cages with a heart, husks, eye stalks, sinew trees and tusks in the way
+			rot_land = {
+				floor = "rl_meat", rock = "rl_blood", rimWidth = 2, wall = "rot_rock",
+				roomFloors = {"rl_meat", "rl_ash"}, bossFloor = "rl_meat",
+				patches = {{family = "rl_ash", share = 0.16, radius = {2, 5}}},
+				pools = {{family = "rl_blood", share = 0.05, radius = {1, 3}}},
+				decor = {
+					share = 0.03,
+					scatter = {{52728, 4}, {52729, 4}, {52730, 3}, {52718, 2}, {52721, 2}, {52720, 1}},
+					clusters = {
+						{per1000 = 4, size = {2, 4}, radius = 1, items = {{52728, 2}, {52729, 2}, {52718, 1}}}
+					}
+				},
+				obstacles = {share = 0.022, items = {{52727, 3}, {52731, 3}, {52732, 3}, {52723, 2}, {52722, 1}, {52724, 1}, {52725, 1}}},
+				lights = {per100 = 1.6, spacing = 6, items = {{52716, 2}, {52719, 2}, {52717, 2}, {52726, 3}}},
+				props = {per100 = 0.5, spacing = 10, items = {{52716, 2}, {52719, 2}, {52722, 1}}}
+			},
+			-- the blighted crypt (biomes blight_crypt, _cave, _hall): green slabs and paving round pools of seething acid, mats of
+			-- dark leaves, blooms that watch, acid lanterns, broken pillars; the blight matron stands alone
+			blight_crypt = {
+				floor = "tc_flags", rock = "tc_acid", rimWidth = 2, wall = "blight_crypt",
+				roomFloors = {"tc_flags", "tc_cobble"}, bossFloor = "tc_cobble",
+				patches = {
+					{family = "tc_cobble", share = 0.18, radius = {3, 5}},
+					{family = "tc_moss", share = 0.10, radius = {2, 4}}
+				},
+				pools = {{family = "tc_acid", share = 0.05, radius = {1, 3}}},
+				decor = {
+					share = 0.012,
+					scatter = {{52740, 2}, {52741, 1}},
+					clusters = {{per1000 = 2, size = {2, 3}, radius = 2, items = {{52740, 2}, {52741, 1}}}}
+				},
+				obstacles = {share = 0.018, items = {{52738, 4}, {52737, 3}, {52735, 2}, {52736, 2}, {52742, 2}}},
+				lights = {per100 = 1.6, spacing = 6, items = {{52744, 4}, {52739, 3}, {52743, 1}}},
+				props = {per100 = 0.4, spacing = 12, items = {{52735, 2}, {52743, 2}, {52747, 1}}}
+			}
+		}
+	},
+
 	-- the sky island kit of client pair 104 (O885), a purchased 32 px kit recoloured by code to the ruined heaven
 	-- (client/tools/sprites/gen_sky_kit.py; ids: data/lib/chaos_sky_kit_ids.lua, server id = client id + 4000). The kit's
 	-- own edges: the cloud rim over the dusk void and the withered grass and dead olive edges over any lower floor (19 piece
@@ -1355,6 +1438,74 @@ return {
 			boss = {monster = "Azure Dragon", name = "Cinderwing", level = 1300, healthMult = 8, damageMult = 1.25,
 				spawntime = 3600, radius = 7},
 			entrance = place("areagen.cinderfall.entrance", {x = 31667, y = 31269, z = 7}), back = place("areagen.cinderfall.back", {x = 31667, y = 31270, z = 7})
+		},
+		-- ---------------------------------------------------------------- the leveling dungeons 11-13 (O1174, owner 2026-12-26)
+		-- Levels 50, 100 and 300 had no dungeon of their own. Built and timed like the deep ones; the chest is for the levels the dungeon is
+		-- played at (chest.upTo) and never above Epic (chest.maxRarity), so nobody farms orbs in a place he outgrew.
+		{
+			-- goblins that nest under an old inn and eat every light they find
+			id = "cellars", name = "The Dim Cellars", kind = "dungeon", theme = "rift_hall", enabled = true, seed = 9001,
+			origin = {x = 25344, y = 24576, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, health = 14, level = {50, 100},
+				monsters = {{"Goblin Grunt", 3}, {"Goblin Spearman", 3}, {"Goblin Archer", 2}, {"Goblin Trapper", 2},
+					{"Goblin Sneak", 2}}},
+			boss = {monster = "Mogrim the Lampeater", name = "Mogrim the Lampeater", level = 150, healthMult = 5.07,
+				damageMult = 1.4},
+			dungeon = {id = 11, level = 50, party = 1, time = 900, title = "The Dim Cellars",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {103, 111, 119, 128, 136, 144},
+				loot = {{id = 2160, count = 1}},
+				chest = {gold = 300, upTo = 150, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a cloister the mould took, with its abbess still in charge
+			id = "cloister", name = "The Sporebound Cloister", kind = "dungeon", theme = "ossuary", enabled = true, seed = 9102,
+			origin = {x = 25088, y = 24832, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, health = 15, level = {100, 150},
+				monsters = {{"Shroomling", 2}, {"Morel Imp", 3}, {"Moss Slime", 3}, {"Treant Sapling", 2},
+					{"Myconid Shaman", 2}}},
+			boss = {monster = "Abbess Moldra the Overgrown", name = "Abbess Moldra the Overgrown", level = 200, healthMult = 5.1,
+				damageMult = 1.4},
+			dungeon = {id = 12, level = 100, party = 1, time = 900, title = "The Sporebound Cloister",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {101, 107, 113, 119, 125, 131},
+				loot = {{id = 2160, count = 2}},
+				chest = {gold = 800, upTo = 250, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a priory whose hearths went cold on the night its prior hanged the last of the brothers
+			id = "priory", name = "The Unlit Priory", kind = "dungeon", theme = "rift_crypt", enabled = true, seed = 9202,
+			origin = {x = 25344, y = 24832, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, level = {300, 350},
+				monsters = {{"Gallows Fledgling", 3}, {"Barrow Haunt", 3}, {"Doomcrow Flock", 2}, {"Bogtusk Cleaver", 2}}},
+			boss = {monster = "Prior Aldemar the Ashless", name = "Prior Aldemar the Ashless", level = 400, healthMult = 5.08,
+				damageMult = 1.4},
+			dungeon = {id = 13, level = 300, party = 1, time = 900, title = "The Unlit Priory",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {102, 106, 111, 116, 121, 125},
+				loot = {{id = 2160, count = 6}},
+				chest = {gold = 4000, upTo = 500, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
 		},
 		{
 			-- a run of the dungeon system (dungeons.lua): registered as base dungeon `dungeon.id` at startup, monsters

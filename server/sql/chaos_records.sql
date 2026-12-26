@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS `chaos_records` (`slot` varchar(64) NOT NULL, `period
 
 CREATE TABLE IF NOT EXISTS `chaos_records_firsts` (`season` varchar(16) NOT NULL, `target` varchar(64) NOT NULL,
   `board` varchar(48) NOT NULL DEFAULT '', `name` varchar(48) NOT NULL DEFAULT '', `members` varchar(160) NOT NULL DEFAULT '',
-  `guids` varchar(120) NOT NULL DEFAULT '', `value` bigint(20) NOT NULL DEFAULT 0, `at` int(10) unsigned NOT NULL DEFAULT 0,
+  `guids` varchar(500) NOT NULL DEFAULT '', `value` bigint(20) NOT NULL DEFAULT 0, `at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`season`, `target`)) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 CREATE TABLE IF NOT EXISTS `chaos_records_awards` (`week` int(10) unsigned NOT NULL, `slot` varchar(64) NOT NULL,

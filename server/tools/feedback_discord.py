@@ -9,11 +9,18 @@ This prints the bot's bugs in the same block format (feedback_format.py, Feedbac
     Title: summary
     closed: Corrigido: note        (closed bugs)
 
-The id is ID_BASE + the bot's id, so it never meets a chaos_reports id. No Discord author id, message id or link is
+The suggestions of the bot (DATA/suggestions.sqlite3, O1096, listed since O1162) come the same way, category suggestion:
+
+  #800000004 | 2026-12-20 10:00 UTC | suggestion | open | pos 0,0,0 | Discord #4 Entra 3 pedidos
+
+Open is one that waits for the owner's decision or was accepted. It is decided in the bot's message, never closed here.
+
+The id is ID_BASE (suggestions: IDEA_BASE) + the bot's id, so it never meets a chaos_reports id. No Discord author id, message id or link is
 read. Texts lose control and format characters and are capped.
 
 usage (python3 -I, run as the bot's user so the WAL files keep their owner):
   feedback_discord.py list DB --days N [--all] [--now T]
+  feedback_discord.py ideas DB --days N [--all] [--now T]
   feedback_discord.py close DB ID [NOTE_HEX] [--now T]      ID is the printed one (ID_BASE + bot id)
 """
 import os
@@ -25,11 +32,14 @@ import unicodedata
 from datetime import datetime, timezone
 
 ID_BASE = 900000000
+IDEA_BASE = 800000000
 TEXT_MAX = 400
 NOTE_MAX = 200
 OPEN = ('aberto', 'confirmado', 'em_andamento')
 STATUS_LABEL = {'aberto': 'Aberto', 'confirmado': 'Confirmado', 'em_andamento': 'Em andamento',
                 'corrigido': 'Corrigido', 'nao_e_bug': 'Não é bug', 'duplicado': 'Duplicado'}
+IDEA_OPEN = ('nova', 'aceita')
+IDEA_LABEL = {'nova': 'Esperando decisão', 'aceita': 'Entra', 'recusada': 'Não entra', 'feita': 'Já no jogo'}
 SEVERITY_LABEL = {'critico': 'Crítico', 'alto': 'Alto', 'medio': 'Médio', 'baixo': 'Baixo'}
 SEVERITY_RANK = {'critico': 0, 'alto': 1, 'medio': 2, 'baixo': 3}
 
@@ -82,6 +92,31 @@ def block(b):
     return out
 
 
+def ideas(db, days, all_, now):
+    since = int(now) - int(days) * 86400
+    cur = db.execute('SELECT id, title, summary, status, note, report_count, created_at FROM suggestions '
+                     "WHERE created_at >= ? OR decided_at >= ? OR status = 'aceita'", (since, since))
+    out = [dict(zip(('id', 'title', 'summary', 'status', 'note', 'count', 'created'), r)) for r in cur.fetchall()]
+    out = [x for x in out if all_ or x['status'] in IDEA_OPEN]
+    out.sort(key=lambda x: (x['status'] not in IDEA_OPEN, -int(x['count'] or 1), -int(x['id'])))
+    return out
+
+
+def idea_block(x):
+    when = datetime.fromtimestamp(int(x['created'] or 0), timezone.utc).strftime('%Y-%m-%d %H:%M UTC')
+    closed, n = x['status'] not in IDEA_OPEN, int(x['count'] or 1)
+    label = IDEA_LABEL.get(x['status'], 'Fechada')
+    who = 'Discord #%d %s %d pedido%s' % (x['id'], label, n, '' if n == 1 else 's')
+    title, summary = clean(x['title'], 120), clean(x['summary'], TEXT_MAX)
+    text = (title + ': ' + summary) if title and summary else (title or summary)
+    out = [' | '.join(['#%d' % (IDEA_BASE + int(x['id'])), when, 'suggestion', 'closed' if closed else 'open', 'pos 0,0,0', clean(who, 60)]),
+           '  ' + (clean(text, TEXT_MAX) or '-')]
+    if closed:
+        note = clean(x['note'], NOTE_MAX)
+        out.append('  closed: ' + clean(label + (': ' + note if note else ''), NOTE_MAX))
+    return out
+
+
 def opt(argv, name, default=None):
     if name in argv:
         i = argv.index(name)
@@ -90,7 +125,7 @@ def opt(argv, name, default=None):
     return default
 
 
-def cmd_list(argv):
+def cmd_list(argv, read=rows, show=block):
     if len(argv) < 1:
         return usage()
     days = opt(argv, '--days', '30')
@@ -101,13 +136,13 @@ def cmd_list(argv):
         db = connect(argv[0])
         if db is None:
             return 0
-        bugs = rows(db, int(days), '--all' in argv, int(now) if now else time.time())
+        bugs = read(db, int(days), '--all' in argv, int(now) if now else time.time())
         db.close()
     except sqlite3.Error as e:
         print('discord-store: %s' % type(e).__name__, file=sys.stderr)
         return 0
     for b in bugs:
-        print('\n'.join(block(b)))
+        print('\n'.join(show(b)))
     return 0
 
 
@@ -154,6 +189,8 @@ def usage():
 def main(argv):
     if argv and argv[0] == 'list':
         return cmd_list(argv[1:])
+    if argv and argv[0] == 'ideas':
+        return cmd_list(argv[1:], ideas, idea_block)
     if argv and argv[0] == 'close':
         return cmd_close(argv[1:])
     return usage()

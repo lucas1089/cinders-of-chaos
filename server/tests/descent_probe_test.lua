@@ -282,6 +282,21 @@ do
 	Game.getGameState = oldState
 end
 
+-- O1168: the shards in the Orbs Pouch of the purse pay for a sigil
+do
+	local a = newPlayer(9, "Purse", false)
+	local cr = cfg.sigil.craft
+	local count, take, can, pay, make = Chaos.countItem, Chaos.takeItem, Chaos.canPay, Chaos.pay, X.makeSigil
+	local taken
+	Chaos.countItem = function(_, id) return id == cr.shardId and cr.shards or 0 end
+	Chaos.takeItem = function(_, id, n) taken = id .. "x" .. n return true end
+	Chaos.canPay, Chaos.pay = function() return true end, function() return true end
+	X.makeSigil = function() return nil end
+	pcall(X.craft, a)
+	eq(taken, cr.shardId .. "x" .. cr.shards, "the craft takes the shards of the purse")
+	Chaos.countItem, Chaos.takeItem, Chaos.canPay, Chaos.pay, X.makeSigil = count, take, can, pay, make
+end
+
 -- the files: no weekly board entry, no title, no broadcast for a tester
 do
 	local f = io.open("data/scripts/chaos/descent.lua", "r")

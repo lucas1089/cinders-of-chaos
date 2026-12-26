@@ -99,6 +99,31 @@ function L.str(p)
   return p and ('%d,%d,%d'):format(p.x, p.y, p.z) or 'nowhere'
 end
 
+-- what a walk did: single steps and floor changes seen while a key was down (a clicked walk: after the click, no key down).
+-- A jump of more than one tile is the stage's teleport and no step.
+function L.walkStart(pos)
+  return {start = pos, last = pos, steps = 0, floors = 0, on = false}
+end
+
+function L.walkSwitch(w, pos, on)
+  w.on, w.last = on, pos
+end
+
+function L.walkSee(w, pos)
+  if not w.on or L.same(w.last, pos) then return end
+  local dz = math.abs(pos.z - w.last.z)
+  if math.max(math.abs(pos.x - w.last.x), math.abs(pos.y - w.last.y)) <= 1 + dz and dz <= 1 then
+    w.steps, w.floors = w.steps + 1, w.floors + dz
+  end
+  w.last = pos
+end
+
+-- the log line of a walk; `at` is the server's place at the check, so a step only the client drew does not count
+function L.walkLine(label, w, at)
+  return ('walked %s steps %d floors %d server %s'):format(label, w and w.steps or 0, w and w.floors or 0,
+    w and not L.same(w.start, at) and 'moved' or 'still')
+end
+
 -- the faults of one check. server = parseCheck's table; client = {pos, centre, onTile, copies, walking, others = {id -> pos}}
 function L.compare(server, client)
   local out = {}

@@ -144,6 +144,10 @@ def current(text, key):
     return m.group(1) if m else None
 
 
+# the daily save stops the engine and systemd starts it again (tools/ci/launch_rehearsal_core.py prodsave reads this list too)
+DAILY_SAVE = (('serverSaveShutdown', 'true'), ('serverSaveClose', 'false'), ('serverSaveCleanMap', 'false'))
+
+
 def settings(opts, text=''):
     host = opts.get('--public-host', opts.get('--ip'))
     trusted = (lua_string(proxy_list(opts['--proxy-trusted'])) if '--proxy-trusted' in opts
@@ -171,9 +175,7 @@ def settings(opts, text=''):
         ('protectionLevel', '50'),
         ('allowClones', 'false'),
         ('onePlayerOnlinePerAccount', 'false'),
-        ('serverSaveShutdown', 'true'),
-        ('serverSaveClose', 'false'),
-        ('serverSaveCleanMap', 'false'),
+        *DAILY_SAVE,
         ('startupDatabaseOptimization', 'false'),
         ('showScriptsLogInConsole', 'false'),
         ('passwordType', '"pbkdf2-sha256"'),

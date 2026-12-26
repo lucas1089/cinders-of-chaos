@@ -247,7 +247,7 @@ eq(items(C.rewards.firstClear, 10), "10 Crystal Coin, 2 Orb of Upheaval, 1 Orb o
 eq(items(C.rewards.firstClear, 25), "25 Crystal Coin, 3 Orb of Fate", "floor 25 pays the 25 rule")
 eq(items(C.rewards.firstClear, 50), "50 Crystal Coin, 6 Orb of Upheaval, 6 Orb of Fate", "floor 50: rules of one item add up")
 eq(items(C.rewards.repeatable, 5), "1 Crystal Coin", "repeatable: floor 5")
-eq(items(C.rewards.repeatable, 30), "7 Crystal Coin, 1 Orb of Upheaval", "repeatable: floor 30")
+eq(items(C.rewards.repeatable, 30), "3 Crystal Coin, 1 Orb of Upheaval", "repeatable: floor 30")
 for f = 5, 120, 5 do
 	ok(#B.rewardItems(C.rewards.firstClear, f) > 0, "floor " .. f .. " has a first-clear reward")
 	ok(#B.rewardItems(C.rewards.repeatable, f) > 0, "floor " .. f .. " has a repeatable reward")

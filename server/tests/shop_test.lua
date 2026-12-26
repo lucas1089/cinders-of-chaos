@@ -95,14 +95,13 @@ for _, list in ipairs({COS.outfits, COS.addons, COS.mounts}) do
 	for _, e in ipairs(list) do
 		ok(not keys[e.key], "unique key " .. e.key); keys[e.key] = true
 		ok(type(e.name) == "string" and e.name ~= "", "name of " .. e.key)
-		ok(e.cost >= 150 and e.cost <= 750, "price range of " .. e.key)
+		ok(e.cost >= 80 and e.cost <= 800, "price range of " .. e.key) -- store_balance_config.lua cosmetics; the owner changes prices in the Forge (O1160)
 	end
 end
 ok(#COS.outfits >= 50 and #COS.mounts >= 100 and #COS.addons >= 5, "the list is not empty")
 for _, e in ipairs(COS.outfits) do
 	ok(e.looktype and e.lookfemale, "both looks " .. e.key)
 	eq(K.excluded({kind = "outfit", looktype = e.looktype, lookfemale = e.lookfemale}, EX), nil, "not exclusive " .. e.key)
-	ok(e.cost == 300 or e.cost == 500 or e.cost == 750, "outfit tier " .. e.key)
 end
 for _, e in ipairs(COS.addons) do
 	eq(K.excluded({kind = "addons", looktype = e.looktype, lookfemale = e.lookfemale}, EX), nil, "not exclusive " .. e.key)
@@ -141,7 +140,7 @@ for _, cat in ipairs(cfg.categories) do
 				ok(p.kind == "exclusive" or p.kind == "pact", "a limited pack gives cosmetics and Pact days only")
 			end
 		elseif o.oncePerAccount then
-			ok(o.maxLevel and o.gift == false, "starter packs: level gate, not giftable")
+			ok((o.maxLevel or o.pack) and o.gift == false, "starter packs: level gate, not giftable")
 			for _, p in ipairs(o.parts) do
 				local key = type(p) == "string" and p or K.offerKey(p)
 				ok(not key:match("^item:2[49]") and not key:match("^item:32"), "no orbs in a starter pack")
@@ -713,14 +712,73 @@ ok(not find(A, "starter:novice"), "hidden once bought")
 local A2 = newPlayer("Alicealt", {account = A.account, level = 10})
 ok(not find(A2, "starter:novice"), "hidden for the whole account")
 local Old = newPlayer("Veteran", {level = 400})
-ok(not find(Old, "starter:champion"), "level gate hides it")
+ok(not find(Old, "starter:novice"), "level gate hides it")
 eq(Shop.view(Old)[1].name, "This week", "the weekly rotation first without starter packs")
 -- a failing item part takes nothing and refunds
 local Full = newPlayer("Fullbag", {level = 30})
 Full.full = true
 DB.coins[Full.account] = 1000
-eq(buy(Full, "starter:adventurer"), "Error", "no room")
-eq(DB.coins[Full.account], 1000, "refunded"); ok(not Full.mounts[23], "nothing given")
+eq(buy(Full, "starter:novice"), "Error", "no room")
+eq(DB.coins[Full.account], 1000, "refunded"); ok(not Full.auras[17], "nothing given")
+
+-- the packs (O1175): the owner's four prices, the true saving, what the player has left out, once per account
+do
+	local function costOf(p, key) local _, _, _, e = find(p, key); return e and e.cost, e end
+	local P1 = newPlayer("Packer", {level = 400})
+	local P2 = newPlayer("Packer Two", {level = 30, account = P1.account})
+	DB.coins[P1.account] = 5000
+	ok(not find(P1, "starter:adventurer") and not find(P1, "starter:champion"), "the two old packs are gone")
+	-- a price of a look changed in the Forge (O1160) moves the sum, so the numbers are counted here, not written down
+	local function want(key)
+		local sum = 0
+		for _, p in ipairs(Shop.byKey[key].resolved) do sum = sum + (K.price(p, p.category, Shop.context(), p.parent)) end
+		return math.min(Shop.byKey[key].cost, math.floor(sum * 0.8)), sum
+	end
+	for key, parts in pairs({["pack:essentials"] = 3, ["pack:comfort"] = 7, ["pack:organizer"] = 4, ["pack:style"] = 3}) do
+		local cost, e = costOf(P1, key)
+		local price, sum = want(key)
+		eq(cost, price, key .. ": price") eq(e.oldCost, sum, key .. ": its parts bought alone") eq(#e.offer.resolved, parts, key .. ": parts")
+		ok(1 - cost / sum >= 0.2 and 1 - cost / sum < 0.21, key .. ": 20% off")
+	end
+	eq(costOf(P1, "pack:essentials"), 599, "the owner's price, Essentials") eq(costOf(P1, "pack:organizer"), 519, "Organizer") eq(costOf(P1, "pack:comfort"), 1119, "Total Comfort")
+	-- the parts and the big card reach the client
+	local shown
+	for _, cat in ipairs(Shop.view(P1)) do
+		if cat.name == "Value Packs" then
+			shown = {}
+			for i, e in ipairs(cat.offers) do shown[i] = Shop.clientOffer(e, P1) end
+		end
+	end
+	ok(shown[1].hero and shown[2].hero and not shown[3].hero and not shown[4].hero, "two big cards")
+	eq(#shown[1].parts, 3, "the parts of a card") eq(shown[1].parts[2].title, "Loot Bag", "a part's name") eq(shown[1].parts[2].cost, 250, "and its price")
+	local all = 0
+	for _, p in ipairs(shown[2].parts) do all = all + p.cost end
+	eq(all, shown[2].oldCost, "the struck price is the sum of the parts shown")
+	-- a sale on a part lowers what the pack is compared with, never the other way round
+	local sales = ChaosShopConfig.storefront.sales
+	local _, sum = want("pack:style")
+	sales[#sales + 1] = {offers = {"wings:7"}, pct = 50, tag = "Test sale"}
+	local cost, e = costOf(P1, "pack:style")
+	eq(e.oldCost < sum, true, "wings at half price: the parts cost less") eq(cost, math.floor(e.oldCost * 0.8), "20% off that")
+	sales[#sales] = nil
+	-- bought: delivered, gone for the account; the next pack leaves its parts out
+	eq(buy(P1, "pack:essentials"), "Purchase complete", "a level 400 character buys the Essentials Pack")
+	eq(DB.coins[P1.account], 4401, "599 taken") ok(P1.autoSeller, "the Auto Seller")
+	ok(not find(P1, "pack:essentials") and not find(P2, "pack:essentials"), "once per account")
+	local services = ChaosShopServices
+	services.has = function(p, x) return p == P1 and x.pouch == "loot" end
+	cost, e = costOf(P1, "pack:comfort")
+	eq(e.oldCost, 1149, "the Loot Bag is left out") eq(cost, 919, "20% off the rest")
+	ok(e.offer.description:find("You own 1 of its parts", 1, true), "told so")
+	-- another character of the account pays half for what the first one has: the pack counts that too
+	cost, e = costOf(P2, "pack:comfort")
+	eq(e.oldCost, 1274, "the Loot Bag at the account's half price") eq(cost, 1019, "20% off that")
+	-- everything owned: no pack
+	services.has = function(p, x) return x.service == "pouch" end
+	ok(not find(P1, "pack:organizer"), "a pack with nothing new is not shown")
+	services.has = nil
+	eq(buy(P1, "pack:comfort", "Alice"), "Not possible", "a pack is not a gift")
+end
 
 -- rune packs (owner approval 2026-10-13): the Runes category, priced from chaos_rune_supply.lua's vendor gold
 local runeLib = dofile("data/lib/chaos_rune_supply.lua")
@@ -779,8 +837,11 @@ ok(Heavy.messages[#Heavy.messages]:find("capacity"), "told: capacity")
 -- a bundle whose later part fails takes back the items placed in the purse
 local Bun = newPlayer("Bundler", {level = 30})
 DB.coins[Bun.account] = 5000
-function Bun:addMount() end -- the mount part fails after the potions are in the purse
-eq(buy(Bun, "starter:adventurer"), "Error", "a failing part")
+-- the Pact part fails after the potions are in the purse
+local grantDays = ChaosPact.grantDays
+ChaosPact.grantDays = function() return false end
+eq(buy(Bun, "starter:novice"), "Error", "a failing part")
+ChaosPact.grantDays = grantDays
 eq(DB.coins[Bun.account], 5000, "refunded")
 eq(Bun.placed.purse, 0, "the potions placed before were taken back out of the purse")
 for id, n in pairs(Bun.items) do eq(n, 0, "nothing kept of item " .. id) end
@@ -1342,9 +1403,9 @@ do
 			ok(offer.kind == "service" or offer.kind == "unlock", key .. ": a per-character kind")
 		end
 	end
-	eq(n, 17, "17 offers: 5 pouches, the ration, Auto Seller, 10 Everfull tiers (Rarity Autoloot retired, O868)")
+	eq(n, 18, "18 offers: 5 pouches, the ration, the Infinite Scroll of Identify (O1176), Auto Seller, 10 Everfull tiers (Rarity Autoloot retired, O868)")
 	for _, key in ipairs({"service:pouch:loot", "service:pouch:orbs", "service:pouch:keys", "service:pouch:gems", "service:pouch:runes", "service:storeFood",
-			"unlock:autoSeller", "service:everfullUpgrade:32268", "service:everfullUpgrade:32270"}) do
+			"service:identify", "unlock:autoSeller", "service:everfullUpgrade:32268", "service:everfullUpgrade:32270"}) do
 		ok(Shop.byKey[key] and Shop.byKey[key].accountDiscount == 50, key .. " has the discount")
 	end
 	-- the Rune Bag (O502): one offer in Convenience at the Gem Pouch's price, drawn with the item
@@ -1389,7 +1450,7 @@ do
 	local S2 = newPlayer("Starter Two", {level = 30, account = S1.account})
 	DB.coins[S1.account] = 5000
 	eq(costOf(S2, "service:pouch:loot"), 250, "before the pack: full price")
-	eq(buy(S1, "starter:adventurer"), "Purchase complete", "the Adventurer Pack (Loot Bag inside)")
+	eq(buy(S1, "pack:essentials"), "Purchase complete", "the Essentials Pack (Loot Bag inside)")
 	eq(costOf(S2, "service:pouch:loot"), 125, "the pack's Loot Bag counts: half for the other character")
 	-- a sale that beats the account discount keeps its own tag; a bigger account discount replaces a smaller sale
 	local sale = ChaosShopConfig.storefront.sales
@@ -1686,12 +1747,52 @@ do
 	G.saveOk = false
 	Shop.deliverGifts(G)
 	eq(DB.gifts[gId].status, 0, "deliverGifts keeps gift pending when save fails")
-	G.mounts = {} -- simulate crash/relog before next login (unsaved mount lost)
+	G.mounts, G.storage = {}, {} -- simulate crash/relog before next login (unsaved mount and mark lost)
 	G.saveOk = true
 	local gSaves0 = G.saves
 	Shop.deliverGifts(G)
 	ok(G.saves > gSaves0, "deliverGifts saves character before marking delivered")
 	eq(DB.gifts[gId].status, 1, "deliverGifts marks status=1 after save succeeds")
+
+	-- O1168: the character stays online after the failed save (or only the row's UPDATE fails): the next login gives nothing again
+	-- and refunds nothing that was kept
+	local itemKey
+	for _, cat in ipairs(Shop.view(newPlayer("Viewer Item", {level = 200}))) do
+		for _, e in ipairs(cat.offers) do
+			if not itemKey and e.offer.kind == "item" then itemKey = e.offer.key end
+		end
+	end
+	local function openGift(target, key)
+		DB.gifts[#DB.gifts + 1] = {id = #DB.gifts + 1, target = target.guid, key = key, title = "Gift", price = 150,
+			from = B.account, fromName = B.name, status = 0, bought = 0}
+		return #DB.gifts
+	end
+	for _, how in ipairs({"save", "update"}) do
+		for _, key in ipairs({mkeys[4], itemKey}) do
+			local P = newPlayer("Kept " .. how .. key, {level = 200})
+			local offer = Shop.byKey[key]
+			local g, coins = openGift(P, key), DB.coins[B.account]
+			local later = openGift(P, mkeys[3])
+			if how == "save" then
+				P.saveOk = false
+			else
+				db.query = function(q)
+					if q:find("UPDATE `chaos_shop_gifts`", 1, true) then return false end
+					return realQuery(q)
+				end
+			end
+			Shop.deliverGifts(P)
+			db.query, P.saveOk = realQuery, true
+			local had = offer.kind == "item" and P.items[offer.id] or P.mounts[offer.id]
+			ok(had, how .. ": the goods are on the character")
+			eq(DB.gifts[g].status, 0, how .. ": the row is still open")
+			Shop.deliverGifts(P)
+			eq(offer.kind == "item" and P.items[offer.id] or P.mounts[offer.id], had, how .. ": given once " .. key)
+			eq(DB.gifts[g].status, 1, how .. ": closed as given")
+			eq(DB.gifts[later].status, 1, how .. ": the later gift too")
+			eq(DB.coins[B.account], coins, how .. ": no coins back for a gift that was kept")
+		end
+	end
 
 	-- 3. processOrders: SQL failure inside transaction triggers ROLLBACK
 	local oid = #DB.orders + 1

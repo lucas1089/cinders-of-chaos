@@ -204,13 +204,19 @@ check(K.healthMult(cfg, 3) < 1 and K.healthMult(cfg, 1) < K.healthMult(cfg, 2) a
 	and K.healthMult(cfg, 4) < 1, "health falls under five and grows with the group")
 check(math.abs(K.healthMult(cfg, 1) - 3000 / 13800) < 1e-9, "solo: one raider's damage over five's")
 check(K.trashMult(cfg, 1) < 1 and K.addMult(cfg, 1) < 1 and K.trashMult(cfg, 5) == 1 and K.addMult(cfg, 5) == 1, "trash and adds follow")
-eq(K.packSize(cfg, 1), 3, "solo packs of 3")
+-- the numbers of the config may move (Forge, O1150): the rule is what is held here
+local tp = cfg.trashPack
+local function packOf(players)
+	return math.min(tp.max, tp.base + math.floor(players / tp.perPlayers))
+end
+eq(K.packSize(cfg, 1), packOf(1), "solo packs of the base size")
+eq(K.packSize({trashPack = {base = 3, perPlayers = 3, max = 8}}, 15), 8, "3 + 15 / 3")
 for _, b in ipairs(cfg.bosses) do
 	local hp = 1000000
 	local t1, t5 = K.killTime(cfg, hp, 1), K.killTime(cfg, hp, 5)
 	check(math.abs(t1 - t5) < 1e-6, "solo takes the five-player time: " .. t1 .. " vs " .. t5)
 end
-eq(K.packSize(cfg, 5), 4, "packs of 4 at five"); eq(K.packSize(cfg, 15), 8, "8 at fifteen")
+eq(K.packSize(cfg, 5), packOf(5), "packs at five"); eq(K.packSize(cfg, 15), packOf(15), "packs at fifteen")
 eq(K.waveCount(cfg.mechanics.adds, 5), 2, "adds at five"); eq(K.waveCount(cfg.mechanics.adds, 15), 4, "adds at fifteen")
 eq(K.waveCount(cfg.mechanics.totem, 15), 2, "effigies at fifteen")
 local function xmlOf(name)
@@ -383,16 +389,17 @@ eq(#hit, 2, "the burst reaches radius 2")
 
 -- ================================================================== loot
 local sp = K.spoils(cfg, cfg.bosses[1])
-eq(sp.gold, cfg.loot.boss.gold, "boss gold"); eq(sp.gearRolls, 2, "two gear rolls"); eq(sp.marks, 20, "marks")
+eq(sp.gold, cfg.loot.boss.gold, "boss gold"); eq(sp.gearRolls, cfg.loot.boss.gearRolls, "gear rolls"); eq(sp.marks, cfg.loot.boss.marks, "marks")
 local fp = K.spoils(cfg, cfg.bosses[5])
-eq(fp.gearRolls, 3, "the final boss: three rolls"); check(fp.marks > sp.marks, "more marks")
+eq(fp.gearRolls, cfg.loot.final.gearRolls, "the final boss: its own rolls"); check(fp.marks > sp.marks, "more marks")
 eq(#K.uniquesOf(cfg, "sovereign"), 5, "the final boss can give every raid unique")
 eq(#K.uniquesOf(cfg, "ulthar"), 1, "a boss its own")
-eq(K.rollUnique(cfg, cfg.bosses[1], 151, function(a) return a end), nil, "the roll misses")
-eq(K.rollUnique(cfg, cfg.bosses[1], 150, function(a) return a end).name, "Gravewarden's Verdict", "the roll hits")
+local one = cfg.loot.boss.uniqueChance
+eq(K.rollUnique(cfg, cfg.bosses[1], one + 1, function(a) return a end), nil, "the roll misses")
+eq(K.rollUnique(cfg, cfg.bosses[1], one, function(a) return a end).name, "Gravewarden's Verdict", "the roll hits")
 -- bad-luck protection (conquest.lua): the chance x the character's multiplier, at most 10000
-eq(K.rollUnique(cfg, cfg.bosses[1], 300, function(a) return a end, 2).name, "Gravewarden's Verdict", "x2 hits at 300")
-eq(K.rollUnique(cfg, cfg.bosses[1], 301, function(a) return a end, 2), nil, "x2 misses at 301")
+eq(K.rollUnique(cfg, cfg.bosses[1], 2 * one, function(a) return a end, 2).name, "Gravewarden's Verdict", "x2 hits at twice the chance")
+eq(K.rollUnique(cfg, cfg.bosses[1], 2 * one + 1, function(a) return a end, 2), nil, "x2 misses above it")
 check(K.rollUnique(cfg, cfg.bosses[1], 10000, function(a) return a end, 1000) ~= nil, "capped at 10000")
 for _ = 1, 50 do
 	local lv = K.gearLevel(cfg, math.random)
@@ -1000,7 +1007,7 @@ for mid, e in pairs(run.mons) do
 		eq(e.idx, 1, "only the first corridor's trash is up")
 	end
 end
-eq(#trash, 2 * K.packSize(cfg, 5), "two packs of four")
+eq(#trash, #cfg.trash[1].packs * K.packSize(cfg, 5), "every pack of the first corridor")
 eq(run.trashLeft[1], #trash, "counted")
 for i = 1, 5 do
 	check(run.bossId[i] ~= nil, "boss " .. i .. " waits in its room")

@@ -403,6 +403,41 @@ function A.set(who, key, value)
 	return change(who, key, value, "max")
 end
 
+-- O1161: a player reached a zone or finished a tale an achievement waits for (campaign.lua, tales.lua)
+function A.reached(player, kind, name)
+	for _, stat in ipairs(K.watching(index, kind, name)) do
+		A.set(player, stat, 1)
+	end
+end
+
+-- every player who hurt the monster gets the kill once, also with a summon; the paced count of achievements_data.lua holds here too
+local counted = {}
+local function watchedKill(player, target, name)
+	local stats = K.watching(index, "monster", name)
+	if #stats == 0 or counted[target:getId()] then
+		return
+	end
+	counted[target:getId()] = true
+	addEvent(function(id) counted[id] = nil end, 10000, target:getId())
+	local seen = {}
+	local function give(who)
+		if who and who:isPlayer() and not seen[who:getId()] then
+			seen[who:getId()] = true
+			for _, stat in ipairs(stats) do
+				local n = ChaosPace and ChaosPace.killCredit and ChaosPace.killCredit(who, target, stat) or 1
+				if n > 0 then
+					A.progress(who, stat, n)
+				end
+			end
+		end
+	end
+	give(player)
+	for id in pairs(target.getDamageMap and target:getDamageMap() or {}) do
+		local c = Creature(id)
+		give(c and (c:getMaster() or c))
+	end
+end
+
 function A.has(player, query)
 	if not player then
 		return false
@@ -791,6 +826,7 @@ function kill.onKill(player, target)
 	end
 	local ok, err = pcall(function()
 		local name = typeNameOf(target):lower()
+		watchedKill(player, target, name)
 		local tier = ChaosTierOf and ChaosTierOf(target) or "normal"
 		-- pack combat (pace.lua): a paced monster counts 1 / its kill-goal factor (summed per counter), so the kill
 		-- counts take as long as before; ambushes and goblins already come at the old rate

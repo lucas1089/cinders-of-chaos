@@ -193,7 +193,7 @@
     }
     el.querySelectorAll('.item-card-pic img').forEach((img) => img.addEventListener('error', () => { const box = img.parentElement; box.innerHTML = itemIconSvg(box.dataset.cat, 36); }, { once: true }));
     el.querySelectorAll('[data-iid]').forEach((btn) => {
-      btn.addEventListener('click', () => selectItem(Number(btn.dataset.iid), btn.dataset.isrc));
+      btn.addEventListener('click', () => { if (!(istate.dirty && istate.selected.id === Number(btn.dataset.iid) && istate.selected.source === btn.dataset.isrc)) selectItem(Number(btn.dataset.iid), btn.dataset.isrc); });
     });
   }
 
@@ -201,7 +201,8 @@
     if (istate.dirty && (!istate.selected || istate.selected.id !== id || istate.selected.source !== source)) {
       if (!confirm('Existem alterações não gravadas neste item. Descartar?')) return;
     }
-    const { data } = await B().api(`/api/items/detail?id=${encodeURIComponent(id)}&source=${encodeURIComponent(source)}`);
+    const mine = istate.asked = (istate.asked || 0) + 1, { data } = await B().api(`/api/items/detail?id=${encodeURIComponent(id)}&source=${encodeURIComponent(source)}`);
+    if (mine !== istate.asked) return; // another item was chosen meanwhile
     istate.selected = { id: data.id, source: data.source };
     istate.detail = data;
     istate.origEntry = JSON.parse(JSON.stringify(data.entry));
@@ -379,6 +380,7 @@
       body.innerHTML = `
         <div class="section-box">
           <h3 class="section-title">Monstros (${u.monsters.length})</h3>
+          <button type="button" class="btn-chip" data-links>Ver no mapa de ligações</button>
           <div class="used-list">
             ${u.monsters.map((m) => `<div class="used-row">
               ${m.id ? `<button type="button" class="used-link" data-jump-mon="${esc(m.id)}">${esc(m.name)}</button>` : `<span>${esc(m.name)}</span>`}
@@ -521,6 +523,8 @@
       markDirty();
     });
 
+    const links = body.querySelector('[data-links]');
+    if (links) links.addEventListener('click', () => window.ForgeLinks.open('item', istate.detail.id).catch((e) => B().toast(e.message, true)));
     body.querySelectorAll('[data-jump-mon]').forEach((btn) => {
       btn.addEventListener('click', () => {
         B().switchTab('monsters');
@@ -718,6 +722,8 @@
 
   /** the first opening picks an item of its own: whoever asks for one waits for it */
   let first = null;
+  async function reload() { if (istate.initialized) { await loadList(); if (istate.selected) await selectItem(istate.selected.id, istate.selected.source); } }
+  window.ForgeBridge.page({ tab: 'items', dirty: () => istate.dirty, loaded: () => istate.initialized, now: true, reload });
   const activate = () => (istate.initialized ? Promise.resolve(first).then(syncSaveButton) : (first = opened()));
   async function opened() {
     if (!istate.initialized) {
@@ -747,6 +753,6 @@
     syncSaveButton,
     openDiffAndSave,
     selectItem,
-    reload: async () => { if (istate.initialized) { await loadList(); if (istate.selected) await selectItem(istate.selected.id, istate.selected.source); } },
+    reload,
   };
 })();

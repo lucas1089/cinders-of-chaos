@@ -43,7 +43,7 @@ local function refreshParagon()
   view.lockedPanel:setVisible(locked)
   view.applyButton:setEnabled(not locked and ParagonMath.pendingSum(paragonPending) > 0)
   view.resetButton:setEnabled(not locked and (s.spent or 0) > 0)
-  view.resetButton:setTooltip(tr('Refund every Paragon point for %d gold (level x 250).', s.resetCost or 0))
+  view.resetButton:setTooltip(tr('Refund every Paragon point for %d gold.', s.resetCost or 0))
   if locked then
     view.summary:setText(tr('Level %d', s.level or 0))
     view.lockedPanel.lockedTitle:setText(tr('Unlocks at level %d', s.startLevel or 1000))

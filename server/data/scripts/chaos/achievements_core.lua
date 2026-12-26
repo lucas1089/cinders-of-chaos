@@ -51,6 +51,29 @@ end
 K.validKey = validKey
 
 -- ------------------------------------------------------------------------------------------------ the list
+-- O1161: an achievement can name what it waits for instead of a stat: watch = {monster = type name} (target: how many), {zone = id of a
+-- campaign zone} or {tale = key of a tale}. It counts in a stat of its own, "w_<id>"
+K.WATCH = {"monster", "zone", "tale"}
+function K.watchOf(a)
+	local kind, name
+	for k, v in pairs(type(a.watch) == "table" and a.watch or {}) do
+		local known = false
+		for _, w in ipairs(K.WATCH) do
+			known = known or w == k
+		end
+		if kind or not known or type(v) ~= "string" or v == "" then
+			return nil
+		end
+		kind, name = k, v:lower()
+	end
+	return kind, name
+end
+
+-- the stats that wait for this monster, zone or tale (a list, empty for none)
+function K.watching(index, kind, name)
+	return index.watch and index.watch[kind] and index.watch[kind][tostring(name):lower()] or {}
+end
+
 function K.validate(data)
 	local problems, badIndex = {}, {}
 	local cats = {}
@@ -85,6 +108,12 @@ function K.validate(data)
 					end
 				end
 			end
+		elseif a.watch ~= nil then
+			if a.stat ~= nil or not K.watchOf(a) or not validKey("w_" .. tostring(a.id)) then
+				problems[#problems + 1] = where .. ": watch names one monster, zone or tale, without a stat"
+			elseif not a.watch.monster and (a.target or 1) ~= 1 then
+				problems[#problems + 1] = where .. ": a zone or a tale is reached once"
+			end
 		elseif not validKey(a.stat) then
 			problems[#problems + 1] = where .. ": no stat"
 		end
@@ -105,7 +134,7 @@ end
 
 function K.build(data)
 	local index = {list = {}, byId = {}, categories = {}, catByKey = {}, bossStats = data and data.bossStats or {},
-		retired = data and data.retired or {}}
+		retired = data and data.retired or {}, watch = {monster = {}, zone = {}, tale = {}}}
 	local bad
 	index.problems, bad = K.validate(data)
 	for _, c in ipairs(data and data.categories or {}) do
@@ -121,6 +150,12 @@ function K.build(data)
 			end
 			def.order = i
 			def.target = a.all and #a.all or (a.target or 1)
+			local kind, name = K.watchOf(a)
+			if kind then
+				def.stat = "w_" .. a.id
+				index.watch[kind][name] = index.watch[kind][name] or {}
+				table.insert(index.watch[kind][name], def.stat)
+			end
 			index.list[#index.list + 1] = def
 			index.byId[a.id] = def
 		end

@@ -14,16 +14,27 @@
 --   effect {fx, dx, dy}          a magic effect on the tile (client effect id)
 --   clear {id}                   the figure goes (no id: every figure)
 --   shake {ms, px}               the screen shakes
+-- When a scene plays by itself (O1151, cutscene_when.lua): when = {on = MOMENT, of = VALUE}, only with once = true.
+--   login                        the first login of a new character
+--   level  of = 100              the character reaches the level
+--   zone   of = "brenmoor_em_chamas"  the character finds the zone (its waypoint opens)
+--   act    of = "prologo"        the character ends the act
+--   boss   of = "Name"           the act boss dies and the character has the credit
+-- index: the bit that says a character saw the scene. A scene that goes away leaves its number behind: a new one takes
+-- nextIndex, which only grows.
 return {
 	enabled = true,
 	opcode = 133,
 	storage = 7103410, -- +0 the scenes seen (a bit per scene index 0-29), +1 os.time of the last scene; +2..9 free
 	maxScenes = 30,
+	nextIndex = 2,
 	maxLengthMs = 60000,
 	maxSteps = 80,
 	maxOffset = {x = 7, y = 5}, -- the client holds 8 x 6 tiles round the player
 	graceMs = 3000,             -- the server ends a scene this long after its last step, whatever the client says
 	skipAfterMs = 1500,         -- a skip before this is ignored (a key held from the game)
+	whenWaitMs = 3000,          -- a scene of a moment starts this long after it, and tries again this often in a fight
+	whenForMs = 180000,         -- and is given up after this long
 	scenes = {
 		{
 			id = "ember_omen", index = 0, skip = true, once = false,

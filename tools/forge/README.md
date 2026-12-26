@@ -104,6 +104,45 @@ Medido no par 124, com os pincéis feitos à mão como gabarito: as variações 
 Os outros trazem uma peça emprestada de outro conjunto ou não têm recorte que diga o lado. A porcentagem na tela fala da certeza dos lados, não do chão a que a borda pertence.
 O cache `out/editor/_looks.npz` guarda números, nunca imagens. Código: `core/look_groups.py`, `static/editor_looks.js`, `look_groups_test.py`.
 
+### Enviar mapa ao jogo (O1145)
+
+O painel **Enviar mapa ao jogo** põe o mapa aberto no mundo da campanha, num lugar só dele. Nada da campanha muda.
+Precisa de `base_dir` nos Ajustes, a pasta `data` do servidor, e de numpy.
+
+1. **Conferir:** dê o nome nos dois idiomas, a cidade do portal e a faixa de nível. Selecione o tile da chegada e clique em `Conferir o mapa`.
+   São as mesmas regras que o servidor usa para aceitar um mundo. Clique em um problema para ir até ele.
+2. **Enviar:** guarda o mapa em `server/tools/areaplan/world/extras/` e abre o painel Publicar.
+3. **Montar o mundo:** depois que o pedido for aceito, o GitHub monta a campanha com o seu mapa. Leva cerca de meia hora.
+4. **Pôr no servidor:** app admin, Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado: Baixar mundo, Conferir mundo e Instalar mundo.
+
+- **O que impede:** criatura que o servidor não tem, item desconhecido, tile sem chão, porta ou teleporte sem saída, casa sem porta ou sem entrada, item com action id ou unique id.
+- **O que só avisa:** peça de parede ou borda que não combina, casa com pouco telhado, criatura onde ninguém chega, item solto no chão.
+- **Limites:** 1024 x 1024 tiles de área usada, 600 mil tiles, 200 casas, 64 mapas enviados.
+- **Mandar de novo:** o mesmo mapa volta ao mesmo lugar, e as casas dos jogadores ficam. `Tirar` remove o mapa do próximo mundo e perde as casas dele.
+
+Código: `core/send_map.py`, `static/editor_send.js`, `server/tools/world_extras.py`, `send_map_test.py`. Detalhes: `server/README.md` "Sent maps (O1145)".
+
+### Mecanismos (O1147)
+
+O painel **Mecanismos** dá função aos tiles do mapa. Selecione os tiles e escolha o tipo. Tudo passa a funcionar no jogo depois de Enviar mapa ao jogo.
+
+| Tipo | O que faz |
+|---|---|
+| Alavanca | Abre uma ou mais paredes. Se o tile estiver vazio, o painel põe a alavanca. |
+| Parede que abre | Some por um tempo quando as alavancas dela são puxadas. Dá para exigir uma ordem. |
+| Baú | Dá ouro e itens, uma vez por personagem. |
+| Porta trancada | Deixa passar quem tem um item, abriu um baú do mapa ou chegou a um nível. A saída é livre. |
+| Passagem secreta | Usar o objeto leva a outro tile. Serve qualquer objeto, até uma parede. |
+| Armadilha | Tira parte da vida de quem pisa. Nunca mata. |
+| Emboscada | Chama até 8 monstros quando alguém pisa. |
+
+- **Exemplo:** uma alavanca abre a parede da primeira sala, o baú dessa sala abre a porta da segunda.
+- **Baú:** o prêmio vale no máximo 30 minutos de caçada no menor nível do mapa. Moedas, chaves, orbes, itens de missão, da loja e únicos ficam de fora.
+- **Conferência:** o Enviar mapa anda pelo mapa a partir da chegada e recusa alavanca, baú ou porta onde ninguém chega.
+- **Atenção:** o Desfazer do mapa não desfaz um mecanismo. Copiar um pedaço do mapa não leva os mecanismos dele.
+
+Código: `static/editor_mechs.js`, `core/mechs.py`, `server/tools/map_mechs.py`. Detalhes: `server/README.md` "Mechanisms of a sent map (O1147)".
+
 ### Aprender com mapas e imagens (O1067)
 
 A Forge vem com o que aprendeu de 244 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
@@ -239,6 +278,12 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+### Terra podre e cripta infestada (O1170)
+
+O lote do par 125 traz 135 peças feitas por código. No editor de mapas elas são os temas `Terra podre` e `Cripta infestada`, com chão, paredes,
+bordas e enfeites próprios. Os fios, drenos e cascatas de ácido são colocados à mão: a cascata vai no piso a sudeste da parede.
+O par 125 ainda não foi montado, então o jogo não mostra essas peças.
+
 ### Abismo e céu astral (O1121)
 
 O lote do par 123 já traz 123 peças feitas por código: os chãos, bordas, pontes, paredes e enfeites de dois ambientes. No editor de mapas eles são os temas `Abismo em brasa` e `Céu astral` de qualquer gerador, as paletas `Cinders abyss` e `Cinders astral heaven` e palavras do painel de cenários (`abismo com carne`, `astral com nuvem`).
@@ -306,13 +351,14 @@ Código: `core/calendar_store.py`, `static/calendar.js`, `calendar_test.py`. Um 
 
 ## Nova caçada (O1086)
 
-A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de uma vez.
+A aba `Nova caçada` monta uma caçada inteira em seis passos e grava tudo de uma vez.
 
 1. **Ideia:** nome, faixa de nível e tema, ou um lugar que já existe na campanha.
 2. **Lugar:** tamanho, andares, capítulo e monstros. A Forge sugere os monstros pelo nível e procura espaço no mapa sozinha. `Montar o mapa` gera a zona de verdade e audita.
 3. **Saque:** itens que nenhum monstro derruba hoje, com o preço calculado pelo ouro da hora. É opcional.
 4. **Missão:** matar as criaturas, vencer o inimigo do fim e voltar à Arquivista. Os textos vêm com um rascunho nas duas línguas.
-5. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
+5. **NPC e cena:** alguém na cidade mais perto que fala do lugar e do inimigo, e uma cena na primeira vez que o jogador acha a zona. Os dois são opcionais.
+6. **Conferir:** teste numa cópia, uma diferença só, um desfazer só. Depois a tabela de preços é refeita e o painel de publicar abre com título e texto.
 
 - O inimigo do fim é uma versão forte e com nome de um monstro da zona. Chefe com luta própria fica no fim de um capítulo e se faz na aba `Campanha`.
 - A missão só aparece no jogo quando o mundo novo da campanha for instalado.
@@ -320,6 +366,14 @@ A aba `Nova caçada` monta uma caçada inteira em cinco passos e grava tudo de u
 - Código: `core/hunt_store.py`, `huntmaker.lua` (as regras do servidor), `static/huntmaker.js`, `hunt_test.py`. No servidor: `server/README.md` "Forge hunts (O1086)".
 
 Um lugar novo pede também o nome em inglês, que aparece para quem joga em inglês.
+
+**Pela frase (O1152).** O primeiro passo tem uma caixa de texto. Escreva, por exemplo, "pântano amaldiçoado, nível 300 a 350, com mortos-vivos e um rio, chefe Old Mirethroat" e clique em `Montar pela frase`. A Forge preenche os seis passos, mostra o que entendeu e diz quais palavras não usou.
+
+- O nível é obrigatório. O resto tem um valor padrão: tema, tamanho, andares, água, platôs, criaturas, nome do lugar, nome do inimigo e quantos matar.
+- Nada sai do computador e nenhuma IA é usada. As palavras em português e inglês ficam em `data/hunt_words.json`. Uma palavra nova entra lá.
+- O chefe da frase é o inimigo do fim da missão, uma versão forte de um monstro da zona. Uma luta própria se faz na aba da luta por fases.
+- A zona nova entra pelo nível, no meio das outras do capítulo.
+- Código: `core/hunt_words.py`. O NPC e a cena passam pelos mesmos montadores das abas NPCs e Cutscenes, e se mudam lá depois de gravados.
 
 ## Campanha (O1085)
 
@@ -472,6 +526,238 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+### Cutscenes (O1151)
+
+A aba **Cutscenes** monta uma cena numa linha do tempo. O palco toca a cena como o cliente toca.
+
+1. Escolha uma cena, ou um modelo em **Nova cena**: vazia, chegada a um lugar, alguém fala com você, o chefe aparece.
+2. Ponha passos no ponto da linha: faixas pretas, escurecer, tremer, câmera, legenda, figura, andar, virar, falar, sumir e efeito.
+3. Arraste um bloco para mudar a hora dele. Puxe a ponta direita para mudar a duração. As setas do teclado movem 0,1 segundo e Delete tira o passo.
+4. Clique no palco para escolher o lugar do passo selecionado. O lugar vai até 7 tiles para o lado e 5 para cima ou para baixo do jogador.
+5. Em **Quando toca**, escolha o momento: primeira entrada, um nível, uma zona descoberta, o fim de um ato ou o chefe de um ato vencido. Sem momento, só o comando `/cutscene CHAVE` toca a cena.
+
+- **Sobre o mapa aberto** põe a cena no lugar que você está olhando no Editor.
+- **Aparência de** copia a aparência de um monstro ou NPC.
+- Toda fala pede inglês e português. A cena precisa terminar com a câmera no jogador, sem faixas e com a tela clara.
+- Uma cena com momento toca uma vez por personagem. Quem já passou do momento não a vê.
+- São 30 números de cena. O número de uma cena tirada não volta a ser usado, porque ele marca quem já viu.
+
+Para ver no jogo, grave, abra **Testar no jogo** e digite `/cutscene CHAVE`.
+Partes: `core/cutscene_store.py`, `sceneplay.lua`, `static/cutscenes.js`, `static/cutscene_play.js`. Teste: `python3 -I tools/forge/cutscene_test.py`.
+
+### Raides e eventos (O1150)
+
+A aba **Raides e eventos** edita o conteúdo de grupo. O desenho das salas, os tempos e as ondas saem das regras do próprio servidor.
+
+- **Masmorras:** tema, salas, monstros, chefe, vida por dificuldade e prêmio. O desenho mostra a entrada, os grupos e o chefe, e a tabela diz quanto leva uma corrida em cada dificuldade.
+  - **Ajustar sozinho** acha um desenho com 100 monstros ou mais e acerta a vida do chefe e dos monstros para o tempo das outras masmorras.
+  - **Nova masmorra** começa por uma cópia. Dê um nome, um nível, um tema, um chefe e os monstros. Ela entra na fila das masmorras quando o servidor atualiza. Há 11 lugares livres. A arte da janela é a genérica.
+  - O nível das cinco masmorras de hoje é fixo, porque conquistas, textos e balanço dependem dele.
+- **Raide:** clique na sala do chefe. Fases, mecânicas, gritos, corredor, equipamento e prêmios. Texto novo pede o português ao lado. A ordem dos chefes é fixa. A vida e os ataques ficam na ficha do monstro.
+- **Invasões:** facções, comandantes, ondas e prêmios. Escolha o lugar e o número de defensores para ver cada onda. **Nova facção** entra no sorteio e não dá reputação.
+- **Mini-eventos:** ordem, duração, ouro, goblins, lugares e campeões, com cinco dias de agenda.
+
+O que quebraria uma regra do jogo aparece em vermelho e não grava. **Testar numa cópia** roda os testes e os modelos que leem o arquivo.
+Partes: `core/groups_store.py`, `groupplay.lua`, `static/groups.js`. Teste: `python3 -I tools/forge/groups_test.py`.
+
+### Laboratório de builds (O1155)
+
+A aba **Builds** monta dois personagens lado a lado e compara dano, vida e o tempo em cada chefe. Ela só lê o jogo.
+
+1. Escolha a classe e o nível de cada lado. O que ficar sem escolha segue o personagem comum daquele nível.
+2. Escolha a árvore pronta, a rotação de magias ou até cinco magias uma a uma, três pedras-chave, cinco cartas, três joias e os itens únicos.
+3. A tabela mostra a diferença, as barras mostram de qual magia vem o dano, e a lista mostra o tempo em cada chefe perto do nível.
+4. **Melhores combinações** testa toda árvore pronta com toda rotação e uma pedra-chave.
+
+- As contas são dos modelos de `server/tools`: `class_dps_model.py`, `survival_model.py`, `rotation_sim.py`, `keystone_model.py`, `card_set_model.py` e `tree_jewels_model.py`. São estimativas, não medidas no jogo.
+- Ficam de fora as passivas próprias dos itens únicos, o roubo de vida e de mana, e os efeitos de item que a tela lista. A varinha de um mago só conta pela magia que dá.
+- Abaixo do nível 600, mais ou menos, os modelos não têm caçada medida em toda faixa. Nesse caso o tempo de vida aparece como sem medida.
+- Código: `build_lab.py`, `core/build_lab_store.py`, `static/buildlab.js`, `build_lab_test.py`.
+
+### Montador de itens únicos (O1156)
+
+Aba Itens, botão Montar único. O editor de únicos que já existia muda atributos um a um. O montador cria um item inteiro.
+
+1. Escolha uma peça livre dos pacotes de itens. Ela dá o visual, o tipo e o peso. Uma arma só acerta com as classes e a partir do nível da peça.
+2. Escolha o nível, as classes, o nome e o texto nos dois idiomas.
+3. Os números vêm sugeridos: os da peça naquele nível, um quarto a mais, e os extras do único mais próximo. Ao lado de cada um aparece o que os únicos parecidos têm, e "acima" quando passa deles.
+4. Escolha o efeito especial entre as famílias do servidor e mude os números dele. O texto aparece como o jogador lê. O montador recusa um efeito fora do limite que o jogo aceita.
+5. Escolha quem larga e com que chance.
+
+Medir a força veste o item num personagem de cada classe, com a conta do laboratório de builds, e compara com os únicos do mesmo lugar e faixa. Essa conta não inclui o efeito especial.
+
+Testar numa cópia roda os testes de itens do servidor. Gravar escreve quatro arquivos, dentro de marcas próprias, e refaz o Codex, a wiki e os textos. A figura da wiki só é refeita com Pillow e numpy instalados. Um item feito aqui pode ser mudado ou tirado aqui. Quem já tem o item fica com ele.
+
+O item só aparece no jogo depois da atualização do servidor, e só com o par da peça (100 ou 113) ou mais novo.
+
+### Mapa de ligações (O1157)
+
+Aba Ligações. Procure um item, um monstro ou um NPC pelo nome ou pelo número. A página mostra todos os lugares do jogo que citam ele: saque, missões, chefes, masmorras, mapa, lojas e registros.
+
+- O desenho mostra quem aparece junto dele. Um clique num vizinho troca o centro, e o caminho fica no alto para voltar.
+- A página diz quantos lugares precisam de ajuste se ele sair do jogo. Tabelas de nomes, sons e figuras ficam em Registros e não contam.
+- Abrir leva à ferramenta que edita aquele lugar.
+- Um número igual que pode ser outra coisa, como um tempo ou uma vida, fica na lista Talvez.
+
+A busca lê os arquivos Lua, csv, json e xml do servidor. Arquivos gerados ficam de fora, porque a fonte deles já aparece. O mapa `.otbm` e o cliente não entram. Nada é gravado.
+
+### Jornada do jogador (O1158)
+
+Aba Jornada. Mostra o que abre em cada nível, do 1 ao 2500, numa linha de horas de jogo ou de níveis: sistemas, história, caçadas, fendas, masmorras, waystones, chefes, metas e as magias de uma classe.
+
+- As faixas escuras são os trechos longos sem novidade. O tamanho mínimo é seu, em horas, e você escolhe o que conta como novidade.
+- A tabela diz o que veio antes e o que vem depois de cada trecho.
+- Mundo troca entre a campanha e o mapa antigo.
+- Um sistema desligado aparece como círculo vazio e não conta.
+
+As horas vêm do modelo de níveis do servidor, para um jogador comum sozinho. Elas não foram medidas no jogo. Nada é gravado.
+
+Um sistema novo com `minLevel` no config precisa de uma linha em `SYSTEMS` de `journey.lua`. O teste avisa.
+
+### Artesanato e coleções (O1159)
+
+Aba Artesanato. Cada sistema mostra seus números e o que eles pedem de um jogador no nível escolhido: abates, ouro e horas. Estão ali orbes, gemas, essências, runas de encaixe, cubo de receitas, forja de raridade, troféus, joias da árvore, álbum de almas e conjuntos de cartas.
+
+- Mude um número e a conta se refaz, com o valor de antes ao lado.
+- A garantia do Divine e a das joias acompanham a chance sozinhas.
+- Testar numa cópia roda os testes e os modelos do servidor que leem aqueles arquivos.
+- Gravar muda só aqueles números, com backup, e refaz os arquivos gerados. Desfazer volta atrás.
+- Cartas e Receitas das mesas são para consulta. Um item abre no mapa de ligações.
+
+As contas usam a caça comum: os abates e o ouro por hora dos modelos do servidor e a mistura de monstros mágicos, raros e lendários. Bônus de achado, eventos e baús ficam de fora, então o tempo real costuma ser menor. As receitas das mesas são do jogo base, e a Forge não muda elas.
+
+### Loja e passe (O1160)
+
+Aba Loja, em três partes.
+
+- **Vitrine:** os destaques de cada semana, já sorteados como o servidor vai sortear, pelas próximas oito semanas. Dali se muda quantos são, o desconto e o que entra no sorteio. As promoções e a marca de novidade têm data de começo e de fim.
+- **Ofertas e preços:** cada oferta com o preço, o que ela dá e o botão Tirar da loja. O provador veste a peça no personagem, nas quatro direções.
+- **Passe:** o que se compra do passe. A trilha e os prêmios ficam na aba Temporada.
+
+A cada mudança, as regras de preço do servidor respondem embaixo: desconto fora do limite, coin que vira ouro, oferta que dá poder. O preço de uma aparência é livre, de 80 a 800 coins. Os preços do Pacto, do Premium, dos pacotes, dos serviços e dos consumíveis foram aprovados um a um, e um teste do servidor guarda cada valor.
+
+Asas, capas e peças de cabeça compradas têm o preço na tabela da arte, e aqui ele só aparece. Os trajes e montarias vêm de uma lista gerada: a Forge grava o preço na lista e também na ferramenta que a gera. Os pacotes de coins em dinheiro não estão nesta aba.
+
+### Conquistas, títulos e contos (O1161)
+
+Aba Conquistas, em três partes.
+
+- **Conquistas:** a lista inteira, nos dois idiomas. Uma conquista nova espera por uma de três coisas: abater um monstro certo número de vezes, chegar a uma zona da campanha ou terminar um conto. A Forge escreve um primeiro texto, e você muda à vontade. Dali saem também os pontos, o título do jogador e a recompensa.
+- **Títulos:** cada título do jogo com o sistema que o dá. Os que saem de mais de um sistema aparecem primeiro.
+- **Contos:** cada conto com o nível, os passos e a conquista dele. Um conto novo nasce na aba Nova caçada.
+
+No abate, conta todo jogador que feriu o monstro. O bicho invocado conta para o dono. Quem já terminou o conto ganha a conquista no próximo login. Abates e zonas visitadas contam a partir da instalação.
+
+Uma conquista tirada da lista guarda os pontos de quem já ganhou, e o nome interno dela nunca volta a ser usado. Só as feitas aqui podem sair.
+
+### Tarefas e ideias (O1162)
+
+Aba Tarefas: um quadro com quatro colunas, Chegou, A fazer, Fazendo e Feito. Cada cartão muda de coluna arrastando ou pela lista embaixo dele.
+
+- **Suas tarefas:** o botão Nova tarefa.
+- **Relatos dos jogadores:** no app admin, Painel > Bugs e sugestões > Copiar tudo. O texto colado traz os relatos feitos no jogo, com o lugar no mapa, e os bugs e as sugestões do Discord. Colar de novo só atualiza: o que o servidor encerrou vai para Feito ou Não vai entrar, e o que você escreveu fica.
+
+Em cada cartão há botões com a ferramenta que resolve. A Forge procura no texto nomes de item, monstro, NPC, magia, zona e conto, e depois palavras do assunto. Um relato com lugar abre o Editor naquele ponto. Se ela errar, escolha a aba dentro do cartão.
+
+Um bug do Discord em Feito ganha o botão Publicar a correção. Quando o servidor atualiza, o bot fecha o bug e responde aos jogadores. As sugestões se decidem na mensagem do bot no Discord.
+
+O quadro fica em `tools/forge/out/ideas.json`, só neste computador. A lista não traz nome, conta nem endereço de jogador.
+
+### Estúdio de divulgação (O1163)
+
+Aba Divulgação: a imagem e o texto de um post sobre uma zona da campanha, um chefe ou monstro, ou um item único.
+
+- **Imagem:** quadrado, retrato, story, paisagem e faixa de perfil, com o logo e as letras do site. A figura vem do par do cliente. Numa zona, você escolhe até três monstros.
+- **Fundo:** o castelo do site, uma imagem sua ou a vista do mapa aberto no Editor.
+- **Texto:** um primeiro rascunho com os dados do jogo, em português e em inglês. A Forge avisa se o texto cita outro jogo ou usa uma palavra que o projeto trocou.
+
+A data do beta vem de `website/tools/promo_source.json`, com o aviso de data prevista. Ela sai com um clique.
+
+A Forge não publica nada. Você salva a imagem, copia o texto e posta. Precisa de Pillow e numpy. O fundo que você mandou fica em `tools/forge/out/studio`.
+
+### Janelas do cliente (O1164)
+
+Aba Janelas: as janelas do cliente, desenhadas com as imagens e as letras do jogo.
+
+- **Mudar:** arraste uma peça, puxe o canto dela, use as setas ou escreva os valores ao lado. Dá para trocar cor, letra, texto e esconder.
+- **Computador e celular:** cada vista tem a sua tela. O que você muda na vista do celular vale só nele.
+- **Texto:** vai nos dois idiomas. A página avisa quando o mesmo texto aparece em outras janelas.
+- **Avisos:** a página diz quando a mudança faz um texto não caber, uma peça sair da janela ou um botão ficar pequeno para o dedo.
+- **Estilos:** muitas peças vêm de um estilo comum. A página abre o estilo, e mudar nele muda todas as janelas que o usam.
+
+O que o jogo cria enquanto roda não está nos arquivos: listas, itens e números aparecem vazios. A página não cria nem apaga peças, porque o código do jogo procura cada uma pelo nome.
+
+`Testar numa cópia` roda os testes da janela e as conferências do cliente. O jogo recebe a mudança no próximo pacote do cliente.
+
+A posição segue as regras do motor (`static/window_layout.js`) e o teste compara com uma foto do cliente. Os estilos do cliente base não estão no repositório: os números deles ficam em `data/window_base.json`.
+
+### Histórico (O1154)
+
+A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
+
+1. À esquerda ficam as mudanças ainda não publicadas e as últimas publicações, com os arquivos de cada uma. A busca acha qualquer arquivo pelo nome.
+2. Ao abrir um arquivo, a comparação é com a versão anterior. Em **Comparar com** estão as outras versões do Git e os backups que a Forge fez antes de cada gravação.
+3. Cada mudança é uma parte com nome, como `profiles > hollow rider`. Números e textos aparecem lado a lado, itens com o nome, aparências e imagens desenhadas, sons para ouvir.
+4. Marque o que deve voltar. `Testar numa cópia` roda as checagens daquele tipo de conteúdo. `Voltar` mostra a diferença e grava com backup, e o Desfazer do alto vale aqui também.
+
+- Uma parte que sozinha deixa o arquivo quebrado é recusada. Marque também a vizinha.
+- Um arquivo apagado volta inteiro. Imagem e som também voltam inteiros. Algumas imagens têm a soma guardada num arquivo `.sums` ao lado, que precisa voltar junto.
+- Arquivo gerado não volta por aqui. Volte o arquivo de onde ele sai, e o Publicar refaz o gerado.
+- Código: `core/history_store.py`, `static/history.js`, `history_test.py`.
+
+### Economia (O1153)
+
+A aba **Economia** responde: se eu mudar este saque ou este preço, quanto ouro o servidor tem daqui a algumas semanas? Ela não grava nada.
+
+1. A comparação é entre o jogo publicado, na `main`, e os arquivos como estão no seu computador. Mude um saque ou um preço nas outras abas, grave, e volte aqui.
+2. Em **E se?** some hipóteses sem gravar: preço ou chance de um item, saque de um monstro, todo o saque, ouro de fendas e masmorras, imposto do mercado.
+3. Em **Quem joga** e **Para onde vai o ouro** estão as suposições: quantos jogadores, quantas horas, quanto gastam. Mude para o que você espera. Se você colou dados novos na aba Jogadores, um botão usa o gasto real com poções.
+
+O resultado mostra o ouro no servidor, por personagem, em horas de caça e criado por semana. Avisa quando o ouro por hora muda 5% ou mais em algum nível e quando um conteúdo passa do limite do jogo.
+
+- O ouro por hora, o conteúdo e o tempo por nível vêm dos modelos do servidor (`loot_model.lua`, `gold_faucets_model.lua`, `progression_model.lua`). O número de jogadores e os gastos são suposições, então olhe a diferença entre as duas linhas mais do que o valor exato.
+- O jogador gasta o mesmo tanto de gold antes e depois, porque os preços são fixos. Só o imposto do mercado acompanha o que ele ganha.
+- O saque é medido nas caças perto dos níveis da tabela. Eventos, presentes do dia e peças raras vendidas a NPC ficam de fora.
+- A cópia do jogo publicado fica em `out/economy`. Código: `core/economy_store.py`, `economy.lua`, `static/economy.js`, `economy_test.py`.
+
+### Jogadores (O1149)
+
+A aba **Jogadores** mostra o que os jogadores fazem de verdade.
+
+1. No app admin, abra Painel, depois Saúde do jogo, e toque em **Copiar para o Forge**. No app do computador: Jogadores, Saúde do jogo, **Dados para o Forge**.
+2. Cole o texto na aba e toque em **Ler os dados**.
+
+O que aparece:
+
+- **Onde mais morrem:** os 20 quadrados do mapa com mais mortes. **Ver no mapa** leva até lá no Editor.
+- **Caçadas:** horas, monstros e mortes por hora. **Vazia** quer dizer que ninguém caçou e houve quem jogasse no nível. **Mortal** mata três vezes mais por hora que a caçada do meio da lista, com pelo menos 5 mortes.
+- **Chefes:** quantas vezes apareceram, caíram e mataram. **Ninguém vence** nunca caiu. **Fácil** caiu 10 vezes ou mais e não matou.
+- **Magias:** usos por hora jogada pelas classes que podem usar. **Sem uso** só aparece com 20 horas ou mais jogadas pela classe no nível.
+- **Quem mais mata:** os 30 monstros que mais matam.
+- **No mapa:** pinta as mortes ou o tempo caçando sobre o mapa aberto no Editor. Abra o mapa que está no servidor. Para um mapa enviado, escolha o nome dele na lista, porque no servidor ele fica em outro lugar.
+
+São só somas, sem nome, conta ou número de pessoas. As últimas 12 leituras ficam em `tools/forge/out/players/`, só neste computador.
+Partes: `core/players_store.py`, `static/players.js`, `server/tools/forge_data.py`. Teste: `python3 -I tools/forge/players_test.py`.
+
+### Testar com robôs (O1148)
+
+Na mesma janela, embaixo. Robôs jogam o conteúdo no servidor de teste, e um relatório diz o que acharam. Precisa do `game_dir` acima. O cliente não abre.
+
+- **Mapa:** abra o mapa no Editor e olhe para onde os jogadores chegam. Os robôs andam por tudo e caçam. O relatório mostra os monstros aonde ninguém chega, onde
+  travaram, onde morreram, a experiência por hora comparada com a normal do nível e o quanto do mapa foi visto. `Ver no mapa` leva até o ponto.
+- **Monstro ou chefe:** selecione na aba Monstros. De 1 a 5 robôs lutam numa arena vazia. O relatório mostra quanto durou, quem caiu, as fases e os avisos que levaram.
+- **No mapa:** o caminho dos robôs fica em azul, `!` onde travaram e `✕` onde morreram. Liga e desliga em `Teste com robôs`, nas camadas do Editor.
+- **Força:** cada robô tem o dano, a vida, a cura e a defesa do personagem típico da classe no nível, pelos modelos de equilíbrio. Equipamento não conta.
+- **Chefe:** a vida é a do arquivo do monstro. Um conteúdo que muda a vida do chefe, como uma masmorra, não entra nessa conta.
+- **Mecanismos do mapa (O1166):** os robôs puxam as alavancas na ordem certa, passam pela parede que abre, abrem baús e portas, usam passagens e pisam em
+  armadilhas e emboscadas. O relatório diz o que ninguém alcançou, a parede que fecha antes de alguém passar e a porta cujo item não está em nenhum baú dali.
+  Nesse último caso o robô recebe o item, para a porta também ser testada.
+- **NPCs (O1166):** um robô diz `hi`, pergunta até quatro palavras das que o NPC oferece entre chaves e diz `bye`. Ele não compra, não vende e não responde a perguntas de sim ou não.
+  O relatório diz qual NPC não respondeu e qual o servidor não conhece.
+- **O trecho testado** tem um limite de tamanho. Um mecanismo com uma parte fora dele não é testado, e o relatório diz qual.
+
+Código: `core/bots_store.py`, `bot_numbers.py`, `playtest/forge_bots.lua`, `static/robots.js`, `robots_test.py`. O login é o de `server/tools/loadtest.py`.
+
 ## Publicar (O1077)
 
 Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e leva até o pedido de mudança no GitHub.
@@ -567,6 +853,13 @@ python3 -I tools/forge/lua_form_test.py # configs e missões em formulário
 python3 -I tools/forge/objects_test.py  # montador de objetos (numpy e Pillow)
 python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
+
+**Casos de página (O1168).** `page_cases.js` abre o `index.html` de verdade com todos os scripts num DOM pequeno para Node (`page_dom.js`, sem
+dependências), contra um servidor da Forge de verdade. `page_run.py` roda os casos a partir dos `*_test.py` de cada área. Um caso novo cabe ali
+quando o defeito está no que a pessoa clica ou digita: desfazer, cancelar, colar, trocar de página com algo não gravado.
+
+**Trabalho não gravado.** Uma página que guarda edições se registra em `ForgePages` (começo de `static/forge.js`): `dirty` ou `draft`, e `reload`.
+O desfazer, o fechar do navegador e as janelas perguntam ali antes de perder algo. `forge_test.py` falha quando uma página que grava não está registrada.
 
 Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.
 

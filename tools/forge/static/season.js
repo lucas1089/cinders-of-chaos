@@ -14,9 +14,10 @@
   const copy = (v) => JSON.parse(JSON.stringify(v)), body = () => ({ one: st.one, shared: st.shared, track: st.track }), now = () => JSON.stringify(body()), dirty = () => now() !== st.base;
   const num = (v) => String(v).replace('.', ',');
 
-  async function activate() { if (st.d) return; $('sz-body').innerHTML = '<p class="muted">Lendo a temporada.</p>'; await open(); }
+  const me = window.ForgeBridge.page({ tab: 'season', dirty: () => st.d && dirty(), loaded: () => st.d, reload: () => open(st.one && st.one.id) });
+  async function activate() { if (me.fresh(st.d)) return; $('sz-body').innerHTML = '<p class="muted">Lendo a temporada.</p>'; await open(); }
   async function open(id) {
-    st.d = await M().load('season'); st.shared = copy(st.d.shared); st.track = copy(st.d.track); st.past = [];
+    clearTimeout(st.wait); st.asked += 1; st.d = await M().load('season'); st.shared = copy(st.d.shared); st.track = copy(st.d.track); st.past = [];
     st.one = copy(st.d.seasons.find((s) => s.id === id) || st.d.seasons[0]); st.base = now(); st.gain = null; draw(); await check();
   }
   /** a change: remembered for the way back, then drawn and judged */

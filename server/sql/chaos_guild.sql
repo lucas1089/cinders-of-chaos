@@ -138,14 +138,14 @@ CREATE TABLE IF NOT EXISTS `chaos_guild_stash_settings` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
 
 -- when a character was first seen in its guild (the stock guild_membership has no date). 0 = a member before O1006.
+-- guild.lua writes those rows at the start while the table is empty. Not here: this file runs again at every update, and a
+-- member who joined since would count as an old one who never waits.
 CREATE TABLE IF NOT EXISTS `chaos_guild_stash_members` (
   `player_id` int(11) NOT NULL,
   `guild_id` int(11) NOT NULL,
   `joined_at` int(10) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY (`player_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
-INSERT IGNORE INTO `chaos_guild_stash_members` (`player_id`, `guild_id`, `joined_at`)
-  SELECT `player_id`, `guild_id`, 0 FROM `guild_membership`;
 
 -- withdrawals a day per member and rule (day = Brasilia YYYYMMDD; rows older than a week are deleted at startup)
 CREATE TABLE IF NOT EXISTS `chaos_guild_stash_daily` (

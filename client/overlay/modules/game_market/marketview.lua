@@ -53,15 +53,18 @@ function V.timeLeft(sec)
   return tr('<1m')
 end
 
--- a typed amount: "1500", "1,500", "5k", "2.5m", "1b"; nil when it is not a whole positive number (0 allowed)
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typed(text)
+  local c = rawget(_G, 'ChaosLocale')
+  if c and c.parseAmount then return c.parseAmount(text) end
+  return tonumber(text)
+end
+
+-- a typed amount: "1500", "1,500", "1.500", "5k", "2.5m", "1b"; nil when it is not a whole positive number (0 allowed)
 function V.parseAmount(text)
-  text = tostring(text or ''):lower():gsub('[%s,]', '')
-  if text == '' then return 0 end
-  local num, suffix = text:match('^(%d+%.?%d*)([kmb]?)$')
-  if not num then return nil end
-  local v = tonumber(num)
-  if suffix == 'k' then v = v * 1000 elseif suffix == 'm' then v = v * 1000000 elseif suffix == 'b' then v = v * 1000000000 end
-  if v ~= floor(v) then return nil end
+  if not tostring(text or ''):find('%S') then return 0 end
+  local v = typed(text)
+  if not v or v ~= floor(v) then return nil end
   return v
 end
 
@@ -95,7 +98,7 @@ function V.checkSell(meta, form)
   if coins > 0 and (coins < pc.min or coins > pc.max) then
     return nil, tr('A coin price must be between %s and %s.', V.money(pc.min), V.money(pc.max))
   end
-  local count = floor(tonumber(form.count) or 1)
+  local count = (form.count or '') == '' and 1 or V.parseAmount(form.count) or 0
   if count < 1 or count > (tonumber(form.have) or 1) then return nil, tr('You do not have that many.') end
   return { gold = gold, coins = coins, days = tonumber(form.days) or (meta and meta.defaultDuration) or 3, count = count }
 end
@@ -195,12 +198,7 @@ function V.tierOptions(maxTier)
 end
 
 -- a whole number from a box: '' = 0, else nil when it does not read
-local function whole(text)
-  text = tostring(text or ''):gsub('%s', '')
-  if text == '' then return 0 end
-  if not text:match('^%d+$') then return nil end
-  return tonumber(text)
-end
+local whole = V.parseAmount
 
 -- the Modifiers section -> the filter fields the server reads (market_core.lua C.modFilter), or nil, why.
 -- form = { rows = { {key, min (text), tier} }, mode = 'all' | 'count', need (text), sockets, quality (texts),

@@ -130,7 +130,7 @@ function X.dropDetails(item, monster, pos)
 		end)
 		extra.monster = okM and mname or nil
 	end
-	if pos and ChaosTelemetry and ChaosTelemetry.marks and ChaosTelemetryCore and ChaosTelemetryCore.huntAreaOf then
+	if pos and ChaosTelemetry and ChaosTelemetry.huntAt then
 		pcall(function()
 			local p = {x = pos.x, y = pos.y, z = pos.z}
 			local label
@@ -138,7 +138,7 @@ function X.dropDetails(item, monster, pos)
 				local _, l = Chaos.instanceAt(pos)
 				label = l
 			end
-			extra.place = ChaosTelemetryCore.huntAreaOf(p, label, ChaosTelemetry.marks(), ChaosTelemetryConfig)
+			extra.place = ChaosTelemetry.huntAt(p, label)
 		end)
 	end
 	return D.dropDetails(tip, extra)

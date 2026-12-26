@@ -129,13 +129,64 @@ for lua in ('lua5.3', 'luajit'):
 
 # ---------------------------------------------------------------- step 8: marriage (O935)
 # a synthetic script made of the lines the step looks for (no other base text)
-LYNDA = '-- x\n' + '\n'.join(old.rstrip('\n') for old, _ in P.LYNDA_EDITS) + '\n-- y\n'
+WORDS = [old.rstrip('\n') for old, _ in P.LYNDA_EDITS]
+LYNDA = ('-- x\n' + '\n'.join(WORDS[:4]) + '\n' + P.LYNDA_DIALOG_START + '\nlocal function removeEngage()\nend\nend\n'
+         'local function confirmDivorce()\nlocal function divorce()\n' + '\n'.join(WORDS[4:]) + '\nend\nend\n'
+         + P.LYNDA_DIALOG_END + ', x)\n' + ''.join(old for old, _ in P.LYNDA_NODES) + '-- y\n')
 new, status = P.patch_lynda(LYNDA)
 check(status == 'patched' and P.LYNDA_MARK in new, 'step 8 patches the priest script')
 check("msg = msg .. '" not in new, 'step 8: the reply no longer repeats the player\'s words')
 check('ChaosMarriage.refusal(player, candidate)' in new and 'ChaosMarriage.payDivorce(player)' in new
       and 'ChaosMarriage.divorceFeeNote(player)' in new, 'step 8: the refusal and the fee hooks')
 check(P.patch_lynda(new) == (new, 'already'), 'step 8 is idempotent')
+# O1168: a server that has the words and the fee of before gets the new remove and divorce dialog
+words, status = P.patch_lynda_words(LYNDA)
+check(status == 'patched' and P.LYNDA_DIALOG_MARK not in words, 'step 8: the script of an earlier install')
+check(P.patch_lynda(words) == (new, 'patched'), 'step 8: an earlier install ends at the same script')
+odd = words.replace(P.LYNDA_NODES[0][0], '')
+check(P.patch_lynda(odd)[1].startswith('unexpected') and P.patch_lynda(odd)[0] == odd, 'step 8: another dialog is left alone')
+# the dialog itself, on a small keyword tree: one answer gives and takes once
+DIALOG = '''
+PROPOSED_STATUS, MARRIED_STATUS, ITEM_WEDDING_RING = 1, 3, 2121
+local status, spouse, items, gold, said = {[7] = 1, [8] = 3, [9] = 3}, {[7] = 9, [8] = 9, [9] = 8}, {}, 30000, {}
+function getPlayerMarriageStatus(g) return status[g] end
+function getPlayerSpouse(g) return spouse[g] end
+function setPlayerMarriageStatus(g, v) status[g] = v end
+function setPlayerSpouse(g, v) spouse[g] = v end
+function getPlayerNameById(g) return 'P' .. tostring(g) end
+function doPlayerAddItem(_, id, n) items[id] = (items[id] or 0) + n end
+function Player(cid) return {getGuid = function() return cid end} end
+ChaosMarriage = {divorceFeeNote = function() return '' end, divorceFeeMissing = function() return 'fee' end,
+    payDivorce = function() if gold < 10000 then return false end gold = gold - 10000 return true end}
+StdModule = {say = function() return true end}
+local npcHandler = {isFocused = function() return true end, say = function(_, t) said[#said + 1] = t end}
+local at, root = nil, {children = {}}
+local function add(node, words, fn) local c = {word = words[1], fn = fn, children = {}, parent = node} table.insert(node.children, c)
+    function c:addChildKeyword(w, f) return add(self, w, f) end return c end
+local keywordHandler = {addKeyword = function(_, w, f) return add(root, w, f) end}
+function keywordHandler:moveUp(cid, steps) assert(type(steps) == 'number') for _ = 1, steps do at = at.parent or root end end
+at = root
+local function hear(cid, text)
+    for _, node in ipairs({at, root}) do
+        for _, c in ipairs(node.children) do
+            if c.word == text then at = c if c.fn(cid, text, {}, {}, c) then return end end
+        end
+    end
+end
+%s
+%s
+hear(7, 'remove') for _ = 1, 5 do hear(7, 'yes') end
+assert(items[2121] == 1 and items[10503] == 1 and status[7] == 0, 'one ring and one box for one proposal')
+at = root hear(7, 'remove') hear(7, 'yes')
+assert(items[2121] == 1, 'nothing without a proposal')
+hear(8, 'divorce') hear(8, 'no') at = root hear(8, 'divorce') hear(8, 'divorce') hear(8, 'yes') hear(8, 'yes')
+assert(gold == 20000 and status[8] == 0 and status[9] == 0, 'the fee once, both free: ' .. gold)
+print('ok')
+''' % (P.LYNDA_DIALOG, ''.join(n for _, n in P.LYNDA_NODES))
+for lua in ('lua5.3', 'luajit'):
+    if testskip.which(lua):
+        r = subprocess.run([lua, '-e', DIALOG], capture_output=True, text=True)
+        check(r.returncode == 0 and r.stdout.strip() == 'ok', '%s: the priest answers once: %r %r' % (lua, r.stdout, r.stderr))
 broken = LYNDA.replace("msg = msg .. ' So this", "msg = msg .. 'So this")
 check(P.patch_lynda(broken)[1].startswith('unexpected') and P.patch_lynda(broken)[0] == broken,
       'step 8: a script that differs is left alone')

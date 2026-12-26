@@ -28,6 +28,9 @@ public final class GameHealthInfoTest {
                 && GameHealthInfo.balanceTimerArgs("x; id").equals("balance-report timer status"), "timer args");
         expect(GameHealthInfo.balanceLastArgs().equals("balance-report last"), "last args");
         expect(GameHealthInfo.seasonBuildsArgs().equals("season-builds --pt --notes"), "season builds args (O873)");
+        expect(GameHealthInfo.forgeDataArgs("7").equals("forge-data --days 7") && GameHealthInfo.forgeDataArgs("x; id").equals("forge-data --days 30"), "forge data args (O1149)");
+        expect("FORGE1:0123abcd:eJw+/==:".equals(GameHealthInfo.forgeLine("aviso\nFORGE1:0123abcd:eJw+/==:\nfim"))
+                && GameHealthInfo.forgeLine("forge-data: no-table") == null && GameHealthInfo.forgeLine(null) == null, "forge data line");
 
         String out = "ok=1\ndays=7\nnow=1791001800\nsince=1790398800\nonline_mean=11.7\nonline_peak=25\n"
                 + "online_peak_at=03/11 14h\nonline_busiest_hour=14\nonline_quietest_hour=5\nonline_sampled_hours=3\n"

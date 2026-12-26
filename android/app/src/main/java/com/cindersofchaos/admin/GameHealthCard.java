@@ -35,6 +35,7 @@ final class GameHealthCard {
     private final Ui ui;
     private final TextInputLayout days;
     private final MaterialButton load;
+    private final MaterialButton forge;
     final TextView summary; // O798: the closed line of the folded card
     private final LinearLayout out;
     private final TextInputLayout bDays;
@@ -103,6 +104,11 @@ final class GameHealthCard {
         load = ui.secondary("Atualizar saúde do jogo", R.drawable.ic_refresh);
         load.setOnClickListener(v -> load());
         b.addView(load, ui.gap(8));
+        b.addView(ui.help("Copiar para o Forge: onde os personagens morrem e caçam no mapa, as caçadas, os chefes e as magias "
+                + "do período, em uma linha de texto. Cole na aba Jogadores do Forge."), ui.gap(8));
+        forge = ui.secondary("Copiar para o Forge", R.drawable.ic_copy);
+        forge.setOnClickListener(v -> forgeData());
+        b.addView(forge, ui.gap(4));
         summary = ui.text("Toque em Atualizar");
         summary.setPadding(0, ui.dp(8), 0, 0);
         b.addView(summary);
@@ -184,6 +190,40 @@ final class GameHealthCard {
             summary.setText(g.headline());
             if (g.ok) {
                 show(g);
+            }
+        });
+    }
+
+    // O1149: one line of text for the Forge, on the clipboard
+    private void forgeData() {
+        int d = GameHealthInfo.days(Ui.value(days), GameHealthInfo.MAX_DAYS);
+        if (d < 0) {
+            days.setError("Digite de 1 a 90.");
+            return;
+        }
+        days.setError(null);
+        if (!a.store.configured()) {
+            a.snack("Configure o servidor na aba Config.", false);
+            return;
+        }
+        forge.setEnabled(false);
+        summary.setText("Juntando os dados para o Forge…");
+        a.remote(a.ctl(GameHealthInfo.forgeDataArgs(String.valueOf(d))), 120, (r, e) -> {
+            forge.setEnabled(true);
+            if (e != null || r == null) {
+                Friendly f = Friendly.ofException(e != null ? e : new IllegalStateException("sem resposta"));
+                summary.setText(f.title + ". " + f.detail);
+                return;
+            }
+            String line = GameHealthInfo.forgeLine(r.out);
+            if (line != null) {
+                a.copy(line, "Copiado: cole na aba Jogadores do Forge.");
+                summary.setText("Dados de " + d + " dias copiados. Mande o texto para o computador e cole na aba Jogadores do Forge.");
+            } else if (r.out != null && r.out.contains("forge-data: no-table")) {
+                summary.setText("As tabelas novas ainda não existem: atualize o servidor e reinicie o jogo.");
+            } else {
+                Friendly f = Friendly.ofResult(r.out, r.code == 0 ? 1 : r.code);
+                summary.setText(f.title + ". " + f.detail);
             }
         });
     }

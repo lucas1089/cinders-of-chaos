@@ -554,6 +554,15 @@ ok(okD, "use-with opens the window: " .. tostring(textD))
 eq(sent[1].action, "open"); eq(sent[1].opcode, 196)
 local d = sent[1].data
 eq(d.path, "3"); eq(d.id, 2400); eq(#d.offers, 3); eq(d.orbs, 1); eq(d.sig, V.signature(c1))
+-- O1168: the window counts the orbs the bench would spend, also those in the purse's pouch and in the stash
+do
+	local real = ChaosCraftingBench.spendable
+	ChaosCraftingBench.spendable = function(_, orb) return orb.id == 32257 and 3 or 0 end
+	sent = {}
+	ChaosCraftingBench.craft(player, "unveiling", c1, nil, nil)
+	eq(sent[1].data.orbs, 3, "the orbs of the purse and the stash")
+	ChaosCraftingBench.spendable = real
+end
 eq(orbCount, 1, "opening the window takes no orb")
 -- open again: the same three
 sent = {}

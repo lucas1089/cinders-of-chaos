@@ -13,15 +13,16 @@
   const PARTS = [['head', 'Cabelo'], ['body', 'Roupa'], ['legs', 'Calça'], ['feet', 'Botas']], MSG = [['greet', 'Saudação'], ['farewell', 'Despedida'], ['walkaway', 'Se o jogador vai embora']];
   const st = { key: '', d: null, pick: [], out: null, asked: 0, wait: 0, stale: false, job: null, lines: ['oi'], who: { lang: 'pt-BR', level: 100, gold: 1000, fight: false, items: {} }, names: {}, list: null };
 
+  const me = window.ForgeBridge.page({ tab: 'npcs', name: 'Montar NPC', modal: 'modal-npcmaker', draft: () => st.d, loaded: () => st.d, reload: () => open(st.key) });
   async function open(key) {
-    B().openModal('modal-npcmaker'); box().innerHTML = '<p class="muted">Abrindo o NPC.</p>';
+    me.base(); clearTimeout(st.wait); st.asked += 1; B().openModal('modal-npcmaker'); box().innerHTML = '<p class="muted">Abrindo o NPC.</p>';
     st.list = (await B().api('/api/npcmaker/list')).data;
     if (key) { const { ok, data } = await B().api(`/api/npcmaker?key=${encodeURIComponent(key)}`, { allowError: true }); if (!ok) { box().innerHTML = `<p>${esc(data.error)}</p>`; return; } start(key, data); } else start('', { ...copy(FRESH), windows: st.list.windows });
   }
   function start(key, d) {
     Object.assign(st, { key, d, was: copy(d), pick: d.npc.nodes.length ? [0] : [], out: null, lines: ['oi'], job: null });
     for (const r of [...d.buy, ...d.sell]) st.names[r.id] = r.name;
-    draw(); ask(); names();
+    draw(); me.base(); ask(); names();
   }
   const at = (path) => { let list = st.d.npc.nodes, n = null; for (const i of path) { n = list && list[i]; if (!n) return null; list = n.nodes; } return n; };
   const siblings = (path) => { const up = path.slice(0, -1); return up.length ? at(up).nodes : st.d.npc.nodes; };

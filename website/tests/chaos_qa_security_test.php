@@ -64,7 +64,7 @@ $res = $svc->webhook('mercadopago', $sign('555'), '{}', 'data.id=555&type=paymen
 $p = $db->rows('SELECT reversal, reversal_cents FROM chaos_coin_payments WHERE order_id = ?', array($id))[0];
 check($res[1] === 'reversal' && $p['reversal'] === 'refunded' && (int)$p['reversal_cents'] === 1000, 'partial refund after crediting flagged with its amount');
 
-// paid but not yet credited, then refunded in part: not credited
+// paid but not yet credited, then refunded in part: the player keeps the coins of the rest (O1169)
 $now += 7200;
 $id2 = $svc->createOrder(77, 'coins250', 'pix')['order_id'];
 $answers = array('POST https://api.mercadopago.com/v1/payments' => array('id' => 556, 'status' => 'pending',
@@ -74,7 +74,21 @@ $token2 = $db->rows('SELECT token FROM chaos_coin_payments WHERE order_id = ?', 
 $answers = array('GET https://api.mercadopago.com/v1/payments/556' => array('id' => 556, 'status' => 'approved', 'transaction_amount' => 24.90,
 	'currency_id' => 'BRL', 'external_reference' => $token2, 'payment_method_id' => 'pix', 'transaction_amount_refunded' => 5.00));
 $svc->webhook('mercadopago', $sign('556'), '{}', 'data.id=556&type=payment');
-check($db->rows('SELECT status FROM chaos_coin_orders WHERE id = ?', array($id2))[0]['status'] === 'refunded', 'partial refund before crediting: not credited');
+$row2 = static function () use ($db, $id2): array {
+	return $db->rows('SELECT o.status, p.reversal, p.reversal_cents, p.reversal_done, p.paid_at FROM chaos_coin_orders o JOIN chaos_coin_payments p ON p.order_id = o.id WHERE o.id = ?', array($id2))[0];
+};
+$p = $row2();
+check($p['status'] === 'paid' && $p['reversal'] === 'refunded' && (int)$p['reversal_cents'] === 500 && (int)$p['reversal_done'] === 0 && (int)$p['paid_at'] === $now,
+	'partial refund before crediting: the order is paid and the part is noted for the game');
+$again = static function (string $status, float $back) use (&$answers, $token2, $svc, $sign): string {
+	$answers = array('GET https://api.mercadopago.com/v1/payments/556' => array('id' => 556, 'status' => $status, 'transaction_amount' => 24.90,
+		'currency_id' => 'BRL', 'external_reference' => $token2, 'payment_method_id' => 'pix', 'transaction_amount_refunded' => $back));
+	return $svc->webhook('mercadopago', $sign('556'), '{}', 'data.id=556&type=payment')[1];
+};
+check($again('approved', 5.00) === 'already' && (int)$row2()['reversal_cents'] === 500, 'the same part again: nothing');
+check($again('approved', 8.00) === 'reversal' && (int)$row2()['reversal_cents'] === 800 && $row2()['status'] === 'paid', 'a larger part before the credit: noted, still paid');
+check($again('refunded', 24.90) === 'refunded' && $row2()['status'] === 'refunded', 'then all of it before the credit: closed, no coins');
+check($again('approved', 8.00) === 'already' && $row2()['status'] === 'refunded', 'a late answer about the part opens nothing again');
 
 // ------------------------------------------------------------------ a second, larger refund after crediting
 // order $id: refunded 10.00 of 24.90 and flagged above; the game server handled it, then the rest is refunded
@@ -86,6 +100,13 @@ $p = $db->rows('SELECT reversal, reversal_cents, reversal_done, reversal_coins F
 check($res[1] === 'reversal' && (int)$p['reversal_cents'] === 2490 && (int)$p['reversal_done'] === 0 && (int)$p['reversal_coins'] === 100,
 	'a larger refund raises reversal_cents and asks the game server again (it keeps what it took)');
 check($svc->webhook('mercadopago', $sign('555'), '{}', 'data.id=555&type=payment')[1] === 'already', 'the same refund again: nothing');
+// the provider says "refunded" with no amount after a part: all of it
+$db->exec('UPDATE chaos_coin_payments SET reversal_cents = 1000, reversal_done = 1 WHERE order_id = ?', array($id));
+$answers = array('GET https://api.mercadopago.com/v1/payments/555' => array('id' => 555, 'status' => 'refunded', 'transaction_amount' => 24.90,
+	'currency_id' => 'BRL', 'external_reference' => $token, 'payment_method_id' => 'pix', 'transaction_amount_refunded' => 0));
+$res = $svc->webhook('mercadopago', $sign('555'), '{}', 'data.id=555&type=payment');
+$p = $db->rows('SELECT reversal_cents, reversal_done FROM chaos_coin_payments WHERE order_id = ?', array($id))[0];
+check($res[1] === 'reversal' && (int)$p['reversal_cents'] === 2490 && (int)$p['reversal_done'] === 0, 'a whole refund without an amount after a part: the rest is taken back too');
 // a chargeback after a partial refund: the whole donation
 $now += 7200;
 $id4 = $svc->createOrder(77, 'coins250', 'pix')['order_id'];

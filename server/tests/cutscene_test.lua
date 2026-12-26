@@ -55,6 +55,8 @@ for _, s in ipairs(cfg.scenes) do
 	check(follow, s.id .. " gives the camera back")
 end
 
+cfg.nextIndex = 9 -- the made up scenes below use numbers no real scene has yet
+
 -- ------------------------------------------------------------------ the checks
 local function scene(steps, extra)
 	local s = {id = "t", index = 3, steps = steps}

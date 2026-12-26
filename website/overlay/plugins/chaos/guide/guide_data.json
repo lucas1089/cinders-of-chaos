@@ -39,7 +39,7 @@
 		{"level": 300, "cards": ["bosses"]},
 		{"level": 800, "cards": ["raid"]}
 	],
-	"anytime": ["weeklychest", "embercache", "season", "spelldamage", "dot", "increaseddamage", "bestiary", "defence", "achievements", "itemfinder", "guild", "pact", "potions", "shop"],
+	"anytime": ["weeklychest", "embercache", "season", "spelldamage", "dot", "increaseddamage", "bestiary", "defence", "achievements", "identify", "itemfinder", "guild", "pact", "potions", "shop"],
 	"cards": {
 		"tower": {
 			"title": {"en": "Infinity Tower", "pt-BR": "Infinity Tower"},
@@ -220,7 +220,7 @@
 			"level": null,
 			"menu": "Adventure > Season",
 			"rows": [
-				{"id": "who", "text": {"en": "Only a new character of level 7 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.", "pt-BR": "Só um personagem novo de nível 7 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."}},
+				{"id": "who", "text": {"en": "Only a new character of level 12 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.", "pt-BR": "Só um personagem novo de nível 12 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."}},
 				{"id": "drops", "text": {"en": "A reward track, rankings and season titles. Season of Ash: +10% experience from monsters.", "pt-BR": "Uma trilha de recompensas, rankings e títulos da temporada. Season of Ash: +10% de experiência dos monstros."}},
 				{"id": "death", "text": {"en": "Normal season characters follow the normal death rules. In Hardcore mode you have one life.", "pt-BR": "Personagens de temporada normais seguem as regras normais de morte. No modo Hardcore você tem uma vida."}},
 				{"id": "often", "text": {"en": "Season of Ash is coming soon. Only one season runs at a time.", "pt-BR": "Season of Ash chega em breve. Só uma temporada roda por vez."}}
@@ -357,7 +357,7 @@
 			"level": null,
 			"menu": "Hero > Achievements",
 			"rows": [
-				{"id": "what", "text": {"en": "193 achievements in 11 groups, from leveling and monsters to bosses, rifts, crafting and PvP. 12 stay secret until you earn them.", "pt-BR": "193 conquistas em 11 grupos, de subir de nível e monstros a chefes, Rifts, criação e PvP. 12 ficam secretas até você conseguir."}},
+				{"id": "what", "text": {"en": "196 achievements in 11 groups, from leveling and monsters to bosses, rifts, crafting and PvP. 12 stay secret until you earn them.", "pt-BR": "196 conquistas em 11 grupos, de subir de nível e monstros a chefes, Rifts, criação e PvP. 12 ficam secretas até você conseguir."}},
 				{"id": "who", "text": {"en": "Every player. Most unlock by themselves while you play.", "pt-BR": "Todo jogador. A maioria libera sozinha enquanto você joga."}},
 				{"id": "drops", "text": {"en": "Achievement points; many also give a title, gold, items, an outfit, a mount or a portal style. Finish every achievement of a group for its own title.", "pt-BR": "Pontos de conquista; muitas também dão um título, ouro, itens, um traje, uma montaria ou um estilo de portal. Complete todas as conquistas de um grupo para ganhar o título dele."}},
 				{"id": "often", "text": {"en": "Once each. Progress never goes back. Pick a title you earned in this window.", "pt-BR": "Uma vez cada. O progresso nunca volta. Escolha um título que você ganhou nesta janela."}}
@@ -412,6 +412,15 @@
 				{"id": "what", "text": {"en": "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", "pt-BR": "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."}},
 				{"id": "who", "text": {"en": "Every player. Start from a preset, then change any rule.", "pt-BR": "Todo jogador. Comece de um modelo e depois mude qualquer regra."}},
 				{"id": "often", "text": {"en": "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", "pt-BR": "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}}
+			]
+		},
+		"identify": {
+			"title": {"en": "Unidentified items", "pt-BR": "Itens não identificados"},
+			"level": null,
+			"menu": null,
+			"rows": [
+				{"id": "what", "text": {"en": "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", "pt-BR": "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."}},
+				{"id": "who", "text": {"en": "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 500 gold, and your first drop brings a few.", "pt-BR": "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 500 de ouro, e o seu primeiro item traz alguns."}}
 			]
 		},
 		"itemfinder": {

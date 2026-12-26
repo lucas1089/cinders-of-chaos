@@ -224,12 +224,59 @@ function M.descent()
 end
 
 -- ------------------------------------------------------------------ the Infinity Tower
+-- One climb from floor 1 to `floor`, the coins valued as infinitytower_run.lua banks them (COIN_VALUE there): the gold of
+-- every floor, the Crystal Coins of the milestone floors paid on every climb, and those the monsters of a solo floor drop
+-- (the bosses drop none). The first clears of a season are left out: they pay once.
+local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
+dofile("data/scripts/chaos/infinitytower_balance_core.lua")
+local TB = ChaosTowerBalanceCore
+
+local function towerFloorGold()
+	local f = assert(io.open("data/scripts/chaos/infinitytower_run.lua", "r"))
+	local n = f:read("*a"):match("\n\tfloorGold = (%d+),")
+	f:close()
+	return assert(tonumber(n), "infinitytower_run.lua: cfg.floorGold not found")
+end
+
+-- the mean gold in coins one kill of a floor drops; the tiers by the same roll of 1..100 the run uses
+function M.towerDropGold(f)
+	local mult = 0
+	for roll = 1, 100 do
+		local tier = TB.tierRoll(towerCfg, f, roll)
+		mult = mult + (tier and towerCfg.drops.tierMult[tier] or 1) / 100
+	end
+	local gold = 0
+	for _, d in ipairs(towerCfg.drops.items) do
+		if COIN_VALUE[d.id] and f >= (d.from or 1) then
+			local top = max(d.min, d.max + floor((d.perFloor or 0) * min(f, towerCfg.maxFloor) + 1e-9))
+			gold = gold + min(1, d.chance * mult / 10000) * (d.min + top) / 2 * COIN_VALUE[d.id]
+		end
+	end
+	return gold
+end
+
+-- the gold of one climb: floors, milestone coins, dropped coins
+function M.towerClimb(top)
+	local base, floors, milestone, drops = towerFloorGold(), 0, 0, 0
+	for f = 1, top do
+		floors = floors + base * min(f, towerCfg.maxFloor)
+		for _, it in ipairs(TB.rewardItems(towerCfg.rewards.repeatable, f, towerCfg.maxFloor)) do
+			milestone = milestone + (COIN_VALUE[it.id] or 0) * it.count
+		end
+		local n = TB.count(towerCfg, f, 1)
+		if f % towerCfg.bossEvery == 0 then
+			n = floor(n / towerCfg.bossHelperDivisor)
+		end
+		drops = drops + n * M.towerDropGold(f)
+	end
+	return floors, milestone, drops
+end
+
 function M.tower()
 	local t = BC.tower
-	local floorGold = 50 -- infinitytower_run.lua cfg.floorGold
-	local maxFloor = towerCfg.maxFloor or t.floor
-	add("run", string.format("Infinity Tower, floor %d", t.floor), t.level, floorGold * min(t.floor, maxFloor) * t.floorsPerHour,
-		t.kills, "orbs and Crystal Coins on milestone floors")
+	local floors, coins, drops = M.towerClimb(t.floor)
+	add("run", string.format("Infinity Tower, floors 1-%d", t.floor), t.level, (floors + coins + drops) / t.floor * t.floorsPerHour,
+		t.kills, "orbs on milestone floors")
 end
 
 -- ------------------------------------------------------------------ the generated dungeons
@@ -277,7 +324,6 @@ function M.worldboss()
 end
 
 -- ------------------------------------------------------------------ the act bosses of the campaign (O966)
-local COIN_VALUE = {[2148] = 1, [2152] = 100, [2160] = 10000}
 
 -- the mean coin gold of a monster file's loot: chance / 100000 x the mean count (1..countmax, the engine's roll) x the coin's value
 function M.fileCoins(path)

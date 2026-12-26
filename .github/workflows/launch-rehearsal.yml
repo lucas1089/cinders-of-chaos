@@ -10,6 +10,11 @@ name: Launch rehearsal
 
 on:
   workflow_dispatch:
+    inputs:
+      launch:
+        description: "Rehearsal date, YYYY-MM-DD HH:MM of Brasilia, a Friday (empty: the date of launch_config.lua). Only for this run: the launch date of the repository does not change"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -54,6 +59,14 @@ jobs:
 
       - name: Unit test of the rehearsal
         run: python3 -I chaos/tools/ci/launch_rehearsal_test.py
+
+      - name: Rehearsal date of this run
+        if: inputs.launch != ''
+        env:
+          LAUNCH: ${{ inputs.launch }}
+        run: |
+          at=$(python3 -I chaos/tools/ci/launch_rehearsal_core.py setlaunch --server chaos/server --date "$LAUNCH")
+          echo "Rehearsal date of this run: $at. The launch date of the repository did not change." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Rehearse the launch
         env:

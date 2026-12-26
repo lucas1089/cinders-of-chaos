@@ -160,7 +160,7 @@
       </button>`;
     }).join('');
     el.querySelectorAll('[data-id]').forEach((btn) => {
-      btn.addEventListener('click', () => selectSpell(btn.dataset.id, btn.dataset.src));
+      btn.addEventListener('click', () => { if (me.leave()) selectSpell(btn.dataset.id, btn.dataset.src); });
     });
   }
 
@@ -191,8 +191,10 @@
     renderList();
   }
 
+  const me = window.ForgeBridge.page({ tab: 'spells', dirty: () => state.dirty, loaded: () => state.loaded, now: true, reload: () => reload() });
   async function selectSpell(id, source = 'player') {
-    const { data } = await B().api(`/api/spells/detail?id=${encodeURIComponent(id)}&source=${encodeURIComponent(source)}`);
+    const mine = state.asked = (state.asked || 0) + 1, { data } = await B().api(`/api/spells/detail?id=${encodeURIComponent(id)}&source=${encodeURIComponent(source)}`);
+    if (mine !== state.asked) return; // another spell was chosen meanwhile
     state.selected = { id, source };
     state.detail = data;
     state.origEntry = JSON.parse(JSON.stringify(data.entry));
@@ -762,5 +764,5 @@
     }
   }
 
-  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave, openId: async (id) => { await activate(); await selectSpell(id); } };
+  window.ForgeSpells = { current: () => state.entry, values: () => { const a = state.entry.attrs || {}; return { name: a.name, words: a.words, level: Number(a.level) || 0, cls: (state.entry.vocations || [])[0] }; }, activate, reload, syncSaveButton, openDiffAndSave, openId: async (id) => { await activate(); if (me.leave()) await selectSpell(id); } };
 })();

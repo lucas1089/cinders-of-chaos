@@ -4,6 +4,7 @@ A config stays as its author wrote it: comments, order, spacing and code are nev
 """
 from __future__ import annotations
 
+import json
 import re
 from typing import Any, Dict, Iterator, List, Optional, Tuple
 
@@ -472,6 +473,11 @@ def _comments(root: Node, r: _Reader) -> None:
 
 
 # ---------------------------------------------------------------- changes
+def key_name(k: Any) -> str:
+    """a key as a table takes it: plain when it is a Lua name, else in brackets"""
+    return k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) and k not in _WORDS else f"[{k if isinstance(k, int) else quote(str(k))}]"
+
+
 def to_lua(value: Any, tabs: int = 0, wide: int = 110) -> str:
     """a plain value written the way the configs of the repository write it"""
     if value is None:
@@ -491,8 +497,7 @@ def to_lua(value: Any, tabs: int = 0, wide: int = 110) -> str:
     elif isinstance(value, dict):
         parts = []
         for k, v in value.items():
-            name = k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) and k not in _WORDS else f"[{k if isinstance(k, int) else quote(str(k))}]"
-            parts.append(f"{name} = {to_lua(v, tabs + 1, wide)}")
+            parts.append(f"{key_name(k)} = {to_lua(v, tabs + 1, wide)}")
     else:
         raise LuaError("Valor que não vira Lua.")
     line = "{" + ", ".join(parts) + "}"
@@ -656,27 +661,29 @@ def fields(text: str, at: str, sets: Dict[str, Any], drops: Tuple[str, ...] = ()
     if n.kind != "table" or not n.items:
         raise LuaError("Só uma tabela com campos muda assim.")
     spans: List[Tuple[int, int, str]] = []
-    for key in drops:
-        c = n.child(key)
-        if c is None:
+    gone = [c for c in n.items if c.keyed and c.key in drops]
+    first = len(n.items)  # the ones at the end with no comma after them go together, with the comma before the first of them
+    while n.items[-1].stop == n.items[-1].end and first and n.items[first - 1] in gone:
+        first -= 1
+    if first < len(n.items):
+        spans.append((n.items[first - 1].end if first else n.items[0].head, n.items[-1].end, ""))
+    for c in gone:
+        if c in n.items[first:]:
             continue
         a, b = c.head, c.stop
-        if c is n.items[-1] and len(n.items) > 1 and c.stop == c.end:
-            a = n.items[n.items.index(c) - 1].end  # the comma before the last one goes with it
-        else:
-            while b < len(text) and text[b] in " \t":
-                b += 1
-            line = text.rfind("\n", 0, a) + 1
-            if text[b:b + 1] == "\n" and not text[line:a].strip():
-                a, b = line, b + 1  # it had the line for itself
-            elif text[b:b + 1] == "\n" and text[a - 1] == " ":
-                a -= 1
+        while b < len(text) and text[b] in " \t":
+            b += 1
+        line = text.rfind("\n", 0, a) + 1
+        if text[b:b + 1] == "\n" and not text[line:a].strip():
+            a, b = line, b + 1  # it had the line for itself
+        elif text[b:b + 1] == "\n" and text[a - 1] == " ":
+            a -= 1
         spans.append((a, b, ""))
     new, deep = [], _tabs(text, n)
     for key, value in sets.items():
         c = n.child(key)
         if c is None:
-            new.append(f"{key} = {to_lua(value, deep)}")
+            new.append(f"{key_name(key)} = {to_lua(value, deep)}")
         elif plain(c, text) != value or c.kind == "code":
             spans.append((c.start, c.end, to_lua(value, deep)))
     if new:
@@ -735,3 +742,29 @@ def view(n: Node, text: str, starts: Optional[List[int]] = None) -> Dict[str, An
     else:
         d["v"] = n.value
     return d
+
+
+def merge(node: Node, value: Any, text: str, spans: List[Tuple[int, int, str]], deep: int) -> None:
+    """the places where plain data differs from a node, as spans for `apply`: what stays keeps its text and its comments"""
+    if plain(node, text) == value:
+        return
+    if node.kind == "table" and isinstance(value, dict) and node.items and all(c.keyed and c.key in value for c in node.items) and len(node.items) == len(value):
+        for c in node.items:
+            merge(c, value[c.key], text, spans, deep + 1)
+    elif node.kind == "table" and isinstance(value, list) and len(value) == len(node.items):
+        for c, v in zip(node.items, value):
+            merge(c, v, text, spans, deep + 1)
+    elif node.kind == "table" and isinstance(value, list):
+        have = {json.dumps(plain(c, text), sort_keys=True): text[c.start:c.end] for c in node.items}
+        pad = "\t" * (deep + 1)
+        rows = [have.get(json.dumps(v, sort_keys=True)) or to_lua(v, deep + 1, 140) for v in value]
+        spans.append((node.start, node.end, "{\n" + ",\n".join(pad + r for r in rows) + "\n" + "\t" * deep + "}"))
+    else:
+        spans.append((node.start, node.end, to_lua(value, deep)))
+
+
+def apply(text: str, spans: List[Tuple[int, int, str]]) -> str:
+    for a, b, new in sorted(spans, reverse=True):
+        text = text[:a] + new + text[b:]
+    parse(text)
+    return text

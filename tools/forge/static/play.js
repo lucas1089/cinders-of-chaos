@@ -83,20 +83,21 @@
     await load(); const a = document.activeElement, busy = a && a.closest && a.closest('#play-body') && /INPUT|SELECT/.test(a.tagName);
     if (st.job && st.job.status === 'running') { const { ok, data } = await B().api(`/api/jobs/${st.job.id}`, { allowError: true }); if (ok) st.job = data; }
     if (!busy) draw();
+    await window.ForgeRobots.refresh();
   }
-  function loop() {
+  function loop() { // the robots' part draws itself
     clearTimeout(st.timer);
     if ($('modal-play').classList.contains('hidden')) return;
-    st.timer = setTimeout(async () => { try { await refresh(); } catch (e) { /* the Forge is closing */ } loop(); }, st.job && st.job.status === 'running' ? 700 : 3000);
+    st.timer = setTimeout(async () => { try { await refresh(); } catch (e) { /* the Forge is closing */ } loop(); }, (st.job && st.job.status === 'running') || window.ForgeRobots.busy() ? 700 : 3000);
   }
   /** at: a place of the open map, else what the tab shows */
   async function open(at) {
     st.target = at && at.z !== undefined ? { kind: 'map', text: `o mapa em volta de ${at.x}, ${at.y}, ${at.z}`, x: at.x, y: at.y, z: at.z } : await targetOf(); await load();
     if (st.target.level) st.level = st.target.level;
     if (st.target.cls) { const c = st.state.classes.find((q) => q.name === st.target.cls); if (c) st.cls = c.id; } else if (st.target.level && !st.cls && st.state.classes.length) st.cls = st.state.classes[0].id;
-    B().openModal('modal-play'); draw(); loop();
+    B().openModal('modal-play'); draw(); await window.ForgeRobots.open(Object.assign({}, st.target, st.target.kind === 'map' ? {} : { level: st.target.level }), st.state.ready); loop();
   }
   document.addEventListener('DOMContentLoaded', () => { $('btn-play').onclick = () => guard(() => open()); });
   if (document.readyState !== 'loading') $('btn-play').onclick = () => guard(() => open());
-  window.ForgePlay = { open };
+  window.ForgePlay = { open, radius: () => st.radius };
 })();

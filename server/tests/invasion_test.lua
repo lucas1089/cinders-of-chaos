@@ -215,10 +215,13 @@ do
 	eq(I.playerFactor(100, cfg.players), cfg.players.maxFactor, "player factor capped")
 	eq(I.playerFactor(0, cfg.players), 1, "0 players counts as 1")
 	local t1, t5 = I.tierChances(1, cfg.tiers), I.tierChances(5, cfg.tiers)
-	eq(t1.magic, 10, "wave 1 magic 10%")
-	eq(t5.magic, 26, "wave 5 magic 26%")
-	eq(t5.rare, 10, "wave 5 rare 10%")
-	eq(t5.legendary, 4, "wave 5 legendary 4%")
+	-- the numbers of the config may move (Forge, O1150): the rule is what is held here
+	for _, k in ipairs({"magic", "rare", "legendary"}) do
+		eq(t1[k], cfg.tiers[k][1], "wave 1 " .. k)
+		eq(t5[k], cfg.tiers[k][1] + 4 * cfg.tiers[k][2], "wave 5 " .. k)
+	end
+	t5 = I.tierChances(5, {magic = {10, 4}, rare = {2, 2}, legendary = {0, 1}})
+	eq(t5.magic .. " " .. t5.rare .. " " .. t5.legendary, "26 10 4", "10 + 4 x 4, 2 + 4 x 2, 4 x 1")
 	local rng = I.lcg(3)
 	local tiers = {normal = 0, magic = 0, rare = 0, legendary = 0}
 	for _ = 1, 10000 do
@@ -255,10 +258,11 @@ do
 		eq(inPacks, w.count, "every monster in a pack")
 		total = total + w.count
 	end
-	eq(total, 10 + 14 + 18 + 22 + 26, "90 invaders over 5 waves")
-	ok(lastLevels / 26 > firstLevels / 10, "later waves are stronger")
+	local wv = cfg.waves
+	eq(total, wv.count * wv.base + wv.perWave * wv.count * (wv.count - 1) / 2, "the invaders of every wave")
+	ok(lastLevels / (wv.base + wv.perWave * (wv.count - 1)) > firstLevels / wv.base, "later waves are stronger")
 	local big = I.planWave(cfg, area, faction, 1, 5, rng)
-	eq(big.count, 16, "5 players: x1.6")
+	eq(big.count, math.floor(wv.base * 1.6 + 0.5), "5 players: x1.6")
 	local boss = I.planBoss(cfg, area, faction, 1)
 	eq(boss.name, "Sanguidrake", "boss below the area level")
 	eq(boss.rename, "Sanguidrake the Unburied", "boss renamed")
@@ -266,7 +270,7 @@ do
 	ok(boss.dmg >= cfg.boss.minMult and boss.dmg <= cfg.boss.maxDmg, "boss damage scaled")
 	local high = I.planBoss(cfg, {level = 400}, faction, 3)
 	eq(high.name, "The Ashen Count", "higher area -> stronger boss")
-	eq(high.health, math.floor(2500 * 400 * 1.3), "boss health x player factor")
+	eq(high.health, math.floor(cfg.boss.hpPerLevel * 400 * 1.3), "boss health x player factor")
 	local low = I.planBoss(cfg, {level = 5}, cfg.factions.minotaurs, 1)
 	eq(low.name, "Ironbrow", "no boss low enough -> the lowest")
 	eq(low.health, cfg.boss.minHealth, "boss health at least minHealth")

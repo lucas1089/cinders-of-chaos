@@ -585,6 +585,8 @@ end
 -- the bench's Salvage mode (salvage.lua) works on the same backpack paths, selection and answers
 ChaosCraftingBench = {itemAt = itemAt, walk = walk, pathOf = pathOf, inBackpack = inBackpack, backpackOf = backpackOf,
 	sendState = sendState, sendResult = sendResult, craft = craft,
+	-- what the bench can spend of an orb: the bags, the pouch in the purse and the stash
+	spendable = function(player, orb) return carried(player, orb.id) + stashCount(player, orb) end,
 	select = function(player, sel) selected[player:getId()] = sel end}
 
 -- the level gate (C.config.minLevel); the tutorial's orb station (newplayer_tutorial.lua, a level 1 character) is let through

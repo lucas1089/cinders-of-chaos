@@ -111,9 +111,20 @@ local function destroyWidget(t)
   t.widget, t.render = nil, nil
 end
 
+-- the items of a tile changed or left: their tooltips are not those of what lies there next
+local function forgetTips(key)
+  local prefix = 'gl:' .. key .. ':'
+  for _, cache in ipairs({ tipCache, tipPending }) do
+    for k in pairs(cache) do
+      if k:sub(1, #prefix) == prefix then cache[k] = nil end
+    end
+  end
+end
+
 local function dropTile(key)
   local t = tiles[key]
   if t then
+    forgetTips(key)
     destroyWidget(t)
     tiles[key] = nil
   end
@@ -410,6 +421,7 @@ local function scan()
           local sig = c.sig
           if t.sig ~= sig then
             t.sig = sig
+            forgetTips(key)
             if t.rows then t.rows = nil changed = true end
           end
           if not t.rows and (t.askedSig ~= sig or t0 - (t.askedAt or 0) >= RETRY_S) then
@@ -483,7 +495,8 @@ local function labelAt(pos)
 end
 
 local function tipKey(l)
-  return 'gl:' .. GL.posKey(l.t.pos) .. ':' .. tostring(l.row.s) .. ':' .. tostring(l.row.id) .. ':' .. tostring(l.row.c)
+  return 'gl:' .. GL.posKey(l.t.pos) .. ':' .. tostring(l.row.s) .. ':' .. tostring(l.row.id) .. ':' .. tostring(l.row.c) ..
+    ':' .. tostring(l.row.r) .. ':' .. tostring(l.row.nm) -- two rolls of one item are two tooltips
 end
 
 local function showHoverTip(l)
@@ -520,8 +533,10 @@ end
 
 local function onTip(data)
   local p = type(data.p) == 'table' and data.p or {}
+  local prefix = 'gl:' .. GL.posKey({ x = tonumber(p[1]) or -1, y = tonumber(p[2]) or -1, z = tonumber(p[3]) or -1 }) .. ':' ..
+    tostring(data.s) .. ':' .. (data.id and tostring(data.id) .. ':' or '') -- a late answer for another item fills nothing
   for key in pairs(tipPending) do
-    if key:find('^gl:' .. (tonumber(p[1]) or -1) .. ',' .. (tonumber(p[2]) or -1) .. ',' .. (tonumber(p[3]) or -1) .. ':' .. (tonumber(data.s) or -1) .. ':') then
+    if key:sub(1, #prefix) == prefix then
       tipPending[key] = nil
       if type(data.tip) == 'table' then tipCache[key] = data.tip end
     end

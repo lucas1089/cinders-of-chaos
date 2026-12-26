@@ -11,7 +11,14 @@
   const moved = () => Boolean(st.note) && JSON.stringify(st.note) !== st.first, body = () => ({ note: st.note, was: st.was });
   const leave = () => !moved() || window.confirm('Largar o que foi escrito nesta nota?');
 
-  async function activate() { if (st.d) return; $('nw-body').innerHTML = '<p class="muted">Lendo as notas.</p>'; st.d = await M().load('news'); st.from = st.d.last; draw(); }
+  const me = window.ForgeBridge.page({ tab: 'news', dirty: () => moved(), loaded: () => st.d, reload: () => load() });
+  async function activate() { if (me.fresh(st.d)) return; $('nw-body').innerHTML = '<p class="muted">Lendo as notas.</p>'; await load(); }
+  /** the notes of the files; the open one is read again, or closed when it is gone */
+  async function load() {
+    clearTimeout(st.timer); st.turn += 1; const first = !st.d; st.d = await M().load('news'); if (first) st.from = st.d.last;
+    const n = st.was && st.d.notes.find((x) => x.name === st.was && !x.why); st.note = null; if (n) pick(n); else { st.was = ''; draw(); }
+  }
+  const pick = (n) => open({ id: n.id, draft: n.draft, head: n.head, title: n.title, intro: n.intro, sections: n.sections }, n.name);
   function open(note, was) { st.note = copy(note); st.was = was; st.first = was ? JSON.stringify(st.note) : ''; st.res = null; draw(); check(); }
 
   function draw() {
@@ -21,7 +28,7 @@
       <div class="lf-bar"><span class="lf-count" id="nw-count"></span><button type="button" class="btn btn-secondary" data-do="try">Testar numa cópia</button><button type="button" class="btn btn-primary" data-do="save">Ver diferença e gravar</button></div>`;
     $('nw-body').querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => go(doing[b.dataset.do]); });
     $('nw-from').onchange = (e) => { if (e.target.value) st.from = e.target.value; };
-    $('nw-body').querySelectorAll('[data-note]').forEach((b) => { b.onclick = () => { const n = st.d.notes.find((x) => x.name === b.dataset.note); if (n.why) { B().toast(n.why, true); return; } if (leave()) open({ id: n.id, draft: n.draft, head: n.head, title: n.title, intro: n.intro, sections: n.sections }, n.name); }; });
+    $('nw-body').querySelectorAll('[data-note]').forEach((b) => { b.onclick = () => { const n = st.d.notes.find((x) => x.name === b.dataset.note); if (n.why) { B().toast(n.why, true); return; } if (leave()) pick(n); }; });
     edit(); side(); count();
   }
 

@@ -1691,6 +1691,15 @@ local function processKill(monster, corpse)
 		if forged and ChaosItemMods.afterDrop then
 			ChaosItemMods.afterDrop(corpse)
 		end
+		if forged and ChaosIdentify and ChaosIdentify.dropped then -- O1176: the first unidentified drop is explained
+			for slot = 0, corpse:getSize() - 1 do
+				local item = corpse:getItem(slot)
+				if item and ChaosIdentify.is(item) then
+					pcall(ChaosIdentify.dropped, owner)
+					break
+				end
+			end
+		end
 	end
 	-- 2c. veiled modifiers and the Orb of Unveiling (veiled.lua): kills in high content only
 	if ChaosVeiled and ChaosVeiled.onCorpse then
@@ -1754,7 +1763,8 @@ local function processKill(monster, corpse)
 		local item = (L.addToCorpse(corpse, e.id, 1))
 		if item then
 			if ChaosMakeUnique then
-				ChaosMakeUnique(item)
+				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
+				makeUnique(item)
 			end
 			bonus[#bonus + 1] = "{" .. e.name .. "}"
 			local effect = globalByName(u.effect, u.fallbackEffect)

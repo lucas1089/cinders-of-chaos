@@ -256,6 +256,15 @@ async def run(a):
     return out
 
 
+def reason(e):
+    """why the probe stopped: the class and the message, the account, its password and the character cut out"""
+    text = '%s: %s' % (type(e).__name__, e)
+    for k, word in (('CHAOS_LIVE_PASSWORD', '(password)'), ('CHAOS_LIVE_CHARACTER', '(character)'), ('CHAOS_LIVE_ACCOUNT', '(account)')):
+        if os.environ.get(k):
+            text = text.replace(os.environ[k], word)
+    return ' '.join(text.split())[:200]
+
+
 def main(argv):
     p = argparse.ArgumentParser()
     p.add_argument('--server', required=True)
@@ -273,7 +282,7 @@ def main(argv):
         samples = asyncio.run(run(a))
         err = None
     except Exception as e:  # noqa: BLE001
-        samples, err = [], type(e).__name__    # the class only: a message may carry a name
+        samples, err = [], reason(e)
     data = {'facts': {}, 'samples': []}
     if os.path.isfile(a.out):
         with open(a.out) as f:

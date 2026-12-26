@@ -11,13 +11,14 @@
   const pc = (v) => String(v).replace('.', ','), stat = (k) => (st.d.stats[k] || { name: k }).name, title = (k) => k.replace(/^ironsage$/, 'Iron Sage').replace(/^bonelord$/, 'Bone Lord').replace(/^\w/, (c) => c.toUpperCase());
   const power = (k) => !st.d.stats[k], many = () => Object.keys(st.ed.nodes).length + st.ed.added.length + st.ed.links.add.length + st.ed.links.del.length;
 
+  const me = window.ForgeBridge.page({ tab: 'tree', dirty: () => many(), loaded: () => st.d, reload: async () => { const cam = { ...st.cam }, sel = st.sel; await open(); st.cam = cam; choose(st.by.has(sel) ? sel : 0); } });
   async function activate() {
-    if (st.d) { fit(); paint(); return; }
+    if (me.fresh(st.d)) { fit(); paint(); return; }
     $('tr-body').innerHTML = '<p class="muted">Lendo a árvore.</p>';
     await open();
   }
   async function open() {
-    st.d = await M().load('tree'); st.ed = blank(); st.past = []; st.out = null;
+    clearTimeout(st.wait); st.asked += 1; st.stale = false; st.d = await M().load('tree'); st.ed = blank(); st.past = []; st.out = null;
     await Promise.all(st.d.sheets.map((s) => st.img[s] || new Promise((ok) => { const i = new Image(); i.onload = () => { st.img[s] = i; ok(); }; i.onerror = ok; i.src = `/api/tree/sheet?name=${s}`; })));
     merge(); frame(); side(); fit(true); paint(); show();
   }

@@ -289,10 +289,9 @@
     find.addEventListener('input', () => { st.cfgFind = find.value; draw(); });
   }
   // a taken back file is read again
-  document.addEventListener('forge:undo', async () => {
-    if (!st.cfgDoc) return;
+  window.ForgeBridge.page({ tab: 'credits', dirty: () => st.cfgDoc.dirty, loaded: () => st.cfgDoc, now: true, reload: async () => {
     try { st.cfgDoc = await window.ForgeLua.open(st.cfgDoc.name); if (st.sub === 'configs') renderBody(); } catch (_) { st.cfgDoc = null; }
-  });
+  } });
 
   function renderBody() {
     const el = $('ops-body');
@@ -343,6 +342,6 @@
   }
 
   /** a config opened in its form, from another tab */
-  async function openConfig(name) { await activate('configs'); st.cfgDoc = await window.ForgeLua.open(name); st.cfgFind = ''; st.cfgQ = name; renderBody(); }
+  async function openConfig(name) { await activate('configs'); if (st.cfgDoc && st.cfgDoc.dirty && !window.confirm('Há mudanças não gravadas neste arquivo. Descartar?')) return; st.cfgDoc = await window.ForgeLua.open(name); st.cfgFind = ''; st.cfgQ = name; renderBody(); }
   window.ForgeOps = { activate, openConfig };
 })();

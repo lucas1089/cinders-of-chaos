@@ -20,6 +20,8 @@ C.KINDS = {
 	shake = {"ms", "px"}
 }
 C.LOOK = {"type", "head", "body", "legs", "feet", "addons"}
+-- the moments a scene can play at by itself -> what its `of` is
+C.WHEN = {login = "nothing", level = "number", zone = "string", act = "string", boss = "string"}
 
 local function int(v)
 	v = tonumber(v)
@@ -52,6 +54,20 @@ function C.checkScene(cfg, s)
 	local idx = int(s.index)
 	if not idx or idx < 0 or idx >= (cfg.maxScenes or 30) then
 		bad("index must be 0.." .. ((cfg.maxScenes or 30) - 1))
+	end
+	if idx and cfg.nextIndex and idx >= cfg.nextIndex then
+		bad("index must be below nextIndex")
+	end
+	if s.when ~= nil then
+		local want = type(s.when) == "table" and C.WHEN[s.when.on]
+		if not want then
+			bad("when.on is not a moment")
+		elseif want == "nothing" and s.when.of ~= nil or want ~= "nothing" and type(s.when.of) ~= want or s.when.of == "" then
+			bad("when.of does not fit " .. s.when.on)
+		end
+		if not s.once then
+			bad("a scene with a moment needs once = true")
+		end
 	end
 	if type(s.steps) ~= "table" or #s.steps == 0 then
 		bad("no steps")
@@ -170,6 +186,26 @@ function C.find(cfg, id)
 		end
 	end
 	return nil
+end
+
+-- the scenes of a moment, in the order of the config. A level also gives the scenes of the levels jumped over (from `was`)
+function C.at(cfg, on, of, was)
+	local out = {}
+	for _, s in ipairs(cfg and cfg.scenes or {}) do
+		local w = s.when
+		if w and w.on == on then
+			local hit = w.of == of
+			if on == "level" then
+				hit = w.of <= of and w.of > (was or of - 1)
+			elseif on == "boss" then
+				hit = tostring(w.of):lower() == tostring(of):lower()
+			end
+			if hit then
+				out[#out + 1] = s
+			end
+		end
+	end
+	return out
 end
 
 -- the ms the scene lasts: the end of its last step

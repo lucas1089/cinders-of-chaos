@@ -5,6 +5,7 @@ across all 273 unique items.
 """
 from __future__ import annotations
 
+import html
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -25,13 +26,13 @@ def parse_chaos_items_xml(raw_text: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for m in ITEM_BLOCK_RE.finditer(raw_text):
         indent, head, body = m.group(1), m.group(2), m.group(3)
-        head_attrs = dict(HEAD_ATTR_RE.findall(head))
+        head_attrs = {k: html.unescape(v) for k, v in HEAD_ATTR_RE.findall(head)}  # plain text: the writer escapes it again
         raw_id = head_attrs.get("id", "").strip()
         if not raw_id.isdigit():
             continue
         attrs: List[Dict[str, str]] = []
         for am in ATTR_TAG_RE.finditer(body):
-            attrs.append({"key": am.group(1), "value": am.group(2)})
+            attrs.append({"key": html.unescape(am.group(1)), "value": html.unescape(am.group(2))})
         extra_head = {k: v for k, v in head_attrs.items() if k not in ("id", "article", "name")}
         entry: Dict[str, Any] = {
             "id": int(raw_id),

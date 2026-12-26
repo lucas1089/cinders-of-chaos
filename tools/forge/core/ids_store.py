@@ -17,7 +17,11 @@ SLUG_RE = re.compile(r"^[a-z][a-z0-9_]{1,32}$")
 STORAGE_ROW_RE = re.compile(r"^\|\s*(71\d{5})(?:\s*-\s*(71\d{5}))?\s*\|\s*(.+?)\s*\|$", re.M)
 OPCODES_BLOCK_RE = re.compile(r"ChaosOpcodes\s*=\s*\{(.*?)\n\}", re.S)
 OPCODE_ENTRY_RE = re.compile(r"^\s*([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(\d+)\s*,?(?:\s*--\s*(.*))?$", re.M)
-AID_LINE_RE = re.compile(r"\b(aid|actionId|action_id|gateBlock)\s*=\s*(?:\{\s*(\d+)\s*,\s*(\d+)\s*\}|(\d+))")
+OPCODE_LINE_RE = re.compile(r"^ChaosOpcodes\.(\w+)\s*=\s*(\d+)[^\S\n]*(?:--[^\S\n]*(.*))?$", re.M)  # the ones added after the first table
+AID_LINE_RE = re.compile(r"\b(aid|AID|\w*[aA]ctionId|action_id|gateBlock)\s*=\s*(?:\{\s*(\d+)\s*,\s*(\d+)\s*\}|(\d+))")
+AID_TABLE_RE = re.compile(r"\b(aid|actionId|action_id)\s*=\s*\{([^{}]*)\}")
+AID_NAMED_RE = re.compile(r"\b(\w+)\s*=\s*(\d+)")
+AID_BLOCK_RE = re.compile(r"\b(47\d{3})(?:\s*(?:-|\.\.|to)\s*(47\d{3}))?\b")  # the 47xxx numbers are the action ids of ours
 MINIEVENTS_SLOTS_RE = re.compile(r"slots\s*=\s*\{([^}]+)\}")
 MINIEVENTS_ROT_RE = re.compile(r"rotation\s*=\s*\{([^}]+)\}")
 QUOTED_STR_RE = re.compile(r'"([^"]+)"')
@@ -32,6 +36,7 @@ class IdsStore:
         self.opcodes: List[Dict[str, Any]] = []
         self.opcode_collisions: List[Dict[str, Any]] = []
         self.aids: List[Dict[str, Any]] = []
+        self.aid_tens: set[int] = set()
         self.reload()
 
     def _repo(self) -> Path:
@@ -106,17 +111,16 @@ class IdsStore:
         if p.is_file():
             txt = p.read_text(encoding="utf-8", errors="replace")
             bm = OPCODES_BLOCK_RE.search(txt)
-            if bm:
-                by_val: Dict[int, List[str]] = {}
-                for m in OPCODE_ENTRY_RE.finditer(bm.group(1)):
-                    name = m.group(1)
-                    val = int(m.group(2))
-                    note = (m.group(3) or "").strip()
-                    ops.append({"name": name, "opcode": val, "note": note[:160]})
-                    by_val.setdefault(val, []).append(name)
-                for val, names in sorted(by_val.items()):
-                    if len(names) > 1:
-                        collisions.append({"opcode": val, "names": names})
+            by_val: Dict[int, List[str]] = {}
+            for m in [*(OPCODE_ENTRY_RE.finditer(bm.group(1)) if bm else ()), *OPCODE_LINE_RE.finditer(txt)]:
+                name = m.group(1)
+                val = int(m.group(2))
+                note = (m.group(3) or "").strip()
+                ops.append({"name": name, "opcode": val, "note": note[:160]})
+                by_val.setdefault(val, []).append(name)
+            for val, names in sorted(by_val.items()):
+                if len(names) > 1:
+                    collisions.append({"opcode": val, "names": names})
         ops.sort(key=lambda x: x["opcode"])
         self.opcodes = ops
         self.opcode_collisions = collisions
@@ -132,45 +136,37 @@ class IdsStore:
         return 0
 
     def _load_aids(self) -> None:
-        chaos_dir = self._repo() / "server" / "data" / "scripts" / "chaos"
+        data = self._repo() / "server" / "data"
         out: List[Dict[str, Any]] = []
         seen: set[tuple[str, str, str]] = set()
-        if chaos_dir.is_dir():
-            for p in sorted(chaos_dir.glob("*_config.lua")):
-                txt = p.read_text(encoding="utf-8", errors="replace")
-                for m in AID_LINE_RE.finditer(txt):
-                    key = m.group(1)
-                    if m.group(2) and m.group(3):
-                        lo, hi = int(m.group(2)), int(m.group(3))
-                        val = f"{lo}-{hi}"
-                    else:
-                        lo = hi = int(m.group(4))
-                        val = str(lo)
-                    if lo < 100 or lo > 65535:
-                        continue
-                    sig = (p.name, key, val)
-                    if sig in seen:
-                        continue
-                    seen.add(sig)
-                    out.append({"file": f"server/data/scripts/chaos/{p.name}", "key": key, "start": lo, "end": hi, "value": val})
+        tens: set[int] = set()  # the blocks of ten a number of ours falls in, whatever its line calls it
+
+        def take(numbers: str) -> None:
+            for m in AID_BLOCK_RE.finditer(numbers):
+                tens.update(range(int(m.group(1)) // 10, int(m.group(2) or m.group(1)) // 10 + 1))
+
+        for p in [*sorted((data / "scripts" / "chaos").rglob("*.lua")), *sorted((data / "lib").glob("*.lua"))]:
+            txt = p.read_text(encoding="utf-8", errors="replace")
+            take(txt)
+            rows = [(m.group(1), int(m.group(2) or m.group(4)), int(m.group(3) or m.group(4))) for m in AID_LINE_RE.finditer(txt)]
+            rows += [(f"{t.group(1)}.{m.group(1)}", int(m.group(2)), int(m.group(2))) for t in AID_TABLE_RE.finditer(txt) for m in AID_NAMED_RE.finditer(t.group(2))]
+            for key, lo, hi in rows:
+                val = f"{lo}-{hi}" if hi != lo else str(lo)
+                sig = (p.name, key, val)
+                if lo < 100 or lo > 65535 or sig in seen:
+                    continue
+                seen.add(sig)
+                out.append({"file": p.relative_to(self._repo()).as_posix(), "key": key, "start": lo, "end": hi, "value": val})
+        readme = self._repo() / "server" / "README.md"
+        for line in readme.read_text(encoding="utf-8", errors="replace").splitlines() if readme.is_file() else ():
+            if "action id" in line:
+                take(line)
         out.sort(key=lambda x: (x["start"], x["file"]))
-        self.aids = out
+        self.aids, self.aid_tens = out, tens
 
     def next_free_aid(self) -> int:
-        used_ranges = [(a["start"], a["end"]) for a in self.aids if 47000 <= a["start"] <= 49999]
-        used_ranges.sort()
-        cur = 47200
-        for s, e in used_ranges:
-            if e < cur:
-                continue
-            if cur + 9 < s:
-                return cur
-            if cur <= e:
-                cur = e + 1
-                rem = cur % 10
-                if rem:
-                    cur += 10 - rem
-        return cur
+        """the first of ten numbers nothing of ours names; 0 when 47200-47999 is full"""
+        return next((t * 10 for t in range(4720, 4800) if t not in self.aid_tens), 0)
 
     def overview(self) -> Dict[str, Any]:
         with self._lock:

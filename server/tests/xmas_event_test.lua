@@ -264,7 +264,9 @@ Chaos = {
 		return key
 	end,
 	isTester = function(player) return player.tester == true end,
-	broadcast = function(t, text) sent[#sent + 1] = {id = 0, text = text} end,
+	broadcast = function(t, text, ...)
+		sent[#sent + 1] = {id = 0, text = select("#", ...) > 0 and string.format(text, ...) or text}
+	end,
 	giveOrInbox = function(player, id, n)
 		player.items[id] = (player.items[id] or 0) + n
 		return n, 0
@@ -512,6 +514,13 @@ check(not X.isOpen(xmas), "still shut after a restart")
 Chaos.keepValue(decorCfg.globalStorage.force, decorCfg.keptAs.force, 0)
 restart.forget(gstorages)
 check(X.isOpen(xmas), "open again by the window")
+-- O1168: the texts name the city of the tree
+eq(X.cityName(), "Cinderhold", "the old map")
+ChaosCampaign = {active = function() return true end, idx = {cities = {{name = "Porto Teste"}, {name = "Outra"}}}}
+X.open = false
+globals.ChaosXmasEventTick.onThink(1000)
+check(X.open == true and sent[#sent].text:find("Porto Teste", 1, true) ~= nil, "a campaign map: its first city: " .. tostring(sent[#sent].text))
+ChaosCampaign = nil
 print = realPrint
 os.time = realTime
 

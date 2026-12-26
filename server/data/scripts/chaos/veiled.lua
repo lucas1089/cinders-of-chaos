@@ -96,6 +96,15 @@ local function result(player, ok, text, item)
 	Chaos.send(player, OPCODE, "result", {ok = ok and true or false, text = text and Chaos.tx(player, text) or text, veil = veil})
 end
 
+-- the orbs the bench would spend from (crafting.lua): also those in the pouch of the purse and in the stash (O1168)
+local function orbCount(player)
+	local bench, def = ChaosCraftingBench, C.orbByKey[V.config.orbKey]
+	if bench and bench.spendable and def then
+		return bench.spendable(player, def)
+	end
+	return player:getItemCount(V.orbId)
+end
+
 -- orb.dialog (crafting.lua craft): roll or read the three choices and open the window. Returns ok, text, item.
 local function openDialog(player, item)
 	local list = V.offers(item)
@@ -111,7 +120,7 @@ local function openDialog(player, item)
 	local rarity = C.rarityOf(item)
 	Chaos.send(player, OPCODE, "open", {path = path, id = item:getId(), clientId = it and it:getClientId() or 0,
 		name = C.itemName(item), rarity = rarity, rarityName = rarity > 0 and C.rarityName(rarity) or nil,
-		level = M.itemLevelOf(item), sig = V.signature(item), orbs = player:getItemCount(V.orbId),
+		level = M.itemLevelOf(item), sig = V.signature(item), orbs = orbCount(player),
 		offers = V.offerView(list)})
 	return true, "Choose one of the three veiled modifiers in the Unveil window.", item
 end

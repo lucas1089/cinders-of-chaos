@@ -1042,6 +1042,7 @@ function login.onLogin(player)
 	player:registerEvent("ChaosNemesisGuardMana")
 	player:registerEvent("ChaosNemesisExtended")
 	player:registerEvent("ChaosNemesisLogout")
+	NE.pending[player:getGuid()] = nil -- a death inside the 3 s warning runs no logout: the flag would stay for good (O1168)
 	if not cfg().enabled then
 		return true
 	end

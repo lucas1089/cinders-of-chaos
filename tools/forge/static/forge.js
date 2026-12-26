@@ -1,15 +1,81 @@
+/* Cinders Forge: what every page and window shares about unsaved work. A page that keeps what it loaded says so here once: `dirty` when
+   something typed is not saved, `reload` to read its file again. The undo, the browser's close and the windows ask here. Runs in Node too. */
+(function (root) {
+  'use strict';
+  const OVER = new Set(['modal-diff', 'modal-cmdk', 'modal-owner', 'modal-guide']); // these lie over another window and give it back
+  /** env: tab() the page on screen, label(p) its name, ask(text), toast(text, bad), windows() every window of the sheet, sheet(open) */
+  function make(env) {
+    const pages = [], sure = (fn) => { try { return Boolean(fn()); } catch (_) { return false; } }; // a page not loaded yet has nothing to lose
+    let shown = '', under = [];
+    const open = (p) => !p.modal || p.modal === shown || under.includes(p.modal);
+    const dirty = (p) => open(p) && (!p.old || p.keeps) && sure(p.draft ? () => p.first !== undefined && JSON.stringify(p.draft()) !== p.first : p.dirty || (() => false));
+    const words = (list) => { const n = [...new Set(list.map(env.label))]; return `As mudanças que você não gravou em ${n.join(', ')} serão perdidas. Continuar?`; };
+    const ask = (list) => !list.length || Boolean(env.ask(words(list)));
+    /** p: tab, modal for a window, dirty() or draft() (compared with the one at base()), loaded(), reload(), keeps: a reload leaves the draft */
+    function page(p) {
+      pages.push(p);
+      return { dirty: () => dirty(p), leave: () => ask(dirty(p) ? [p] : []), base: () => { p.first = JSON.stringify(p.draft()); },
+        /** true when what is loaded still holds; false once after the files changed: the page reads again */
+        fresh: (loaded) => { const ok = Boolean(loaded) && !p.old; p.old = false; return ok; } };
+    }
+    const unsaved = () => pages.filter(dirty);
+    /** the files changed under the pages: by our own undo (asked before), or elsewhere: then a page with unsaved work keeps it */
+    async function changed(mine) {
+      const kept = [];
+      for (const p of pages) {
+        if (!p.reload || !open(p) || !sure(p.loaded)) continue;
+        if (!mine && !p.keeps && dirty(p)) { kept.push(p); continue; }
+        if (!p.modal && !p.now && env.tab() !== p.tab) { p.old = true; continue; }
+        p.old = false; try { await p.reload(); } catch (e) { env.toast(e.message, true); }
+      }
+      if (kept.length) env.toast(`Um arquivo voltou atrás. O que você não gravou ficou na tela: ${[...new Set(kept.map(env.label))].join(', ')}.`, true);
+    }
+    const paint = () => { env.windows().forEach((w) => w.classList.toggle('hidden', w.id !== shown)); env.sheet(Boolean(shown)); };
+    function openModal(id) {
+      if (!env.windows().some((w) => w.id === id)) throw new Error(`Janela ${id} não existe.`);
+      if (!OVER.has(id)) under = []; else if (shown && shown !== id) under = [...under.filter((q) => q !== id), shown];
+      shown = id; paint();
+    }
+    function closeModals() { shown = ''; under = []; paint(); }
+    /** the person closes the window on top: the covered one comes back, a maker with unsaved work asks; false when they stay */
+    function dismiss() {
+      if (under.length) { shown = under.pop(); paint(); return true; }
+      if (!ask(pages.filter((p) => p.modal && dirty(p)))) return false;
+      closeModals(); return true;
+    }
+    /** every window goes, asked once */
+    const dismissAll = () => { if (!ask(pages.filter((p) => p.modal && dirty(p)))) return false; closeModals(); return true; };
+    return { page, unsaved, mayLose: () => ask(unsaved().filter((p) => !p.keeps)), changed, openModal, closeModals, dismiss, dismissAll, shown: () => shown };
+  }
+  /** the save of the difference window: one at a time; when the file was refused the button works again */
+  function saver(button, isOpen, toast) {
+    let fn = null;
+    return { set: (f) => { fn = f; }, drop: () => { fn = null; }, run: async () => {
+      if (!fn) return; const mine = fn, was = button.disabled; fn = null; button.disabled = true;
+      try { await mine(); } catch (e) { toast(e.message, true); } finally { if (isOpen() && !fn) { fn = mine; button.disabled = was; } }
+    } };
+  }
+  const api = { make, saver };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ForgePages = api;
+}(typeof window === 'undefined' ? globalThis : window));
 (() => {
   'use strict';
+  if (typeof document === 'undefined') return; // Node reads only the part above
 
   const TABS = [
     { id: 'monsters', g: 'content', pt: 'Monstros', en: 'Monsters', phase: 1, ready: true },
     { id: 'items', g: 'content', pt: 'Itens', en: 'Items', phase: 2, ready: true, descPt: 'Grade de sprites, atributos, bônus do Cinders, regras de equipar e XML isolado com .bak.' },
     { id: 'spells', g: 'content', pt: 'Magias', en: 'Spells', phase: 3, ready: true, descPt: 'Formulário de magias, Forms, Despertar, prévia de efeitos e calculadora de dano.' },
     { id: 'vocations', g: 'content', pt: 'Vocações', en: 'Vocations', phase: 3, ready: true, descPt: 'Cartões lado a lado das 21 classes, matriz por nível e sistemas próprios.' },
+    { id: 'groups', g: 'world', pt: 'Raides e eventos', en: 'Raids and events', phase: 8, ready: true, descPt: 'As masmorras, a raide, as invasões e os mini-eventos: salas, ondas, chefes e prêmios, com o tempo de cada luta.' },
+    { id: 'scenes', g: 'content', pt: 'Cutscenes', en: 'Cutscenes', phase: 8, ready: true, descPt: 'Cenas numa linha do tempo: câmera, falas, figuras e efeitos, e quando cada uma toca.' },
     { id: 'season', g: 'content', pt: 'Temporada', en: 'Season', phase: 8, ready: true, descPt: 'O passe, os desafios, os marcos e os poderes da temporada, e o rascunho da próxima.' },
     { id: 'tree', g: 'content', pt: 'Árvore de passivas', en: 'Passive tree', phase: 8, ready: true, descPt: 'Os nós da árvore: atributos, classes, ligações e nós novos, com o teste das construções.' },
     { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', g: 'content', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
+    { id: 'crafts', g: 'content', pt: 'Artesanato', en: 'Crafting', phase: 8, ready: true, descPt: 'Orbes, gemas, essências, forja, troféus, joias, cartas e receitas, com chance, ouro e horas.' },
+    { id: 'feats', g: 'content', pt: 'Conquistas', en: 'Achievements', phase: 8, ready: true, descPt: 'Conquistas ligadas a monstro, zona ou conto, os títulos de todos os sistemas e os contos.' },
+    { id: 'shop', g: 'content', pt: 'Loja', en: 'Store', phase: 8, ready: true, descPt: 'Preços, vitrine da semana, promoções e passe, com cada aparência vestida no personagem.' },
     { id: 'map', g: 'world', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'editor', g: 'world', pt: 'Editor', en: 'Editor', phase: 8, ready: true, descPt: 'Editor de mapas: pincéis, geradores, busca, diagnóstico e teste andando.' },
     { id: 'hunt', g: 'world', pt: 'Nova caçada', en: 'New hunt', phase: 8, ready: true, descPt: 'Uma caçada inteira num fluxo só: lugar, monstros, saque, inimigo do fim e missão.' },
@@ -18,9 +84,18 @@
     { id: 'sprites', g: 'art', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', g: 'art', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'sounds', g: 'art', pt: 'Sons', en: 'Sounds', phase: 8, ready: true, descPt: 'Ouvir, trocar e ajustar o volume dos sons do jogo, e a voz de cada monstro.' },
+    { id: 'windows', g: 'art', pt: 'Janelas', en: 'Windows', phase: 8, ready: true, descPt: 'As janelas do cliente: mova e mude o tamanho, a cor e o texto das peças, no computador e no celular.' },
+    { id: 'studio', g: 'art', pt: 'Divulgação', en: 'Promotion', phase: 8, ready: true, descPt: 'Imagem e texto de uma zona, um chefe ou um item, prontos para você revisar e postar.' },
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
+    { id: 'buildlab', g: 'check', pt: 'Builds', en: 'Builds', phase: 8, ready: true, descPt: 'Monte dois personagens e compare dano, vida e tempo em cada chefe.' },
+    { id: 'journey', g: 'check', pt: 'Jornada', en: 'Journey', phase: 8, ready: true, descPt: 'O que abre em cada nível, as horas de jogo até lá e os trechos longos sem novidade.' },
+    { id: 'links', g: 'check', pt: 'Ligações', en: 'Links', phase: 8, ready: true, descPt: 'Tudo que usa um item, um monstro ou um NPC, e o que para de funcionar sem ele.' },
+    { id: 'history', g: 'check', pt: 'Histórico', en: 'History', phase: 8, ready: true, descPt: 'Antes e depois de qualquer conteúdo, e a volta de uma parte só.' },
+    { id: 'economy', g: 'check', pt: 'Economia', en: 'Economy', phase: 8, ready: true, descPt: 'O que uma mudança de saque ou de preço faz com o ouro do servidor em semanas.' },
+    { id: 'ideas', g: 'check', pt: 'Tarefas', en: 'Tasks', phase: 8, ready: true, descPt: 'O quadro do que fazer, com os bugs e as sugestões dos jogadores, e a ferramenta certa de cada um.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
+    { id: 'players', g: 'check', pt: 'Jogadores', en: 'Players', phase: 8, ready: true, descPt: 'Onde os jogadores morrem, as caçadas vazias, os chefes que ninguém vence e as magias sem uso.' },
     { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
     { id: 'texts', g: 'check', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', g: 'check', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
@@ -36,6 +111,20 @@
     items: 'M14 4l6-1-1 6-9 9-4-1-1-4zM6 17l-3 4M5 13l6 6',
     spells: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM8 21h8',
     vocations: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6',
+    scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
+    groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
+    history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    windows: 'M4 5h16v14H4zM4 9h16M7 7h.01M13 13h4v3h-4z',
+    studio: 'M4 10v4h3l7 4V6l-7 4zM17 9a4 4 0 0 1 0 6',
+    ideas: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
+    feats: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8',
+    shop: 'M4 9h16l-1 12H5zM8 9V7a4 4 0 0 1 8 0v2',
+    crafts: 'M5 21h14M7 21l2-6h6l2 6M4 9h12l4 3-4 3H9c-3 0-5-2-5-6zM9 9V5h5v4',
+    journey: 'M4 20c6 0 4-8 10-8s4-8 6-8M4 20v-4M20 4h-4M14 12h.01',
+    links: 'M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 7l3 9M16.500 8.500L13 16M9 5l6 1',
+    buildlab: 'M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 14h9',
+    economy: 'M3 17l6-6 4 4 8-9M15 6h6v6',
+    players: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     npcs: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
     quests: 'M7 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h9a3 3 0 0 0 3 3M7 3v15M10 8h5M10 12h5',
     map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
@@ -231,6 +320,34 @@
       if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {
       if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'scenes') {
+      if (window.ForgeCutscenes) window.ForgeCutscenes.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'groups') {
+      if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'history') {
+      if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'windows') {
+      if (window.ForgeWindows) window.ForgeWindows.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'studio') {
+      if (window.ForgeStudio) window.ForgeStudio.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'ideas') {
+      if (window.ForgeIdeas) window.ForgeIdeas.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'feats') {
+      if (window.ForgeFeats) window.ForgeFeats.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'shop') {
+      if (window.ForgeShop) window.ForgeShop.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'crafts') {
+      if (window.ForgeCrafts) window.ForgeCrafts.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'journey') {
+      if (window.ForgeJourney) window.ForgeJourney.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'links') {
+      if (window.ForgeLinks) window.ForgeLinks.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'buildlab') {
+      if (window.ForgeBuildLab) window.ForgeBuildLab.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'economy') {
+      if (window.ForgeEconomy) window.ForgeEconomy.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'players') {
+      if (window.ForgePlayers) window.ForgePlayers.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {
       if (window.ForgeHealth) window.ForgeHealth.activate().catch((e) => toast(e.message, true));
     } else if (id === 'credits') {
@@ -358,7 +475,7 @@
       el.innerHTML += `<div class="muted" style="padding:8px;font-size:11.5px;text-align:center;">+${list.length - 600} (refine a busca)</div>`;
     }
     el.querySelectorAll('[data-mid]').forEach((btn) => {
-      btn.addEventListener('click', () => selectMonster(btn.dataset.mid));
+      btn.addEventListener('click', () => { if (!(state.dirty && state.selectedId === btn.dataset.mid)) selectMonster(btn.dataset.mid); });
     });
   }
 
@@ -366,7 +483,8 @@
     if (state.dirty && id !== state.selectedId) {
       if (!confirm('Existem alterações não gravadas. Descartar e abrir outro monstro?')) return;
     }
-    const { data } = await api(`/api/monsters/detail?id=${encodeURIComponent(id)}`);
+    const mine = state.asked = (state.asked || 0) + 1, { data } = await api(`/api/monsters/detail?id=${encodeURIComponent(id)}`);
+    if (mine !== state.asked) return; // another monster was chosen meanwhile
     state.selectedId = id;
     state.detail = data;
     state.origModel = clone(data.model);
@@ -1227,18 +1345,26 @@
     }).join('\n');
   }
 
-  function openModal(id) {
-    $('modal-backdrop').classList.remove('hidden');
-    $('modal-backdrop').setAttribute('aria-hidden', 'false');
-    ['modal-diff', 'modal-create', 'modal-cmdk', 'modal-publish', 'modal-play', 'modal-spelldraw', 'modal-bossfight', 'modal-npcmaker', 'modal-lootplan', 'modal-owner', 'modal-guide', 'modal-item-create', 'modal-item-copy', 'modal-spell-create', 'modal-text-new'].forEach((mid) => {
-      $(mid).classList.toggle('hidden', mid !== id);
-    });
+  /* who has unsaved work, and which window lies over which (ForgePages, above) */
+  const pages = window.ForgePages.make({
+    tab: () => state.tab,
+    label: (p) => { const q = TABS.find((x) => x.id === p.tab); return p.name || (q ? (state.lang === 'en' ? q.en : q.pt) : p.tab); },
+    ask: (text) => window.confirm(text),
+    toast,
+    windows: () => [...document.querySelectorAll('#modal-backdrop > .modal')],
+    sheet: (open) => { $('modal-backdrop').classList.toggle('hidden', !open); $('modal-backdrop').setAttribute('aria-hidden', String(!open)); },
+  });
+  const { openModal, closeModals } = pages;
+  function dismissModal() {
+    const was = pages.shown();
+    if (pages.dismiss() && was === 'modal-diff') saving.drop();
   }
-
-  function closeModals() {
-    $('modal-backdrop').classList.add('hidden');
-    $('modal-backdrop').setAttribute('aria-hidden', 'true');
-  }
+  pages.page({ tab: 'monsters', dirty: () => state.dirty, loaded: () => state.selectedId, now: true, reload: async () => {
+    state.dirty = false;
+    if (state.monsters.some((m) => m.id === state.selectedId)) await selectMonster(state.selectedId);
+  } });
+  for (const [tab, its] of [['study', () => window.ForgeStudy], ['sprites', () => window.ForgeSprites]]) pages.page({ tab, now: true, loaded: its, reload: () => its().reload() });
+  window.addEventListener('beforeunload', (e) => { if (pages.unsaved().length) { e.preventDefault(); e.returnValue = ''; } });
 
   function openOwnerModal(field) {
     const lk = findLock(field);
@@ -1252,7 +1378,7 @@
     openModal('modal-owner');
   }
 
-  let pendingSaveFn = null;
+  const saving = window.ForgePages.saver($('btn-confirm-save'), () => pages.shown() === 'modal-diff', toast);
 
   function openDiffModal(data, onConfirm) {
     $('diff-pre').innerHTML = renderDiffHtml(data.diff);
@@ -1260,7 +1386,7 @@
       ? '<div class="val-row ok">✓ Pronto para gravar com backup automático.</div>'
       : data.validation.errors.map((e) => `<div class="val-row err">✗ ${esc(e.message)}</div>`).join('');
     $('btn-confirm-save').disabled = !data.validation.ok || !data.changed;
-    pendingSaveFn = onConfirm;
+    saving.set(onConfirm);
     openModal('modal-diff');
   }
 
@@ -1309,31 +1435,25 @@
     }
   }
 
-  async function confirmSave() {
-    if (pendingSaveFn) {
-      const fn = pendingSaveFn;
-      pendingSaveFn = null;
-      await fn();
-    }
-  }
+  /* other windows of the Forge hear that a file went back */
+  const air = typeof BroadcastChannel === 'function' ? new BroadcastChannel('forge') : null;
+  if (air) air.onmessage = () => refreshAll().then(() => pages.changed(false)).catch((e) => toast(e.message, true));
 
   async function undoLast() {
+    if (!pages.mayLose()) return;
     const { ok, data } = await api('/api/undo', { method: 'POST', allowError: true });
     if (!ok || !data.ok) { toast(data.error || 'Nada para desfazer', true); return; }
-    state.dirty = false;
     toast(`Desfeito: ${data.name || data.id || data.domain || data.kind || 'última ação'}`);
     await refreshAll();
-    if (state.monsters.some((m) => m.id === state.selectedId)) {
-      await selectMonster(state.selectedId);
-    }
-    if (window.ForgeItems) await window.ForgeItems.reload();
-    if (window.ForgeSpells) await window.ForgeSpells.reload();
-    if (window.ForgeNpcs) await window.ForgeNpcs.reload();
-    if (window.ForgeTexts) await window.ForgeTexts.reload();
-    if (window.ForgeMap) await window.ForgeMap.reload();
-    if (window.ForgeStudy) await window.ForgeStudy.reload();
-    if (window.ForgeSprites) await window.ForgeSprites.reload();
+    await pages.changed(true);
     document.dispatchEvent(new Event('forge:undo'));
+    if (air) air.postMessage('undo');
+  }
+
+  /* a file changed by another page of this window: open pages read it again, unsaved work stays */
+  async function filesChanged() {
+    await pages.changed(false);
+    if (air) air.postMessage('undo');
   }
 
   function openCreateModal(copyFrom = '') {
@@ -1472,7 +1592,7 @@
       `<button type="button" class="cmdk-row" data-ck="${i}"><span>${esc(item.label)}</span><span class="muted mono">${esc(item.kind)}</span></button>`
     ).join('') || '<div class="muted" style="padding:10px">Nada encontrado.</div>';
     el.querySelectorAll('[data-ck]').forEach((btn) => {
-      btn.addEventListener('click', () => { closeModals(); out[Number(btn.dataset.ck)].action(); });
+      btn.addEventListener('click', () => { if (pages.dismissAll()) out[Number(btn.dataset.ck)].action(); });
     });
   }
 
@@ -1596,7 +1716,7 @@
     $('btn-check').addEventListener('click', runCiChecks);
     $('btn-run-ci').addEventListener('click', runCiChecks);
     $('btn-save').addEventListener('click', openDiffAndSave);
-    $('btn-confirm-save').addEventListener('click', confirmSave);
+    $('btn-confirm-save').addEventListener('click', saving.run);
     $('btn-revert').addEventListener('click', () => {
       state.model = clone(state.origModel);
       state.dirty = false;
@@ -1634,19 +1754,19 @@
       renderPreview();
     });
 
-    document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', closeModals));
-    $('modal-backdrop').addEventListener('click', (e) => { if (e.target === $('modal-backdrop')) closeModals(); });
+    document.querySelectorAll('[data-close-modal]').forEach((b) => b.addEventListener('click', dismissModal));
+    $('modal-backdrop').addEventListener('click', (e) => { if (e.target === $('modal-backdrop')) dismissModal(); });
 
     document.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') { closeModals(); return; }
+      if (e.key === 'Escape') { if (pages.shown()) dismissModal(); return; }
       if (!(e.ctrlKey || e.metaKey)) return;
       const k = e.key.toLowerCase();
       if (k === 'k') { e.preventDefault(); openCmdK(); }
-      else if (k === 's') { e.preventDefault(); if (!$('btn-save').disabled) openDiffAndSave(); }
-      else if (k === 'z' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
+      else if (k === 's') { e.preventDefault(); if (!pages.shown() && !$('btn-save').disabled) openDiffAndSave(); }
+      else if (k === 'z' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) {
         e.preventDefault(); if (!$('btn-undo').disabled) undoLast();
       }
-      else if (k === 'd') { e.preventDefault(); if (state.selectedId) openCreateModal(state.selectedId); }
+      else if (k === 'd') { e.preventDefault(); if (state.selectedId && !pages.shown()) openCreateModal(state.selectedId); }
     });
   }
 
@@ -1848,6 +1968,7 @@
   }
 
   window.ForgeBridge = {
+    tabs: () => TABS,
     rowPic,
     state,
     api,
@@ -1857,6 +1978,8 @@
     copyText,
     openModal,
     closeModals,
+    page: pages.page,
+    filesChanged,
     openDiffModal,
     renderDiffHtml,
     switchTab,

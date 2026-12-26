@@ -45,6 +45,18 @@ check(#L.compare(s, c) == 2, 'off its tile, still walking')
 c = here(); c.others[268435457] = nil; c.others[268435458].x = 902
 check(#L.compare(s, c) == 2, 'a lost monster and a misplaced one')
 
+-- what a walk did
+local function at(x, y, z) return {x = x, y = y, z = z or 7} end
+local w = L.walkStart(at(5, 5))
+L.walkSee(w, at(6, 5))
+check(w.steps == 0, 'no step counts before the key or the click')
+L.walkSwitch(w, at(6, 5), true)
+L.walkSee(w, at(6, 5)); L.walkSee(w, at(7, 6)); L.walkSee(w, at(20, 14)); L.walkSee(w, at(20, 16, 8))
+check(w.steps == 2 and w.floors == 1, 'a step and a stair count, a teleport does not')
+check(L.walkLine('br 220 path', w, at(20, 16, 8)) == 'walked br 220 path steps 2 floors 1 server moved', 'the line of a walk')
+check(L.walkLine('br 220 path', w, at(5, 5)) == 'walked br 220 path steps 2 floors 1 server still', 'the server saw no walk')
+check(L.walkLine('br 220 path', nil, at(5, 5)) == 'walked br 220 path steps 0 floors 0 server still', 'no walk at all')
+
 -- outside tour lines, the module of a player's client stays silent
 local lines = {}
 g_logger = {info = function(t) lines[#lines + 1] = t end}

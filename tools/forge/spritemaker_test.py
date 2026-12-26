@@ -16,6 +16,7 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 
+import page_run  # noqa: E402
 import objects_test as OT  # noqa: E402
 from core import maker_art as A  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -243,6 +244,11 @@ class MakerTest(OT.Assembler):
 for _name in [n for n in dir(OT.Assembler) if n.startswith("test_")]:
     setattr(MakerTest, _name, None)
 del _name
+
+class PageTest(unittest.TestCase):
+    def test_corrected_words_stay(self) -> None:
+        page_run.run(self, "maker_words")
+
 
 if __name__ == "__main__":
     unittest.main()

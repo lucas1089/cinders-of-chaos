@@ -301,8 +301,11 @@ PAIR_FORGE_OBJECTS = 123   # pair 122 plus the first lot of objects put together
 PAIR_REDRAW = 124   # pair 123 plus three monster outfits redrawn over the poses of our own art (O1135, owner 2026-12-24 "Aprovar os três"):
                     # 3796 Slagborer, 3797 Slagborer Queen, 3798 Vharzul, the lot 124 of art_import/forge_objects/objects.json; install
                     # step `monsterredrawlooks` moves the three of server/data/monster/monster_redraw_looks.csv. Built 2026-12-24.
-PAIR_ASSETS = 124
-PAIR_ASSETS_DAT_MD5 = '6c8ac16cddcc875ed71a0d0d6f428445'
+PAIR_ROT = 125   # pair 124 plus the 135 pieces of the land of rot and the blighted crypt, items from 48613, drawn by code (O1170, owner
+                    # 2026-12-26 "Tente reproduzir esses mapas"; client/tools/sprites/gen_rot_realms.py), the lot 125 of
+                    # art_import/forge_objects/objects.json. Built 2026-12-26.
+PAIR_ASSETS = 125
+PAIR_ASSETS_DAT_MD5 = 'e61fd7f5e06aaa079607025752f90dbd'
 
 
 def parse(text):

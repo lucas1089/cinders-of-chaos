@@ -134,8 +134,8 @@ check(ChaosPayRefund::plan($row, array('status' => 'disputed'), null)['error'] =
 check(ChaosPayRefund::plan(array('status' => 'open') + $row, array('status' => 'approved'), null)['error'] === 'not-paid', 'open order refused');
 check(ChaosPayRefund::plan($row, array('status' => 'pending'), null)['error'] === 'not-paid', 'provider not approved refused');
 check(ChaosPayRefund::plan(array('status' => 'paid') + $row, array('status' => 'approved', 'refunded_cents' => 0), null)['ok'], 'paid, not credited yet: allowed');
-check((ChaosPayRefund::plan(array('status' => 'paid') + $row, array('status' => 'approved', 'refunded_cents' => 0), 990, 0)['error'] ?? '') === 'not-credited',
-	'a part before the coins are given: refused, it would close the order without coins');
+check(ChaosPayRefund::plan(array('status' => 'paid') + $row, array('status' => 'approved', 'refunded_cents' => 0), 990, 0)['ok'],
+	'a part before the coins are given: allowed, the game credits and takes the part back (O1169)');
 
 // ------------------------------------------------------------------ the idempotency key
 $k1 = ChaosPayRefund::idempotencyKey(12, 990, 0, 'coc-77-1-abc');
@@ -237,11 +237,15 @@ check($ref->refund(132, 1000, 0)['error'] === 'refund-pending' && $ref->refund(1
 	&& $http->count('POST', '/v1/payments/132132/refunds') === 0 && prow($db, 132)['reversal'] === '', 'a Pix refund in process: refused, nothing flagged');
 check(!ChaosPayMercadoPago::normalize(array('refunds' => array(array('status' => 'rejected'), array('status' => 'approved'))) + $payP)['refund_pending'],
 	'a finished or refused refund holds nothing back');
-// paid, the coins not given yet: a part is refused and the order stays payable
+// paid, the coins not given yet: a part goes back, the order stays paid with the part noted for the game (O1169)
 $tokN = add_order($db, 133, 79, 'pix', 'mercadopago', '133133', '', 4990, 'BRL', 'paid');
-$http->on('GET', '/v1/payments/133133', 200, array('id' => 133133, 'external_reference' => $tokN) + $payP, true);
-check($ref->refund(133, 990, 0)['error'] === 'not-credited' && prow($db, 133)['status'] === 'paid'
-	&& $http->count('POST', '/v1/payments/133133/refunds') === 0, 'a part before the credit: refused, the order still gives its coins');
+$http->on('GET', '/v1/payments/133133', 200, array('id' => 133133, 'external_reference' => $tokN, 'transaction_amount_refunded' => 9.90) + $payP, true);
+$http->on('GET', '/v1/payments/133133', 200, array('id' => 133133, 'external_reference' => $tokN) + $payP);
+$http->on('POST', '/v1/payments/133133/refunds', 201, array('id' => 7133, 'status' => 'approved', 'amount' => 9.90));
+$res = $ref->refund(133, 990, 0);
+$o = prow($db, 133);
+check($res['ok'] && $res['sync'] === 'reversal' && $o['status'] === 'paid' && $o['reversal'] === 'refunded' && (int)$o['reversal_cents'] === 990
+	&& (int)$o['reversal_done'] === 0, 'a part before the credit: sent, the order still gives its coins and the part is noted: ' . json_encode($res));
 
 // refusals before any call
 $before = count($http->requests);

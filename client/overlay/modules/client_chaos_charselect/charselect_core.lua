@@ -151,7 +151,7 @@ function C.cards(characters, looks, now, worlds, shaderKnown)
       lastShort = look and C.lastLoginShort(look.lastLogin, now) or '',
       season = look and look.season or '',
       outfit = C.mergeOutfit(ch.outfit, look, shaderKnown),
-      levelText = level > 0 and ('Level ' .. level) or '',
+      levelText = level > 0 and tr('Level %d', level) or '',
     }
   end
   return out

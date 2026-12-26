@@ -47,6 +47,9 @@ DUNGEONS = [
     ('crucible', 'IronCrucible'),
     ('sanctum', 'FallenSanctum'),
     ('throne', 'PyreThrone'),
+    ('cellars', 'DimCellars'),
+    ('cloister', 'SporeboundCloister'),
+    ('priory', 'UnlitPriory'),
 ]
 W, H = 966, 100        # the banner (the hand-made ones have this size)
 TW, TH = 31, 4         # tiles drawn: 992 x 128 px, cut to the banner around its centre
@@ -94,6 +97,39 @@ def monster_looks():
             if n in donor and donor[n] in (int(r['look']), looks[n]):
                 looks[n] = int(r['new_look'])
     return looks
+
+
+def monster_colours():
+    """name (lower case) -> [head, body, legs, feet] of a monster file whose look is drawn through the colour mask"""
+    out = {}
+    for root, _, files in os.walk(MONSTERS):
+        for f in sorted(files):
+            s = open(os.path.join(root, f), encoding='latin1').read() if f.endswith('.xml') else ''
+            n = re.search(r'<monster\b[^>]*\bname="([^"]+)"', s)
+            c = re.search(r'<look\b[^>]*\bhead="(\d+)" body="(\d+)" legs="(\d+)" feet="(\d+)"', s)
+            if n and c and any(int(v) for v in c.groups()):
+                out.setdefault(n.group(1).lower(), [int(v) for v in c.groups()])
+    return out
+
+
+def coloured(t, spr, im, colours):
+    """the look with its four colours, by the mask layer"""
+    if not colours or t.layers < 2:
+        return im
+    from PIL import Image
+    from datspr import sprite_index
+    if os.path.join(REPO, 'tools', 'forge') not in sys.path:
+        sys.path.append(os.path.join(REPO, 'tools', 'forge'))
+    from core.closed_lists import outfit_color_rgb
+    from core.sprites import apply_outfit_mask_rgba
+    mask = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    for hh in range(t.h):
+        for ww in range(t.w):
+            a = spr.sprite(t.sprites[sprite_index(t, 2 if t.px >= 4 else 0, 0, 0, 1, 0, ww, hh)])
+            if a is not None:
+                mask.alpha_composite(Image.fromarray(a, 'RGBA'), ((t.w - 1 - ww) * 32, (t.h - 1 - hh) * 32))
+    return Image.frombytes('RGBA', im.size, apply_outfit_mask_rgba(im.width, im.height, im.tobytes(), mask.tobytes(),
+                                                                  *(outfit_color_rgb(c) for c in colours)))
 
 
 def tiles_of(area):
@@ -228,7 +264,7 @@ def draw_stack(sids, db):
 def cmd_plan(otb, xml, dat):
     from itemdb import ItemDB
     db = ItemDB(otb, xml, dat)
-    looks = monster_looks()
+    looks, colours = monster_looks(), monster_colours()
     plan = {'size': [W, H], 'tiles': [TW, TH], 'banners': []}
     for area_id, name in DUNGEONS:
         area = dump(area_id)
@@ -240,7 +276,8 @@ def cmd_plan(otb, xml, dat):
         plan['banners'].append({
             'area': area_id, 'file': name + '.png', 'title': area['name'], 'window': [x0, y0, area['origin'][2]],
             'sids': rows, 'draw': draw, 'lights': lights,
-            'creatures': place_creatures(area, tiles, x0, y0, looks, db.dat), 'pixels': None})
+            'creatures': [dict(c, **({'colours': colours[c['monster'].lower()]} if c['monster'].lower() in colours else {}))
+                          for c in place_creatures(area, tiles, x0, y0, looks, db.dat)], 'pixels': None})
         print('%-9s window %d,%d  %d creatures' % (area_id, x0, y0, len(plan['banners'][-1]['creatures'])))
     old = load_plan(missing_ok=True)
     if old:  # keep the pixel sums of banners whose plan did not change
@@ -322,7 +359,7 @@ def render(b, dat, spr):
                 t = dat.outfit(c['look'])
                 if t is None:
                     raise SystemExit('look %d is not in the pair' % c['look'])
-                im = render_thing(t, spr, direction='south')
+                im = coloured(t, spr, render_thing(t, spr, direction='south'), c.get('colours'))
                 ddx, ddy = signed_pair(t.flags.get('displacement'))
                 bx, by = (tx + 1) * 32 - im.width - ddx - elev, (ty + 1) * 32 - im.height - ddy - elev
                 put(im, bx, by + fit_shift(im, by))
@@ -402,7 +439,7 @@ def cmd_build(dat_path, spr_path):
 # ------------------------------------------------------------------------------------------------ check
 def cmd_check(dat_path=None, spr_path=None):
     plan = load_plan()
-    looks = monster_looks()
+    looks, colours = monster_looks(), monster_colours()
     bad = []
     want = [a for a, _ in DUNGEONS]
     if [b['area'] for b in plan['banners']] != want:
@@ -415,7 +452,7 @@ def cmd_check(dat_path=None, spr_path=None):
             bad.append('%s: the map under the banner changed (areagen_config.lua): run plan and build' % b['area'])
         boss, kinds = creature_names(area)
         for c in b['creatures']:
-            if looks.get(c['monster'].lower()) != c['look']:
+            if looks.get(c['monster'].lower()) != c['look'] or colours.get(c['monster'].lower()) != c.get('colours'):
                 bad.append('%s: the look of %s changed: run plan and build' % (b['area'], c['monster']))
             if c.get('boss') and (not boss or boss['monster'] != c['monster'] or boss['name'] != c['name']):
                 bad.append('%s: the boss changed: run plan and build' % b['area'])

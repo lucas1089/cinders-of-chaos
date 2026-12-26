@@ -284,7 +284,7 @@
 		"descent.minLevel": 100,
 		"descent.name": "The Ember Descent",
 		"descent.on": true,
-		"dungeon.count": 9,
+		"dungeon.count": 12,
 		"dungeon.difficulties": 6,
 		"events.count": 4,
 		"factions.count": 4,
@@ -378,7 +378,7 @@
 		"rift.omenKeyCost": 60,
 		"rift.omenMinTier": 6,
 		"season.finish": "",
-		"season.joinMaxLevel": 7,
+		"season.joinMaxLevel": 12,
 		"season.modes": 1,
 		"season.modifier": "Season characters gain 10% more experience from monsters.",
 		"season.modifierName": "Ashfall",
@@ -394,10 +394,10 @@
 		"siege.when": "Saturday 22:00",
 		"siege.whenPt": "sábado às 22:00",
 		"spell.count": 361,
-		"store.categories": 38,
+		"store.categories": 39,
 		"store.cosmetic": 653,
-		"store.offers": 786,
-		"store.service": 40,
+		"store.offers": 789,
+		"store.service": 41,
 		"store.unlockCost": 0,
 		"support.count": 20,
 		"support.sockets": 3,
@@ -52558,6 +52558,9 @@
 								["Master of the Elements", "Master Of The Elements"],
 								["Forbidden Chevalier", "Forbidden Chevalier"],
 								["Rootmaw", "The Rootmaw"],
+								["The Dim Cellars", "Mogrim the Lampeater"],
+								["The Sporebound Cloister", "Abbess Moldra the Overgrown"],
+								["The Unlit Priory", "Prior Aldemar the Ashless"],
 								["The Hollow Vault", "Vault Keeper Ossrim"],
 								["The Marrow Crypts", "Ossivane the Gravecage"],
 								["The Iron Crucible", "Forgewarden Kharzun"],
@@ -52569,6 +52572,9 @@
 								"dungeon:2",
 								"dungeon:3",
 								"dungeon:4",
+								"dungeon:11",
+								"dungeon:12",
+								"dungeon:13",
 								"dungeon:5",
 								"dungeon:6",
 								"dungeon:7",
@@ -52692,6 +52698,186 @@
 						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
 					],
 					"icon": "wiki/i/k-nature-thorns.png"
+				},
+				{
+					"id": "dungeon:11",
+					"name": "The Dim Cellars",
+					"sub": "Dungeon, level 50. Boss: Mogrim the Lampeater.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 50 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 104 monsters of level 50-100 in packs: Goblin Grunt, Goblin Spearman, Goblin Archer, Goblin Trapper, Goblin Sneak. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Mogrim the Lampeater (level 150). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 103% to 144%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Flame Belch (cone)", "2.8 s", "He belches the fire he ate: step to his side."],
+								[
+									"Lamp Shards (puddles)",
+									"2.8 s",
+									"Burning lamps fall on you and beside you: step off."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "300", "1", "Magic", "+0", "1"],
+								["2", "525", "1", "Magic", "+1", "1"],
+								["3", "600", "2", "Rare", "+2", "1"],
+								["4", "900", "2", "Rare", "+3", "2"],
+								["5", "1,200", "3", "Rare", "+4", "2"],
+								["6", "1,500", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:12",
+					"name": "The Sporebound Cloister",
+					"sub": "Dungeon, level 100. Boss: Abbess Moldra the Overgrown.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 100 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 104 monsters of level 100-150 in packs: Shroomling, Morel Imp, Moss Slime, Treant Sapling, Myconid Shaman. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Abbess Moldra the Overgrown (level 200). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 101% to 131%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Spore Ring (ring)", "2.8 s", "A ring of spores: stand close to her or far away."],
+								["Creeping Root (line)", "2.8 s", "A root runs towards you: sidestep."],
+								[
+									"Mould (stacks)",
+									"on its hits",
+									"Her blows stack Mould (+3% damage taken each): step away now and then."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "800", "1", "Magic", "+0", "1"],
+								["2", "1,400", "1", "Magic", "+1", "1"],
+								["3", "1,600", "2", "Rare", "+2", "1"],
+								["4", "2,400", "2", "Rare", "+3", "2"],
+								["5", "3,200", "3", "Rare", "+4", "2"],
+								["6", "4,000", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:13",
+					"name": "The Unlit Priory",
+					"sub": "Dungeon, level 300. Boss: Prior Aldemar the Ashless.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 300 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 101 monsters of level 300-350 in packs: Gallows Fledgling, Barrow Haunt, Doomcrow Flock, Bogtusk Cleaver. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Prior Aldemar the Ashless (level 400). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 102% to 125%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								[
+									"Cold Cross (cross)",
+									"2.7 s",
+									"Cold runs through him in a cross: stand on a diagonal."
+								],
+								["Noose (follows you)", "2.7 s", "It follows you, then stops: walk out."],
+								[
+									"Last Hearth (soak)",
+									"2.7 s",
+									"Stand in the circle: alone you take half your health; nobody in it: 40% to all."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "4,000", "1", "Magic", "+0", "1"],
+								["2", "7,000", "1", "Magic", "+1", "1"],
+								["3", "8,000", "2", "Rare", "+2", "1"],
+								["4", "12,000", "2", "Rare", "+3", "2"],
+								["5", "16,000", "3", "Rare", "+4", "2"],
+								["6", "20,000", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
 				},
 				{
 					"id": "dungeon:5",
@@ -56514,6 +56700,58 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:hanged_names",
+					"name": "The Unsaid Names",
+					"sub": "Tale, level 1345+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The gallows of the Gallowfen stood on dry ground once. The mire rose to meet them. The condemned were buried under their boots with no name on the post, and now the ravagers wear the ropes and the revenants search every traveller for a name that fits. The Choir wants to sing for them. It cannot sing a blank line."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1345 or more (written for 1345 to 1500)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Cut 80 of them loose in the Gallowfen Mire (Gloamfang Ravager, Rimeshroud Revenant)",
+									"Gloamfang Ravager, Rimeshroud Revenant"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1500)"],
+								["Gold", "3,000,000 (to the bank)"],
+								["Items", "2 Orb of Fate"],
+								["Reputation", "1,600 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:shattered_pane",
 					"name": "The Shattered Pane",
 					"sub": "Tale, level 1440+: Archivist Maelis",
@@ -56566,6 +56804,63 @@
 								["Gold", "3,400,000 (to the bank)"],
 								["Items", "2 Orb of Grafting"],
 								["Reputation", "1,650 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:hundredth_anvil",
+					"name": "The Hundredth Anvil",
+					"sub": "Tale, level 1535+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"A hundred smiths worked the Anvilmourn Wastes, and ninety-nine anvils still ring at dusk. The hierarchs of ash strike them to keep the reavers marching in step. The hundredth is silent, because its smith carried it off so that they could not. Break the march. Then bring me shards enough to write where he went."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1535 or more (written for 1535 to 1700)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Break the march in the Anvilmourn Wastes: 80 kills (Cinderskull Reaver, Ashveil Hierarch)",
+									"Cinderskull Reaver, Ashveil Hierarch"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 40 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1700)"],
+								["Gold", "3,700,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,750 with the Cinderforge Compact"]
 							]
 						}
 					],
@@ -56682,6 +56977,64 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:scar_stitcher",
+					"name": "Stitches",
+					"sub": "Tale, level 1860+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Worldscar is a wound, and wounds close if you let them. The Circle planted along its lips for sixty years. Every spring the edges came a finger closer, and every spring something pulled them apart again. Elder Bramwyn went to look and saw only eyes. Clear the edge. Leave the closing to us."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1860 or more (written for 1860 to 2000)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Close 50 of the eyes in the Worldscar Abyss (Hollowgaze Horror)",
+									"Hollowgaze Horror"
+								],
+								[
+									"2",
+									"Hunt",
+									"Drive 40 Wraithbone Stalkers off the edge of the Worldscar Abyss",
+									"Wraithbone Stalker"
+								],
+								["3", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2000)"],
+								["Gold", "4,600,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "1,900 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:endless_maw",
 					"name": "The Endless",
 					"sub": "Tale, level 1920+: Archivist Maelis",
@@ -56733,6 +57086,60 @@
 								["Gold", "4,800,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "1,950 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:firebirds_due",
+					"name": "What the Storks Carry",
+					"sub": "Tale, level 1960+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"With Threnmaw gone, the Duskmarrow Crater should have cooled. It has not. The storks carry coals from it at night, one in each beak, and drop them on roofs. The Vigil has put out four fires this month and found the same bird over each. A nest that size wants feeding. Empty it before the wind turns."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1960 or more (written for 1960 to 2110)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "The Endless"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								["1", "Hunt", "Bring down 60 Pyre Storks in the Duskmarrow Crater", "Pyre Stork"],
+								[
+									"2",
+									"Hunt",
+									"Clear 30 Gnarlbacks from under the nests in the Duskmarrow Crater",
+									"Gnarlback"
+								],
+								["3", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2110)"],
+								["Gold", "4,850,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,950 with the Ashen Vigil"]
 							]
 						}
 					],
@@ -56793,6 +57200,63 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:tyrants_toll",
+					"name": "The Tyrant's Toll",
+					"sub": "Tale, level 2040+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"There was one dry road through the Gloomsilt Mire, and the Compact paid dearly for it. The pyrewings nest on it now, because it is dry. They let a cart through if it leaves the horses. The Compact has done the sums and would rather pay you. So would the horses."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2040 or more (written for 2040 to 2180)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Take the road back from 70 Pyrewing Tyrants in the Gloomsilt Mire",
+									"Pyrewing Tyrant"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 45 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2180)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:those_who_weep",
 					"name": "Those Who Weep",
 					"sub": "Tale, level 2080+: Archivist Maelis",
@@ -56839,6 +57303,219 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:winter_debt",
+					"name": "A Coat for the Steppe",
+					"sub": "Tale, level 2125+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The herders of the Rimewrath Steppe sheared the maulers every spring and wore the wool all winter. Then a bad year came, and they skinned one instead. The herd remembers. It has not let a person cross since, and the last herders are cold. Thin the herd, no more than I ask. They have to live beside each other after."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2125 or more (written for 2125 to 2250)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Thin the herd by 60 Rimehide Maulers on the Rimewrath Steppe",
+									"Rimehide Mauler"
+								],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2250)"],
+								["Gold", "4,500,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:charge_without_end",
+					"name": "The Charge",
+					"sub": "Tale, level 2155+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"A thousand lancers rode out onto the Rimewrath Steppe to hold it until relieved. Nobody was sent. They froze in the saddle, and they are still charging, every dawn, at whatever stands there. The Vigil found the order in a drawer, unsigned. Warden Ysolde has signed it now. It has to be delivered by hand, to each of them."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2155 or more (written for 2155 to 2290)"],
+								["Faction", "The Ashen Vigil"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Relieve 80 Rimewrath Lancers on the Rimewrath Steppe",
+									"Rimewrath Lancer"
+								],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2290)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:ferry_of_sorrow",
+					"name": "The Ferryman's Song",
+					"sub": "Tale, level 2225+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The ferryman of Sorrowmere Crossing sang so that people on the far bank knew where to wait. He drowned in a fog. The mourners of the bog learned the song from him, a little wrong, and travellers still walk toward it. They walk well past where the water starts. The Choir would like its song back."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2225 or more (written for 2225 to 2350)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Silence 80 Bogwake Mourners at Sorrowmere Crossing",
+									"Bogwake Mourner"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2350)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:tarrasque_shell",
+					"name": "A Bridge of Backs",
+					"sub": "Tale, level 2254+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Compact bid on a bridge for Sorrowmere Crossing, and the cheapest offer was twelve stones, already in the water, wide as houses. They signed. The stones got up on the third day with half a wagon train on them. The builder is gone, the stones are not, and the Compact would like to lose no more wagons."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2254 or more (written for 2254 to 2380)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Bring down 60 of the stones at Sorrowmere Crossing (Tarrasque)",
+									"Tarrasque"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 50 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2380)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
 							]
 						}
 					],
@@ -56898,6 +57575,117 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:ember_oxen",
+					"name": "The Last Harvest",
+					"sub": "Tale, level 2325+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Ashfall Hamlet had good oxen. When the Cinders fell, the oxen kept ploughing, because nobody told them to stop, and they turned the embers under with the barley. They have eaten from that field ever since. Now each is as big as a barn and burns inside. The verdict is lifted and people want to go home. The field has to be empty first."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2325 or more (written for 2325 to 2450)"],
+								["Faction", "The Cinderforge Compact"],
+								["After", "The Hangmen of Soot"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Clear the field of 70 Emberlode Behemoths in Ashfall Hamlet",
+									"Emberlode Behemoth"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2450)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:vein_penance",
+					"name": "Those Who Dug Down",
+					"sub": "Tale, level 2370+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Not every penitent of Ashfall climbed the scaffold. Some dug. They meant to bury the fire where it could hurt no one, and they reached the Cindervein Hollows, where the fire comes from. They have been carrying it back down by the handful ever since, and wardens from the necropolis stand over them to see it done. Send both home."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2370 or more (written for 2370 to 2490)"],
+								["Faction", "The Thornbound Circle"],
+								["After", "The Last Harvest"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"End the digging in the Cindervein Hollows: 90 kills (Ashfall Penitent, Gravelight Warden)",
+									"Ashfall Penitent, Gravelight Warden"
+								],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2490)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:gravelight",
 					"name": "The Other End of the Road",
 					"sub": "Tale, level 2400+: Archivist Maelis",
@@ -56944,6 +57732,59 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:mothers_of_bone",
+					"name": "Lullaby",
+					"sub": "Tale, level 2425+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The gate is open and the dead walk on, except the smallest. The matriarchs of the Gravelight Necropolis kept those back. They have rocked them for so long that they no longer know the children are asleep and the cradles are ribs. The Choir has a song for putting someone down gently. It was never written for the mothers. It will have to do."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2425 or more (written for 2425 to 2500)"],
+								["Faction", "The Veiled Choir"],
+								["After", "The Other End of the Road"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Lay 70 Ossuary Matriarchs to rest in the Gravelight Necropolis",
+									"Ossuary Matriarch"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "4 Orb of Fate"],
+								["Reputation", "2,000 with the Veiled Choir"]
 							]
 						}
 					],
@@ -56997,6 +57838,65 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "4 Orb of Grafting"],
 								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:page_beyond",
+					"name": "The Page After",
+					"sub": "Tale, level 2480+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"You drew the road past the line, and I followed it with my finger until the paper ended. The Umbral Maw is still a mouth. Without Noctivar it will starve, or it will learn to hunt. The Vigil wants a lantern standing on the far side, so that whoever walks there next knows someone did. Clear the ground for one."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2480 or more (written for 2480 to 2500)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "The Last Horizon"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Clear the ground of 70 Umbral Devourers in the Umbral Maw",
+									"Umbral Devourer"
+								],
+								[
+									"2",
+									"Hunt",
+									"Send 30 Ossuary Matriarchs away from the lantern in the Umbral Maw",
+									"Ossuary Matriarch"
+								],
+								["3", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "4 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
 							]
 						}
 					],
@@ -57225,7 +58125,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-7"],
+								["platinum coin", "40%", "1-7"],
 								["wild pear", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -57368,7 +58268,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -57422,7 +58322,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -57431,8 +58331,8 @@
 								["golden legs", "0.375%", "1"],
 								["royal helmet dragon shield golden armor golden legs", "0.375%", "1"],
 								["boots of haste", "0.25%", "1"],
+								["crown armor", "0.25%", "1"],
 								["dragon scale mail", "0.25%", "1"],
-								["item 2487", "0.25%", "1"],
 								["item 2488", "0.25%", "1"],
 								["item 2491", "0.25%", "1"],
 								["item 2519", "0.25%", "1"],
@@ -57488,7 +58388,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-3"],
+								["platinum coin", "40%", "1-3"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -57524,7 +58424,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-50"],
+								["platinum coin", "65%", "1-50"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-100"],
@@ -57572,7 +58472,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["fried fish", "12%", "1-2"],
 								["wild honeycomb", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -57610,7 +58510,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
 								["Jadefen armor", "0.375%", "1"],
@@ -57657,7 +58557,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-4"],
+								["platinum coin", "40%", "1-4"],
 								["wild pear", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -57744,7 +58644,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -57799,7 +58699,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -57847,7 +58747,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -57876,7 +58776,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -57905,7 +58805,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -58039,7 +58939,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["grilled steak", "12%", "1-2"],
 								["roast lamb", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -58071,7 +58971,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-4"],
+								["platinum coin", "40%", "1-4"],
 								["honey cake", "12%", "1-2"],
 								["hunter's platter", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -58306,7 +59206,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -58369,7 +59269,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["grilled steak", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -58407,7 +59307,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -58500,7 +59400,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-50"],
+								["platinum coin", "65%", "1-50"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -58580,7 +59480,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -58629,7 +59529,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["hunter's platter", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -58695,7 +59595,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -58782,7 +59682,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -58837,7 +59737,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -58888,7 +59788,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -59036,7 +59936,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-11"],
+								["platinum coin", "40%", "1-11"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59066,7 +59966,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-5"],
+								["platinum coin", "40%", "1-5"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -59161,7 +60061,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59210,7 +60110,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["roast chicken leg", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59240,7 +60140,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59277,7 +60177,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59365,7 +60265,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59467,7 +60367,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -59503,7 +60403,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59673,7 +60573,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -61432,7 +62332,8 @@
 							"cols": ["Category", "Offers", "Coins", "Types"],
 							"w": [22, 12, 16, 50],
 							"rows": [
-								["Starter", "3", "250-750", "Bundle"],
+								["Starter", "1", "250", "Bundle"],
+								["Value Packs", "4", "519-1119", "Bundle"],
 								["Bundles", "6", "-", "Bundle"],
 								["Pacto Completo", "3", "499-2500", "Bundle"],
 								["Premium Time", "3", "299-1500", "Premium time"],
@@ -61445,7 +62346,7 @@
 								["Runes", "29", "3-32", "Consumable item"],
 								["Training", "18", "25-450", "Consumable item"],
 								["Everfull Potions", "10", "20-70", "Service"],
-								["Convenience", "8", "50-250", "Convenience"],
+								["Convenience", "9", "50-250", "Convenience, Service"],
 								["Outfits", "60", "300-750", "Cosmetic"],
 								["Costumes", "6", "300", "Cosmetic"],
 								["Outfit Addons", "9", "150", "Cosmetic"],
@@ -61509,7 +62410,8 @@
 								"store:36",
 								"store:37",
 								"store:38",
-								"store:39"
+								"store:39",
+								"store:40"
 							]
 						},
 						{
@@ -61520,14 +62422,14 @@
 								["Cosmetic", "653"],
 								["Pet (small abilities)", "7"],
 								["Convenience", "8"],
-								["Service", "16"],
+								["Service", "17"],
 								["Account storage", "16"],
 								["Chaos Pact", "1"],
 								["Season pass", "4"],
 								["Boost", "1"],
 								["Consumable item", "65"],
 								["Premium time", "3"],
-								["Bundle", "12"]
+								["Bundle", "14"]
 							]
 						}
 					],
@@ -61536,11 +62438,11 @@
 				{
 					"id": "store:1",
 					"name": "Starter",
-					"sub": "3 offers, 250-750 coins. Bundle.",
+					"sub": "1 offers, 250 coins. Bundle.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["3 offers, 250-750 Chaos Coins. Bundle."]},
+						{"h": "Category", "p": ["1 offers, 250 Chaos Coins. Bundle."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -61551,27 +62453,58 @@
 									"250",
 									"Bundle",
 									"Once per account, up to level 50: Gale Ring aura, 100 Great Spirit Potions, 100 Supreme Health Potions. (once per account, up to level 50)"
-								],
-								[
-									"Adventurer Pack",
-									"450",
-									"Bundle",
-									"Once per account, up to level 150: Loot Bag, Armoured War Horse, 100 Ultimate Health and 100 Great Mana Potions. (once per account, up to level 150)"
-								],
-								[
-									"Champion Pack",
-									"750",
-									"Bundle",
-									"Once per account, up to level 300: Auto Seller, Discoverer outfit with addons, 100 Supreme Health Potions. (once per account, up to level 300)"
 								]
 							],
-							"sprites": [{"item": 8472}, {"item": 1988}, {"item": 2160}]
+							"sprites": [{"item": 8472}]
 						}
 					],
 					"icon": "wiki/i/top-daily.png"
 				},
 				{
 					"id": "store:3",
+					"name": "Value Packs",
+					"sub": "4 offers, 519-1119 coins. Bundle.",
+					"color": "#ff70c0",
+					"group": "category",
+					"sections": [
+						{"h": "Category", "p": ["4 offers, 519-1119 Chaos Coins. Bundle."]},
+						{
+							"h": "Offers",
+							"cols": ["Offer", "Coins", "Type", "What it is"],
+							"w": [24, 10, 16, 50],
+							"rows": [
+								[
+									"Essentials Pack",
+									"599",
+									"Bundle",
+									"Once per account: 30 days of Premium, the Loot Bag and the Auto Seller. (once per account)"
+								],
+								[
+									"Total Comfort Pack",
+									"1119",
+									"Bundle",
+									"Once per account: 30 days of the Chaos Pact and Premium, the Loot Bag and the four pouches for orbs, keys, gems and runes. (once per account)"
+								],
+								[
+									"Organizer Pack",
+									"519",
+									"Bundle",
+									"Once per account: the four pouches that sort your orbs, Rift Keys, gems and runes while you hunt. (once per account)"
+								],
+								[
+									"Style Pack",
+									"759",
+									"Bundle",
+									"Once per account: the Armoured War Horse mount, Vorondor Flames wings and the Ember orbiting aura. (once per account)"
+								]
+							],
+							"sprites": [{"item": 32081}, {"item": 16101}, {"item": 32082}, {"item": 2187}]
+						}
+					],
+					"icon": "wiki/i/top-vip.png"
+				},
+				{
+					"id": "store:4",
 					"name": "Bundles",
 					"sub": "6 offers, - coins. Bundle.",
 					"color": "#ff70c0",
@@ -61633,7 +62566,7 @@
 					"icon": "wiki/i/top-stash.png"
 				},
 				{
-					"id": "store:4",
+					"id": "store:5",
 					"name": "Pacto Completo",
 					"sub": "3 offers, 499-2500 coins. Bundle.",
 					"color": "#ff70c0",
@@ -61670,7 +62603,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:5",
+					"id": "store:6",
 					"name": "Premium Time",
 					"sub": "3 offers, 299-1500 coins. Premium time.",
 					"color": "#ff70c0",
@@ -61691,7 +62624,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:6",
+					"id": "store:7",
 					"name": "Chaos Pact",
 					"sub": "1 offers, 299 coins. Chaos Pact.",
 					"color": "#ff70c0",
@@ -61716,7 +62649,7 @@
 					"icon": "wiki/i/top-battlepass.png"
 				},
 				{
-					"id": "store:7",
+					"id": "store:8",
 					"name": "Storage & Slots",
 					"sub": "16 offers, 50-400 coins. Account storage.",
 					"color": "#ff70c0",
@@ -61848,7 +62781,7 @@
 					"icon": "wiki/i/top-stash.png"
 				},
 				{
-					"id": "store:8",
+					"id": "store:9",
 					"name": "Season Pass",
 					"sub": "4 offers, 500-2500 coins. Season pass.",
 					"color": "#ff70c0",
@@ -61891,7 +62824,7 @@
 					"icon": "wiki/i/top-battlepass.png"
 				},
 				{
-					"id": "store:9",
+					"id": "store:10",
 					"name": "Services",
 					"sub": "5 offers, 100-400 coins. Service.",
 					"color": "#ff70c0",
@@ -61940,7 +62873,7 @@
 					"icon": "wiki/i/top-options.png"
 				},
 				{
-					"id": "store:10",
+					"id": "store:11",
 					"name": "Blessings",
 					"sub": "2 offers, 60-300 coins. Boost, Service.",
 					"color": "#ff70c0",
@@ -61971,7 +62904,7 @@
 					"icon": "wiki/i/k-holy-shield.png"
 				},
 				{
-					"id": "store:11",
+					"id": "store:12",
 					"name": "Potions",
 					"sub": "18 offers, 15-189 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -62112,7 +63045,7 @@
 					"icon": "wiki/i/k-blood-drop.png"
 				},
 				{
-					"id": "store:12",
+					"id": "store:13",
 					"name": "Runes",
 					"sub": "29 offers, 3-32 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -62285,7 +63218,7 @@
 					"icon": "wiki/i/k-arcane-burst.png"
 				},
 				{
-					"id": "store:13",
+					"id": "store:14",
 					"name": "Training",
 					"sub": "18 offers, 25-450 coins. Consumable item.",
 					"color": "#ff70c0",
@@ -62431,7 +63364,7 @@
 					"icon": "wiki/i/k-steel-sword.png"
 				},
 				{
-					"id": "store:14",
+					"id": "store:15",
 					"name": "Everfull Potions",
 					"sub": "10 offers, 20-70 coins. Service.",
 					"color": "#ff70c0",
@@ -62521,13 +63454,13 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:15",
+					"id": "store:16",
 					"name": "Convenience",
-					"sub": "8 offers, 50-250 coins. Convenience.",
+					"sub": "9 offers, 50-250 coins. Convenience, Service.",
 					"color": "#ff70c0",
 					"group": "category",
 					"sections": [
-						{"h": "Category", "p": ["8 offers, 50-250 Chaos Coins. Convenience."]},
+						{"h": "Category", "p": ["9 offers, 50-250 Chaos Coins. Convenience, Service."]},
 						{
 							"h": "Offers",
 							"cols": ["Offer", "Coins", "Type", "What it is"],
@@ -62576,6 +63509,12 @@
 									"Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."
 								],
 								[
+									"Infinite Scroll of Identify",
+									"200",
+									"Service",
+									"Identifies every item you carry at once, as often as you like. Never used up. Store-bound."
+								],
+								[
 									"Backpack of Holding",
 									"50",
 									"Convenience",
@@ -62590,6 +63529,7 @@
 								{"item": 32096},
 								{"item": 32084},
 								{"item": 2160},
+								{"item": 50722},
 								{"item": 2365}
 							]
 						}
@@ -62597,7 +63537,7 @@
 					"icon": "wiki/i/top-autoloot.png"
 				},
 				{
-					"id": "store:16",
+					"id": "store:17",
 					"name": "Outfits",
 					"sub": "60 offers, 300-750 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63037,7 +63977,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:17",
+					"id": "store:18",
 					"name": "Costumes",
 					"sub": "6 offers, 300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63099,7 +64039,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:18",
+					"id": "store:19",
 					"name": "Outfit Addons",
 					"sub": "9 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63182,7 +64122,7 @@
 					"icon": "wiki/i/k-holy-hood.png"
 				},
 				{
-					"id": "store:19",
+					"id": "store:20",
 					"name": "Mounts",
 					"sub": "125 offers, 350-690 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63717,7 +64657,7 @@
 					"icon": "wiki/i/k-nature-paw.png"
 				},
 				{
-					"id": "store:20",
+					"id": "store:21",
 					"name": "Wings",
 					"sub": "101 offers, 200-350 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63734,7 +64674,7 @@
 					"icon": "wiki/i/k-holy-arrowup.png"
 				},
 				{
-					"id": "store:21",
+					"id": "store:22",
 					"name": "Auras",
 					"sub": "24 offers, 150-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63749,7 +64689,7 @@
 					"icon": "wiki/i/k-light-ring.png"
 				},
 				{
-					"id": "store:22",
+					"id": "store:23",
 					"name": "Head Accessories",
 					"sub": "84 offers, 150-200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63764,7 +64704,7 @@
 					"icon": "wiki/i/k-holy-burst.png"
 				},
 				{
-					"id": "store:23",
+					"id": "store:24",
 					"name": "Capes",
 					"sub": "86 offers, 200-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63779,7 +64719,7 @@
 					"icon": "wiki/i/k-arcane-hood.png"
 				},
 				{
-					"id": "store:24",
+					"id": "store:25",
 					"name": "Outfit Shaders",
 					"sub": "22 offers, 120-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63873,7 +64813,7 @@
 					"icon": "wiki/i/k-arcane-swirl.png"
 				},
 				{
-					"id": "store:25",
+					"id": "store:26",
 					"name": "Footprints",
 					"sub": "9 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -63956,7 +64896,7 @@
 					"icon": "wiki/i/k-ember-kick.png"
 				},
 				{
-					"id": "store:26",
+					"id": "store:27",
 					"name": "Outlines",
 					"sub": "9 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64039,7 +64979,7 @@
 					"icon": "wiki/i/k-light-shield.png"
 				},
 				{
-					"id": "store:27",
+					"id": "store:28",
 					"name": "Orbiting Auras",
 					"sub": "20 offers, 300-450 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64199,7 +65139,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:28",
+					"id": "store:29",
 					"name": "Level-up Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64248,7 +65188,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:29",
+					"id": "store:30",
 					"name": "Rare Loot Effects",
 					"sub": "5 offers, 150-250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64297,7 +65237,7 @@
 					"icon": "wiki/i/top-vip.png"
 				},
 				{
-					"id": "store:30",
+					"id": "store:31",
 					"name": "Kill Effects",
 					"sub": "4 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64340,7 +65280,7 @@
 					"icon": "wiki/i/k-blood-skull.png"
 				},
 				{
-					"id": "store:31",
+					"id": "store:32",
 					"name": "Spell Effects",
 					"sub": "26 offers, 250 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64542,7 +65482,7 @@
 					"icon": "wiki/i/k-fire-burst.png"
 				},
 				{
-					"id": "store:32",
+					"id": "store:33",
 					"name": "Loot Labels",
 					"sub": "4 offers, 150 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64585,7 +65525,7 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
-					"id": "store:33",
+					"id": "store:34",
 					"name": "Chat Colours",
 					"sub": "5 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64634,7 +65574,7 @@
 					"icon": "wiki/i/top-console.png"
 				},
 				{
-					"id": "store:34",
+					"id": "store:35",
 					"name": "Name Plates",
 					"sub": "13 offers, 200 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64745,7 +65685,7 @@
 					"icon": "wiki/i/k-steel-banner.png"
 				},
 				{
-					"id": "store:35",
+					"id": "store:36",
 					"name": "Pets",
 					"sub": "7 offers, 400 coins. Pet (small abilities).",
 					"color": "#ff70c0",
@@ -64814,7 +65754,7 @@
 					"icon": "wiki/i/k-nature-fang.png"
 				},
 				{
-					"id": "store:36",
+					"id": "store:37",
 					"name": "Appearances",
 					"sub": "9 offers, 300-400 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64897,7 +65837,7 @@
 					"icon": "wiki/i/k-arcane-twin.png"
 				},
 				{
-					"id": "store:37",
+					"id": "store:38",
 					"name": "Portal Styles",
 					"sub": "6 offers, 250-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -64959,7 +65899,7 @@
 					"icon": "wiki/i/k-arcane-gate.png"
 				},
 				{
-					"id": "store:38",
+					"id": "store:39",
 					"name": "Hideout Decorations",
 					"sub": "9 offers, 80-300 coins. Cosmetic.",
 					"color": "#ff70c0",
@@ -65042,7 +65982,7 @@
 					"icon": "wiki/i/k-ember-banner.png"
 				},
 				{
-					"id": "store:39",
+					"id": "store:40",
 					"name": "Themed Sets",
 					"sub": "12 offers, 250-350 coins. Cosmetic.",
 					"color": "#ff70c0",

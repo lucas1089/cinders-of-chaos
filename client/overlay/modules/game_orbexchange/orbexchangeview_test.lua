@@ -1,5 +1,9 @@
 -- luajit orbexchangeview_test.lua && lua5.3 orbexchangeview_test.lua (CI runs every client/overlay/modules/*/*_test.lua)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(dir .. 'orbexchangeview.lua')
 local fails, checks = 0, 0
 local function eq(a, b, what)
@@ -27,6 +31,27 @@ eq(V.parseAmount('-5'), nil, 'no negatives')
 eq(V.parsePrice('0.25'), 0.25, 'price decimals')
 eq(V.parsePrice('4.5k'), 4500, 'price 4.5k')
 eq(V.parsePrice('0'), nil, 'price zero')
+-- a thousands dot or comma is never a decimal point: 100.000 was read as 100
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  ChaosLocale.lang = lang
+  eq(V.parseAmount('100.000'), 100000, lang .. ': dot thousands')
+  eq(V.parseAmount('100,000'), 100000, lang .. ': comma thousands')
+  eq(V.parseAmount('1.234.567'), 1234567, lang .. ': two groups')
+  eq(V.parseAmount('2,5m'), 2500000, lang .. ': a comma decimal with a suffix')
+end
+ChaosLocale.lang = 'en'
+-- a price may have decimals: one group of three digits follows the language
+eq(V.parsePrice('1.500'), 1.5, 'en: 1.500 is one and a half')
+eq(V.parsePrice('1,500'), 1500, 'en: 1,500 is a thousand and a half')
+eq(V.priceInput(1.125), '1.125', 'en: the form price')
+ChaosLocale.lang = 'pt-BR'
+eq(V.parsePrice('1.500'), 1500, 'pt-BR: 1.500 is a thousand and a half')
+eq(V.parsePrice('1,500'), 1.5, 'pt-BR: 1,500 is one and a half')
+eq(V.parsePrice('0,25'), 0.25, 'pt-BR: decimals')
+for _, p in ipairs({ 1.125, 0.125, 12.345, 1500, 3.333333 }) do
+  eq(V.parsePrice(V.priceInput(p)), p, 'pt-BR: a clicked price reads back')
+end
+ChaosLocale.lang = 'en'
 eq(V.priceText(5000), '5,000', 'price text')
 eq(V.priceText(0.3333333), '0.3333', 'price fraction')
 eq(V.priceText(12.5), '12.5', 'price trims zeros')

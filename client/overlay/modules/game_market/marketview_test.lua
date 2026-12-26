@@ -3,6 +3,10 @@
 -- market_config.lua), price input, the Sell form check, the Browse filter, row texts, the modifier filter (Codex catalog,
 -- typeahead choices, the form -> request and its checks, matched tooltip lines).
 local here = (arg and arg[0] or ''):match('^(.*)/[^/]*$') or '.'
+dofile(here .. '/../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(here .. '/marketview.lua')
 local V = MarketView
 local fails, n = 0, 0
@@ -31,6 +35,15 @@ eq(V.parseAmount('1.5'), nil, 'fraction')
 eq(V.parseAmount('-3'), nil, 'negative')
 eq(V.parseAmount('abc'), nil, 'text')
 eq(V.parseAmount('1b'), 1000000000, '1b')
+-- a thousands dot or comma is never a decimal point: 100.000 was read as 100
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  ChaosLocale.lang = lang
+  eq(V.parseAmount('100.000'), 100000, lang .. ': dot thousands')
+  eq(V.parseAmount('100,000'), 100000, lang .. ': comma thousands')
+  eq(V.parseAmount('1.234.567'), 1234567, lang .. ': two groups')
+  eq(V.parseAmount('2,5m'), 2500000, lang .. ': a comma decimal with a suffix')
+end
+ChaosLocale.lang = 'en'
 
 -- the server's meta for market_config.lua
 local meta = { fee = { pct = 1, min = 100, max = 1000000, coinGold = 100 }, tax = { gold = 5, coins = 5 },
@@ -57,6 +70,9 @@ eq((V.checkSell(meta, { gold = '1000', count = 21, have = 20 })), nil, 'more tha
 eq((V.checkSell(meta, { gold = '1.5k5', count = 1, have = 1 })), nil, 'bad number')
 eq(V.checkSell(meta, { coins = '100', count = 20, have = 50 }).count, 20, 'part of a stack')
 eq(V.checkSell(meta, { gold = '1000', count = 1, have = 1 }).days, 3, 'default duration')
+eq(V.checkSell(meta, { gold = '100.000', count = 1, have = 1 }).gold, 100000, 'the listing asks 100,000 gold and not 100')
+eq(V.checkSell(meta, { gold = '1000', count = '1.000', have = 5000 }).count, 1000, 'a stack of a thousand')
+eq((V.checkSell(meta, { gold = '1000', count = 'x', have = 50 })), nil, 'a count that does not read sells nothing')
 
 local f = V.filter({ q = 'sword', cat = 'weapon', rarity = '5', cur = 'gold', ilvlMin = '100', ilvlMax = 'x', priceMin = '10k',
   priceMax = '', mod = 'chaos_mod_attackspeed', sort = 'price', page = 2 })

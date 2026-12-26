@@ -655,7 +655,8 @@ end
 
 local callbacks
 EventCallback = {register = function(self, prio)
-	callbacks[#callbacks + 1] = {prio = prio, onDropLoot = self.onDropLoot, onItemMoved = self.onItemMoved}
+	callbacks[#callbacks + 1] = {prio = prio, onDropLoot = self.onDropLoot, onItemMoved = self.onItemMoved,
+		onTradeRequest = self.onTradeRequest, onTradeAccept = self.onTradeAccept}
 	self.onDropLoot, self.onItemMoved = nil, nil
 end}
 
@@ -786,7 +787,7 @@ end
 reset()
 openGround(100, 100, 4)
 local conf = load()
-eq(#callbacks, 2, "two callbacks: the move cleanup and the drop")
+eq(#callbacks, 4, "four callbacks: the two trade checks, the move cleanup and the drop")
 local dropCb
 for _, c in ipairs(callbacks) do
 	if c.onDropLoot then
@@ -1797,6 +1798,33 @@ do
 	eq(X.testerProbe(L.tb).bagItems, 4, "the probe of the second run counts its own bag, not the first one beside it")
 	X.testerOrigins[40] = nil
 	ChaosLootFilter.flies = L.saved
+end
+
+-- O1168: the engine moves a traded item without Player:onMoveItem: loose loot is no trade offer
+do
+	reset()
+	openGround(100, 100, 4)
+	load()
+	local request, accept
+	for _, c in ipairs(callbacks) do
+		request, accept = request or c.onTradeRequest, accept or c.onTradeAccept
+	end
+	newPlayer(1)
+	local b = newPlayer(2)
+	runDrop(makeBag(100, 100, 1, {{id = 2400, attrs = {rarity = 5}}}))
+	runEvents(clock.ms + 3000)
+	local item = loose()[1].item
+	local free = {getCustomAttribute = function() return nil end, isContainer = function() return false end}
+	local sack = {getCustomAttribute = function() return nil end, isContainer = function() return true end, getItems = function() return {free, item} end}
+	eq(request(b, b, item), false, "loose loot is refused")
+	eq(request(b, b, sack), false, "a bag that holds some too")
+	eq(request(b, b, free), true, "any other item trades")
+	eq(accept(b, b, free, item), false, "asked again when the trade is accepted")
+	eq(accept(b, b, free, free), true, "a clean trade goes through")
+	-- a record left on an item somebody holds is dropped, not 'gone' for good
+	clock.ms = clock.ms + 4000000
+	eq(X.onMoveItem(b, item, 1, {x = 0xFFFF, y = 3, z = 0}, {x = 0xFFFF, y = 64, z = 0}), RETURNVALUE_NOERROR or 0, "a held item moves")
+	eq(item:getCustomAttribute("chaos_loot"), nil, "and is free of the record")
 end
 
 -- the files

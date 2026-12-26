@@ -3607,6 +3607,3868 @@
      "sha256": "da53aaaf8f70f49070d0730b99920e2568155c2a502a0726d47b9f8f5a99ba03"
     }
    ]
+  },
+  {
+   "pair": 125,
+   "first_item": 48613,
+   "first_outfit": 3799,
+   "first_effect": 10443,
+   "first_missile": 447,
+   "objects": [
+    {
+     "key": "rl_meat",
+     "cat": "item",
+     "name": "dead meat",
+     "name_pt": "carne morta",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 108,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 130,
+     "sha256": "ca8a0c4303ee1c23866230dc58864a7b9dc42a093d378ffe08b3026e418f97e7"
+    },
+    {
+     "key": "rl_meat_n",
+     "cat": "item",
+     "name": "dead meat edge, north",
+     "name_pt": "borda de carne morta, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "932b2182a4c5d5ebe75c0d80259c59d6eba45f20b39e7ff87f9de8ccf84008a0"
+    },
+    {
+     "key": "rl_meat_e",
+     "cat": "item",
+     "name": "dead meat edge, east",
+     "name_pt": "borda de carne morta, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "220145cb3dc826a192f5208eed6a2112977d4a3baaa3c33e19fbef007ccf33b4"
+    },
+    {
+     "key": "rl_meat_s",
+     "cat": "item",
+     "name": "dead meat edge, south",
+     "name_pt": "borda de carne morta, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f08adbf4621934657baa0cc5199316b0aacdb6dd77ff319c33dcc0d88636f14b"
+    },
+    {
+     "key": "rl_meat_w",
+     "cat": "item",
+     "name": "dead meat edge, west",
+     "name_pt": "borda de carne morta, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "eb502b6dba99e801a46e5a85ba6bf2b72dba532535f5bb3574dc4a1cf13ebbcf"
+    },
+    {
+     "key": "rl_meat_cnw",
+     "cat": "item",
+     "name": "dead meat edge, outer north-west",
+     "name_pt": "borda de carne morta, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "358770b4636a38029296db15ada9de2e92531964111a9a726ae21946995cec00"
+    },
+    {
+     "key": "rl_meat_cne",
+     "cat": "item",
+     "name": "dead meat edge, outer north-east",
+     "name_pt": "borda de carne morta, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "5b9dd843fec7fa831deb0e16eb87b5e2a4c64d5b7aa4a81aef7043e23e9b4bb3"
+    },
+    {
+     "key": "rl_meat_csw",
+     "cat": "item",
+     "name": "dead meat edge, outer south-west",
+     "name_pt": "borda de carne morta, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0e709125136852a2973f5b1aa0091c13b5c949b549e3c6b2898562452454319b"
+    },
+    {
+     "key": "rl_meat_cse",
+     "cat": "item",
+     "name": "dead meat edge, outer south-east",
+     "name_pt": "borda de carne morta, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "810cec2ee0004c983b629727cc3ca8b599eda0ad750b4c6f82796fae35b74705"
+    },
+    {
+     "key": "rl_meat_dnw",
+     "cat": "item",
+     "name": "dead meat edge, inner north-west",
+     "name_pt": "borda de carne morta, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c0f36c47d64bb845ce6bb412077a075def42826592ffbd67c73a007dc219f7c9"
+    },
+    {
+     "key": "rl_meat_dne",
+     "cat": "item",
+     "name": "dead meat edge, inner north-east",
+     "name_pt": "borda de carne morta, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "254936b08508311dd4c9d9df6a57d9eea8d4b80b49ddc2b4507c768e8baade49"
+    },
+    {
+     "key": "rl_meat_dse",
+     "cat": "item",
+     "name": "dead meat edge, inner south-east",
+     "name_pt": "borda de carne morta, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2f029403746d1e688da48eb8fd437af019a7bbb71d82e0b60d59f1f62529e2e8"
+    },
+    {
+     "key": "rl_meat_dsw",
+     "cat": "item",
+     "name": "dead meat edge, inner south-west",
+     "name_pt": "borda de carne morta, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8cbfe0fba8a72228d18b3b8bd79bfaa505dc78ad9e6e3352301caf5636e0effc"
+    },
+    {
+     "key": "rl_ash",
+     "cat": "item",
+     "name": "bare grey rock",
+     "name_pt": "rocha cinza nua",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 86,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 110,
+     "sha256": "cbeaf8ef052cf54653e1408953f30b48eff689e5e621bc21d0366027bba7e84a"
+    },
+    {
+     "key": "rl_ash_n",
+     "cat": "item",
+     "name": "grey rock edge, north",
+     "name_pt": "borda de rocha cinza, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c0868f185ce50b99928c329a0409db35ca99c697a9b669093d6feb6fc43d615e"
+    },
+    {
+     "key": "rl_ash_e",
+     "cat": "item",
+     "name": "grey rock edge, east",
+     "name_pt": "borda de rocha cinza, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "9d711c23820bbcadfea64de8464f2cdd0724d54edfe7fb168f97ded142500d60"
+    },
+    {
+     "key": "rl_ash_s",
+     "cat": "item",
+     "name": "grey rock edge, south",
+     "name_pt": "borda de rocha cinza, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f30b78c81d9a3c7d9403a393da0176e433c60d3ca2e956c709f5b079a15a9aa8"
+    },
+    {
+     "key": "rl_ash_w",
+     "cat": "item",
+     "name": "grey rock edge, west",
+     "name_pt": "borda de rocha cinza, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4af5db9f6a37ead23323e40547ea7ab2c1a16a528d6220fb1b12c148de1bbe67"
+    },
+    {
+     "key": "rl_ash_cnw",
+     "cat": "item",
+     "name": "grey rock edge, outer north-west",
+     "name_pt": "borda de rocha cinza, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "42b14eb5a2bfb0315bee3d05288ed290a09dcf5d2b178d8f2918dd5a5448f4c2"
+    },
+    {
+     "key": "rl_ash_cne",
+     "cat": "item",
+     "name": "grey rock edge, outer north-east",
+     "name_pt": "borda de rocha cinza, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2ad4feebf8e08811f3d9836c5de2b1dcf35a9e9c24328191a7cc267d6a6010d1"
+    },
+    {
+     "key": "rl_ash_csw",
+     "cat": "item",
+     "name": "grey rock edge, outer south-west",
+     "name_pt": "borda de rocha cinza, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "b60af6b391cfc1fa73fb58015f0bd41b9c9671581db13d548e0505b6f637482e"
+    },
+    {
+     "key": "rl_ash_cse",
+     "cat": "item",
+     "name": "grey rock edge, outer south-east",
+     "name_pt": "borda de rocha cinza, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3ca6b6c490c19f4769ed614306912e75bb9babef176c9ecbec0df0b1ce0e1c51"
+    },
+    {
+     "key": "rl_ash_dnw",
+     "cat": "item",
+     "name": "grey rock edge, inner north-west",
+     "name_pt": "borda de rocha cinza, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "17d5c33e1ee85a7f8918f8ab4119108ef2d020e6dc11e2f165a05fee4fb804b6"
+    },
+    {
+     "key": "rl_ash_dne",
+     "cat": "item",
+     "name": "grey rock edge, inner north-east",
+     "name_pt": "borda de rocha cinza, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "7018c9c877b58f622e74bfd641ee2569495e41c27f64fa159b4e4d5a380ec640"
+    },
+    {
+     "key": "rl_ash_dse",
+     "cat": "item",
+     "name": "grey rock edge, inner south-east",
+     "name_pt": "borda de rocha cinza, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "daf1d144ca8a4de4e26063bcc19aa1af01c62ad4ba1e4197482334465da057ea"
+    },
+    {
+     "key": "rl_ash_dsw",
+     "cat": "item",
+     "name": "grey rock edge, inner south-west",
+     "name_pt": "borda de rocha cinza, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8f4641121c30a8febf0be651e9f5e1a90831171c4d64e05cbe67b4ceb6432459"
+    },
+    {
+     "key": "rl_blood",
+     "cat": "item",
+     "name": "sea of blood",
+     "name_pt": "mar de sangue",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      1,
+      180
+     ],
+     "minimap": 180,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 100,
+     "sha256": "0bd5acad8519a729f7758f9d1a55a41b507b59fe7159e1f30dd5a63e6a1d1ba1"
+    },
+    {
+     "key": "tc_flags",
+     "cat": "item",
+     "name": "blighted crypt slabs",
+     "name_pt": "lajes da cripta infestada",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 86,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 100,
+     "sha256": "d32e68507a412dc797fe1b855b2d9dec20f6fb04b6a6ca9f90d614ca6bbd6ad1"
+    },
+    {
+     "key": "tc_cobble",
+     "cat": "item",
+     "name": "blighted crypt paving",
+     "name_pt": "calçamento da cripta infestada",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 43,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 110,
+     "sha256": "96b38f6220c9db85b340f75480f81192e9f894084a0ac2f814dbde2e610745d4"
+    },
+    {
+     "key": "tc_cobble_n",
+     "cat": "item",
+     "name": "crypt paving edge, north",
+     "name_pt": "borda de calçamento da cripta, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0221dd9892bc46596853522e40e39187d3c41f1e4c9272b9589315cdb34531ba"
+    },
+    {
+     "key": "tc_cobble_e",
+     "cat": "item",
+     "name": "crypt paving edge, east",
+     "name_pt": "borda de calçamento da cripta, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "a5c849d0b76bc4217152259415356725087ef93200f235c6d279183291118b88"
+    },
+    {
+     "key": "tc_cobble_s",
+     "cat": "item",
+     "name": "crypt paving edge, south",
+     "name_pt": "borda de calçamento da cripta, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ce11094d635eb8026a9cfdf5f06e0a8f516510df44e00e4cd9df0ee34dd10242"
+    },
+    {
+     "key": "tc_cobble_w",
+     "cat": "item",
+     "name": "crypt paving edge, west",
+     "name_pt": "borda de calçamento da cripta, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c44dd3210853c0bbee591facc7e5549ed72e581b99a30e0f32e9235b6f4ea0a6"
+    },
+    {
+     "key": "tc_cobble_cnw",
+     "cat": "item",
+     "name": "crypt paving edge, outer north-west",
+     "name_pt": "borda de calçamento da cripta, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2e689d50ce742e899503f4f860fa02d5af223dc79de7e0d382a2d7af7fb33111"
+    },
+    {
+     "key": "tc_cobble_cne",
+     "cat": "item",
+     "name": "crypt paving edge, outer north-east",
+     "name_pt": "borda de calçamento da cripta, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "bad2c0f5e81e62ece87d3373a01ed96295370609534910800d20124847b07a5d"
+    },
+    {
+     "key": "tc_cobble_csw",
+     "cat": "item",
+     "name": "crypt paving edge, outer south-west",
+     "name_pt": "borda de calçamento da cripta, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c60625c528b378463122c781aed4dd0bbf6f63b2d177f4f5c2f69ed8cac94e8c"
+    },
+    {
+     "key": "tc_cobble_cse",
+     "cat": "item",
+     "name": "crypt paving edge, outer south-east",
+     "name_pt": "borda de calçamento da cripta, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "e27b508e3da94aa75f54da1fea663d6f6bcc8131912993fe896fc4dca89f124d"
+    },
+    {
+     "key": "tc_cobble_dnw",
+     "cat": "item",
+     "name": "crypt paving edge, inner north-west",
+     "name_pt": "borda de calçamento da cripta, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "07ebf8a82c76cb280666dd35a7c56d8f67c72c60878aedbfec432ea48c5f1cca"
+    },
+    {
+     "key": "tc_cobble_dne",
+     "cat": "item",
+     "name": "crypt paving edge, inner north-east",
+     "name_pt": "borda de calçamento da cripta, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "830c4b9a34ccea831279cd197ad8beb978301c298a11d55f3af289a428293a1c"
+    },
+    {
+     "key": "tc_cobble_dse",
+     "cat": "item",
+     "name": "crypt paving edge, inner south-east",
+     "name_pt": "borda de calçamento da cripta, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "a88a6526593a7c7bcdeb8b589b6456fed94925ee6aac655579e0fb85aeae2249"
+    },
+    {
+     "key": "tc_cobble_dsw",
+     "cat": "item",
+     "name": "crypt paving edge, inner south-west",
+     "name_pt": "borda de calçamento da cripta, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8b4c3e3e32621cb66d6e7d44b1150883a07efd80c7e55832f92fbf088dabede7"
+    },
+    {
+     "key": "tc_moss",
+     "cat": "item",
+     "name": "dark leaf mat",
+     "name_pt": "tapete de folhas escuras",
+     "kind": "ground",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": 24,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 130,
+     "sha256": "dec2da1507225361170d9299ab493cd88d6b0dd1e10a936cc5f8750b2410de0d"
+    },
+    {
+     "key": "tc_moss_n",
+     "cat": "item",
+     "name": "leaf mat edge, north",
+     "name_pt": "borda de tapete de folhas, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ef1cb181d9d1bad3570feb1cb25ecc8bcffda3849569ea7136874d3cc062d616"
+    },
+    {
+     "key": "tc_moss_e",
+     "cat": "item",
+     "name": "leaf mat edge, east",
+     "name_pt": "borda de tapete de folhas, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "7524803a483641f739c02dbcdb7e354c68b1e6f8edf90375a0dbd934c2b69078"
+    },
+    {
+     "key": "tc_moss_s",
+     "cat": "item",
+     "name": "leaf mat edge, south",
+     "name_pt": "borda de tapete de folhas, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "cf3403ee1b24feea3b467ad56d70d60711366eb28f4155f5570babcec7dfcbba"
+    },
+    {
+     "key": "tc_moss_w",
+     "cat": "item",
+     "name": "leaf mat edge, west",
+     "name_pt": "borda de tapete de folhas, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "6e9d8d43737da2a8ab109e298d27bb4f49f25d221e97ab6bdc0bc2b87c3fbc78"
+    },
+    {
+     "key": "tc_moss_cnw",
+     "cat": "item",
+     "name": "leaf mat edge, outer north-west",
+     "name_pt": "borda de tapete de folhas, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f522fc7b13d69feffc9ed3800105e0b7e25baf7e8536dfd783184570a817af95"
+    },
+    {
+     "key": "tc_moss_cne",
+     "cat": "item",
+     "name": "leaf mat edge, outer north-east",
+     "name_pt": "borda de tapete de folhas, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2023a0b1a115ba7e29309b5b61399d5ded323d24dde01a4fa4507ed952eaf138"
+    },
+    {
+     "key": "tc_moss_csw",
+     "cat": "item",
+     "name": "leaf mat edge, outer south-west",
+     "name_pt": "borda de tapete de folhas, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "1414b1b2dae535150b44b1a777bb0f42b39ffe7d9ea0ce3bee8ae527aee2b84d"
+    },
+    {
+     "key": "tc_moss_cse",
+     "cat": "item",
+     "name": "leaf mat edge, outer south-east",
+     "name_pt": "borda de tapete de folhas, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "e8ef5cb65e837c0ee2761c7294cf2e40d94fce072bf881424d7b29a8f0186e5f"
+    },
+    {
+     "key": "tc_moss_dnw",
+     "cat": "item",
+     "name": "leaf mat edge, inner north-west",
+     "name_pt": "borda de tapete de folhas, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ac739544a0569a587e4f90e310aecebe083d18af9452745f7d332426cdae276f"
+    },
+    {
+     "key": "tc_moss_dne",
+     "cat": "item",
+     "name": "leaf mat edge, inner north-east",
+     "name_pt": "borda de tapete de folhas, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "287e79e82a978b0e8857910d9df1a5412b8f96281e77acd745f21b6d58f5d0a0"
+    },
+    {
+     "key": "tc_moss_dse",
+     "cat": "item",
+     "name": "leaf mat edge, inner south-east",
+     "name_pt": "borda de tapete de folhas, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "899e584fef2a29293c5517aceab6647f568d85fc43f2bbe2f8da8c9e557b44f0"
+    },
+    {
+     "key": "tc_moss_dsw",
+     "cat": "item",
+     "name": "leaf mat edge, inner south-west",
+     "name_pt": "borda de tapete de folhas, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "6c6b7999d8bee3ad3fad255c474cf182964528242158a6ac26c9b936d659a05f"
+    },
+    {
+     "key": "tc_acid",
+     "cat": "item",
+     "name": "seething acid",
+     "name_pt": "ácido fervente",
+     "kind": "void",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": [
+      3,
+      30
+     ],
+     "minimap": 30,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "speed": 100,
+     "sha256": "73b6d90e5519a57b673bf877a4fb1f416a084c8e6100cd254e6465818a3d188f"
+    },
+    {
+     "key": "tc_acid_n",
+     "cat": "item",
+     "name": "acid edge, north",
+     "name_pt": "borda de ácido, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "bf8acb44faef2d5740e6443f68a01dbd6e7db2cf638392e7d8599284e76f362d"
+    },
+    {
+     "key": "tc_acid_e",
+     "cat": "item",
+     "name": "acid edge, east",
+     "name_pt": "borda de ácido, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ae6f25ec8be7ad12f6523eb4cd9142293eee03d1a0e29f020e28d26f1ca54657"
+    },
+    {
+     "key": "tc_acid_s",
+     "cat": "item",
+     "name": "acid edge, south",
+     "name_pt": "borda de ácido, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "bd16308e435437259634fde9d03124e39e5d22504d6c22a0edb58d4e486ad5df"
+    },
+    {
+     "key": "tc_acid_w",
+     "cat": "item",
+     "name": "acid edge, west",
+     "name_pt": "borda de ácido, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "35c5e26aee5eb31ce6d7c4e84a350f03a451600a94af33a93dcefd9be211cb09"
+    },
+    {
+     "key": "tc_acid_cnw",
+     "cat": "item",
+     "name": "acid edge, outer north-west",
+     "name_pt": "borda de ácido, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "dfdcf620adc4626b0f01ca366108e37407f872f47e2c7f2b2ab9770d741baaad"
+    },
+    {
+     "key": "tc_acid_cne",
+     "cat": "item",
+     "name": "acid edge, outer north-east",
+     "name_pt": "borda de ácido, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4cfd8020cbcf032cc843556e5b53af6c6c93880213dd9aefcd83c96c09ae6997"
+    },
+    {
+     "key": "tc_acid_csw",
+     "cat": "item",
+     "name": "acid edge, outer south-west",
+     "name_pt": "borda de ácido, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "a126126093e0a2fec76b56f6c239c97e7d2bbcfe8478c0f86b83da325e7dd0e9"
+    },
+    {
+     "key": "tc_acid_cse",
+     "cat": "item",
+     "name": "acid edge, outer south-east",
+     "name_pt": "borda de ácido, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "68c58b611466313cfac9b33b0b949fcc24cf9d0681a14613dcbb9656ecabc1d6"
+    },
+    {
+     "key": "tc_acid_dnw",
+     "cat": "item",
+     "name": "acid edge, inner north-west",
+     "name_pt": "borda de ácido, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3b12e71d34ae55973e36b3c4c8e0c6f292594495acad109f617fd5b30f395f03"
+    },
+    {
+     "key": "tc_acid_dne",
+     "cat": "item",
+     "name": "acid edge, inner north-east",
+     "name_pt": "borda de ácido, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4932a05aa9df4ba8577c2f940bce85f5e47d68f295193654ea47d4da37272c6e"
+    },
+    {
+     "key": "tc_acid_dse",
+     "cat": "item",
+     "name": "acid edge, inner south-east",
+     "name_pt": "borda de ácido, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "12c9bd1aff3f7ca0765438f601120cca88197b9267382965cecd3e7ce768b684"
+    },
+    {
+     "key": "tc_acid_dsw",
+     "cat": "item",
+     "name": "acid edge, inner south-west",
+     "name_pt": "borda de ácido, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0998e8a3b36e8279fb5619b3474782b4d09800e8cfac8a13af0586d0effdd685"
+    },
+    {
+     "key": "tc_edge_n",
+     "cat": "item",
+     "name": "crypt floor edge, north",
+     "name_pt": "beira do chão da cripta, norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "9012e4c8d39c1df64466698d49bd5dd1e2b9fad39051d0fce6b6c61a8c04479a"
+    },
+    {
+     "key": "tc_edge_e",
+     "cat": "item",
+     "name": "crypt floor edge, east",
+     "name_pt": "beira do chão da cripta, leste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ca11616bb9f327b00550708429fd4fc52f22ec9b2bed9128f0a1a320f2aabd89"
+    },
+    {
+     "key": "tc_edge_s",
+     "cat": "item",
+     "name": "crypt floor edge, south",
+     "name_pt": "beira do chão da cripta, sul",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "5529818320b11629b7282ce7201a5b297b3d5218395add019cb03db269e86601"
+    },
+    {
+     "key": "tc_edge_w",
+     "cat": "item",
+     "name": "crypt floor edge, west",
+     "name_pt": "beira do chão da cripta, oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "19c3d35d354eb4a59c2ec36a7e6e5190e84e6e0880d8dcd19ac449332df3bd96"
+    },
+    {
+     "key": "tc_edge_cnw",
+     "cat": "item",
+     "name": "crypt floor edge, outer north-west",
+     "name_pt": "beira do chão da cripta, ponta noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "9532f0597b0e4a625b597913dbfbcfefaeea04888be475e2d12d3d61da1e4096"
+    },
+    {
+     "key": "tc_edge_cne",
+     "cat": "item",
+     "name": "crypt floor edge, outer north-east",
+     "name_pt": "beira do chão da cripta, ponta nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c176faa8057140cf47afcbad78b88bd90f25697764da91614233efb0da2c5839"
+    },
+    {
+     "key": "tc_edge_csw",
+     "cat": "item",
+     "name": "crypt floor edge, outer south-west",
+     "name_pt": "beira do chão da cripta, ponta sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8d93ae0f051cd789f87073788b54a6e0c1beb0b4d16564cd56038ecbd995217b"
+    },
+    {
+     "key": "tc_edge_cse",
+     "cat": "item",
+     "name": "crypt floor edge, outer south-east",
+     "name_pt": "beira do chão da cripta, ponta sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4efa0bd792c1e6901df0b6c1370a4c0430bc7119b8b7b1c37fe3e1a2f628737f"
+    },
+    {
+     "key": "tc_edge_dnw",
+     "cat": "item",
+     "name": "crypt floor edge, inner north-west",
+     "name_pt": "beira do chão da cripta, canto noroeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "37ec91d8068da9ba2ba1dfd0a650c2f3db8f85cc850c6340efa804e0a2bd2a02"
+    },
+    {
+     "key": "tc_edge_dne",
+     "cat": "item",
+     "name": "crypt floor edge, inner north-east",
+     "name_pt": "beira do chão da cripta, canto nordeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "dd9a174107db680756eaa0769939c3d98f17e0928c4f2e78c700e196f870ff8f"
+    },
+    {
+     "key": "tc_edge_dse",
+     "cat": "item",
+     "name": "crypt floor edge, inner south-east",
+     "name_pt": "beira do chão da cripta, canto sudeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "160e5f5a6d9b57431e24eb6c6e0b87d8b859cc0588bee52530caa75f2bcee3da"
+    },
+    {
+     "key": "tc_edge_dsw",
+     "cat": "item",
+     "name": "crypt floor edge, inner south-west",
+     "name_pt": "beira do chão da cripta, canto sudoeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ef661a5c61d736024f186f786bbfef8f6462c9e9d3c3edbd2dec4f3cb6114734"
+    },
+    {
+     "key": "tc_edge_n_end",
+     "cat": "item",
+     "name": "crypt floor edge, start of the north side",
+     "name_pt": "beira do chão da cripta, começo do lado norte",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "d7b33879a5cb06f4ff766a82b488de14811f602618dc6ea86c627924d1a6add0"
+    },
+    {
+     "key": "tc_edge_w_end",
+     "cat": "item",
+     "name": "crypt floor edge, start of the west side",
+     "name_pt": "beira do chão da cripta, começo do lado oeste",
+     "kind": "border",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "e2e6a882db73ba6e027c54999a247b37985f3c61fabcb337021b5798ee156c1f"
+    },
+    {
+     "key": "tc_rill_h",
+     "cat": "item",
+     "name": "runnel of acid",
+     "name_pt": "fio de ácido",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "51071d227268a7174c565930971a100d8d5ae102891533aafe1248066d677bdb"
+    },
+    {
+     "key": "tc_rill_v",
+     "cat": "item",
+     "name": "runnel of acid to the south",
+     "name_pt": "fio de ácido para o sul",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "9710160754a1f77e69abc4ee2007044a63587f6bc983d50b0cc979e9e40c731f"
+    },
+    {
+     "key": "tc_rill_nw",
+     "cat": "item",
+     "name": "runnel of acid, bend north-west",
+     "name_pt": "fio de ácido, curva noroeste",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "fc89bda15cfd00f1f4f3e6f4bf2d752c671359212889ec3d0fc101b927447869"
+    },
+    {
+     "key": "tc_rill_ne",
+     "cat": "item",
+     "name": "runnel of acid, bend north-east",
+     "name_pt": "fio de ácido, curva nordeste",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0fda8bb06c4141f2cb7149f7bae44d3d5e3dd566038a03201d6e1c7722517373"
+    },
+    {
+     "key": "tc_rill_sw",
+     "cat": "item",
+     "name": "runnel of acid, bend south-west",
+     "name_pt": "fio de ácido, curva sudoeste",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "678aa7a7752cd15e8da09d4f5373e10977c9f28cca51d7f99294992babe450a6"
+    },
+    {
+     "key": "tc_rill_se",
+     "cat": "item",
+     "name": "runnel of acid, bend south-east",
+     "name_pt": "fio de ácido, curva sudeste",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      1,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "473b3a32c2a1166136abb9b471a9ce62caa007716b64ff9beb6bdd91d1926344"
+    },
+    {
+     "key": "rl_rock_h",
+     "cat": "item",
+     "name": "boulder cliff",
+     "name_pt": "penhasco de pedregulhos",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f2dd21a4fce32e0f5dee8d41c0c1da3183d4d70770becb190b11686f5f6820a5"
+    },
+    {
+     "key": "rl_rock_v",
+     "cat": "item",
+     "name": "boulder cliff to the south",
+     "name_pt": "penhasco de pedregulhos para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0850f0dcf7ebbda6f97d7833d250f9f42005c7292a31a58d138836058aed2a8f"
+    },
+    {
+     "key": "rl_rock_corner",
+     "cat": "item",
+     "name": "boulder cliff corner",
+     "name_pt": "penhasco de pedregulhos, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3cf7632304e208166f373babbcef009762ae76fed850c82c40f9282e9bcc5e70"
+    },
+    {
+     "key": "rl_rock_pole",
+     "cat": "item",
+     "name": "boulder cliff pillar",
+     "name_pt": "penhasco de pedregulhos, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "d9e41349980f45674317ac23ec9933c74bd657e97935cc9c1e50046dfc35ea81"
+    },
+    {
+     "key": "rl_gorerock_h",
+     "cat": "item",
+     "name": "cliff of rock and meat",
+     "name_pt": "penhasco de pedra e carne",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "916bf91cee4d0352407b3ca6261872002f9ba462dbdb0c94ff665ad60fb438b4"
+    },
+    {
+     "key": "rl_gorerock_v",
+     "cat": "item",
+     "name": "cliff of rock and meat to the south",
+     "name_pt": "penhasco de pedra e carne para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "976d135b3fb022f1844d7cda67b3262154e53e3082d5404cd7c95ddca1c30423"
+    },
+    {
+     "key": "rl_gorerock_corner",
+     "cat": "item",
+     "name": "cliff of rock and meat corner",
+     "name_pt": "penhasco de pedra e carne, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "6d1dc4cdca699e15f06602c83da5b8f743c86d3e1c9e960e90f4b2c596897bc0"
+    },
+    {
+     "key": "rl_gorerock_pole",
+     "cat": "item",
+     "name": "cliff of rock and meat pillar",
+     "name_pt": "penhasco de pedra e carne, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f1ea86ea609a20e247c633933d2f325fb818b150a3195e8471affcae2d34dff1"
+    },
+    {
+     "key": "rl_root_h",
+     "cat": "item",
+     "name": "hedge of roots",
+     "name_pt": "cerca de raízes",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "ed00e016edacb01edb93c1acde7c46cb6a7c0a8d61d369b52bf89d0b005db578"
+    },
+    {
+     "key": "rl_root_v",
+     "cat": "item",
+     "name": "hedge of roots to the south",
+     "name_pt": "cerca de raízes para o sul",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "5135886dffe58f71596b92cb9f08de5b63fdbb338008300015f90175d4ad7b97"
+    },
+    {
+     "key": "rl_root_corner",
+     "cat": "item",
+     "name": "hedge of roots corner",
+     "name_pt": "cerca de raízes, canto",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3206e0e45a60ff785983234b23c3f24a49fef1ad26678b58521c2fb06df31c0a"
+    },
+    {
+     "key": "rl_root_pole",
+     "cat": "item",
+     "name": "hedge of roots pillar",
+     "name_pt": "cerca de raízes, pilar",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "b8d9c131bc890e0cd2a3cd084016ad9c6b31121c62c0c122406a07f64ed7f59a"
+    },
+    {
+     "key": "tc_wall_h",
+     "cat": "item",
+     "name": "blighted crypt wall",
+     "name_pt": "parede da cripta infestada",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      4,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "83f823ab4608e14417302a099d33538fd489d2dfc14752067654263b67012cb7"
+    },
+    {
+     "key": "tc_wall_v",
+     "cat": "item",
+     "name": "blighted crypt wall to the south",
+     "name_pt": "parede da cripta infestada para o sul",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      4
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "a499ec52b09e1803778cfb9a3a2f3a399e5d3521f1d1db667aa8738f52e5ff19"
+    },
+    {
+     "key": "tc_wall_corner",
+     "cat": "item",
+     "name": "blighted crypt wall corner",
+     "name_pt": "parede da cripta infestada, canto",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "22aaefaf72ed469c58e8d782f1d55715427b77eba785542c0faa8e8d1a8896b5"
+    },
+    {
+     "key": "tc_wall_pole",
+     "cat": "item",
+     "name": "blighted crypt wall pillar",
+     "name_pt": "parede da cripta infestada, pilar",
+     "kind": "tall",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "446af1a03340991c44f4f155d7fd287371fee34cf61d0fa6b1aa0acf9dbb8c16"
+    },
+    {
+     "key": "rl_ribs",
+     "cat": "item",
+     "name": "rib cage with a live heart",
+     "name_pt": "costelas com coração vivo",
+     "kind": "solid",
+     "w": 4,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2092f656a3f8a856f63eee194a0bb7194f128de070f5d73c2ac7252c73f79036"
+    },
+    {
+     "key": "rl_boils",
+     "cat": "item",
+     "name": "swollen sores",
+     "name_pt": "feridas inchadas",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4a1f714a3ea392edaa2b8bc77cee387efae654a203dc8491d3db2318b62eda50"
+    },
+    {
+     "key": "rl_boils_small",
+     "cat": "item",
+     "name": "small sores",
+     "name_pt": "feridas pequenas",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4cf281ca509b9232e72c60a40ef91ce4c7bb8aa17baca7fffd8b6678d7a1553c"
+    },
+    {
+     "key": "rl_husk",
+     "cat": "item",
+     "name": "split husk",
+     "name_pt": "carcaça rachada",
+     "kind": "solid",
+     "w": 4,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "9e22bae9d11996ea142c47a6fdf0df58ca33c4e428f5f01132fb635557958f68"
+    },
+    {
+     "key": "rl_maw_wide",
+     "cat": "item",
+     "name": "mouth in the ground",
+     "name_pt": "boca no chão",
+     "kind": "decor",
+     "w": 4,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "fb5e488cca70e71ad38bcc68f359f3407e9a0f55275591223853ba52a1155ed7"
+    },
+    {
+     "key": "rl_maw_small",
+     "cat": "item",
+     "name": "small mouth in the ground",
+     "name_pt": "boca pequena no chão",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "d80e8a9993a182814ddb061d300ae7cb38a803e71bb0798025f93ea1a4f64ed0"
+    },
+    {
+     "key": "rl_gullet",
+     "cat": "item",
+     "name": "toothed gullet",
+     "name_pt": "goela dentada",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8eba71d2556a708baffb89ffb8bdd6b4d5e5ba5dfa0c4f1101bf5ccefff38f37"
+    },
+    {
+     "key": "rl_eye",
+     "cat": "item",
+     "name": "watching stalk",
+     "name_pt": "talo vigia",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "32fcbf09bb4fd6c62725f75999512525ee7fd2359e86f76b9334efd367cb1121"
+    },
+    {
+     "key": "rl_tree",
+     "cat": "item",
+     "name": "sinew tree",
+     "name_pt": "árvore de tendões",
+     "kind": "tall",
+     "w": 5,
+     "h": 5,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "4dce7dd68fccc4d68d810ec37ddb8ab22420059080f27116593da9b2c9aa8ef0"
+    },
+    {
+     "key": "rl_tree_bent",
+     "cat": "item",
+     "name": "bent sinew tree",
+     "name_pt": "árvore de tendões torta",
+     "kind": "tall",
+     "w": 5,
+     "h": 5,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "33090ac164c38211e4054e0f819d43ac0f96170ffe8e56eff5da796b328828d1"
+    },
+    {
+     "key": "rl_sore_rock",
+     "cat": "item",
+     "name": "rock with sores",
+     "name_pt": "pedra com feridas",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      193
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "95dbdbc12fc0485ab651d03e2fbf4d5a54a1f524299989bd0ac8c4c09f592673"
+    },
+    {
+     "key": "rl_boulder",
+     "cat": "item",
+     "name": "grey boulder",
+     "name_pt": "pedregulho cinza",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f00952909391cd66a45349cf5d6b7cfd1800d537dbdfa9d8ee2e2284c288709d"
+    },
+    {
+     "key": "rl_drops_a",
+     "cat": "item",
+     "name": "drops of rot",
+     "name_pt": "gotas de podridão",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "f639b9da3f71ebd4eddd4e53bc2c0f5970c100a2841e6807638b6f28b9c8e4f8"
+    },
+    {
+     "key": "rl_drops_b",
+     "cat": "item",
+     "name": "spray of rot",
+     "name_pt": "respingos de podridão",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8e03eb84fba050f3981df244f29c8a1f2a87ab368436be993a79d133a9014b98"
+    },
+    {
+     "key": "rl_drops_c",
+     "cat": "item",
+     "name": "large drops of rot",
+     "name_pt": "gotas grandes de podridão",
+     "kind": "decor",
+     "w": 1,
+     "h": 1,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "272b5d43a252cb6cb0144a69e26bfb966d9922399ba42db4a2bdb4134a60439a"
+    },
+    {
+     "key": "rl_knot",
+     "cat": "item",
+     "name": "groping roots",
+     "name_pt": "raízes que tateiam",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c4dcff87eecc7fe7237bb4fc610658ccbc30133b996da0b5840ed3fa41f593d5"
+    },
+    {
+     "key": "rl_tusks",
+     "cat": "item",
+     "name": "tusks from below",
+     "name_pt": "presas saídas do chão",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "b6ffcabd206531969bb88c650c0d6810dfd7d740375f6bceb99d6b1c3a36c379"
+    },
+    {
+     "key": "rl_cave",
+     "cat": "item",
+     "name": "cliff maw",
+     "name_pt": "bocarra do penhasco",
+     "kind": "tall",
+     "w": 5,
+     "h": 5,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3cd52750660630521534585280d414b085e94ec9952a24323c30d5483321e844"
+    },
+    {
+     "key": "rl_fall",
+     "cat": "item",
+     "name": "blood fall",
+     "name_pt": "cascata de sangue",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "7dd404e490841aab6482ca0be576b83424ebb11962b86bf19978294bec6373b7"
+    },
+    {
+     "key": "tc_column",
+     "cat": "item",
+     "name": "broken crypt pillar",
+     "name_pt": "pilar quebrado da cripta",
+     "kind": "tall",
+     "w": 4,
+     "h": 4,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "3a8265c80d37b8569e3c4046809cc443ebdc7b70c57dc9814e7579675f3b9f0c"
+    },
+    {
+     "key": "tc_column_low",
+     "cat": "item",
+     "name": "low broken crypt pillar",
+     "name_pt": "pilar baixo quebrado da cripta",
+     "kind": "tall",
+     "w": 4,
+     "h": 4,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c99b6ec573c88c17bd339b00d02da1148678224e185473d03b47677d40d3215e"
+    },
+    {
+     "key": "tc_stump",
+     "cat": "item",
+     "name": "pillar stump",
+     "name_pt": "toco de pilar",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "0106be06df4cbfaa8ad1fec659143c8797f4e2907364bd6504689cb0d76b0180"
+    },
+    {
+     "key": "tc_rubble",
+     "cat": "item",
+     "name": "crypt rubble",
+     "name_pt": "entulho da cripta",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      1
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": null,
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "36b35a8035811760aa48d52038199ab6b057ba6a48200003b87b9f4b3055c71f"
+    },
+    {
+     "key": "tc_bloom",
+     "cat": "item",
+     "name": "watching bloom",
+     "name_pt": "flor vigilante",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "1c9b7eeb0a1b7f01194377e90345a17b1c39977ff0fbe2572b6e789825bc0ff8"
+    },
+    {
+     "key": "tc_bloom_small",
+     "cat": "item",
+     "name": "small watching bloom",
+     "name_pt": "flor vigilante pequena",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2a1ba53edf4b909fbb46d2fbdc8690b3d20bfd334ad13f049fb1e3265a9c2f79"
+    },
+    {
+     "key": "tc_blooms",
+     "cat": "item",
+     "name": "pair of watching blooms",
+     "name_pt": "par de flores vigilantes",
+     "kind": "decor",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "c57113cf4f8ec708da7c4d22803d64b54e127c743a05a2393ee3d1858431d2d2"
+    },
+    {
+     "key": "tc_bud",
+     "cat": "item",
+     "name": "closed watching bloom",
+     "name_pt": "flor vigilante fechada",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      2,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "fbb620933fdfefe967602cfe44c0775dfd740b374a8f9be969af127fc45c6c54"
+    },
+    {
+     "key": "tc_snapper",
+     "cat": "item",
+     "name": "snapping flower",
+     "name_pt": "flor mordedora",
+     "kind": "solid",
+     "w": 4,
+     "h": 4,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      3,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "2c1e13ba94a0d50b5ec45877baa5421cd434475af40089ebe989328125694b22"
+    },
+    {
+     "key": "tc_stud",
+     "cat": "item",
+     "name": "acid lantern",
+     "name_pt": "lanterna de ácido",
+     "kind": "solid",
+     "w": 2,
+     "h": 2,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      5,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "5ee507705cac4528f33c8a401870180f8041adadbda61cc03eab5c000eb26e16"
+    },
+    {
+     "key": "tc_outfall",
+     "cat": "item",
+     "name": "acid drain",
+     "name_pt": "dreno de ácido",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      5,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "00fa1364d9bd8e5dc2be9d5ae10278041bb2806f35515d11f8ca71ea66bd7ab0"
+    },
+    {
+     "key": "tc_fall",
+     "cat": "item",
+     "name": "acid fall",
+     "name_pt": "cascata de ácido",
+     "kind": "solid",
+     "w": 3,
+     "h": 3,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      6,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "8d3c77592fa0a9d4db523aab368248e85b39979e0cbd0a429fa7ebf90f40bce8"
+    },
+    {
+     "key": "tc_matron",
+     "cat": "item",
+     "name": "blight matron",
+     "name_pt": "matrona da praga",
+     "kind": "tall",
+     "w": 7,
+     "h": 7,
+     "frames": [
+      8
+     ],
+     "ms": [
+      100
+     ],
+     "patterns": [
+      1,
+      1
+     ],
+     "light": [
+      7,
+      30
+     ],
+     "minimap": null,
+     "offset": [
+      0,
+      0
+     ],
+     "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
+     "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
+     "sha256": "75e59ac2785996dc4ec0a885fa3ea05a9c9a29e981bf99f28989c792ddda1549"
+    }
+   ]
   }
  ]
 }

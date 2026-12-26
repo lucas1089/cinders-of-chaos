@@ -10,6 +10,8 @@
 --   points    achievement points (5 / 10 / 15 / 25 / 50)
 --   stat      the progress counter it reads (see "Stats" below); unlocked when stat >= target
 --   target    the threshold (default 1)
+--   watch     instead of stat (O1161, the Forge writes these): {monster = "type name"} with a target, {zone = "id of a campaign zone"}
+--             or {tale = "key of a tale"}
 --   all       instead of stat: a list of stats that must each be at least 1 (progress = how many are)
 --   hidden    true: shown as "???" until unlocked
 --   title     optional title for the name plate (titles.lua, source "achievement"; !title or the window to pick it)
@@ -47,7 +49,7 @@
 --   faction_exalted_<vigil|compact|choir|circle>, faction_exalted   factions (factions.lua: 1 once Exalted; how many are)
 --   raid_kills, raid_<boss key>, raid_clears, raid_flawless, raid_speed   the Ashen Sepulchre (raid.lua: every raider present
 --                                                                    at a kill, looted or not)
---   dungeon_<marrow|crucible|sanctum|throne>, dungeon_<...>_top, dungeon_<...>_d6   the generated dungeons 6-9 (areagen.lua at
+--   dungeon_<cellars|cloister|priory|marrow|crucible|sanctum|throne>, dungeon_<...>_top, dungeon_<...>_d6   the generated dungeons 6-9 (areagen.lua at
 --                                                                    a won run: clears, best difficulty, 1 once won on 6)
 --   points                                                           the character's own achievement points
 --   season_hc_level, season_ssf_level, season_hc_survived, season_ssf_finished   season modes (season_modes.lua)
@@ -332,6 +334,12 @@ return {
 			stat = "raid_clears", target = 10, title = "Sepulchre Keeper"},
 
 		-- ------------------------------------------------------------------ the generated dungeons 6-9 (areagen.lua)
+		{id = "dungeon_cellars", cat = "raids", name = "Lights On", desc = "Clear The Dim Cellars.", points = 5,
+			stat = "dungeon_cellars"},
+		{id = "dungeon_cloister", cat = "raids", name = "Out of Habit", desc = "Clear The Sporebound Cloister.", points = 5,
+			stat = "dungeon_cloister"},
+		{id = "dungeon_priory", cat = "raids", name = "Out of the Cold", desc = "Clear The Unlit Priory.", points = 10,
+			stat = "dungeon_priory"},
 		{id = "dungeon_marrow", cat = "raids", name = "Bones in the Dark", desc = "Clear The Marrow Crypts.", points = 10,
 			stat = "dungeon_marrow"},
 		{id = "dungeon_crucible", cat = "raids", name = "Out of the Crucible", desc = "Clear The Iron Crucible.", points = 10,
@@ -556,5 +564,6 @@ return {
 			reward = {exclusives = {{key = "aura_murmuration", name = "aura Ashen Murmuration"}}}},
 		{id = "ambushed_legend", cat = "secrets", name = "Out of the Frying Pan",
 			desc = "Kill a legendary monster that ambushed you.", points = 15, stat = "ambush_legendary", hidden = true}
+		-- ------------------------------------------------------------------ made in the Forge (O1161): new rows go here, at the end
 	}
 }

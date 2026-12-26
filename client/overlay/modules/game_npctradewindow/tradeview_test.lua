@@ -188,6 +188,10 @@ eq(ui.warnLabel.text, 'You have none to sell.', 'nothing to sell')
 -- the player types an amount, presses plus, minus, max
 fired = {}
 ui.amountText:setText('7'); eq(last()[1], 'amount', 'an amount typed'); eq(last()[2], 7, 'as a number')
+dofile(here .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { parseAmount = function(t) return ChaosLocaleCore.parseAmount(t, 'pt-BR') end }
+ui.amountText:setText('1.000'); eq(last()[2], 1000, 'a pasted 1.000 is a thousand'); eq(view:amountText(), 1000, 'and reads back so')
+ChaosLocale = nil
 ui.plusButton.onClick(); eq(last()[1], 'step', 'plus'); eq(last()[2], 1, 'by one')
 ui.minusButton.onClick(); eq(last()[2], -1, 'minus')
 ui.maxButton.onClick(); eq(last()[1], 'max', 'max')

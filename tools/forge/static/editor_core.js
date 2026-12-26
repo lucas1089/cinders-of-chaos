@@ -177,12 +177,15 @@
     }
     load(cx, cy, z, rows) { const c = new Array(1024); for (const [i, f, h, items] of rows) c[i] = [f, h, items]; this.chunks.set(key(cx, cy, z), c); }
   }
+  const onMap = (x, y, z) => x >= 0 && y >= 0 && x <= 65535 && y <= 65535 && z >= 0 && z <= 15;
   class Tx {
     /** allow(x, y, z): false for a tile this edit may not touch (paint mask, locked area) */
     constructor(world, cat, label, allow) { this.world = world; this.cat = cat; this.label = label || ''; this.allow = allow || null; this.changes = new Map(); this.refused = 0; }
     get(x, y, z) { const c = this.changes.get(key(x, y, z)); return c !== undefined ? c : this.world.get(x, y, z); }
+    /** how many of these tiles the edit may not touch */
+    blocked(keys) { let n = 0; for (const k of keys) { const p = unkey(k); if (!onMap(...p) || (this.allow && !this.allow(...p))) n++; } return n; }
     set(x, y, z, tile) {
-      if (x < 0 || y < 0 || x > 65535 || y > 65535 || z < 0 || z > 15) return false;
+      if (!onMap(x, y, z)) return false;
       if (this.allow && !this.allow(x, y, z)) { this.refused++; return false; }
       this.changes.set(key(x, y, z), tile && (tile[0] || tile[1] || tile[2].length) ? tile : null);
       return true;
@@ -579,11 +582,11 @@
   }
   function rotateClip(clip) {
     return { w: clip.h, h: clip.w, from: clip.from, tiles: clip.tiles.map(([x, y, z, t]) => [clip.h - 1 - y, x, z, t]),
-      spawns: (clip.spawns || []).map((s) => Object.assign({}, s, { x: clip.h - 1 - s.y, y: s.x, m: s.m.map((m) => [m[0], -m[2], m[1], m[3], m[4], m[5]]) })), turned: true };
+      spawns: (clip.spawns || []).map((s) => Object.assign({}, s, { x: clip.h - 1 - s.y, y: s.x, m: s.m.map((m) => [m[0], -m[2], m[1], m[3], m[4], (m[5] + 1) % 4, ...m.slice(6)]) })), turned: true };
   }
   function mirrorClip(clip) {
     return { w: clip.w, h: clip.h, from: clip.from, tiles: clip.tiles.map(([x, y, z, t]) => [clip.w - 1 - x, y, z, t]),
-      spawns: (clip.spawns || []).map((s) => Object.assign({}, s, { x: clip.w - 1 - s.x, m: s.m.map((m) => [m[0], -m[1], ...m.slice(2)]) })), turned: true };
+      spawns: (clip.spawns || []).map((s) => Object.assign({}, s, { x: clip.w - 1 - s.x, m: s.m.map((m) => [m[0], -m[1], m[2], m[3], m[4], (4 - m[5]) % 4, ...m.slice(6)]) })), turned: true };
   }
   function pasteClip(tx, clip, x, y, z, opts) {
     const keys = [], cat = tx.cat, o = opts || {};
@@ -597,6 +600,76 @@
     if (clip.turned) alignWalls(tx, keys, rng(9));
     if (clip.turned || o.auto) borderize(tx, keys, o);
     return keys;
+  }
+
+  /** the creatures that stand on a tile `inside` takes, as spawns of their own, and the spawns that stay: [taken, left] */
+  function splitSpawns(spawns, inside) {
+    const taken = [], left = [];
+    for (const s of spawns) {
+      const on = s.m.filter((m) => inside(s.x + m[1], s.y + m[2], s.z));
+      if (!s.m.length) (inside(s.x, s.y, s.z) ? taken : left).push(s);
+      else if (!on.length) left.push(s);
+      else if (on.length === s.m.length && inside(s.x, s.y, s.z)) taken.push(s);
+      else {
+        const xs = on.map((m) => s.x + m[1]), ys = on.map((m) => s.y + m[2]), x = (Math.min(...xs) + Math.max(...xs)) >> 1, y = (Math.min(...ys) + Math.max(...ys)) >> 1;
+        const m = on.map((q) => [q[0], s.x + q[1] - x, s.y + q[2] - y, ...q.slice(3)]);
+        taken.push(Object.assign({}, s, { x, y, m, r: Math.max(1, ...m.map((q) => Math.max(Math.abs(q[1]), Math.abs(q[2])))) }));
+        if (on.length < s.m.length) left.push(Object.assign({}, s, { m: s.m.filter((q) => !on.includes(q)) }));
+      }
+    }
+    return [taken, left];
+  }
+  const shifted = (spawns, x, y, z) => spawns.map((s) => Object.assign({}, s, { x: s.x + x, y: s.y + y, z: s.z + z }));
+  /** where each selected tile goes in a turn (flip: a mirror) round the corner of the selection; null when that leaves the map */
+  function turnKeys(keys, flip) {
+    const b = boxOf(keys);
+    if (!b || (!flip && !(onMap(b[0] + b[4] - b[1], b[1] + b[3] - b[0], b[2])))) return null;
+    return keys.map((k) => { const [x, y, z] = unkey(k); return flip ? key(b[0] + b[3] - x, y, z) : key(b[0] + b[4] - y, b[1] + x - b[0], z); });
+  }
+  const OUT = 'A área sairia do mapa. Nada mudou.';
+  const moveKeys = (keys, dx, dy) => { const b = boxOf(keys); if (!b || !onMap(b[0] + dx, b[1] + dy, b[2]) || !onMap(b[3] + dx, b[4] + dy, b[5])) return null; return keys.map((k) => { const [x, y, z] = unkey(k); return key(x + dx, y + dy, z); }); };
+  /** takes the selection from `keys` to `to` with its creatures, whole or not at all: {keys, spawns} or {why} */
+  function carry(tx, keys, to, spawns, opts, put) {
+    if (!to) return { why: OUT };
+    const set = new Set(keys), clip = copyKeys(tx.world, keys);
+    if (!clip) return { why: 'Nada na seleção.' };
+    if (tx.blocked(new Set([...keys, ...to]))) return { why: 'Parte do caminho está na máscara, em área trancada ou ainda carregando. Nada mudou.' };
+    const b = clip.from, [taken, left] = splitSpawns(spawns, (x, y, z) => set.has(key(x, y, z)));
+    clip.spawns = shifted(taken, -b[0], -b[1], -b[2]);
+    keys.forEach((k) => tx.set(...unkey(k), null));
+    const [next, at, o] = put(clip, b), got = pasteClip(tx, next, ...at, o);
+    borderize(tx, [...keys, ...got], opts);
+    return { keys: got, spawns: taken.length ? [...left, ...shifted(next.spawns, ...at)] : spawns };
+  }
+  const moveSel = (tx, keys, dx, dy, spawns, opts) => carry(tx, keys, moveKeys(keys, dx, dy), spawns, opts, (clip, b) => [clip, [b[0] + dx, b[1] + dy, b[2]], { merge: true }]);
+  function turnSel(tx, keys, flip, spawns, opts) {
+    const set = new Set(keys), to = turnKeys(keys, flip);
+    if (to && to.some((k) => !set.has(k) && tx.world.get(...unkey(k)))) return { why: 'O giro cobriria tiles fora da seleção que têm algo. Nada mudou.' };
+    return carry(tx, keys, to, spawns, opts, (clip, b) => [flip ? mirrorClip(clip) : rotateClip(clip), b]);
+  }
+
+  // ---------------------------------------------------------------- fields of an item
+  /** what stands inside a container as text, id:count; a star marks an entry that holds more than that */
+  const contentsText = (list) => (list || []).map((q) => (typeof q === 'object' ? q.i + (q.n ? ':' + q.n : '') + (Object.keys(q).some((k) => k !== 'i' && k !== 'n') ? '*' : '') : q)).join(', ');
+  /** the list the text asks for; what was inside already keeps all it holds and changes only its count */
+  function contentsOf(old, text) {
+    const had = old || [], used = new Set();
+    const rows = text.split(/[,;\s]+/).filter(Boolean).map((q) => q.replace(/\*$/, '').split(':').map(Number)).filter(([a]) => a > 0 && a < 65536 && a % 1 === 0);
+    const from = rows.map(([a], i) => (had[i] !== undefined && idOf(had[i]) === a ? (used.add(i), i) : -1));
+    return rows.map(([a, n], i) => {
+      let j = from[i];
+      if (j < 0) { j = had.findIndex((q, k) => !used.has(k) && idOf(q) === a); if (j >= 0) used.add(j); }
+      const e = Object.assign({}, j >= 0 && typeof had[j] === 'object' ? had[j] : { i: a });
+      if (n > 0) e.n = Math.min(255, Math.floor(n)); else delete e.n;
+      return Object.keys(e).length === 1 ? a : e;
+    });
+  }
+  /** a position typed as X, Y, Z: null when the field is empty, an error when it is not on a map */
+  function placeOf(text) {
+    if (!text.trim()) return null;
+    const q = (text.match(/-?\d+/g) || []).map(Number);
+    if (q.length !== 3 || !onMap(...q)) throw new Error('Escreva X, Y e Z: X e Y de 0 a 65535, andar de 0 a 15.');
+    return q;
   }
 
   // ---------------------------------------------------------------- tidying a selection
@@ -796,7 +869,7 @@
 
   const api = { asKept, SLOTS, N4, N8, WALL_KINDS, key, unkey, idOf, plain, clone, rng, pick, noise, hash2, borderPieces, shorePieces, wallPiece, Catalog, World, Tx, borderize, brushPoints, line, keysOf,
     setGround, paintGround, dropGround, alignWalls, paintWall, placeDoor, placeThing, paintDoodad, paintCarpet, erase, setFlag, setHouse, drawEdge, flood, wand, rectKeys, boxOf, wfcFill, smoothEdges,
-    erode, patches, copyKeys, rotateClip, mirrorClip, pasteClip, organize, randomize, replaceIn, reach, parseScenario, scenario, captureConcept };
+    erode, patches, copyKeys, rotateClip, mirrorClip, pasteClip, splitSpawns, shifted, turnKeys, moveKeys, moveSel, turnSel, contentsText, contentsOf, placeOf, organize, randomize, replaceIn, reach, parseScenario, scenario, captureConcept };
   root.ForgeCore = api;
   if (typeof module !== 'undefined') module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

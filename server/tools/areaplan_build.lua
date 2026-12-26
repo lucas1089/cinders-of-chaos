@@ -509,16 +509,24 @@ if cfg.nature and (flags.clientPair or 0) >= cfg.nature.pair then
 		desc = "lava caverns: crust and cooled lava between lava, red lava pools, crust slabs and open flames"}
 end
 
--- the abyss and the astral heaven (O1121): only from the client pair of cfg.tworealms on, alone, like the nature parts
-if cfg.tworealms and (flags.clientPair or 0) >= cfg.tworealms.pair then
+-- a set of realms drawn by code joins cfg only from its own client pair on, alone, like the nature parts; returns what its biomes need
+local function joinRealms(set)
+	if not set or (flags.clientPair or 0) < set.pair then
+		return nil
+	end
 	for _, part in ipairs({"families", "borders", "pieces", "walls", "themes"}) do
-		for name, d in pairs(cfg.tworealms[part] or {}) do
+		for name, d in pairs(set[part] or {}) do
 			if not cfg[part][name] then
 				cfg[part][name] = d
 			end
 		end
 	end
-	local needs = "client pair " .. cfg.tworealms.pair .. " (install step forgeobjects)"
+	return "client pair " .. set.pair .. " (install step forgeobjects)"
+end
+
+-- the abyss and the astral heaven (O1121)
+local needs = joinRealms(cfg.tworealms)
+if needs then
 	BIOMES.burning_abyss = {kind = "waste", theme = "burning_abyss", z = 10, light = "dim", needs = needs,
 		desc = "the abyss: basalt round a sea of magma, living flesh with egg sacs, the ice of the drowned, spikes, ribs and braziers"}
 	BIOMES.burning_abyss_cave = {kind = "cave", theme = "burning_abyss", z = 11, light = "dim", needs = needs,
@@ -531,6 +539,23 @@ if cfg.tworealms and (flags.clientPair or 0) >= cfg.tworealms.pair then
 		desc = "broken islands of the astral heaven: marble and cloud with the night all round"}
 	BIOMES.astral_heaven_hall = {kind = "dungeon", theme = "astral_heaven", z = 8, light = "normal", needs = needs,
 		desc = "halls of the astral heaven: marble and cloud rooms in white walls with gold, fountains, thrones and harps"}
+end
+
+-- the land of rot and the blighted crypt (O1170)
+needs = joinRealms(cfg.rotrealms)
+if needs then
+	BIOMES.rot_land = {kind = "waste", theme = "rot_land", z = 10, light = "dim", needs = needs,
+		desc = "the land of rot: dead meat and grey rock by a sea of blood, rib cages with a heart, sores, mouths in the ground"}
+	BIOMES.rot_land_cave = {kind = "cave", theme = "rot_land", z = 11, light = "dim", needs = needs,
+		desc = "caverns of the land of rot: meat and grey rock between pools of blood, husks, tusks and eye stalks"}
+	BIOMES.rot_land_hall = {kind = "dungeon", theme = "rot_land", z = 11, light = "dim", needs = needs,
+		desc = "halls of the land of rot: rooms of meat and rock in walls of boulders"}
+	BIOMES.blight_crypt = {kind = "waste", theme = "blight_crypt", z = 10, light = "dim", needs = needs,
+		desc = "the blighted crypt: green slabs and paving round seething acid, leaf mats, watching blooms, acid lanterns"}
+	BIOMES.blight_crypt_cave = {kind = "cave", theme = "blight_crypt", z = 11, light = "dim", needs = needs,
+		desc = "sunken ways of the blighted crypt: slabs and leaf mats with acid all round"}
+	BIOMES.blight_crypt_hall = {kind = "dungeon", theme = "blight_crypt", z = 11, light = "dim", needs = needs,
+		desc = "halls of the blighted crypt: rooms of slabs and paving in carved walls, broken pillars, acid pools"}
 end
 
 -- the sky island kit (O885): only from the client pair of cfg.skykit on. The sky parts and the kit parts join cfg (as

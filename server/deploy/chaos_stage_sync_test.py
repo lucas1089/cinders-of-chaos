@@ -142,6 +142,30 @@ def main():
         check(rc == 0 and read(stage2 + '/data/chaos_clientservices.json') == '{"t": 600}\n'
               and read(stage2 + '/data/chaos_botlive/bot-a.json') == '{"t": 6}\n',
               'sync: the live status files are taken', out)
+
+        # the Help assistant beside the engine: a heartbeat between the manifest and the copy, its cost file grows while
+        # the install runs, and at the stop it removes its heartbeat
+        live3, stage3, man3 = (os.path.join(tmp, n) for n in ('live3', 'stage3', 'manifest3.json'))
+        write(live3 + '/helpai.alive', '{"t": 0}\n')
+        write(live3 + '/helpai.usage.json', '{"usd": 1}\n')
+        run('manifest', live3, man3)
+        write(live3 + '/helpai.alive', '{"t": 5000}\n')
+        write(live3 + '/helpai.usage.json', '{"usd": 1.25}\n')
+        write(live3 + '/helpai.queue', 'q\n')  # taken by the assistant before the stop
+        copy_tree(live3, stage3)
+        os.remove(live3 + '/helpai.alive')
+        os.remove(live3 + '/helpai.queue')
+        write(live3 + '/helpai.usage.json', '{"usd": 1.375}\n')
+        rc, out = run('sync', live3, stage3, man3)
+        check(rc == 0 and not os.path.exists(stage3 + '/helpai.alive') and not os.path.exists(stage3 + '/helpai.queue')
+              and read(stage3 + '/helpai.usage.json') == '{"usd": 1.375}\n',
+              'sync: the Help assistant\'s files are no conflict, the live ones are taken', out)
+        sys.path.insert(0, HERE)
+        sys.path.insert(0, os.path.join(HERE, '..', 'tools'))
+        import chaos_stage_sync
+        import helpai
+        check(all(n in chaos_stage_sync.LIVE_WINS for n in (helpai.QUEUE, helpai.ANSWERS, helpai.ALIVE, helpai.USAGE)),
+              'sync: every file name of helpai.py is known')
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     print('chaos_stage_sync_test: %d failures' % len(FAILS))

@@ -69,6 +69,8 @@ final class StatusInfo {
         if (s.isEmpty() || s.startsWith("n/a")) {
             return null;
         }
+        // systemd names the zone America/Sao_Paulo "-03"
+        s = s.replaceFirst(" ([+-]\\d{2})$", " $100");
         String[] fmts = {"EEE yyyy-MM-dd HH:mm:ss zzz", "EEE yyyy-MM-dd HH:mm:ss Z", "yyyy-MM-dd HH:mm:ss"};
         for (String f : fmts) {
             try {

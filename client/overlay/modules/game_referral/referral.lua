@@ -73,9 +73,9 @@ local function refresh()
   fillFriends()
 end
 
-local function onExtendedOpcode(protocol, opcode, buffer)
-  local ok, msg = pcall(json.decode, buffer)
-  if not ok or type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
+-- the base client joins the parts of a long friends list and decodes it (registerExtendedJSONOpcode)
+local function onExtendedOpcode(protocol, opcode, msg)
+  if type(msg) ~= 'table' or type(msg.data) ~= 'table' then return end
   local d = msg.data
   if msg.action == 'status' then
     status = d
@@ -157,7 +157,7 @@ function init()
   else
     g_logger.warning('[referral] window not loaded: ' .. tostring(ui))
   end
-  ProtocolGame.registerExtendedOpcode(OPCODE, handlers.opcode)
+  ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)
   connect(g_game, handlers.game)
   addMenu()
   if g_game.isOnline() then onGameStart() end
@@ -165,7 +165,7 @@ end
 
 function terminate()
   disconnect(g_game, handlers.game)
-  pcall(ProtocolGame.unregisterExtendedOpcode, OPCODE)
+  pcall(ProtocolGame.unregisterExtendedJSONOpcode, OPCODE)
   if window then window:destroy() window = nil end
   handlers = {}
 end

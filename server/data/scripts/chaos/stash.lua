@@ -1308,6 +1308,7 @@ end
 local function refuseWithdraw(player)
 	player:sendCancelMessage(Chaos.t(player, M.pz))
 	send(player, {make = "access", canWithdraw = false})
+	S.sendItems(player) -- the client emptied its list before it asked
 end
 
 function S.redeem(player, data)

@@ -287,8 +287,11 @@ moved:register(13) -- after item_mods.lua (11), so the modifiers are totalled
 
 ChaosPassiveTree = ChaosPassiveTree or {}
 ChaosPassiveTree.listeners = ChaosPassiveTree.listeners or {}
-ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(player)
-	S.schedule(player)
+if not S.listening then -- one listener for good; it calls the code of the last load (O1168)
+	S.listening = true
+	ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(player)
+		S.schedule(player)
+	end
 end
 
 local ext = CreatureEvent("ChaosCombatStatsExtended")

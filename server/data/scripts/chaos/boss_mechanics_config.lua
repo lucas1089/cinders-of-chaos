@@ -358,6 +358,48 @@ local CFG = {
 			},
 			ref = {health = 507000, dps = 3383, uptime = 1, players = 1, limit = 900, solo = true}
 		},
+		-- the leveling dungeons (O1174): two or three simple calls each, the numbers of the deep ones in small
+		["mogrim the lampeater"] = {
+			label = "Mogrim", size = 2, element = "fire", difficulty = 0.15, every = 10000,
+			fair = {refLevel = 50},
+			telegraphs = {
+				{key = "flame_belch", label = "Flame Belch", kind = "cone", length = 5, spread = 2, share = 0.3,
+					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "He belches the fire he ate: step to his side."},
+				{key = "lamp_shards", label = "Lamp Shards", kind = "puddles", count = 2, onPlayers = 1, radius = 1, share = 0.25,
+					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Burning lamps fall on you and beside you: step off."}
+			},
+			ref = {health = 33000, dps = 221, uptime = 1, players = 1, limit = 900, solo = true}
+		},
+		["abbess moldra the overgrown"] = {
+			label = "Moldra", size = 2, element = "earth", difficulty = 0.15, every = 10000,
+			fair = {refLevel = 100},
+			telegraphs = {
+				{key = "spore_ring", label = "Spore Ring", kind = "ring", inner = 2, outer = 5, share = 0.35, hit = "venom_splash",
+					fallback = "CONST_ME_GREEN_RINGS", tip = "A ring of spores: stand close to her or far away."},
+				{key = "root_line", label = "Creeping Root", kind = "line", halfWidth = 1, length = 8, share = 0.3, hit = "earth_spikes",
+					fallback = "CONST_ME_STONES", tip = "A root runs towards you: sidestep."}
+			},
+			debuff = {key = "mould", label = "Mould", perStack = 0.03, max = 5, everyMs = 2500, decayMs = 6000,
+				tip = "Her blows stack Mould (+3% damage taken each): step away now and then."},
+			ref = {health = 56000, dps = 377, uptime = 1, players = 1, limit = 900, solo = true}
+		},
+		["prior aldemar the ashless"] = {
+			label = "Aldemar", size = 1, element = "death", difficulty = 0.2, every = 9500,
+			fair = {refLevel = 300},
+			telegraphs = {
+				{key = "cold_cross", label = "Cold Cross", kind = "cross", halfWidth = 1, share = 0.35, hit = "shadow_eruption",
+					fallback = "CONST_ME_MORTAREA", tip = "Cold runs through him in a cross: stand on a diagonal."},
+				{key = "noose", label = "Noose", kind = "follow", radius = 2, followMs = 1500, share = 0.35, hit = "shadow_hit",
+					fallback = "CONST_ME_MORTAREA", tip = "It follows you, then stops: walk out."}
+			},
+			timed = {
+				{key = "last_hearth", label = "Last Hearth", kind = "soak", radius = 2, total = 0.5, min = 1, missShare = 0.4,
+					every = 45000, below = 0.8, hit = "shadow_eruption", fallback = "CONST_ME_MORTAREA",
+					text = "%s puts out the Last Hearth! Stand in the circle!",
+					tip = "Stand in the circle: alone you take half your health; nobody in it: 40% to all."}
+			},
+			ref = {health = 163000, dps = 1100, uptime = 1, players = 1, limit = 900, solo = true}
+		},
 		["vaelith the fallen seraph"] = {
 			label = "Vaelith", size = 2, element = "holy", difficulty = 0.2, every = 9500,
 			fair = {refLevel = 1600},
@@ -406,7 +448,8 @@ local CFG = {
 		},
 
 		-- ================================================================ the bosses that had only their file's attacks (O1102)
-		-- the hunt bosses are short fights (their files' health): two marks, no totem. ref dps: the median class at the level on a boss
+		-- the hunt bosses are short fights: two marks, no totem. ref: the health of the game (the file's x the engine's level factor), the
+		-- file's heal, the median class at the level on a boss (tools/boss_length_model.py HUNT_BOSSES holds them, O1146)
 		["hollow rider"] = {
 			label = "Hollow Rider", size = 2, element = "death", difficulty = 0.15, every = 10000,
 			fair = {refLevel = 390},
@@ -416,7 +459,7 @@ local CFG = {
 				{key = "grave_gallop", label = "Grave Gallop", kind = "line", halfWidth = 1, length = 9, share = 0.35,
 					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "The horse tramples a straight lane towards you: sidestep."}
 			},
-			ref = {health = 42000, heal = 0, dps = 1390, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 163212, heal = 43, dps = 1381, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		["vharzul the verdant eye"] = {
 			label = "Vharzul", size = 2, element = "earth", difficulty = 0.2, every = 10000,
@@ -427,7 +470,7 @@ local CFG = {
 				{key = "scorched_pools", label = "Scorched Pools", kind = "puddles", count = 4, onPlayers = 1, radius = 1, share = 0.3,
 					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "The pools of the rift boil over on you and around: step off."}
 			},
-			ref = {health = 96000, heal = 0, dps = 3300, uptime = 0.85, players = 1, limit = 900, solo = true}
+			ref = {health = 593280, heal = 83, dps = 2780, uptime = 0.85, players = 1, limit = 900, solo = true}
 		},
 		-- the band bosses of the waystone maps (waystone_endgame_config.lua bandBosses; one a band, from tier 5 to 25)
 		["gravewatch ulrim"] = {
