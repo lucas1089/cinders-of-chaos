@@ -1569,13 +1569,6 @@ def step_apothecary(server, data, ctx):
     return tool_result(run_tool([tool('install_apothecary.py'), data], 'install_apothecary.py'))
 
 
-def step_identify(server, data, ctx):
-    return tool_result(run_tool([tool('install_identify.py'), data], 'install_identify.py'))
-
-
-STEPS.insert(STEPS.index('looticons') + 1, 'identify')  # the Scrolls of Identify (O1176): one copies a look of looticons
-
-
 STEPS.insert(STEPS.index('servicenpcs') + 1, 'apothecary')  # Veyra the Apothecary (hub supplies), before runes / potions / itemprices read the shops
 
 
@@ -2119,6 +2112,13 @@ def step_exercise(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('itemprices'), 'exercise')  # before itemprices: the NPC shop lists lose the retired chests first
+
+
+def step_identify(server, data, ctx):
+    return tool_result(run_tool([tool('install_identify.py'), data], 'install_identify.py'))
+
+
+STEPS.insert(STEPS.index('itemprices'), 'identify')  # the Scrolls of Identify (O1176): after looticons, whose look one copies
 
 
 def step_potions(server, data, ctx):
