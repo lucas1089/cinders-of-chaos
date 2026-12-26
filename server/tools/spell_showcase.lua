@@ -237,7 +237,7 @@ think:register()
 -- finishedCast branch in patch 0008 reaches this independent witness.
 ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 	if C.NEW and C.isShowcase(player:getName()) and id ~= 248 then
-		if id == 284 or id == 310 or id == 365 then
+		if id == 312 or id == 296 or id == 328 or id == 337 then
 			-- The spell has launched. Release the attack target before the weapon tick.
 			player:setTarget(nil)
 			local started, direction = os.mtime(), take
@@ -258,7 +258,7 @@ ChaosSpellEvents.set("cast", "showcase", function(player, name, id)
 				kit.hit = original
 				print("[F2 hits] " .. id .. " " .. direction .. " " .. hits)
 				io.flush()
-			end, 1750)
+			end, 2900)
 		end
     print("[showcase finished] " .. classKey(player) .. " " .. id)
 		io.flush()

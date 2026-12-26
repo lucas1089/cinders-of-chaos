@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Static Orb, Execution Bolt, Mirror Needle and Venom Dart
+name: F2 projectile arrival timing and health deltas
 on:
   push:
     branches: [media/f2-eight-cba5bb6]

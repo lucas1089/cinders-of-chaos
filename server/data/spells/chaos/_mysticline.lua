@@ -336,19 +336,13 @@ end
 -- ---------------------------------------------------------------------------------------------------- Mirror Needle
 -- the needle (the kit's single hit) and a copy of copy x it on the monster nearest the target within copyRange
 function ML.mirrorNeedle(creature, variant)
-	local player = creature:getPlayer()
-	local target = player and ChaosSpell.targetOf(variant)
-	if not ML.cast("mirror_needle", creature, variant) then
-		return false
-	end
-	local spec = A.spec("mirror_needle")
-	local okPos, tpos = pcall(function() return target and target:getPosition() end)
-	if not okPos or not tpos then
-		return true
-	end
+	return ML.cast("mirror_needle", creature, variant)
+end
+
+function ML.needleCopy(player, originalId, tpos, spec, lo, hi)
 	local best, bestD
 	for _, c in ipairs(ChaosSpell.spectators(tpos, spec.copyRange)) do
-		if c ~= target and c ~= player and ChaosSpell.isEnemy(player, c) then
+		if c:getId() ~= originalId and c ~= player and ChaosSpell.isEnemy(player, c) then
 			local p = c:getPosition()
 			local d = math.max(math.abs(p.x - tpos.x), math.abs(p.y - tpos.y))
 			if p.z == tpos.z and d <= spec.copyRange and (not bestD or d < bestD) then
@@ -357,10 +351,10 @@ function ML.mirrorNeedle(creature, variant)
 		end
 	end
 	if best then
-		local lo, hi = A.values(player, spec)
-		ML.shoot(tpos, best:getPosition(), spec.nsshot, spec.shot, spec.ctype)
-		ML.fxAt(best:getPosition(), spec.nsfx, spec.fx, CONST_ME_ENERGYHIT)
-		A.hit(player, best, spec, lo * spec.copy, hi * spec.copy, CONST_ME_ENERGYHIT)
+		local dest = best:getPosition()
+		ML.shoot(tpos, dest, spec.nsshot, spec.shot, spec.ctype)
+		A.scheduleArrival(S.flightMs(tpos, dest), player, best, "mirror_needle", dest,
+			lo * spec.copy, hi * spec.copy, CONST_ME_ENERGYHIT, true)
 	end
 	return true
 end

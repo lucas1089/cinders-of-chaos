@@ -561,4 +561,60 @@ do
 end
 
 dofile = realDofile
+-- Flight must end before impact, poison or a secondary missile.
+do
+	N.spells, N.byId = {}, {}
+	for _, class in ipairs({"ranger","mystic","thief"}) do
+		realDofile("data/scripts/chaos/new_spells_" .. class .. "_config.lua")
+	end
+	ChaosSpell.loadClasses = function() end
+	ChaosSpell.shurikenPower = function() return 1000 end
+	ChaosHealing = {byNeed=true}
+	ChaosClassAuras = {control=true}
+	dofile = function(path)
+		if path:find("_attackkit.lua",1,true) then return end
+		return realDofile(path)
+	end
+	realDofile("data/spells/chaos/_mysticline.lua")
+	realDofile("data/spells/chaos/_new_spells_ranger.lua")
+	local shots, bursts, poison
+	ChaosNewSpellFx = {
+		ON=true, converted=function() return false end,
+		shoot=function() shots=shots+1 return true end,
+		at=function() bursts=bursts+1 return true end,
+	}
+	NewThief = {poison=function() poison=poison+1 end}
+	for _, axis in ipairs({{1,-1},{-1,-1},{-1,1},{1,1}}) do
+		for _, key in ipairs({"static_orb","execution_bolt","mirror_needle","venomdart"}) do
+			reset()
+			shots, bursts, poison = 0, 0, 0
+			local hero, v = player(), creature(100+3*axis[1],100+3*axis[2])
+			local second = key == "mirror_needle" and creature(v.pos.x+1,v.pos.y)
+			local cast = key == "execution_bolt" and RangerNew.cast or A.cast
+			ok(cast(key,hero,{target=v}),key)
+			eq(shots,1)
+			eq(bursts,0)
+			eq(poison,0)
+			eq(#hits(),0)
+			eq(#events,key=="execution_bolt" and 3 or 1)
+			for j,e in ipairs(events) do eq(e.ms,309+1000*(j-1)) end
+			run()
+			eq(#hits(),key=="execution_bolt" and 3 or 1)
+			eq(hits()[1].target,v)
+			eq(poison,key=="venomdart" and 1 or 0)
+			if second then
+				eq(shots,2)
+				eq(#events,1)
+				eq(events[1].ms,150)
+				run()
+				eq(#hits(),2)
+				eq(hits()[2].target,second)
+				eq(shots,2)
+			end
+			eq(#events,0)
+		end
+	end
+end
+
+dofile = realDofile
 print("spell_shapes_test: " .. checks .. " checks ok")

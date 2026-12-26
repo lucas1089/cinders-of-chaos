@@ -5,15 +5,5 @@
 dofile('data/spells/scripts/chaos/thief/_newthief.lua')
 
 function onCastSpell(creature, variant, isHotkey)
-	local player = creature:getPlayer()
-	local target = ChaosSpell.targetOf(variant)
-	if not AttackKit.cast('venomdart', creature, variant) then
-		return false
-	end
-	if player and target and target ~= player then
-		local spec = NewThief.spec('venomdart')
-		local lo, hi = AttackKit.values(player, spec)
-		NewThief.poison(player, target, spec, lo, hi)
-	end
-	return true
+	return AttackKit.cast('venomdart', creature, variant)
 end

@@ -321,12 +321,9 @@ CAST.execution_bolt = function(player, variant, s)
 	local lo, hi = A.values(player, s)
 	shoot(p, tp, s, s.nsshot)
 	local steps = S.timeline(s, {origin = p, target = tp, dir = S.dirTo(p, tp)})
+	local flight = S.flightMs(p, tp)
 	for _, step in ipairs(steps) do
-		if step.atMs <= 0 then
-			R.phaseStep(player:getId(), "execution_bolt", step, tp.z, lo, hi)
-		else
-			addEvent(R.phaseStep, step.atMs, player:getId(), "execution_bolt", step, tp.z, lo, hi)
-		end
+		addEvent(R.phaseStep, flight + step.atMs, player:getId(), "execution_bolt", step, tp.z, lo, hi)
 	end
 	return true
 end

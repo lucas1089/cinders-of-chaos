@@ -395,6 +395,33 @@ local function landing(key, x, y, z, dir)
 	if spec.shape == "single" then burst2(pos, spec) end
 end
 
+-- Resolve only on arrival. Never retain live engine objects across events.
+local function arrive(pid, tid, key, x, y, z, lo, hi, effect, copy)
+	local caster = Creature(pid)
+	local player = caster and caster:getPlayer()
+	local target = Creature(tid)
+	local spec = A.spec(key)
+	if not player or not spec or player:getHealth() <= 0 or player:getPosition().z ~= z then return end
+	local pos = Position(x, y, z)
+	if key ~= "static_orb" then
+		burst(pos, spec, nil)
+		burst2(pos, spec)
+	end
+	if not target or target:getHealth() <= 0 or (K.distance(pos, target:getPosition()) or 2) > 1
+		or not ChaosSpell.canAttack(player, target) then return end
+	A.hit(player, target, spec, lo, hi, effect)
+	if key == "mirror_needle" and not copy then
+		MysticLine.needleCopy(player, tid, pos, spec, lo, hi)
+	elseif key == "venomdart" then
+		local survivor = Creature(tid)
+		if survivor and survivor:getHealth() > 0 then NewThief.poison(player, survivor, spec, lo, hi) end
+	end
+end
+
+function A.scheduleArrival(ms, player, victim, key, pos, lo, hi, effect, copy)
+	addEvent(arrive, ms, player:getId(), victim:getId(), key, pos.x, pos.y, pos.z, lo, hi, effect, copy == true)
+end
+
 function A.cast(key, creature, variant)
 	local player = creature:getPlayer()
 	local spec = A.spec(key)
@@ -450,6 +477,10 @@ function A.cast(key, creature, variant)
 		shot(player, spec, tpos)
 	end
 
+	if key == "mirror_needle" or key == "venomdart" then
+		A.scheduleArrival(ChaosSpellShapes.flightMs(pos, tpos), player, target, key, tpos, lo, hi, effect)
+		return true
+	end
 	if spec.shape == "single" then
 		if key == "anvil_toss" or key == "skeletal_volley" then
 			addEvent(landing, key == "anvil_toss" and 600 or 520, key, tpos.x, tpos.y, tpos.z, dir)
@@ -506,8 +537,21 @@ function A.cast(key, creature, variant)
 			end
 		end
 		burst2(tpos, spec)
-		for _, c in ipairs(victims(player, spec, pos, dir, false)) do
-			A.hit(player, c, spec, lo, hi, effect)
+		if key == "static_orb" then
+			-- The missile travels linearly. Project each wave victim onto that segment.
+			local dx, dy = tpos.x - pos.x, tpos.y - pos.y
+			local length2 = math.max(1, dx * dx + dy * dy)
+			local flight = ChaosSpellShapes.flightMs(pos, tpos)
+			for _, c in ipairs(victims(player, spec, pos, dir, false)) do
+				local cp = c:getPosition()
+				local u = ((cp.x - pos.x) * dx + (cp.y - pos.y) * dy) / length2
+				local ms = math.max(1, math.ceil(flight * math.min(1, u)))
+				A.scheduleArrival(ms, player, c, key, cp, lo, hi, effect)
+			end
+		else
+			for _, c in ipairs(victims(player, spec, pos, dir, false)) do
+				A.hit(player, c, spec, lo, hi, effect)
+			end
 		end
 	end
 	if spec.chi then
