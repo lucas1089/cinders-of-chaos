@@ -417,6 +417,33 @@ class Report(unittest.TestCase):
             'ok': 3, 'planned': 40, 'current': 'act:p:kill:z2', 'level': 14, 'at': [1, 2, 7], 'since': 61}}}}),
             ['Tester Aka: 3/40 targets ok, on act:p:kill:z2, level 14 at 1,2,7, 61 s since progress'])
 
+    def test_flees_and_experience(self):
+        # O1190: a story through only after a flee, and the experience it played under, are named in the job report and in the merged one
+        xp = {'events': {'Blood Moon': 1.5}, 'stage': [180, 90], 'from': 80, 'to': 140, 'secs': 7200, 'kills': 900, 'mult': 1.6, 'per_kill': 50,
+              'kills_hour': 450, 'levels_hour': 30.0, 'gates': [['act:b:reach', 110, 140, 31.4]]}
+        clean = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 0, 'stuck': 0, 'outcome': 'done', 'level': 140,
+                 'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}, 'flees': 0, 'flee_retries': 0,
+                 'death_retries': 0, 'attempts': 2, 'xp': xp}
+        fled = dict(clean, flees=2, flee_retries=2, attempts=4, xp=dict(xp, levels_hour=20.0))
+        state, job, out = (os.path.join(self.tmp, n) for n in ('s-flee', 'act-2', 'matrix-flee'))
+        os.makedirs(state)
+        with open(os.path.join(state, 'run.json'), 'w') as f:
+            json.dump({'logins': 1, 'worldwalk': {'world': 'w', 'planned': 4, 'deaths': 0, 'split': {}, 'rows': [],
+                                                  'story': {'Tester Aka': clean, 'Tester Bel': fled}}}, f)
+        self.assertEqual(LR.main(['build', '--state', state, '--mode', 'worldwalk', '--secrets-file', self.secrets, '--out', job, '--xp-rate', '3']), 0)
+        md = read(os.path.join(job, 'live-testers-report.md'))
+        self.assertIn('Experience rate of this test server: x3 (**faster than the game**).', md)
+        self.assertIn('Story walkers: 2 of 2 through every target, 1 of them only after a flee.', md)
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(LR.main(['merge', '--out', out, '--gate', job]), 0)
+        text = read(os.path.join(out, 'campaign-matrix-report.md'))
+        self.assertIn('1 of those through came through only after a last-resort flee. Experience: x3 in Act II, x1 elsewhere.', text)
+        self.assertIn('| Act II | 2 | 2 | 100 % | 1 | 2 | x3 | 30.0 |', text)
+        for t in (md, text):
+            self.assertIn('THROUGH ONLY AFTER A FLEE: 2 last-resort flee(s), 2 walk(s) back after one, 0 after a death; 4 attempt(s) at 2 target(s)', t)
+            self.assertIn('bonuses of the day: Blood Moon x1.5; engine rate x180 to x90; level 80 to 140, 30.0 levels an hour', t)
+            self.assertIn('| reach 110 to 140: 31.4 |', t)
+
     def test_no_run(self):
         state = os.path.join(self.tmp, 'empty')
         os.makedirs(state)
@@ -585,6 +612,45 @@ class Workflow(unittest.TestCase):
         self.assertIn('export UL_WIDE_SPELL_IDS=1', wf)
         self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
 
+    def test_xp_rate(self):
+        # O1190: x3 is asked for, reaches Acts II to VI only, and only the run's own copy of config.lua
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        block = wf.split('      xp_rate:', 1)[1].split('\n\n', 1)[0]
+        self.assertIn('options: ["1", "3"]\n        default: "1"', block)
+        self.assertIn("UL_XP_RATE: ${{ matrix.act >= 2 && inputs.xp_rate || '1' }}", wf)
+        self.assertNotIn('UL_XP_RATE', read(os.path.join(REPO, '.github', 'workflows', 'live-testers.yml')))
+        path = os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')
+        text = read(path)
+        self.assertIn('set_xp_rate\ninstall_switches\nstart_tfs', text, 'before the server reads config.lua')
+        self.assertIn('--xp-rate "${XP_RATE:-1}"', read(os.path.join(REPO, 'tools', 'ci', 'live_testers.sh')))
+        if not bash_runs() or os.name == 'nt':
+            return
+        sys.path.insert(0, os.path.join(REPO, 'server', 'tools'))
+        import late_game
+        fn = 'set_xp_rate() {' + text.split('\nset_xp_rate() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
+        stock = late_game.stages_lua(late_game.STAGES, late_game.STAGES_MARK) + '\n'
+
+        def run(rate, act, testers='15', kept=None):
+            with tempfile.TemporaryDirectory() as d:
+                with open(os.path.join(d, 'config.lua'), 'w') as f:
+                    f.write('rateExp = 1\n' + stock)
+                if kept:
+                    with open(os.path.join(d, 'xp-rate.txt'), 'w') as f:
+                        f.write(kept)
+                script = 'set -euo pipefail\nlog() { echo "$*"; }\ndie() { echo "$*"; exit 9; }\n%s\nset_xp_rate\n' % fn
+                env = dict(os.environ, XP_RATE=rate, LT_STORY_ACT=act, UL_TESTER_RUN=testers, SERVER=d, WORK=d, REPO=REPO)
+                p = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True)
+                self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+                return read(os.path.join(d, 'xp-rate.txt')).strip(), read(os.path.join(d, 'config.lua')).count(
+                    'multiplier = %g' % (late_game.STAGES[0][2] * 3)) > 0, stock in read(os.path.join(d, 'config.lua'))
+        for act in '23456':
+            self.assertEqual(run('3', act), ('3', True, False), act)
+        for act in ('0', '1', ''):
+            self.assertEqual(run('3', act), ('1', False, True), 'the prologue, Act I and any other run stay at 1')
+        self.assertEqual(run('3', '2', testers=''), ('1', False, True))
+        self.assertEqual(run('1', '4'), ('1', False, True), 'the default changes nothing')
+        self.assertEqual(run('1', '4', kept='3'), ('1', False, True))
+
     def test_campaign_matrix(self):
         # Item 16: one job per story act, 15 Mystic bots each, the report job merges the acts
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
@@ -602,13 +668,14 @@ class Workflow(unittest.TestCase):
         if bash_runs():
             plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
             with tempfile.TemporaryDirectory() as folder:
-                def check(acts, minutes='240'):
-                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS='15', CM_MINUTES=minutes, GITHUB_OUTPUT=os.path.join(folder, 'o'))
+                def check(acts, minutes='240', rate='1'):
+                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS='15', CM_MINUTES=minutes, CM_XP_RATE=rate, GITHUB_OUTPUT=os.path.join(folder, 'o'))
                     return subprocess.run(['bash', '-c', plan], env=env, capture_output=True, text=True).returncode
                 self.assertEqual(check('0,1,2,3,4,5,6'), 0)
                 self.assertEqual(check('2,2'), 1, 'an act twice: two artifacts of one name')
                 self.assertEqual(check('0,1', '270'), 0)
                 self.assertEqual(check('0,1', '271'), 1)
+                self.assertEqual([check('2', rate=r) for r in ('3', '2', '30', '')], [0, 1, 1, 1])
                 self.assertIn('acts=[0,1]', read(os.path.join(folder, 'o')))
         e2e = read(os.path.join(REPO, 'tools', 'ci', 'story_e2e.sh'))
         self.assertIn('-gt 1440 ]', e2e)   # testers.py --minutes stops at 1440

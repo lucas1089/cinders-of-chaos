@@ -80,6 +80,7 @@ SERVER=$(envvalue TESTERS_SERVER_DIR)
 KEYFILE=$(envvalue TESTERS_KEY_FILE)
 TFS_LOG=$(envvalue TESTERS_TFS_LOG)
 SWITCHES=$(envvalue TESTERS_SWITCHES)
+XP_RATE=$(envvalue TESTERS_XP_RATE)   # O1190: the rate unity_live_check.sh gave this run's server
 COUNT=$(envvalue TESTERS_COUNT)
 HOST=$(envvalue TESTERS_HOST)
 PORT=$(envvalue TESTERS_PORT)
@@ -167,7 +168,7 @@ SNAPPID=""
 
 brc=0
 python3 -I "$REPORTER" build --state "$STATE" --mode "$MODE" --secrets-file "$SECRETS" --out "$OUT" --tfs-log "$TFS_LOG" --live-snapshot "$SNAP" \
-  --switches "$SWITCHES" --minutes "$MINUTES" --exit-code "$rc" || brc=$?
+  --switches "$SWITCHES" --minutes "$MINUTES" --xp-rate "${XP_RATE:-1}" --exit-code "$rc" || brc=$?
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ] && [ -f "$OUT/live-testers-report.md" ]; then cat "$OUT/live-testers-report.md" >> "$GITHUB_STEP_SUMMARY"; fi
 head -n 12 "$OUT/live-testers-report.md" 2> /dev/null || true
 # the check rows in the job log too: the reason of a FAIL without the artifact
