@@ -10,7 +10,9 @@ import argparse
 import json
 import os
 import re
+import shutil
 import socket
+import subprocess
 import sys
 import threading
 import time
@@ -100,6 +102,7 @@ STATIC_FILES = {
     "editor_tools.js": ("editor_tools.js", "application/javascript; charset=utf-8"),
     "spritemaker.js": ("spritemaker.js", "application/javascript; charset=utf-8"),
     "refine.js": ("refine.js", "application/javascript; charset=utf-8"),
+    "sync.js": ("sync.js", "application/javascript; charset=utf-8"),
     "publish.js": ("publish.js", "application/javascript; charset=utf-8"),
     "robots.js": ("robots.js", "application/javascript; charset=utf-8"),
     "play.js": ("play.js", "application/javascript; charset=utf-8"),
@@ -135,6 +138,7 @@ from core.maker_store import MakerStore  # noqa: E402
 from core.refine_store import RefineStore  # noqa: E402
 from core.pair_store import PairStore  # noqa: E402
 from core.publish_store import PublishStore  # noqa: E402
+from core.sync_store import SyncStore, luajit_dir  # noqa: E402
 from core.play_store import PlayStore  # noqa: E402
 from core.bots_store import MAX_BOTS, BotsStore  # noqa: E402
 from core.quests_store import QuestsStore  # noqa: E402
@@ -182,6 +186,9 @@ class ForgeApp:
         self.robots: Optional[BotsStore] = None
         self.editor: Optional[EditorStore] = None
         self.publish: Optional[PublishStore] = None
+        self.sync: Optional[SyncStore] = None
+        self.boot_id = f"{os.getpid()}-{time.time_ns()}"
+        self.restart: Optional[Any] = None  # set by main(): stops this program and starts the new one
         self.undo_history: list[tuple[str, Dict[str, Any]]] = []
         self.undo_lock = threading.RLock()  # a job of its own thread records too
         self.rebuild_state()
@@ -246,6 +253,9 @@ class ForgeApp:
         if self.robots is None:
             self.robots = BotsStore(self.play, self.jobs)
         self.publish = PublishStore(self.cfg, self.jobs)
+        if self.sync is None:  # what GitHub said stays
+            self.sync = SyncStore(self.cfg, self.jobs, self.publish, self.use_files)
+        self.sync.cfg, self.sync.publish = self.cfg, self.publish
         self.study = StudyStore(
             self.cfg,
             maps=self.maps,
@@ -287,6 +297,25 @@ class ForgeApp:
         self.items.load()
         for store in (self.monsters, self.item_store, self.spell_store, self.npcs, self.texts, self.quests, *(p for k, p in self.plans.items() if k != "history")):
             store.reload()
+
+    def use_files(self, base_dir: str, pair_dir: str) -> None:
+        """the folders the sync just filled (or the ones from before)"""
+        self.cfg.base_dir, self.cfg.pair_dir = base_dir, pair_dir
+        save_config(self.cfg, self.config_path)
+        lua_in_path(self.cfg)
+        self.rebuild_state()
+
+    def start_again(self) -> Dict[str, Any]:
+        if self.restart is None:
+            raise ValueError("Feche a Forge e abra de novo.")
+        if any(j["status"] in ("running", "pending") for j in self.jobs.list()):
+            raise ValueError("Há um trabalho em andamento. Espere terminar.")
+        if self.editor is not None and self.editor.dirty:
+            raise ValueError("Grave o mapa aberto antes de reabrir a Forge.")
+        if self.play is not None and self.play.ours():
+            raise ValueError("Pare o jogo de teste antes de reabrir a Forge.")
+        self.restart()
+        return {"ok": True, "boot": self.boot_id}
 
     def undo_count(self) -> int:
         return len(self.undo_history)
@@ -518,6 +547,12 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/play/state":
                     self._send_json({**app.play.state(), "classes": [{"id": v["id"], "name": v["name"]} for v in app.vocations.vocations]})
+                    return
+                if path == "/api/sync/state":
+                    self._send_json(app.sync.state(str((qs.get("fresh") or [""])[0]) == "1"))
+                    return
+                if path == "/api/sync/boot":
+                    self._send_json({"boot": app.boot_id})
                     return
                 if path == "/api/publish/state":
                     self._send_json(app.publish.state())
@@ -1244,6 +1279,15 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/play/go":
                     self._send_json(app.play.go(body.get("do"), body.get("area"), app.editor, bool(body.get("fresh")), body.get("client") is not False))
                     return
+                if path == "/api/sync/run":
+                    self._send_json(app.sync.run(body.get("what")), HTTPStatus.ACCEPTED)
+                    return
+                if path == "/api/sync/back":
+                    self._send_json(app.sync.back())
+                    return
+                if path == "/api/sync/restart":
+                    self._send_json(app.start_again())
+                    return
                 if path == "/api/publish/go":
                     self._send_json(app.publish.publish(body.get("title"), body.get("body"), body.get("files"), body.get("generate") is not False, body.get("send") is not False), HTTPStatus.ACCEPTED)
                     return
@@ -1592,20 +1636,53 @@ def create_server(port: int = 8765, config_path: Optional[Path] = None, cfg: Opt
     return server, app
 
 
+def lua_in_path(cfg: ForgeConfig) -> None:
+    """a Windows without a Lua of its own uses the luajit that came with the game's files"""
+    pair = cfg.resolved_pair_dir()
+    lua = luajit_dir(pair.parent) if pair else None
+    if lua and not shutil.which("luajit"):
+        os.environ["PATH"] = os.environ.get("PATH", "") + os.pathsep + str(lua)
+
+
+def relaunch(port: int, cfg_path: Path, no_open: bool) -> int:
+    """the same Forge again, from the files as they are now"""
+    cmd = [sys.executable, "-I", str(FORGE_DIR / "forge.py"), "--port", str(port), "--config", str(cfg_path), "--no-update"] + (["--no-open"] if no_open else [])
+    if os.name != "nt":
+        sys.stdout.flush()
+        os.execv(sys.executable, cmd)
+    try:
+        return subprocess.call(cmd)  # Windows: execv would leave the console window
+    except KeyboardInterrupt:
+        return 0
+
+
 def main(argv: Optional[list[str]] = None) -> int:
     ap = argparse.ArgumentParser(description="Cinders Forge local web app")
     ap.add_argument("--port", type=int, default=0, help="Port on 127.0.0.1 (default: config or 8765)")
     ap.add_argument("--no-open", action="store_true", help="Do not open a browser tab automatically")
     ap.add_argument("--config", default="", help="Path to forge.json")
+    ap.add_argument("--no-update", action="store_true", help="Do not look for a newer version before opening")
     args = ap.parse_args(argv)
 
     cfg_path = Path(args.config) if args.config else DEFAULT_CONFIG_PATH
     cfg = load_config(cfg_path)
     port = args.port if args.port else cfg.port
+    lua_in_path(cfg)
+    if not args.no_update:
+        jobs = JobManager()
+        if SyncStore(cfg, jobs, PublishStore(cfg, jobs), lambda _b, _p: None).at_start(lambda text: print(text, flush=True)):
+            return relaunch(port, cfg_path, args.no_open)
     server, _app = create_server(port=port, config_path=cfg_path, cfg=cfg)
     actual_port = server.server_address[1]
     url = f"http://127.0.0.1:{actual_port}"
     print(f"Cinders Forge listening on {url} (Ctrl+C to stop)", flush=True)
+    again = threading.Event()
+
+    def restart() -> None:
+        again.set()
+        threading.Timer(0.5, server.shutdown).start()  # the answer to the page goes out first
+
+    _app.restart = restart
     if not args.no_open and os.environ.get("DISPLAY"):
         try:
             webbrowser.open(url)
@@ -1617,7 +1694,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         print("\nStopped.", flush=True)
     finally:
         server.server_close()
-    return 0
+    return relaunch(actual_port, cfg_path, True) if again.is_set() else 0
 
 
 if __name__ == "__main__":

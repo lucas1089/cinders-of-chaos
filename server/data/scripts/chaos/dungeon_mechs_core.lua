@@ -162,12 +162,76 @@ function K.hurt(share, health, max, most)
 	return math.max(0, math.min(math.floor(max * share), math.floor(health * most)))
 end
 
--- does the gate still hold? s = {need, done, optional, stepAt}; killAt = when the kill percent last moved; all in ms
+-- a real step only: more pieces done than ever in this run (a wrong lever and the same one again is none). -> true when it was one
+function K.advance(s, now)
+	if s.done > (s.top or 0) then
+		s.top, s.stepAt = s.done, now
+		return true
+	end
+	return false
+end
+
+-- the same for a seal: held longer than ever (stepping in and out of it is none)
+function K.heldMore(s, spot, now)
+	if spot.at > (spot.top or 0) then
+		spot.top, s.stepAt = spot.at, now
+		return true
+	end
+	return false
+end
+
+-- does the gate still hold? s = {need, done, optional, stepAt, standing}; killAt = when the kills were enough (before that, when their
+-- percent last moved); all in ms. Somebody standing at a seal (standing) has the time of one whole hold more, once: a hold that goes on is
+-- never cut, and stepping in and out gains nothing
 function K.holds(cfg, s, now, killAt)
 	if s.optional or s.done >= s.need then
 		return false
 	end
-	return now - math.max(s.stepAt or 0, killAt or 0) < cfg.yieldSeconds * 1000
+	local wait = cfg.yieldSeconds + (s.standing and s.spec and s.spec.hold and s.spec.hold + 2 or 0)
+	return now - math.max(s.stepAt or 0, killAt or 0) < wait * 1000
+end
+
+-- the piece a person at `pos` goes for next (the testers' guide): {x, y, z, act = "use" | "stand" | "fight", id = the thing} or nil.
+-- s = the run's state; o = {pos, flame = carries it, at(spot) = where its monster stands or nil, guarded(spot)}
+function K.nextPiece(s, o)
+	local kind = s.spec.kind
+	if s.done >= s.need or s.asked then
+		return nil
+	end
+	if kind == "levers" then
+		local spot = s.spots[s.order[s.done + 1]]
+		return {x = spot.x, y = spot.y, z = spot.z, act = "use", id = spot.id}
+	elseif kind == "carry" and not o.flame then
+		return {x = s.source.x, y = s.source.y, z = s.source.z, act = "use", id = s.source.id}
+	end
+	local best, bestD
+	for _, spot in ipairs(s.spots) do
+		if not spot.over then
+			local at, act = spot, "use"
+			if kind == "bearers" or kind == "totems" then
+				at, act = o.at(spot), "fight"
+			elseif kind == "seals" then
+				act = "stand"
+			elseif kind == "altars" and o.guarded(spot) then
+				act = "fight"
+			end
+			if at then
+				local d = math.max(math.abs(at.x - o.pos.x), math.abs(at.y - o.pos.y)) + (at.z ~= o.pos.z and 1000 or 0)
+				-- a seal begun is finished before the next one: it slips back
+				if kind == "seals" then
+					d = d - (spot.at or 0) * 10
+				end
+				if not bestD or d < bestD then
+					best, bestD = {x = at.x, y = at.y, z = at.z, act = act, id = act == "use" and spot.id or nil,
+						reach = act == "stand" and s.spec.radius or nil}, d
+				end
+			end
+		end
+	end
+	if best then
+		best.optional = s.optional
+	end
+	return best
 end
 
 -- the boss's health factor after `done` altars
