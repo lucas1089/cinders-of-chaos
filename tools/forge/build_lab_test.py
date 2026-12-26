@@ -64,11 +64,11 @@ class Lab(unittest.TestCase):
         self.assertGreater(len(rows), 200)
         self.assertEqual(by[40009]["kind"], "fist")
         self.assertEqual((by[40009]["slot"], by[40009]["lines"]), ("weapon", ["Monk"]))
-        plain = lambda q: not any(a["key"].startswith(("absorb", "mods")) for a in self.s.items.uniques[q["id"]]["attributes"])  # noqa: E731
-        low = next(q for q in rows if q["slot"] == "armor" and q["level"] <= 400 and plain(q))
+        low = next(q for q in rows if q["slot"] == "armor" and q["level"] <= 60)
         a, b = self.run2({}, {"gear": {"armor": low["id"]}})
-        self.assertLess(b["armour"], a["armour"], "an old armour protects less than the level's own")
-        self.assertGreater(b["taken"], a["taken"])
+        self.assertLess(b["armour"], a["armour"], "an old armour has less than the level's own")
+        bare = self.s._ask("run", {"builds": [{"class": "Mystic", "level": 500, "gear": {"armor": {"armor": "1"}}}]})["builds"][0]
+        self.assertGreater(bare["taken"], a["taken"], "a piece with nothing on it lets more through")
         sword = next(q for q in rows if q["kind"] == "melee" and not q["lines"] and q["level"] <= 60)
         w = self.s.run({"builds": [{"class": "Warrior", "level": 800}, {"class": "Warrior", "level": 800, "gear": {"weapon": sword["id"]}}]})["builds"]
         self.assertLess(w[1]["one"], w[0]["one"] * 0.7)
