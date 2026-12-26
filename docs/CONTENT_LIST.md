@@ -182,7 +182,7 @@ World content:
 Quests:
 
 - **Tales.** 27 story quests from Archivist Maelis (#142; 23 added 2026-10-22, #207). Five are chains. Ten chapters of the Tale
-  of Cinderhold (O396) and 13 tales of the Reaches, level 600 to 2460, on the campaign map (O1119; list in docs/CONTENT.md).
+  of Cinderhold (O396) and 26 tales of the Reaches, level 600 to 2480, on the campaign map (O1119, O1167; list in docs/CONTENT.md).
   Done, not run on a live server.
 
 | Tale | From level |

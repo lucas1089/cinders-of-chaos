@@ -283,7 +283,7 @@ her for "tales" or the "story" to take the chapter.
 | X. The Founding Stone | 560 | defeat the Pitlord of the Founding Stone; write the last page | 0.4x, 450,000 gold, 2 Orbs of Fate, 800 Vigil reputation |
 
 **On the campaign map (O1119)** the tales tell of its own places and monsters (`tales_campaign_config.lua`), the last chapter of
-Cinderhold also gives the orbiting aura The Ten Pages, and the Reaches have 13 tales: The Ashmaw Tally (600), The Verdant Eye (660), The Marble Debt (730), The Salt Ledger (850), The Moonless King (960), The Last Masque (1090), The Shattered Pane (1440), The Weight of an Oath (1700), The Endless (1920), Those Who Weep (2080), The Hangmen of Soot (2300), The Other End of the Road (2400), The Last Horizon (2460).
+Cinderhold also gives the orbiting aura The Ten Pages, and the Reaches have 26 tales: The Ashmaw Tally (600), The Verdant Eye (660), The Marble Debt (730), The Salt Ledger (850), The Moonless King (960), The Last Masque (1090), The Unsaid Names (1345), The Shattered Pane (1440), The Hundredth Anvil (1535), The Weight of an Oath (1700), Stitches (1860), The Endless (1920), What the Storks Carry (1960), The Tyrant's Toll (2040), Those Who Weep (2080), A Coat for the Steppe (2125), The Charge (2155), The Ferryman's Song (2225), A Bridge of Backs (2254), The Hangmen of Soot (2300), The Last Harvest (2325), Those Who Dug Down (2370), The Other End of the Road (2400), Lullaby (2425), The Last Horizon (2460), The Page After (2480).
 
 Every kill target spawns today, so the tales work before any planned area is placed. Party members within 30 tiles
 on the same floor share a kill. Every text is in English and Brazilian Portuguese: a player says "portugues" to her,

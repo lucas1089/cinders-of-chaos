@@ -56514,6 +56514,58 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:hanged_names",
+					"name": "The Unsaid Names",
+					"sub": "Tale, level 1345+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The gallows of the Gallowfen stood on dry ground once. The mire rose to meet them. The condemned were buried under their boots with no name on the post, and now the ravagers wear the ropes and the revenants search every traveller for a name that fits. The Choir wants to sing for them. It cannot sing a blank line."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1345 or more (written for 1345 to 1500)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Cut 80 of them loose in the Gallowfen Mire (Gloamfang Ravager, Rimeshroud Revenant)",
+									"Gloamfang Ravager, Rimeshroud Revenant"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1500)"],
+								["Gold", "3,000,000 (to the bank)"],
+								["Items", "2 Orb of Fate"],
+								["Reputation", "1,600 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:shattered_pane",
 					"name": "The Shattered Pane",
 					"sub": "Tale, level 1440+: Archivist Maelis",
@@ -56566,6 +56618,63 @@
 								["Gold", "3,400,000 (to the bank)"],
 								["Items", "2 Orb of Grafting"],
 								["Reputation", "1,650 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:hundredth_anvil",
+					"name": "The Hundredth Anvil",
+					"sub": "Tale, level 1535+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"A hundred smiths worked the Anvilmourn Wastes, and ninety-nine anvils still ring at dusk. The hierarchs of ash strike them to keep the reavers marching in step. The hundredth is silent, because its smith carried it off so that they could not. Break the march. Then bring me shards enough to write where he went."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1535 or more (written for 1535 to 1700)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Break the march in the Anvilmourn Wastes: 80 kills (Cinderskull Reaver, Ashveil Hierarch)",
+									"Cinderskull Reaver, Ashveil Hierarch"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 40 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "30% of a level's experience (at most at level 1700)"],
+								["Gold", "3,700,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,750 with the Cinderforge Compact"]
 							]
 						}
 					],
@@ -56682,6 +56791,64 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:scar_stitcher",
+					"name": "Stitches",
+					"sub": "Tale, level 1860+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Worldscar is a wound, and wounds close if you let them. The Circle planted along its lips for sixty years. Every spring the edges came a finger closer, and every spring something pulled them apart again. Elder Bramwyn went to look and saw only eyes. Clear the edge. Leave the closing to us."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1860 or more (written for 1860 to 2000)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Close 50 of the eyes in the Worldscar Abyss (Hollowgaze Horror)",
+									"Hollowgaze Horror"
+								],
+								[
+									"2",
+									"Hunt",
+									"Drive 40 Wraithbone Stalkers off the edge of the Worldscar Abyss",
+									"Wraithbone Stalker"
+								],
+								["3", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2000)"],
+								["Gold", "4,600,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "1,900 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:endless_maw",
 					"name": "The Endless",
 					"sub": "Tale, level 1920+: Archivist Maelis",
@@ -56733,6 +56900,60 @@
 								["Gold", "4,800,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "1,950 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:firebirds_due",
+					"name": "What the Storks Carry",
+					"sub": "Tale, level 1960+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"With Threnmaw gone, the Duskmarrow Crater should have cooled. It has not. The storks carry coals from it at night, one in each beak, and drop them on roofs. The Vigil has put out four fires this month and found the same bird over each. A nest that size wants feeding. Empty it before the wind turns."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "1960 or more (written for 1960 to 2110)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "The Endless"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								["1", "Hunt", "Bring down 60 Pyre Storks in the Duskmarrow Crater", "Pyre Stork"],
+								[
+									"2",
+									"Hunt",
+									"Clear 30 Gnarlbacks from under the nests in the Duskmarrow Crater",
+									"Gnarlback"
+								],
+								["3", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2110)"],
+								["Gold", "4,850,000 (to the bank)"],
+								["Items", "2 Orb of Grafting"],
+								["Reputation", "1,950 with the Ashen Vigil"]
 							]
 						}
 					],
@@ -56793,6 +57014,63 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:tyrants_toll",
+					"name": "The Tyrant's Toll",
+					"sub": "Tale, level 2040+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"There was one dry road through the Gloomsilt Mire, and the Compact paid dearly for it. The pyrewings nest on it now, because it is dry. They let a cart through if it leaves the horses. The Compact has done the sums and would rather pay you. So would the horses."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2040 or more (written for 2040 to 2180)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Take the road back from 70 Pyrewing Tyrants in the Gloomsilt Mire",
+									"Pyrewing Tyrant"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 45 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2180)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:those_who_weep",
 					"name": "Those Who Weep",
 					"sub": "Tale, level 2080+: Archivist Maelis",
@@ -56839,6 +57117,219 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:winter_debt",
+					"name": "A Coat for the Steppe",
+					"sub": "Tale, level 2125+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The herders of the Rimewrath Steppe sheared the maulers every spring and wore the wool all winter. Then a bad year came, and they skinned one instead. The herd remembers. It has not let a person cross since, and the last herders are cold. Thin the herd, no more than I ask. They have to live beside each other after."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2125 or more (written for 2125 to 2250)"],
+								["Faction", "The Thornbound Circle"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Thin the herd by 60 Rimehide Maulers on the Rimewrath Steppe",
+									"Rimehide Mauler"
+								],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2250)"],
+								["Gold", "4,500,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:charge_without_end",
+					"name": "The Charge",
+					"sub": "Tale, level 2155+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"A thousand lancers rode out onto the Rimewrath Steppe to hold it until relieved. Nobody was sent. They froze in the saddle, and they are still charging, every dawn, at whatever stands there. The Vigil found the order in a drawer, unsigned. Warden Ysolde has signed it now. It has to be delivered by hand, to each of them."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2155 or more (written for 2155 to 2290)"],
+								["Faction", "The Ashen Vigil"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Relieve 80 Rimewrath Lancers on the Rimewrath Steppe",
+									"Rimewrath Lancer"
+								],
+								["2", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2290)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:ferry_of_sorrow",
+					"name": "The Ferryman's Song",
+					"sub": "Tale, level 2225+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The ferryman of Sorrowmere Crossing sang so that people on the far bank knew where to wait. He drowned in a fog. The mourners of the bog learned the song from him, a little wrong, and travellers still walk toward it. They walk well past where the water starts. The Choir would like its song back."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2225 or more (written for 2225 to 2350)"],
+								["Faction", "The Veiled Choir"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Silence 80 Bogwake Mourners at Sorrowmere Crossing",
+									"Bogwake Mourner"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2350)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:tarrasque_shell",
+					"name": "A Bridge of Backs",
+					"sub": "Tale, level 2254+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The Compact bid on a bridge for Sorrowmere Crossing, and the cheapest offer was twelve stones, already in the water, wide as houses. They signed. The stones got up on the third day with half a wagon train on them. The builder is gone, the stones are not, and the Compact would like to lose no more wagons."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2254 or more (written for 2254 to 2380)"],
+								["Faction", "The Cinderforge Compact"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Bring down 60 of the stones at Sorrowmere Crossing (Tarrasque)",
+									"Tarrasque"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Deliver", "Bring 50 rune shards to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2380)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
 							]
 						}
 					],
@@ -56898,6 +57389,117 @@
 					"icon": "wiki/i/k-light-eye.png"
 				},
 				{
+					"id": "quest:tale:ember_oxen",
+					"name": "The Last Harvest",
+					"sub": "Tale, level 2325+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Ashfall Hamlet had good oxen. When the Cinders fell, the oxen kept ploughing, because nobody told them to stop, and they turned the embers under with the barley. They have eaten from that field ever since. Now each is as big as a barn and burns inside. The verdict is lifted and people want to go home. The field has to be empty first."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2325 or more (written for 2325 to 2450)"],
+								["Faction", "The Cinderforge Compact"],
+								["After", "The Hangmen of Soot"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Clear the field of 70 Emberlode Behemoths in Ashfall Hamlet",
+									"Emberlode Behemoth"
+								],
+								[
+									"2",
+									"Talk",
+									"Tell Forgemaster Brannoc in Brenmoor Camp about the tale",
+									"Forgemaster Brannoc"
+								],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2450)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Fate"],
+								["Reputation", "2,000 with the Cinderforge Compact"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:vein_penance",
+					"name": "Those Who Dug Down",
+					"sub": "Tale, level 2370+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"Not every penitent of Ashfall climbed the scaffold. Some dug. They meant to bury the fire where it could hurt no one, and they reached the Cindervein Hollows, where the fire comes from. They have been carrying it back down by the handful ever since, and wardens from the necropolis stand over them to see it done. Send both home."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2370 or more (written for 2370 to 2490)"],
+								["Faction", "The Thornbound Circle"],
+								["After", "The Last Harvest"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"End the digging in the Cindervein Hollows: 90 kills (Ashfall Penitent, Gravelight Warden)",
+									"Ashfall Penitent, Gravelight Warden"
+								],
+								["2", "Talk", "Tell Elder Bramwyn in Brenmoor Camp about the tale", "Elder Bramwyn"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2490)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "3 Orb of Grafting"],
+								["Reputation", "2,000 with the Thornbound Circle"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
 					"id": "quest:tale:gravelight",
 					"name": "The Other End of the Road",
 					"sub": "Tale, level 2400+: Archivist Maelis",
@@ -56944,6 +57546,59 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "3 Orb of Grafting"],
 								["Reputation", "2,000 with the Ashen Vigil"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:mothers_of_bone",
+					"name": "Lullaby",
+					"sub": "Tale, level 2425+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"The gate is open and the dead walk on, except the smallest. The matriarchs of the Gravelight Necropolis kept those back. They have rocked them for so long that they no longer know the children are asleep and the cradles are ribs. The Choir has a song for putting someone down gently. It was never written for the mothers. It will have to do."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2425 or more (written for 2425 to 2500)"],
+								["Faction", "The Veiled Choir"],
+								["After", "The Other End of the Road"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Lay 70 Ossuary Matriarchs to rest in the Gravelight Necropolis",
+									"Ossuary Matriarch"
+								],
+								["2", "Talk", "Tell Cantor Velith in Brenmoor Camp about the tale", "Cantor Velith"],
+								["3", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "4 Orb of Fate"],
+								["Reputation", "2,000 with the Veiled Choir"]
 							]
 						}
 					],
@@ -56997,6 +57652,65 @@
 								["Gold", "5,000,000 (to the bank)"],
 								["Items", "4 Orb of Grafting"],
 								["Reputation", "2,000 with the Veiled Choir"]
+							]
+						}
+					],
+					"icon": "wiki/i/k-light-eye.png"
+				},
+				{
+					"id": "quest:tale:page_beyond",
+					"name": "The Page After",
+					"sub": "Tale, level 2480+: Archivist Maelis",
+					"color": "#f0d27a",
+					"group": "tale",
+					"sections": [
+						{
+							"h": "Story",
+							"p": [
+								"You drew the road past the line, and I followed it with my finger until the paper ended. The Umbral Maw is still a mouth. Without Noctivar it will starve, or it will learn to hunt. The Vigil wants a lantern standing on the far side, so that whoever walks there next knows someone did. Clear the ground for one."
+							]
+						},
+						{
+							"h": "Quest",
+							"cols": ["", ""],
+							"w": [25, 75],
+							"rows": [
+								["Giver", "Archivist Maelis, in the teleport room's market (the hub)"],
+								["Level", "2480 or more (written for 2480 to 2500)"],
+								["Faction", "The Ashen Vigil"],
+								["After", "The Last Horizon"]
+							]
+						},
+						{
+							"h": "Steps",
+							"cols": ["#", "Step", "What", "Where"],
+							"w": [6, 12, 52, 30],
+							"rows": [
+								[
+									"1",
+									"Hunt",
+									"Clear the ground of 70 Umbral Devourers in the Umbral Maw",
+									"Umbral Devourer"
+								],
+								[
+									"2",
+									"Hunt",
+									"Send 30 Ossuary Matriarchs away from the lantern in the Umbral Maw",
+									"Ossuary Matriarch"
+								],
+								["3", "Talk", "Tell Warden Ysolde in any city about the tale", "Warden Ysolde"],
+								["4", "Report", "Return to the Archivist", "Archivist Maelis"]
+							]
+						},
+						{
+							"h": "Rewards",
+							"cols": ["Reward", ""],
+							"w": [25, 75],
+							"rows": [
+								["Experience", "25% of a level's experience (at most at level 2500)"],
+								["Gold", "5,000,000 (to the bank)"],
+								["Items", "4 Orb of Grafting"],
+								["Reputation", "2,000 with the Ashen Vigil"]
 							]
 						}
 					],

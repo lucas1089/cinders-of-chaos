@@ -93,11 +93,57 @@ def verdict_map(st: Dict[str, Any], bots: List[Dict[str, Any]], level: int, xph:
         fight = sum(b["fight"] for b in st["bots"]) / max(1, len(bots)) / secs
         add("warn" if fight < 0.25 else "ok", f"Tempo lutando: {round(fight * 100)}%. O resto foi andando." if fight >= 0.25 else
             f"Tempo lutando: só {round(fight * 100)}%. Os monstros estão longe uns dos outros ou são poucos.")
+    out += verdict_things(st, level)
     r = st.get("reach") or {}
     if r.get("cells"):
         add("ok", f"Mapa visto: {round(100 * r['visited'] / r['cells'])}% do que dá para alcançar a pé, {big(r['squares'])} tiles.")
     order = {"bad": 0, "warn": 1, "ok": 2}
     return sorted(out, key=lambda q: order[q["level"]])
+
+
+WHAT = {"lever": "Alavanca", "wall": "Parede", "chest": "Baú", "door": "Porta", "passage": "Passagem", "trap": "Armadilha", "ambush": "Emboscada", "npc": "NPC"}
+
+
+def verdict_things(st: Dict[str, Any], level: int) -> List[Dict[str, Any]]:
+    """the mechanisms and the NPCs of the piece: each fault with its place, then one line with the count (O1166)"""
+    out: List[Dict[str, Any]] = [{"level": "warn", "text": "Não testado. " + q["text"], "pos": q["pos"]} for q in st.get("left_out") or []]
+    rows = st.get("mechs") or []
+
+    def add(how: str, text: str, r: Dict[str, Any]) -> None:
+        out.append({"level": how, "text": text, "pos": [r["x"], r["y"], r["z"]]})
+
+    fine = {"npc": 0, "mech": 0}
+    for r in rows:
+        name, why = r["name"] if r["k"] == "npc" else f"{WHAT[r['k']]} {r['n']}", r.get("why") or {}
+        before = len(out)
+        if r["k"] == "npc" and r.get("bad"):
+            add("bad", f"O servidor não conhece o NPC {name}, ou ele não coube no lugar.", r)
+        elif r["k"] == "npc" and r.get("silent"):
+            add("bad", f"{name} não respondeu ao oi.", r)
+        elif r["k"] == "wall" and r.get("opened") and not r.get("passed"):
+            add("warn", f"{name}: abriu {r['opened']} vez(es) e nenhum robô passou antes de ela fechar. Ela fica aberta {clock(r.get('secs') or 0)}.", r)
+        elif r["k"] == "ambush" and r.get("done") and not r.get("made"):
+            add("bad", f"{name}: um robô pisou e nenhum monstro apareceu.", r)
+        elif not r.get("done"):
+            if why.get("what") == "needLevel":
+                add("warn", f"{name}: só abre no nível {why['a']}, e os robôs são do nível {level}.", r)
+            elif why.get("what") == "needChest":
+                add("bad", f"{name}: continuou trancada, porque nenhum robô abriu o baú dela.", r)
+            elif r["k"] == "wall":
+                add("bad", f"{name}: não abriu durante o teste.", r)
+            elif r.get("near"):
+                add("warn", f"{name}: dá para chegar, mas não deu tempo de testar. Dê mais tempo ao teste.", r)
+            else:
+                add("bad", f"{name}: nenhum robô conseguiu chegar.", r)
+        if r.get("given"):
+            add("warn", f"{name}: o item que a abre não está em nenhum baú daqui. O robô recebeu um para testar.", r)
+        fine["npc" if r["k"] == "npc" else "mech"] += len(out) == before or bool(r.get("given") and r.get("done"))
+    npcs = sum(r["k"] == "npc" for r in rows)
+    if len(rows) > npcs:
+        out.append({"level": "ok", "text": f"Mecanismos: {fine['mech']} de {len(rows) - npcs} funcionaram."})
+    if npcs:
+        out.append({"level": "ok", "text": f"NPCs: {fine['npc']} de {npcs} responderam."})
+    return out
 
 
 def verdict_fight(st: Dict[str, Any], bots: List[Dict[str, Any]], name: str, count: int) -> List[Dict[str, Any]]:
@@ -138,6 +184,7 @@ class BotsStore:
         self.last_file = FORGE_DIR / "out" / "bots" / "last.json"
         self.proc: Optional[subprocess.Popen] = None
         self._lt: Any = None
+        self.hear_file, self.heard_at = play.root / "logs" / "robots.heard", 0
 
     # ------------------------------------------------------------ the characters
     def _loadtest(self) -> Any:
@@ -193,10 +240,29 @@ class BotsStore:
                 return ["--key", str(path)]
         return []
 
-    def _log_in(self, n: int, seconds: int) -> None:
+    def _heard(self) -> List[Dict[str, Any]]:
+        """what the NPCs said to the robots since the last look, with the words they offer in {}"""
+        try:
+            with self.hear_file.open("rb") as f:
+                f.seek(self.heard_at)
+                raw = f.read()
+        except OSError:
+            return []
+        raw = raw[:raw.rfind(b"\n") + 1]
+        self.heard_at += len(raw)
+        rows = [json.loads(q) for q in raw.decode("utf-8", "replace").splitlines() if q.startswith("{")]
+        return [{"bot": r["bot"], "who": r["who"][:80], "words": [w for w in re.findall(r"\{([^{}]{1,40})\}", r["text"]) if w.isprintable()][:8]} for r in rows
+                if not r["who"].startswith("Loadbot ")][:200]
+
+    def _log_in(self, n: int, seconds: int, hear: bool = False) -> None:
         self._log_out()
         cmd = [sys.executable, "-I", str(self.play.repo / "server" / "tools" / "loadtest.py"), "run", "--count", str(n), "--host", "127.0.0.1", "--port", "7171",
                "--duration", str(seconds), "--walk", "0", "--say", "0", "--ramp", "0.2"] + self._key()
+        self.heard_at = 0
+        self.hear_file.parent.mkdir(parents=True, exist_ok=True)
+        self.hear_file.write_text("", encoding="utf-8")
+        if hear:
+            cmd += ["--hear", str(self.hear_file)]
         self.proc = self.play._spawn(cmd, self.play.root, self.play.root / "logs" / "robots.log", self.play._env())
 
     def _log_out(self) -> None:
@@ -285,21 +351,26 @@ class BotsStore:
         bots = [{"name": n, "cls": c, **nums["classes"][c]} for n, c in zip(who, want["classes"])]
         order: Dict[str, Any] = {"do": "bots", "mode": "map" if want["kind"] == "map" else "boss", "seconds": want["seconds"], "bots": bots}
         dx = dy = 0
+        laid: Dict[str, Any] = {}
         if want["kind"] == "map":
-            people, (dx, dy), size = self.play.lay(editor, want["x"], want["y"], want["radius"])
+            people, (dx, dy), size = self.play.lay(editor, want["x"], want["y"], want["radius"], want["z"])
+            laid = self.play.laid
             x0, y0 = max(0, want["x"] - want["radius"]) + dx, max(0, want["y"] - want["radius"]) + dy
-            order.update(entry={"x": want["x"] + dx, "y": want["y"] + dy, "z": want["z"]}, spawns=people[:5000], box={"x1": x0, "y1": y0, "x2": x0 + size - 1, "y2": y0 + size - 1})
+            order.update(entry={"x": want["x"] + dx, "y": want["y"] + dy, "z": want["z"]}, spawns=people[:5000], npcs=laid.get("npcs") or [], box={"x1": x0, "y1": y0, "x2": x0 + size - 1, "y2": y0 + size - 1})
         else:
             places, box = self._arena()
             order.update(entry=places["entry"], away=places["away"], box=box, boss={**places["boss"], "name": want["name"], "count": want["count"]}, care=want["care"])
         got = self.play.ask([order])[0]
         if not got.get("ok"):
             raise PlayError(f"O servidor não aceitou os robôs: {got.get('text')}")
-        self._log_in(len(bots), want["seconds"] + 90)
+        self._log_in(len(bots), want["seconds"] + 90, bool(laid.get("npcs")))
         st: Dict[str, Any] = {}
         misses = 0
         while True:
             time.sleep(1.5)
+            heard = self._heard() if laid.get("npcs") else []
+            if heard:
+                self.play.ask([{"do": "bothear", "list": heard}])
             got = self.play.ask([{"do": "botsays"}])[0]
             if got.get("ok"):
                 st, misses = got["state"], 0
@@ -319,6 +390,7 @@ class BotsStore:
             raise PlayError({"login": "Os robôs não conseguiram entrar no servidor de teste. Veja tools/forge/play/logs/robots.log.",
                              "noboss": f"O servidor não conhece o monstro {want.get('name')}.",
                              "noentry": "Não há chão livre perto do lugar escolhido. Escolha outro tile."}[full["over"]])
+        full["left_out"] = laid.get("left") or []
         rec.result = self.report(want, full, bots, nums["xph"], dx, dy)
         self.last_file.parent.mkdir(parents=True, exist_ok=True)
         self.last_file.write_text(json.dumps(rec.result, ensure_ascii=False), encoding="utf-8")
@@ -330,7 +402,10 @@ class BotsStore:
         for key in ("deaths", "stuck", "trail"):
             if not isinstance(rep.get(key), list):
                 rep[key] = []  # an empty Lua table has no kind
-        for row in rep["deaths"] + rep["stuck"] + (st.get("far") if isinstance(st.get("far"), list) else []):
+        for key in ("far", "mechs"):
+            if not isinstance(st.get(key), list):
+                st[key] = []
+        for row in rep["deaths"] + rep["stuck"] + st["far"] + st["mechs"]:
             row["x"], row["y"] = row["x"] - dx, row["y"] - dy
         rep["trail"] = [[t[0] - dx, t[1] - dy, t[2], t[3]] for t in rep["trail"]]
         lines = verdict_map(st, bots, want["level"], xph) if want["kind"] == "map" else verdict_fight(st, bots, want["name"], want["count"])

@@ -743,7 +743,12 @@ Na mesma janela, embaixo. Robôs jogam o conteúdo no servidor de teste, e um re
 - **No mapa:** o caminho dos robôs fica em azul, `!` onde travaram e `✕` onde morreram. Liga e desliga em `Teste com robôs`, nas camadas do Editor.
 - **Força:** cada robô tem o dano, a vida, a cura e a defesa do personagem típico da classe no nível, pelos modelos de equilíbrio. Equipamento não conta.
 - **Chefe:** a vida é a do arquivo do monstro. Um conteúdo que muda a vida do chefe, como uma masmorra, não entra nessa conta.
-- **O que os robôs não fazem:** puxar alavanca, abrir baú ou porta trancada e falar com NPC. Uma sala atrás de um mecanismo aparece como lugar aonde ninguém chega.
+- **Mecanismos do mapa (O1166):** os robôs puxam as alavancas na ordem certa, passam pela parede que abre, abrem baús e portas, usam passagens e pisam em
+  armadilhas e emboscadas. O relatório diz o que ninguém alcançou, a parede que fecha antes de alguém passar e a porta cujo item não está em nenhum baú dali.
+  Nesse último caso o robô recebe o item, para a porta também ser testada.
+- **NPCs (O1166):** um robô diz `hi`, pergunta até quatro palavras das que o NPC oferece entre chaves e diz `bye`. Ele não compra, não vende e não responde a perguntas de sim ou não.
+  O relatório diz qual NPC não respondeu e qual o servidor não conhece.
+- **O trecho testado** tem um limite de tamanho. Um mecanismo com uma parte fora dele não é testado, e o relatório diz qual.
 
 Código: `core/bots_store.py`, `bot_numbers.py`, `playtest/forge_bots.lua`, `static/robots.js`, `robots_test.py`. O login é o de `server/tools/loadtest.py`.
 

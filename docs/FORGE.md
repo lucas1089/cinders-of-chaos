@@ -246,7 +246,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Saúde do conteúdo:** faixas com pouca caçada, o que ninguém usa e o que está quebrado, cada linha com o botão que abre a correção (O1081).
   - **Luta por fases:** as fases, os golpes e os ajudantes de um chefe numa linha do tempo, com a luta jogada pelas regras do servidor (O1080).
   - **Testar no jogo:** um servidor local com o que foi editado e o cliente no lugar (O1076).
-  - **Testar com robôs:** robôs com a força da classe típica andam pelo mapa ou lutam com o monstro, e um relatório diz o que acharam (O1148).
+  - **Testar com robôs:** robôs com a força da classe típica andam pelo mapa ou lutam com o monstro, usam os mecanismos e falam com os NPCs, e um relatório diz o que acharam (O1148, O1166).
   - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
   - **Builds:** dois personagens montados lado a lado, com dano, vida e tempo em cada chefe (O1155).
   - **Montador de únicos:** um item único inteiro a partir de uma peça livre, com efeito, texto nos dois idiomas, quem larga e a força contra a faixa (O1156).

@@ -57,7 +57,7 @@ local function freeOf(run)
 	return function(x, y, z)
 		local k = B.key(x, y, z)
 		local v = run.ground[k]
-		if v == nil then
+		if v == nil or run.live[k] then -- a wall that opens is looked at each time
 			v = look(run, x, y, z)
 			run.ground[k] = v
 		end
@@ -135,7 +135,11 @@ end
 local function stepTo(run, bot, player, q)
 	local from = player:getPosition()
 	local k, free = B.key(q.x, q.y, q.z), freeOf(run)
-	if B.dist(from, q) > 1 then -- a ladder, a hole's far side: used, as a player does
+	local rec = run.via[B.key(from.x, from.y, from.z)]
+	rec = rec and rec[k]
+	if rec and B.dist(from, q) >= 1 then -- a locked door or a hidden passage: used, by the game's own rules
+		ChaosMapMechs.onUse(player, nil, Position(rec.m.at[1], rec.m.at[2], rec.m.at[3]))
+	elseif B.dist(from, q) > 1 then -- a ladder, a hole's far side: used, as a player does
 		player:teleportTo(Position(q.x, q.y, q.z))
 	else
 		local dx, dy = q.x - from.x, q.y - from.y
@@ -147,6 +151,13 @@ local function stepTo(run, bot, player, q)
 	end
 	local now = player:getPosition()
 	bot.nextStep = ms() + pace(player, Tile(from)) * ((q.x ~= from.x and q.y ~= from.y) and 3 or 1)
+	if rec then
+		if now.x ~= q.x or now.y ~= q.y or now.z ~= q.z then
+			bot.nextStep = ms() + 1000
+			return false, "mech"
+		end
+		rec.done = true
+	end
 	if now == from then
 		local tile = Tile(Position(q.x, q.y, q.z))
 		if tile and (tile:getCreatureCount() or 0) > 0 then
@@ -162,13 +173,16 @@ local function stepTo(run, bot, player, q)
 			run.jumps[k] = B.key(now.x, now.y, now.z)
 		else
 			run.ground[k] = true -- it leads nowhere: a plain square
-			B.stuck(run.report, q, "escada ou teleporte que não leva a lugar nenhum")
-			B.stuck(run.report, q)
-			B.stuck(run.report, q)
+			local idx = ChaosMapMechs and ChaosMapMechs.idx
+			if not (idx and idx.use and idx.use[ChaosMapMechsCore.key(q)]) then -- a hidden passage may look like a teleport: it is used, not walked on
+				B.stuck(run.report, q, "escada ou teleporte que não leva a lugar nenhum")
+				B.stuck(run.report, q)
+				B.stuck(run.report, q)
+			end
 		end
 	end
 	B.step(run.report, now)
-	run.seen[B.cell(now.x, now.y, now.z)] = true
+	S.trod(run, bot, now)
 	bot.steps = bot.steps + 1
 	return true
 end
@@ -176,18 +190,29 @@ end
 -- the way to the nearest place nobody has been to; then the monster group left alone the longest
 local function newGoal(run, bot, p)
 	local free = freeOf(run)
-	if not run.done then
+	S.doors(run, bot, Player(bot.name))
+	if not bot.cross then
+		local way = S.chore(run, bot, p)
+		if way then
+			return way
+		end
+	end
+	if not bot.done then
 		local way = B.way(p, free, function(k, x, y, z)
 			if free(x, y, z) == "change" then
 				return run.jumps[k] == nil
 			end
 			return not run.seen[B.cell(x, y, z)]
-		end, run.jumps, run.uses)
+		end, run.jumps, bot.uses)
 		if way then
 			return way
 		end
+		if bot.cross then -- nothing new behind the wall: back to the other things
+			bot.cross = nil
+			return S.chore(run, bot, p)
+		end
 		if p.z == run.entry.z then
-			run.done = true
+			bot.done = true
 		end
 	end
 	local best
@@ -202,7 +227,7 @@ local function newGoal(run, bot, p)
 	best.visit = ms()
 	return B.way(p, free, function(_, x, y, z)
 		return z == best.z and math.abs(x - best.x) <= 1 and math.abs(y - best.y) <= 1
-	end, run.jumps, run.uses)
+	end, run.jumps, bot.uses)
 end
 
 local function follow(run, bot, player)
@@ -216,12 +241,12 @@ local function follow(run, bot, player)
 		table.remove(bot.way, 1)
 		bot.held = 0
 		local now, nxt = player:getPosition(), bot.way[1]
-		if nxt and B.dist(now, nxt) > 1 and not run.uses[B.key(now.x, now.y, now.z)] then
+		if nxt and B.dist(now, nxt) > 1 and not bot.uses[B.key(now.x, now.y, now.z)] then
 			bot.way = nil -- the square led somewhere else
 		end
 	else
 		bot.held = (bot.held or 0) + 1
-		if bot.held >= (why == "creature" and 6 or 1) then
+		if bot.held >= (why == "creature" and 6 or why == "mech" and 8 or 1) then
 			bot.way, bot.held = nil, 0
 		end
 	end
@@ -301,12 +326,14 @@ local function act(run, bot)
 		player:setMaxHealth(bot.pool)
 		player:setHealth(bot.pool)
 	end
+	if player:getMaxMana() ~= 1 then -- no spell of its own, no mana shield; draining it each second would count as a fight
+		player:setMaxMana(1)
+	end
 	local share = player:getHealth() / bot.pool
 	bot.low = math.min(bot.low, share)
 	if now >= bot.nextHeal then
 		bot.nextHeal = now + 1000
 		player:setHealth(math.min(bot.pool, player:getHealth() + bot.heal))
-		player:addMana(-player:getMana())
 	end
 	local p = player:getPosition()
 	local foe = bot.foe and Monster(bot.foe)
@@ -337,6 +364,9 @@ local function act(run, bot)
 		end
 	end
 	bot.foe = foe and foe:getId() or nil
+	if bot.talk and (foe or math.max(math.abs(p.x - bot.talk.rec.x), math.abs(p.y - bot.talk.rec.y)) > 3) then
+		bot.talk.rec.by, bot.talk = nil, nil -- another time
+	end
 	if foe then
 		bot.fight = bot.fight + TICK
 		local q = foe:getPosition()
@@ -370,8 +400,15 @@ local function act(run, bot)
 		return
 	end
 	bot.chase = nil
+	if bot.talk then
+		return S.talk(bot, player, now)
+	end
 	if run.mode ~= "boss" and now >= bot.nextStep then
 		if not bot.way or not bot.way[1] then
+			if bot.task then
+				S.perform(run, bot, player, now)
+				return
+			end
 			bot.way = newGoal(run, bot, p)
 			if not bot.way then
 				bot.nextStep = now + 1000
@@ -389,6 +426,277 @@ local function act(run, bot)
 		end
 		follow(run, bot, player)
 	end
+end
+
+-- ------------------------------------------------------------------ mechanisms and NPCs (O1166)
+-- A record is one thing to try: {k, n, x, y, z, m = the mechanism, done, by = the robot on its way, untilMs}. Locked doors and passages are ways
+-- (bot.uses, run.via); levers, chests, traps, ambushes and NPCs are things a robot goes to. The rules and the prizes are map_mechs.lua's own.
+function S.things(run)
+	local X = ChaosMapMechs
+	local seen = {}
+	local function add(m)
+		local at = m.at or m.tiles[1]
+		if seen[m] or not inside(run, at[1], at[2]) then
+			return
+		end
+		seen[m] = true
+		local r = {k = m.k, n = m.n, x = at[1], y = at[2], z = at[3], m = m}
+		run.mech[#run.mech + 1] = r
+		if m.k == "wall" then
+			r.opened, r.missed, r.wait = 0, 0, 0
+			run.wall[#run.wall + 1] = r
+			for _, t in ipairs(m.tiles) do
+				run.live[B.key(t[1], t[2], t[3])] = r
+			end
+		end
+	end
+	local idx = X and X.onUse and X.idx
+	if idx then
+		for _, part in ipairs({idx.use, idx.step, idx.walls}) do
+			for _, m in pairs(part) do
+				add(m)
+			end
+		end
+	end
+	for _, q in ipairs(run.npcs) do
+		run.mech[#run.mech + 1] = {k = "npc", name = q.name, x = q.x, y = q.y, z = q.z, bad = q.bad}
+	end
+	table.sort(run.mech, function(a, b)
+		if a.k ~= b.k then
+			return a.k < b.k
+		end
+		return B.key(a.x, a.y, a.z) < B.key(b.x, b.y, b.z)
+	end)
+end
+
+local function link(run, bot, rec, a, b)
+	local from, to = B.key(a[1], a[2], a[3]), B.key(b[1], b[2], b[3])
+	run.via[from] = run.via[from] or {}
+	run.via[from][to] = rec
+	bot.uses[from] = to
+end
+
+-- which doors and passages this robot may take now
+function S.doors(run, bot, player)
+	local R = ChaosMapMechsCore
+	for _, rec in ipairs(run.mech) do
+		local m = rec.m
+		if rec.k == "passage" and not bot.did[rec] then
+			bot.did[rec] = true
+			for _, d in ipairs(ForgePlayCore.rings(rec, 1)) do
+				link(run, bot, rec, {d.x, d.y, d.z}, m.to)
+			end
+		elseif rec.k == "door" and not bot.did[rec] then
+			local may, why, a, item = R.mayEnter(ChaosMapMechs.config, m, {level = player:getLevel(), count = function(id) return player:getItemCount(id) end,
+				value = function(key) return player:getStorageValue(key) end})
+			if not may and item and bot.done and not rec.done then -- no chest of the piece had it: a player brings it
+				player:addItem(item, a)
+				rec.given = true
+				may = player:getItemCount(item) >= a
+			end
+			if may then
+				bot.did[rec], bot.done, rec.why = true, false, nil
+				link(run, bot, rec, m.outside, m.inside)
+				link(run, bot, rec, m.inside, m.outside)
+			elseif not rec.done then
+				rec.why = {what = why, a = a}
+			end
+		end
+	end
+end
+
+-- a new square under a robot
+function S.trod(run, bot, now)
+	local cell, k = B.cell(now.x, now.y, now.z), B.key(now.x, now.y, now.z)
+	if not run.seen[cell] then
+		run.seen[cell], run.nseen = true, run.nseen + 1
+	end
+	if run.live[k] then
+		run.live[k].passed = true
+	end
+	local X = ChaosMapMechs
+	local m = X and X.idx and X.idx.step and X.idx.step[ChaosMapMechsCore.key(now)]
+	for _, rec in ipairs(m and run.mech or {}) do
+		if rec.m == m and not rec.done then
+			rec.done, rec.made = true, m.k == "ambush" and #(X.alive[m] or {}) or nil
+		end
+	end
+end
+
+-- the levers that would move a closed wall on
+local function wanted(run, now)
+	local out = {}
+	for _, w in ipairs(run.wall) do
+		local st = ChaosMapMechs.state[w.m] or {}
+		if not w.over and not st.open and now >= w.wait then
+			local down = {}
+			for _, n in ipairs(st.down or {}) do
+				down[n] = true
+			end
+			if w.m.ordered then
+				local n = w.m.levers[#(st.down or {}) + 1]
+				out[w.m.map] = out[w.m.map] or {}
+				out[w.m.map][n or 0] = true
+			else
+				for _, n in ipairs(w.m.levers) do
+					if not down[n] then
+						out[w.m.map] = out[w.m.map] or {}
+						out[w.m.map][n] = true
+					end
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- the way to the nearest thing still to try, and bot.task; nil when there is none within reach
+function S.chore(run, bot, p)
+	local now = ms()
+	if #run.mech == 0 or now < (bot.choreAt or 0) then
+		return nil
+	end
+	local levers, targets, any = wanted(run, now), {}, false
+	for _, rec in ipairs(run.mech) do
+		local mine = not rec.by or rec.by == bot.i or now > (rec.untilMs or 0)
+		local want, r
+		if rec.k == "chest" then
+			want, r = not bot.did[rec], 1
+		elseif rec.k == "lever" then
+			want, r = mine and levers[rec.m.map] and levers[rec.m.map][rec.n], 1
+		elseif rec.k == "npc" then
+			want, r = mine and not rec.done and not rec.bad, 2
+		elseif rec.k == "trap" or rec.k == "ambush" then
+			want, r = mine and not rec.done, 0
+		end
+		if want then
+			any = true
+			for _, q in ipairs(r == 0 and rec.m.tiles or ForgePlayCore.rings(rec, r)) do
+				local k = B.key(q.x or q[1], q.y or q[2], q.z or q[3])
+				targets[k] = targets[k] or rec
+			end
+		end
+	end
+	if not any then
+		return nil
+	end
+	local here = targets[B.key(p.x, p.y, p.z)]
+	local way = here and {} or B.way(p, freeOf(run), function(k) return targets[k] ~= nil end, run.jumps, bot.uses)
+	if not way then
+		bot.choreAt = now + 5000
+		return nil
+	end
+	local last = way[#way]
+	local rec = here or targets[B.key(last.x, last.y, last.z)]
+	rec.by, rec.untilMs, bot.task = bot.i, now + 30000, rec
+	return way
+end
+
+local function by(p, rec, r)
+	return p.z == rec.z and math.max(math.abs(p.x - rec.x), math.abs(p.y - rec.y)) <= r
+end
+
+function S.perform(run, bot, player, now)
+	local rec, p, X = bot.task, player:getPosition(), ChaosMapMechs
+	bot.task, bot.nextStep = nil, now + 500
+	if rec.k == "npc" then
+		if by(p, rec, 2) then
+			player:say("hi", TALKTYPE_SAY)
+			rec.untilMs = now + 60000
+			bot.talk = {rec = rec, at = now, next = {}, said = {hi = true}, heard = 0, n = 0}
+		end
+		return
+	end
+	if (rec.k ~= "lever" and rec.k ~= "chest") or not by(p, rec, 1) then
+		return
+	end
+	X.onUse(player, nil, Position(rec.x, rec.y, rec.z))
+	if rec.k == "chest" then
+		bot.did[rec] = true
+		local key = ChaosMapMechsCore.storage(X.config, rec.m)
+		if key and ChaosMapMechsCore.taken(rec.m, player:getStorageValue(key)) then
+			rec.done, rec.why = true, nil
+		elseif not rec.done and player:getLevel() < rec.m.level then
+			rec.why = {what = "needLevel", a = rec.m.level}
+		end
+		return
+	end
+	rec.done, rec.by = true, nil
+	for _, w in ipairs(run.wall) do
+		local st = X.state[w.m]
+		if st and st.open and not w.open then
+			w.open, w.opened, w.seenAt, w.done, w.through = true, w.opened + 1, run.nseen, true, w.passed
+			w.passed = false
+			for _, b in ipairs(run.bots) do
+				b.done = false
+			end
+			local tiles = {}
+			for _, t in ipairs(w.m.tiles) do
+				tiles[B.key(t[1], t[2], t[3])] = true
+			end
+			bot.way = B.way(p, freeOf(run), function(k) return tiles[k] end, run.jumps, bot.uses)
+			bot.cross = bot.way and w or nil
+		end
+	end
+end
+
+-- a wall that closed: worth opening again only while something new was found behind it
+function S.walls(run, now)
+	for _, w in ipairs(run.wall) do
+		local st = ChaosMapMechs.state[w.m]
+		if w.open and not (st and st.open) then
+			w.open, w.wait = false, now + 3000
+			local new = w.passed and run.nseen > w.seenAt
+			w.missed = new and 0 or w.missed + 1
+			w.over = w.missed >= 2 or w.opened >= 8
+			w.passed = w.passed or w.through
+			for _, b in ipairs(run.bots) do
+				if b.cross == w then
+					b.cross = nil
+				end
+			end
+		end
+	end
+end
+
+-- one talk: "hi", then up to four of the words the NPC offers, then "bye". What it answers comes from the robot's connection (S.hear)
+function S.talk(bot, player, now)
+	local t = bot.talk
+	if t.heard == 0 then
+		if now - t.at > 12000 then
+			t.rec.silent, t.rec.done, bot.talk = true, true, nil
+		end
+		return
+	end
+	if now - t.at < 2000 then
+		return
+	end
+	local word = t.n < 4 and table.remove(t.next, 1)
+	if not word and now - t.at < 4000 then
+		return
+	end
+	player:say(word or "bye", TALKTYPE_SAY)
+	t.at, t.n = now, t.n + 1
+	if not word then
+		t.rec.done, t.rec.silent, bot.talk = true, nil, nil
+	end
+end
+
+function S.hear(list)
+	local run = S.run
+	for _, h in ipairs(run and list or {}) do
+		local t = run.byName[h.bot] and run.byName[h.bot].talk
+		if t and t.rec.name:lower() == h.who:lower() then
+			t.heard = t.heard + 1
+			for _, w in ipairs(h.words) do
+				if not t.said[w:lower()] then
+					t.said[w:lower()] = true
+					t.next[#t.next + 1] = w
+				end
+			end
+		end
+	end
+	return true
 end
 
 -- ------------------------------------------------------------------ the monsters come back, as a spawn does
@@ -455,6 +763,7 @@ local function tick(token)
 	if run.n % 10 == 0 then
 		if run.mode == "map" then
 			respawn(run, now)
+			S.walls(run, now)
 			near(run)
 		else
 			local b = boss(run)
@@ -516,8 +825,13 @@ function S.begin(run, now)
 		player:setHealth(bot.pool)
 		bot.exp = player:getExperience()
 		bot.level = player:getLevel()
+		bot.uses, bot.did = setmetatable({}, {__index = run.uses}), {}
+		if run.mode == "map" and not player:getSlotItem(CONST_SLOT_BACKPACK) then
+			player:addItem(1988, 1)
+		end
 	end
 	if run.mode == "map" then
+		S.things(run)
 		for _, s in ipairs(run.spawns) do
 			local m = MonsterType(s.name) and Game.createMonster(s.name, Position(s.x, s.y, s.z), true, true)
 			if m then
@@ -604,7 +918,7 @@ function S.start(a)
 	local now = ms()
 	local run = {token = (S.token or 0) + 1, made = now, mode = a.mode, seconds = a.seconds, entry = a.entry, box = a.box, bots = a.bots, byName = {},
 		spawns = a.spawns or {}, boss = a.boss, away = a.away, care = a.care or 1, ground = {}, shut = {}, jumps = {}, uses = {}, seen = {}, kind = {}, rate = {},
-		dry = {}, first = {}, foes = {}, phases = {}, errors = {}, n = 0, report = B.newReport()}
+		dry = {}, first = {}, foes = {}, live = {}, via = {}, mech = {}, wall = {}, nseen = 0, npcs = a.npcs or {}, phases = {}, errors = {}, n = 0, report = B.newReport()}
 	S.token = run.token
 	for _, b in ipairs(run.bots) do
 		run.byName[b.name] = b
@@ -643,7 +957,18 @@ end
 
 -- the squares a walker gets to from the arrival with what was learnt on the way, and how many cells of them were visited
 local function reach(run)
-	local _, n, back = B.way(run.entry, freeOf(run), function() return false end, run.jumps, run.uses)
+	local free, uses = freeOf(run), setmetatable({}, {__index = run.uses})
+	for from, to in pairs(run.via) do
+		for k, rec in pairs(to) do
+			if rec.done then
+				uses[from] = k
+			end
+		end
+	end
+	local _, n, back = B.way(run.entry, function(x, y, z)
+		local w = run.live[B.key(x, y, z)]
+		return w and w.opened > 0 or free(x, y, z)
+	end, function() return false end, run.jumps, uses)
 	local cells, all, been = {}, 0, 0
 	for k in pairs(back) do
 		local p = B.at(k)
@@ -687,6 +1012,15 @@ function S.state(full)
 				if how then
 					out.far[#out.far + 1] = {x = s.x, y = s.y, z = s.z, name = s.name, how = how}
 				end
+			end
+			out.mechs = {}
+			for _, r in ipairs(run.mech) do
+				local near = back[B.key(r.x, r.y, r.z)]
+				for _, d in ipairs(ForgePlayCore.rings(r, r.k == "npc" and 2 or 1)) do
+					near = near or back[B.key(d.x, d.y, d.z)]
+				end
+				out.mechs[#out.mechs + 1] = {k = r.k, n = r.n, name = r.name, x = r.x, y = r.y, z = r.z, done = r.done or false, near = near and true or false, why = r.why,
+					given = r.given, made = r.made, bad = r.bad, silent = r.silent, opened = r.opened, passed = r.passed, secs = r.m and r.m.secs}
 			end
 		end
 	end

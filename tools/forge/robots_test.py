@@ -63,11 +63,11 @@ function P:getNextPosition(d, n) local v = ({[0] = {0, -1}, {1, 0}, {0, 1}, {-1,
 DIRECTION_NORTH, DIRECTION_EAST, DIRECTION_SOUTH, DIRECTION_WEST = 0, 1, 2, 3
 TILESTATE_FLOORCHANGE, TILESTATE_TELEPORT, TILESTATE_BLOCKSOLID, COMBAT_HEALING, CONST_ME_NONE = 1, 2, 4, 99, 0
 COMBAT_PHYSICALDAMAGE, COMBAT_ENERGYDAMAGE, COMBAT_FIREDAMAGE, COMBAT_HOLYDAMAGE, COMBAT_DEATHDAMAGE, COMBAT_ICEDAMAGE, COMBAT_EARTHDAMAGE = 1, 2, 3, 4, 5, 6, 7
-local function open(x, y) return (x == 30 and y == 5) or (x >= 1 and x <= 20 and y >= 1 and y <= 9 and (x ~= 11 or y == 5)) end
-local all, ids, handlers = {}, 100, {}
+shutAt = {} local function open(x, y) if shutAt[x * 100 + y] then return false end return (x == 30 and y == 5) or (x >= 1 and x <= 20 and y >= 1 and y <= 9 and (x ~= 11 or y == 5)) end
+local all, ids, handlers = {}, 100, {} said = {} CONST_SLOT_BACKPACK, TALKTYPE_SAY = 3, 1
 local function at(x, y) for _, c in pairs(all) do if c.p.x == x and c.p.y == y then return c end end end
 function Tile(p) if p.z ~= 7 or not (open(p.x, p.y) or p.x == 11) then return nil end
-  return {getGround = function() return {getId = function() return 1 end} end, hasFlag = function(_, f) return f == 4 and not open(p.x, p.y) end, getItems = function() return {} end,
+  return {getGround = function() return {getId = function() return 1 end} end, hasFlag = function(_, f) return f == 4 and not open(p.x, p.y) or f == 2 and portal ~= nil and portal[p.x * 100 + p.y] or false end, getItems = function() return {} end,
     getCreatureCount = function() return at(p.x, p.y) and 1 or 0 end} end
 function ItemType() return {getSpeed = function() return 100 end} end
 function MonsterType(n) return n ~= "Nobody" end
@@ -75,7 +75,9 @@ local C = {} C.__index = C
 function C:getId() return self.id end function C:getName() return self.name end function C:getPosition() return Position(self.p.x, self.p.y, 7) end
 function C:getHealth() return self.hp end function C:getMaxHealth() return self.max end function C:setHealth(v) self.hp = v end function C:setMaxHealth(v) self.max = v end
 function C:isMonster() return self.mob end function C:getMaster() end function C:remove() all[self.id] = nil end function C:registerEvent() end
-function C:getMana() return 0 end function C:addMana() end function C:getSpeed() return 400 end function C:getExperience() return self.exp end function C:getLevel() return 50 end
+function C:getSlotItem() return true end function C:say(t) said[#said + 1] = t end function C:getItemCount(i) return (self.bag or {})[i] or 0 end function C:addItem(i, k) self.bag = self.bag or {} self.bag[i] = (self.bag[i] or 0) + k end
+function C:getStorageValue(k) return (self.st or {})[k] or -1 end function C:setStorageValue(k, v) self.st = self.st or {} self.st[k] = v end
+function C:getMaxMana() return self.maxMana or 50 end function C:setMaxMana(v) self.maxMana = v end function C:getMana() return 0 end function C:addMana() end function C:getSpeed() return 400 end function C:getExperience() return self.exp end function C:getLevel() return 50 end
 function C:teleportTo(q) self.p = {x = q.x, y = q.y} end
 function C:move(d) local q = Position(self.p.x, self.p.y, 7) q:getNextPosition(d, 1) if open(q.x, q.y) and not at(q.x, q.y) then self.p = {x = q.x, y = q.y} end end
 function C:getPathTo(q, _, reach) local w = ForgeBotsCore.way(self:getPosition(), function(x, y) return open(x, y) end, function(_, x, y) return math.max(math.abs(x - q.x), math.abs(y - q.y)) <= reach end, {}, {})
@@ -123,6 +125,51 @@ print(n)
 """
 
 
+THINGS = GAME[:GAME.index("local ask = {")] + r"""
+-- the same rooms with mechanisms: the gap (11,5) is a wall two levers open in order for 20 s; a locked door at (11,8) that a chest of the left room opens; a
+-- door at (11,2) for an item nobody has; a chest over the level; a passage from (2,1) to the island; an ambush, a trap; an NPC that answers and one that does not
+dofile(HERE .. "/../../server/data/scripts/chaos/map_mechs_core.lua")
+local K = ChaosMapMechsCore
+local X = {config = dofile(HERE .. "/../../server/data/scripts/chaos/map_mechs_config.lua"), state = {}, alive = {}} ChaosMapMechs = X
+shutAt[1105] = true portal = {[201] = true, [1703] = true} -- the passage looks like a teleport, and one teleport leads nowhere
+local L = {{n = 1, k = "lever", at = {4, 2, 7}}, {n = 2, k = "lever", at = {8, 9, 7}}, {n = 3, k = "wall", tiles = {{11, 5, 7, 9}}, levers = {2, 1}, ordered = true, secs = 20},
+  {n = 4, k = "chest", at = {1, 9, 7}, i = 0, u = 77, level = 10, gold = 5, items = {}}, {n = 5, k = "chest", at = {20, 1, 7}, i = 1, u = 78, level = 90, gold = 5, items = {}},
+  {n = 6, k = "door", at = {11, 8, 7}, outside = {10, 8, 7}, inside = {12, 8, 7}, need = {chest = 4}}, {n = 7, k = "door", at = {11, 2, 7}, outside = {10, 2, 7}, inside = {12, 2, 7}, need = {item = {500, 2}, take = true}},
+  {n = 8, k = "passage", at = {2, 1, 7}, to = {30, 5, 7}}, {n = 9, k = "ambush", tiles = {{15, 3, 7}}, m = {{"Rat", 1}}, r = 1, secs = 300}, {n = 10, k = "trap", tiles = {{16, 8, 7}}, pct = 5, element = "fire", secs = 5},
+  {n = 11, k = "chest", at = {40, 9, 7}, i = 2, u = 79, level = 1, gold = 5, items = {}}}
+X.idx = K.index({id = "forge", maps = {{id = "forge", slot = 63, level = 1, mechs = L}}}, "forge")
+function X.onUse(player, _, at)
+  local m, p = X.idx.use[K.key(at)], player:getPosition()
+  if math.max(math.abs(p.x - at.x), math.abs(p.y - at.y)) > 1 then error("used from afar") end
+  if m.k == "lever" then for _, w in ipairs(m.walls) do local st = X.state[w] or {} X.state[w] = st
+    if K.pull(st, w, m.n) == "open" then shutAt[1105] = nil addEvent(function() shutAt[1105] = true X.state[w] = nil end, w.secs * 1000) end end
+  elseif m.k == "chest" then if player:getLevel() >= m.level then player:setStorageValue(K.storage(X.config, m), m.u) end
+  elseif m.k == "passage" then player:teleportTo({x = 30, y = 5})
+  else local side = K.side(m, p) if side == "inside" then player:teleportTo({x = m.outside[1], y = m.outside[2]})
+    elseif K.mayEnter(X.config, m, {level = 50, count = function(i) return player:getItemCount(i) end, value = function(k) return player:getStorageValue(k) end}) then player:teleportTo({x = m.inside[1], y = m.inside[2]}) end end
+  return true
+end
+local ask = {["do"] = "bots", mode = "map", seconds = 400, entry = {x = 2, y = 5, z = 7}, box = {x1 = 0, y1 = 0, x2 = 50, y2 = 20}, bots = {bot("Loadbot Aaa"), bot("Loadbot Aab")}, spawns = {{name = "Rat", x = 17, y = 5, z = 7, every = 60}},
+  npcs = {{name = "Old Sage", x = 6, y = 6, z = 7}, {name = "Mute", x = 8, y = 3, z = 7}, {name = "Lost", x = 3, y = 3, z = 7, bad = true}}}
+check(ForgeBots.start(ForgePlayCore.request(ask).args)) login("Loadbot Aaa") login("Loadbot Aab")
+local talked = 0
+for _ = 1, 260 do run(1500)
+  for _, b in ipairs(ForgeBots.run.bots) do if b.talk and b.talk.rec.name == "Old Sage" and said[#said] ~= talked then talked = said[#said]
+    ForgeBots.hear({{bot = b.name, who = "Old Sage", words = b.talk.heard == 0 and {"work", "place"} or {}}}) end end end
+local s = ForgeBots.state(true) check(#s.errors == 0, s.errors[1])
+local by = {} for _, r in ipairs(s.mechs) do by[r.n or r.name] = r end
+check(#s.mechs == 14, "every thing has a record")
+check(by[1].done and by[2].done and by[3].opened >= 1 and by[3].passed, "the levers in their order, and through the wall")
+check(by[4].done and by[6].done and not by[6].why, "the chest, then the door it opens") check(by[7].done and by[7].given, "the door of an item nobody has: a robot got one")
+check(not by[5].done and by[5].why.a == 90, "a chest over the level") check(by[8].done and by[10].done, "passage and trap") check(by[9].done and by[9].made == 0, "an ambush that called nobody")
+check(not by[11].done and not by[11].near, "nobody gets to the last chest")
+check(by["Old Sage"].done and not by["Old Sage"].silent and by.Mute.silent and by.Lost.bad, "who answered")
+local stuck = {} for _, q in ipairs(s.report.stuck) do stuck[q.x .. "," .. q.y] = true end check(stuck["17,3"] and stuck["30,5"] and not stuck["2,1"], "the teleport to nowhere and the island with no way back, never the passage")
+local all_said = table.concat(said, " ") check(all_said:find("hi.* work.* place.* bye"), all_said)
+print(n)
+"""
+
+
 class Robots(unittest.TestCase):
     def lua(self, text, least):
         ran = 0
@@ -143,6 +190,9 @@ class Robots(unittest.TestCase):
 
     def test_game(self):
         self.lua(GAME, 22)
+
+    def test_things(self):
+        self.lua(THINGS, 12)
 
     def store(self):
         jobs = JobManager()
@@ -210,6 +260,46 @@ class Robots(unittest.TestCase):
         self.assertEqual(text[0], "Lord matou todos os robôs em 40 s, com 30% da vida.")
         self.assertIn("Vida: 8.000. Batendo sem parar, este grupo levaria 40 s.", text)
 
+    def test_things_in_the_report(self):
+        row = lambda k, n, **q: {"k": k, "n": n, "x": 1, "y": 2, "z": 7, "done": False, "near": False, **q}  # noqa: E731
+        rows = [row("lever", 1, done=True), row("wall", 2, opened=3, passed=False, done=True, secs=10), row("chest", 3), row("chest", 4, near=True), row("door", 5, why={"what": "needLevel", "a": 300}),
+                row("door", 6, done=True, given=True), row("ambush", 7, done=True, made=0), row("npc", None, name="Sage", done=True), row("npc", None, name="Mute", done=True, silent=True)]
+        said = R.verdict_things({"mechs": rows, "left_out": [{"pos": [1, 1, 7], "text": "Alavanca 9: x."}]}, 50)
+        text = " ".join(q["text"] for q in said)
+        for part in ("Não testado. Alavanca 9", "Parede 2: abriu 3 vez(es) e nenhum robô passou", "Baú 3: nenhum robô conseguiu chegar", "Baú 4: dá para chegar", "só abre no nível 300, e os robôs são do nível 50",
+                     "Porta 6: o item que a abre", "Emboscada 7: um robô pisou", "Mute não respondeu", "Mecanismos: 2 de 7 funcionaram", "NPCs: 1 de 2 responderam"):
+            self.assertIn(part, text)
+        self.assertEqual(R.verdict_things({}, 50), [])
+
+    def test_heard(self):
+        s = self.store()
+        with tempfile.TemporaryDirectory() as tmp:
+            s.hear_file = Path(tmp) / "h"
+            s.hear_file.write_text('{"bot": "Loadbot Aaa", "who": "Sage", "text": "I have {work} and a {dark place}."}\n{"bot": "Loadbot Aaa", "who": "Loadbot Aab", "text": "hi"}\n{"bot": "Lo')
+            self.assertEqual(s._heard(), [{"bot": "Loadbot Aaa", "who": "Sage", "words": ["work", "dark place"]}])
+            self.assertEqual(s._heard(), [])
+
+    def test_piece(self):
+        """a door knows its sides, a chest gets a new mark, what lies half outside is named"""
+        from core import mechs as M
+        doc = OtbmDoc(width=200, height=200, name="t")
+        for x in range(10, 21):
+            for y in range(10, 15):
+                doc.set((x, y, 7), [0, 0, [100, *([200] if x == 15 else []), *([300] if (x, y) == (12, 12) else [])]])
+        doc.set((40, 12, 7), [0, 0, [100, 300]])
+        facts = {100: {"o": 0}, 200: {"o": 5, "b": 1}, 300: {"o": 5}}
+        mine = [{"k": "chest", "n": 1, "at": [12, 12, 7], "i": 0, "u": 5, "level": 1, "gold": 9, "items": []}, {"k": "door", "n": 2, "at": [15, 12, 7], "need": {"chest": 1}},
+                {"k": "lever", "n": 3, "at": [40, 12, 7]}, {"k": "wall", "n": 4, "tiles": [[15, 11, 7]], "levers": [3], "ordered": False, "secs": 60}, {"k": "chest", "n": 5, "at": [13, 13, 7], "i": 1, "u": 5, "level": 1, "gold": 0, "items": []}]
+        ed = types.SimpleNamespace(repo=HERE.parents[1], name="t", facts=types.SimpleNamespace(get=facts.get), items=types.SimpleNamespace(items={}), _need=lambda: doc,
+                                   _walk_info=lambda items: (not any(facts[i].get("b") for i in items), False), _dir=lambda n: HERE, _side=lambda f, d: json.loads(json.dumps(mine)))
+        good, left = M.piece(ed, (5, 5, 30, 30), (11, 11, 7))
+        self.assertEqual([m["n"] for m in good], [1, 2])
+        self.assertEqual((good[1]["inside"], good[1]["outside"], good[0]["id"]), ([16, 12, 7], [14, 12, 7], 300))
+        self.assertNotEqual(good[0]["u"], 5)
+        text = " ".join(q["text"] for q in left)
+        self.assertIn("Baú 5", text)
+        self.assertIn("Parede que abre 4: o que abre fica fora do trecho testado", text)
+
     def test_a_run_ends_with_a_report(self):
         """the whole job with a server that answers from a list"""
         s = self.store()
@@ -224,9 +314,9 @@ class Robots(unittest.TestCase):
 
             s.play.ask, s.play.home, s.play.ours = ask, lambda: Path(tmp), lambda: True
             s.play._bring_up = lambda rec, fresh: None
-            s.play.lay = lambda ed, x, y, radius: ([{"name": "Rat", "x": 1005, "y": 1005, "z": 7, "every": 60}], (990, 990), 17)
+            s.play.lay = lambda ed, x, y, radius, z: ([{"name": "Rat", "x": 1005, "y": 1005, "z": 7, "every": 60}], (990, 990), 17)
             s._characters = lambda names, level: ["Loadbot Aaa"]
-            s._log_in = lambda n, seconds: asked.append({"do": "login", "n": n})
+            s._log_in = lambda n, seconds, hear=False: asked.append({"do": "login", "n": n})
             job = s.start({"kind": "map", "x": 10, "y": 10, "z": 7, "radius": 8, "level": 50, "seconds": 60, "classes": ["Monk"]}, types.SimpleNamespace(lock=threading.RLock()))
             for _ in range(200):
                 rec = next(j for j in s.jobs.list() if j["id"] == job["id"])

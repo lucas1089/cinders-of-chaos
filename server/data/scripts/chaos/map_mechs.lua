@@ -334,7 +334,8 @@ end
 startup:register()
 
 local action = Action()
-function action.onUse(player, item, fromPosition)
+-- X.onUse: also the door of the Forge's test robots (tools/forge/playtest/forge_bots.lua)
+function X.onUse(player, _, fromPosition)
 	local m = X.idx and X.idx.use[K.key(fromPosition)]
 	if not m then
 		return false
@@ -344,6 +345,7 @@ function action.onUse(player, item, fromPosition)
 	end
 	return use[m.k](player, m)
 end
+action.onUse = X.onUse
 action:aid(cfg.aid.use)
 action:register()
 
