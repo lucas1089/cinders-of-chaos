@@ -24,10 +24,25 @@
  #ifdef CHAOS_RMLUI
 --- a/src/client/missile.cpp
 +++ b/src/client/missile.cpp
-@@ -117,5 +117,54 @@
+@@ -117,5 +117,69 @@
      // Chaos (base patch 0194): the phase cycles with the flight; before this the draw always passed phase 0
      ThingType* animType = rawGetThingType();
      const long elapsed = (long)m_animationTimer.ticksElapsed();
++    if (m_id == 389) {
++        const float t = chaos::missile::clampFraction(fraction);
++        const int half = g_sprites.spriteSize() / 2;
++        const float heading = std::atan2(float(m_delta.y), float(m_delta.x));
++        for (int lane = -2; lane <= 2; ++lane) {
++            const float offset = 0.235f * lane;
++            const float c = std::cos(offset), s = std::sin(offset);
++            const Point pos = dest + Point(int(t*(m_delta.x*c-m_delta.y*s)), int(t*(m_delta.x*s+m_delta.y*c)));
++            const size_t start = g_drawQueue->size();
++            animType->draw(pos, 0, 0, 0, 0, 0, color, lightView);
++            if (g_drawQueue->size() > start)
++                g_drawQueue->setRotation(start, pos + Point(half,half), heading + offset);
++        }
++        return;
++    }
 +    // F2: these one-tile cels are centred on their own missile, never on the caster.
 +    if (m_id == 365 || m_id == 378) {
 +        const float t = chaos::missile::clampFraction(fraction);
@@ -79,10 +94,11 @@
 +    }
      // Chaos (base patch 0220): the HD sheet (it flies right) turned to the flight, at the missile's place on its path
      if (Effect::drawHd(chaos::hdfx::kKindMissile, m_id, dest + m_delta * chaos::missile::clampFraction(fraction), elapsed, (int)m_duration,
-@@ -158,3 +207,6 @@
+@@ -158,3 +222,7 @@
      m_tiles = m_delta.length(); // Chaos (base patch 0147)
 +    std::fprintf(stderr, "F2 projectile id %u\n", static_cast<unsigned>(m_id));
      m_duration = 150 * std::sqrt(m_delta.length());
++    if (m_id == 389) m_duration = 510;
 +    if (m_id == 365 || m_id == 378 || m_id == 398)
 +        m_duration = m_id == 398 ? 520 : 600;
      m_delta *= g_sprites.spriteSize();

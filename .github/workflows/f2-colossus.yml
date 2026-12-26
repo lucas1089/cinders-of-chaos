@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 eight spells for visual review
+name: F2 four revised effects
 on:
   push:
     branches: [media/f2-eight-cba5bb6]
@@ -20,7 +20,7 @@ jobs:
       CLIENT_BUILD: "30"
       FILM_SECONDS: "300"
       SV_MODE: new
-      SV_CLASSES_IN: elementalist,necromancer,samurai,ninja,mystic,deadeye,illusionist,thief
+      SV_CLASSES_IN: elementalist,necromancer,samurai,ninja
       SV_FILMS: ""
     steps:
       - name: Check the inputs
@@ -176,7 +176,7 @@ jobs:
           cat assets/things/things-1098.tar.xz.part* | xz -d -T0 | tar -xf - -C things
           test -f things/Tibia.dat
           test -f things/Tibia.spr
-          python3 -I chaos/client/tools/sprites/f2_drops.py things/Tibia.dat things/Tibia.spr candidate.spr
+          python3 -I chaos/client/tools/sprites/f2_drops.py things/Tibia.dat things/Tibia.spr candidate.spr chaos/server/data/lib/chaos_new_spell_fx_ids.lua
           mv candidate.spr things/Tibia.spr
           # the dat must be the pair the server step records (client_pair.py PAIR_ASSETS)
           want=$(python3 -I chaos/server/tools/client_pair.py assets-md5)
@@ -252,7 +252,7 @@ jobs:
         if: always()
         run: |
           if [ -f "$RUNNER_TEMP/ul/tfs.log" ] && [ -d "$RUNNER_TEMP/spells-video" ]; then
-            grep -aE '\[F2 (impact|hits)\]' "$RUNNER_TEMP/ul/tfs.log" >> "$RUNNER_TEMP/spells-video/spells-report.txt" || true
+            grep -aE '\[F2 (impact|hits|facing)\]' "$RUNNER_TEMP/ul/tfs.log" >> "$RUNNER_TEMP/spells-video/spells-report.txt" || true
           fi
 
       - name: What the server said (a failed film)
@@ -278,7 +278,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: f2-eight
+          name: f2-four
           # the MP4s, the report and the client logs (account, password and guard key cut out) only
           path: |
             ${{ runner.temp }}/spells-video/*.mp4

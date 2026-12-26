@@ -186,7 +186,7 @@ function C.missile(name)
 		return nil
 	end
 	-- F2 candidate pair: dedicated one-tile projectiles, without the pack offset.
-	if name == "nsf_warrior_anvil" or name == "nsf_ranger_spirit_hawk" or name == "nsf_necromancer_bone_throw" then
+	if name == "nsf_thief_kunai" or name == "nsf_warrior_anvil" or name == "nsf_ranger_spirit_hawk" or name == "nsf_necromancer_bone_throw" then
 		local ids = C.ids()
 		if ids and ids.missiles[name] then return ids.missiles[name] end
 	end
@@ -227,7 +227,17 @@ function C.at(pos, name, who, dir)
 	if not x then
 		return false
 	end
-	local p = Position(x + (e.dx or 0), y + (e.dy or 0), z)
+	local dx, dy = e.dx or 0, e.dy or 0
+	if name == "nsf_necromancer_enfeeble" and C.ON4 then
+		dx = dx + 1
+	elseif name == "nsf_thief_focus" then
+		e = C.ids().effects.nsf_thief_focus
+		dx, dy = 0, -1
+	elseif name == "nsf_mystic_cage_bolt" then
+		e = C.ids().effects.nsf_mystic_rune_energy
+		dx, dy = e.dx, e.dy
+	end
+	local p = Position(x + dx, y + dy, z)
 	if who then
 		p:sendMagicEffect(e.id, who)
 	else
@@ -241,6 +251,7 @@ function C.plan(name)
 	if not C.ON or type(name) ~= "string" or C.converted() then
 		return nil
 	end
+	if name == "nsf_mystic_cage_bolt" then return {centre = true} end
 	local U = C.m5Art(name)
 	if not U or not (U.once or U.centre) then
 		return nil

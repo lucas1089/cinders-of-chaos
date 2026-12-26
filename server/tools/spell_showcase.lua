@@ -67,7 +67,7 @@ local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
   local x, y = axis[1], axis[2]
-  local d = (id == 321 or id == 0) and 2 or 3
+  local d = (id == 321 or id == 371 or id == 0) and 2 or 3
   local points = {{d*x,d*y}}
   if chainSize[id] then
     points[2], points[3] = {4*x,0}, {2*x,-2*y}
@@ -181,6 +181,10 @@ local function setup(player, id, direction)
 		assert(player:teleportTo(home, true), "cannot restore film origin")
 	end
 	scene, take = id, direction or 1
+	if id == 361 then
+		player:setDirection(({7, 6, 4, 5})[take])
+		print("[F2 facing] " .. take .. " " .. player:getDirection())
+	end
 	stage(player, id)
 end
 
