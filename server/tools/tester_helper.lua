@@ -147,6 +147,8 @@
 --     supreme), not only the plain health and mana potion: the story walk buys Veyra's tier of its level (tester_worldwalk.py POTION_TIERS)
 --   * v79: `!tester campaign act N` (N = 0..6, Prologue..Act VI, TEST ONLY, closed test mode): marks every campaign act before N done
 --     (acts and bosses bitmasks, prior act waypoints, finished/step/kills cleared) so a story bot starts at act N
+--   * v94 (O1182): `dungeon` names the mechanism of a generated dungeon (`run.mech`: kind, done, need, optional, gaveWay) and its next piece in the
+--     guide (mode `use` with the client id and the place in the stack, `stand` at a seal; `reach`: how near `dungeon path` leads)
 --   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
 --     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -186,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 93
+HELPER_VERSION = 94
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -1509,7 +1511,7 @@ function commands.dungeon(player, arg)
 			return
 		end
 		local here = posOf(player:getPosition())
-		local dirs, why = pathTo(player, goal, 1, 3)
+		local dirs, why = pathTo(player, goal, 1, probe.guide.reach or 3)
 		if not dirs then
 			tell(player, "dungeon", H.dungeonAnswer(probe, {err = why}))
 			return

@@ -350,7 +350,8 @@ end
 -- floor). What it holds per difficulty: dungeons_difficulty.lua D.chest. Gear: pieces drawn from the boss's own loot
 -- table by its chances, item level M.sourceLevel(boss level, tier boss) + the difficulty's bonus, rarity: the
 -- difficulty's floor and the loot layer's bonus steps (item find counts). rand(a, b) for the tests.
-function AG.giveChest(entry, player, difficulty, rand)
+-- level: the one the player entered at (absent: now), so a level won in the run closes no chest.
+function AG.giveChest(entry, player, difficulty, rand, level)
 	local d = entry.def.dungeon
 	if not (d and d.chest) then
 		return nil
@@ -358,7 +359,7 @@ function AG.giveChest(entry, player, difficulty, rand)
 	rand = rand or math.random
 	local DD = ChaosDungeonDifficulty or dofile("data/scripts/chaos/dungeons_difficulty.lua")
 	-- a leveling dungeon's chest is for the levels it is played at (O1174): nobody farms it from far above
-	if d.chest.upTo and player:getLevel() > d.chest.upTo then
+	if d.chest.upTo and (level or player:getLevel()) > d.chest.upTo then
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
 			"The boss chest of %s opens for heroes up to level %d.", entry.def.name, d.chest.upTo))
 		return nil
@@ -426,7 +427,7 @@ end
 -- a won run (dungeons.lua endRun, per finisher): the boss chest and the achievement counters of the dungeon
 -- (achievements_data.lua: dungeon_<area id> clears, dungeon_<area id>_top the best difficulty)
 local function onClear(entry, player, info)
-	AG.giveChest(entry, player, info and info.difficulty or 1)
+	AG.giveChest(entry, player, info and info.difficulty or 1, nil, info and info.level)
 	local A2 = ChaosAchievements
 	if A2 and A2.progress then
 		A2.progress(player, "dungeon_" .. entry.def.id, 1)
@@ -503,6 +504,7 @@ local function registerDungeon(entry)
 		-- the boss shows its own name (Chaos.createMonsterNamed); the dungeon matches the kill by that name
 		bossName = b and ((Chaos.createMonsterNamed and b.name or b.monster):lower()) or nil,
 		bossType = b and b.monster or nil,
+		chestUpTo = d.chest and d.chest.upTo or nil, -- said at the entry and in the window (dungeons.lua)
 		entry = entry, -- the mechanisms on the way to the boss read the entry (dungeon_mechs.lua)
 		loot = d.loot, challenges = d.challenges, bossHealth = d.bossHealth, trashHealth = d.trashHealth,
 		-- the boss chest and the achievement counters of a won run (dungeons.lua endRun, per finisher); the Weekly

@@ -588,6 +588,12 @@ eq(e.stacks, 4, "capped at max")
 eq(G.stackDecay(e, d, 8000 + 10000), 2, "two fall off in 10 s")
 eq(G.stackDecay(e, d, 8000 + 60000), 0, "and all of them later")
 -- soak
+do -- O1182: Prior Aldemar is met alone at level 300: obeying the call has to cost less than ignoring it
+	for _, m in ipairs(dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles["prior aldemar the ashless"].timed) do
+		local alone, missed = G.soakShare(m, 1), select(2, G.soakShare(m, 0))
+		check(alone < missed, "Last Hearth: in the circle alone " .. alone .. " < nobody in it " .. missed)
+	end
+end
 local each, miss = G.soakShare({total = 1.5, min = 3, missShare = 0.5}, 1)
 eq(each, 0.5, "a lone soaker counts as min")
 each = G.soakShare({total = 1.5, min = 3}, 5)
