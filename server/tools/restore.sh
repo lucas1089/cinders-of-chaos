@@ -197,7 +197,7 @@ if [ -n "$KIT" ]; then
 			--plugin-dir="$KIT/mariadb/lib/plugin" --lc-messages-dir="$KIT/mariadb/share" \
 			--socket="$SOCKET" --pid-file="$KIT_RUN/mariadb.pid" \
 			--skip-networking --skip-name-resolve --log-error="$KIT_RUN/mariadb.err" \
-			--innodb-buffer-pool-size=256M --max-allowed-packet=1G 9>&- &
+			--innodb-buffer-pool-size=256M --max-allowed-packet=1G </dev/null >/dev/null 2>&1 9>&- &
 		KIT_DB_PID=$!
 		up=0
 		for _ in $(seq 1 60); do

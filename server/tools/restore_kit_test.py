@@ -167,10 +167,14 @@ class RestoreKitTest(unittest.TestCase):
             env=env,
             capture_output=True,
             text=True,
+            timeout=30,
         )
 
     def read_log(self):
-        return open(self.log).read() if os.path.exists(self.log) else ''
+        if not os.path.exists(self.log):
+            return ''
+        with open(self.log) as f:
+            return f.read()
 
     def test_replace_starts_temp_db_and_shuts_down(self):
         r = self.run_restore('--replace', self.dump, extra_env={'FAKE_CHECK_FD9': '1'})
