@@ -6,7 +6,9 @@
     python3 -I new_spell_craft.py live DAT SPR --write     # the measured rows of the figures already on the list, and the document
     python3 -I new_spell_craft.py doc                      # writes the list's table into the document
 
-The sent figures are the ids of server/data/lib/chaos_new_spell_pack_ids.lua (O993: the effects, every heading, the missiles), read
+The sent figures are the ids of server/data/lib/chaos_new_spell_pack_ids.lua (O993: the effects, every heading, the missiles) and of
+every ids table the door loads over it (chaos_new_spell_fx.lua and the files it loads: Vol. 4, Vol. 5) that PAIR turns on. A server
+on a lower chaosClientPair still sends the pack ids, so they stay measured. Read
 by craft_check.read_thing: every frame, the first frame with enough drawing, a missile in its eight directions, at most ALLOW rows off.
 
 The list is art_import/new_spell_craft_exceptions.csv, one row a figure and failing direction (`dir` empty for an effect):
@@ -38,6 +40,7 @@ sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
 LIST = os.path.join(HERE, 'art_import', 'new_spell_craft_exceptions.csv')
 SENT = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_pack_ids.lua')
+DOOR = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_fx.lua')
 DRAWN = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_new_spell_fx_ids.lua')
 DATA = os.path.join(ROOT, 'server', 'data')
 DOC = os.path.join(ROOT, 'docs', 'FIGURAS_MAGIAS_F2.md')
@@ -62,7 +65,7 @@ def read(path):
 
 def sent_ids(text):
     """{(kind, id): {names}} of the generated Lua table: effects, every heading of heads, missiles"""
-    head, tail = text.split('\tmissiles = {', 1)
+    head, _, tail = text.partition('\tmissiles = {')
     out = {}
     for kind, part in (('effect', head), ('missile', tail)):
         name = None
@@ -71,7 +74,37 @@ def sent_ids(text):
             if m:
                 name = m.group(1)
             for i in re.findall(r'\bid = (\d+)', line):
-                out.setdefault((kind, int(i)), set()).add(name)
+                if name:                                    # a row of a stock missile (Vol. 5) is no new spell's
+                    out.setdefault((kind, int(i)), set()).add(name)
+    return out
+
+
+def door_tables(door):
+    """the ids tables the door loads, itself or through a file it loads; the pack table and the code art are not among them"""
+    skip = ('chaos_new_spell_pack_ids.lua', 'chaos_new_spell_fx_ids.lua')
+    todo, seen, out = [door], set(), []
+    while todo:
+        path = todo.pop()
+        for n in re.findall(r'["\']data/lib/(\w+\.lua)["\']', re.sub(r'--[^\n]*', '', read(path))):
+            if n in seen or n in skip:
+                continue
+            seen.add(n)
+            p = os.path.join(os.path.dirname(door), n)
+            (out if n.endswith('_ids.lua') else todo).append(p)
+    return sorted(out)
+
+
+def sent_now():
+    """what the new spells send up to PAIR: the pack table and every table of the door whose pair is reached"""
+    out = sent_ids(read(SENT))
+    for path in door_tables(DOOR) if DOOR else ():
+        text = read(path)
+        pair = re.search(r'^\tpair = (\d+)', text, re.M)
+        if not pair:
+            raise SystemExit('%s: a table of the door with no pair line' % os.path.basename(path))
+        if int(pair.group(1)) <= PAIR:
+            for k, v in sent_ids(text).items():
+                out.setdefault(k, set()).update(v)
     return out
 
 
@@ -295,7 +328,7 @@ def static():
     """(entries, sent, faults) of what the repository alone can say"""
     import client_pair
     entries, bad = read_list(read(LIST))
-    sent = sent_ids(read(SENT))
+    sent = sent_now()
     if list_text(entries) != read(LIST):
         bad.append('the list is not in its written order and form')
     if client_pair.PAIR_ASSETS != PAIR:
@@ -355,7 +388,7 @@ def main(argv=None):
     import craft_check as CC
     import datspr
     entries, bad = read_list(read(LIST))
-    sent = sent_ids(read(SENT))
+    sent = sent_now()
     measured = measure(datspr.Dat(a.dat), datspr.Spr(a.spr), sorted(set(sent) | set(entries)), CC.load_bar())
     if a.write:
         entries, again = remeasure(entries, measured)
