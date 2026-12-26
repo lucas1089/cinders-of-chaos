@@ -866,5 +866,5 @@ DECOR = {
     'tc_stud': (acid_stud, 2, 2, True, 'solid', (5, 30), 'acid lantern', 'lanterna de ácido'),
     'tc_outfall': (outfall, 3, 3, True, 'solid', (5, 30), 'acid drain', 'dreno de ácido'),
     'tc_fall': (fall('acid'), 3, 3, True, 'solid', (6, 30), 'acid fall', 'cascata de ácido'),
-    'tc_matron': (matron, 8, 8, True, 'tall', (7, 30), 'blight matron', 'matrona da praga'),
+    'tc_matron': (matron, 7, 7, True, 'tall', (7, 30), 'blight matron', 'matrona da praga'),
 }

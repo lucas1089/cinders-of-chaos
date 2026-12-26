@@ -7443,8 +7443,8 @@
      "name": "blight matron",
      "name_pt": "matrona da praga",
      "kind": "tall",
-     "w": 8,
-     "h": 8,
+     "w": 7,
+     "h": 7,
      "frames": [
       8
      ],
@@ -7466,7 +7466,7 @@
      ],
      "from": "desenhado por código: client/tools/sprites/gen_rot_realms.py",
      "owner": "2026-12-26 dono: Tente reproduzir esses mapas",
-     "sha256": "487eb1c214a39ab37eb169853af21f199c113914ead2f78739caa33d472739f4"
+     "sha256": "75e59ac2785996dc4ec0a885fa3ea05a9c9a29e981bf99f28989c792ddda1549"
     }
    ]
   }

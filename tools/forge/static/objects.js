@@ -137,8 +137,8 @@
     if (FX[f.cat]) { // square frames when they fit, else the widest cut that parts whole figures
       const rows = { one: 1, four: 4, eight: 8, eight_e: 8 }[f.layout] || 1, high = Math.floor(h / rows); if (f.layout === 'ready') f.layout = 'one'; f.fh = high; f.fw = w % high === 0 ? high : Array.from({ length: Math.floor(w / 4) }, (_v, i) => (i + 1) * 4).find((n) => w % n === 0 && n >= high / 2 && clean(n)) || w; f.ms = [st.timed ? f.ms[0] : 80]; f.anchor = null; f.first = 1; f.last = null; return;
     }
-    if (f.cat === 'item') { const side = Math.max(1, Math.min(8, Math.floor(h / 32))); f.h = side; f.w = [1, 2, 3, 4, 5, 6, 7, 8].find((n) => w % (n * 32) === 0 && clean(n * 32)) || Math.max(1, Math.min(8, Math.floor(w / 32))); f.frames = [Math.max(1, Math.floor(w / (f.w * 32)))]; f.ms = [f.ms[0] || 120]; f.patterns = [1, 1]; }
-    else { f.w = f.h = Math.max(1, Math.min(8, Math.round(w / (4 * f.layers) / 32))); const rows = Math.max(1, Math.floor(h / (f.h * 32))); f.frames = rows > 8 ? [rows - 8, 8] : rows > 1 ? [1, rows - 1] : [1]; f.ms = [300, 100]; }
+    if (f.cat === 'item') { const side = Math.max(1, Math.min(7, Math.floor(h / 32))); f.h = side; f.w = [1, 2, 3, 4, 5, 6, 7].find((n) => w % (n * 32) === 0 && clean(n * 32)) || Math.max(1, Math.min(7, Math.floor(w / 32))); f.frames = [Math.max(1, Math.floor(w / (f.w * 32)))]; f.ms = [f.ms[0] || 120]; f.patterns = [1, 1]; }
+    else { f.w = f.h = Math.max(1, Math.min(7, Math.round(w / (4 * f.layers) / 32))); const rows = Math.max(1, Math.floor(h / (f.h * 32))); f.frames = rows > 8 ? [rows - 8, 8] : rows > 1 ? [1, rows - 1] : [1]; f.ms = [300, 100]; }
   }
   async function take(file) {
     const url = await new Promise((yes, no) => { const r = new FileReader(); r.onload = () => yes(r.result); r.onerror = no; r.readAsDataURL(file); });
