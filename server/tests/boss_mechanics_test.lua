@@ -1694,7 +1694,7 @@ do
 	Chaos.isStaff = savedStaff
 end
 
--- O1186: a soak one player may take alone (min = 1) costs a lone player less inside the circle than ignoring it
+-- O1188: a soak one player may take alone (min = 1) costs a lone player less inside the circle than ignoring it
 do
 	local found = 0
 	-- a fresh load: the profiles this file adds to cfg are left out
