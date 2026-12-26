@@ -23,6 +23,7 @@
     { id: 'sprites', g: 'art', pt: 'Sprites', en: 'Sprites', phase: 6, ready: true, descPt: 'Catálogo de aprovação, palco 4 direções, exportadores (.obd/GIF/MP4) e refino.' },
     { id: 'looks', g: 'art', pt: 'Looks', en: 'Looks', phase: 7, ready: true, descPt: 'Navegador de outfits, mounts e addons com máscara de 4 cores e busca reversa.' },
     { id: 'sounds', g: 'art', pt: 'Sons', en: 'Sounds', phase: 8, ready: true, descPt: 'Ouvir, trocar e ajustar o volume dos sons do jogo, e a voz de cada monstro.' },
+    { id: 'windows', g: 'art', pt: 'Janelas', en: 'Windows', phase: 8, ready: true, descPt: 'As janelas do cliente: mova e mude o tamanho, a cor e o texto das peças, no computador e no celular.' },
     { id: 'studio', g: 'art', pt: 'Divulgação', en: 'Promotion', phase: 8, ready: true, descPt: 'Imagem e texto de uma zona, um chefe ou um item, prontos para você revisar e postar.' },
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
@@ -52,6 +53,7 @@
     scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
     groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    windows: 'M4 5h16v14H4zM4 9h16M7 7h.01M13 13h4v3h-4z',
     studio: 'M4 10v4h3l7 4V6l-7 4zM17 9a4 4 0 0 1 0 6',
     ideas: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
     feats: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8',
@@ -263,6 +265,8 @@
       if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
     } else if (id === 'history') {
       if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'windows') {
+      if (window.ForgeWindows) window.ForgeWindows.activate().catch((e) => toast(e.message, true));
     } else if (id === 'studio') {
       if (window.ForgeStudio) window.ForgeStudio.activate().catch((e) => toast(e.message, true));
     } else if (id === 'ideas') {

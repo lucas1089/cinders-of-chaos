@@ -669,6 +669,22 @@ A data do beta vem de `website/tools/promo_source.json`, com o aviso de data pre
 
 A Forge não publica nada. Você salva a imagem, copia o texto e posta. Precisa de Pillow e numpy. O fundo que você mandou fica em `tools/forge/out/studio`.
 
+### Janelas do cliente (O1164)
+
+Aba Janelas: as janelas do cliente, desenhadas com as imagens e as letras do jogo.
+
+- **Mudar:** arraste uma peça, puxe o canto dela, use as setas ou escreva os valores ao lado. Dá para trocar cor, letra, texto e esconder.
+- **Computador e celular:** cada vista tem a sua tela. O que você muda na vista do celular vale só nele.
+- **Texto:** vai nos dois idiomas. A página avisa quando o mesmo texto aparece em outras janelas.
+- **Avisos:** a página diz quando a mudança faz um texto não caber, uma peça sair da janela ou um botão ficar pequeno para o dedo.
+- **Estilos:** muitas peças vêm de um estilo comum. A página abre o estilo, e mudar nele muda todas as janelas que o usam.
+
+O que o jogo cria enquanto roda não está nos arquivos: listas, itens e números aparecem vazios. A página não cria nem apaga peças, porque o código do jogo procura cada uma pelo nome.
+
+`Testar numa cópia` roda os testes da janela e as conferências do cliente. O jogo recebe a mudança no próximo pacote do cliente.
+
+A posição segue as regras do motor (`static/window_layout.js`) e o teste compara com uma foto do cliente. Os estilos do cliente base não estão no repositório: os números deles ficam em `data/window_base.json`.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.
