@@ -82,7 +82,7 @@ eq(rows._focused.characterName, 'Zed', 'the stock list follows: CharacterList.do
 eq(CharSelect.choose('Nobody'), false, 'no such character')
 eq(rows._focused.characterName, 'Zed', 'and the choice stays')
 
--- a login with Google or Discord: the account login takes its token once, the game for 30 minutes after the last entry
+-- a login with Google or Discord: the account login takes its token once, the game while it is played, 30 minutes more, 12 hours in all (O1169)
 do
   local logins, entered, asked, scheduled, left, online, now = {}, 0, {}, {}, 0, false, 1000000
   local realTime = os.time
@@ -123,9 +123,33 @@ do
   CharacterList.doLogin()
   eq(entered, 2, '20 minutes of play: the token still enters')
   signals.onGameStart()
-  now = now + 2400
+  now = now + 7 * 3600
   CharacterList.doLogin()
-  eq(entered, 2, '40 minutes of play: the token the server would refuse is not sent')
+  eq(entered, 3, 'seven hours of play: the token still enters')
+  signals.onGameStart()
+  now = now + 3600
+  online = false
+  signals.onGameEnd()
+  now = now + 1200
+  CharacterList.doLogin()
+  eq(entered, 4, 'an hour of play, then 20 minutes in the list: the token still enters')
+  signals.onGameStart() signals.onGameEnd()
+  now = now + 1800
+  CharacterList.doLogin()
+  eq(entered, 4, 'half an hour in the list: the token the server would refuse is not sent')
+  eq(#asked, 2, 'the provider login starts again')
+  table.remove(asked)
+
+  G.password = 'chaos-sso1:' .. ('1e'):rep(32)
+  CharacterList.show()
+  signals.onGameStart() online = true
+  now = now + 12 * 3600 - 300
+  CharacterList.doLogin()
+  eq(entered, 5, 'a new token has its own 12 hours')
+  signals.onGameStart()
+  now = now + 300
+  CharacterList.doLogin()
+  eq(entered, 5, '12 hours after the sign-in: over, also while playing')
   eq(left, 1, 'the game is left first')
   eq(#asked, 1, 'nothing opens over the running game')
   online = false
@@ -139,7 +163,7 @@ do
 
   G.password = 'secret'
   CharacterList.doLogin()
-  eq(entered, 3, 'a password has no window')
+  eq(entered, 6, 'a password has no window')
   os.time = realTime
 end
 print('charselect_test: ' .. n .. ' checks OK')
