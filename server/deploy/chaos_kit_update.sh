@@ -327,6 +327,7 @@ sync_sidecars() {
     "server/tools/helpai.py:$SERVER/tools/helpai.py:0644" \
     "server/tools/helpai_config.json:$SERVER/tools/helpai_config.json:0644" \
     "server/tools/rsa_key.py:$SERVER/tools/rsa_key.py:0644" \
+    "server/tools/chaos_crashlog.sh:$SERVER/tools/chaos_crashlog.sh:0755" \
     "website/overlay/plugins/chaos/wiki/wiki_data.json:$SERVER/tools/wiki_data.json:0644" \
     "tools/linux/server/start-server.sh:$KIT/start-server.sh:0755" \
     "tools/linux/server/stop-server.sh:$KIT/stop-server.sh:0755" \
