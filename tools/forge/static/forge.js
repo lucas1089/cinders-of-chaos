@@ -30,6 +30,7 @@
     { id: 'links', g: 'check', pt: 'Ligações', en: 'Links', phase: 8, ready: true, descPt: 'Tudo que usa um item, um monstro ou um NPC, e o que para de funcionar sem ele.' },
     { id: 'history', g: 'check', pt: 'Histórico', en: 'History', phase: 8, ready: true, descPt: 'Antes e depois de qualquer conteúdo, e a volta de uma parte só.' },
     { id: 'economy', g: 'check', pt: 'Economia', en: 'Economy', phase: 8, ready: true, descPt: 'O que uma mudança de saque ou de preço faz com o ouro do servidor em semanas.' },
+    { id: 'ideas', g: 'check', pt: 'Tarefas', en: 'Tasks', phase: 8, ready: true, descPt: 'O quadro do que fazer, com os bugs e as sugestões dos jogadores, e a ferramenta certa de cada um.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
     { id: 'players', g: 'check', pt: 'Jogadores', en: 'Players', phase: 8, ready: true, descPt: 'Onde os jogadores morrem, as caçadas vazias, os chefes que ninguém vence e as magias sem uso.' },
     { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
@@ -50,6 +51,7 @@
     scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
     groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    ideas: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z',
     feats: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4M12 14v4M8 20h8',
     shop: 'M4 9h16l-1 12H5zM8 9V7a4 4 0 0 1 8 0v2',
     crafts: 'M5 21h14M7 21l2-6h6l2 6M4 9h12l4 3-4 3H9c-3 0-5-2-5-6zM9 9V5h5v4',
@@ -259,6 +261,8 @@
       if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
     } else if (id === 'history') {
       if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'ideas') {
+      if (window.ForgeIdeas) window.ForgeIdeas.activate().catch((e) => toast(e.message, true));
     } else if (id === 'feats') {
       if (window.ForgeFeats) window.ForgeFeats.activate().catch((e) => toast(e.message, true));
     } else if (id === 'shop') {
@@ -1892,6 +1896,7 @@
   }
 
   window.ForgeBridge = {
+    tabs: () => TABS,
     rowPic,
     state,
     api,

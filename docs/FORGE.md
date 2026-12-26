@@ -255,6 +255,7 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Artesanato:** orbes, gemas, essências, runas, cubo, forja de raridade, troféus, joias, álbum e conjuntos de cartas, com abates, ouro e horas ao lado de cada número (O1159).
   - **Loja:** preços, destaques da semana, promoções, marca de novidade e o que sai da loja, com as regras de preço do servidor e um provador de aparências (O1160).
   - **Conquistas:** conquistas ligadas a monstro, zona ou conto, nos dois idiomas, os títulos de todos os sistemas com os repetidos à vista, e os contos (O1161).
+  - **Tarefas:** quadro do que fazer, com os bugs e as sugestões dos jogadores colados do app admin, e o botão da ferramenta certa em cada cartão (O1162).
   - **Histórico:** o antes e o depois de qualquer conteúdo, separado em partes com nome, e a volta de uma parte só (O1154).
   - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
   - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).

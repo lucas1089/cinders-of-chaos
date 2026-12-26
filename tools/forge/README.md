@@ -644,6 +644,19 @@ No abate, conta todo jogador que feriu o monstro. O bicho invocado conta para o 
 
 Uma conquista tirada da lista guarda os pontos de quem já ganhou, e o nome interno dela nunca volta a ser usado. Só as feitas aqui podem sair.
 
+### Tarefas e ideias (O1162)
+
+Aba Tarefas: um quadro com quatro colunas, Chegou, A fazer, Fazendo e Feito. Cada cartão muda de coluna arrastando ou pela lista embaixo dele.
+
+- **Suas tarefas:** o botão Nova tarefa.
+- **Relatos dos jogadores:** no app admin, Painel > Bugs e sugestões > Copiar tudo. O texto colado traz os relatos feitos no jogo, com o lugar no mapa, e os bugs e as sugestões do Discord. Colar de novo só atualiza: o que o servidor encerrou vai para Feito ou Não vai entrar, e o que você escreveu fica.
+
+Em cada cartão há botões com a ferramenta que resolve. A Forge procura no texto nomes de item, monstro, NPC, magia, zona e conto, e depois palavras do assunto. Um relato com lugar abre o Editor naquele ponto. Se ela errar, escolha a aba dentro do cartão.
+
+Um bug do Discord em Feito ganha o botão Publicar a correção. Quando o servidor atualiza, o bot fecha o bug e responde aos jogadores. As sugestões se decidem na mensagem do bot no Discord.
+
+O quadro fica em `tools/forge/out/ideas.json`, só neste computador. A lista não traz nome, conta nem endereço de jogador.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

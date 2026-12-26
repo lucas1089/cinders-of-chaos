@@ -2167,14 +2167,19 @@ case $cmd in
     frows=$(mysql_q "SELECT id, created_at, note, pos_x, pos_y, pos_z, chat, status, staff_note, $fwho FROM chaos_reports WHERE $fwhere ORDER BY id DESC LIMIT 200") \
       || die "database-down: the reports could not be read (is the database up?)"
     # the bugs players reported on Discord live in the bot's own store; they come after the in-game reports (no
-    # --category: a Discord bug has none). Read as the bot's user, so the store's WAL files keep their owner.
-    fextra=()
-    if [ -z "$fcat" ] && [ -f "$BOTDATA/bugs.sqlite3" ]; then
+    # --category: a Discord bug has none). The bot's suggestions follow (also with --category suggestion, O1162). Read as
+    # the bot's user, so the stores' WAL files keep their owner.
+    fextra=() fdargs=(--days "$fdays")
+    [ "$fall" = 1 ] && fdargs+=(--all)
+    if [ -d "$BOTDATA" ] && { [ -z "$fcat" ] || [ "$fcat" = suggestion ]; }; then
       fdtmp=$(mktemp) || die "no temp file"
       trap 'rm -f "$fdtmp"' EXIT
-      fdargs=(list "$BOTDATA/bugs.sqlite3" --days "$fdays")
-      [ "$fall" = 1 ] && fdargs+=(--all)
-      bot_feedback "${fdargs[@]}" > "$fdtmp" || true
+      if [ -z "$fcat" ] && [ -f "$BOTDATA/bugs.sqlite3" ]; then
+        bot_feedback list "$BOTDATA/bugs.sqlite3" "${fdargs[@]}" > "$fdtmp" || true
+      fi
+      if [ -f "$BOTDATA/suggestions.sqlite3" ]; then
+        bot_feedback ideas "$BOTDATA/suggestions.sqlite3" "${fdargs[@]}" >> "$fdtmp" || true
+      fi
       fextra=(--extra "$fdtmp")
     fi
     printf '%s\n' "$frows" | python3 -I "$fpy" ${fnarg[@]+"${fnarg[@]}"} ${fextra[@]+"${fextra[@]}"}
@@ -2193,6 +2198,10 @@ s = "".join(c if c not in "\r\n\t" else " " for c in s)
 s = "".join(c for c in s if unicodedata.category(c) not in ("Cc", "Cf", "Cs", "Co", "Cn"))
 print(s.strip()[:200].encode("utf-8").hex())') || die "could not read the note"
     [[ $fhex =~ ^[0-9a-f]*$ ]] || die "bad note"
+    if [ "$((10#$fid))" -gt 800000000 ] && [ "$((10#$fid))" -le 900000000 ]; then
+      # a Discord suggestion (O1162): the players read the decision, so it is taken in the bot's message
+      die "feedback-suggestion: decide this suggestion in the bot's message on Discord (Entra / Não entra), or with /sugestoes there"
+    fi
     if [ "$((10#$fid))" -gt 900000000 ]; then
       # a Discord bug (feedback_discord.py: 900000000 + the bot's id): marked Corrigido in the bot's store
       [ -f "$BOTDATA/bugs.sqlite3" ] || die "feedback-not-found: no Discord bug store ($BOTDATA)"

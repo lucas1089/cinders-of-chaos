@@ -33808,6 +33808,9 @@ sent as the text); client base patch 0040 sends the category, the text and, for 
   `feedback-close ID` above 900000000 marks that bug `corrigido` in the bot's store (note, `fixed_at`, only from an
   open status) and leaves `chaos_reports` alone. The installed app parses the blocks as they are (label "Outro"); the
   next APK labels them "Discord". Covered by `test_feedback` and `FeedbackInfoTest`.
+- **Discord suggestions in the same list (O1162):** the bot's `suggestions.sqlite3` follows, id `#800000000 + bot id`, category
+  `suggestion`: the ones that wait for a decision and the accepted ones (`--all`: also refused and done). `feedback-close` refuses
+  them: the players read the decision, so it is taken in the bot's message. The Forge reads the whole copied list (tab Tarefas).
 - **Tests:** `tests/bugreport_test.lua` (validation, categories, the cap, positions, limits, staff lines, webhook,
   `RP.onReportBug` with a normal account against a mocked engine, `/reports list bugs`, the patch tool on the stock
   function and the patched function's dispatch); `website/tests/chaos_reports_page_test.php` (the bug filter).
