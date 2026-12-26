@@ -620,6 +620,18 @@ Aba Artesanato. Cada sistema mostra seus números e o que eles pedem de um jogad
 
 As contas usam a caça comum: os abates e o ouro por hora dos modelos do servidor e a mistura de monstros mágicos, raros e lendários. Bônus de achado, eventos e baús ficam de fora, então o tempo real costuma ser menor. As receitas das mesas são do jogo base, e a Forge não muda elas.
 
+### Loja e passe (O1160)
+
+Aba Loja, em três partes.
+
+- **Vitrine:** os destaques de cada semana, já sorteados como o servidor vai sortear, pelas próximas oito semanas. Dali se muda quantos são, o desconto e o que entra no sorteio. As promoções e a marca de novidade têm data de começo e de fim.
+- **Ofertas e preços:** cada oferta com o preço, o que ela dá e o botão Tirar da loja. O provador veste a peça no personagem, nas quatro direções.
+- **Passe:** o que se compra do passe. A trilha e os prêmios ficam na aba Temporada.
+
+A cada mudança, as regras de preço do servidor respondem embaixo: desconto fora do limite, coin que vira ouro, oferta que dá poder. O preço de uma aparência é livre, de 80 a 800 coins. Os preços do Pacto, do Premium, dos pacotes, dos serviços e dos consumíveis foram aprovados um a um, e um teste do servidor guarda cada valor.
+
+Asas, capas e peças de cabeça compradas têm o preço na tabela da arte, e aqui ele só aparece. Os trajes e montarias vêm de uma lista gerada: a Forge grava o preço na lista e também na ferramenta que a gera. Os pacotes de coins em dinheiro não estão nesta aba.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

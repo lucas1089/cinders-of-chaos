@@ -95,14 +95,13 @@ for _, list in ipairs({COS.outfits, COS.addons, COS.mounts}) do
 	for _, e in ipairs(list) do
 		ok(not keys[e.key], "unique key " .. e.key); keys[e.key] = true
 		ok(type(e.name) == "string" and e.name ~= "", "name of " .. e.key)
-		ok(e.cost >= 150 and e.cost <= 750, "price range of " .. e.key)
+		ok(e.cost >= 80 and e.cost <= 800, "price range of " .. e.key) -- store_balance_config.lua cosmetics; the owner changes prices in the Forge (O1160)
 	end
 end
 ok(#COS.outfits >= 50 and #COS.mounts >= 100 and #COS.addons >= 5, "the list is not empty")
 for _, e in ipairs(COS.outfits) do
 	ok(e.looktype and e.lookfemale, "both looks " .. e.key)
 	eq(K.excluded({kind = "outfit", looktype = e.looktype, lookfemale = e.lookfemale}, EX), nil, "not exclusive " .. e.key)
-	ok(e.cost == 300 or e.cost == 500 or e.cost == 750, "outfit tier " .. e.key)
 end
 for _, e in ipairs(COS.addons) do
 	eq(K.excluded({kind = "addons", looktype = e.looktype, lookfemale = e.lookfemale}, EX), nil, "not exclusive " .. e.key)

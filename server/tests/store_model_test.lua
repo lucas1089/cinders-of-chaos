@@ -241,7 +241,7 @@ breaks("a Founder piece that is not a cosmetic", "not a cosmetic", function()
 
 -- the real numbers of O140
 check(reset.cost == 100, "Passive Tree Reset is 100 coins")
-check(frame.cost == 200, "plate frames are 200 coins")
+check(frame.cost >= 80 and frame.cost <= 800, "plate frames in the store band") -- O1160: the owner changes the price of a look in the Forge
 check(env.rules.boosts.exerciseCeilingPerHour == 50, "O868: the exercise ceiling is the potion's old 50 coins an hour")
 
 -- V15 (seen in a client 2026-11-26): the first donation bonus of the model is the one the server credits (C.packCredit,

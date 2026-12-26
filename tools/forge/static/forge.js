@@ -13,6 +13,7 @@
     { id: 'npcs', g: 'content', pt: 'NPCs', en: 'NPCs', phase: 4, ready: true, descPt: 'Falas por palavra-chave, lojas com checagem de laço de ouro e posição no mapa.' },
     { id: 'quests', g: 'content', pt: 'Missões', en: 'Quests', phase: 4, ready: true, descPt: 'Passos, storages, recompensas e NPCs de entrega.' },
     { id: 'crafts', g: 'content', pt: 'Artesanato', en: 'Crafting', phase: 8, ready: true, descPt: 'Orbes, gemas, essências, forja, troféus, joias, cartas e receitas, com chance, ouro e horas.' },
+    { id: 'shop', g: 'content', pt: 'Loja', en: 'Store', phase: 8, ready: true, descPt: 'Preços, vitrine da semana, promoções e passe, com cada aparência vestida no personagem.' },
     { id: 'map', g: 'world', pt: 'Mapa', en: 'Map', phase: 5, ready: true, descPt: '12 sub-abas, biblioteca mista .otbm + .png, revisão em 8 seeds e compile como job.' },
     { id: 'editor', g: 'world', pt: 'Editor', en: 'Editor', phase: 8, ready: true, descPt: 'Editor de mapas: pincéis, geradores, busca, diagnóstico e teste andando.' },
     { id: 'hunt', g: 'world', pt: 'Nova caçada', en: 'New hunt', phase: 8, ready: true, descPt: 'Uma caçada inteira num fluxo só: lugar, monstros, saque, inimigo do fim e missão.' },
@@ -48,6 +49,7 @@
     scenes: 'M3 9h18v11H3zM3 9l2-5 17 2M9 4l-2 5M15 5l-2 4M10 12l5 3-5 3z',
     groups: 'M3 21V9l4-3 4 3v12M11 13h10v8M15 21v-4h3v4M3 21h18',
     history: 'M3 12a9 9 0 1 0 3-6.7M3 4v5h5M12 7v5l3 2',
+    shop: 'M4 9h16l-1 12H5zM8 9V7a4 4 0 0 1 8 0v2',
     crafts: 'M5 21h14M7 21l2-6h6l2 6M4 9h12l4 3-4 3H9c-3 0-5-2-5-6zM9 9V5h5v4',
     journey: 'M4 20c6 0 4-8 10-8s4-8 6-8M4 20v-4M20 4h-4M14 12h.01',
     links: 'M6 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM12 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM8 7l3 9M16.500 8.500L13 16M9 5l6 1',
@@ -255,6 +257,8 @@
       if (window.ForgeGroups) window.ForgeGroups.activate().catch((e) => toast(e.message, true));
     } else if (id === 'history') {
       if (window.ForgeHistory) window.ForgeHistory.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'shop') {
+      if (window.ForgeShop) window.ForgeShop.activate().catch((e) => toast(e.message, true));
     } else if (id === 'crafts') {
       if (window.ForgeCrafts) window.ForgeCrafts.activate().catch((e) => toast(e.message, true));
     } else if (id === 'journey') {

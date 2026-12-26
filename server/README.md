@@ -7220,7 +7220,7 @@ auras (owner 2026-12-08: "coisas bem chamativas, coloridas e diferentes; caprich
 | `orbit_ledger` | The Ten Pages (O1119) | ten torn pages in two rings, burning corners, ash; once a loop the ink lights gold and a fire runs round the ground | 100 ms | never: finish the Tale of Cinderhold |
 
 - Price 300, the price of the drawn wings (the cosmetics with the most motion; docs/PRICES.md); the three particle auras
-  with the most particles are a premium tier at 450 (`premium = true`; cosmetics_test.lua holds one price per kind and tier).
+  with the most particles are a premium tier at 450 (`premium = true`; cosmetics_test.lua holds the store band since O1160).
 - The particle auras (`gen_orbit_art.py` `FX`): each a function of the loop phase that emits pixels in a small 3D frame
   round the waist (depth < 0 to the back strip), bright many-colour palettes snapped to short ramps, dozens of particles with
   trails (255, then 144, then gone), gravity, drift and twinkles, a colour shift over the loop and one burst a loop. The
@@ -43496,7 +43496,7 @@ Tests: `tests/cosmetics_test.lua` (the O597 block: gate on and off, the payload 
 - **Config rules** (`validate`): `dissolve` must be one of the modes, `tint` a whole number below `cfg.dissolve.tints`, only a kill effect has either.
 - **The effects.** Replaced in place (same id, same owner rule): Verdigris Splash (112, reward track 500 points: green `pixels`), Pact Ember (130, Chaos Pact
   November 2026: crimson `burn`), Honor Brand (110, Battleground honor vendor: crimson `ash`). New: Windswept (122, `sand`), Unravelling (123, `pixels`),
-  Ashfall (124, `ash`), Frostmelt (125, `frost`), all four in the store at 200 (the kill effect price: one price per kind, `docs/PRICES.md`); Emberfade (126,
+  Ashfall (124, `ash`), Frostmelt (125, `frost`), all four in the store at 200 (the kill effect price, `docs/PRICES.md`); Emberfade (126,
   ember `burn`, achievement Keeper of the Ashes), Void Collapse (127, `void`, Herald of Omens), Gilded Dust (128, gold `gold`, Hoardbreaker). Names stay
   English like every cosmetic name (`i18n_strings.lua`: proper names stay in English); the texts the client adds are in pt-BR.
 - **Never power.** A dissolve changes a picture only (no damage, drop, timing or area); the cosmetics test still refuses any field that is not cosmetic.

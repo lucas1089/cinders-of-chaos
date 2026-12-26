@@ -144,12 +144,12 @@ for _, c in ipairs(cfg.cosmetics) do
 	count[c.kind] = (count[c.kind] or 0) + 1
 	if c.source == "store" and K.COMBAT_KINDS and K.COMBAT_KINDS[c.kind] then
 		-- combat cosmetics others see (O318): 150-250 coins, docs/PRICES.md
-		eq(c.price >= 150 and c.price <= 250, true, "combat cosmetic price 150-250: " .. c.key)
+		eq(c.price >= 80 and c.price <= 800, true, "combat cosmetic price in the store band: " .. c.key) -- O1160: the owner changes it in the Forge
 	elseif c.source == "store" then
-		-- one price per kind; a premium row (O927 particle auras) has the one premium price of its kind
+		-- the owner prices each look in the Forge (O1160); the first of a kind stands for it in the counts below
 		local tier = c.kind .. (c.premium and ":premium" or "")
 		store[tier] = store[tier] or c.price
-		eq(c.price, store[tier], "one price per kind and tier: " .. c.key)
+		eq(c.price >= 80 and c.price <= 800, true, "a price in the store band: " .. c.key)
 	end
 end
 -- the orbiting auras (O927): 20, ids 910-929, 300 each, the three premium particle auras 450 (docs/PRICES.md); O1119: The Ten
@@ -163,7 +163,7 @@ do
 		elseif c.kind == "orbit" then
 			n = n + 1
 			eq(c.id >= 910 and c.id <= 929, true, "orbit id in 910-929: " .. c.key)
-			eq(c.price, c.premium and 450 or 300, "orbit price: " .. c.key)
+			eq(c.price >= 80 and c.price <= 800, true, "orbit price: " .. c.key)
 			if c.premium then prem[#prem + 1] = c.art end
 		end
 	end
@@ -189,11 +189,12 @@ for month, key in pairs(pactCfg.perks.monthly) do
 end
 eq(nMonthly, 4, "four months planned (January and March 2027 had a kill effect each, removed O723)")
 eq(K.how(byKeyC.kill_pact_ember), "Chaos Pact: Chaos Pact, November 2026", "the window's line")
-eq(store.spellskin, 250, "skins 250") eq(store.killfx, 200, "kill effects 200")
-eq(store.lootbeam, 150, "label accents 150") eq(store.chatcolor, 200, "chat colours 200")
+-- the price of a look is the owner's to change in the Forge (O1160); store_balance_config.lua cosmetics holds the band
+eq(store.spellskin >= 80 and store.spellskin <= 800, true, "skins") eq(store.killfx >= 80 and store.killfx <= 800, true, "kill effects")
+eq(store.lootbeam >= 80 and store.lootbeam <= 800, true, "label accents") eq(store.chatcolor >= 80 and store.chatcolor <= 800, true, "chat colours")
 eq(count.footprint, 14, "14 footprints (9 store, an achievement, the reward track, two boss drops, the collection reward)")
 eq(count.outline, 13, "13 outlines (9 store, an achievement, the reward track, two boss drops)")
-eq(store.footprint, 200, "footprints 200") eq(store.outline, 250, "outlines 250")
+eq(store.footprint >= 80 and store.footprint <= 800, true, "footprints") eq(store.outline >= 80 and store.outline <= 800, true, "outlines")
 -- every line has 1 to 8 skins (O563: the Necromancer line has two, the Mystic line seven)
 for _, l in ipairs(cfg.lines) do
 	local skins = K.index(cfg).skinsOfLine[l.key]
@@ -269,7 +270,7 @@ local tm = {}
 for _, o in ipairs(cats["Appearances"].offers) do
 	tm[o.unlock] = o.cost
 end
-eq(tm.transmog_falconer, 300, "Falconer's Regalia 300") eq(tm.transmog_lionguard, 350, "Lionguard 350")
+for _, k in ipairs({"transmog_falconer", "transmog_lionguard"}) do eq(tm[k] >= 80 and tm[k] <= 800, true, k .. ": the store band") end
 -- every store and exclusive frame exists everywhere a frame must (shop_core.lua FRAMES is shop.lua's list)
 dofile("data/scripts/chaos/nameplate_core.lua")
 dofile("data/scripts/chaos/shop_core.lua")
@@ -303,7 +304,7 @@ do
 	for _, s in ipairs(os_.list) do
 		ids[s.shaderId] = true
 		priced = priced + (s.price and 1 or 0)
-		eq(s.price == 250 or s.price == 300, true, s.key .. ": the placeholder price (250 / 300)")
+		eq(s.price >= 80 and s.price <= 800, true, s.key .. ": a price in the store band")
 	end
 	eq(priced, 6, "every one priced")
 	for id = 19, 24 do
@@ -728,7 +729,7 @@ end
 eq(byKey.kill_ashfall.selected, true, "chosen kill effect") eq(byKey.skin_warrior_void.selected, true, "chosen skin")
 eq(byKey.skin_warrior_void.mine, true, "the character's line") eq(byKey.skin_monk_void.mine, nil, "another line")
 eq(byKey.kill_emberfade.how, "Achievement: Keeper of the Ashes", "how to get it")
-eq(byKey.kill_windswept.how, "Store: 200 Chaos Coins", "store price")
+eq(byKey.kill_windswept.how, "Store: " .. K.byKey(cfg, "kill_windswept").price .. " Chaos Coins", "store price")
 eq(byKey.chat_ashen.how, "Achievements: 100 account points", "reward track: points")
 eq(byKey.loot_sepulchre.how, "Achievements: complete raids", "reward track: category (no name known)")
 for _, r in ipairs(K.rows(cfg, owned, {}, {categoryName = function(key) return key == "raids" and "Raids" or nil end})) do
@@ -1433,7 +1434,7 @@ do
 		if c.kind == "footprint" and c.fx then
 			used[c.fx] = c.key
 			eq(c.kind, "footprint", c.key .. " is a footprint") eq(c.source, "store", c.key .. " is sold")
-			eq(c.price, 200, c.key .. " costs what the other footprints cost") eq(c.pair, 75, c.key .. " needs pair 75")
+			eq(c.price >= 80 and c.price <= 800, true, c.key .. ": a price in the store band") eq(c.pair, 75, c.key .. " needs pair 75")
 			eq(c.art, nil, c.key .. " has no picture") eq(ids.effects[c.fx] ~= nil, true, c.key .. ": its effect is in the ids file")
 			eq(ChaosVfx[c.fx].id, ids.effects[c.fx].id, c.key .. ": the effect is in ChaosVfx")
 			eq(c.id >= 410 and c.id <= 429, true, c.key .. " in the store block 410..429")

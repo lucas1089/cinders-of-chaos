@@ -361,7 +361,7 @@ ok(K.owned(cfg, K.theme(cfg, "veiled_sanctum"), facts({earned = {["theme:veiled_
 local names = {achievement = {level_300 = "Veteran"}, faction = {compact = "The Cinderforge Compact"}, rank = {honored = "Honored"}}
 eq(K.sourceText(cfg, K.deco(cfg, "hero_statue").source, names), "Achievement: Veteran", "achievement text")
 eq(K.sourceText(cfg, K.deco(cfg, "obelisk").source, names), "The Cinderforge Compact: Honored", "faction text")
-ok(K.sourceText(cfg, K.deco(cfg, "gargoyle").source):find("200 Chaos Coins", 1, true), "store text")
+ok(K.sourceText(cfg, K.deco(cfg, "gargoyle").source):find(K.deco(cfg, "gargoyle").source.price .. " Chaos Coins", 1, true), "store text")
 eq(K.sourceText(cfg, K.deco(cfg, "blighted_banner").source), "Defend 5 invasions", "event label")
 eq(K.sourceGroup(K.deco(cfg, "trophy_sovereign").source), "trophy", "trophy group")
 eq(K.sourceGroup(K.deco(cfg, "blighted_banner").source), "event", "event group")
@@ -377,7 +377,7 @@ do
 	eq(byKey.ashen_throne.placed, 1, "placed count")
 	eq(byKey.ashen_throne.rots[2][1][3], 1647 + 100000, "client ids")
 	eq(byKey.gargoyle.owned, true, "bought")
-	eq(byKey.gargoyle.price, 200, "price")
+	eq(byKey.gargoyle.price, K.deco(cfg, "gargoyle").source.price, "price")
 	eq(byKey.crimson_tapestry.wallW[1][3], 1868 + 100000, "west wall id")
 	eq(byKey.crimson_tapestry.rots.w, nil, "no stray key in rots")
 	eq(byKey.hero_statue.owned, false, "locked")
