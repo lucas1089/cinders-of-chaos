@@ -472,8 +472,8 @@ function A.cast(key, creature, variant)
 		end
 	else -- wave, line: from the caster toward the target
 		local drawn, reach = beam(spec, pos, dir)
-		-- The five steel blades already outline the wave. Do not cover them with the blackout cone.
-		if key == "kunaifan" and newFx() and newFx().ON and not newFx().converted() then
+		-- The moving blades and the animated electric sphere carry their own effects.
+		if (key == "kunaifan" or key == "static_orb") and newFx() and newFx().ON and not newFx().converted() then
 			drawn = true
 		end
 		-- O993: a new spell whose art is a heading set of the purchased cones or waves sends it once from the caster's tile,

@@ -244,13 +244,96 @@ def add_effects(dat,src,cells):
         put(focus,k,np.array(cel))
     for group in (dat.items,dat.outfits,dat.effects,dat.missiles):
         for obj in group:
-            if obj is grid or obj is focus or group is dat.missiles and obj.id in (365,378,389,398):
+            if obj is grid or obj is focus or group is dat.missiles and obj.id in (365,377,378,381,386,388,389,398):
                 continue
             assert all(cells.keys().isdisjoint(g[8]) for g in obj.groups), obj
 
+# Draw on a 32px native grid. The heading of each shaft is +X.
+def projectile(idx, phase):
+    import math
+    from PIL import Image, ImageDraw
+    im=Image.new('RGBA',(32,32))
+    p=ImageDraw.Draw(im)
+    ink='#120f26'
+    def poly(points,col,outline=None): p.polygon(points,col,outline=outline)
+    def line(points,col,width=1): p.line(points,col,width=width)
+    def spark(x,y):
+        line([(x-2,y),(x+2,y)],'#a2faff')
+        line([(x,y-2),(x,y+2)],'#ddffff')
+        p.point((x,y),'white')
+    if idx==381:
+        # Dark lower rim and an off-centre specular highlight give the ball depth.
+        for y in range(32):
+            for x in range(32):
+                r=math.hypot(x-15.5,y-15.5)
+                h=math.hypot(x-12,y-11)
+                if r>15.7:continue
+                col=((35,94,255,55) if r>13 else (66,164,255,150) if r>11.6 else
+                     '#244ef6' if r>10.8 else '#adffff' if r>9.6 else
+                     '#14227f' if r>8.8 else '#eaffff' if h<1.7 else '#7afcff' if h<3.6
+                     else '#318eff' if h<6.6 else '#284fe9' if h<10 else '#3021ab')
+                p.point((x,y),col)
+        paths=[[(0,17),(5,14),(4,11),(10,16),(16,13),(13,19),(21,16),(26,20),(31,15)],
+               [(11,1),(15,6),(19,4),(16,11),(20,15),(16,20),(19,26),(15,30)],
+               [(3,7),(8,6),(12,2)],[(21,28),(27,25),(26,21)]]
+        if phase:
+            paths=[[(31-y,x) for x,y in path] for path in paths]
+        for w,c in [(3,(20,182,255,210)),(1,'white')]:
+            for pts in paths:line(pts,c,w)
+        spark(10,10)
+        spark(22,20+phase)
+    if idx==377:
+        # Short crossbow quarrel with crimson vanes, an iron ferrule and a heavy head.
+        p.rectangle((1,13,24,18),ink)
+        p.rectangle((2,14,23,16),'#99522d')
+        line([(2,14),(23,14)],'#ffce7a')
+        line([(2,16),(23,16)],'#602f26')
+        for sign in (-1,1):
+            y=15 if sign<0 else 16
+            poly([(1,y),(0,y+6*sign),(6,y+6*sign),(12,y)],'#a01c38',ink)
+            line([(2,y+5*sign),(5,y+5*sign),(9,y+sign)],'#ff6850')
+        p.rectangle((17,12,20,19),ink)
+        p.rectangle((18,13,19,18),'#ef9939')
+        line([(18,13),(19,13)],'#fff1c6')
+        poly([(20,8),(31,15),(31,16),(20,23),(22,16)],'#405473',ink)
+        poly([(21,10),(30,15),(22,15)],'#ccecff')
+        line([(22,15),(30,15)],'white')
+        line([(22,20),(29,16)],'#8faacc')
+    if idx==386:
+        # Faceted ice crystal, with a small eye and a long single taper.
+        poly([(0,15),(4,11),(10,12),(31,15),(31,16),(10,19),(4,20),(0,16)],'#523faf','#242048')
+        poly([(1,15),(4,12),(10,13),(30,15)],'#9bf7ff')
+        poly([(4,17),(29,16),(7,19)],'#8471f4')
+        line([(2,15),(30,15)],'white')
+        line([(6,16),(28,16)],'#55d2ff')
+        line([(8,13),(6,16),(10,18)],'#eefcff')
+        p.ellipse((2,14,5,17),'#312675','#eaffff')
+        spark(10,12)
+        spark(19,17)
+    if idx==388:
+        # Broad feather skirt, small venom reservoir and a wet barbed point.
+        poly([(5,13),(21,13),(30,15),(21,18),(5,18)],'#35223c',ink)
+        line([(7,14),(22,14)],'#f1c87c')
+        line([(7,16),(22,16)],'#ac6733')
+        for sign in (-1,1):
+            y=15 if sign<0 else 16
+            poly([(0,y+7*sign),(5,y+6*sign),(12,y),(1,y)],'#238548',ink)
+            line([(2,y+5*sign),(5,y+4*sign),(9,y+sign)],'#a4fa37')
+        line([(1,15),(9,15)],'#e7ff68')
+        p.rectangle((10,12,12,19),'#ffc453',ink)
+        p.rounded_rectangle((13,12,20,19),2,'#39962a',ink)
+        p.rectangle((15,13,18,16),'#acff24')
+        line([(15,13),(17,13)],'white')
+        poly([(20,11),(31,15),(31,16),(20,20),(22,16)],'#65d10d','#10361b')
+        line([(21,12),(29,15),(23,15)],'#deff60')
+        for x,y in [(24,19),(17,21),(6,23)]:
+            p.polygon([(x,y),(x-1,y+3),(x,y+4),(x+1,y+3)],'#79ff21')
+            p.point((x,y+2),'#e4ff7a')
+    return np.array(im)
+
 def records(dat):
     out = {}
-    for idx, art in [(365,[IRON]),(378,[FALCON,FALCON]),(389,[KUNAI]),(398,[BONE,SKULL])]:
+    for idx, art in [(365,[IRON]),(378,[FALCON,FALCON]),(377,[None]),(381,[None,None]),(386,[None]),(388,[None]),(389,[KUNAI]),(398,[BONE,SKULL])]:
         m = dat.missiles[idx-1]
         print('F2',idx,m,flush=True)
         assert m.id == idx and m.w == m.h == m.layers == 1 and m.phases >= len(art)
@@ -258,11 +341,11 @@ def records(dat):
             sid = m.sprites[sprite_index(m,0,0,phase=phase)]
             assert sid and sid not in out, (idx,phase,sid)
             # Phase 0 faces east, phase 1 faces west. Mirror around the tile centre.
-            cel = tile(rows)
+            cel = projectile(idx, phase) if rows is None else tile(rows)
             out[sid] = np.fliplr(cel).copy() if idx == 378 and phase == 1 else cel
     for group in (dat.items,dat.outfits,dat.effects,dat.missiles):
         for obj in group:
-            if group is dat.missiles and obj.id in (365,378,389,398):
+            if group is dat.missiles and obj.id in (365,377,378,381,386,388,389,398):
                 continue
             assert all(out.keys().isdisjoint(g[8]) for g in obj.groups), obj
     return out

@@ -24,10 +24,24 @@
  #ifdef CHAOS_RMLUI
 --- a/src/client/missile.cpp
 +++ b/src/client/missile.cpp
-@@ -117,5 +117,69 @@
+@@ -117,5 +117,83 @@
      // Chaos (base patch 0194): the phase cycles with the flight; before this the draw always passed phase 0
      ThingType* animType = rawGetThingType();
      const long elapsed = (long)m_animationTimer.ticksElapsed();
++    // F2 native 32px projectile art. Rotate the rigid shafts around their centre.
++    if (m_id == 377 || m_id == 381 || m_id == 386 || m_id == 388) {
++        const Point pos = dest + m_delta * chaos::missile::clampFraction(fraction);
++        const bool orb = m_id == 381;
++        const int phase = orb && animType->getAnimationPhases() > 1 ? (elapsed / 72) % 2 : 0;
++        const size_t first = g_drawQueue->size();
++        animType->draw(pos, 0, 0, 0, 0, phase, color, lightView);
++        if (!orb && g_drawQueue->size() > first) {
++            const int half = g_sprites.spriteSize() / 2;
++            const float angle = std::atan2(float(m_delta.y), float(m_delta.x));
++            g_drawQueue->setRotation(first, pos + Point(half,half), angle);
++        }
++        return;
++    }
 +    if (m_id == 389) {
 +        const float t = chaos::missile::clampFraction(fraction);
 +        const int half = g_sprites.spriteSize() / 2;
@@ -94,7 +108,7 @@
 +    }
      // Chaos (base patch 0220): the HD sheet (it flies right) turned to the flight, at the missile's place on its path
      if (Effect::drawHd(chaos::hdfx::kKindMissile, m_id, dest + m_delta * chaos::missile::clampFraction(fraction), elapsed, (int)m_duration,
-@@ -158,3 +222,7 @@
+@@ -158,3 +236,7 @@
      m_tiles = m_delta.length(); // Chaos (base patch 0147)
 +    std::fprintf(stderr, "F2 projectile id %u\n", static_cast<unsigned>(m_id));
      m_duration = 150 * std::sqrt(m_delta.length());

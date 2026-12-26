@@ -186,7 +186,9 @@ function C.missile(name)
 		return nil
 	end
 	-- F2 candidate pair: dedicated one-tile projectiles, without the pack offset.
-	if name == "nsf_thief_kunai" or name == "nsf_warrior_anvil" or name == "nsf_ranger_spirit_hawk" or name == "nsf_necromancer_bone_throw" then
+	if name == "nsf_mystic_static_orb" or name == "nsf_ranger_black_bolt"
+		or name == "nsf_mystic_glass_needle" or name == "nsf_thief_dart"
+		or name == "nsf_thief_kunai" or name == "nsf_warrior_anvil" or name == "nsf_ranger_spirit_hawk" or name == "nsf_necromancer_bone_throw" then
 		local ids = C.ids()
 		if ids and ids.missiles[name] then return ids.missiles[name] end
 	end
