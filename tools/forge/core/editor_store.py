@@ -538,7 +538,7 @@ class EditorStore:
             self.logged = 0
             return {"ok": True, "name": self.name, "size": len(raw), "path": str(main), "backups": self.backups(self.name)}
 
-    def _backup(self, name: str, label: str) -> None:
+    def _backup(self, name: str, label: str) -> Path:
         folder = self._dir(name)
         stamp = time.strftime("%Y%m%d-%H%M%S")
         same = [b["n"] for b in self.backups(name) if b["when"] == stamp]  # saves of one second never share a folder
@@ -549,6 +549,7 @@ class EditorStore:
                 shutil.copy2(p, dst / p.name)
         for old in self.backups(name)[KEEP_BACKUPS:]:
             shutil.rmtree(ensure_under(folder / "backups" / old["id"], folder / "backups"))
+        return dst
 
     def backups(self, name: str) -> List[Dict[str, Any]]:
         folder = self._dir(name) / "backups"
@@ -566,13 +567,20 @@ class EditorStore:
         folder = self._dir(n)
         src = ensure_under(folder / "backups" / backup, folder / "backups")
         doc = self._read_set(src / f"{n}.otbm")
-        held = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file()}  # the next line may drop the oldest backup, this one
-        self._backup(n, "antes_de_restaurar")
-        for file, raw in held.items():
-            _atomic(folder / file, raw)
-        for left in ("journal.jsonl", "recover.jsonl"):  # they belong to the version that was put aside
-            (folder / left).unlink(missing_ok=True)
-        return self._install(n, *doc, False)
+        held = {p.name: p.read_bytes() for p in src.iterdir() if p.is_file()}  # the next lines may drop the oldest backup, this one
+        with self.lock:
+            lost = folder / "recover.jsonl"  # edits of a lost session nobody answered yet: they go aside with the version they fit
+            rows = lost.read_bytes() if lost.is_file() else b""
+            if n == self.name and self.dirty:
+                self.save("antes_de_restaurar")  # the open map has edits that are in no file: the backup below takes them
+            aside = self._backup(n, "antes_de_restaurar")
+            if rows:
+                _atomic(aside / "recover.jsonl", rows)
+            for left in ("journal.jsonl", "recover.jsonl"):
+                (folder / left).unlink(missing_ok=True)
+            for file, raw in held.items():
+                _atomic(folder / file, raw)
+            return self._install(n, *doc, False)
 
     def download(self) -> Tuple[bytes, str]:
         with self.lock:
@@ -665,47 +673,66 @@ class EditorStore:
         return bytes(out)
 
     def apply(self, body: Dict[str, Any]) -> Dict[str, Any]:
-        """tiles: [[x, y, z, flags, house, items] | [x, y, z]]; spawns, houses, towns, waypoints replace the whole list when present"""
-        rows = body.get("tiles") or []
-        checked = [((int(r[0]), int(r[1]), int(r[2])), check_tile(r[3:6]) if len(r) > 3 else None) for r in rows]
+        """tiles: [[x, y, z, flags, house, items] | [x, y, z]]; spawns, houses, towns, waypoints replace the whole list when present.
+        A tile or a list that cannot be written stays out and is named in `bad`: one wrong value never holds the rest back"""
+        checked: List[Tuple[Pos, Optional[Tile]]] = []
+        bad: List[Dict[str, Any]] = []
+        for r in body.get("tiles") or []:
+            pos = (int(r[0]), int(r[1]), int(r[2]))
+            try:
+                checked.append((pos, check_tile(r[3:6]) if len(r) > 3 else None))
+            except OtbmError as exc:
+                bad.append({"at": list(pos), "why": str(exc)})
         with self.lock:
             d = self._need()
             if body.get("open") not in (None, self.name):
                 raise ValueError("Outro mapa foi aberto; recarregue o editor.")
             for pos, tile in checked:
                 d.set(pos, tile)
-            if "spawns" in body:
-                write_spawns(body["spawns"])
-                self.spawns = body["spawns"]
-            if "houses" in body:
-                write_houses(body["houses"])
-                self.houses = body["houses"]
-            if "towns" in body:
-                d.towns, d.towns_dirty = body["towns"], True
-                d._towns_bytes()
-            if "waypoints" in body:
-                d.waypoints, d.waypoints_dirty = body["waypoints"], True
-                d._waypoints_bytes()
+            taken: Dict[str, Any] = {"tiles": [[*p, *(t or [])] for p, t in checked]}
+            for side in ("spawns", "houses", "towns", "waypoints"):
+                if side not in body:
+                    continue
+                on = self if side in ("spawns", "houses") else d
+                old = getattr(on, side)
+                setattr(on, side, body[side])
+                try:
+                    if on is d:
+                        getattr(d, f"_{side}_bytes")()
+                        setattr(d, side + "_dirty", True)
+                    else:
+                        (write_spawns if side == "spawns" else write_houses)(body[side])
+                except (ValueError, TypeError, LookupError, AttributeError, struct.error) as exc:
+                    setattr(on, side, old)
+                    bad.append({"side": side, "why": str(exc)})
+                    continue
+                taken[side] = body[side]
             self.dirty = True
-            self._log({k: body[k] for k in ("tiles", "spawns", "houses", "towns", "waypoints") if k in body})
-            return {"ok": True, "tiles": len(checked)}
+            self._log(taken)
+            return {"ok": True, "tiles": len(checked), "bad": bad}
 
-    def _bulk(self, label: str, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
+    def _bulk(self, label: str, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]] = None,
+              houses: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
         d = self._need()
         before = {p: d.get(p) for p in after}
         entry = {"id": f"b{int(time.time() * 1000)}{len(self.bulk)}", "label": label, "before": before}
         if spawns is not None:
             entry["spawns"] = self.spawns
             self.spawns = spawns
+        if houses is not None:
+            entry["houses"] = self.houses
+            self.houses = houses
         for p, t in after.items():
             d.set(p, t)
         self.bulk.append(entry)
-        self._log_map(after, spawns)
+        self._log_map(after, spawns, houses)
         self.dirty = True
         self.rev += 1
         out = {"op": entry["id"], "label": label, "tiles": len(after)}
         if spawns is not None:
             out["spawns"] = self.spawns
+        if houses is not None:
+            out["houses"] = self.houses
         return out
 
     def undo_bulk(self, op: str) -> Dict[str, Any]:
@@ -723,18 +750,24 @@ class EditorStore:
             if "spawns" in entry:
                 entry["spawns"], self.spawns = self.spawns, entry["spawns"]
                 out["spawns"] = self.spawns
-            self._log_map({p: d.get(p) for p in now}, out.get("spawns"))
+            if "houses" in entry:
+                entry["houses"], self.houses = self.houses, entry["houses"]
+                out["houses"] = self.houses
+            self._log_map({p: d.get(p) for p in now}, out.get("spawns"), out.get("houses"))
             self.dirty = True
             self.rev += 1
             return out
 
-    def _log_map(self, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]]) -> None:
-        self._log({"tiles": [[*p, *(t or [])] for p, t in after.items()], **({} if spawns is None else {"spawns": spawns})})
+    def _log_map(self, after: Dict[Pos, Optional[Tile]], spawns: Optional[List[Dict[str, Any]]],
+                 houses: Optional[List[Dict[str, Any]]] = None) -> None:
+        self._log({"tiles": [[*p, *(t or [])] for p, t in after.items()], **({} if spawns is None else {"spawns": spawns}),
+                   **({} if houses is None else {"houses": houses})})
 
     # ------------------------------------------------------------ jobs over the whole map
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
         work = {"search": self._search, "diagnose": self._diagnose, "clean": self._clean, "replace": self._replace, "import": self._import,
-                "learn": self._learn, "looks": self._looks, "world": self._world, "send": self._send}.get(kind)
+                "learn": self._learn, "looks": self._looks, "world": self._world, "send": self._send,
+                "house": self._house, "house-top": self._house_top}.get(kind)
         if work is None:
             raise ValueError("Tarefa desconhecida.")
         if kind not in ("world", "looks"):
@@ -747,7 +780,7 @@ class EditorStore:
                     raise RuntimeError("Cancelado.")
             if kind == "world":
                 rec.result = self._world(body, tick, rec)
-            elif kind in ("search", "diagnose", "learn", "looks", "send"):  # only reads: the map stays usable meanwhile
+            elif kind in ("search", "diagnose", "learn", "looks", "send", "house-top"):  # only reads: the map stays usable meanwhile
                 rec.result = work(body, tick)
             else:
                 with self.lock:
@@ -1023,19 +1056,20 @@ class EditorStore:
         raise ValueError("Limpeza desconhecida.")
 
     def _group(self, radius: int) -> Dict[str, Any]:
-        """creatures keep their place and time; spawns whose creatures all fit in one square of `radius` become one"""
+        """creatures keep their place and time; spawns whose creatures all fit in one square of `radius` become one, never two with
+        different marks of the install tools"""
         r = max(1, min(12, radius))
-        cells: Dict[Tuple[int, int, int], List[Tuple[int, int, List[Any]]]] = defaultdict(list)
+        cells: Dict[Tuple[int, int, int, str], List[Tuple[int, int, List[Any]]]] = defaultdict(list)
         for s in self.spawns:
             for m in s["m"]:
                 x, y = s["x"] + m[1], s["y"] + m[2]
-                cells[(x // (2 * r + 1), y // (2 * r + 1), s["z"])].append((x, y, m))
+                cells[(x // (2 * r + 1), y // (2 * r + 1), s["z"], json.dumps(s.get("a") or {}, sort_keys=True))].append((x, y, m))
         out = []
-        for (cx, cy, z), rows in sorted(cells.items(), key=lambda kv: (kv[0][2], kv[0][1], kv[0][0])):
+        for (cx, cy, z, marks), rows in sorted(cells.items(), key=lambda kv: (kv[0][2], kv[0][1], kv[0][0], kv[0][3])):
             x0, x1 = min(a[0] for a in rows), max(a[0] for a in rows)
             y0, y1 = min(a[1] for a in rows), max(a[1] for a in rows)
             mx, my = (x0 + x1) // 2, (y0 + y1) // 2
-            out.append({"x": mx, "y": my, "z": z, "r": max(1, x1 - mx, y1 - my), "m": [[m[0], x - mx, y - my, *m[3:]] for x, y, m in rows]})
+            out.append({"x": mx, "y": my, "z": z, "r": max(1, x1 - mx, y1 - my), "m": [[m[0], x - mx, y - my, *m[3:]] for x, y, m in rows], **({"a": json.loads(marks)} if marks != "{}" else {})})
         if len(out) > len(self.spawns):
             out = self.spawns
         n = len(self.spawns)
@@ -1064,6 +1098,18 @@ class EditorStore:
                     keep.append({**it, "i": dst} if isinstance(it, dict) else dst)
             after[pos] = [t[0], t[1], keep]
         return {**self._bulk("trocar itens", after), "replaced": n}
+
+    def _house(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        """takes one house out of the list and its number off every tile of the map, seen by the page or not"""
+        hid = int(q.get("id") or 0)
+        if not hid:
+            raise ValueError("Escolha a casa.")
+        after: Dict[Pos, Optional[Tile]] = {p: [t[0], 0, t[2]] for p, t in self._need().tiles(tick) if t[1] == hid}
+        return self._bulk("excluir casa", after, houses=[h for h in self.houses if h["id"] != hid])
+
+    def _house_top(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        """the highest house number a tile holds, with a house in the list or not"""
+        return {"top": max((t[1] for _, t in self._need().tiles(tick)), default=0)}
 
     def _import(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
         """at: where the imported map's north-west corner goes; mode: replace, empty (only free tiles), add (things on top)"""

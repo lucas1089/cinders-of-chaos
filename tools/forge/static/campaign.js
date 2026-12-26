@@ -10,9 +10,10 @@
   /** the English name of every place, by id: it stays with the place while its own name is written */
   const places = () => acts().flatMap((a) => [a, ...a.zones, ...(a.city ? [a.city] : [])]), english = () => { st.en = Object.fromEntries(places().map((p) => [p.id, st.d.en[p.name] || ''])); };
 
-  async function activate(id) { if (!st.d) await load(); if (id && zone(id)) st.at = id; draw(); }
+  const me = window.ForgeBridge.page({ tab: 'campaign', dirty: () => st.stale || (st.out && st.out.changed), loaded: () => st.d, reload: async () => { await load(); draw(); } });
+  async function activate(id) { if (!me.fresh(st.d)) await load(); if (id && zone(id)) st.at = id; draw(); }
   async function load() {
-    $('cp-body').innerHTML = '<p class="muted">Montando o mundo da campanha.</p>'; st.d = await M().load('campaign');
+    clearTimeout(st.wait); st.asked += 1; $('cp-body').innerHTML = '<p class="muted">Montando o mundo da campanha.</p>'; st.d = await M().load('campaign');
     st.spec = copy(st.d.spec); english(); st.out = { problems: [], facts: st.d.facts, changed: false, notes: [] }; st.stale = false; st.made = {}; st.audit = st.d.audit; if (!zone(st.at)) st.at = zones()[0].id;
   }
   function draw() {

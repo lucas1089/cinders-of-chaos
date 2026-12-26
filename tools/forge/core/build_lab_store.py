@@ -35,7 +35,7 @@ class BuildLabStore:
 
     def _ask(self, mode: str, body: Dict[str, Any]) -> Dict[str, Any]:
         try:
-            r = subprocess.run([sys.executable, "-I", str(HERE / "build_lab.py"), mode], cwd=self.repo, input=json.dumps(body), capture_output=True, text=True, timeout=120)
+            r = subprocess.run([sys.executable, "-I", "-X", "utf8", str(HERE / "build_lab.py"), mode], cwd=self.repo, input=json.dumps(body), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         except subprocess.TimeoutExpired:
             raise BuildLabError("As contas demoraram demais. Tente de novo.")
         if r.returncode:

@@ -18,6 +18,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 from core import closed_lists, uniques_store as us  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -140,6 +141,14 @@ class UniquesTest(unittest.TestCase):
         self.s.restore(last["undo_entry"])
         self.assertEqual([q["name"] for q in self.s.mine()], ["Ring of the Last Guest"])
         self.assertTrue(r["files"])
+
+
+class PageTest(unittest.TestCase):
+    def test_a_verdict_is_of_the_numbers_shown(self) -> None:
+        page_run.run(self, "judge_old_numbers")
+
+    def test_the_comparison_gives_the_maker_back(self) -> None:
+        page_run.run(self, "cancel_the_comparison")
 
 
 if __name__ == "__main__":

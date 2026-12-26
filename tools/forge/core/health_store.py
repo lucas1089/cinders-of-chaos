@@ -87,7 +87,7 @@ class HealthStore:
         lua = shutil.which("luajit") or shutil.which("lua5.3")
         if not lua:
             raise RuntimeError("Falta o luajit ou o lua5.3 para ler de onde vêm os itens.")
-        run = subprocess.run([lua, str(Path(__file__).resolve().parent.parent / "health.lua")], cwd=self.repo / "server", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+        run = subprocess.run([lua, str(Path(__file__).resolve().parent.parent / "health.lua")], cwd=self.repo / "server", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
         if run.returncode:
             raise RuntimeError(run.stderr.strip()[-300:])
         return [q.split("\t") for q in run.stdout.strip().split("\n") if q]

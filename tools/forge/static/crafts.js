@@ -7,8 +7,9 @@
   const TIME = { orbs: 'Um a cada', gems: 'Uma pronta em', essences: 'Uma a cada', runes: 'Uma a cada', cube: 'Tempo do ouro', rarityforge: 'Tempo do passo', trophies: 'Abates do chefe', jewels: 'Uma a cada', album: 'Uma alma em' };
   const hours = (h) => (h < 0 ? 'nunca' : h < 1 / 60 ? 'menos de 1 min' : h < 1 ? `${Math.round(h * 60)} min` : `${nf(+h.toFixed(h < 10 ? 1 : 0))} h`), body = () => ({ level: st.level, set: st.set }), dirty = () => Object.keys(st.set).length;
 
-  async function activate() { if (!st.d) { $('crafts-body').innerHTML = '<p class="muted">Lendo o artesanato do servidor.</p>'; await load(); } else draw(); await run(); }
-  async function load() { st.d = await M().load('crafts'); st.set = {}; st.r = null; draw(); }
+  const me = window.ForgeBridge.page({ tab: 'crafts', dirty: () => dirty(), loaded: () => st.d, reload: async () => { await load(); await run(); } });
+  async function activate() { if (!me.fresh(st.d)) { $('crafts-body').innerHTML = '<p class="muted">Lendo o artesanato do servidor.</p>'; await load(); } else draw(); await run(); }
+  async function load() { clearTimeout(st.wait); st.turn += 1; st.d = await M().load('crafts'); st.set = {}; st.r = null; draw(); }
   async function run() {
     const mine = ++st.turn, { ok, data } = await M().post('crafts', 'play', body()); if (mine !== st.turn) return;
     st.error = ok ? '' : data.error; if (ok) st.r = data; result();

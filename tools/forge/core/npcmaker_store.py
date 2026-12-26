@@ -258,7 +258,7 @@ class NpcMakerStore:
         tmp = folder / f"{uuid.uuid4().hex}.lua"
         tmp.write_text("return " + lua_tree.to_lua(spec) + "\n", encoding="utf-8")
         try:
-            r = subprocess.run([exe, "../tools/forge/npctalk.lua", str(tmp)], cwd=self.repo / "server", capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+            r = subprocess.run([exe, "../tools/forge/npctalk.lua", str(tmp)], cwd=self.repo / "server", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             raise NpcMakerError("A conversa demorou demais.")
         finally:

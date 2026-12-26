@@ -18,6 +18,7 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.configs_store import ConfigsStore  # noqa: E402
@@ -121,6 +122,11 @@ class ShopTest(unittest.TestCase):
             with self.assertRaisesRegex(PlanError, word):
                 self.s.diff(body)
         self.assertEqual(self.s.wear()["anchor"][3589], (2, 2))
+
+
+class PageTest(unittest.TestCase):
+    def test_a_number_there_and_back(self) -> None:
+        page_run.run(self, "shop_there_and_back")
 
 
 if __name__ == "__main__":

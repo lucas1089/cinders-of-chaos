@@ -19,6 +19,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 sys.path[:0] = [str(FORGE_DIR), str(REPO_DIR / "tools" / "ci")]
 
 import numpy  # noqa: E402,F401  the audits ask for it
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 import forge as forge_srv  # noqa: E402
 from core import publish_store, send_map  # noqa: E402
@@ -230,6 +231,11 @@ class PageTests(unittest.TestCase):
         code = "const {slug}=require(process.argv[1]);console.log(JSON.stringify(['Ilha Perdida','  Vulcão do Ção! ','---'].map(slug)))"
         out = subprocess.run([node, "-e", code, str(FORGE_DIR / "static" / "editor_send.js")], capture_output=True, text=True, check=True, env=dict(os.environ))
         self.assertEqual(json.loads(out.stdout), ["ilha-perdida", "vulcao-do-cao", ""])
+
+
+class PanelTest(unittest.TestCase):
+    def test_an_answer_draws_only_its_own_panel(self) -> None:
+        page_run.run(self, "send_panel")
 
 
 if __name__ == "__main__":

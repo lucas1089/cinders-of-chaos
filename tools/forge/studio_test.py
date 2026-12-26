@@ -16,6 +16,7 @@ from pathlib import Path
 FORGE_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 import numpy as np  # noqa: E402
 import forge  # noqa: E402
@@ -124,6 +125,11 @@ class StudioTest(unittest.TestCase):
         finally:
             socket.socket.connect = real  # type: ignore[method-assign]
         self.assertFalse(re.search(r"urllib|requests|http\.client|socket|webhook", (FORGE_DIR / "core" / "studio_store.py").read_text(encoding="utf-8")))
+
+
+class PageTest(unittest.TestCase):
+    def test_the_old_picture_is_not_saved(self) -> None:
+        page_run.run(self, "studio_old_picture")
 
 
 if __name__ == "__main__":

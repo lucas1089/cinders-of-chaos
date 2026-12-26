@@ -34,7 +34,7 @@ end
 -- the way on foot from `from` to the nearest square that `goal(key, x, y, z)` accepts: a list of squares, first step first, or nil.
 -- free(x, y, z) -> true, or "change" for a square that takes the walker to another floor or place; jumps[key] = key it leads to (as learnt);
 -- a "change" square nobody has taken yet ends the way (it may be the goal). uses[key] = key: beside or on it, using it leads there (a ladder).
--- Returns the way, how many squares were seen, and the set of squares seen
+-- Returns the way, how many squares were seen, the set of squares seen, and true when it stopped at `most` with more to look at
 function B.way(from, free, goal, jumps, uses, most)
 	local start = B.key(from.x, from.y, from.z)
 	local back, queue, head, seen = {[start] = 0}, {start}, 1, 1
@@ -70,14 +70,14 @@ function B.way(from, free, goal, jumps, uses, most)
 		end
 	end
 	if not found then
-		return nil, seen, back
+		return nil, seen, back, queue[head] ~= nil
 	end
 	local way, k = {}, found
 	while k ~= start do
 		table.insert(way, 1, B.at(k))
 		k = back[k]
 	end
-	return way, seen, back
+	return way, seen, back, false
 end
 
 -- milliseconds of a step (the engine's formula, protocol 10.98)

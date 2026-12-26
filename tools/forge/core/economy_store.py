@@ -96,8 +96,8 @@ class EconomyStore:
         with tempfile.TemporaryDirectory() as d:
             late = Path(d) / "late.lua"
             late.write_text(loot_bands.render(loot_bands.build_late(str(server / "data"), read("data/scripts/chaos/bounty_pool.lua"), read("data/lib/chaos_item_prices_data.lua"))[0], late=True), encoding="utf-8")
-            r = subprocess.run([lua, str(HERE / "economy.lua"), str(late)], cwd=server, input=hyp, capture_output=True, text=True, timeout=120)
-            p = subprocess.run([lua, "tools/progression_model.lua", "--curve-json", str(MAX_LEVEL)], cwd=server, capture_output=True, text=True, timeout=120)
+            r = subprocess.run([lua, str(HERE / "economy.lua"), str(late)], cwd=server, input=hyp, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
+            p = subprocess.run([lua, "tools/progression_model.lua", "--curve-json", str(MAX_LEVEL)], cwd=server, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         if r.returncode or p.returncode:
             raise EconomyError("Os modelos do servidor não rodaram: " + (r.stderr or p.stderr).strip().splitlines()[0][:300])
         rows = [q.split("\t") for q in r.stdout.splitlines()]

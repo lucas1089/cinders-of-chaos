@@ -378,7 +378,7 @@ class ObjectsStore:
                     self._put(rel, text.encode("utf-8"))
             sounds = self.repo / "client" / "tools" / "gen_effect_sounds.py"
             if sounds.is_file() and tags.is_file() and tags.read_bytes() != old_tags:  # the sound of an effect comes from its element
-                got = subprocess.run([sys.executable, "-I", str(sounds)], cwd=str(self.repo), capture_output=True, text=True, timeout=60)
+                got = subprocess.run([sys.executable, "-I", "-X", "utf8", str(sounds)], cwd=str(self.repo), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
                 if got.returncode:
                     raise ValueError("gen_effect_sounds.py falhou: " + (got.stdout + got.stderr)[-400:])
             bad = self.fo.problems(str(self.root), str(self.table), str(self.repo) if (self.repo / self.fo.FX_LUA).is_file() else None)

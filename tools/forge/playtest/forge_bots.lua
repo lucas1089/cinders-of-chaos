@@ -198,7 +198,7 @@ local function newGoal(run, bot, p)
 		end
 	end
 	if not bot.done then
-		local way = B.way(p, free, function(k, x, y, z)
+		local way, _, _, more = B.way(p, free, function(k, x, y, z)
 			if free(x, y, z) == "change" then
 				return run.jumps[k] == nil
 			end
@@ -211,7 +211,8 @@ local function newGoal(run, bot, p)
 			bot.cross = nil
 			return S.chore(run, bot, p)
 		end
-		if p.z == run.entry.z then
+		bot.more = more
+		if p.z == run.entry.z and not more then -- a search that stopped at its limit has not seen everything
 			bot.done = true
 		end
 	end
@@ -414,7 +415,7 @@ local function act(run, bot)
 				bot.nextStep = now + 1000
 				bot.idle = (bot.idle or 0) + 1
 				if p.x ~= run.entry.x and bot.idle % 5 == 0 then -- nothing leads on from here, back to the arrival
-					if bot.idle == 5 then
+					if bot.idle == 5 and not bot.more then
 						for _ = 1, 3 do
 							B.stuck(run.report, p, "não há saída daqui")
 						end
@@ -955,7 +956,9 @@ function S.stop()
 	return true, "parado"
 end
 
--- the squares a walker gets to from the arrival with what was learnt on the way, and how many cells of them were visited
+-- the squares a walker gets to from the arrival with what was learnt on the way, how many cells of them were visited, and true when there was
+-- more to look at. Asked once, at the end of a run: the search may fill the whole box on several floors.
+S.REACH_MOST = 1000000
 local function reach(run)
 	local free, uses = freeOf(run), setmetatable({}, {__index = run.uses})
 	for from, to in pairs(run.via) do
@@ -965,10 +968,12 @@ local function reach(run)
 			end
 		end
 	end
-	local _, n, back = B.way(run.entry, function(x, y, z)
+	local b = run.box
+	local most = math.max(B.MAX_NODES, math.min(S.REACH_MOST, (b.x2 - b.x1 + 1) * (b.y2 - b.y1 + 1) * 16))
+	local _, n, back, more = B.way(run.entry, function(x, y, z)
 		local w = run.live[B.key(x, y, z)]
 		return w and w.opened > 0 or free(x, y, z)
-	end, function() return false end, run.jumps, uses)
+	end, function() return false end, run.jumps, uses, most)
 	local cells, all, been = {}, 0, 0
 	for k in pairs(back) do
 		local p = B.at(k)
@@ -978,7 +983,7 @@ local function reach(run)
 			been = been + (run.seen[c] and 1 or 0)
 		end
 	end
-	return n, all, been, back
+	return n, all, been, back, more
 end
 
 function S.state(full)
@@ -1004,18 +1009,18 @@ function S.state(full)
 	if full then
 		out.report = B.plain(run.report)
 		if run.mode == "map" then
-			local n, all, been, back = reach(run)
+			local n, all, been, back, more = reach(run)
 			out.reach = {squares = n, cells = all, visited = been}
 			out.far = {}
 			for _, s in ipairs(run.spawns) do
-				local how = s.bad and "bad" or not s.reached and (back[B.key(s.x, s.y, s.z)] and "late" or "never") or nil
+				local how = s.bad and "bad" or not s.reached and ((more or back[B.key(s.x, s.y, s.z)]) and "late" or "never") or nil
 				if how then
 					out.far[#out.far + 1] = {x = s.x, y = s.y, z = s.z, name = s.name, how = how}
 				end
 			end
 			out.mechs = {}
 			for _, r in ipairs(run.mech) do
-				local near = back[B.key(r.x, r.y, r.z)]
+				local near = more or back[B.key(r.x, r.y, r.z)]
 				for _, d in ipairs(ForgePlayCore.rings(r, r.k == "npc" and 2 or 1)) do
 					near = near or back[B.key(d.x, d.y, d.z)]
 				end

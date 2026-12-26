@@ -112,6 +112,15 @@ local a, _, b = handlers.ForgeBotsHurt.onHealthChange(me, nil, -100, 1, -10, 2) 
 check(handlers.ForgeBotsDeath.onPrepareDeath(me, new("Rat", 3, 3, 1, true)) == false and me.hp == me.max, "a robot does not lose its character")
 check(ForgeBots.state(true).report.deaths[1].by == "Rat", "the death is counted") check(handlers.ForgeBotsHurt.onHealthChange(me, nil, -100, 1, 0, 2) == 0, "out of the fight for a while")
 run(60000) s = ForgeBots.state(true) check(s.over == "time" and s.report.kills[1].name == "Rat" and s.report.kills[1].n >= 2, "monsters come back; the time ends it")
+do -- a field wider than one search: an open square far away was late, never without a way
+  local B, S = ForgeBotsCore, ForgeBots local most, far = B.MAX_NODES, {}
+  local function look() far = {} for _, f in ipairs(S.state(true).far) do far[f.name .. f.x] = f.how end end
+  B.MAX_NODES = 20 local rat = S.run.spawns[1] local got = rat.reached rat.reached = nil
+  look() check(far.Rat17 == "late" and far.Rat30 == "never", "the search of the report covers the whole box")
+  S.REACH_MOST = 20 look() check(far.Rat17 == "late" and far.Rat30 == "late", "a search that stopped early says late") S.REACH_MOST = 1000000
+  rat.reached = got B.MAX_NODES = most
+  local _, _, _, more = B.way({x = 2, y = 5, z = 7}, function() return true end, function() return false end, {}, {}, 50) check(more == true, "stopped at its limit")
+end
 ForgeBots.stop() check(next(all) == nil or Player("Loadbot Aaa") == nil, "everything is taken away") all = {}
 -- a fight of two against a boss with nobody else
 ask = {["do"] = "bots", mode = "boss", seconds = 60, entry = {x = 5, y = 5, z = 7}, away = {x = 30, y = 5, z = 7}, box = ask.box, bots = {bot("Loadbot Aaa"), bot("Loadbot Aab")}, boss = {name = "Lord", x = 8, y = 5, z = 7}}
@@ -189,7 +198,7 @@ class Robots(unittest.TestCase):
         self.lua(CORE, 12)
 
     def test_game(self):
-        self.lua(GAME, 22)
+        self.lua(GAME, 25)
 
     def test_things(self):
         self.lua(THINGS, 12)

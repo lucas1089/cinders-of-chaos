@@ -38,11 +38,13 @@
     btn.disabled = !(st.detail && st.detail.editable && st.dirty);
   }
 
+  const me = window.ForgeBridge.page({ tab: 'map', dirty: () => st.dirty, loaded: () => st.booted, now: true, reload: () => reload() });
   async function activate(keepId = null) {
     if (!st.booted) {
       bind();
       st.booted = true;
     }
+    if (st.dirty && (!keepId || keepId === st.selectedId || !me.leave())) { syncSaveButton(); return; } // coming back to the tab keeps what was typed
     await loadAll(keepId || st.selectedId);
     syncSaveButton();
   }
@@ -135,15 +137,17 @@
       </button>`;
     }).join('') || '<div class="muted" style="padding:10px">Nenhum plano encontrado.</div>';
     el.querySelectorAll('[data-mpid]').forEach((b) => {
-      b.addEventListener('click', () => selectPlan(b.dataset.mpid));
+      b.addEventListener('click', () => { if (me.leave()) selectPlan(b.dataset.mpid); });
     });
   }
 
   async function selectPlan(planId) {
+    const mine = st.asked = (st.asked || 0) + 1;
     st.selectedId = planId;
     renderPlanList();
     try {
       const { data } = await B().api(`/api/map/plan?id=${encodeURIComponent(planId)}`);
+      if (mine !== st.asked) return; // another plan was chosen meanwhile
       st.detail = data;
       st.origModel = JSON.parse(JSON.stringify(data.model || {}));
       st.model = JSON.parse(JSON.stringify(data.model || {}));

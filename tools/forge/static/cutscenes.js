@@ -18,8 +18,9 @@
   const now = () => JSON.stringify(st.s), dirty = () => st.s && (st.fresh || now() !== st.base), body = () => ({ id: st.id, fresh: st.fresh, data: st.s }), total = () => P.length(st.s.steps), step = () => st.s.steps[st.pick];
   const sec = (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`, leave = () => !dirty() || window.confirm('As mudanças que você não gravou serão perdidas. Continuar?');
 
-  async function activate() { if (!st.d) { $('cs-body').innerHTML = '<p class="muted">Lendo as cenas.</p>'; await load(); } if (!st.loop) st.loop = requestAnimationFrame(frame); }
-  async function load(id) { st.d = await M().load('cutscene'); const s = st.d.scenes.find((q) => q.id === (id || st.id)) || st.d.scenes[0]; if (s) open(s, false); else fresh('empty'); }
+  const me = window.ForgeBridge.page({ tab: 'scenes', dirty: () => dirty(), loaded: () => st.d, reload: () => load() });
+  async function activate() { if (!me.fresh(st.d)) { $('cs-body').innerHTML = '<p class="muted">Lendo as cenas.</p>'; await load(); } if (!st.loop) st.loop = requestAnimationFrame(frame); }
+  async function load(id) { clearTimeout(st.wait); st.asked += 1; st.d = await M().load('cutscene'); const s = st.d.scenes.find((q) => q.id === (id || st.id)) || st.d.scenes[0]; if (s) open(s, false); else fresh('empty'); }
   function open(s, isNew) { Object.assign(st, { s: copy(s), id: s.id, fresh: isNew, past: [], pick: -1, t: 0, out: null, run: true }); st.base = now(); draw(); go(check); }
   function fresh(model) { let n = 1; while (st.d.scenes.some((q) => q.id === `scene_${n}`)) n += 1; open({ id: `scene_${n}`, name: 'New Scene', skip: true, once: true, steps: MODEL[model][1]() }, true); }
   /** a change: remembered for the way back, sorted, drawn and checked */

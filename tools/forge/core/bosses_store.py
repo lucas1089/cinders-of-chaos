@@ -183,7 +183,7 @@ class BossesStore:
             tmp.write_text("return " + lua_tree.to_lua(given) + "\n", encoding="utf-8")
             cmd.append(str(tmp))
         try:
-            r = subprocess.run(cmd, cwd=self.repo / "server", capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+            r = subprocess.run(cmd, cwd=self.repo / "server", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, stdin=subprocess.DEVNULL)
         except subprocess.TimeoutExpired:
             raise BossError("A luta demorou demais para calcular. Diminua a vida ou o raio.")
         finally:

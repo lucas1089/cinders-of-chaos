@@ -50,8 +50,11 @@ class Pure(unittest.TestCase):
                          [("a b.txt", "changed", ""), ("c", "conflict", ""), ("gone", "removed", ""), ("new", "changed", "old"), ("é.lua", "new", "")])
 
     def test_every_generator_is_in_the_repository(self):
-        for d, s in P.GENERATORS:
-            self.assertTrue((HERE.parent.parent / d / s).is_file(), s)
+        for d, s, outs in P.GENERATORS:
+            text = (HERE.parent.parent / d / s).read_text(encoding="utf-8")
+            for o in outs:  # its files are written by it: an output it no longer names would stay out of the pull request
+                self.assertTrue((HERE.parent.parent / o).is_file(), o)
+                self.assertIn(Path(o).name, text, s)
 
 
 class Publish(unittest.TestCase):
@@ -235,6 +238,52 @@ class Publish(unittest.TestCase):
         self.assertEqual(j["status"], "failed")
         self.assertEqual((self.sh("git", "branch", "--show-current"), self.sh("git", "rev-list", "--count", "HEAD")), ("main", "1"))
         self.assertEqual(self.s.files()[0]["path"], "server/data/monster/a.xml")
+
+    def meanwhile(self, job, name, text):
+        """saves a file while the job runs, once its slow step has started"""
+        for _ in range(400):
+            if (self.tmp / "started").exists():
+                self.put(name, text)
+                (self.tmp / "go").touch()
+                return self.wait(job)
+            time.sleep(0.02)
+        self.fail("the slow step did not start")
+
+    def slow(self, then=""):
+        return f"import pathlib, time\npathlib.Path({str(self.tmp / 'started')!r}).touch()\nwhile not pathlib.Path({str(self.tmp / 'go')!r}).exists(): time.sleep(0.02)\n{then}\n"
+
+    def test_a_file_saved_meanwhile_stays_out(self):
+        self.put("tools/gen.py", self.slow("pathlib.Path('docs/made.md').write_text('new')"))
+        self.put("docs/made.md", "old")
+        self.sh("git", "add", "-A")
+        self.sh("git", "commit", "-qm", "gen")
+        self.put(self.F, "<a b='1'/>")
+        with mock.patch.object(P, "GENERATORS", [(".", "tools/gen.py", ("docs/made.md",))]):
+            j = self.meanwhile(self.s.publish("So o monstro", files=[self.F], send=False), "server/data/npc/n.xml", "<n half='written'/>")
+        self.assertEqual(j["status"], "passed", j)
+        self.assertEqual(self.sh("git", "show", "--name-only", "--format=", "HEAD").split(), ["docs/made.md", self.F])
+        self.assertEqual([f["path"] for f in self.s.files()], ["server/data/npc/n.xml"])
+
+    def test_a_chosen_file_changed_after_its_check_stops(self):
+        self.checks.append({"key": "slow", "group": "monsters", "label": "slow", "cmd": [sys.executable, "-c", self.slow()], "cwd": str(self.repo)})
+        self.put(self.F, "<a b='1'/>")
+        j = self.meanwhile(self.s.publish("Monstro", files=[self.F], send=False, generate=False), self.F, "<a b='2'/>")
+        self.assertEqual(j["status"], "failed", j)
+        self.assertIn("a.xml mudou durante a publicação", j["output"])
+        self.assertEqual(self.sh("git", "log", "--format=%s"), "one")
+
+    def test_a_deleted_file_after_a_failed_commit(self):
+        gone = self.repo / "server/data/npc/n.xml"
+        gone.unlink()
+        self.sh("git", "config", "commit.gpgsign", "true")  # any refusal of git commit
+        self.sh("git", "config", "gpg.program", "false")
+        self.assertEqual(self.wait(self.s.publish("Tira o NPC", send=False, generate=False))["status"], "failed")
+        self.assertEqual(self.sh("git", "diff", "--cached", "--name-only"), "")
+        self.sh("git", "config", "commit.gpgsign", "false")
+        self.sh("git", "rm", "-q", "--cached", "server/data/npc/n.xml")  # left staged by an older version
+        j = self.wait(self.s.publish("Tira o NPC", send=False, generate=False))
+        self.assertEqual(j["status"], "passed", j)
+        self.assertEqual(self.sh("git", "show", "--name-status", "--format=", "HEAD"), "D\tserver/data/npc/n.xml")
 
     def test_without_gh_a_filled_link(self):
         self.put("server/data/npc/n.xml", "<n b='1'/>")

@@ -6,7 +6,7 @@
   const fresh = () => ({ key: '', name: '', name_pt: '', cat: 'item', kind: 'decor', w: 1, h: 1, frames: [1], ms: [120], patterns: [1, 1], layers: 1, light: null, minimap: null, speed: null, weight: null, offset: [0, 0], from: '', layout: 'one', facing: 'e', headings: 1, fw: 32, fh: 32, first: 1, last: null, anchor: null, point: '', element: 'any' });
   const FX = { effect: 1, missile: 1 }, D8 = ['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw'], D4 = ['n', 'e', 's', 'w'], WORD = { n: 'norte', ne: 'nordeste', e: 'leste', se: 'sudeste', s: 'sul', sw: 'sudoeste', w: 'oeste', nw: 'noroeste' }, STEP = { n: [0, -1], ne: [1, -1], e: [1, 0], se: [1, 1], s: [0, 1], sw: [-1, 1], w: [-1, 0], nw: [-1, -1] }, NINE = { nw: [0, 0], n: [1, 0], ne: [2, 0], w: [0, 1], e: [2, 1], sw: [0, 2], s: [1, 2], se: [2, 2] };
   const LAYOUTS = [['one', 'Uma linha de quadros'], ['four', 'Quatro linhas: norte, leste, sul, oeste'], ['eight', 'Oito linhas, do norte ao noroeste'], ['eight_e', 'Oito linhas, do leste ao nordeste']], POINTS = [['middle', 'Meio do quadrado'], ['feet', 'Pés do alvo'], ['body', 'Corpo do alvo']];
-  const st = { bound: false, view: null, f: fresh(), src: 'png', slug: '', png: '', file: '', dims: null, ours: false, harden: false, replace: '', keyed: false, studio: [], got: null, zoom: 2, timers: [], asked: 0, wait: 0, job: null };
+  const st = { view: null, f: fresh(), src: 'png', slug: '', png: '', file: '', dims: null, ours: false, harden: false, replace: '', keyed: false, studio: [], got: null, zoom: 2, timers: [], asked: 0, wait: 0, job: null };
   const box = () => $('spr-view-objects');
 
   async function open(slug) {
@@ -16,7 +16,8 @@
     await load(); draw(); if (st.slug || st.png) check();
   }
   async function load() { st.view = (await B().api('/api/objects')).data; }
-  function reset() { Object.assign(st, { f: fresh(), slug: '', png: '', file: '', dims: null, pixels: null, ours: false, harden: false, replace: '', keyed: false, timed: false, got: null }); stop(); }
+  const me = window.ForgeBridge.page({ tab: 'sprites', name: 'Montador de objetos', draft: () => [st.f, st.png, st.slug], loaded: () => st.view, now: true, reload: async () => { reset(); await load(); draw(); if (box().classList.contains('hidden')) stop(); } });
+  function reset() { Object.assign(st, { f: fresh(), slug: '', png: '', file: '', dims: null, pixels: null, ours: false, harden: false, replace: '', keyed: false, timed: false, got: null }); me.base(); stop(); }
   function stop() { st.timers.forEach(clearInterval); st.timers = []; }
   const keyOf = (s) => s.toLowerCase().normalize('NFD').replace(/[^a-z0-9]+/g, '_').replace(/^[_0-9]+|_+$/g, '').slice(0, 40);
   function pick(slug) { st.slug = slug; st.f.ms = [300, 100]; const it = st.studio.find((q) => q.slug === slug); st.f.cat = 'outfit'; if (it && !st.f.name) { st.f.name = it.name.replace(/["<>&]/g, '').toLowerCase(); st.f.key = keyOf(it.name); } }
@@ -148,7 +149,7 @@
   async function edit(key) {
     const o = st.view.lots.flatMap((q) => q.objects).find((q) => q.key === key); if (o.recipe) { await window.ForgeAtelier.change(o); return; } reset();
     const blob = await (await fetch(`/api/objects/picture?key=${encodeURIComponent(key)}`)).blob(), raw = new Uint8Array(await blob.arrayBuffer()); let s = ''; raw.forEach((c) => { s += String.fromCharCode(c); });
-    const f = { ...fresh(), ...JSON.parse(JSON.stringify(o)) }; Object.assign(st, { f, src: 'png', png: btoa(s), file: `${key}.png`, replace: key, keyed: true, ours: true }); if (FX[f.cat]) st.f.layout = 'ready'; draw(); check();
+    const f = { ...fresh(), ...JSON.parse(JSON.stringify(o)) }; Object.assign(st, { f, src: 'png', png: btoa(s), file: `${key}.png`, replace: key, keyed: true, ours: true }); if (FX[f.cat]) st.f.layout = 'ready'; me.base(); draw(); check();
   }
   async function build() {
     const { data } = await B().api('/api/objects/build', { method: 'POST', body: {} }); st.job = data.id; draw(); B().pollJobs();
@@ -181,7 +182,6 @@
     const slug = el.querySelector('[data-oslug]'); if (slug) slug.onchange = () => { st.f.name = ''; pick(slug.value); draw(); check(); };
     const kind = el.querySelector('[data-okind]'); if (kind) kind.onchange = () => { st.f.kind = kind.value; if (kind.value === 'ground' && !st.f.speed) st.f.speed = 150; if (PICK[kind.value] && !st.f.weight) st.f.weight = 100; draw(); check(); };
     const file = $('obj-file'); if (file) file.onchange = () => { if (file.files[0]) go(() => take(file.files[0])); };
-    if (!st.bound) { st.bound = true; document.addEventListener('forge:undo', () => { if (st.view && !box().classList.contains('hidden')) go(async () => { reset(); await load(); draw(); }); }); }
   }
   /** a PNG dropped on the page: a new object from it, or the new picture of the one that is open */
   const drop = (file) => take(file).catch((e) => B().toast(e.message, true));

@@ -85,7 +85,7 @@
       <div class="ed-row"><button class="btn btn-secondary" type="button" id="lk-split" disabled>Separar em outro grupo</button><button class="btn btn-secondary" type="button" id="lk-drop" disabled>Tirar do grupo</button></div>
       ${edge.length ? `<h3>As 12 bordas <small class="muted">${g.score}% de certeza nos lados</small></h3><div class="ed-cells">${edge.map((i, n) => `<span class="ed-cell">${U.icon(i, 48)}<span>${names[n]}</span></span>`).join('')}</div><p class="muted">Se um lado estiver trocado, salve e corrija em Minhas, com o botão direito e Editar.</p>` : ''}
       ${g.wall ? `<h3>Como parede</h3>${WALL.map((k) => `<div class="ed-row"><span>${{ horizontal: 'Horizontal', vertical: 'Vertical', corner: 'Quina sudeste', pole: 'Quina noroeste ou poste' }[k]}</span>${g.wall[k].slice(0, 12).map((i) => U.icon(i, 36)).join('')}</div>`).join('')}` : ''}`, true);
-    const again = () => { U.closeModal(); panels.looks(); };
+    const again = () => { U.closeModal(); U.againTo('looks'); };
     m.querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => { const i = Number(b.dataset.i), on2 = !picked.has(i); if (on2) picked.add(i); else picked.delete(i); b.classList.toggle('active', on2); b.setAttribute('aria-pressed', on2); const some = picked.size > 0 && picked.size < all(g).length; $('lk-split').disabled = $('lk-drop').disabled = !some; }; });
     $('lk-name').onchange = (ev) => { g.name = ev.target.value.trim(); panels.looks(); };
     on('lk-split', () => { swap([g], split(g, picked)); again(); });
@@ -106,7 +106,7 @@
       ${rows.length > S.shown ? `<button class="btn btn-secondary" type="button" id="lk-more">Mostrar mais ${nf(Math.min(60, rows.length - S.shown))} de ${nf(rows.length - S.shown)}</button>` : ''}` : '<p class="muted">Na primeira vez leva cerca de um minuto. Depois, uns 15 segundos.</p>'}`);
     const root = $('ed-panel'), marked = () => { const got = [...S.marked]; if (!got.length) throw new Error('Marque ao menos um grupo.'); return got; };
     $('lk-strict').onchange = (ev) => { S.strict = ev.target.value; };
-    on('lk-go', async () => { const d = await U.job('looks', { strict: S.strict }, 'Agrupando'); S.groups = read(d); S.marked.clear(); S.shown = 30; panels.looks(); E.toast(`${nf(d.items)} itens em ${nf(d.groups.length)} grupos.`); });
+    on('lk-go', async () => { const d = await U.job('looks', { strict: S.strict }, 'Agrupando'); S.groups = read(d); S.marked.clear(); S.shown = 30; U.againTo('looks'); E.toast(`${nf(d.items)} itens em ${nf(d.groups.length)} grupos.`); });
     if (!S.groups) return;
     $('lk-q').onchange = (ev) => { S.q = ev.target.value; S.shown = 30; panels.looks(); };
     root.querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => { S.kind = b.dataset.kind; if (one) S.q = ''; S.shown = 30; S.marked.clear(); panels.looks(); }; });
@@ -115,7 +115,7 @@
     root.querySelectorAll('[data-open]').forEach((b) => { b.onclick = () => open(S.groups[b.dataset.open]); });
     on('lk-all', () => { if (S.marked.size) S.marked.clear(); else rows.slice(0, S.shown).forEach((g) => S.marked.add(g)); panels.looks(); });
     on('lk-join', () => { const got = marked(); if (got.length < 2) throw new Error('Marque dois ou mais grupos para juntar.'); swap(got, [merge(got)]); panels.looks(); });
-    on('lk-keep', async () => { const got = marked(); await store(got.map((g) => [g, ways(g)[0]])); panels.looks(); });
+    on('lk-keep', async () => { const got = marked(); await store(got.map((g) => [g, ways(g)[0]])); U.againTo('looks'); });
     if ($('lk-more')) on('lk-more', () => { S.shown += 60; panels.looks(); });
     U.paintIcons(root);
   };

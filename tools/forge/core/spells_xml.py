@@ -5,6 +5,7 @@ across all 361 Chaos player spells.
 """
 from __future__ import annotations
 
+import html
 import re
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -56,12 +57,12 @@ def parse_spells_xml(raw_text: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
     for m in SPELL_BLOCK_RE.finditer(raw_text):
         indent, head, body = m.group(1), m.group(2), m.group(3)
-        attrs = dict(HEAD_ATTR_RE.findall(head))
+        attrs = {k: html.unescape(v) for k, v in HEAD_ATTR_RE.findall(head)}  # plain text: the writer escapes it again
         attr_order = [k for k, _ in HEAD_ATTR_RE.findall(head)]
         raw_id = attrs.get("spellid", "").strip()
         if not raw_id.isdigit():
             continue
-        vocations = VOC_TAG_RE.findall(body)
+        vocations = [html.unescape(v) for v in VOC_TAG_RE.findall(body)]
         entry: Dict[str, Any] = {
             "spellid": int(raw_id),
             "attrs": attrs,

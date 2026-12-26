@@ -17,6 +17,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 from core import closed_lists, groups_store as gs  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -197,6 +198,11 @@ class GroupsTest(unittest.TestCase):
         d["dailyRewards"] = 4
         self.assertEqual(self.store.play(b)["problems"], [])
         self.written(b, "minievents")
+
+
+class PageTest(unittest.TestCase):
+    def test_the_numbers_land_on_their_dungeon(self) -> None:
+        page_run.run(self, "fit_of_another")
 
 
 if __name__ == "__main__":

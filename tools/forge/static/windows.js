@@ -82,8 +82,14 @@
     for (const [key, value] of rows) { const phone = st.view === 'phone' && !['text', 'tooltip', 'placeholder'].includes(key), id = { file: st.open.file, top: st.open.top, at: n.at, key, phone }; st.edits = st.edits.filter((e) => !(e.file === id.file && e.top === id.top && e.key === key && e.phone === phone && JSON.stringify(e.at) === JSON.stringify(n.at))); st.edits.push({ ...id, value }); }
     return again();
   }
+  /** the values beside the drawing, unless the person is typing in them for this widget: then they wait until the focus leaves */
+  function values() {
+    const el = $('wn-props'), a = document.activeElement;
+    if (el && a && el.contains(a) && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && st.shows === who()) { st.late = true; return; } props();
+  }
+  const who = () => JSON.stringify([st.open, st.pick, st.view, st.lang]);
   async function again() {
-    const mine = ++st.turn; try { const d = await M().must('windows', 'play', { ...st.open, edits: st.edits }); if (mine !== st.turn) return; st.got = d; place(); props(); bar(); } catch (e) { if (mine !== st.turn) return; if (st.past.length) st.edits = JSON.parse(st.past.pop()); B().toast(e.message, true); bar(); props(); }
+    const mine = ++st.turn; try { const d = await M().must('windows', 'play', { ...st.open, edits: st.edits }); if (mine !== st.turn) return; st.got = d; place(); values(); bar(); } catch (e) { if (mine !== st.turn) return; if (st.past.length) st.edits = JSON.parse(st.past.pop()); B().toast(e.message, true); bar(); values(); }
   }
   const free = (q) => q.up && !q.up.lay && !q.loose && q.n.at, hooks = (q) => ({ l: 'left' in q.a, r: 'right' in q.a, t: 'top' in q.a, b: 'bottom' in q.a });
   /** the margins that move a widget by dx, dy */
@@ -148,7 +154,9 @@
   }
   const hex = (v) => (/^#[0-9a-f]{6}/i.test(v || '') ? v.slice(0, 7) : '#000000');
   function props() {
-    const el = $('wn-props'); if (!el) return; const q = picked(); if (!q) { el.innerHTML = '<p class="muted">Clique numa peça do desenho ou da lista.</p>'; return; }
+    const el = $('wn-props'); if (!el) return; st.late = false; st.shows = who();
+    el.onfocusout = (e) => { if (st.late && !(e.relatedTarget && el.contains(e.relatedTarget))) setTimeout(() => { if (st.late) values(); }); };
+    const q = picked(); if (!q) { el.innerHTML = '<p class="muted">Clique numa peça do desenho ou da lista.</p>'; return; }
     const n = q.n, p = n.props, mine = st.view === 'phone' ? n.phone : n.own, h = hooks(q), has = (k) => (k in mine ? ' own' : ''), F = (k, label, v, more = '') => `<label class="field${has(k)}"><span>${label}</span><input class="input" type="number" data-k="${k}" value="${v}" ${more}></label>`;
     const head = `<h2>${esc(name(q))}</h2><p class="muted">${esc(kind(n))}${q.up ? `, <button type="button" class="wn-link" id="wn-up">dentro de ${esc(name(q.up))}</button>` : ''}. ${q.w} por ${q.h}.</p>`;
     if (!n.at) { el.innerHTML = `${head}<p>Esta peça vem de um estilo. Mudar lá muda todas as janelas que o usam.</p><button type="button" class="btn btn-secondary btn-sm" id="wn-style">Abrir ${esc(open(n.from).name)}</button>`; $('wn-style').onclick = () => M().go(() => show(n.from.file, n.from.top)); if ($('wn-up')) $('wn-up').onclick = up; return; }
@@ -162,8 +170,8 @@
       ${st.view === 'phone' ? '<p class="muted">Mudanças de lugar, tamanho e cor nesta vista valem só no celular.</p>' : n.state ? '<p class="muted">O celular pode ter valores próprios para esta peça. Confira as duas vistas.</p>' : '<p class="muted">Vale no computador e no celular.</p>'}
       ${n.styles.length ? `<p class="muted">Estilo: ${n.styles.slice(0, 3).map((s, i) => `<button type="button" class="wn-link" data-style="${i}">${esc(s.name)}</button>`).join(', ')}</p>` : ''}`;
     const each = (s, fn) => el.querySelectorAll(s).forEach(fn), say = (k, v) => change([[k, v]]);
-    each('[data-k]', (i) => { i.onchange = () => say(i.dataset.k, String(Math.round(Number(i.value) || 0))); }); each('[data-s]', (i) => { i.onchange = () => { const v = Math.max(1, Math.round(Number(i.value) || 1)); change(text(sized(q, i.dataset.s === 'w' ? v : null, i.dataset.s === 'h' ? v : null))); }; });
-    each('[data-c]', (i) => { i.onchange = () => say(i.dataset.c, i.value + ((p[i.dataset.c] || '').length === 9 ? p[i.dataset.c].slice(7) : '')); }); each('[data-t]', (i) => { i.onchange = () => say(i.dataset.t, i.value.trim() || null); }); each('[data-less]', (b) => { b.onclick = () => say(b.dataset.less, null); }); each('[data-v]', (i) => { i.onchange = () => say(i.dataset.v, i.value || null); });
+    each('[data-k]', (i) => { i.onchange = () => say(i.dataset.k, String(Math.round(Number(i.value) || 0))); }); each('[data-s]', (i) => { i.onchange = () => { const v = Math.max(1, Math.round(Number(i.value) || 1)); change(text(sized(picked() || q, i.dataset.s === 'w' ? v : null, i.dataset.s === 'h' ? v : null))); }; });
+    each('[data-c]', (i) => { i.onchange = () => { const was = (picked() || q).n.props[i.dataset.c] || ''; say(i.dataset.c, i.value + (was.length === 9 ? was.slice(7) : '')); }; }); each('[data-t]', (i) => { i.onchange = () => say(i.dataset.t, i.value.trim() || null); }); each('[data-less]', (b) => { b.onclick = () => say(b.dataset.less, null); }); each('[data-v]', (i) => { i.onchange = () => say(i.dataset.v, i.value || null); });
     each('[data-w]', (i) => { i.onchange = () => { const k = i.dataset.w, v = (l) => el.querySelector(`[data-w="${k}"][data-l="${l}"]`).value.trim(); if (v('en') && v('pt')) say(k, { en: v('en'), pt: v('pt') }); }; }); each('[data-token]', (b) => { b.onclick = () => say(/UILabel|UIButton|UICheckBox|UITextEdit|UIWindow/.test(n.cls) ? 'color' : 'background-color', b.dataset.token); });
     $('wn-see').onchange = (e) => say('visible', String(e.target.checked)); each('[data-style]', (b) => { b.onclick = () => { const s = n.styles[Number(b.dataset.style)]; M().go(() => show(s.file, s.top)); }; }); if ($('wn-up')) $('wn-up').onclick = up;
   }
@@ -174,7 +182,7 @@
     el.innerHTML = `${bad ? `<span class="cf-up">${esc(bad)}</span>` : `<span class="muted">${n === 0 ? 'Nada mudou ainda.' : n === 1 ? 'Uma mudança.' : `${n} mudanças.`}</span>`}<button type="button" class="btn btn-ghost btn-sm" id="wn-back"${st.past.length ? '' : ' disabled'}>Voltar um passo</button><button type="button" class="btn btn-ghost btn-sm" id="wn-drop"${n ? '' : ' disabled'}>Descartar</button><button type="button" class="btn btn-secondary btn-sm" id="wn-try"${n && !bad ? '' : ' disabled'}>Testar numa cópia</button><button type="button" class="btn btn-primary btn-sm" id="wn-save"${n && !bad ? '' : ' disabled'}>Ver e gravar</button>`;
     $('wn-back').onclick = back; $('wn-drop').onclick = () => { st.past.push(JSON.stringify(st.edits)); st.edits = []; again(); };
     $('wn-try').onclick = () => M().go(async () => { await M().follow(await M().must('windows', 'try', { edits: st.edits }), $('wn-job'), 'Testando numa cópia'); });
-    $('wn-save').onclick = () => M().go(() => M().save('windows', { edits: st.edits }, async () => { st.edits = []; st.past = []; st.d = { ...(await M().load('windows')), fonts: st.d.fonts }; list(); await again(); $('wn-job').innerHTML = '<p>Gravado. O jogo recebe a mudança no próximo pacote do cliente.</p>'; }));
+    $('wn-save').onclick = () => M().go(() => M().save('windows', { edits: st.edits }, async () => { await renew(); $('wn-job').innerHTML = '<p>Gravado. O jogo recebe a mudança no próximo pacote do cliente.</p>'; }));
   }
   function list() {
     const q = low(st.find.trim()), rows = st.d.windows.filter((w) => (st.all || w.window) && (!q || low(`${w.pt} ${w.title} ${w.name} ${w.module}`).includes(q)));
@@ -183,9 +191,13 @@
   }
   async function show(file, top) { st.open = { file, top }; st.pick = []; list(); await again(); const w = open(st.open); $('wn-name').textContent = w.pt || w.name; $('wn-where').textContent = `${file.replace('client/overlay/', '')}`; }
 
+  /** the files as they are now, without the edits of the page */
+  async function renew() { st.edits = []; st.past = []; st.d = { ...(await M().load('windows')), fonts: st.d.fonts }; list(); await again(); }
+  const me = window.ForgeBridge.page({ tab: 'windows', dirty: () => st.edits.length, loaded: () => st.d && $('wn-canvas'), reload: () => renew() });
   async function activate() {
+    const kept = me.fresh(st.d);
     if (!st.d) { $('windows-body').innerHTML = '<p class="muted">Abrindo as janelas.</p>'; st.d = await M().load('windows'); }
-    if ($('wn-canvas')) return;
+    if ($('wn-canvas')) { if (!kept) await renew(); return; }
     $('windows-body').innerHTML = `<div class="wn-grid"><aside class="wn-side"><label class="field"><span>Procurar</span><input class="input" type="search" id="wn-find"></label><label class="lf-bool"><input type="checkbox" id="wn-all"> Mostrar também estilos e peças soltas</label><div id="wn-list" class="wn-list"></div></aside>
       <main class="wn-main"><div class="wn-title"><h2 id="wn-name"></h2><small id="wn-where" class="muted"></small></div>
         <div class="lp-tools"><div class="cf-pick" role="group" aria-label="Tela"><button type="button" class="btn-chip active" data-view="desktop">Computador</button><button type="button" class="btn-chip" data-view="phone">Celular</button></div><div class="cf-pick" role="group" aria-label="Idioma"><button type="button" class="btn-chip active" data-lang="pt">Português</button><button type="button" class="btn-chip" data-lang="en">Inglês</button></div><div class="cf-pick" role="group" aria-label="Zoom"><button type="button" class="btn-chip active" data-zoom="1">1x</button><button type="button" class="btn-chip" data-zoom="2">2x</button></div><label class="lf-bool"><input type="checkbox" id="wn-ghosts"> Mostrar o que está escondido</label></div>

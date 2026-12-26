@@ -16,6 +16,7 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 import forge  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -168,6 +169,11 @@ console.log(JSON.stringify({ out, one: one.root.kids.map((q) => [q.x - one.root.
 
 
 REAL = (12, 612, 612)
+
+class PageTest(unittest.TestCase):
+    def test_a_field_stays_under_the_hand(self) -> None:
+        page_run.run(self, "windows_field")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=1)

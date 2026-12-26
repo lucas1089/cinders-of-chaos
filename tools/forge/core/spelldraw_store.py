@@ -495,7 +495,7 @@ class SpellDrawStore:
             pair = max([int(v) for v in re.findall(r"^PAIR_ASSETS = (\d+)", self._read("server/tools/client_pair.py"), re.M)] or [0])
             dist = self.distance(p["spec"])
             cmd = [lua, G.fx.PROBE, str(G.fx.VOC[cls]), str(p["id"]), entry["attrs"]["script"], "300", str(dist), "0", "", str(pair), "plain", str(direction)]
-            run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+            run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL)
             lines = run.stdout.strip().split("\n") if run.stdout.strip() else []
             steps, cancel = G.parse(lines, dist)
         bad = [q for q in lines if q.startswith("RESULT\tfalse")]

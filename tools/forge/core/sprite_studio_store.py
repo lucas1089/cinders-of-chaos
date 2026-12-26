@@ -881,7 +881,7 @@ class SpriteStudioStore:
                     "-c:v", "libx264", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
                     str(fp),
                 ]
-                proc = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+                proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
                 if proc.returncode != 0:
                     return {"ok": False, "error": f"ffmpeg falhou: {proc.stderr[-300:]}"}
             return {"ok": True, "kind": kind, "file": fname, "size": fp.stat().st_size, "mime": mime}
