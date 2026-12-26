@@ -58,6 +58,8 @@ def set_config(text: str) -> str:
         text, n = re.subn(r"^%s[ \t]*=[^\r\n]*" % key, lambda _m: f"{key} = {value}", text, count=1, flags=re.M)
         if n != 1:
             raise PlayError(f"O config.lua do servidor não tem a linha {key}.")
+    # the robots log in without the game's client (O1148); this copy takes connections of this computer only
+    text = re.sub(r"^clientGuardMode[ \t]*=[^\r\n]*", 'clientGuardMode = "off"', text, count=1, flags=re.M)
     return text
 
 
@@ -91,7 +93,7 @@ def cut_map(doc: OtbmDoc, spawns: List[Dict[str, Any]], x: int, y: int, radius: 
         for m in s["m"]:
             px, py = s["x"] + m[1], s["y"] + m[2]
             if inside(px, py) and not m[4]:
-                people.append({"name": m[0], "x": px + dx, "y": py + dy, "z": s["z"]})
+                people.append({"name": m[0], "x": px + dx, "y": py + dy, "z": s["z"], "every": int(m[3] or 60)})
     return new.to_bytes(), people, n
 
 
@@ -275,6 +277,8 @@ class PlayStore:
         here = FORGE_DIR / "playtest"
         shutil.copyfile(here / "forge_play_core.lua", self.server / "data" / "forge_play_core.lua")
         shutil.copyfile(here / "forge_play.lua", self.server / "data" / "scripts" / "zz_forge_play.lua")
+        shutil.copyfile(here / "forge_bots_core.lua", self.server / "data" / "forge_bots_core.lua")
+        shutil.copyfile(here / "forge_bots.lua", self.server / "data" / "scripts" / "zz_forge_robots.lua")
 
     # ------------------------------------------------------------ database and server
     def _env(self) -> Dict[str, str]:
@@ -521,6 +525,14 @@ class PlayStore:
 
     def lay_map(self, editor: Any, x: int, y: int, z: int, radius: int) -> List[Dict[str, Any]]:
         """the editor's map round a square, laid in an empty part of the running world; the requests that take the character there"""
+        people, (dx, dy), _size = self.lay(editor, x, y, radius)
+        wants: List[Dict[str, Any]] = [{"do": "go", "x": x + dx, "y": y + dy, "z": z}]
+        if people:
+            wants.insert(0, {"do": "spawns", "list": people[:5000]})
+        return wants
+
+    def lay(self, editor: Any, x: int, y: int, radius: int) -> Tuple[List[Dict[str, Any]], Tuple[int, int], int]:
+        """(monsters of the piece at their new places, how far the piece moved, its side)"""
         radius = max(8, min(MAX_RADIUS, radius))
         with editor.lock:
             doc = editor._need()
@@ -543,11 +555,7 @@ class PlayStore:
         got = self.ask([{"do": "map", "file": name}], wait=60)[0]
         if not got.get("ok"):
             raise PlayError(f"O servidor recusou o pedaço do mapa: {got.get('text')}")
-        x0, y0 = max(0, x - radius), max(0, y - radius)
-        wants: List[Dict[str, Any]] = [{"do": "go", "x": x - x0 + to[0], "y": y - y0 + to[1], "z": z}]
-        if people:
-            wants.insert(0, {"do": "spawns", "list": people[:5000]})
-        return wants
+        return people, (to[0] - max(0, x - radius), to[1] - max(0, y - radius)), size
 
     def open_client(self) -> bool:
         cmd = self.client_command()

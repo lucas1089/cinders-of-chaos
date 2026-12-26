@@ -109,7 +109,7 @@ class Play(unittest.TestCase):
         self.assertEqual(new.get((2008, 3008, 7)), [1, 0, [4526, {"i": 1387, "to": [2012, 3008, 8]}, 1209]] if isinstance(new.get((2008, 3008, 7))[2][2], int)
                          else [1, 0, [4526, {"i": 1387, "to": [2012, 3008, 8]}, {"i": 1209}]])
         self.assertEqual(new.get((2012, 3008, 8))[2][1]["to"], [900, 900, 7])
-        self.assertEqual(who, [{"name": "Rat", "x": 2009, "y": 3008, "z": 7}])
+        self.assertEqual(who, [{"name": "Rat", "x": 2009, "y": 3008, "z": 7, "every": 60}])
         self.assertEqual(P.cut_map(doc, [], 500, 500, 8, (0, 0))[2], 0)
 
     def repo(self):
@@ -189,7 +189,7 @@ class Play(unittest.TestCase):
         s.ask = ask
         ed = types.SimpleNamespace(lock=threading.RLock(), _need=lambda: doc, spawns=[{"x": 50, "y": 60, "z": 7, "r": 1, "m": [["Rat", 0, 0, 60, 0, 2]]}])
         wants = s.lay_map(ed, 50, 60, 7, 8)
-        self.assertEqual(wants, [{"do": "spawns", "list": [{"name": "Rat", "x": 2008, "y": 1008, "z": 7}]}, {"do": "go", "x": 2008, "y": 1008, "z": 7}])
+        self.assertEqual(wants, [{"do": "spawns", "list": [{"name": "Rat", "x": 2008, "y": 1008, "z": 7, "every": 60}]}, {"do": "go", "x": 2008, "y": 1008, "z": 7}])
         self.assertTrue((s.server / "data/world/forge_area_1.otbm").is_file())
         with self.assertRaises(P.PlayError):
             s.lay_map(ed, 900, 900, 7, 8)
