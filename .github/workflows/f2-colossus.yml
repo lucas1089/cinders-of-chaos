@@ -1,18 +1,18 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 Dawn Ricochet, Ember Darts and Bone Chain
+name: F2 eight spells for visual review
 on:
   push:
-    branches: [media/f2-drops-c3928a6]
+    branches: [media/f2-eight-cba5bb6]
     paths: [.github/workflows/f2-colossus.yml]
 permissions:
   contents: read
 concurrency:
-  group: f2-drops-c3928a6
+  group: f2-eight-cba5bb6
   cancel-in-progress: false
 
 jobs:
   video:
-    name: F2 isolated casts with per-spell impact times
+    name: F2 isolated casts for visual review
     runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image
     timeout-minutes: 240
     env:
@@ -20,7 +20,7 @@ jobs:
       CLIENT_BUILD: "30"
       FILM_SECONDS: "300"
       SV_MODE: new
-      SV_CLASSES_IN: ranger,mystic,necromancer
+      SV_CLASSES_IN: elementalist,necromancer,samurai,ninja,mystic,deadeye,illusionist,thief
       SV_FILMS: ""
     steps:
       - name: Check the inputs
@@ -278,7 +278,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: f2-drops
+          name: f2-eight
           # the MP4s, the report and the client logs (account, password and guard key cut out) only
           path: |
             ${{ runner.temp }}/spells-video/*.mp4

@@ -192,7 +192,7 @@ local axes = {{1,-1,"NE"},{-1,-1,"NO"},{-1,1,"SO"},{1,1,"SE"}}
 local function layout(id, take)
   local axis = axes[take]
   local x, y = axis[1], axis[2]
-  local d = id == 382 and 3 or 2
+  local d = (id == 321 or id == 0) and 2 or 3
   local points = {{d*x,d*y}}
   if chainSize[id] then
     points[2], points[3] = {4*x,0}, {2*x,-2*y}
@@ -322,7 +322,7 @@ local function act(a)
     log(('cast %d %s%s'):format(a.spell, s.name, a.combo and (' (combo ' .. a.combo .. ' part ' .. a.part .. ')') or ''))
     g_game.talk(s.words)
     -- Selection is required to cast. Stop the regular weapon attack immediately after the spell packet.
-    if cfg.mode == 'new' and (a.spell == 284 or a.spell == 310 or a.spell == 365) then
+    if cfg.mode == 'new' and (s.needTarget) then
       g_game.cancelAttack()
     end
   elseif what == 'phase' then
