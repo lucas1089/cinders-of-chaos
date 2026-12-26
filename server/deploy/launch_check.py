@@ -15,7 +15,9 @@ Checks (name: FAIL / WARN rule), server/README.md "Launch check (O440)":
   payments        payments env: FAIL on a mock provider; WARN with no live provider (Mercado Pago, PayPal) or a test token
   test_files      zz_* / ztest* under data/scripts, ztest* in the server folder: FAIL, at most 5 listed
   timezone        chaos_timezone.py: FAIL when the machine is not on America/Sao_Paulo (UTC-3), or CHAOS_TIMEZONE
-  max_players     config.lua maxPlayers: WARN "owner decision: 300 or 400"; with --max-players N: FAIL when different
+  max_players     config.lua maxPlayers: WARN "owner decision: 300 or 400"; with --beta defaults to 300 (B4);
+                  with --max-players N: FAIL when different
+  wide_spell_ids  config.lua chaosWideSpellIds: FAIL when false, missing or unreadable (new spells need 16-bit ids)
   launch_date     launch_config.lua (O463, the one launch value): "open" = WARN "no launch date is set" (the owner's hold of
                   2026-11-10; the checks below still run, those that need the date say what they skip); a date = OK; FAIL when
                   unreadable, not a date, off the hour, or different from --launch
@@ -79,6 +81,7 @@ OFFSITE_MAX_HOURS = 26   # chaos_health.py: the copy is sent every 6 hours
 OFFSITE_KEYS = ('CHAOS_BACKUP_REMOTE', 'CHAOS_BACKUP_RSYNC')   # backup_offsite.sh: either is a target
 LIST_MAX = 5
 MC_SALT_MIN = 32   # multiclient.lua SALT_MIN: a shorter CHAOS_MC_SALT is ignored by the server
+BETA_MAX_PLAYERS = 300   # docs/BETA_READINESS.md B4 (owner decision 2026-12-22): beta cap is 300
 PROTECTION_LEVEL = 50   # prod_config.py protectionLevel (O370): the Arena's entry level, no PvP below it
 ENGINE_PVP_PATCH = '0102-pvp-optin'   # server/src-patches/: F4 needs it in the engine as well as pvp_optin.lua
 CRON_FILE = '/etc/cron.d/chaos-beta-coins'
@@ -351,18 +354,33 @@ def check_timezone(names, offset, zone, exp_offset):
     return fail('timezone', r['detail'])
 
 
-def check_max_players(text, want, path='config.lua'):
+def check_max_players(text, want, path='config.lua', beta=False):
     name = 'max_players'
     if text is None:
         return unreadable(name, path)
     v = lua_value(strip_comments(text), 'maxPlayers')
     if not isinstance(v, int) or isinstance(v, bool):
         return unreadable(name, "'maxPlayers' in %s" % path)
+    if want is None and beta:
+        want = BETA_MAX_PLAYERS
     if want is None:
         return warn(name, 'maxPlayers = %d (owner decision: 300 or 400).' % v)
     if v != want:
         return fail(name, 'maxPlayers = %d, expected %d.' % (v, want))
     return ok(name, 'maxPlayers = %d, as expected.' % v)
+
+
+def check_wide_spell_ids(text, path='config.lua'):
+    name = 'wide_spell_ids'
+    if text is None:
+        return unreadable(name, path)
+    v = lua_value(strip_comments(text), 'chaosWideSpellIds')
+    if v is True:
+        return ok(name, 'chaosWideSpellIds = true: 16-bit spell ids are on (new spells work).')
+    if v is False:
+        return fail(name, 'chaosWideSpellIds = false: new spells need 16-bit spell ids. Run chaos-ctl.sh widespellids-on, then restart.')
+    return fail(name, 'chaosWideSpellIds is not set or unreadable in %s: engine defaults to false and new spells fail. '
+                'Run chaos-ctl.sh widespellids-on, then restart.' % path)
 
 
 def check_launch_date(text, given, path=LAUNCH_FILE):
@@ -857,7 +875,8 @@ def run_all(opts, facts, now, zone_info=None, runner=None):
     if zone_info is None:
         zone_info = {'names': chaos_timezone.read_zone_names(), 'offset': chaos_timezone.local_offset(now)}
     res.append(check_timezone(zone_info['names'], zone_info['offset'], zone, chaos_timezone.expected_offset(zone, now)))
-    res.append(check_max_players(config_text, opts.max_players))
+    res.append(check_max_players(config_text, opts.max_players, beta=opts.beta))
+    res.append(check_wide_spell_ids(config_text))
     res.append(check_launch_date(launch_text_, given))
     res.append(check_dates_season(read_text(os.path.join(cfg, 'season_config.lua')), launch, cfg_launch=cfg_launch, offsets=offsets))
     res.append(check_dates_pvp(read_text(os.path.join(cfg, 'battleground_config.lua')), launch, cfg_launch=cfg_launch, offsets=offsets))
