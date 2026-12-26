@@ -278,6 +278,12 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+### Terra podre e cripta infestada (O1170)
+
+O lote do par 125 traz 135 peças feitas por código. No editor de mapas elas são os temas `Terra podre` e `Cripta infestada`, com chão, paredes,
+bordas e enfeites próprios. Os fios, drenos e cascatas de ácido são colocados à mão: a cascata vai no piso a sudeste da parede.
+O par 125 ainda não foi montado, então o jogo não mostra essas peças.
+
 ### Abismo e céu astral (O1121)
 
 O lote do par 123 já traz 123 peças feitas por código: os chãos, bordas, pontes, paredes e enfeites de dois ambientes. No editor de mapas eles são os temas `Abismo em brasa` e `Céu astral` de qualquer gerador, as paletas `Cinders abyss` e `Cinders astral heaven` e palavras do painel de cenários (`abismo com carne`, `astral com nuvem`).

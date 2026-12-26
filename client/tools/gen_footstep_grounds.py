@@ -47,7 +47,7 @@ CLASS_WORDS = {
     'marble': ['marble', 'mosaic', 'tile', 'tiles', 'polished', 'gilded', 'temple', 'jade', 'inlay', 'bathroom'],
     'snow': ['snow', 'snowy', 'ice', 'icy', 'frost', 'frozen', 'rime'],
     'sand': ['sand', 'sandy', 'desert', 'dune', 'dunes', 'beach', 'seabed'],
-    'mud': ['mud', 'muddy', 'swamp', 'bog', 'marsh', 'mire', 'slime', 'acid', 'gore', 'sludge'],
+    'mud': ['meat', 'mud', 'muddy', 'swamp', 'bog', 'marsh', 'mire', 'slime', 'acid', 'gore', 'sludge'],
     'grass': ['grass', 'grassy', 'meadow', 'lawn', 'leaf', 'leaves', 'clover', 'fern', 'stubble', 'hay', 'moss'],
     'dirt': ['dirt', 'earth', 'soil', 'loam', 'clay', 'path', 'road', 'tilled', 'gravel', 'dust', 'grave'],
     'stone': ['stone', 'rock', 'cobble', 'cobblestone', 'brick', 'slate', 'flagstone', 'flagstones', 'granite', 'slab',

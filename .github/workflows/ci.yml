@@ -455,6 +455,9 @@ jobs:
           # the abyss and the astral heaven (O1121, joins pair 123): 123 pieces drawn by code in the Forge's lot, seams, loops, edges
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_two_realms_test.py
+          # the land of rot and the blighted crypt (O1170, joins pair 125): 135 pieces, the same tests
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms_test.py
           /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           /tmp/fxenv/bin/python -I tools/forge/look_groups_test.py  # items grouped by how they look (O1143)
           /tmp/fxenv/bin/python -I tools/forge/spritemaker_test.py  # the sprite and tile maker (O1144)
@@ -3771,7 +3774,7 @@ jobs:
           python3 -I server/tools/gen_harvest_places.py --check
           python3 -I server/tools/gen_harvest_places_test.py
           python3 -I server/tools/area_plan_setpieces_test.py   # small set pieces (O1054): shrines, plazas, galleries, guards at bridges and doors, treasure nooks, examples/ashvigil_reliquary.json audits
-          python3 -I server/tools/area_plan_tworealms_test.py   # the abyss and the astral heaven (O1121): six biomes at pair 123, QA, map tile and look audits
+          python3 -I server/tools/area_plan_tworealms_test.py   # the realms drawn by code (O1121, O1170): six biomes at pair 123 and six at 125, QA, map tile and look audits
           python3 -I server/tools/area_plan_towns_test.py   # towns (O1054): square, trails, braziers, landmark, well, gardens, yards, pond; examples emberbrook_hollow and duskmarrow_ruins
           EOF
 

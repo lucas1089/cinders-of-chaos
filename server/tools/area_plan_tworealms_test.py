@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Tests of the abyss and the astral heaven in the area planner (O1121, areagen_config.lua `tworealms`, server/README.md "Abyss and
-astral heaven (O1121)"): the six biomes exist from client pair 123 on and not before, a hunt plan of each open biome and a dungeon of
+"""Tests of the realms drawn by code in the area planner: the abyss and the astral heaven (O1121, areagen_config.lua `tworealms`), the
+land of rot and the blighted crypt (O1170, `rotrealms`; server/README.md): the six biomes of each exist from its client pair on and not before, a hunt plan of each open biome and a dungeon of
 each hall compile with no QA error, every walkable tile is reached, the map tile audit and the look audit are clean, the tiles hold the
 realm's own grounds only, the same bytes come twice. Needs luajit and numpy.
 
-usage: python3 -I server/tools/area_plan_tworealms_test.py
+usage: python3 -I server/tools/area_plan_tworealms_test.py [PAIR]        # one set only: 123 or 125
        python3 -I server/tools/area_plan_tworealms_test.py picture BIOME OUT.png     # the plan drawn from the committed sheets
 """
 import csv
@@ -24,8 +24,9 @@ import audit_map_tiles as AMT  # noqa: E402
 import audit_plan_look as APL  # noqa: E402
 import client_pair  # noqa: E402
 
-PAIR = client_pair.PAIR_FORGE_OBJECTS
-BIOMES = ('burning_abyss', 'burning_abyss_cave', 'burning_abyss_hall', 'astral_heaven', 'astral_heaven_cave', 'astral_heaven_hall')
+# client pair: (its themes, the key prefix of their grounds)
+SETS = {client_pair.PAIR_FORGE_OBJECTS: {'burning_abyss': 'ab_', 'astral_heaven': 'as_'}, client_pair.PAIR_ROT: {'rot_land': 'rl_', 'blight_crypt': 'tc_'}}
+KINDS = ('', '_cave', '_hall')
 MONSTERS = {'b': ('Cinderclaw', 'Infernal Demon'), 'a': ('Hellhunter Pyrarch', 'Infernal Demon')}
 fails = checks = 0
 
@@ -38,9 +39,13 @@ def ok(cond, what):
         print('FAIL', what)
 
 
+def pair_of(biome):
+    return next(pair for pair, themes in SETS.items() if any(biome.startswith(t) for t in themes))
+
+
 def plan(biome):
     """a hunt of three zones, or of three rooms in a hall"""
-    m = MONSTERS[biome[0]]
+    m = MONSTERS['a' if biome.startswith('a') else 'b']
     zones = [{'id': 'camp', 'floor': 1, 'shape': 'room', 'size': 'small', 'place': 'southwest', 'role': 'camp', 'pz': True},
              {'id': 'field', 'floor': 1, 'shape': 'room', 'size': 'large', 'place': 'northwest'},
              {'id': 'deep', 'floor': 1, 'shape': 'room', 'size': 'large', 'place': 'east'}]
@@ -61,17 +66,26 @@ def rows():
         return {int(r['server_id']): r for r in csv.DictReader(f)}
 
 
-def tests():
+def tests(only=None):
     ids = rows()
+    for PAIR, themes in SETS.items():
+        if only in (None, str(PAIR)):
+            tests_of(PAIR, themes, ids)
+    print('realms drawn by code in the planner: %d checks, %d failed' % (checks, fails))
+    return 1 if fails or not checks else 0
+
+
+def tests_of(PAIR, themes, ids):
+    names = [t + k for t in themes for k in KINDS]
     old, new = set(C.catalogue(client_pair=PAIR - 1)['biomes']), set(C.catalogue(client_pair=PAIR)['biomes'])
-    ok(new - old == set(BIOMES), 'the pair brings the six biomes and nothing else: %s' % sorted(new ^ old))
-    for biome in BIOMES:
+    ok(new - old == set(names), 'the pair brings the six biomes and nothing else: %s' % sorted(new ^ old))
+    for biome in names:
         p = plan(biome)
         r = PC.compile_plan(p, client_pair=PAIR)
         ok(not [m for l, m in r['qa'] if l == 'ERROR'], '%s: QA %s' % (biome, [q for q in r['qa'] if q[0] == 'ERROR'][:3]))
         ok(digest(r) == digest(PC.compile_plan(p, client_pair=PAIR)), biome + ': the same bytes twice')
         tiles = r['tiles']
-        side = 'ab_' if biome.startswith('b') else 'as_'
+        side = next(s for t, s in themes.items() if biome.startswith(t))
         used = {t['ground'] for t in tiles.values()}
         stray = sorted(g for g in used if ids.get(g, {'key': ''})['key'][:3] != side)
         ok(not stray, '%s: grounds of another set: %s' % (biome, stray[:5]))
@@ -85,17 +99,15 @@ def tests():
             ok(not bad, '%s: map tile audit %s' % (biome, bad))
             look = APL.audit_plan(path, client_pair=PAIR)[1]
             ok(not look, '%s: look audit %s' % (biome, list(look)[:4]))
-    print('two realms in the planner: %d checks, %d failed' % (checks, fails))
-    return 1 if fails else 0
-
 
 def picture(biome, out):
     import numpy as np
     from PIL import Image
     sys.path.insert(0, os.path.join(ROOT, 'client', 'tools', 'sprites'))
+    import gen_rot_realms as R
     import gen_two_realms as T
-    r = PC.compile_plan(plan(biome), client_pair=PAIR)
-    ids, objs, art = rows(), {o['key']: o for o, _h in T.plan()}, {}
+    r = PC.compile_plan(plan(biome), client_pair=pair_of(biome))
+    ids, objs, art = rows(), {o['key']: o for o, _h in T.plan() + R.plan()}, {}
     tiles = {k: v for src in (r['frame'], r['tiles']) for k, v in src.items()}
     xs, ys = [k[0] for k in tiles], [k[1] for k in tiles]
     x0, y0 = min(xs), min(ys)
@@ -133,4 +145,4 @@ def picture(biome, out):
 
 
 if __name__ == '__main__':
-    raise SystemExit(picture(*sys.argv[2:4]) if sys.argv[1:2] == ['picture'] else tests())
+    raise SystemExit(picture(*sys.argv[2:4]) if sys.argv[1:2] == ['picture'] else tests(*sys.argv[1:2]))
