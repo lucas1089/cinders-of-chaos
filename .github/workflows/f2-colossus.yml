@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 four revised effects
+name: F2 Unwavering Focus isolated
 on:
   push:
     branches: [media/f2-eight-cba5bb6]
@@ -20,7 +20,7 @@ jobs:
       CLIENT_BUILD: "30"
       FILM_SECONDS: "300"
       SV_MODE: new
-      SV_CLASSES_IN: elementalist,necromancer,samurai,ninja
+      SV_CLASSES_IN: samurai
       SV_FILMS: ""
     steps:
       - name: Check the inputs
@@ -278,7 +278,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: f2-four
+          name: f2-samurai
           # the MP4s, the report and the client logs (account, password and guard key cut out) only
           path: |
             ${{ runner.temp }}/spells-video/*.mp4

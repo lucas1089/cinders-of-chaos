@@ -232,7 +232,7 @@ function C.at(pos, name, who, dir)
 		dx = dx + 1
 	elseif name == "nsf_thief_focus" then
 		e = C.ids().effects.nsf_thief_focus
-		dx, dy = 0, -1
+		dx, dy = 0, -2
 	elseif name == "nsf_mystic_cage_bolt" then
 		e = C.ids().effects.nsf_mystic_rune_energy
 		dx, dy = e.dx, e.dy

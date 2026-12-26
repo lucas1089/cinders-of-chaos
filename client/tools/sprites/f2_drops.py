@@ -214,17 +214,33 @@ def add_effects(dat,src,cells):
             put(grid,k,cage(k))
         else:
             put(grid,k,np.zeros((96,96,4),dtype=np.uint8))
-    # Keep the original golden swords. The visible outfit is displaced
-    # eight pixels left of the tile centre, unlike a terrain effect.
+    # Crossed gold swords. Pin the crossing to the outfit, never to a
+    # changing per-frame bounding box (sparks move independently).
+    from PIL import ImageDraw
     for k in range(focus.phases):
-        phase=round(k*(swords.phases-1)/(focus.phases-1))
-        frame=render_thing(swords,src,phase=phase,layers='all')
-        box=frame.getbbox()
         cel=Image.new('RGBA',(32,32))
-        if box:
-            art=frame.crop(box)
-            art.thumbnail((20,22),Image.Resampling.NEAREST if hasattr(Image,'Resampling') else Image.NEAREST)
-            cel.alpha_composite(art,(max(0,9-art.width//2),14-art.height//2))
+        pen=ImageDraw.Draw(cel)
+        for sign in (1,-1):
+            def point(a,b=0):
+                return (11+sign*(a+b),21-a+b)
+            def line(a,b,c,d,color,width):
+                pen.line([point(a,b),point(c,d)],color,width=width)
+            gold='#ffcf4a'
+            pen.polygon([point(-3,-2),point(6,-2),point(10,0),point(6,2),point(-3,2)],'#392335')
+            pen.polygon([point(-3,-1),point(6,-1),point(9,0),point(6,1),point(-3,1)],gold)
+            line(-3,0,8,0,'#fffce2',1)
+            line(-3,1,5,1,'#d78021',1)
+            line(-8,0,-4,0,'#22162c',4)
+            line(-8,0,-4,0,'#bf571c',2)
+            line(-4,-3,-4,3,'#22162c',4)
+            line(-4,-3,-4,3,gold,2)
+            line(-8,-1,-8,1,gold,2)
+        for x,y in [(3,13),(19,13),(11,21)]:
+            if (k+x)%4<2:
+                pen.line((x-2,y,x+2,y),'white')
+                pen.line((x,y-2,x,y+2),'white')
+        if k==focus.phases-1:
+            cel.putalpha(cel.getchannel('A').point(lambda v:v//2))
         put(focus,k,np.array(cel))
     for group in (dat.items,dat.outfits,dat.effects,dat.missiles):
         for obj in group:
