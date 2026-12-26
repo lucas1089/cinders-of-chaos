@@ -2485,6 +2485,26 @@ def test_feedback():
         check('#900000002 | ' in run('feedback').stdout and '#900000001 | ' not in run('feedback').stdout,
               'feedback: a closed Discord bug leaves the open list')
 
+        # the bot's suggestions (O1162): the waiting and the accepted ones, never an author or a link; decided on Discord
+        import suggest_core
+        ideas = suggest_core.SuggestionStore(os.path.join(tmp, 'bot', 'suggestions.sqlite3'), clock=lambda: now)
+        for n, status in ((1, 'nova'), (2, 'aceita'), (3, 'recusada')):
+            sid = ideas.add({'title': 'Ideia %d' % n, 'summary': 'resumo \u202e dela'}, 7000 + n, 515151, 'https://discord.example/y')
+            if status != 'nova':
+                ideas.set_status(sid, status, 'nota')
+        ideas.add_report(2, 7100, 616161)
+        ideas.close()
+        r = run('feedback')
+        heads = [l for l in r.stdout.splitlines() if l.startswith('#8000')]
+        check([h.split(' ')[0] for h in heads] == ['#800000002', '#800000001'] and ' | suggestion | open | pos 0,0,0 | Discord #2 Entra 2 pedidos' in heads[0],
+              'feedback: the suggestions of Discord: ' + r.stdout + r.stderr)
+        check('  Ideia 1: resumo dela' in r.stdout and '#900000002 | ' in r.stdout, 'feedback: suggestions after the bugs: ' + r.stdout)
+        check('515151' not in r.stdout and 'discord.example' not in r.stdout, 'feedback: no author or link of a suggestion')
+        r = run('feedback', '--all', '--category', 'suggestion')
+        check('#800000003 | ' in r.stdout and 'closed: Não entra: nota' in r.stdout and '#9000' not in r.stdout, 'feedback --category suggestion: ' + r.stdout)
+        r = run('feedback-close', '800000001')
+        check(r.returncode != 0 and 'feedback-suggestion' in r.stderr, 'feedback-close: a suggestion is decided on Discord: ' + r.stderr)
+
 
 def test_metrics():
     """chaos-ctl.sh metrics [--json]"""

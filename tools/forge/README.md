@@ -584,6 +584,79 @@ Testar numa cópia roda os testes de itens do servidor. Gravar escreve quatro ar
 
 O item só aparece no jogo depois da atualização do servidor, e só com o par da peça (100 ou 113) ou mais novo.
 
+### Mapa de ligações (O1157)
+
+Aba Ligações. Procure um item, um monstro ou um NPC pelo nome ou pelo número. A página mostra todos os lugares do jogo que citam ele: saque, missões, chefes, masmorras, mapa, lojas e registros.
+
+- O desenho mostra quem aparece junto dele. Um clique num vizinho troca o centro, e o caminho fica no alto para voltar.
+- A página diz quantos lugares precisam de ajuste se ele sair do jogo. Tabelas de nomes, sons e figuras ficam em Registros e não contam.
+- Abrir leva à ferramenta que edita aquele lugar.
+- Um número igual que pode ser outra coisa, como um tempo ou uma vida, fica na lista Talvez.
+
+A busca lê os arquivos Lua, csv, json e xml do servidor. Arquivos gerados ficam de fora, porque a fonte deles já aparece. O mapa `.otbm` e o cliente não entram. Nada é gravado.
+
+### Jornada do jogador (O1158)
+
+Aba Jornada. Mostra o que abre em cada nível, do 1 ao 2500, numa linha de horas de jogo ou de níveis: sistemas, história, caçadas, fendas, masmorras, waystones, chefes, metas e as magias de uma classe.
+
+- As faixas escuras são os trechos longos sem novidade. O tamanho mínimo é seu, em horas, e você escolhe o que conta como novidade.
+- A tabela diz o que veio antes e o que vem depois de cada trecho.
+- Mundo troca entre a campanha e o mapa antigo.
+- Um sistema desligado aparece como círculo vazio e não conta.
+
+As horas vêm do modelo de níveis do servidor, para um jogador comum sozinho. Elas não foram medidas no jogo. Nada é gravado.
+
+Um sistema novo com `minLevel` no config precisa de uma linha em `SYSTEMS` de `journey.lua`. O teste avisa.
+
+### Artesanato e coleções (O1159)
+
+Aba Artesanato. Cada sistema mostra seus números e o que eles pedem de um jogador no nível escolhido: abates, ouro e horas. Estão ali orbes, gemas, essências, runas de encaixe, cubo de receitas, forja de raridade, troféus, joias da árvore, álbum de almas e conjuntos de cartas.
+
+- Mude um número e a conta se refaz, com o valor de antes ao lado.
+- A garantia do Divine e a das joias acompanham a chance sozinhas.
+- Testar numa cópia roda os testes e os modelos do servidor que leem aqueles arquivos.
+- Gravar muda só aqueles números, com backup, e refaz os arquivos gerados. Desfazer volta atrás.
+- Cartas e Receitas das mesas são para consulta. Um item abre no mapa de ligações.
+
+As contas usam a caça comum: os abates e o ouro por hora dos modelos do servidor e a mistura de monstros mágicos, raros e lendários. Bônus de achado, eventos e baús ficam de fora, então o tempo real costuma ser menor. As receitas das mesas são do jogo base, e a Forge não muda elas.
+
+### Loja e passe (O1160)
+
+Aba Loja, em três partes.
+
+- **Vitrine:** os destaques de cada semana, já sorteados como o servidor vai sortear, pelas próximas oito semanas. Dali se muda quantos são, o desconto e o que entra no sorteio. As promoções e a marca de novidade têm data de começo e de fim.
+- **Ofertas e preços:** cada oferta com o preço, o que ela dá e o botão Tirar da loja. O provador veste a peça no personagem, nas quatro direções.
+- **Passe:** o que se compra do passe. A trilha e os prêmios ficam na aba Temporada.
+
+A cada mudança, as regras de preço do servidor respondem embaixo: desconto fora do limite, coin que vira ouro, oferta que dá poder. O preço de uma aparência é livre, de 80 a 800 coins. Os preços do Pacto, do Premium, dos pacotes, dos serviços e dos consumíveis foram aprovados um a um, e um teste do servidor guarda cada valor.
+
+Asas, capas e peças de cabeça compradas têm o preço na tabela da arte, e aqui ele só aparece. Os trajes e montarias vêm de uma lista gerada: a Forge grava o preço na lista e também na ferramenta que a gera. Os pacotes de coins em dinheiro não estão nesta aba.
+
+### Conquistas, títulos e contos (O1161)
+
+Aba Conquistas, em três partes.
+
+- **Conquistas:** a lista inteira, nos dois idiomas. Uma conquista nova espera por uma de três coisas: abater um monstro certo número de vezes, chegar a uma zona da campanha ou terminar um conto. A Forge escreve um primeiro texto, e você muda à vontade. Dali saem também os pontos, o título do jogador e a recompensa.
+- **Títulos:** cada título do jogo com o sistema que o dá. Os que saem de mais de um sistema aparecem primeiro.
+- **Contos:** cada conto com o nível, os passos e a conquista dele. Um conto novo nasce na aba Nova caçada.
+
+No abate, conta todo jogador que feriu o monstro. O bicho invocado conta para o dono. Quem já terminou o conto ganha a conquista no próximo login. Abates e zonas visitadas contam a partir da instalação.
+
+Uma conquista tirada da lista guarda os pontos de quem já ganhou, e o nome interno dela nunca volta a ser usado. Só as feitas aqui podem sair.
+
+### Tarefas e ideias (O1162)
+
+Aba Tarefas: um quadro com quatro colunas, Chegou, A fazer, Fazendo e Feito. Cada cartão muda de coluna arrastando ou pela lista embaixo dele.
+
+- **Suas tarefas:** o botão Nova tarefa.
+- **Relatos dos jogadores:** no app admin, Painel > Bugs e sugestões > Copiar tudo. O texto colado traz os relatos feitos no jogo, com o lugar no mapa, e os bugs e as sugestões do Discord. Colar de novo só atualiza: o que o servidor encerrou vai para Feito ou Não vai entrar, e o que você escreveu fica.
+
+Em cada cartão há botões com a ferramenta que resolve. A Forge procura no texto nomes de item, monstro, NPC, magia, zona e conto, e depois palavras do assunto. Um relato com lugar abre o Editor naquele ponto. Se ela errar, escolha a aba dentro do cartão.
+
+Um bug do Discord em Feito ganha o botão Publicar a correção. Quando o servidor atualiza, o bot fecha o bug e responde aos jogadores. As sugestões se decidem na mensagem do bot no Discord.
+
+O quadro fica em `tools/forge/out/ideas.json`, só neste computador. A lista não traz nome, conta nem endereço de jogador.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

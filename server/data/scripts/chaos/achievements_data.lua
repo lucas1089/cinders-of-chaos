@@ -10,6 +10,8 @@
 --   points    achievement points (5 / 10 / 15 / 25 / 50)
 --   stat      the progress counter it reads (see "Stats" below); unlocked when stat >= target
 --   target    the threshold (default 1)
+--   watch     instead of stat (O1161, the Forge writes these): {monster = "type name"} with a target, {zone = "id of a campaign zone"}
+--             or {tale = "key of a tale"}
 --   all       instead of stat: a list of stats that must each be at least 1 (progress = how many are)
 --   hidden    true: shown as "???" until unlocked
 --   title     optional title for the name plate (titles.lua, source "achievement"; !title or the window to pick it)
@@ -556,5 +558,6 @@ return {
 			reward = {exclusives = {{key = "aura_murmuration", name = "aura Ashen Murmuration"}}}},
 		{id = "ambushed_legend", cat = "secrets", name = "Out of the Frying Pan",
 			desc = "Kill a legendary monster that ambushed you.", points = 15, stat = "ambush_legendary", hidden = true}
+		-- ------------------------------------------------------------------ made in the Forge (O1161): new rows go here, at the end
 	}
 }

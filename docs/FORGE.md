@@ -250,6 +250,12 @@ e o servidor os liga ao iniciar. Detalhes: `tools/forge/README.md` "Mecanismos (
   - **Jogadores:** o que os jogadores fazem de verdade, colado do app admin: mortes no mapa, caçadas vazias, chefes que ninguém vence, magias sem uso (O1149).
   - **Builds:** dois personagens montados lado a lado, com dano, vida e tempo em cada chefe (O1155).
   - **Montador de únicos:** um item único inteiro a partir de uma peça livre, com efeito, texto nos dois idiomas, quem larga e a força contra a faixa (O1156).
+  - **Ligações:** tudo que usa um item, um monstro ou um NPC, e o que precisa de ajuste sem ele (O1157).
+  - **Jornada:** o que abre em cada nível, as horas de jogo até lá e os trechos longos sem novidade (O1158).
+  - **Artesanato:** orbes, gemas, essências, runas, cubo, forja de raridade, troféus, joias, álbum e conjuntos de cartas, com abates, ouro e horas ao lado de cada número (O1159).
+  - **Loja:** preços, destaques da semana, promoções, marca de novidade e o que sai da loja, com as regras de preço do servidor e um provador de aparências (O1160).
+  - **Conquistas:** conquistas ligadas a monstro, zona ou conto, nos dois idiomas, os títulos de todos os sistemas com os repetidos à vista, e os contos (O1161).
+  - **Tarefas:** quadro do que fazer, com os bugs e as sugestões dos jogadores colados do app admin, e o botão da ferramenta certa em cada cartão (O1162).
   - **Histórico:** o antes e o depois de qualquer conteúdo, separado em partes com nome, e a volta de uma parte só (O1154).
   - **Economia:** o que uma mudança de saque ou de preço faz com o ouro do servidor em semanas, o jogo publicado contra os arquivos de agora, com hipóteses (O1153).
   - **Raides e eventos:** masmorras, raide, invasões e mini-eventos: salas, grupos, fases, ondas e prêmios, com o tempo de cada luta (O1150).

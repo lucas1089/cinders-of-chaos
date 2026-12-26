@@ -295,8 +295,8 @@ function T.reward(player, t)
 			local n = M.sagaDone(t.saga, stateFn(player))
 			info(player, string.format(M.t(C().ui.chapter, lang), M.t(sg.name, lang), n, #M.chapters(t.saga)))
 		end
-		T.syncSagas(player)
 	end
+	T.syncSagas(player)
 end
 
 -- the achievement counters of the sagas (chapters done): set at every turn-in and at login (retroactive)
@@ -304,7 +304,14 @@ function T.syncSagas(player)
 	if not (ChaosAchievements and ChaosAchievements.set) then
 		return 0
 	end
-	local n = 0
+	local n, state = 0, stateFn(player)
+	if ChaosAchievements.reached then -- O1161: an achievement may wait for one tale
+		for _, t in ipairs(C().tales) do
+			if M.state(t, state(t)) == M.cfg().done then
+				pcall(ChaosAchievements.reached, player, "tale", t.key)
+			end
+		end
+	end
 	for _, r in ipairs(M.sagaStats(stateFn(player))) do
 		if r.value > 0 then
 			pcall(ChaosAchievements.set, player, r.stat, r.value)

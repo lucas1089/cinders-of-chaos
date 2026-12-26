@@ -12,7 +12,7 @@ local index = K.build(data)
 
 -- ------------------------------------------------------------------ the list
 eq(#index.problems, 0, "no problems in achievements_data.lua: " .. table.concat(index.problems, "; "))
-eq(#index.list >= 60 and #index.list <= 200, true, "60-200 achievements (" .. #index.list .. ")")
+eq(#index.list >= 60 and #index.list <= 400, true, "60-400 achievements (" .. #index.list .. ")") -- the Forge adds more (O1161)
 local perCat, titles, rewards, hidden = {}, 0, 0, 0
 for _, def in ipairs(index.list) do
 	perCat[def.cat] = (perCat[def.cat] or 0) + 1
@@ -43,6 +43,20 @@ local bad = K.build({categories = {{key = "a", name = "A"}}, list = {
 	{id = "longtitle", cat = "a", name = "T", points = 5, stat = "x", title = string.rep("x", 30)}
 }})
 eq(#bad.problems, 5, "five problems"); eq(#bad.list, 1, "only the good entry"); eq(bad.list[1].name, "Fine", "the first ok wins")
+
+-- O1161: an achievement that waits for a monster, a zone or a tale
+local function row(id, watch, more)
+	local r = {id = id, cat = "a", name = id, desc = "d", points = 5, watch = watch}
+	for k, v in pairs(more or {}) do r[k] = v end
+	return r
+end
+local wi = K.build({categories = {{key = "a", name = "A"}}, list = {row("drakes", {monster = "Ash Drake"}, {target = 50}), row("drake", {monster = "ash drake"}),
+	row("moor", {zone = "p1_z01"}), row("bones", {tale = "bone_choir"}), row("two", {monster = "Rat", zone = "x"}), row("odd", {boss = "Rat"}), row("both", {monster = "Rat"}, {stat = "x"}),
+	row("often", {zone = "x"}, {target = 2}), row("none", {})}})
+eq(#wi.problems, 5, "five watches refused: " .. table.concat(wi.problems, "; ")); eq(#wi.list, 4, "four kept")
+eq(table.concat(K.watching(wi, "monster", "Ash Drake"), ","), "w_drakes,w_drake", "both wait for the drake, any case")
+eq(#K.watching(wi, "zone", "p1_z01"), 1); eq(#K.watching(wi, "tale", "nothing"), 0); eq(#K.watching(wi, "faction", "x"), 0)
+eq(#K.evaluate(wi, {w_drakes = 49, w_moor = 1}, {}), 1, "the zone, not yet the drakes"); eq(#K.evaluate(wi, {w_drakes = 50}, {}), 1, "fifty drakes")
 
 -- ------------------------------------------------------------------ stats
 local s = {}
@@ -398,6 +412,33 @@ do
 	eq(got.wb_kills, 1, "after a reload: a world boss counts once")
 	eq(got.goblin_escaped, 1, "after a reload: a goblin that got away counts once")
 	eq(ran, 3, "after a reload: the originals ran once")
+	-- O1161: the kill of a watched monster goes to every player who hurt it, once, a summon's to its master; a zone and a tale are reached
+	do
+		local progressed, reached = {}, {}
+		A.progress = function(who, stat, n) progressed[#progressed + 1] = who:getName() .. ":" .. stat .. ":" .. n end
+		A.set = function(who, stat, v) reached[#reached + 1] = who:getName() .. ":" .. stat .. ":" .. v end
+		A.index.watch.monster["ash drake"], A.index.watch.zone["p1_z01"], A.index.watch.tale["bone_choir"] = {"w_drakes"}, {"w_moor"}, {"w_bones"}
+		local dan = mkPlayer(11, "Dan")
+		for _, p in ipairs({cid, dan}) do
+			p.isPlayer = function() return true end p.getMaster = function() end p.getLevel = function() return 100 end p.getParty = function() end
+		end
+		local wolf = {getMaster = function() return dan end}
+		local rat = {isPlayer = function() return false end, getMaster = function() end}
+		Creature = function(id) return ({[109] = cid, [500] = wolf, [111] = dan, [7] = rat})[id] end
+		local function dead(id, name)
+			return {getId = function() return id end, isMonster = function() return true end, getMaster = function() end, getName = function() return name end,
+				getDamageMap = function() return {[109] = {}, [500] = {}, [111] = {}, [7] = {}, [999] = {}} end}
+		end
+		local onKill = registeredT.ChaosAchievementsKill.onKill
+		onKill(cid, dead(9001, "Ash Drake"))
+		onKill(dan, dead(9001, "Ash Drake")) -- the engine calls the last hit and the most damage
+		table.sort(progressed)
+		eq(table.concat(progressed, " "), "Cid:w_drakes:1 Dan:w_drakes:1", "each hunter once")
+		onKill(cid, dead(9002, "Rotworm"))
+		eq(#progressed, 2, "another monster counts for nobody")
+		A.reached(cid, "zone", "p1_z01") A.reached(cid, "zone", "p1_z02") A.reached(dan, "tale", "bone_choir")
+		eq(table.concat(reached, " "), "Cid:w_moor:1 Dan:w_bones:1", "the zone and the tale")
+	end
 	A.progress, A.set, Player, Monster = keep[1], keep[2], keep[3], keep[4]
 	ChaosLeaderboard, ChaosWorldBoss, ChaosTreasureGoblin = nil, nil, nil
 	ChaosCosmetics, ChaosTitles, json = nil, nil, nil

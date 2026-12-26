@@ -1174,6 +1174,10 @@ do
 			ok(#t > 20 and not t:find("%%[sd]"), "set text " .. name .. " " .. lang .. ": " .. t)
 		end
 	end
+	-- numbers of this test's own from here on: the config's are the card set model's to hold, and change without a change here
+	for name, own in pairs({Fire = {pct = 1.4}, Earth = {pct = 1.5, ticks = 4}, Death = {pct = 1.5, maxShare = 1}, Holy = {pct = 0.5, cooldownMs = 3000}, Energy = {percent = 15, ms = 1500}}) do
+		for k, v in pairs(own) do S.by[name][k] = v end
+	end
 	eq(K.setBonusText("en", "Fire"), "Your Fire damage: +1.4% increased damage (a card set adds at most 4 to the one damage pool).", "Fire text")
 	eq(K.setBonusText("en", "Energy"), "Your Energy hits slow the target by 15% for 1.5 seconds.", "Energy text")
 	eq(K.setBonusText("en", "Earth"), "Your Earth hits poison the target for 1.5% of the hit over 4 seconds.", "Earth text")

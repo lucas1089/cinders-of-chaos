@@ -379,6 +379,7 @@
       body.innerHTML = `
         <div class="section-box">
           <h3 class="section-title">Monstros (${u.monsters.length})</h3>
+          <button type="button" class="btn-chip" data-links>Ver no mapa de ligações</button>
           <div class="used-list">
             ${u.monsters.map((m) => `<div class="used-row">
               ${m.id ? `<button type="button" class="used-link" data-jump-mon="${esc(m.id)}">${esc(m.name)}</button>` : `<span>${esc(m.name)}</span>`}
@@ -521,6 +522,8 @@
       markDirty();
     });
 
+    const links = body.querySelector('[data-links]');
+    if (links) links.addEventListener('click', () => window.ForgeLinks.open('item', istate.detail.id).catch((e) => B().toast(e.message, true)));
     body.querySelectorAll('[data-jump-mon]').forEach((btn) => {
       btn.addEventListener('click', () => {
         B().switchTab('monsters');
