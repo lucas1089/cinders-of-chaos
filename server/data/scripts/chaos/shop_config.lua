@@ -277,17 +277,7 @@ local cfg = {
 					description = "Once per account, up to level 50: Gale Ring aura, 100 Great Spirit Potions, 100 Supreme Health Potions.",
 					-- 100 Supreme Health Potions (30) replace the 5 Stamina Extensions (40) on 2026-10-15: no stamina for coins
 					parts = {"aura:17", "item:8472x100", "item:26031x100",
-						{kind = "pact", days = 3, cost = 30, name = "3 days of the Chaos Pact"}}},
-				{kind = "bundle", key = "starter:adventurer", oncePerAccount = true, maxLevel = 150, gift = false, cost = 450,
-					name = "Adventurer Pack", icon = 1988,
-					description = "Once per account, up to level 150: Loot Bag, Armoured War Horse, 100 Ultimate Health and 100 Great Mana Potions.",
-					parts = {"service:pouch:loot", "mount:23", "item:8473x100", "item:7590x100",
-						{kind = "pact", days = 7, cost = 70, name = "7 days of the Chaos Pact"}}},
-				{kind = "bundle", key = "starter:champion", oncePerAccount = true, maxLevel = 300, gift = false, cost = 750,
-					name = "Champion Pack", icon = 2160,
-					description = "Once per account, up to level 300: Auto Seller, Discoverer outfit with addons, 100 Supreme Health Potions.",
-					parts = {"unlock:autoSeller", "outfit:999", "item:26031x100",
-						{kind = "pact", days = 14, cost = 140, name = "14 days of the Chaos Pact"}}}
+						{kind = "pact", days = 3, cost = 30, name = "3 days of the Chaos Pact"}}}
 			}
 		},
 		-- >>> Founder Pack (O322, owner 2026-10-29): two time-limited packs of cosmetics that never return, one per account and
@@ -296,6 +286,33 @@ local cfg = {
 		-- It stays second: tools/store_model.lua reads the Starter packs as categories[1].
 		dofile("data/scripts/chaos/founder_config.lua").store.pack,
 		-- <<< Founder Pack
+		{
+			-- the packs (O1175, owner 2026-12-26: "pode fazer os dois"), in place of the Adventurer and Champion packs: once per
+			-- account, no level limit. `pack`: the price is the smaller of `cost` and `pct` % off what the parts cost this player
+			-- now (parts owned already left out, sales and the account discount counted: shop.lua Shop.personalBundle), so the
+			-- saving shown is the true one. `hero`: a big card on the store's home page (client game_shop)
+			name = "Value Packs", icon = {item = 1988},
+			offers = {
+				{kind = "bundle", key = "pack:essentials", pack = true, hero = true, oncePerAccount = true, gift = false, cost = 599, pct = 20,
+					name = "Essentials Pack", icon = 32081,
+					description = "Once per account: 30 days of Premium, the Loot Bag and the Auto Seller.",
+					parts = {"premium:30", "service:pouch:loot", "unlock:autoSeller"}},
+				{kind = "bundle", key = "pack:comfort", pack = true, hero = true, oncePerAccount = true, gift = false, cost = 1119, pct = 20,
+					name = "Total Comfort Pack", icon = 16101, pactNote = false,
+					description = "Once per account: 30 days of the Chaos Pact and Premium, the Loot Bag and the four pouches for orbs, keys, gems and runes.",
+					-- the Pact part costs what the Pacto Completo adds to Premium (499 - 299), the cheapest way to buy the two
+					parts = {{kind = "pact", days = 30, cost = 200, source = "complete", required = true, icon = 16101, name = "30 days of the Chaos Pact"},
+						"premium:30", "service:pouch:loot", "service:pouch:orbs", "service:pouch:keys", "service:pouch:gems", "service:pouch:runes"}},
+				{kind = "bundle", key = "pack:organizer", pack = true, oncePerAccount = true, gift = false, cost = 519, pct = 20,
+					name = "Organizer Pack", icon = 32082,
+					description = "Once per account: the four pouches that sort your orbs, Rift Keys, gems and runes while you hunt.",
+					parts = {"service:pouch:orbs", "service:pouch:keys", "service:pouch:gems", "service:pouch:runes"}},
+				{kind = "bundle", key = "pack:style", pack = true, oncePerAccount = true, gift = false, cost = 759, pct = 20,
+					name = "Style Pack", icon = 2187,
+					description = "Once per account: the Armoured War Horse mount, Vorondor Flames wings and the Ember orbiting aura.",
+					parts = {"mount:23", "wings:7", "unlock:cosmetic_orbit_ember"}}
+			}
+		},
 		{
 			-- cosmetic sets at 20-25% off the parts; the parts a player owns already are left out of the bundle and its
 			-- price (shop.lua Shop.personalBundle), a bundle whose parts are all owned is not shown

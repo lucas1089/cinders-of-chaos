@@ -966,6 +966,15 @@ end
 death:register()
 
 -- ---------------------------------------------------------------- store
+-- the character has this pouch, or gets it back at its next login (regrant): a store pack leaves it out (shop.lua)
+function PO.has(player, kind)
+	if not KIND_BIT[kind or ""] then
+		return false
+	end
+	local bits = math.max(0, player:getStorageValue(cfg().storage.regrant))
+	return PO.owned(player)[kind] ~= nil or math.floor(bits / KIND_BIT[kind]) % 2 == 1
+end
+
 function PO.storeCheck(player, kind)
 	local k = cfg().kinds[kind or ""]
 	if not k then

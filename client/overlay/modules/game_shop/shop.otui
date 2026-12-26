@@ -242,6 +242,138 @@ ShopCardImage < ShopCard
     image-fixed-ratio: true
     phantom: true
 
+// ---------------------------------------------------------------- the big card of a pack (O1175, home page): the name, the
+// pictures of its parts, two lines on what it is, the price with the sum of the parts struck through and what it saves
+ShopHeroCard < UIWidget
+  size: 240 148
+  image-source: /images/chaos/kit/card
+  image-border: 6
+  focusable: false
+  change-cursor-image: true
+  cursor: pointer
+
+  $hover:
+    image-source: /images/chaos/kit/card_hover
+
+  $checked:
+    image-source: /images/chaos/kit/card_hover
+
+  UIWidget
+    id: seam
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 1 6 0 6
+    height: 2
+    background-color: #ec8233
+    phantom: true
+
+  ChaosKitHeading
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: badge.left
+    margin-top: 10
+    margin-left: 12
+    margin-right: 4
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitCaption
+    id: badge
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 10
+    margin-right: 10
+    size: 48 16
+    text-align: center
+    color: #e3c04f
+    image-source: /images/chaos/kit/panel
+    image-border: 2
+    visible: false
+    phantom: true
+
+  UIWidget
+    id: parts
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 34
+    margin-left: 12
+    margin-right: 8
+    height: 32
+    layout:
+      type: horizontalBox
+      spacing: 2
+
+  ChaosKitCaption
+    id: sub
+    anchors.top: parts.bottom
+    anchors.left: title.left
+    anchors.right: parent.right
+    margin-top: 6
+    margin-right: 10
+    height: 40
+    text-wrap: true
+    text-align: topleft
+    phantom: true
+
+  UIWidget
+    id: coin
+    anchors.left: title.left
+    anchors.bottom: parent.bottom
+    margin-bottom: 12
+    size: 9 9
+    image-source: /images/ui/goldcoin
+    phantom: true
+
+  ChaosKitHeading
+    id: price
+    anchors.left: coin.right
+    anchors.verticalCenter: coin.verticalCenter
+    margin-left: 4
+    text-auto-resize: true
+    color: #e3c04f
+    phantom: true
+
+  ChaosKitCaption
+    id: oldPrice
+    anchors.left: price.right
+    anchors.verticalCenter: price.verticalCenter
+    margin-left: 6
+    text-auto-resize: true
+    visible: false
+    phantom: true
+
+    UIWidget
+      id: strike
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      height: 1
+      background-color: #f07a66
+      phantom: true
+
+  ChaosKitCaption
+    id: saving
+    anchors.right: parent.right
+    anchors.verticalCenter: coin.verticalCenter
+    margin-right: 10
+    text-auto-resize: true
+    color: #5fb35a
+    phantom: true
+
+// a part of a pack: 32 x 32 with its name and price in the tooltip
+ShopPartItem < UIItem
+  size: 32 32
+  virtual: true
+  focusable: false
+
+ShopPartCreature < UICreature
+  size: 32 32
+  focusable: false
+
 // ---------------------------------------------------------------- the home page sections
 // a titled strip: the name, a subtle line (the weekly timer), See all, the cards in a grid (shop.lua sets the height)
 ShopSection < ChaosKitPanel
@@ -279,6 +411,45 @@ ShopSection < ChaosKitPanel
     margin-top: 10
     $mobile:
       margin-top: 16
+    height: 72
+    layout:
+      type: grid
+      flow: true
+      cell-size: 168 72
+      cell-spacing: 8
+
+// the packs: the big cards over the other ones
+ShopPackSection < ChaosKitPanel
+  height: 100
+  margin-bottom: 8
+  padding: 8
+
+  ChaosKitHeading
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    text-auto-resize: true
+    phantom: true
+
+  UIWidget
+    id: heroes
+    anchors.top: title.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 10
+    height: 148
+    layout:
+      type: grid
+      flow: true
+      cell-size: 240 148
+      cell-spacing: 8
+
+  UIWidget
+    id: grid
+    anchors.top: heroes.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 8
     height: 72
     layout:
       type: grid

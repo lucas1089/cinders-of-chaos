@@ -632,7 +632,7 @@ do
 	-- live test winpkg-35: the Everfull Ration (a store service, not an item offer) had no source
 	has(storeCtx.storeFood.item.id, "store", "Everfull Ration", "the Everfull Ration in the store")
 	has(storeCtx.pouches.kinds.loot.id, "store", "Loot Bag", "a store pouch")
-	has(storeCtx.pouches.kinds.loot.id, "store", "Adventurer Pack", "a pouch as a bundle part")
+	has(storeCtx.pouches.kinds.loot.id, "store", "Essentials Pack", "a pouch as a bundle part")
 	do
 		local r = idx.items[storeCtx.storeFood.item.id].rows.store[1]
 		eq(r.d, "Store > Convenience", "the store row names its category")

@@ -434,7 +434,7 @@ local function entry(offer, ctx)
 	end
 	if offer.kind == "bundle" and offer.listSum and offer.listSum > cost then
 		oldCost = offer.listSum
-		table.insert(tags, 1, (offer.oncePerAccount and "Starter" or "Bundle") .. " -" ..
+		table.insert(tags, 1, (offer.pack and "Pack" or offer.oncePerAccount and "Starter" or "Bundle") .. " -" ..
 			math.floor((offer.listSum - cost) * 100 / offer.listSum + 0.5) .. "%")
 	end
 	return {offer = offer, cost = cost, oldCost = oldCost, tags = tags}
@@ -442,7 +442,56 @@ end
 
 -- a discount bundle (pct) for this player: the parts the player owns already are left out and lower the price; nil when
 -- every part is owned (the bundle is hidden). Bundles with a fixed cost (the starter packs) stay as they are.
-function Shop.personalBundle(player, o)
+-- A pack (`pack`, O1175) has both a cost and a pct: it costs the smaller of the two, counted on what its parts cost this
+-- player now (a sale, the account discount), so the saving shown is never more than the real one.
+local function packPart(player, p, ctx, owned)
+	local cost = K.price(p, p.category, ctx, p.parent)
+	local mine = Shop.personalOffer(player, p, owned)
+	if mine.accountPct then
+		cost = math.min(cost, K.discountCost(p.cost, mine.accountPct))
+	end
+	return cost
+end
+
+local function partOwned(player, p)
+	local ok, has = pcall(Shop.owns, player, p)
+	if ok and has then
+		return true
+	end
+	if p.kind == "service" and ChaosShopServices and ChaosShopServices.has then
+		ok, has = pcall(ChaosShopServices.has, player, p)
+		return ok and has == true
+	end
+	return false
+end
+
+function Shop.personalBundle(player, o, ctx, owned)
+	if o.pack and o.resolved then
+		local parts, costs, sum, have = {}, {}, 0, 0
+		for _, p in ipairs(o.resolved) do
+			if partOwned(player, p) then
+				have = have + 1
+			else
+				parts[#parts + 1] = p
+				costs[#parts] = packPart(player, p, ctx or Shop.context(), owned)
+				sum = sum + costs[#parts]
+			end
+		end
+		if #parts == 0 then
+			return nil
+		end
+		local c = {}
+		for k, v in pairs(o) do
+			c[k] = v
+		end
+		c.resolved, c.partCosts, c.listSum = parts, costs, sum
+		c.cost = math.min(o.cost, K.bundleCost({pct = o.pct}, sum))
+		if have > 0 then
+			c.ownedParts = have
+			c.description = (o.description or "") .. string.format(" You own %d of its parts: they are left out of the price.", have)
+		end
+		return c
+	end
 	if o.kind ~= "bundle" or not o.pct or not o.resolved then
 		return o
 	end
@@ -531,7 +580,7 @@ function Shop.view(player, t)
 	for _, cat in ipairs(CATS) do
 		local offers = {}
 		for _, o in ipairs(cat.rotationOnly and {} or cat.offers) do -- rotationOnly: sold only through "This week"
-			local mine = visible(o) and Shop.personalBundle(player, o) or nil
+			local mine = visible(o) and Shop.personalBundle(player, o, ctx, owned) or nil
 			if mine then
 				offers[#offers + 1] = entry(Shop.personalOffer(player, mine, owned), ctx)
 			end
@@ -661,7 +710,8 @@ local function localDescription(player, text)
 	return ok and out or text
 end
 
-local function clientOffer(e, player)
+local clientOffer
+function clientOffer(e, player)
 	local offer = e.offer
 	local view = {cost = e.cost, oldCost = e.oldCost, title = offer.name, description = offer.description or ""}
 	if e.tags and #e.tags > 0 then
@@ -728,6 +778,15 @@ local function clientOffer(e, player)
 		end
 	end
 	view.title = view.title or "Offer"
+	-- a pack shows what is in it: the picture, the name and today's price of each part; `hero` is a big card of the home page
+	if offer.pack then
+		view.hero = offer.hero or nil
+		view.parts = {}
+		for i, p in ipairs(offer.resolved or {}) do
+			local v = clientOffer({offer = p, cost = (offer.partCosts or {})[i] or p.cost}, player)
+			view.parts[i] = {title = v.title, cost = v.cost, type = v.type, item = v.item, count = v.count, outfit = v.outfit}
+		end
+	end
 	view.gift = giftable(offer) or nil
 	-- >>> Cosmetics: a preview (an effect only the buyer sees, or the colour) for cosmetic unlocks (cosmetics.lua)
 	if offer.kind == "unlock" and ChaosCosmetics and ChaosCosmetics.offerPreview then
@@ -746,6 +805,8 @@ local function clientOffer(e, player)
 	end
 	return view
 end
+
+Shop.clientOffer = clientOffer
 
 -- the icon of a category or a parent into entry: icon = {item, count?} or {outfit}; first = its first offer
 local function iconInto(entry, icon, first, player)
