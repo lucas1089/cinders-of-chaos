@@ -153,9 +153,11 @@ try:
     # wide_spell_ids (B4: new spells require chaosWideSpellIds = true)
     ok(status(L.check_wide_spell_ids(cfg_lua)) == 'OK', 'wide_spell_ids true is OK')
     r = L.check_wide_spell_ids('chaosWideSpellIds = false\n')
-    ok(status(r) == 'FAIL' and 'widespellids-on' in r[2], 'wide_spell_ids false is FAIL: ' + r[2])
+    ok(status(r) == 'FAIL' and 'widespellids-on' in r[2] and 'register_spells.py' in r[2],
+       'wide_spell_ids false is FAIL with widespellids-on + register_spells.py: ' + r[2])
     r = L.check_wide_spell_ids('maxPlayers = 300\n')
-    ok(status(r) == 'FAIL' and 'not set' in r[2], 'wide_spell_ids missing is FAIL: ' + r[2])
+    ok(status(r) == 'FAIL' and 'not set' in r[2] and 'register_spells.py' in r[2],
+       'wide_spell_ids missing is FAIL: ' + r[2])
     ok(status(L.check_wide_spell_ids('-- chaosWideSpellIds = true\n')) == 'FAIL', 'wide_spell_ids commented true is FAIL')
     ok(status(L.check_wide_spell_ids(None)) == 'FAIL', 'wide_spell_ids unreadable file is FAIL')
 

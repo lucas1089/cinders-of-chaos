@@ -377,10 +377,12 @@ def check_wide_spell_ids(text, path='config.lua'):
     v = lua_value(strip_comments(text), 'chaosWideSpellIds')
     if v is True:
         return ok(name, 'chaosWideSpellIds = true: 16-bit spell ids are on (new spells work).')
+    remedy = ('Run chaos-ctl.sh widespellids-on, re-run register_spells.py '
+              '(or Atualizar servidor / install_all.py --only spells) to uncomment the new spells, then restart.')
     if v is False:
-        return fail(name, 'chaosWideSpellIds = false: new spells need 16-bit spell ids. Run chaos-ctl.sh widespellids-on, then restart.')
-    return fail(name, 'chaosWideSpellIds is not set or unreadable in %s: engine defaults to false and new spells fail. '
-                'Run chaos-ctl.sh widespellids-on, then restart.' % path)
+        return fail(name, 'chaosWideSpellIds = false: new spells need 16-bit spell ids. ' + remedy)
+    return fail(name, 'chaosWideSpellIds is not set or unreadable in %s: engine defaults to false and new spells fail. %s'
+                % (path, remedy))
 
 
 def check_launch_date(text, given, path=LAUNCH_FILE):
