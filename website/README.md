@@ -923,8 +923,9 @@ USD x `brlPerUsd` (5), so the two prices never drift. The game server credits ev
    the player: `cancelled` (a Mercado Pago charge is cancelled; a PayPal order is simply never captured). The page's
    "Cancel this donation" link and PayPal's cancel link (`&order=N&cancel=1`) only open a confirmation; the order is
    cancelled by its POST form with the page's CSRF token, so a link alone cannot cancel a donation. A refund or
-   chargeback before crediting: `refunded` (also a partial refund: Mercado Pago keeps such a payment "approved" with
-   an amount refunded, which counts as a refund). After crediting: flagged on the row; the game server takes back the coins
+   chargeback before crediting: `refunded`, no coins. A part refunded before the credit (Mercado Pago keeps such a payment
+   "approved" with an amount refunded): the order is `paid` and the part is noted on the row first, so the game credits
+   all of it and takes the coins of the part back (O1169). After crediting: flagged on the row; the game server takes back the coins
    still unspent (`removeCoinsOnReversal`) and staff see it in the admin panel (Store > Donations: refunds and
    chargebacks). No charge after 10 minutes (worker down): `failed`.
 
@@ -938,7 +939,7 @@ refused (`already-changed`) when that moved, and when it is not named and someth
 So the same call sent again after a lost answer never pays twice, and a deliberate second equal part still goes. The Android
 app searches again before each dialog, and the dialog warns first when something was refunded before. The refusal also
 brings the order up to date, so the next search shows the new amount. A partial PayPal refund still `PENDING` has no amount
-yet: the order waits (no reversal is stored) and another refund is refused (`refund-pending`), the same for a Mercado Pago refund still in process. A part of an order the game has not credited yet is refused (`not-credited`): any refund before the credit closes the order without coins. Refused: an unknown order, one not paid or credited, a chargeback or dispute, one
+yet: the order waits (no reversal is stored) and another refund is refused (`refund-pending`), the same for a Mercado Pago refund still in process. Refused: an unknown order, one not paid or credited, a chargeback or dispute, one
 refunded in full, an amount above what is left, the mock provider on a live site. Right after the call the order is
 fetched again (`ChaosPayService::sync`, the webhook's path): the reversal is flagged and the game server takes the
 unspent coins back within seconds. The search shows ids and values only. Keys come from `payments.env` only. Test:

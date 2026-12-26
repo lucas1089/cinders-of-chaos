@@ -48949,10 +48949,15 @@ the string follows the block, zero padded and encrypted with XTEA under the fres
 - **Order: the server first, then the client.** A server without 0109 refuses a long login of a new client; the short
   ones still work.
 
-**When the token is over (O1168).** The game entry takes the token for 30 minutes after the character list or the last entry
-(`GAME_WINDOW`). After a longer session a change of character was refused with a password error. The client counts the same
-window (`SOCIAL_WINDOW` of `client_chaos_charselect/charselect.lua`, half a minute shorter: change both together) and opens the
-provider's login again, with the reason, in place of the refused login. The same after a character is created.
+**When the token is over (O1169).** The token opens the game while the character plays and for 30 minutes after it leaves (or after
+the character list), and never more than 12 hours after the sign-in. The engine alone only moves its window on at a game entry
+(`GAME_WINDOW`): a session of more than 30 minutes asked for the browser again, and an entry every half hour kept a token alive for
+ever. `data/scripts/chaos/social_login.lua` finds the row the entry has just used, writes `game_until` at the entry, every 5 minutes
+and at the logout, and holds it to the 12 hours. The pass every 5 minutes covers a server that stops without a logout. A password
+login has no row and moves nothing. The client counts the same two numbers (`SOCIAL_WINDOW`, `SOCIAL_MOST` of
+`client_chaos_charselect/charselect.lua`, a little shorter: change both together) and opens the provider's login again, with the
+reason, in place of a login the server would refuse. The same after a character is created. The server first, then the client.
+Tests: `tests/social_login_test.lua`, client `client_chaos_charselect/charselect_test.lua`.
 
 Why polling and not a loopback redirect: the client's Lua has an HTTPS client but no listening socket on Windows,
 Linux or Android. Polling with a secret that never sits in a URL works on all three with no engine change.
@@ -48965,7 +48970,7 @@ Linux or Android. Polling with a secret that never sits in a URL works on all th
 - State and PKCE: random state, S256 verifier, single use (the flow leaves the session at the callback), 10 minutes;
   Google nonce checked in the id_token; a wrong `iss`, `aud`, an expired token or another nonce is refused (tests).
 - Token theft: the login token is 32 random bytes, only its SHA-256 is stored, 60 s unused, single use at the account
-  login, game entry window 30 minutes (header test `server/tools/chaosoauthlogin_test.cpp`, patch test
+  login, good while playing and 30 minutes after, 12 hours in all (header test `server/tools/chaosoauthlogin_test.cpp`, patch test
   `server/tools/oauth_login_patch_test.py`); the poll answers the token once (a second poll gets 404).
 - Guessing: an unknown request and a wrong poll secret give the same 404; begin is limited per address (10 in 10
   minutes), poll per address (90 a minute); failed token logins count as failed logins of patch 0047 (20 per address,

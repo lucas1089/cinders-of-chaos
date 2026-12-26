@@ -464,11 +464,14 @@ local function onHide(showLogin)
 end
 
 -- ---------------------------------------------------------------- a login with Google or Discord (O903)
--- its password is a token the account login takes once (server src-patch 0099). The game takes the same token for 30 minutes
--- after the character list or the last game entry (GAME_WINDOW there). Past that, the player signs in once more.
+-- its password is a token the account login takes once (server src-patch 0099). The game takes the same token while the
+-- character plays and for 30 minutes after it leaves (or after the character list), for 12 hours in all: WINDOW and MOST of
+-- the server's data/scripts/chaos/social_login.lua (O1169). Past that, the player signs in once more.
 local SOCIAL_MARK = 'chaos-sso1:'
 local SOCIAL_WINDOW = 1800 - 30
-local ticket, ticketAt  -- the token in use, the time of its list or last game entry
+local SOCIAL_MOST = 12 * 3600 - 120
+local ticket, ticketAt  -- the token in use, the time of its list, last game entry or last end of the game
+local ticketFrom        -- the time of its sign-in
 local leavingAt         -- the game is being left to sign in again
 
 local function socialPassword()
@@ -489,9 +492,9 @@ local function windowEnded()
   signInAgain(tr('Your login with Google or Discord has ended. Sign in once more to enter the game.'))
 end
 
-function noteTicket(entered)
-  local p = socialPassword()
-  if entered or p ~= ticket then ticket, ticketAt = p, os.time() end
+function noteTicket(moved)
+  local p, now = socialPassword(), os.time()
+  if p ~= ticket then ticket, ticketFrom, ticketAt = p, now, now elseif moved then ticketAt = now end
 end
 
 local function onGameStart()
@@ -502,6 +505,7 @@ end
 local function onGameEnd()
   local at = leavingAt
   leavingAt = nil
+  noteTicket(true)
   -- a moment later: the stock list opens at the end of the game too
   if at and os.time() - at <= 40 then scheduleEvent(windowEnded, 100) end
 end
@@ -509,7 +513,9 @@ end
 -- true when the token would be refused: no game login is sent, the provider login starts again
 local function ticketPassed()
   local p = socialPassword()
-  if not p or p ~= ticket or os.time() - ticketAt < SOCIAL_WINDOW then return false end
+  if not p or p ~= ticket then return false end
+  local now = os.time()
+  if now - ticketFrom < SOCIAL_MOST and (g_game.isOnline() or now - ticketAt < SOCIAL_WINDOW) then return false end
   if g_game.isOnline() then
     leavingAt = os.time()
     g_game.safeLogout()

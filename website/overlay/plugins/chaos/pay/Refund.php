@@ -35,8 +35,6 @@ final class ChaosPayRefund {
 		'already-changed' => 'Já foram devolvidos %s deste pedido. Nada foi devolvido agora. Para devolver mais uma parte, busque a doação de novo ' .
 			'e confirme (se o app não oferecer, atualize em Config > Atualização do app).',
 		'refund-pending' => 'O provedor ainda processa um reembolso deste pedido. Nada foi devolvido agora. Tente de novo mais tarde.',
-		'not-credited' => 'O jogo ainda não entregou as moedas deste pedido. Nada foi devolvido agora. Espere a entrega para devolver só uma ' .
-			'parte, ou devolva tudo.',
 		'mock-live' => 'the mock provider moves no money and is refused on a live site',
 		'no-provider' => 'the provider of this order is off in payments.env',
 		'provider-error' => 'the provider refused or could not be reached',
@@ -108,10 +106,6 @@ final class ChaosPayRefund {
 		}
 		if ($moved) {
 			return array('ok' => false, 'error' => 'already-changed', 'already' => $already, 'left' => $left);
-		}
-		if ((string)$row['status'] === 'paid' && $cents < $amount) {
-			// any refund before the game server credits closes the order (ChaosPayService::apply): a part would cost every coin
-			return array('ok' => false, 'error' => 'not-credited');
 		}
 		return array('ok' => true, 'cents' => $cents, 'already' => $already, 'left' => $left,
 			'full' => $already === 0 && $cents === $amount);

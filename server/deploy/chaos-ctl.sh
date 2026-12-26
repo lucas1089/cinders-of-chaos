@@ -546,7 +546,7 @@
 #                               what was refunded when it was confirmed (--already, refunded_cents of pay-find) and is
 #                               refused when that moved (already-changed), or without --already once something was refunded:
 #                               a repeated call never pays twice. Refused (exit 1, "refund=refused reason=CODE"):
-#                               already-changed, refund-pending, not-credited, unknown-order, not-paid, no-charge, charged-back,
+#                               already-changed, refund-pending, unknown-order, not-paid, no-charge, charged-back,
 #                               fully-refunded, bad-amount, amount-too-high, mock-live, no-provider, provider-error, provider-refused, mismatch. Then the
 #                               order is checked again at once: the game server takes the unspent coins back within seconds
 #   oauth-status                login with Google or Discord (O903; server/README.md "Login with Google or Discord (O903)"),

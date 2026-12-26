@@ -411,6 +411,24 @@ ChaosShopPay.poll()
 eq(DB.coins[77], 4000, "then all of it: the other 750"); eq(DB.pay[6].reversal_coins, 1000, "1000 handled in all")
 ChaosShopPay.poll(); eq(DB.coins[77], 4000, "only once")
 
+-- a part refunded before the credit (O1169): the website leaves the order 'paid' with the part noted; the game credits all of it
+-- and takes the part back
+DB.orders[#DB.orders + 1] = {id = 70, account_id = 77, pack_key = "coins250", provider = "pix", provider_ref = "early", status = "paid",
+	coins = 1000, bonus = 0, first_bonus = 0, created = now}
+DB.pay[70] = {order_id = 70, method = "pix", amount_cents = 10000, currency = "BRL", reversal = "refunded", reversal_cents = 2500, reversal_done = 0}
+do
+	local before, order, real = DB.coins[77], DB.orders[#DB.orders], ChaosShop.processOrders
+	ChaosShop.processOrders = function() end -- the credit did not go through this round
+	ChaosShopPay.poll()
+	eq(DB.coins[77], before, "nothing is taken back while the coins were not given"); eq(DB.pay[70].reversal_done, 0, "the part waits for the credit")
+	ChaosShop.processOrders = function() order.status = "credited"; DB.coins[77] = DB.coins[77] + 1000 end
+	ChaosShopPay.poll()
+	ChaosShop.processOrders = real
+	eq(DB.coins[77] - before, 750, "O1169: credited, and the refunded quarter taken back in the same round")
+	eq(DB.pay[70].reversal_coins, 250, "250 handled"); eq(DB.pay[70].reversal_done, 1, "the part is settled")
+	ChaosShopPay.poll(); eq(DB.coins[77] - before, 750, "only once")
+end
+
 -- a chargeback after the creator share was paid (creator_codes.lua pays after its 14-day hold; a chargeback can come
 -- months later): the share is taken back from the creator once, as far as the creator's balance holds it
 do
