@@ -378,7 +378,7 @@
 		"rift.omenKeyCost": 60,
 		"rift.omenMinTier": 6,
 		"season.finish": "",
-		"season.joinMaxLevel": 7,
+		"season.joinMaxLevel": 12,
 		"season.modes": 1,
 		"season.modifier": "Season characters gain 10% more experience from monsters.",
 		"season.modifierName": "Ashfall",

@@ -3,6 +3,7 @@
 -- Server local time. See server/README.md "Seasons".
 -- Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 local LC = dofile("data/scripts/chaos/launch_core.lua")
+local START = dofile("data/scripts/chaos/start_stats.lua") -- the level new characters start at
 return {
 	-- DB tables (server/sql/chaos_season.sql)
 	tables = {
@@ -49,17 +50,22 @@ return {
 	},
 
 	-- ------------------------------------------------------------------ joining
-	-- A character joins with "!season join" (or the window's Join button) and then confirms within confirmSeconds.
-	-- Characters are created on the website (the base server has no account manager and no in-game creation),
-	-- so the opt-in is a command on a fresh character.
+	-- A character joins with the Join button of Adventure > Season and then confirms within confirmSeconds, or at its
+	-- first login when the season was chosen at its creation (the website and the client's Create character).
 	join = {
-		maxLevel = 7, -- only characters of this level or lower (a fresh character reaches level 8 within minutes)
+		-- only characters of this level or lower. It follows the start level (O1181: it was a fixed 7 while characters start
+		-- at 8, so nobody could join). The 4 levels above are for the player who joins by hand after the first steps: a hunt
+		-- gives them in about two minutes. Below the level 15 of loadouts and charms, the level 20 of the first gift and of
+		-- the Orb Exchange (tests/season_test.lua)
+		maxLevel = START.startLevel + 4,
 		confirmSeconds = 60,
 		-- what joining does to the character (it must start from nothing, so nothing a standard character handed
 		-- over before the join comes along):
 		wipeInventory = true, -- every carried item is destroyed (equipment and backpack)
 		wipeBank = true, -- the bank balance becomes 0
-		requireEmptyDepot = true, -- refused while any depot, the inbox or the store inbox holds an item
+		-- refused while any depot, the stash, the inbox or the store inbox holds an item, or the market or the Orb Exchange
+		-- holds an offer, an order or a delivery of the character (they would come back to it after the join)
+		requireEmptyDepot = true,
 		regiveKit = true -- the new-player kit (newplayer.lua) is given again when the character had received it
 	},
 
