@@ -199,8 +199,12 @@ def pace(text=None):
 
 
 # ------------------------------------------------------------------------------------------------ the monsters
-def monsters():
-    """the hunting monsters of the bounty pool: (hunting level, health, spawns) of the base ones"""
+BASE_TOP = 657  # the level the base hunts end at (O285)
+
+
+def monsters(top=BASE_TOP):
+    """the hunting monsters of the bounty pool: (hunting level, health, spawns) of the base ones. A base row above `top` is no
+    hunt pack (four elites of level 960 hold 500,000 to 1,000,000 health) and would be the only yardstick of the late packs"""
     txt = open(POOL, encoding='utf-8').read().split('\tbosses = ')[0]
     scaled = set()
     for f in os.listdir(CHAOS_MONSTERS):
@@ -209,14 +213,19 @@ def monsters():
             n = re.search(r'<monster\s[^>]*name="([^"]+)"', t)
             if n and re.search(r'<level\s+min="\d+"', t):
                 scaled.add(n.group(1).lower())
-    out = []
+    out, over = [], []
     for m in re.finditer(r'\{name = "([^"]+)", level = (\d+), exp = (\d+), health = (\d+), spawns = (\d+)', txt):
         name, lv, exp, hp, sp = m.group(1), int(m.group(2)), int(m.group(3)), int(m.group(4)), int(m.group(5))
         by_exp = 1.6 * max(exp, 1) ** 0.5
         est = max(1, int(round(max(by_exp, min(hp / 60.0, by_exp * 1.5)))))
         if name.lower() in scaled or est != lv or hp <= 0 or exp <= 0:
             continue  # a level-scaled monster: the late sets below
+        if lv > top:
+            over.append('%s (%d)' % (name, lv))
+            continue
         out.append((lv, hp, sp))  # hunting level = the pool's fair-hunt estimate (pace_config baseLevelMult 1 since O285)
+    if over:
+        print('base monsters above level %d, left out of the base hunts: %s' % (top, ', '.join(over)), file=sys.stderr)
     return out
 
 

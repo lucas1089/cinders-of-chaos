@@ -152,7 +152,9 @@ return {
 		},
 		-- every time the floor is cleared in a run, on top of the gold of every floor (floorGold x floor)
 		repeatable = {
-			{every = 5, id = 2160, name = "Crystal Coin", base = 0, perFloor = 0.25},
+			-- 0.1 (0.25 before O1168): with the coins the monsters drop again, a climb must stay under 1.5 x the gold of hunting
+			-- (tools/gold_faucets_model.lua --check)
+			{every = 5, id = 2160, name = "Crystal Coin", base = 0, perFloor = 0.1, min = 1},
 			{every = 10, id = 29856, name = "Orb of Upheaval", base = 0, perFloor = 0.05, min = 1}
 		}
 	},
@@ -165,7 +167,7 @@ return {
 		items = {
 			{id = 29856, name = "Orb of Upheaval", from = 1, chance = 25, min = 1, max = 1, perFloor = 0},
 			{id = 29857, name = "Orb of Fate", from = 20, chance = 12, min = 1, max = 1, perFloor = 0},
-			{id = 2160, name = "Crystal Coin", from = 1, chance = 400, min = 1, max = 2, perFloor = 0.05}
+			{id = 2160, name = "Crystal Coin", from = 1, chance = 165, min = 1, max = 2, perFloor = 0.05}
 		}
 	},
 

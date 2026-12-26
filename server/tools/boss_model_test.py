@@ -6,6 +6,8 @@ boss_balance_config.lua (against the level median, no leader rule).
 
 Run: python3 -I server/tools/boss_model_test.py
 """
+import contextlib
+import io
 import os
 import re
 import statistics
@@ -91,6 +93,17 @@ ok(PM.check_identity(pbroken) == 1, 'pack bands: a class outside its row fails')
 ok(abs(sum(1 for c in PM.C4 if PM.VOC[c] in PM.BASE_CLEAVE) - 20) == 0, 'c4 frame, reference: a cleave row for every class but the Elementalist')
 ok(PM.pack_clear(1000, True, PM.pace(), PM.monsters())[0] < PM.pack_clear(1000, True, PM.pace(), PM.monsters(), 'c4')[0],
    'the median class of today clears a late pack faster than the median class of the C4 table')
+
+# the late packs against the base hunts: a few elites far above the last base hunt are no yardstick
+real, out = PM.SCALED_HEALTH, io.StringIO()
+PM.SCALED_HEALTH = [(lv, h if lv <= 800 else h * 8) for lv, h in real]
+with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
+    failed = PM.check()
+PM.SCALED_HEALTH = real
+late = {int(row.split('|')[1]): 'FAIL' in row for row in out.getvalue().splitlines() if row.startswith('| ') and row[2].isdigit()}
+ok(failed == 1 and all(late[lv] for lv in PM.LATE_LEVELS if lv >= 1000), 'late packs: eight times the health fails at every level from 1000, %s' % late)
+with contextlib.redirect_stderr(io.StringIO()) as said:
+    ok(max(m[0] for m in PM.monsters()) <= PM.BASE_TOP < 960 and 'above level' in said.getvalue(), 'base hunts end at BASE_TOP, a row above it is named')
 
 print('boss_model_test: %s' % ('FAIL' if fails else 'ok'))
 sys.exit(1 if fails else 0)

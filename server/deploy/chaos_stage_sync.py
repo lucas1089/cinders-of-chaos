@@ -15,7 +15,7 @@ sync      run with the game stopped, before the copy takes the live folder's pla
           file in STAGE too. A file the install changed and the game changed is a conflict: nothing is written, the
           files are listed ("conflict REL") and the exit status is 3, so the caller keeps the live folder. The same
           content on both sides is no conflict; the game's own status files (LIVE_WINS: the client services
-          file, the mini-event status, the bot live files) are never one, the live copy is taken. --ignore REL: not looked at (config.lua: the caller handles the XP
+          file, the mini-event status, the bot live files, the Help assistant's files) are never one, the live copy is taken. --ignore REL: not looked at (config.lua: the caller handles the XP
           rates itself). --dry-run: only list.
           Lines: "copied REL", "removed REL", "conflict REL", "ignored REL"; last line "synced N file(s)" (exit 0).
 Exit: 0 ok, 3 conflict, 1 error.
@@ -31,12 +31,18 @@ SKIP_DIRS = ('data/logs', 'data/reports')
 # status files the running game (or a bot) writes over and over and builds again at its next start: no install ships
 # them, so the live copy always wins. The client services file is written every 5 minutes: one written between the
 # manifest and the staging copy looked like an install change and refused the swap (2026-12-01).
-LIVE_WINS = ('data/chaos_clientservices.json', 'data/chaos_minievents.json')
+# The Help assistant (server/tools/helpai.py) writes its heartbeat every 5 seconds beside the engine, and its queue,
+# answers and the month's cost there too.
+LIVE_WINS = ('data/chaos_clientservices.json', 'data/chaos_minievents.json',
+             'helpai.alive', 'helpai.alive.tmp', 'helpai.queue', 'helpai.queue.work', 'helpai.answers',
+             'helpai.answers.tmp', 'helpai.usage.json', 'helpai.usage.json.tmp')
 LIVE_WINS_DIRS = ('data/chaos_botlive',)
 
 
 def live_wins(rel):
     return rel in LIVE_WINS or any(rel.startswith(d + '/') for d in LIVE_WINS_DIRS)
+
+
 HASH_LIMIT = 64 * 1024 * 1024
 
 
@@ -141,6 +147,11 @@ def plan(live, stage, manifest, ignore=()):
             actions.append((rel, 'remove' if kind == 'removed' else 'copy'))
         else:
             conflicts.append(rel)
+    done = {rel for rel, _act in actions}
+    for rel in LIVE_WINS:  # made after the manifest, copied, then removed: the live folder never showed it
+        if rel not in done and rel not in ignore and not os.path.lexists(os.path.join(live, rel)) \
+                and os.path.lexists(os.path.join(stage, rel)):
+            actions.append((rel, 'remove'))
     return actions, conflicts, ignored
 
 

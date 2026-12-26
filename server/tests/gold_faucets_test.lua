@@ -46,7 +46,7 @@ ok(k.omens > 0 and k.asc > 0 and math.abs(k.cinder - k.asc / 3) < 1e-9, "the loo
 do
 	local floors, coins, drops = M.towerClimb(40)
 	ok(floors == 50 * 820, "tower: the gold of floors 1-40 is " .. floors)
-	ok(coins == 420000, "tower: 42 Crystal Coins from the milestones of floors 1-40, " .. coins)
+	ok(coins == 170000, "tower: 17 Crystal Coins from the milestones of floors 1-40, " .. coins)
 	local tc = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
 	math.randomseed(7)
 	local n, sum = 60000, 0

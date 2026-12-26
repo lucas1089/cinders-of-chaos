@@ -37,6 +37,7 @@ import json
 import math
 import os
 import random
+import xml.etree.ElementTree as ET
 
 import area_plan_compile as PC
 import area_plan_core as C
@@ -2029,6 +2030,18 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     foot = [e for e in edges_all if e[0] not in world_portals]
     # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
     dist_all = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
+    moved, gone, off = ground_spawns(areas, tiles, walk, dist_all, ways)
+    if moved or gone:
+        W('%d pack(s) moved off tiles the last passes closed, %d dropped' % (moved, gone))
+    if off:
+        E('%d monster(s) spawn on a tile nobody can stand on (first %s at %d,%d,%d)' % ((len(off), off[0][0]) + tuple(off[0][1])))
+    land_spawns = sum(len(areas[i]['res']['spawns']) for i in land_set)
+    for rec in conts:
+        for zr in rec['zones']:
+            for cp in zr['copies']:
+                cp['spawns'] = len(by_id[cp['area']]['res']['spawns'])
+            zr['spawns_per_copy'] = min(cp['spawns'] for cp in zr['copies'])
+            zr['monsters_per_copy'] = min(sum(s_['count'] for s_ in by_id[cp['area']]['res']['spawns']) for cp in zr['copies'])
     # the reach on foot of the zone starts and copy entries: two tiles that reach each other reach the same tiles, so
     # one walk forward and one backward serve every entry of a part (the copies of one block, the main land)
     parts = []
@@ -2377,6 +2390,67 @@ def block_pieces(client_pair):
 
 STAIR_TOP = 411   # the ground at the top of the stone stairs (area_plan_plateau.py)
 POCKET = 64   # O988: a walkable part this small cut off by blocking pieces is dropped (ground nobody stands on), not joined
+
+
+SPAWN_MOVE = 6     # tiles a pack may move when the last passes took its place
+
+
+def ground_spawns(areas, tiles, walk, reached, ways=()):
+    """the last passes close tiles after the packs were laid: every pack back on tiles of its own area someone can walk to, the
+    spawn text made again. A pack moves to the nearest place with as many free tiles as it had, else the one with the most; one
+    with no place goes. The boss keeps its place -> (packs moved, packs dropped, [(name, tile) of monsters still off the ground])"""
+    near = ((0, 0),) + tuple(C.D8)
+    ring = sorted(((x, y) for x in range(-SPAWN_MOVE, SPAWN_MOVE + 1) for y in range(-SPAWN_MOVE, SPAWN_MOVE + 1)),
+                  key=lambda q: (max(abs(q[0]), abs(q[1])), abs(q[0]) + abs(q[1]), q))
+    ways = set(ways)
+    moved, dropped, off = 0, 0, []
+    for a in areas:
+        res = a['res']
+        if not res.get('spawns') and not res.get('boss'):
+            continue
+        good = {t for t in res['walk'] if t in walk and t in reached}
+
+        def stands(s, on):
+            spots = [t for t in ((s['x'] + dx, s['y'] + dy, s['z']) for dx, dy in near) if t in on]
+            return spots if (s['x'], s['y'], s['z']) in on else []
+        taken = {t for s in res['spawns'] for t in stands(s, good)[:s['count']]}
+        out = []
+        for s in res['spawns']:
+            want = min(s['count'], len(stands(s, res['walk'])) or 1)
+            if len(stands(s, good)) >= want:
+                out.append(s)
+                continue
+            mine = set(stands(s, good)[:s['count']])
+            best, most = None, 0
+            for dx, dy in ring:
+                t = (s['x'] + dx, s['y'] + dy, s['z'])
+                if t not in good or t in ways or t in taken - mine or tiles[t]['flags'] & PC.FLAG_PZ:
+                    continue
+                q = dict(s, x=t[0], y=t[1])
+                n = sum(1 for u in stands(q, good) if u not in taken or u in mine)
+                if n > most:
+                    best, most = q, n
+                if n >= want:
+                    break
+            taken -= mine
+            if best is None:
+                dropped += 1
+                continue
+            moved += (best['x'], best['y']) != (s['x'], s['y'])
+            best['count'] = min(s['count'], len(stands(best, good)))
+            taken.update(stands(best, good)[:best['count']])
+            out.append(best)
+        res['spawns'] = out
+        res['spawn_xml'] = PC.spawn_xml(out, res.get('boss'), res.get('npcs') or [], good)
+        for sp in ET.fromstring(res['spawn_xml']):
+            for m in sp.findall('monster'):
+                t = (int(sp.get('centerx')) + int(m.get('x')), int(sp.get('centery')) + int(m.get('y')), int(m.get('z')))
+                if t not in walk:
+                    off.append((m.get('name'), t))
+        b = res.get('boss')
+        if b and not stands(b, good):
+            off.append((b['monster'], (b['x'], b['y'], b['z'])))
+    return moved, dropped, off
 
 
 def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=(), portals=()):

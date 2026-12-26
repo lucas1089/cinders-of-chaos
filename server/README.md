@@ -5681,11 +5681,11 @@ tier factor, the old planner reproducing the floor 29 wall and bad configs faili
 - First clear, once per character and tower season, on every 5th floor: Crystal Coins (the floor number: 5 on floor 5, 10 on floor 10);
   on every 10th floor Orbs of Upheaval (2 on floor 10, plus 1 per 10 floors) and Orbs of Fate (at least 1, 1 per 20 floors); on floors
   25, 50, 75, ... 2 more Orbs of Fate plus 1 per 25 floors. The rules are `rewards.firstClear`, all numbers in the config.
-- Repeatable, on every clear of a milestone floor: Crystal Coins (a quarter of the floor number, at least 1) and on every 10th
+- Repeatable, on every clear of a milestone floor: Crystal Coins (a tenth of the floor number, at least 1) and on every 10th
   floor at least 1 Orb of Upheaval (`rewards.repeatable`).
 - Delivery: `Chaos.giveItem`, what does not fit goes to the inbox. Each player in a group is paid by their own storage.
 - Storage `rewards.storage` = 7102820: season x 1000 + the highest floor paid, so a new season pays again.
-- Tower drops (`drops`, in an `onDropLoot` callback): an Orb of Upheaval (0.25% a kill) and Crystal Coins (4%, 1-2) from every
+- Tower drops (`drops`, in an `onDropLoot` callback): an Orb of Upheaval (0.25% a kill) and Crystal Coins (1.65%, 1-2) from every
   monster, an Orb of Fate (0.12%) from floor 20; a magic monster x1.5, rare x3, legendary x6 the chance. The stock loot stays.
 - The next milestone reward is shown in the tower window ("Season Informations" panel, `nextRewardLabel`), after every milestone
   floor and in the entry message, in English and Portuguese (`i18n_strings.lua`, `pt_br.lua`).
@@ -28950,9 +28950,10 @@ Bounty gold now reads the curve: `ChaosBounty.bandGold(cfg, band, level)` pays `
 the player's level, clamped to the band. `bestiary_core.lua` task rewards read the same. A flat `gold` in an older config
 still works.
 
-**Above the rule.** Infinity Tower 2.12 at level 800 for a climb of floors 1 to 40. The model counted only the gold of the
-floors before and said 1.14. A climb pays 41,000 gold of the floors, 42 Crystal Coins (420,000 gold) of the milestones and
-about 196,600 gold of dropped Crystal Coins. The numbers of the tower are the owner's choice.
+**The Infinity Tower (O1168).** The model counted only the gold of the floors and said 1.14. A climb of floors 1 to 40 also pays
+the Crystal Coins of the milestones and those the monsters drop, which a fault had kept back: 2.12 at level 800 with all of it.
+The milestone coins went from 0.25 to 0.1 a floor and the drop from 4% to 1.65%: just inside 1.50. The first clears of a season are not
+counted, and stay as they were.
 
 **Already inside the rule.** Treasure goblins 1.06-1.12, waystone maps 0.85 (no gold of
 their own).

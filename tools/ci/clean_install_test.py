@@ -387,7 +387,8 @@ def starts(path, patterns):
     on = False
     for p in patterns:
         glob = p.lstrip('!')
-        rule = ''.join({'**/': '(?:.*/)?', '**': '.*', '*': '[^/]*'}.get(part, re.escape(part)) for part in re.split(r'(\*\*/|\*\*|\*)', glob))
+        rule = ''.join({'**/': '(?:.*/)?', '**': '.*', '*': '[^/]*'}.get(part, part if re.fullmatch(r'\[[\w-]+\]', part) else re.escape(part))
+                       for part in re.split(r'(\*\*/|\*\*|\*|\[[\w-]+\])', glob))
         if re.fullmatch(rule, path):
             on = not p.startswith('!')
     return on

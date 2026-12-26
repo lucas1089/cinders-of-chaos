@@ -11,6 +11,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import hardened_client as H  # noqa: E402
+from clean_install_test import starts  # noqa: E402
 
 LOCKED = 'Runtime guard: clean (release build)\nProcess lock: dacl+,nodebugpriv+,imageload+,extpoints+\n'
 OPEN = 'Runtime guard: clean (development build)\nProcess lock: off (development build)\n'
@@ -28,6 +29,49 @@ def folder(tmp, **protections):
     with open(exe, 'w') as f:
         f.write('protected')
     return exe
+
+
+def job_files(text):
+    """the scripts of client/tools and tools/ci a workflow runs, and what those import from the same two places"""
+    body = re.sub(r'(?m)^ *#.*$', '', text.split('\njobs:')[1])
+    todo = set(re.findall(r'(?:client/tools|tools/ci)/[\w/]+\.(?:py|sh|cmake|lua)', body))
+    out = set()
+    while todo:
+        f = todo.pop()
+        out.add(f)
+        if f.endswith('.py'):
+            with open(os.path.join(ROOT, f), encoding='utf-8') as fh:
+                names = re.findall(r'(?m)^\s*(?:import|from) (\w+)', fh.read())
+            for d in (os.path.dirname(f), 'client/tools', 'client/tools/sprites', 'tools/ci'):
+                todo |= {p for p in ('%s/%s.py' % (d, n) for n in names) if os.path.isfile(os.path.join(ROOT, p))} - out
+    return out
+
+
+class Trigger(unittest.TestCase):
+    """a pull request that changes what a job runs starts the job; each run takes about an hour, so a file left out has its reason"""
+    PATCHES = {  # no run block names a patch: the ones each job is there for
+        'pair-key-live': ('0223', '0225', '0226', '0227', '0228', '0240', '0248', '0272'),
+        'client-hardened-test': ('0225', '0226'),
+    }
+    LEFT_OUT = {
+        'pair-key-live': {'tools/ci/unity_live_check.sh': 'the server side of every live run; it changes often and says nothing about the key'},
+        'client-hardened-test': {
+            'client/tools/assemble_client.sh': 'pair-key-live.yml runs on it',
+            'client/tools/check_client_leaks.py': 'pair-key-live.yml runs on it',
+        },
+    }
+
+    def test_every_file_starts_its_job(self):
+        patches = os.listdir(os.path.join(ROOT, 'client', 'base-patches'))
+        for name, numbers in self.PATCHES.items():
+            with open(os.path.join(ROOT, '.github', 'workflows', name + '.yml'), encoding='utf-8') as f:
+                text = f.read()
+            paths = re.findall(r'(?m)^      - "([^"]+)"$', text.split('\npermissions:')[0])
+            files = job_files(text)
+            self.assertGreater(len(files), 4, name)
+            files |= {'client/base-patches/' + next(p for p in patches if p.startswith(n)) for n in numbers}
+            silent = {f for f in files if not starts(f, paths)}
+            self.assertEqual(silent, set(self.LEFT_OUT[name]), name)
 
 
 class Swap(unittest.TestCase):

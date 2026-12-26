@@ -405,6 +405,39 @@ check(!$ok, 'password: never for an account the social login did not make (it ha
 [$ok] = chaos_oauth_unlink($sN, array('provider' => 'google', 'csrf' => $cN), $newId);
 check($ok, 'unlink: allowed once a password exists');
 
+// an account the social login made, with a second link: the link that made it goes, "no password yet" stays
+$pdo->exec("INSERT INTO accounts (id, name, password) VALUES (900, 'made', 'x')");
+$pdo->exec("INSERT INTO chaos_account_oauth (provider, provider_id, account_id, created_at, made_account) VALUES ('google', '900001', 900, $T, 1), ('discord', '900002', 900, $T, 0)");
+$sM = array();
+$cM = chaos_oauth_csrf($sM);
+[$ok, $n] = chaos_oauth_unlink($sM, array('provider' => 'google', 'csrf' => $cM), 900);
+check($ok && $n === 'unlinked' && chaos_oauth_needs_password(900), 'unlink: the account still has no password of its own');
+[$ok, $n] = chaos_oauth_unlink($sM, array('provider' => 'discord', 'csrf' => $cM), 900);
+check(!$ok && $n === 'needpassword' && count(chaos_oauth_links(900)) === 1, 'unlink: the last link stays');
+// two unlinks at the same time: the other one ran after this one counted two links
+$pdo->exec("INSERT INTO chaos_account_oauth (provider, provider_id, account_id, created_at, made_account) VALUES ('google', '900001', 900, $T, 0)");
+$real = $GLOBALS['DB'];
+$GLOBALS['DB'] = new class($real) {
+	private bool $done = false;
+	public function __construct(private object $db) {}
+	public function fetchOne(string $s, array $p = array()) { return $this->db->fetchOne($s, $p); }
+	public function fetchAll(string $s, array $p = array()) { return $this->db->fetchAll($s, $p); }
+	public function execute(string $s, array $p = array()) {
+		if (!$this->done && strpos($s, 'DELETE') === 0) {
+			$this->done = true;
+			$this->db->pdo->exec("DELETE FROM chaos_account_oauth WHERE account_id = 900 AND provider = 'google'");
+		}
+		return $this->db->execute($s, $p);
+	}
+};
+[$ok, $n] = chaos_oauth_unlink($sM, array('provider' => 'discord', 'csrf' => $cM), 900);
+$GLOBALS['DB'] = $real;
+check(!$ok && $n === 'needpassword' && count(chaos_oauth_links(900)) === 1, 'unlink: two at once leave one link');
+[$ok] = chaos_oauth_set_password($sM, array('password' => 'abcdef1', 'again' => 'abcdef1', 'csrf' => $cM), 900);
+check($ok, 'the first password can still be chosen');
+[$ok] = chaos_oauth_unlink($sM, array('provider' => 'discord', 'csrf' => $cM), 900);
+check($ok && chaos_oauth_links(900) === array(), 'then the last link may go');
+
 // ---------------------------------------------------------------- site login: the authenticator case
 $pdo->exec("INSERT INTO chaos_account_oauth (provider, provider_id, account_id, created_at) VALUES ('google', '1098765432109876543', 1, $T)");
 $pdo->exec("UPDATE accounts SET secret = 'ABCDEFGHIJKLMNOP' WHERE id = 1");

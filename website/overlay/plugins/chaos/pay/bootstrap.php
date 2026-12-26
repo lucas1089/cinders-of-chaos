@@ -151,6 +151,22 @@ function chaos_pay_packs(): array {
 	return $out;
 }
 
+/**
+ * What a long-running worker was started with: the price file of the game server and the PHP files of the donation flow
+ * (path, time, size). Another value than at the start: an update changed them, and the worker must start again.
+ */
+function chaos_pay_files_mark(): string {
+	clearstatcache();
+	$files = (array)glob(__DIR__ . '/*.php');
+	$files[] = dirname(__DIR__) . '/lib.php';
+	$files[] = chaos_data_path('scripts/chaos/shop_coins_config.lua');
+	$out = array();
+	foreach ($files as $f) {
+		$out[] = $f . ' ' . (int)@filemtime($f) . ' ' . (int)@filesize($f);
+	}
+	return implode("\n", $out);
+}
+
 function chaos_pay_logger(array $s): callable {
 	$file = $s['CHAOS_PAY_LOG'];
 	return static function (string $line) use ($file): void {

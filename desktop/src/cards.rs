@@ -196,10 +196,11 @@ fn parse_since(s: &str) -> Option<i64> {
             if p.len() == 3 {
                 time = Some(p[0] * 3600 + p[1] * 60 + p[2]);
             }
-        } else if (w.starts_with('+') || w.starts_with('-')) && w.len() == 5 {
+        } else if (w.starts_with('+') || w.starts_with('-')) && (w.len() == 5 || w.len() == 3) {
+            // -0300, or -03: how systemd names the zone America/Sao_Paulo
             let sign = if w.starts_with('-') { -1 } else { 1 };
-            let h: i64 = w[1..3].parse().ok()?;
-            let m: i64 = w[3..5].parse().ok()?;
+            let h: i64 = w.get(1..3)?.parse().ok()?;
+            let m: i64 = if w.len() == 5 { w.get(3..5)?.parse().ok()? } else { 0 };
             off = sign * (h * 3600 + m * 60);
         }
         // weekday names and zone names (UTC) are ignored; a named zone other than UTC is read as UTC
@@ -609,6 +610,7 @@ mod tests {
         assert_eq!(s.uptime_sec(1_792_476_001 + 90_000), Some(90_000));
         assert_eq!(s.uptime_sec(0), Some(0));
         assert_eq!(parse_since("Tue 2026-10-20 08:00:01 +0200"), Some(1_792_476_001));
+        assert_eq!(parse_since("Tue 2026-10-20 03:00:01 -03"), Some(1_792_476_001));
         assert_eq!(parse_since("n/a"), None);
         assert_eq!(parse_since("1970-01-01 00:00:10"), Some(10));
         assert_eq!(duration(90_061), "1d 1h 1min");

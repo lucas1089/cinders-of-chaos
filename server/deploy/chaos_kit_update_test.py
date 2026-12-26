@@ -984,6 +984,46 @@ def test_deployed():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_bot_changes_wait():
+    """the Discord bot's change list follows the installed commit: a sync while the staged install runs, and after it
+    failed, still names the old one; the new one only after the update is live"""
+    w = World()
+    try:
+        data = os.path.join(w.root, 'botdata')
+        os.makedirs(data)
+        sync = [sys.executable, '-I', os.path.join(HERE, 'discord_bot', 'changes_export.py'), 'changes', '--repo', w.repo,
+                '--data', data, '--state', os.path.join(w.state, 'state')]
+
+        def exported():
+            d = json.loads(read(os.path.join(data, 'changes.json')))
+            return d['head'], [x['bug'] for x in d['fixes']]
+        w.release(47, 'engine 47\n')
+        w.push('First', {'server/tools/version.txt': 'first\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        old = w.state_value('deployed_commit')
+        subprocess.run(sync, check=True, capture_output=True)
+        check(rc == 0 and exported() == (old, []), 'bot changes: the installed commit', w.out)
+        mark = "if os.environ.get('STUB_INSTALL_FAIL'):"
+        check(INSTALL.count(mark) == 1, 'bot changes: the install stub has its hook place')
+        # the install itself runs the timer's command, as the timer would meanwhile, and keeps what it wrote
+        hook = ("import shutil, subprocess\nif '--only' not in sys.argv:\n    subprocess.run(%r, check=True)\n"
+                "    shutil.copy(%r, %r)\n" % (sync, os.path.join(data, 'changes.json'), os.path.join(data, 'during.json')))
+        w.push('Chest opens\n\nFixes-Discord-Bug: 1', {'server/data/scripts/chaos/chest.lua': 'return 1\n',
+                                                       'server/tools/install_all.py': INSTALL.replace(mark, hook + mark)})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'STUB_INSTALL_FAIL': '1'})
+        during = json.loads(read(os.path.join(data, 'during.json')))
+        check(rc != 0 and during['head'] == old and during['fixes'] == [],
+              'bot changes: a sync during the staged install names the old commit', w.out)
+        subprocess.run(sync, check=True, capture_output=True)
+        check(exported() == (old, []), 'bot changes: nothing new after the failed update')
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        subprocess.run(sync, check=True, capture_output=True)
+        check(rc == 0 and exported() == (w.git('-C', w.origin, 'rev-parse', 'HEAD'), [1]),
+              'bot changes: the fix is named once the update is live', w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 def test_at_save():
     """O767: --at-save waits for the daily save to stop the unit (KIT/run/stop), --reinstall installs with nothing new"""
     w = World()
@@ -1264,7 +1304,7 @@ def test_speed_optimizations():
 
 # the test functions, the slowest first (test_flow ~9 s, test_staging, test_map, test_deployed ~6 s of ~33 s in all,
 # 2026-12-18): each is a process of its own (every World is a temporary folder of its own), the output printed in this order
-TESTS = ('test_flow', 'test_whole_release', 'test_downloads_together', 'test_staging', 'test_map', 'test_deployed', 'test_at_save', 'test_speed_optimizations',
+TESTS = ('test_flow', 'test_whole_release', 'test_downloads_together', 'test_staging', 'test_map', 'test_deployed', 'test_bot_changes_wait', 'test_at_save', 'test_speed_optimizations',
          'test_rollback_guard_builds', 'test_rejected', 'test_noisy_log', 'test_shallow', 'test_rates_tool')
 TEST_TIMEOUT = 600  # seconds for one test function; a stuck one fails instead of hanging the run
 

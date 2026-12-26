@@ -30,6 +30,7 @@ require_once dirname(__DIR__) . '/lib.php';
 require_once __DIR__ . '/bootstrap.php';
 
 $settings = chaos_pay_settings();
+$mark = chaos_pay_files_mark(); // before the prices are read
 $service = chaos_pay_service($config, $settings);
 
 if (isset($opts['status'])) {
@@ -77,4 +78,9 @@ do {
 		break;
 	}
 	sleep($interval);
+	// an update changed the prices or this code: end between two rounds, systemd starts the worker again (Restart=always)
+	if (!$stop && chaos_pay_files_mark() !== $mark) {
+		echo gmdate('H:i:s') . " the prices or the code changed: starting again\n";
+		break;
+	}
 } while (!$stop);

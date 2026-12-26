@@ -977,6 +977,7 @@ a donation by hand with the admin panel (Store > Record a donation).
    PAYMENT.CAPTURE.COMPLETED / DENIED / PENDING / REFUNDED / REVERSED, CUSTOMER.DISPUTE.CREATED). Without `psp` the
    endpoint tells the provider by its headers.
 4. The worker: `server/deploy/chaos-payworker.service` (`worker.php --site /var/www/chaos --loop`, a round every 2 s).
+   It ends by itself when an update changes the prices or the donation code, and systemd starts it with the new ones.
    Cron works too (`* * * * * www-data php /var/www/chaos/plugins/chaos/pay/worker.php --site /var/www/chaos --once`),
    but then the QR code can take up to a minute to appear. `--status` prints the methods that are on. Credited
    orders are asked again once a day for 180 days after payment (`ChaosPayService::RECHECK_DAYS`), so a refund or
