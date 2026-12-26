@@ -1417,6 +1417,20 @@ class GapIO(WRP.HelperIO):
         self.clock += s
 
 
+class HoldIO(GapIO):
+    async def retreat_if_due(self):
+        self.clock += W.PACK_WAIT
+        self.pos = (11, 5, 7)
+        return True
+
+
+for _stop, _expected in [(False, 'progress'), (True, 'fled')]:
+    _hold = HoldIO(pr, (4, 5, 7), creatures={(10, 5, 7)})
+    _hold.walk_halt = lambda: _stop and _hold.clock >= W.PACK_WAIT
+    eq(asyncio.run(W.wait_pack(_hold, W.new_state([], {}), pr, (12, 5, 7))), _expected,
+       'resolve a retreat that crossed the wait deadline from the observed position and stop signal')
+
+
 gap = GapIO(pr, (4, 5, 7), creatures={(3, 5, 7)})
 gp = W.new_state([], {})
 eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 7))), 'progress', 'take an opening while another monster remains')
@@ -3303,6 +3317,34 @@ class MixedStock(Shopper):
         self.buys.append((names[0], order))
         self.stock[7588] += order[0]
         return await super().shop_here(name, order, names)
+
+
+class ShieldCounter(MixedStock):
+    level = 150
+
+    def mana_role(self):
+        return 'shield'
+
+    async def shop_here(self, name, order, names=None):
+        for kind, n, label in zip(('health', 'mana'), order, names):
+            row = next(r for r in W.POTION_TIERS[kind] if r[2] == label)
+            self.bag['bank'] -= n * row[3]
+            self.bag['free'] -= n * row[4]
+            self.stock[row[1]] = self.stock.get(row[1], 0) + n
+        return {'window': True}
+
+
+# 51846282345: the road to the shop used 60 mana potions. Pricing each
+# upgrade independently left only 216 doses despite enough for 300.
+for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (100000, 255 * 270, 300),
+                            (12749, 1886780, 299), (100000, 255 * 270 - 1, 299)]:
+    _shield = ShieldCounter(Map(), 'Shield')
+    _shield.bag = dict(slots=46, free=_free, bank=_gold)
+    _shield.stock = {7618: 100, 7620: 45}
+    _rec = {}
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}), dict(boss_shop, buyer=None, enough=None, mana_target=300), _rec))
+    eq(_rec['after'][1], _goal, 'protect the affordable shield supply before upgrades')
+    ok(min(_shield.bag['bank'], _shield.bag['free']) >= 0, 'all orders fit the current bag and purse')
 
 
 mixed = MixedStock(Map(), 'Mixed')

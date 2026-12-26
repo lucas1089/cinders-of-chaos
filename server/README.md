@@ -10642,6 +10642,12 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51846282345 (level 150).** The Mystic spent 60 mana potions on the detour and bought 171 at the counter.
+The shield shopper now budgets the weight and gold of the remaining mandatory stacks before choosing stronger tiers.
+The local replay takes 45 doses to 300 with 47,084 gold, or to 299 with 12,749 gold. Each purchase still needs a fresh count.
+When a retreat crosses the pack wait deadline, the walker checks for a stop and reads the actual waypoint distance before
+reporting a timeout. Only a server quest read can confirm story credit.
+
 **Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
 47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
 the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
