@@ -209,7 +209,7 @@ All totals use the rates at the top. OVH is excl. VAT. Cloud egress beyond the f
 
 ### Recommended (launch, 400 players): about R$ 1,444/month (US$ 286)
 
-- Backend: Oracle Cloud E6.Flex in São Paulo, 8 OCPU, 32 GB, 200 GB higher-performance block volume. US$ 238.08 (R$ 1,202.81). 10 TB/month egress free.
+- Backend: Oracle Cloud E6.Flex in São Paulo, 8 OCPU, 32 GB, 200 GB higher-performance block volume. US$ 238.08 (R$ 1,202.81). 10 TB/month egress free. Note: block volume is network storage, whereas gate B1 (`docs/BETA_READINESS.md`) requires local NVMe/SSD (`fsync` p99 <= 5 ms); run `host_trial.sh` before choosing it.
 - BR gateways: 2x Hypehost Plate Armor. R$ 198.
 - EU gateways: 2x OVH VPS-1 at two different sites. EUR 7.62 (R$ 43.14).
 - Why: backend and gateways sit at different providers. The backend has a big provider's network. The 4.1 GHz boost core is faster than the 5500.

@@ -13,7 +13,7 @@ Neste documento, "a equipe" é o dono, sozinho (seção 10).
 ## 1. Datas
 
 Janela decidida pelo dono em 22/12/2026: abertura sexta 29/01/2027 às 14:00, fim domingo 28/02/2027 às 23:00. O beta dura um mês.
-Antes, a janela de 12/12 era: abertura **Sex 29/01/2027, 15:00**, fim Dom 21/02/2027, 23:00. O calendário do site ainda usa essa, até o PR separado entrar.
+Antes, a janela de 12/12 era: abertura **Sex 29/01/2027, 15:00**, fim Dom 21/02/2027, 23:00. O código (`beta_config.lua`) e o calendário do site já usam a janela nova (confirmado no B11).
 O congelamento, o commit do beta e o teste de fumaça não mudaram. Se o dia da abertura mudar, o congelamento anda junto: sempre 3 semanas antes.
 
 | Quando | O quê |
@@ -32,7 +32,7 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
 ## 2. Quem entra
 
 - Beta aberto, sem chave. Conta no site e o cliente oficial. O guarda do cliente fica em `enforce`.
-- `maxPlayers` 300. Com 300 bots o teste de carga passou; com 400 falhou num host de 4 vCPU (BETA_READINESS.md B6).
+- `maxPlayers` 300. Com 300 bots o teste de carga passou; com 400 falhou num host de 4 vCPU (BETA_READINESS.md B5).
 - As regras normais valem: a página de Regras, denúncias e banimentos.
 - Até 2 personagens por internet ao mesmo tempo (`Chaos.multiClient.maxPerIp`, multiclient.lua).
   Dois da mesma internet não entram juntos em masmorras, na Torre nem nas fendas, e o segundo não ataca jogadores.
@@ -44,8 +44,7 @@ O feriado de fim de ano cai antes do congelamento. Quem tem um portão para pass
   No ticket, a equipe pede os nomes de quem divide a conexão e concede por pouco tempo. O motivo fica registrado.
   A tabela `chaos_ip_allow` não guarda o IP, só um código derivado dele. O IP fica só na memória enquanto o personagem está online. O código expira em até 30 dias e é apagado no wipe do lançamento.
   O código usa o sal `CHAOS_MC_SALT` do `chaos.env`, conferido pela linha `mc_salt` do launch-check. Sem ele, toda liberação acaba no próximo reinício.
-- Título "Beta Tester": `beta_config.lua` `tester.windows` guarda a janela do beta aberto. Ela precisa ir de 29/01/2027 14:00 a 28/02/2027 23:00.
-  Em 22/12, o código ainda tem a janela antiga, até 21/02. A troca vem em PR separado e precisa entrar antes do commit do beta.
+- Título "Beta Tester": `beta_config.lua` `tester.windows` guarda a janela do beta aberto (29/01/2027 14:00 a 28/02/2027 23:00, conferido no B11).
   Só quem entra em uma das janelas configuradas fica registrado.
 
 ## 3. O que o beta liga, e o portão de cada coisa
@@ -330,7 +329,7 @@ Conferidos no código em 22/12/2026. **Nenhum chega sem configuração.**
 
 | Aviso | O que dispara | Canal | O que falta configurar |
 |---|---|---|---|
-| Queda do jogo (`server/tools/chaos_crashlog.sh`) | O jogo parou sem ser a parada normal. | Discord, `CHAOS_ALERT_WEBHOOK` | O webhook, vazio por padrão. A unidade `chaos-server` já chama o script. |
+| Queda do jogo (`server/tools/chaos_crashlog.sh`) | O jogo parou sem ser a parada normal. | Discord, `CHAOS_ALERT_WEBHOOK` | O webhook, vazio por padrão. A unidade `chaos-server` do layout padrão chama o script; no kit Linux (`/opt/chaos-trial`), é o `start-server.sh` atualizado que o chama. |
 | Saúde (`server/tools/chaos_health.py`) | A cada 5 minutos: serviço, porta, banco, fuso, disco ou backup falhou ou voltou. Erro novo no log. Gravações lentas no banco. | O mesmo | O webhook e o `chaos-health.timer` ligado. Backup externo só com destino configurado. |
 | Resumo diário (o mesmo script) | Todo dia às 09:00: pico, quedas, reinícios, backups, erros e disco. | O mesmo | O mesmo. |
 | Failsafe (`server/tools/chaos_failsafe.py`) | A cada minuto: banco caído, serviço auxiliar que não volta, 5 quedas em 15 minutos, volta de versão, disco quase cheio. | O mesmo | O webhook e a instalação. App: Comandos > Ações rápidas > Sistema (VPS) > Failsafe (volta sozinho) > Instalar ou atualizar. As opções vêm ligadas. |
