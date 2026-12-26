@@ -21314,11 +21314,13 @@ inbox, holds no offer, order or delivery in the market or the Orb Exchange (the 
 would come back after the join), is not in a party and owns no house. An empty bag or pouch counts as an item (O1185).
 
 **No head start (O1185).** The join is also refused, with nothing removed, to a character that trained past
-`join.maxSkill` (60: fist, club, sword, axe, distance, shielding) or past the magic level limit (`join.maxMagicLevel` 8;
-the Mystic, Necromancer and Templar lines, `join.magicVocations`, use 60), or that has a store purchase of its own or a
-gift that season characters cannot have (`chaos_shop_purchases` read by the rule of `store` below, bundles opened into
-their parts). Offline training counts towards the skill limits. A training weapon bought by another character and handed
-over is not in this character's purchases: only the skill limits catch it. The same check runs for the season chosen at
+`join.maxSkill` (60: fist, club, sword, axe, distance, shielding) or past its magic level limit (`join.maxMagicLevel` 8
+for the Warrior, Thief and Monk lines; `join.magicLevelByVocation`: Ranger line 20, Mystic, Necromancer and Templar lines
+60), or that bought itself something season characters cannot have (`chaos_shop_purchases`, by character, read by the
+rule of `store` below, bundles opened into their parts; index `chaos_shop_purchases_player`). Gifts received do not
+count, since anyone can send one. So a training weapon bought by another character (gifted or handed over) is caught
+only by the skill limits. Offline training counts towards the skill limits. These reasons are told before the ones the
+player can fix (depot, market, party, house). The same check runs for the season chosen at
 creation. When one of these database checks fails, the join is
 refused for now with a message of its own (`info.unchecked`), never taken as "nothing there". Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed

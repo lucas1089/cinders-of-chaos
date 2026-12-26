@@ -201,6 +201,21 @@ function S.joinCheck(info, cfg, now, ov)
 		return nil, string.format("Only a fresh character can join: level %d or lower (this character is level %d). Make a new character to join.",
 			jc.maxLevel, info.level or 0)
 	end
+	-- O1185: nothing is removed; the character stays as it is and the player makes a new one for the season.
+	-- These cannot be undone, so they are told before what the player can fix (depot, market, party, house)
+	if jc.refuseBought and info.bought then
+		return nil, string.format("This character has a store purchase that season characters cannot have (%s). Make a new character to join.",
+			info.bought)
+	end
+	if jc.maxSkill and (info.skill or 0) > jc.maxSkill then
+		return nil, string.format("This character trained too much for a season: skill %d, the limit is %d. Make a new character to join.",
+			info.skill, jc.maxSkill)
+	end
+	local magicLimit = (jc.magicLevelByVocation or {})[info.vocation] or jc.maxMagicLevel
+	if magicLimit and (info.magicLevel or 0) > magicLimit then
+		return nil, string.format("This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join.",
+			info.magicLevel, magicLimit)
+	end
 	if info.unchecked then
 		return nil, "Your items and market offers could not be checked right now. Try again in a moment.", true
 	end
@@ -212,25 +227,6 @@ function S.joinCheck(info, cfg, now, ov)
 	end
 	if jc.requireEmptyDepot and (info.deliveries or 0) > 0 then
 		return nil, "The market still has a delivery for this character. Log in again to receive it. If it does not come, tell the staff."
-	end
-	-- O1185: nothing is removed; the character stays as it is and the player makes a new one for the season
-	if jc.refuseBought and info.bought then
-		return nil, string.format("This character has a store purchase that season characters cannot have (%s). Make a new character to join.",
-			info.bought)
-	end
-	if jc.maxSkill and (info.skill or 0) > jc.maxSkill then
-		return nil, string.format("This character trained too much for a season: skill %d, the limit is %d. Make a new character to join.",
-			info.skill, jc.maxSkill)
-	end
-	local magicLimit = jc.maxMagicLevel
-	for _, v in ipairs(jc.magicVocations or {}) do
-		if v == info.vocation then
-			magicLimit = jc.maxSkill
-		end
-	end
-	if magicLimit and (info.magicLevel or 0) > magicLimit then
-		return nil, string.format("This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join.",
-			info.magicLevel, magicLimit)
 	end
 	if info.party then
 		return nil, "Leave your party first."

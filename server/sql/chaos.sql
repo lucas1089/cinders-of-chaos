@@ -156,8 +156,11 @@ CREATE TABLE IF NOT EXISTS `chaos_shop_purchases` (
   `created` int(10) unsigned NOT NULL,
   PRIMARY KEY (`id`),
   KEY `chaos_shop_purchases_account` (`account_id`, `offer_key`),
-  KEY `chaos_shop_purchases_created` (`created`)
+  KEY `chaos_shop_purchases_created` (`created`),
+  KEY `chaos_shop_purchases_player` (`player_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8;
+-- O1185: the season join reads a character's own purchases (a table made before has no index on player_id)
+ALTER TABLE `chaos_shop_purchases` ADD INDEX IF NOT EXISTS `chaos_shop_purchases_player` (`player_id`);
 
 -- Store gifts to characters that were offline (shop.lua): status 0 waiting, 1 delivered at login, 2 refunded
 CREATE TABLE IF NOT EXISTS `chaos_shop_gifts` (

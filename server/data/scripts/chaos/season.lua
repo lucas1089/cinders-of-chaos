@@ -785,11 +785,11 @@ local function marketItems(guid)
 	return open, owed
 end
 
--- the store purchases of this character (its own and gifts to it): the title of one a season character cannot have,
--- false for none, nil when the log could not be read
+-- what this character bought for itself in the store: the title of one a season character cannot have, false for none,
+-- nil when the log could not be read. Gifts received are left out: anyone can send one
 local function boughtBefore(guid)
 	local tableName = (Chaos.tables and Chaos.tables.shopPurchases) or "chaos_shop_purchases"
-	local where = string.format("(`player_id` = %d AND `gift_player` = 0) OR `gift_player` = %%d", guid)
+	local where = "`player_id` = %d AND `gift_player` = 0"
 	local n = countRows(tableName, where, guid)
 	if not n or n == 0 then
 		return n and false

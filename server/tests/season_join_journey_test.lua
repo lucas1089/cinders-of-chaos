@@ -25,7 +25,7 @@ GlobalEvent, CreatureEvent, TalkAction = eventMock, eventMock, eventMock
 SKILL_LEVEL = 8
 json = {encode = function(t) return t end}
 -- one fake table store: chaos_season_players and chaos_season_requests
-local seasonRow, request, market, broken, purchases = {}, {}, {}, {}, {}
+local seasonRow, request, market, broken, purchases, gifts = {}, {}, {}, {}, {}, {}
 local START = dofile("data/scripts/chaos/start_stats.lua").startLevel
 local cur
 db = {escapeString = function(s) return "'" .. tostring(s) .. "'" end, asyncQuery = function() return true end}
@@ -46,9 +46,18 @@ dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/i18n_core.lua")
 local sends, timers = {}, {}
 function Chaos.send(p, op, action, data) sends[#sends + 1] = {action = action, data = data} end
+-- the purchase log: what a character bought itself, plus the gifts to it when the query asks for them
+local function sold(guid, q)
+	local out = {}
+	for _, r in ipairs(purchases[guid] or {}) do out[#out + 1] = r end
+	if q:find("`gift_player` = " .. guid, 1, true) then
+		for _, r in ipairs(gifts[guid] or {}) do out[#out + 1] = r end
+	end
+	return out
+end
 function Chaos.select(q)
-	local bought = q:match("^SELECT `offer_key`, `title` FROM `chaos_shop_purchases` .-OR `gift_player` = (%d+)")
-	if bought then return purchases[tonumber(bought)] or {} end
+	local bought = q:match("^SELECT `offer_key`, `title` FROM `chaos_shop_purchases` WHERE .-`player_id` = (%d+)")
+	if bought then return sold(tonumber(bought), q) end
 	local g = q:match("FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if g and request[tonumber(g)] then return {request[tonumber(g)]} end
 	local t = q:match("^SELECT COUNT%(%*%) AS `n` FROM `([%w_]+)`") -- COUNT always gives one row, unless the query fails
@@ -56,7 +65,7 @@ function Chaos.select(q)
 		if broken[t] then return {} end
 		local guid = tonumber(q:match("_?id` = (%d+)"))
 		if t == "chaos_season_players" then return {{n = seasonRow[guid] and 1 or 0}} end
-		if t == "chaos_shop_purchases" then return {{n = #(purchases[tonumber(q:match("OR `gift_player` = (%d+)"))] or {})}} end
+		if t == "chaos_shop_purchases" then return {{n = #sold(tonumber(q:match("`player_id` = (%d+)")), q)}} end
 		return {{n = market[t] and market[t][1] == guid and market[t][2] or 0}} -- {[table] = {guid, rows}}
 	end
 	return {}
@@ -205,5 +214,14 @@ function k:getInbox() return {getItems = function() return {bag} end} end
 S.join(k, false) S.join(k, true)
 eq(S.realmOf(k), 0, "an empty container in the inbox: refused")
 eq(k.msgs[#k.msgs]:find("Empty your depot", 1, true) ~= nil, true, "told to empty it")
+-- a gift anyone can send must not lock a character out; the same thing bought by itself does
+local m = make(12, "Gifted")
+gifts[12] = {{offer_key = "item:7618x100", title = "100 Great Mana Potions"}}
+S.join(m, false) S.join(m, true)
+eq(S.realmOf(m), 1, "a gift from another account does not refuse")
+local n = make(13, "Potion Buyer")
+purchases[13] = {{offer_key = "item:7618x100", title = "100 Great Mana Potions"}}
+S.join(n, false) S.join(n, true)
+eq(S.realmOf(n), 0, "its own purchase does")
 print = realPrint
 print("season_join_journey_test: " .. checks .. " checks OK")

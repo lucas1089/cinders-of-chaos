@@ -491,6 +491,13 @@ do
 	eq(w:find("61", 1, true) ~= nil and w:find("60", 1, true) ~= nil, true, "the refusal names the skill and the limit")
 	eq(try({magicLevel = 8, vocation = 4}) ~= nil, true, "Warrior: magic level 8 joins")
 	eq(try({magicLevel = 9, vocation = 4}), nil, "Warrior: magic level 9 is refused")
+	for _, v in ipairs({3, 7, 15}) do -- the Ranger line gets mana back fast and cannot buy magic training
+		eq(try({magicLevel = 20, vocation = v}) ~= nil, true, "Ranger line " .. v .. ": magic level 20 joins")
+		eq(try({magicLevel = 21, vocation = v}), nil, "Ranger line " .. v .. ": magic level 21 is refused")
+	end
+	for _, v in ipairs({11, 17}) do
+		eq(try({magicLevel = 9, vocation = v}), nil, "Thief and Monk " .. v .. ": magic level 9 is refused")
+	end
 	for _, v in ipairs({1, 5, 10, 20, 21, 22, 23, 24, 25}) do
 		eq(try({magicLevel = 60, vocation = v}) ~= nil, true, "magic class " .. v .. ": magic level 60 joins")
 		eq(try({magicLevel = 61, vocation = v}), nil, "magic class " .. v .. ": magic level 61 is refused")
@@ -498,6 +505,18 @@ do
 	r, w = try({bought = "Auto Seller"})
 	eq(r, nil, "a refused purchase is refused")
 	eq(w:find("Auto Seller", 1, true) ~= nil, true, "the refusal names the purchase")
+
+	-- what cannot be undone is told first, before "empty your depot" or "try again"
+	for _, later in ipairs({{items = 3}, {market = 1}, {deliveries = 1}, {unchecked = true}, {party = true}, {house = true}}) do
+		for what, o in pairs({["Auto Seller"] = {bought = "Auto Seller"}, ["skill 61"] = {skill = 61},
+			["magic level 9"] = {magicLevel = 9, vocation = 4}}) do
+			local info = {level = 8, items = 0}
+			for k, v in pairs(later) do info[k] = v end
+			for k, v in pairs(o) do info[k] = v end
+			local _, why = join(info)
+			eq(why:find(what, 1, true) ~= nil, true, what .. " comes before " .. next(later))
+		end
+	end
 
 	local catalog = {["pack:essentials"] = {"premium:30", "service:pouch:loot", "unlock:autoSeller"},
 		["pack:style"] = {"mount:5", "wings:4", {kind = "aura", id = 2}}}
