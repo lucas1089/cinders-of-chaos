@@ -223,7 +223,11 @@ function W.stateOf(player)
 	if P and P.e.week == wk then
 		return P
 	end
+	if P then
+		W.flush(guid, P) -- last week's points, before their entry is replaced (O1168)
+	end
 	P = P or {}
+	P.weekSide = nil -- the side of the new week: its own row's, else the character's side at the first gain
 	P.row = rowOf(player)
 	P.rec = W.sideRec(P.row)
 	P.tester = Chaos.isTester and Chaos.isTester(player) or false
@@ -851,6 +855,11 @@ function W.settle(wk)
 	W.last = {week = wk, winner = winner}
 	W.lastLoser = winner ~= "" and K.other(winner) or ""
 	W.applyChanges()
+	for _, P in pairs(W.players) do -- a gain between the turn and this settle keeps its side; nobody else does (O1168)
+		if P.e and P.e.week ~= wk and (P.e.points or 0) == 0 then
+			P.weekSide = nil
+		end
+	end
 	-- the last week of a war season: the season's titles and wings for the characters online now (the rest at login)
 	if K.seasonWeek(cfg, wk) == cfg.seasonWeeks then
 		W.seasonCache = {}

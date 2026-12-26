@@ -471,6 +471,15 @@ do
 	ok(not RF.buyGreaterKey(a), "the day's limit holds"); eq(#keysOf(a), G.key.boughtPerDay, "keys of the day")
 	a.storage[G.key.boughtStorage + 1] = 19990101 -- yesterday: a new day
 	ok(RF.buyGreaterKey(a), "a new day, a new purchase")
+	-- O1168: fragments in the Rift Key Pouch of the purse, which the engine's count never walks
+	local purse, realPouches = 500, rawget(_G, "ChaosPouches")
+	ChaosPouches = {countOrbs = function(p, id) return p:getItemCount(id) + (id == frag and purse or 0) end,
+		removeOrbs = function(p, id, n) if id == frag then purse = purse - n return true end return p:removeItem(id, n) end}
+	local b = newPlayer(42, "Purse Buyer")
+	b.level = 1100
+	ok(RF.buyGreaterKey(b), "bought from the purse"); eq(purse, 500 - G.key.fragmentCost, "taken from the pouch")
+	ok(RF.useFragments(b), "an Omen Key too"); eq(purse, 500 - G.key.fragmentCost - cfg.omen.keyCost, "from the pouch")
+	ChaosPouches = realPouches
 end
 
 -- ------------------------------------------------------------------ 8b. O871: whole Omen keys count toward the Greater Rift Key

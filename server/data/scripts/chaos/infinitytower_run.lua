@@ -612,7 +612,10 @@ end
 local function onMonsterDead(monsterId)
 	local run = monsterRun[monsterId]
 	monsterRun[monsterId] = nil
-	monsterInfo[monsterId] = nil -- the corpse (onDropLoot) is made before the death event
+	-- the death event runs before onDropLoot: the floor of the loot stays known until the corpse is filled (O1168)
+	addEvent(function(id)
+		monsterInfo[id] = nil
+	end, 10000, monsterId)
 	if not run or run.ended then
 		return
 	end

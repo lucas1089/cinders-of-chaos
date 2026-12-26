@@ -40,7 +40,7 @@ function SiegeMath.holder(data)
   if data.phase == 'gather' then return tr('Gates open in %s', SiegeMath.clock(data.left)), '#f0e4d0' end
   if data.phase == 'ending' then return tr('The siege is over'), '#9b8c77' end
   if data.holder and data.holder ~= '' then
-    return 'Obelisk: ' .. tostring(data.holder), type(data.holderColor) == 'string' and data.holderColor ~= '' and data.holderColor or '#e3c04f'
+    return tr('Obelisk: %s', tostring(data.holder)), type(data.holderColor) == 'string' and data.holderColor ~= '' and data.holderColor or '#e3c04f'
   end
   if data.contested then return tr('Obelisk: contested'), '#ec8233' end
   return tr('Obelisk: neutral'), '#9b8c77'

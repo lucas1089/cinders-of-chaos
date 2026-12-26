@@ -90,6 +90,8 @@ function M.number(value) return L.formatNumber(value, M.lang) end
 function M.int(value) return L.formatInteger(value, M.lang) end
 -- a number text written in the English form (what the client's own groupers write) for the language in use
 function M.localize(text) return L.localize(text, M.lang) end
+-- an amount the player typed, with '.' or ',' as the thousands sign (L.parseAmount); nil when it is not one
+function M.parseAmount(text, decimals) return L.parseAmount(text, M.lang, decimals) end
 
 -- ---------------------------------------------------------------- boss names (O1045)
 -- Every boss of ours has a pt-BR name (boss_names_data.lua). ChaosLocale.bossName(name) is the name a window shows

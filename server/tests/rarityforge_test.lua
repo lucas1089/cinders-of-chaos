@@ -260,35 +260,54 @@ eq(row.ec, 2, "two of them")
 eq(row.eh, 0, "none held")
 check(row.ok == nil and row.why ~= nil, "not ready: the reason")
 eq(row.ch, 1, "a certain step")
+-- as the client: the slot with the client id, the rarity and the gold of its row
+local function forge(change)
+	op("open")
+	local r = last("state").rows[1] or {}
+	local d = {slot = CONST_SLOT_LEFT, c = r.c, r = r.r, g = r.g}
+	for k, v in pairs(change or {}) do d[k] = v end
+	op("forge", d)
+end
 -- no essences: nothing taken
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 check(last("result").ok == false, "refused without essences")
 eq(paid, 0, "no gold taken")
 eq(item.rarity, 3, "the item stays")
 -- essences held: the step
 bag[K.essenceId(layer, 1, 2)] = 5
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 check(last("result").ok == true, "forged")
 eq(item.rarity, 4, "Magic -> Rare")
 eq(paid, cfg.steps[3].gold * 2, "the gold paid")
 eq(sinkName, "rarityforge", "as the rarityforge sink")
 eq(bag[K.essenceId(layer, 1, 2)], 3, "two essences taken")
 eq(stor[cfg.storage.base + cfg.storage.steps], 1, "a step counted")
+-- O1168: another item, rarity or price than the row showed, or none told: nothing is taken and the new state is sent
+bag[K.essenceId(layer, 3, 3)] = 4
+for what, change in pairs({c = {c = 1}, r = {r = 3}, g = {g = 5}}) do
+	local gold = paid
+	forge(change)
+	check(last("result").ok == false, "refused: another " .. what)
+	eq(paid, gold, "no gold taken") eq(bag[K.essenceId(layer, 3, 3)], 4, "no essence taken")
+	eq(item.rarity, 4, "the item stays") eq(sent[#sent].action, "state", "the new state is sent")
+end
+op("forge", {slot = CONST_SLOT_LEFT})
+check(last("result").ok == false and item.rarity == 4, "refused without the facts of the row")
 -- not enough gold: essences are not taken
 purse = 10
 bag[K.essenceId(layer, 3, 3)] = 4
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 check(last("result").ok == false, "refused for gold")
 eq(bag[K.essenceId(layer, 3, 3)], 4, "the essences stay")
 eq(item.rarity, 4, "the item stays")
 purse = 100000000
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 eq(item.rarity, 5, "Rare -> Legendary")
 -- the Divine step: a miss counts in the chase pity, the item stays
 bag[K.essenceId(layer, 4, 4)] = 100
 X.random = function() return 0.99 end
 local before = raised
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 eq(item.rarity, 5, "a missed Divine try keeps the item")
 eq(raised, before, "nothing raised")
 eq(ChaosChasePity.misses(player, "divine"), 1, "the miss is counted")
@@ -298,7 +317,7 @@ check(st.rows[1].dv == 1 and st.rows[1].ch > cfg.divine.chance, "the next chance
 eq(st.rows[1].left, src.n - 1, "the tries to the certain one")
 -- the certain try
 stor[pityCfg.storage.base + src.slot] = src.n - 1
-op("forge", {slot = CONST_SLOT_LEFT})
+forge()
 eq(item.rarity, 10, "the n-th try is Divine")
 eq(ChaosChasePity.misses(player, "divine"), 0, "the count resets")
 eq(stor[cfg.storage.base + cfg.storage.divine], 1, "a Divine step counted")

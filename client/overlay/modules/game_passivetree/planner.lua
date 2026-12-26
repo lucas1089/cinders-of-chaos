@@ -231,7 +231,7 @@ function openMasteryChoice(node, saved)
     button:setHeight(combo and 34 or 46)
     rows = rows + (combo and 34 or 46) + CHOICE_SPACING
     bases[#bases + 1], buttons[#buttons + 1] = combo and 34 or 46, button
-    button:setText(string.format('%s%s\n%s', effect.name or ('Effect ' .. i), current == i and '  (chosen)' or '', effectText(effect)))
+    button:setText(string.format('%s%s\n%s', effect.name or tr('Effect %d', i), current == i and tr('  (chosen)') or '', effectText(effect)))
     button:setOn(current == i)
     button.onClick = function()
       if saved then

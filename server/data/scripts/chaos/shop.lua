@@ -1284,34 +1284,79 @@ local function giftsToday(accountId)
 	return rows[1] and rows[1].n or 0
 end
 
--- pending gifts of a character that logs in
+-- Pact and premium days go to the account at once, not with the character's save
+local function accountDays(offer)
+	if offer.kind == "pact" or offer.kind == "premium" then
+		return true
+	end
+	for _, p in ipairs(offer.kind == "bundle" and offer.resolved or {}) do
+		if p.kind == "pact" or p.kind == "premium" then
+			return true
+		end
+	end
+	return false
+end
+
+-- pending gifts of a character that logs in, oldest first. The id of the last gift given goes into a storage of the character,
+-- saved in one transaction with the goods (as candlemarks.lua): a save or a status UPDATE that fails while the character stays
+-- online gives nothing twice and refunds nothing that was kept (O1168). A failed save ends the round: a later gift must not
+-- move the mark past one whose state is not known.
 function Shop.deliverGifts(player)
 	local rows = Chaos.select("SELECT `id`, `offer_key`, `title`, `price`, `from_account`, `from_name`, `bought` FROM `" .. T_GIFTS ..
 		"` WHERE `target_player` = " .. player:getGuid() .. " AND `status` = 0 ORDER BY `id`",
 		{{"id", "n"}, {"offer_key", "s"}, {"title", "s"}, {"price", "n"}, {"from_account", "n"}, {"from_name", "s"}, {"bought", "n"}})
+	local MARK = Chaos.storage.shopGiftMark
+	local function close(id, status)
+		return db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = " .. status .. ", `done` = " .. now() .. " WHERE `id` = " .. id ..
+			" AND `status` = 0")
+	end
 	for _, r in ipairs(rows) do
-		local offer = byKey[r.offer_key]
-		-- Seasons: a gift sent before the receiver joined a season is checked again (refunded when refused)
-		local problem = not offer and "It is no longer sold." or Shop.seasonProblem(player, offer, true) or
-			Shop.partsProblem(player, offer, true)
-		local result = problem or Shop.deliver(player, offer)
-		if result == true then
-			if Chaos.saveCharacter(player) then
-				db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 1, `done` = " .. now() .. " WHERE `id` = " .. r.id)
+		if r.id <= (tonumber(player:getStorageValue(MARK)) or -1) then
+			close(r.id, 1) -- given at an earlier login, only the row was left open
+		else
+			local offer = byKey[r.offer_key]
+			-- Seasons: a gift sent before the receiver joined a season is checked again (refunded when refused)
+			local problem = not offer and "It is no longer sold." or Shop.seasonProblem(player, offer, true) or
+				Shop.partsProblem(player, offer, true)
+			local before = player:getStorageValue(MARK)
+			local early = not problem and accountDays(offer)
+			if early then -- the mark is safe first: a server that dies after the days were given does not give them again
+				player:setStorageValue(MARK, r.id)
+				if not Chaos.saveCharacter(player) then
+					player:setStorageValue(MARK, before)
+					log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+					return
+				end
+			end
+			local result = problem or Shop.deliver(player, offer)
+			if result == true then
+				player:setStorageValue(MARK, r.id)
+				local saved = Chaos.saveCharacter(player)
+				if saved then
+					close(r.id, 1)
+				end
 				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s gave you %s from the Chaos store.", r.from_name, r.title))
 				afterDelivery(player)
+				if not saved then
+					log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+					return
+				end
 			else
-				log(string.format("gift %d for %s: character save failed; leaving gift pending", r.id, player:getName()))
+				if early then
+					player:setStorageValue(MARK, before)
+				end
+				if close(r.id, 2) == false then -- the row is still open: no coins back yet, or they would go back twice
+					log(string.format("gift %d for %s: the refund could not be written; tried again at the next login", r.id, player:getName()))
+					return
+				end
+				-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
+				local gb = tonumber(r.bought) or -1
+				Shop.addCoins(r.from_account, r.price, gb >= 0 and {bought = math.min(gb, r.price), earned = r.price - math.min(gb, r.price)} or "refund")
+				local why = Chaos.t(player, result):gsub("%.$", "")
+				why = why:sub(1, 1):lower() .. why:sub(2)
+				player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s sent you %s, but %s; the coins went back to them.",
+					r.from_name, r.title, why))
 			end
-		else
-			db.query("UPDATE `" .. T_GIFTS .. "` SET `status` = 2, `done` = " .. now() .. " WHERE `id` = " .. r.id .. " AND `status` = 0")
-			-- back in the buckets the gift took (O919; a gift from before the buckets: "refund")
-			local gb = tonumber(r.bought) or -1
-			Shop.addCoins(r.from_account, r.price, gb >= 0 and {bought = math.min(gb, r.price), earned = r.price - math.min(gb, r.price)} or "refund")
-			local why = Chaos.t(player, result):gsub("%.$", "")
-			why = why:sub(1, 1):lower() .. why:sub(2)
-			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s sent you %s, but %s; the coins went back to them.",
-				r.from_name, r.title, why))
 		end
 	end
 end

@@ -43,6 +43,9 @@ function M.apply(player, bonuses)
 	return id
 end
 
-ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(player, bonuses)
-	M.apply(player, bonuses)
+if not M.listening then -- one listener for good; it calls the code of the last load (O1168)
+	M.listening = true
+	ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(player, bonuses)
+		M.apply(player, bonuses)
+	end
 end

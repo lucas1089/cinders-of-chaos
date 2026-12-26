@@ -134,7 +134,8 @@ function V.rows(s, tabId)
   elseif t.id == 'refine' then
     for _, r in ipairs(list(s.refine)) do
       if type(r) == 'table' then
-        out[#out + 1] = row(s, 'refine:' .. math.floor(num(r.slot)), r.c, r.n,
+        -- with the client id and the rarity shown: the slot may hold another item by now
+        out[#out + 1] = row(s, table.concat({ 'refine', math.floor(num(r.slot)), math.floor(num(r.c)), math.floor(num(r.r)) }, ':'), r.c, r.n,
           tr('%s to %s: keeps every modifier, adds one', tostring(r.rn or ''), tostring(r.to or '')),
           r.p and num(r.p) or nil, r.ok == true, r.why, V.COLORS.text)
       end

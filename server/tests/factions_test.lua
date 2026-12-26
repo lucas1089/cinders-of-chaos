@@ -644,7 +644,9 @@ eq(P.st.vigil.rep, afterFirst, "a second record of the same run counts nothing")
 eq((hero.items[cfg.tokens.vigil.id] or 0) - tokR, 2, "rift seal tokens (1 + tier 6 / 5)")
 check(recorded[1] and recorded[1].board == "rift", "the original record still runs")
 -- bounty: the finished contract's monster names the faction
-ChaosBounty = {players = {[501] = {entries = {c1 = {status = 1, day = 1, monster = "Dragon"}}}}}
+-- only the contract bounty.lua has just paid: the finished ones of the day come back from the database at a login (O1168)
+ChaosBounty = {players = {[501] = {entries = {c0 = {status = 1, day = 1, monster = "Dragon"},
+	c1 = {status = 1, day = 1, monster = "Dragon", justPaid = true}}}}}
 local repC = P.st.choir.rep
 ChaosLeaderboard.record("bounty", hero, 1)
 ChaosLeaderboard.record("bounty", hero, 1)

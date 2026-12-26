@@ -88,7 +88,7 @@ local function rewardText(r)
   r = type(r) == 'table' and r or {}
   local parts, exact = {}, {}
   if (tonumber(r.gold) or 0) > 0 then
-    parts[#parts + 1] = short(r.gold) .. ' gold'
+    parts[#parts + 1] = tr('%s gold', short(r.gold))
     exact[#exact + 1] = tr('%s gold to your bank', (comma_value and comma_value(r.gold) or tostring(r.gold)))
   end
   if (tonumber(r.chaos) or 0) > 0 then
@@ -102,8 +102,8 @@ local function rewardText(r)
     exact[#exact + 1] = t
   end
   if (tonumber(r.exp) or 0) > 0 then
-    parts[#parts + 1] = short(r.exp) .. ' exp'
-    exact[#exact + 1] = (comma_value and comma_value(r.exp) or tostring(r.exp)) .. ' experience'
+    parts[#parts + 1] = tr('%s exp', short(r.exp))
+    exact[#exact + 1] = tr('%s experience', (comma_value and comma_value(r.exp) or tostring(r.exp)))
   end
   return table.concat(parts, ', '), tr('Reward:') .. '\n' .. table.concat(exact, '\n')
 end

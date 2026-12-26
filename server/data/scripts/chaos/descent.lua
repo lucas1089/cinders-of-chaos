@@ -291,7 +291,7 @@ end
 
 function X.craft(player)
 	local cr = C().sigil.craft
-	if player:getItemCount(cr.shardId) < cr.shards then
+	if Chaos.countItem(player, cr.shardId) < cr.shards then
 		return false, string.format("You need %d %s.", cr.shards, itemName(cr.shardId, cr.shards))
 	end
 	if not Chaos.canPay(player, cr.gold) then
@@ -302,7 +302,7 @@ function X.craft(player)
 	if not paid then
 		return false, string.format("You need %d gold (carried or in the bank).", cr.gold)
 	end
-	if not player:removeItem(cr.shardId, cr.shards) then
+	if not Chaos.takeItem(player, cr.shardId, cr.shards) then
 		player:setBankBalance(player:getBankBalance() + cr.gold)
 		return false, "The shards could not be taken."
 	end
@@ -1906,7 +1906,7 @@ function X.sendInfo(player)
 	send(player, "info", {name = cfg.name, minLevel = cfg.minLevel, level = player:getLevel(), maxPlayers = cfg.maxPlayers,
 		rooms = {cfg.rooms.min, cfg.rooms.max}, freeDaily = fs.daily, freeDailyCount = fs.dailyCount, freeWeekly = fs.weekly,
 		nextDaily = math.max(0, fs.nextDaily - now), sigils = #X.sigils(player),
-		craft = {shards = cr.shards, gold = cr.gold, haveShards = player:getItemCount(cr.shardId),
+		craft = {shards = cr.shards, gold = cr.gold, haveShards = Chaos.countItem(player, cr.shardId),
 			haveGold = Chaos.totalMoney(player), name = cfg.sigil.name},
 		best = row.best, bestClear = row.bestClear == 1, runs = row.runs, clears = row.clears,
 		weekBest = row.week == week and row.weekBest or 0, week = week, weekSeed = DC.weekSeed(week),

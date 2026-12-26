@@ -688,7 +688,7 @@ do
 	ok(before > 0, "the aura burns")
 	callbacks.onTargetCombat = {}
 	dofile("data/scripts/chaos/item_powers.lua")
-	clock = clock + 1000
+	clock = clock + CFG.smolderaura.activeMs + 1 -- the fight of before the reload is over
 	fight()
 	eq(beat(), before, "the aura burns after a script reload")
 end

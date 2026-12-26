@@ -4438,8 +4438,8 @@ return {
 		-- the Christmas event (O795: xmas_event.lua, xmas_event_config.lua messages, offers and calendar)
 		["Christmas Tree"] = "Árvore de Natal",
 		["Christmas"] = "Natal",
-		["A daily gift at Cinderhold's town tree, Christmas monsters in the hunts."] =
-			"Um presente por dia na árvore da cidade de Cinderhold, monstros de Natal nas hunts.",
+		["A daily gift at the great Christmas tree, Christmas monsters in the hunts."] =
+			"Um presente por dia na grande árvore de Natal, monstros de Natal nas hunts.",
 		["Merry Christmas! You hold %d christmas tokens. Take today's gift once a day, or trade tokens for a prize."] =
 			"Feliz Natal! Você tem %d christmas tokens. Pegue o presente do dia uma vez por dia, ou troque tokens por um prêmio.",
 		["Take today's gift"] = "Pegar o presente do dia",
@@ -4460,8 +4460,8 @@ return {
 		["You trade %d christmas tokens for %s."] = "Você troca %d christmas tokens por %s.",
 		["You cannot carry that now. Make room and try again."] = "Você não consegue carregar isso agora. Abra espaço e tente de novo.",
 		["That did not work. Your tokens are kept."] = "Não deu certo. Seus tokens foram mantidos.",
-		["The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."] =
-			"O evento de Natal começou! Use a árvore da cidade ao lado do templo de Cinderhold para ganhar um presente por dia.",
+		["The Christmas event has begun! Use the great Christmas tree near the temple of %s for a daily gift."] =
+			"O evento de Natal começou! Use a grande árvore de Natal perto do templo de %s para ganhar um presente por dia.",
 		["The Christmas event is over. Merry Christmas, and see you next year!"] =
 			"O evento de Natal acabou. Feliz Natal, e até o ano que vem!",
 		["Frost Antlers (head piece)"] = "Frost Antlers (peça de cabeça)",
@@ -6768,6 +6768,9 @@ return {
 		["Uniques"] = "Únicos",
 		["Orbs"] = "Orbes",
 		["That loot is gone."] = "Esse loot sumiu.",
+		["Pick the loot up before you trade it."] = "Pegue o loot do chão antes de trocar.",
+		["The item in that slot changed. Look at its price and try again."] =
+			"O item desse espaço mudou. Confira o preço dele e tente de novo.",
 		["That item is not in this corpse."] = "Esse item não está neste corpo.",
 		["You are not the owner."] = "Você não é o dono.",
 		["The corpse is too far away."] = "O corpo está longe demais.",

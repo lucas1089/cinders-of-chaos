@@ -152,8 +152,10 @@ function V.divineRule(state)
   return { 'Divine: %d%% a try.', pct }
 end
 
+-- the slot and the item the player saw in it: client id, rarity id, gold price. The slot may hold another item by now
 function V.payload(row)
-  return { slot = row and row.slot or 0 }
+  if not row then return { slot = 0 } end
+  return { slot = row.slot, c = row.cid, r = row.rarity, g = row.gold }
 end
 
 -- {text, color} of a result message

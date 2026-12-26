@@ -210,7 +210,8 @@ local function hideHud()
 end
 
 local function onHud(d)
-  local fresh = not data
+  -- a run that starts before the result of the last one is gone is a new run too
+  local fresh = not data or (data.state == 'done' and d.state ~= 'done')
   data = d
   receivedAt = now()
   if fresh or not hud:isVisible() then showHud() end

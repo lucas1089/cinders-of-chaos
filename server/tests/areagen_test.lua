@@ -629,8 +629,18 @@ do
 	end
 	ok(boss and boss.hp == math.floor(100000 * A.levelScale(980, em.def.boss.level).health * em.def.boss.healthMult),
 		"the boss: its level and its health multiplier")
-	-- death, then respawn after the spawntime (no hunters: 100%)
+	-- death, then respawn after the spawntime (no hunters: 100%). The loot chain runs after the death event: the point and the
+	-- scaling of the dead monster stay known for it, and go 10 s later (O1168)
+	local later = {}
+	addEvent = function(fn, ms, ...) later[#later + 1] = {fn = fn, ms = ms, args = {...}} end
 	find("ChaosAreaGenDeath").onDeath(m1)
+	eq(AG.pointOf[m1.id], p1, "the loot still finds the point")
+	ok(AG.scaled[m1.id], "and the scaling")
+	eq(#later, 1, "one clean-up is planned")
+	eq(later[1].ms, 10000, "after the corpse is filled")
+	later[1].fn((table.unpack or unpack)(later[1].args))
+	eq(AG.pointOf[m1.id], nil, "then the point is forgotten")
+	eq(AG.scaled[m1.id], nil, "and the scaling")
 	monsters[m1.id] = nil
 	eq(#p1.alive, p1.count - 1, "death frees the point")
 	local tick = find("ChaosAreaGenTick").onThink

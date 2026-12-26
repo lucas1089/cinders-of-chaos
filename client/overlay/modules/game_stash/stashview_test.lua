@@ -102,6 +102,12 @@ eq(body ~= nil, true, 'Stash.OnDrop found')
 eq(select(2, body:gsub('return StashView%.DROP_HANDLED', '')), 2, 'deposit and refusal both end the drop')
 eq(body:find('Stash.StashItem(item, 1)', 1, true) ~= nil, true, 'the deposit is sent')
 
+-- the search takes the text as it is typed, never as a pattern
+eq(V.matches('Two-Handed Sword', 'two-handed'), true, 'search: a hyphen') eq(V.matches('Orb (rare) 5%', '('), true, 'search: a bracket')
+eq(V.matches('Orb (rare) 5%', '5%'), true, 'search: a percent sign') eq(V.matches('Sword', '['), false, 'search: no error')
+eq(V.matches('Sword', ''), true, 'search: empty shows all') eq(V.matches('Sword', '.'), false, 'search: a dot is a dot')
+eq(src:find('string.find(', 1, true), nil, 'stash.lua searches with V.matches only')
+
 -- opening without a flash (O316): the window waits for the drawn list
 eq(V.revealReady(false, 0), false, 'nothing drawn yet: hidden') eq(V.revealReady(true, 0), true, 'the list is drawn: shown')
 eq(V.revealReady(false, V.REVEAL_MS - 1), false, 'still waiting') eq(V.revealReady(false, V.REVEAL_MS), true, 'no answer in time: shown anyway')

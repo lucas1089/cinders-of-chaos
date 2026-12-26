@@ -324,6 +324,8 @@ server/
                                       bots"; tools/tester_queue_patch_test.py)
   src-patches/0116-forced-logout.patch   engine: a kick runs every logout event, a refusal no longer stops the clean-up of the
                                       events after it (see "No logout in a fight"; tools/forced_logout_patch_test.py)
+  src-patches/0117-lost-transaction.patch   engine: a transaction that lost its database connection writes nothing more (see
+                                      "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -1060,6 +1062,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102500 - 7102509 | Paragon exchange (`Chaos.storage.paragonConverted`, "Soft caps, Paragon Mastery and totals (O146)"): +0 free passive tree points exchanged for Paragon points (subtracted from the tree's points, added to Paragon's); +1 `paragonLegacy`: the Paragon points the O135 track change took, given back once at the first login after the fix (-1 = not yet, O174); +2 `treeCapMigrated`: the O899 tree cap migration ran (version); +3 `treeCapLegacy`: tree points the O899 bands and cap took, now Paragon points; +4..9 free |
 | 7102400 - 7102409 | time-friendly progression (`catchup_config.lua` `storage`): +0 rested pool (centi-minutes), +1 day of the last low stamina notice, +2 the returning boost this character was welcomed for; +3 bounty rerolls held (`bounty_config.lua` `rerollStorage`), +4 kill task board rerolls held, +5 the task day of +6, +6 the board rerolls used that day (`bestiary_config.lua` `rerollStorage`); +7..9 free |
 | 7102460 - 7102469 | Candlemarks (`candlemarks_config.lua` `storage`): +0 the id of the last Candlemark purchase delivered to the character (the crash-safe delivery mark); +1..9 free |
+| 7102470 - 7102479 | store (`shop.lua`, O1168): +0 `shopGiftMark`, the id of the last gift given to the character, saved with the item, so a crash between the two never gives a gift twice; +1..9 free |
 | 7102490 - 7102499 | rarity migration (`rarity_migrate.lua`): +0 the version of the walk this character had; +1..9 free |
 | 7102480 - 7102489 | potions (`potions_config.lua` `storage`): +0 the Everfull potions were given (kit or login grant); +1 the tree's Healing percent for the potion scripts; +2 .. +5 retired (the flask charges, O242, gone in O273; a leftover value is never read); +6..9 free |
 | 7102510 - 7102519 | Everfull tier upgrades (`potions_config.lua` `storage.upgradeBase`, O245): +0 .. +9 the upgrade to the entry at that place among the entries with a `from` (great health, great mana, great spirit, ultimate health, ultimate mana, ultimate spirit, supreme health, spirit tier 1, supreme mana, supreme spirit: O247) was done (1); the block is full, a new upgrade needs a new block |
@@ -18264,7 +18267,7 @@ the Leaderboards window (`game_leaderboard`, `recordsview.lua`); website: the Re
   boss-only time for the rift bands would need a hook in `rift.lua` (the band boards use the whole seal time).
 - **Protocol** (opcode 229 `ChaosOpcodes.leaderboard`, a second extended-opcode event; `leaderboard.lua` ignores these
   actions): client `rmeta` | `rget {board, variant, size, period, group}` | `rfirsts`; server `rcat {cat, boards}` (the
-  meta in parts of at most 6 boards, the window has no chunk joiner), `rmeta`, `rboard {rows, own, total, record,
+  meta in parts of at most 6 boards), `rmeta`, `rboard {rows, own, total, record,
   resetIn, seasonName}`, `rfirsts`. The server writes the catalogue to `chaos_records_boards` at startup for the website.
 - **Staff:** `/records` (state), `/records reset` (award the last week again; INSERT IGNORE keeps it once), `/records shift
   <days>` (test clock: every run is a debug run meanwhile), `/records rebuild`.
@@ -18536,6 +18539,10 @@ Rune Bag has the engine patch 0092). A pouch in the backpack, or in a bag of it,
   explain cost, the check before a craft and the spend. Stash counts are unchanged. Salvage and the atlas keep the engine count.
 - Tests: `tests/pouches_test.lua` (count, spend, other owner, backpack pouch once, no purse), `tests/forge_test.lua` (row count and
   a craft from the purse pouch).
+- **Every system (O1168).** The same holds for the keys of the Rift Key Pouch and the gems and jewels of the Gem Pouch. A script
+  that asks for an item a pouch can hold counts it with `Chaos.countItem(player, id)` and takes it with
+  `Chaos.takeItem(player, id, n)` (`chaos_constants.lua`), never with `player:getItemCount` / `removeItem`: rifts, the Descent,
+  support runes, socketing, veiled crafting and the Recipe Cube refused things the player carried in a purse pouch.
 
 ## Crafting bonus (`tools/patch_base_crafting_bonus.py`, `chaos/craft_bonus*.lua`, `tests/craft_bonus_test.lua`, `tests/base_crafting_bonus_test.lua`)
 
@@ -22681,6 +22688,7 @@ Gate F7: the MAIN client walks on a real server of the commit over a connection 
 - **The keys.** The client module `test_walktour` asks for keys in its log and the script presses them on a virtual screen (xdotool), so a step takes the path of a player's keyboard.
 - **The legs.** `lane` (one key held on an open lane), `diagonal` (two keys), `zigzag` (a new direction every moment, also against stones), `path` (a walk by the map to a far tile, stopped and changed on the way), `stairs` (up and down), `pack` (monsters round the character), `shove` (the server pushes the character while it walks). Each at speeds 220, 450 and 900.
 - **The check.** The keys go up, the line gets 1.7 s to settle, then the server says where the character and each monster in view stand (`!walk check`), and the client compares its own map. The run fails on one wrong place, on one repair of the safety net (base patch 0242, `[selfsync]`), on one move the client could not place, on an unread packet, and when a check of the plan is missing.
+- **The proof of a walk.** Two equal places say nothing when nobody walked. Each check logs the steps of its walk, the floors changed and whether the server saw the character move (`walktour: walked ...`). The run fails on a leg with no step, or on the stairs with no floor changed.
 - **The stage.** `server/tools/walk_stage.lua` (TEST ONLY: `unity_live_check.sh` with `UL_WALKTOUR=1` copies it into the server of the run, `install_all.py` never does) makes the field and answers only a tester character.
 - **Result.** Local run of 2026-12-24 (seed 1, all connections and speeds, main at a86fc6f46): PASS, 528 of 528 places right, 901 monsters compared, 505 pieces waited for a lost packet, no repair. With a key held the picture stood still at most 0.1% of the time (17 ms at a stretch), also at 260 ms.
 - **What it does not prove.** The line is local and its delay is drawn: no real route, no Wi-Fi, no Windows, and no eye on how the walk feels.
@@ -28942,7 +28950,11 @@ Bounty gold now reads the curve: `ChaosBounty.bandGold(cfg, band, level)` pays `
 the player's level, clamped to the band. `bestiary_core.lua` task rewards read the same. A flat `gold` in an older config
 still works.
 
-**Already inside the rule.** Infinity Tower 1.14 at floor 40, treasure goblins 1.06-1.12, waystone maps 0.85 (no gold of
+**Above the rule.** Infinity Tower 2.12 at level 800 for a climb of floors 1 to 40. The model counted only the gold of the
+floors before and said 1.14. A climb pays 41,000 gold of the floors, 42 Crystal Coins (420,000 gold) of the milestones and
+about 196,600 gold of dropped Crystal Coins. The numbers of the tower are the owner's choice.
+
+**Already inside the rule.** Treasure goblins 1.06-1.12, waystone maps 0.85 (no gold of
 their own).
 
 **Under 0.8x, and what it pays besides.** Dungeon difficulty 1 (boss gear), the world boss above level 400 (orbs, gear,
@@ -34645,6 +34657,23 @@ removes the character whatever the scripts answer; since engine patch 0116 it al
 clean-up and the last writes are not left out. Tests: `logout_events_test.lua`, `raid_test.lua`, `descent_probe_test.lua`,
 `tools/forced_logout_patch_test.py`.
 
+### Lost connection inside a transaction (`src-patches/0117-lost-transaction.patch`, O1168)
+
+The database rolls an open transaction back when its connection is lost. `Database::executeQuery` connects again and repeats the
+statement that met the loss, so the rest of the transaction ran alone, each statement written at once. A MariaDB restart in the
+middle of a save left the items of a house or a backpack twice (the INSERT without its DELETE), and one in the middle of a
+donation credited the order again at the next pass.
+
+Now that statement fails, every one after it is refused, and COMMIT answers false. The transaction is over at its COMMIT, at a
+ROLLBACK or at the next BEGIN. The caller does what it does for any failed save: the logout tries again, the autosave comes back
+to the same houses, the order stays `paid`. The same after a deadlock, which rolls the whole transaction back too. A statement
+outside a transaction is repeated as before.
+
+A Lua transaction must read the answer of its `db.query("COMMIT")`. False means nothing was written, so nothing may be given.
+Tests: `tools/lost_transaction_patch_test.py` (the rules of `src/chaostxn.h`; with `SRC_TREE` the real functions, the connection
+lost at every statement in turn). Measured with the real functions on a real MariaDB killed inside a house save, a logout save
+and a credit.
+
 ## Community goals and the weekly world modifier (`community.lua`, `community_core.lua`, `community_config.lua`, `sql/chaos_community.sql`, client `game_community`)
 
 One bar the whole server fills together, and a world that changes every week. Every number is in `community_config.lua`;
@@ -36294,7 +36323,8 @@ the choice. Status: `setting=`, `ranges=`, `proxied=yes` when the site answers w
 **Client packages on R2 (O1138):** `server/deploy/r2_downloads.py`, through `chaos-ctl.sh r2-set / r2-status / r2-push /
 r2-off` (admin app: Comandos > Ações rápidas > Cliente e site > Downloads no R2), keeps the two files of the site's `dl/`
 folder in a Cloudflare R2 bucket behind an address of the owner's domain. `r2-set` takes the key on stdin, tries it on the
-bucket and writes `/etc/chaos/r2.env` (`CHAOS_R2_ENV`, mode 600). `r2-push` sends each file to `winpkg-N/NAME`, signed with
+bucket and writes `/etc/chaos/r2.env` (`CHAOS_R2_ENV`, mode 600). `r2-push` sends each file to `winpkg-N/DIGEST/NAME` (12
+letters of its SHA-256, O1168: a release number built again gets another address, because Cloudflare keeps one for a year), signed with
 its SHA-256 (R2 refuses other bytes), asks the public address for the first byte (206 and the right size, so a broken
 download can go on) and only then writes `url` into `downloads.json`; `downloads.php` links there. The local files always
 stay, so a failure or `r2-off` leaves or gives back the old links. Once on, step 9 of every update sends the new release;
@@ -36307,7 +36337,8 @@ Test: `server/deploy/r2_downloads_test.py` (the published signing examples, then
 gets an empty mark, `updates/live/.r2/SHA256`, and `updates/live/.htaccess` answers a request for a marked file with a 302
 to R2 (`no-store`). The launcher and the in-game updater follow it with their Range header and check size and SHA-256 as
 always, so the clients already out need nothing new. A file without a mark comes from the site, so a version is complete from
-the moment its manifest is in place. At the end the site itself is asked for one file; any other answer than that redirect
+the moment its manifest is in place. A marked file that the public address no longer serves loses its mark in the next
+`r2-game-push`, and the site sends it itself (O1168). At the end the site itself is asked for one file; any other answer than that redirect
 (nginx, no mod_rewrite, an error) takes the `.htaccess` away again. Once on (`CHAOS_R2_GAME_ON=yes` in the settings file),
 `publish_client_update.sh` sends each new version after publishing it, and a failure is a warning. This version and the one
 before stay in the bucket. `r2-game-off` removes the rule and the marks. Both commands hold the publish lock. There is no
@@ -46084,6 +46115,10 @@ write.
   character and account caps, the next day, testers, the exchange, the respawn rule and caps, the clean-up at the end), in
   the server loop; `gold_faucets_model.lua --check`.
 
+**On the campaign map (O1168).** A built world names the place of the tree (`xmas.tree`, the middle of a free 3 x 3 spot). The piece
+lies on the south-east tile of its spot, so the config moves it one tile; `campaignRows` sets it as the first row, and a piece of
+the decor that would stand on it gives way. The texts name the city of the tree (`X.cityName`).
+
 ## Sprite key on the server (O827) (engine `src-patches/0098-sprite-pair-key.patch`, `src/chaospairkey.h`, client base patch 0223, `client/tools/encrypt_pair.py`, `chaos-ctl.sh pair-key-install` / `pair-key-status`)
 
 **What it does.** The client's sprite pair (`Tibia.dat`, the sprite shards of `Tibia.spr`) ships encrypted with a pair key
@@ -46491,9 +46526,10 @@ Baixar mundo, Conferir mundo, Instalar mundo.
 
 - **Files:** `server/tools/areaplan/world/extras/<id>/`: `<id>.json` (schema `chaos-extra-map/1`: names in both languages, world, city, level
   band, slot, offset, arrival, way back, houses, spawns, the sha256 of the map) and `<id>.otbm.xz` (at most 8 MB and 600,000 tiles).
-- **Place:** region x 50176, y 36864, 8 x 8 slots of 1024 x 1024 tiles. The slot and the offset stay in the file, and house ids count from
-  5000 + 200 x slot, so a house and its items stay where they are when the world is built again or the map is sent again. A map taken
-  out loses them.
+- **Place:** region x 50176, y 36864, 8 x 8 slots of 1024 x 1024 tiles. House ids count from 5000 + 200 x slot. `extras/places.json` keeps the
+  slot, the offset and the house numbers of every map ever sent, the ones taken out too (O1168), so a house and its items stay where they are
+  when the world is built again or the map is sent again, and a slot or a house number never passes to another map or house: the database
+  knows an owner by the number and an item by its place. A sent map that grew out of its place is refused when it has houses.
 - **Join:** `world_gen.py` calls `world_extras.join` after a campaign world is written and audited. The city gets a portal near its
   teleport room and a sign with the name and the level in pt-BR and English; the map gets a portal back near the arrival.
 - **Refused:** an action id or unique id (the server has no such action), a teleport out of the map, a house with no tile, entry or name, a
@@ -46526,6 +46562,8 @@ writes, and removes when the next world has none. The script does nothing withou
 - **Once a character:** storage 7103500 + slot x 12 + place holds the chest's own random mark, so a chest that takes the place of an older one opens again.
 - **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 to 47149 are free. A player cannot move a
   thing with 47140 (the hook of `ChaosDepot.onMoveItem`).
+- **Things that move:** the server finds a mechanism by its place, so a thing a monster can push away stops working. The Forge and
+  `install_world.py` name every such thing (O1168; the items.otb flag). Choose one that does not move.
 - **Checked:** the Forge walks the map from the arrival, opening walls, doors and passages as their levers and chests are reached, and refuses a lever, chest
   or door nobody gets to and a door that closes nothing. The fields are checked again in CI and in the World release.
 - **Tried on a real server (2026-12-25):** each kind ran once on a local `tfs` with a logged-in character, on tiles made for the test. Not yet walked in
@@ -48910,6 +48948,11 @@ the string follows the block, zero padded and encrypted with XTEA under the fres
 - **Order: the server first, then the client.** A server without 0109 refuses a long login of a new client; the short
   ones still work.
 
+**When the token is over (O1168).** The game entry takes the token for 30 minutes after the character list or the last entry
+(`GAME_WINDOW`). After a longer session a change of character was refused with a password error. The client counts the same
+window (`SOCIAL_WINDOW` of `client_chaos_charselect/charselect.lua`, half a minute shorter: change both together) and opens the
+provider's login again, with the reason, in place of the refused login. The same after a character is created.
+
 Why polling and not a loopback redirect: the client's Lua has an HTTPS client but no listening socket on Windows,
 Linux or Android. Polling with a secret that never sits in a URL works on all three with no engine change.
 
@@ -49708,7 +49751,9 @@ hunting gold at the level its essences drop (item level 100), Common -> Legendar
 average (pity shift 9.8%), about 10.8 million gold = 6.0 h at level 1550, worst case 17.9 h. It adds no gold, item or coin,
 so `gold_faucets_model.lua` does not move. `chase_pity_model.lua --check` holds the `divine` source.
 
-**Protocol** (opcode 180, JSON `{action, data}`): client `open`, `forge {slot}`; server `state`, `result` (fields in the
+**Protocol** (opcode 180, JSON `{action, data}`): client `open`, `forge {slot, c, r, g}` (the client id, rarity and gold price the page
+showed: another item in the slot, or another price, is refused with the new state, O1168; the Conquest refinement checks the
+item the same way; a client without the fields is still taken); server `state`, `result` (fields in the
 head of `rarityforge.lua`).
 
 **Client.** `game_rarityforge` fills the Rarity page of `game_crafting` (tab between Recipe Cube and Guide; `PAGES` in
@@ -49794,6 +49839,11 @@ the name or "", `ITEM_WEDDING_RING` 2121, `ITEM_ENGRAVED_WEDDING_RING` 10502. Lo
 
 **Fixes to her script** (`patch_base_npcs.py` step 8, marker, all or none, stock lines only): the wedding reply no longer
 starts with the player's own words; the same-account refusal (`ChaosMarriage.refusal`); the divorce fee named and taken.
+
+The answers to "remove" and "divorce" are the step's own (O1168): the base script added a new "yes" to the shared words at every
+question and the old ones stayed, so one withdrawn proposal gave a ring and a box per question asked since the start, and a
+divorce took the fee as often. The "yes" is added once and reads the character's state again before it gives or takes. A server
+that has the step's earlier form gets this part at the next install.
 
 **Table** `chaos_marriage` (`server/sql/chaos_marriage.sql`, also created at startup): one row per character
 (`player_id` primary key, so one marriage per character), `spouse_id`, `status` 1-3, `proposed_at`, `married_at`. Both

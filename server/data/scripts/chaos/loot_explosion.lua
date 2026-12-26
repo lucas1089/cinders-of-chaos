@@ -355,6 +355,10 @@ function X.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinde
 		return NOERR
 	end
 	local ok, why, left = X.mayTake(player, item)
+	if not ok and why == "gone" and fromPosition.x == CONTAINER then
+		X.release(item) -- not on the ground any more: a record left on an item someone holds means nothing (O1168)
+		return NOERR
+	end
 	if not ok then
 		if why == "wait" then
 			say(player, string.format("That loot belongs to someone else for %d more seconds.", math.ceil(left or 0)))
@@ -385,6 +389,42 @@ function X.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinde
 	end
 	return NOERR
 end
+
+-- The engine moves a traded item without Player:onMoveItem, and it takes an offer from the ground: loose loot, or a bag on the
+-- ground that holds some, is no trade offer, the owner's own neither (O1168)
+local function looseLoot(item, depth)
+	if not item then
+		return false
+	end
+	if customAttr(item, X.ATTR) ~= nil then
+		return true
+	end
+	if (depth or 0) < 8 and item.isContainer and item:isContainer() and item.getItems then
+		for _, inner in ipairs(item:getItems() or {}) do
+			if looseLoot(inner, (depth or 0) + 1) then
+				return true
+			end
+		end
+	end
+	return false
+end
+local trade = EventCallback
+trade.onTradeRequest = function(player, target, item)
+	if looseLoot(item) then
+		say(player, "Pick the loot up before you trade it.")
+		return false
+	end
+	return true
+end
+trade:register(2)
+trade.onTradeAccept = function(player, target, item, targetItem)
+	if looseLoot(item) or looseLoot(targetItem) then
+		say(player, "Pick the loot up before you trade it.")
+		return false
+	end
+	return true
+end
+trade:register(2)
 
 -- a part of a stack that was taken (the part got the attributes with its copy): cleaned after the move
 local moved = EventCallback

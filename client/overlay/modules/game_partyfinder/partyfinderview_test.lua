@@ -1,5 +1,9 @@
 -- luajit partyfinderview_test.lua && lua5.3 partyfinderview_test.lua (CI runs every client/overlay/modules/*/*_test.lua)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(dir .. 'partyfinderview.lua')
 local fails = 0
 local function eq(a, b, what)
@@ -98,6 +102,7 @@ eq(input.hi, 15, 'hi clamped')
 eq(input.want.healer, 0, 'bad number -> 0')
 eq(input.want.dps, 2, 'dps')
 eq(input.minLevel, 250, 'min level')
+eq(V.postInput(acts, { a = 'rift', minLevel = '1.000' }).minLevel, 1000, 'a typed 1.000 is level a thousand')
 eq(input.auto, true, 'auto')
 eq(input.t, nil, 'no target for a range')
 input = V.postInput(acts, { a = 'rift', lo = '9', hi = '3' })

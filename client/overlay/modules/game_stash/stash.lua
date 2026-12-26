@@ -333,9 +333,8 @@ Stash.DataManager = function(protocol, opcode, buffer)
 			-- silently bypassed by the refresh.
 			local search = Stash.UI.Search and Stash.UI.Search:getText() or ""
 			if search ~= "" and Stash.CreateItem then
-				local needle = search:lower()
 				for i = 1, #Stash.Data do
-					if string.find(Stash.Data[i].itemData.name:lower(), needle, 1, true) then
+					if V.matches(Stash.Data[i].itemData.name, search) then
 						Stash.CreateItem(Stash.Data[i].itemData)
 					end
 				end
@@ -441,7 +440,7 @@ Stash.Define = function()
 		if Stash.Data then
 			Stash.UI.SupplyList:destroyChildren()
 			for i = 1,#Stash.Data do
-				if string.find(Stash.Data[i].itemData.name:lower(), text:lower()) then
+				if V.matches(Stash.Data[i].itemData.name, text) then
 				Stash.CreateItem(Stash.Data[i].itemData)
 				end
 			end
@@ -701,7 +700,7 @@ Stash.SelectTab = function(id)
 		Stash.UI.SupplyList:destroyChildren()
 		local search = Stash.UI.Search and Stash.UI.Search:getText() or ""
 		for i = 1, #Stash.Data do
-			if search == "" or string.find(Stash.Data[i].itemData.name:lower(), search:lower(), 1, true) then
+			if V.matches(Stash.Data[i].itemData.name, search) then
 				Stash.CreateItem(Stash.Data[i].itemData)
 			end
 		end

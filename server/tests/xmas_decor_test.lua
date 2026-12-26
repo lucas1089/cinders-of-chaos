@@ -336,13 +336,23 @@ os.time = realTime
 do
 	quiet(talk.onSay, player(5), "/natal", "off")
 	X.campRows = nil
+	-- the world names the middle of a free 3 x 3 spot: the item lies one tile south-east of it
+	local realPlace = ChaosPlace
+	ChaosPlace = {place = function(_, old) return {x = 112, y = 113, z = 7, key = old.key} end}
+	eq(dofile("data/scripts/chaos/xmas_event_config.lua").tree.x, 113, "the south-east tile of the spot")
 	ChaosCampaign = {active = function() return true end, idx = {cities = {{name = "A", temple = {x = 110, y = 110, z = 7}}}}}
 	local rows = X.activeRows()
-	eq(#rows, #realCfg.campaign, "a row an offset round the one temple")
-	eq(rows[1].x, 110 + realCfg.campaign[1][1], "the offset from the temple")
+	eq(#rows, #realCfg.campaign + 1, "a row an offset round the one temple, and the event's tree (O1168)")
+	local crowded = ChaosXmasDecorCore.campaignRows(realCfg, ids, {{x = 110, y = 110, z = 7}}, {x = 115, y = 113, z = 7, key = "tree_town_giant"})
+	check(#crowded < #rows and crowded[1].key == "tree_town_giant", "a piece on the tree's tiles gives way")
+	local eventTree = dofile("data/scripts/chaos/xmas_event_config.lua").tree
+	local last = rows[1]
+	check(last.x == eventTree.x and last.y == eventTree.y and last.z == eventTree.z and last.key == eventTree.key,
+		"the tree stands where the event answers")
+	eq(rows[2].x, 110 + realCfg.campaign[1][1], "the offset from the temple")
 	local before = created
 	quiet(talk.onSay, player(5), "/natal", "on")
-	check(X.placed and created - before == #realCfg.campaign, "every campaign row placed round the temple: " .. (created - before))
+	check(X.placed and created - before == #realCfg.campaign + 1, "every campaign row placed round the temple: " .. (created - before))
 	quiet(talk.onSay, player(5), "/natal", "off")
 	check(not X.placed, "and taken away")
 	local r2, probs = ChaosXmasDecorCore.campaignRows(realCfg, ids, {})
@@ -351,7 +361,7 @@ do
 		local it = ids.items[o[3]]
 		check(it and it.fw == 1 and it.fh == 1 and it.kind == "solid", "a campaign piece is a 1x1 floor item: " .. o[3])
 	end
-	ChaosCampaign = nil
+	ChaosCampaign, ChaosPlace = nil, realPlace
 	X.campRows = nil
 	eq(X.activeRows(), X.rows, "off a campaign map: the city rows")
 end

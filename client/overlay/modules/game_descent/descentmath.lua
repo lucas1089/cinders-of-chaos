@@ -91,12 +91,12 @@ end
 -- "Embers 120   Rewards +25%"
 function M.embersLine(d)
   if type(d) ~= 'table' then return '' end
-  local text = 'Embers ' .. M.number(d.embers)
+  local text = tr('Embers %s', M.number(d.embers))
   if (tonumber(d.reward) or 0) > 0 then
     text = text .. tr('   Rewards +%d%%', tonumber(d.reward))
   end
   if (tonumber(d.ward) or 0) > 0 then
-    text = text .. '   Ward ' .. M.number(d.ward)
+    text = text .. tr('   Ward %s', M.number(d.ward))
   end
   return text
 end

@@ -34,6 +34,7 @@ local floor = math.floor
 K.reasons = {
 	disabled = "The Conquest vendor is closed.",
 	unknown = "There is no such offer.",
+	changed = "The item in that slot changed. Look at its price and try again.",
 	tokens = "You do not have enough Conquest Tokens.",
 	hidden = "You have not seen this item yet: find it once, slay a monster that drops it, or reach its level band.",
 	season = "This season item is not for sale to your character.",

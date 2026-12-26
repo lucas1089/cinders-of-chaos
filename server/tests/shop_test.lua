@@ -1685,12 +1685,52 @@ do
 	G.saveOk = false
 	Shop.deliverGifts(G)
 	eq(DB.gifts[gId].status, 0, "deliverGifts keeps gift pending when save fails")
-	G.mounts = {} -- simulate crash/relog before next login (unsaved mount lost)
+	G.mounts, G.storage = {}, {} -- simulate crash/relog before next login (unsaved mount and mark lost)
 	G.saveOk = true
 	local gSaves0 = G.saves
 	Shop.deliverGifts(G)
 	ok(G.saves > gSaves0, "deliverGifts saves character before marking delivered")
 	eq(DB.gifts[gId].status, 1, "deliverGifts marks status=1 after save succeeds")
+
+	-- O1168: the character stays online after the failed save (or only the row's UPDATE fails): the next login gives nothing again
+	-- and refunds nothing that was kept
+	local itemKey
+	for _, cat in ipairs(Shop.view(newPlayer("Viewer Item", {level = 200}))) do
+		for _, e in ipairs(cat.offers) do
+			if not itemKey and e.offer.kind == "item" then itemKey = e.offer.key end
+		end
+	end
+	local function openGift(target, key)
+		DB.gifts[#DB.gifts + 1] = {id = #DB.gifts + 1, target = target.guid, key = key, title = "Gift", price = 150,
+			from = B.account, fromName = B.name, status = 0, bought = 0}
+		return #DB.gifts
+	end
+	for _, how in ipairs({"save", "update"}) do
+		for _, key in ipairs({mkeys[4], itemKey}) do
+			local P = newPlayer("Kept " .. how .. key, {level = 200})
+			local offer = Shop.byKey[key]
+			local g, coins = openGift(P, key), DB.coins[B.account]
+			local later = openGift(P, mkeys[3])
+			if how == "save" then
+				P.saveOk = false
+			else
+				db.query = function(q)
+					if q:find("UPDATE `chaos_shop_gifts`", 1, true) then return false end
+					return realQuery(q)
+				end
+			end
+			Shop.deliverGifts(P)
+			db.query, P.saveOk = realQuery, true
+			local had = offer.kind == "item" and P.items[offer.id] or P.mounts[offer.id]
+			ok(had, how .. ": the goods are on the character")
+			eq(DB.gifts[g].status, 0, how .. ": the row is still open")
+			Shop.deliverGifts(P)
+			eq(offer.kind == "item" and P.items[offer.id] or P.mounts[offer.id], had, how .. ": given once " .. key)
+			eq(DB.gifts[g].status, 1, how .. ": closed as given")
+			eq(DB.gifts[later].status, 1, how .. ": the later gift too")
+			eq(DB.coins[B.account], coins, how .. ": no coins back for a gift that was kept")
+		end
+	end
 
 	-- 3. processOrders: SQL failure inside transaction triggers ROLLBACK
 	local oid = #DB.orders + 1

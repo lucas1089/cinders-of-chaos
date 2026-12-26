@@ -7,7 +7,7 @@
 -- the refinement's (no item moves).
 --
 -- Protocol (JSON {action, data}):
---   client -> server  open | forge {slot}
+--   client -> server  open | forge {slot, c, r, g}
 --   server -> client  state {rows = [{s, n, c, r, rn, to, g, fl, et, ec, eh, ch, left, cert, dv, ok, why, tk}], gold,
 --                     level, minLevel, chance, n, made, divine}
 --                     (s slot, n name, c client id, r rarity id, rn / to names, g gold of the step, fl 1 when the NPC floor
@@ -215,12 +215,20 @@ local function giveBack(player, plan)
 	end
 end
 
-function X.forge(player, slot)
+-- shown {c, r, g}: the client id, rarity and gold of the row the player saw. The slot may hold another item by now, with another
+-- price: nothing is taken for an item that was not shown (O1168)
+function X.forge(player, slot, shown)
 	slot = Chaos.toInt and Chaos.toInt(slot, 1, 10) or tonumber(slot)
 	local item = slot and player:getSlotItem(slot)
 	local q = item and quote(player, item)
 	if not q then
 		return result(player, false, M.noItem)
+	end
+	shown = type(shown) == "table" and shown or {}
+	if tonumber(shown.c) ~= clientId(item:getId()) or tonumber(shown.r) ~= q.info.rarity or
+		(q.gold and tonumber(shown.g) ~= q.gold) then
+		result(player, false, M.changed)
+		return X.send(player)
 	end
 	if not q.ok then
 		return result(player, false, K.reasons[q.why] or q.why, cfg.minLevel)
@@ -296,7 +304,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 			if not (ChaosConquest and ChaosConquest.raiseRarity) then
 				return result(player, false, M.disabled)
 			end
-			X.forge(player, d.slot)
+			X.forge(player, d.slot, d)
 		end
 	end)
 	X.busy[guid] = nil

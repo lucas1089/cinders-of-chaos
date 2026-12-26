@@ -692,12 +692,9 @@ function F.onBounty(player)
 	if not bst or not bst.entries then
 		return
 	end
-	local P = stateOf(player)
-	P.bountySeen = P.bountySeen or {}
-	for key, e in pairs(bst.entries) do
-		local tag = tostring(e.day) .. ":" .. tostring(key)
-		if e.status ~= 0 and not P.bountySeen[tag] then
-			P.bountySeen[tag] = true
+	for _, e in pairs(bst.entries) do
+		if e.justPaid then -- bounty.lua marks the contract it has just paid
+			e.justPaid = nil
 			local entry = e.monster and entryOf(e.monster)
 			local fkey = entry and idx.byCategory[entry.cat]
 			if fkey then

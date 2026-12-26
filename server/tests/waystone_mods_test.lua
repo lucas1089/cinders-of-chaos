@@ -272,6 +272,20 @@ WM.choose(player, magic)
 clock = clock + 1000
 okT, got = WM.take(player, 29848)
 check(okT and #got == 0, "a choice from long ago: the fewest again")
+-- O1168: the used one is gone when the map is picked (sold, stacked, destroyed): its handle is never read again
+do
+	local gone = item(29848)
+	WM.write(gone, {tier = 4, mods = mods({"haste"})})
+	WM.choose(player, gone)
+	for k, v in pairs(gone) do
+		if type(v) == "function" then gone[k] = function() error("a freed item was read: " .. k) end end
+	end
+	local okP, okTake, mods2 = pcall(WM.take, player, 29848)
+	check(okP and okTake and #mods2 == 0, "another waystone is taken: " .. tostring(okTake))
+	WM.choose(player, magic)
+	for k in pairs(WM.chosen[5]) do check(k == "id" or k == "facts" or k == "at", "only facts are kept: " .. k) end
+	WM.chosen[5] = nil
+end
 okT = WM.take(player, 41959)
 eq(okT, false, "none of that tier")
 clock = 1000

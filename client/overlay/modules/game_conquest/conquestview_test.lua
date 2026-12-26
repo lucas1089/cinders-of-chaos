@@ -47,7 +47,7 @@ local conv
 for _, r in ipairs(rows) do if r.key == 'conv:shards:storm:hollow' then conv = r end end
 eq(conv and conv.canBuy, true, 'two storm shards convert')
 rows = V.rows(s, 'refine')
-eq(rows[1].key, 'refine:6', 'refine the worn slot')
+eq(rows[1].key, 'refine:6:100:4', 'refine the worn slot, the item and the rarity shown')
 has(rows[1].sub, 'Rare to Legendary', 'refine text')
 local lines = V.progressLines(s)
 has(table.concat(lines, '\n'), 'Raid uniques: 4 misses in a row, chance x2.00', 'pity line')

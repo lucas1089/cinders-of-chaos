@@ -434,7 +434,10 @@ end
 local TRANSFER_MAX = 1000
 local function transferAmount()
   local edit = transferWindow and transferWindow.coinsAmount
-  local n = edit and tonumber((edit:getText() or ''):match('%d+')) or 0
+  local text = edit and edit:getText() or ''
+  -- '1.000' and '1,000' are a thousand (client_chaos_locale), stray letters are left out
+  local read = ChaosLocale and ChaosLocale.parseAmount or tonumber
+  local n = read(text) or read((text:gsub('[^%d.,]', ''))) or 0
   return math.max(0, math.min(TRANSFER_MAX, math.floor(n)))
 end
 

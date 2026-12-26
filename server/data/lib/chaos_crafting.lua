@@ -1835,6 +1835,7 @@ function C.recreate(item, rarity, level)
 			G.writeDescription(newItem)
 		end
 	end
+	M.syncAttackSpeed(newItem) -- Topaz gems came with G.copy: their speed is an item attribute (O1168)
 	local parent = item:getParent()
 	if not parent or not parent.addItemEx then
 		newItem:remove()
@@ -1907,6 +1908,7 @@ function C.apply(orbKey, item, opts)
 	end
 	local level = C.orbLevel(item)
 	local oldCount = #C.readMods(item)
+	local graft = item:getCustomAttribute(M.EXTRA) -- the grafted side's extra slot (read before the old copy is gone)
 	local newItem, err = C.recreate(item, rarity, level)
 	if not newItem then
 		return false, err
@@ -1914,6 +1916,9 @@ function C.apply(orbKey, item, opts)
 	-- the Orb of Upheaval keeps the count of a grafted item: its extra modifier is rolled again, not lost (owner decision
 	-- 2026-11-19, O672)
 	if orbKey == "chaos" and rarity > 0 then
+		if graft ~= nil then
+			newItem:setCustomAttribute(M.EXTRA, graft) -- else a full item has no free place for the extra modifier (O1168)
+		end
 		local extra = oldCount - #C.readMods(newItem)
 		if extra > 0 then
 			C.rollAffixes(newItem, rarity, level, extra, C.random)

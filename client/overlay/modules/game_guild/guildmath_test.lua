@@ -1,5 +1,9 @@
 -- luajit guildmath_test.lua && lua5.3 guildmath_test.lua (CI runs every client/overlay/modules/*/*_test.lua)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(dir .. 'guildmath.lua')
 local fails = 0
 local function eq(a, b, what)
@@ -38,5 +42,14 @@ eq(M.parseAmount('2.5m'), 2500000, 'parse m')
 eq(M.parseAmount('50k'), 50000, 'parse k')
 eq(M.parseAmount('1,000'), 1000, 'parse commas')
 eq(M.parseAmount('abc'), nil, 'parse bad')
+-- a thousands dot or comma is never a decimal point: 100.000 was read as 100
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  ChaosLocale.lang = lang
+  eq(M.parseAmount('100.000'), 100000, lang .. ': dot thousands')
+  eq(M.parseAmount('100,000'), 100000, lang .. ': comma thousands')
+  eq(M.parseAmount('1.234.567'), 1234567, lang .. ': two groups')
+  eq(M.parseAmount('2,5m'), 2500000, lang .. ': a comma decimal with a suffix')
+end
+ChaosLocale.lang = 'en'
 if fails > 0 then os.exit(1) end
 print('guildmath tests OK')

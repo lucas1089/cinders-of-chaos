@@ -456,6 +456,7 @@ do
 	apply("ember", "rarity_swordSkill")
 	local r2 = last("result")
 	eq(r2.ok, true, "a craft from the purse pouch") eq(r2.from, "bag", "paid from the bag side")
+	eq(ChaosCraftingBench.spendable(player, C.orbByKey.ember), 2, "what the Unveil window is told: the pouch and the stash too (O1168)")
 	eq(purseOrbs, 2, "one orb left the pouch") eq(last("state").counts.ember, 2, "counts follow")
 	ChaosPouches = nil
 end

@@ -151,11 +151,11 @@ function HuntMath.summary(st, seconds)
   st = st or {}
   local lines = {
     tr('Hunt session: %s', HuntMath.duration(seconds or st.t)),
-    'Experience: ' .. HuntMath.exact(st.xp) .. ' (' .. HuntMath.exact(st.xph) .. '/h)',
+    tr('Experience: %s (%s/h)', HuntMath.exact(st.xp), HuntMath.exact(st.xph)),
     tr('Loot: %s gold (%s/h)', HuntMath.exact(st.lv), HuntMath.exact(st.lvh)),
-    'Supplies: ' .. HuntMath.exact(st.sv) .. ' gold',
+    tr('Supplies: %s gold', HuntMath.exact(st.sv)),
     tr('Profit: %s gold (%s/h)', HuntMath.exact(st.pf), HuntMath.exact(st.pfh)),
-    'Kills: ' .. HuntMath.exact(st.kc),
+    tr('Kills: %s', HuntMath.exact(st.kc)),
   }
   for _, k in ipairs(HuntMath.killRows(st.k, st.kc)) do
     lines[#lines + 1] = '  ' .. k.count .. 'x ' .. k.name

@@ -157,16 +157,33 @@ local function carried(player, sid)
 	return out
 end
 
-local function heldBy(player, item)
-	local ok, top = pcall(function() return item:getTopParent() end)
-	return ok and top and top.isPlayer and top:isPlayer() and top:getId() == player:getId()
+-- what tells one waystone from another: its modifiers and its corruption (WM.read) as text
+local function factsOf(item)
+	local ws = WM.read(item) or {}
+	local function flat(v)
+		if type(v) ~= "table" then
+			return tostring(v)
+		end
+		local keys, out = {}, {}
+		for k in pairs(v) do
+			keys[#keys + 1] = k
+		end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		for _, k in ipairs(keys) do
+			out[#out + 1] = tostring(k) .. "=" .. flat(v[k])
+		end
+		return "{" .. table.concat(out, ",") .. "}"
+	end
+	return flat(ws)
 end
 
-WM.chosen = WM.chosen or {} -- player guid -> {item, at}: the waystone used on the device (patch part 4)
+-- player guid -> {id, facts, at}: the waystone used on the device (patch part 4). Never the item itself: the handle of an item
+-- that was sold, stacked or destroyed since points at freed memory (O1168)
+WM.chosen = WM.chosen or {}
 
 -- tier_maps.lua (patch part 4): the player used this waystone to open the device's window
 function WM.choose(player, item)
-	WM.chosen[player:getGuid()] = {item = item, at = os.time()}
+	WM.chosen[player:getGuid()] = {id = item:getId(), facts = factsOf(item), at = os.time()}
 end
 
 -- the tier_maps.lua device takes one waystone of server id `sid` (patch part 4): the one the player used if it is still
@@ -177,10 +194,11 @@ function WM.take(player, sid)
 	WM.chosen[guid] = nil
 	local pick
 	if chosen and os.time() - (chosen.at or 0) <= (C().chosenSeconds or 300) then
-		local item = chosen.item
-		local ok, same = pcall(function() return item:getId() == sid end)
-		if ok and same and heldBy(player, item) then
-			pick = item
+		for _, it in ipairs(chosen.id == sid and carried(player, sid) or {}) do
+			if factsOf(it) == chosen.facts then
+				pick = it
+				break
+			end
 		end
 	end
 	if not pick then

@@ -903,8 +903,14 @@ use(hero, item)
 eq(totalGiven(hero), heroItems, "no loot twice")
 ok(hero._cancels[#hero._cancels]:find("already took"), "told so")
 friend._pos = Position(102, 100, 7)
+-- O1168: the owner is offline and the party gone: who fought still has the share
+local heroOnline, party1, party2 = players[1], hero._party, friend._party
+players[1], hero._party, friend._party = nil, nil, nil
+use(stranger, item)
+ok(stranger._cancels[#stranger._cancels]:find("not yours"), "a stranger may not, the owner offline")
 use(friend, item)
 ok(totalGiven(friend) > 0, "the party member takes a share")
+players[1], hero._party, friend._party = heroOnline, party1, party2
 eq(ch.state, "won", "still there until the loop sees everyone served")
 think(1500)
 eq(Tile(ch.pos):getItemById(12664), nil, "everyone served: the chest crumbles")

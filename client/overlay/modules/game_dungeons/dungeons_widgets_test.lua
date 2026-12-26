@@ -646,6 +646,36 @@ opcode('finish')
 eq(counter.visible, false, 'the counter hides')
 opcode('challenge', 'Speed Runner')
 
+-- ---------------------------------------------------------------- after a run the dungeon on show is drawn again, and the next run
+-- starts with an empty bar
+do
+  local function run2(difficulty, done)
+    return dungeon(2, 'Master of the Elements', 200, { party = '1-2', difficulty = difficulty, challenges = {
+      { title = 'Speed Runner', points = 5, desc = 'Fast.', completed = done } } })
+  end
+  local function ticked() return find(window, 'challenges').kids[1]:getChildById('checkbox').checked end
+  local function rows() return find(window, 'soloTable').rows end
+  opcode('dungeon', run2(1, false))
+  opcode('solo', { id = 2, diff = 1, top = { { name = 'Ash', time = 90000 } } })
+  doSelection(1) flush()
+  doSelection(2) flush()
+  eq(ticked(), false, 'before the run: the challenge is open')
+  eq(#rows(), 1, 'before the run: one ranked run')
+  opcode('start', { boss = 'X', left = 10, duration = 60000, need = 85 })
+  opcode('killed', { percent = 100, left = 0, unlocked = true })
+  eq(find(mapPanel, 'bar').width, 270, 'the bar is full at 100%')
+  opcode('finish')
+  opcode('dungeon', run2(2, true))
+  opcode('solo', { id = 2, diff = 1, top = { { name = 'Me', time = 50000, self = 1 }, { name = 'Ash', time = 90000 } } })
+  opcode('solo', { id = 2, diff = 2, top = {} })
+  eq(ticked(), true, 'after the run: the challenge is ticked')
+  eq(#rows(), 2, 'after the run: the new ranking of the difficulty on show, not the one of another')
+  eq(find(window, 'difficulties'):getChildByIndex(2):getChildById('lockBg').visible, false, 'the next difficulty is open')
+  opcode('start', { boss = 'X', left = 10, duration = 60000, need = 85 })
+  eq(find(mapPanel, 'bar').width, 0, 'the second run starts with an empty bar')
+  opcode('finish')
+end
+
 -- ---------------------------------------------------------------- one group only: no chips; the phone
 mobile = true
 terminate()

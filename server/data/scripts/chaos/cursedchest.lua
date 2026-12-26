@@ -1122,7 +1122,9 @@ function CC.use(player, item)
 		player:sendCancelMessage(Chaos.t(player, "The cursed chest crumbles to dust."))
 		return true
 	end
-	if not mayUse(player, ch) then
+	-- a won chest asks its own list (claim): who fought keeps the share when the owner is offline or left the party (O1168)
+	local fought = ch.state == "won" and ch.ev and ch.ev.participants and ch.ev.participants[player:getId()]
+	if not fought and not mayUse(player, ch) then
 		player:sendCancelMessage(Chaos.t(player, "This cursed chest is not yours."))
 		return true
 	end

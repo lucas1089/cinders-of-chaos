@@ -508,6 +508,9 @@ local death = CreatureEvent("ChaosEmberCacheDeath")
 function death.onDeath(creature)
 	if creature and creature:isPlayer() then
 		pcall(function() D.add(bookOf(creature), "deaths", 1) end)
+		-- no logout event runs at a death and the next login is a new creature: close the session here; the engine saves the
+		-- character right after this event (O1168)
+		pcall(E.logout, creature)
 	end
 	return true
 end

@@ -38,6 +38,7 @@ VIA = {
     'tools/forge/editor_core_test.js': 'tools/forge/editor_test.py',
     'tools/forge/cutscene_test.js': 'tools/forge/cutscene_test.py',
     'server/tools/chaoslogintail_test.cpp': 'server/tools/login_tail_patch_test.py',
+    'server/tools/chaostxn_test.cpp': 'server/tools/lost_transaction_patch_test.py',
 }
 # glob -> why no workflow runs it
 EXCEPT = {

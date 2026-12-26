@@ -166,6 +166,26 @@ do
   eq(next(L.relabelMap(nil, 'en', 'pt-BR')), nil, 'relabel: no table, nothing')
 end
 
+-- typed amounts: both thousands signs in both languages, the decimal sign with a suffix, no decimals cut
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  local function p(t, d) return L.parseAmount(t, lang, d) end
+  for t, want in pairs({ ['0'] = 0, ['1500'] = 1500, ['1.500'] = 1500, ['1,500'] = 1500, ['1.234.567'] = 1234567, ['1,234,567'] = 1234567,
+    ['1.234,5k'] = 1234500, ['1,234.5k'] = 1234500, ['2.5m'] = 2500000, ['2,5m'] = 2500000, ['2.3m'] = 2300000, ['1.1b'] = 1100000000,
+    ['2kk'] = 2000000, [' 5 K '] = 5000, ['1 500'] = 1500, ['1.'] = 1, ['.5k'] = 500 }) do
+    eq(p(t), want, lang .. ' amount ' .. t)
+  end
+  for _, t in ipairs({ '', '-3', 'abc', '5x', '.', 'k', '2.5', '1,50', '10,0000', '0.500', '1.23.456', '1.234.56', '1,2,3', '1.234,567,8', '1234.567',
+    '9999999999999999' }) do
+    eq(p(t), nil, lang .. ' not a whole amount: ' .. t)
+  end
+  eq(p('0.500', true), 0.5, lang .. ' decimals: a leading zero is no thousand')
+  eq(p('2,5', true), 2.5, lang .. ' decimals: a comma')
+  eq(p('1234.567', true), 1234.567, lang .. ' decimals: four digits before the sign')
+  eq(p(12), 12, lang .. ' a number stays')
+end
+eq(L.parseAmount('1.500k', 'pt-BR'), 1500000, 'pt-BR: 1.500k') eq(L.parseAmount('1.500k', 'en'), 1500, 'English: 1.500k')
+eq(L.parseAmount('1,500k', 'pt-BR'), 1500, 'pt-BR: 1,500k') eq(L.parseAmount('1,500k', 'en'), 1500000, 'English: 1,500k')
+
 -- boss names (O1045): the generated table, cp1252, the lookup by language, case, article and the level suffix
 do
   dofile(dir .. 'boss_names_data.lua')

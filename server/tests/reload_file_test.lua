@@ -247,5 +247,23 @@ ok(okA == false and msgA:find("script", 1, true), "the action refuses a script")
 okA, msgA = def.handler({}, {})
 ok(okA == true and msgA:find("config tables", 1, true), "the action lists")
 
+-- O1168: what a script adds to its config after the load is not the file's to take away
+do
+	local file = {goal = 5, band = {a = 1, b = 2}, old = 1}
+	local live = {goal = 5, band = {a = 1, b = 2}, old = 1}
+	R.track(R.config().dir .. "zz_probe_config.lua", live)
+	live.goalOf = function() return 7 end
+	live.band.mark = true
+	file.old, file.band.b, file.goal = nil, nil, 6
+	local out = R.sync(live, file)
+	ok(live.goalOf and live.goalOf() == 7, "a function a script added stays")
+	eq(live.band.mark, true, "a value it added in a sub table too")
+	eq(live.old, nil, "a key the file had and lost goes")
+	eq(live.band.b, nil, "in a sub table too")
+	eq(live.goal, 6, "a change arrives")
+	eq(out.count, 3, "three differences are told")
+	R.live["zz_probe_config"] = nil
+end
+
 print(string.format("reload_file_test: %d checks, %d failures", checks, fails))
 os.exit(fails == 0 and 0 or 1)

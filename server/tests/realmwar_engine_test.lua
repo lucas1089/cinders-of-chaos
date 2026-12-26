@@ -509,6 +509,13 @@ do
 	local P = W.stateOf(hero)
 	eq(P.e.week, 20261214, "new week entry")
 	eq(P.e.points, 0, "new week points")
+	eq(P.rec.side, "hell", "the side paid for")
+	eq(P.weekSide, nil, "and no side of last week kept for the character that stayed online (O1168)")
+	-- points not written yet when the week turns are written before their entry is replaced
+	P.e.week, P.e.points, P.dirty = 20261207, 77, true
+	queries = {}
+	eq(W.stateOf(hero).e.points, 0, "a new entry")
+	check(queryHas("INSERT INTO `chaos_realmwar_points`"), "last week's points went to the table first")
 end
 
 -- ---------------------------------------------------------------- season rewards (O864 phase 5)

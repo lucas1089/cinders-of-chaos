@@ -63,7 +63,7 @@ local function backpackOf(player)
 end
 
 local function itemAt(player, path)
-	if type(path) ~= "string" or #path == 0 or #path > 32 or not path:match("^%d+(%.%d+)*$") then
+	if type(path) ~= "string" or #path == 0 or #path > 32 or (("." .. path):gsub("%.%d+", "")) ~= "" then -- a Lua pattern cannot repeat a group
 		return nil
 	end
 	local c = backpackOf(player)

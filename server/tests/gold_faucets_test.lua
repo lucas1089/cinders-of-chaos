@@ -42,6 +42,27 @@ local own, kills, k = M.loop(1025, 1)
 ok(own > 0 and kills > 0 and kills < BC.rift.kills, "the loop: gold and kills")
 ok(k.omens > 0 and k.asc > 0 and math.abs(k.cinder - k.asc / 3) < 1e-9, "the loop: Omen, Ascended, Cinderheart kills")
 
+-- the tower's own gold holds every coin a climb pays: floors, milestone Crystal Coins, dropped Crystal Coins
+do
+	local floors, coins, drops = M.towerClimb(40)
+	ok(floors == 50 * 820, "tower: the gold of floors 1-40 is " .. floors)
+	ok(coins == 420000, "tower: 42 Crystal Coins from the milestones of floors 1-40, " .. coins)
+	local tc = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
+	math.randomseed(7)
+	local n, sum = 60000, 0
+	for _ = 1, n do
+		for _, d in ipairs(ChaosTowerBalanceCore.dropRolls(tc, 40, ChaosTowerBalanceCore.tierRoll(tc, 40, math.random(100)), math.random)) do
+			sum = sum + (d.id == 2160 and 10000 * d.count or 0)
+		end
+	end
+	ok(math.abs(sum / n / M.towerDropGold(40) - 1) < 0.1, "tower: the mean of the real drop rolls, " .. sum / n .. " against " .. M.towerDropGold(40))
+	for _, r in ipairs(rows) do
+		if r.name:find("^Infinity Tower") then
+			ok(math.abs(r.own - (floors + coins + drops) / 40 * BC.tower.floorsPerHour) < 1, "tower: the row counts all three")
+		end
+	end
+end
+
 print(string.format("gold_faucets_test: %d checks, %d failed", checks, fails))
 if fails > 0 then
 	os.exit(1)
