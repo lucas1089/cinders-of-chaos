@@ -454,7 +454,9 @@ for aux in resolveip my_print_defaults; do
 	if command -v "$aux" >/dev/null 2>&1; then sudo ln -s "$(command -v "$aux")" "$KIT/mariadb/bin/$aux"; fi
 done
 sudo ln -s "$MDB_PLUGIN" "$KIT/mariadb/lib/plugin"
-sudo ln -s "$MDB_SHARE" "$KIT/mariadb/share"
+sudo install -d -m 755 "$KIT/mariadb/share"
+for item in "$MDB_SHARE"/*; do sudo ln -s "$item" "$KIT/mariadb/share/"; done
+[ -e "$KIT/mariadb/share/mysql" ] || sudo ln -s "$MDB_SHARE" "$KIT/mariadb/share/mysql"
 sudo install -m 755 tools/linux/server/start-server.sh "$KIT/start-server.sh"
 sudo install -m 755 tools/linux/server/stop-server.sh "$KIT/stop-server.sh"
 cat > "$WORK/kit-tfs" <<'EOF'
