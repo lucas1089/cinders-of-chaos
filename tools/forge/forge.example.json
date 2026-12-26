@@ -5,6 +5,7 @@
   "game_dir": "",
   "lang": "pt-BR",
   "port": 8765,
+  "auto_update": true,
   "map_style_dirs": [],
   "study_dirs": []
 }
