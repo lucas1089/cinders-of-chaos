@@ -1322,7 +1322,11 @@ function X.watch()
 			end
 		end
 		if not sz then
-			try("level hint", X.levelHint, player, K.zoneAt(X.idx, player:getPosition()))
+			local at = K.zoneAt(X.idx, player:getPosition())
+			try("level hint", X.levelHint, player, at)
+			if at and ChaosAchievements and ChaosAchievements.reached then -- O1161: an achievement may wait for this zone
+				try("achievement", ChaosAchievements.reached, player, "zone", at.id)
+			end
 		end
 		if X.questsOn() then
 			try("quest", X.questTick, player)
