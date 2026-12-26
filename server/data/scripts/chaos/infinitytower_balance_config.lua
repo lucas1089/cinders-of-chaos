@@ -93,7 +93,8 @@ return {
 	clear = {{1, 2.6}, {12, 2.4}, {24, 2.5}, {28, 2.9}, {40, 3.8}, {60, 4.1}, {90, 4.2}, {120, 4.2}},
 
 	-- maximum health of a normal monster by floor (tower_model.py --derive)
-	health = {{1, 765}, {4, 973}, {8, 1570}, {12, 2240}, {16, 3020}, {20, 3760}, {24, 4380}, {28, 5410}, {32, 6730}, {36, 8150}, {40, 9610}, {50, 11900}, {60, 13500}, {70, 15300}, {80, 17200}, {90, 18800}, {100, 18900}, {110, 19700}, {120, 20500}},
+	-- O1171: floors as long as before now that the area hits carry the player's bonuses (up to +8% health)
+	health = {{1, 778}, {4, 993}, {8, 1640}, {12, 2380}, {16, 3200}, {20, 3950}, {24, 4610}, {28, 5660}, {32, 7030}, {36, 8510}, {40, 10000}, {50, 12500}, {60, 14300}, {70, 16300}, {80, 18400}, {90, 20200}, {100, 20300}, {110, 21200}, {120, 22000}},
 	-- maximum health of the boss by boss floor (tower_model.py --derive)
 	bossHealth = {[10] = 56500, [20] = 120000, [30] = 202000, [40] = 308000, [50] = 431000, [60] = 534000, [70] = 640000, [80] = 765000, [90] = 907000, [100] = 1070000, [110] = 1080000, [120] = 1200000},
 	-- damage of a floor's monsters to players (tower_model.py --derive): a monster shown at level L hits like a hunt monster of

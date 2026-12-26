@@ -503,7 +503,7 @@ kill:register()
 local combat = EventCallback
 combat.onTargetCombat = function(creature, target)
 	local st = creature and target and stateOfCid(creature:getId())
-	if st and target:isMonster() then
+	if st and target:isMonster() and not (ChaosAreaHooks and ChaosAreaHooks.asking) then -- not the others of an area spell (O1171)
 		local ms = nowMs()
 		if BR.onCombat(st, cfg, ms, target:getId()) then
 			BR.onAction(st, cfg, ms, os.time())

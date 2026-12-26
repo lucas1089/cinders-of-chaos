@@ -9578,6 +9578,20 @@ Owner item 80 (2026-10-18): "cargas em amuletos não estão aparecendo" and "os 
   until the answer, one small request per training hit while hovered (budget 12, 6 per second). Tests:
   `tools/exercise_charges_patch_test.py` (runs the patched lines under luajit and lua5.3), `tooltiplogic_test.lua`. Not checked live.
 
+## Area spells carry the player's bonuses (O1171) (`area_hooks.lua`)
+
+Runes, Forms, cards, gems, item modifiers, sets, charms and class passives put their event on a monster when the engine asks `onTargetCombat`.
+The engine asks for the aimed monster, not for a monster a spell script hits with `doTargetCombat`. The others in an area took the spell without those bonuses.
+
+- **Fix.** `area_hooks.lua` asks the callbacks before such a hit, for a player or its summon against a monster. The same pair is asked again after 3 seconds.
+- **Order.** The meter (`combatlog.lua`) puts its event on after the bonuses. The bot review leaves these calls out.
+- **Measured.** A real server, 21 classes, five dummies, 8 samples a side with the fix off and on: +5.6% on average at level 500, +8.1% at 1000.
+  Samurai and Ninja gain 24 to 34%, eight classes nothing the run can tell. Table: `data/spells/area_hooks_measured.csv`. Level 100 was not measured.
+- **Balance.** The model reads the table (`class_dps_model.py` `area_gain`). Most classes that gain were the lowest on a pack. Four ended too high at
+  level 1000 and give the excess back in `spell_factor_config.lua` `extra`: Samurai and Iron Sage 0.88, Berserker and Lich 0.72. The aimed monster is untouched.
+  The tower's monsters (up to +8% health) and the rift's pack density follow the new median.
+- **Tests.** `tests/area_hooks_test.lua`.
+
 ## One melee skill (`melee_skill_core.lua`, `melee_skill.lua`, `weapon_styles.lua`, `add_vocations.py`, client `game_simpleskills`)
 
 Owner debug item 46 (2026-10-17): "Simplificar skills: melee, ranged, magic, wand e shielding. Itens de melee servem a todas as
