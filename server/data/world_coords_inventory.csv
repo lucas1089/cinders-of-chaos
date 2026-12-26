@@ -1,12 +1,12 @@
 path,line,x,y,z,class
-server/data/scripts/chaos/areagen_config.lua,1234,14400,14400,9,grid:areagen
-server/data/scripts/chaos/areagen_config.lua,1247,14560,14400,9,grid:areagen
-server/data/scripts/chaos/areagen_config.lua,1260,14400,14560,7,grid:areagen
-server/data/scripts/chaos/areagen_config.lua,1275,14560,14560,9,grid:areagen
-server/data/scripts/chaos/areagen_config.lua,1326,24576,24576,9,grid:deepareas
-server/data/scripts/chaos/areagen_config.lua,1348,24832,24576,9,grid:deepareas
-server/data/scripts/chaos/areagen_config.lua,1369,24576,24832,9,grid:deepareas
-server/data/scripts/chaos/areagen_config.lua,1391,24832,24832,9,grid:deepareas
+server/data/scripts/chaos/areagen_config.lua,1322,14400,14400,9,grid:areagen
+server/data/scripts/chaos/areagen_config.lua,1335,14560,14400,9,grid:areagen
+server/data/scripts/chaos/areagen_config.lua,1348,14400,14560,7,grid:areagen
+server/data/scripts/chaos/areagen_config.lua,1363,14560,14560,9,grid:areagen
+server/data/scripts/chaos/areagen_config.lua,1414,24576,24576,9,grid:deepareas
+server/data/scripts/chaos/areagen_config.lua,1436,24832,24576,9,grid:deepareas
+server/data/scripts/chaos/areagen_config.lua,1457,24576,24832,9,grid:deepareas
+server/data/scripts/chaos/areagen_config.lua,1479,24832,24832,9,grid:deepareas
 server/data/scripts/chaos/arena_config.lua,58,6000,6000,7,grid:arena
 server/data/scripts/chaos/ascension_quest_config.lua,47,7000,7000,7,grid:ascension
 server/data/scripts/chaos/battleground_config.lua,105,11264,11264,7,grid:battleground
@@ -24,7 +24,7 @@ server/data/scripts/chaos/bossspawns_config.lua,227,15880,15517,7,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,231,16641,16021,11,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,236,16038,15509,5,grid:content
 server/data/scripts/chaos/bossspawns_core.lua,58,5000,5000,7,grid:worldboss
-server/data/scripts/chaos/chaos_constants.lua,1039,5000,5000,7,grid:worldboss
+server/data/scripts/chaos/chaos_constants.lua,1057,5000,5000,7,grid:worldboss
 server/data/scripts/chaos/chronicle_config.lua,97,14910,15140,7,grid:areagen
 server/data/scripts/chaos/chronicle_config.lua,99,15100,15140,9,grid:areagen
 server/data/scripts/chaos/descent_config.lua,60,10000,10000,7,grid:descent
@@ -133,6 +133,7 @@ server/data/scripts/chaos/siege_config.lua,62,5100,5000,7,grid:siege
 server/data/scripts/chaos/trials_config.lua,84,9000,9000,7,grid:trials
 server/data/scripts/chaos/uber_config.lua,75,7600,7600,7,grid:uber
 server/data/scripts/chaos/weekly_challenge_config.lua,21,25088,24576,9,grid:deepareas
+server/data/scripts/chaos/xmas_event_config.lua,29,32380,32253,7,base
 server/tools/areaplan/chronicle/capital_memorial.json,17,14800,14800,7,grid:areagen
 server/tools/areaplan/chronicle/chronicle_cinderscar_breach.json,10,14910,15140,7,grid:areagen
 server/tools/areaplan/chronicle/chronicle_ossuary_stair.json,10,15100,15140,9,grid:areagen

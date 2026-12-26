@@ -3,14 +3,13 @@ A store gives `plan(body)` -> {"files": {path in the repository: (old text or No
 from __future__ import annotations
 
 import hashlib
-import os
 import threading
 import time
 from typing import Any, Dict, List, Tuple
 
-from .config import ForgeConfig, ensure_under
+from .config import ForgeConfig
 from .configs_store import ConfigsStore, digest, unified
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 
 class PlanError(ValueError):
@@ -80,20 +79,8 @@ class FilePlan:
             p = self._ready(body)
             if body.get("sha") != self._sign(p):
                 raise PlanError("Os arquivos mudaram desde a comparação. Veja a diferença de novo.")
-            stamp, folder, rows = time.strftime("%Y%m%d_%H%M%S"), self.cfg.backups_dir(), []
-            folder.mkdir(parents=True, exist_ok=True)
-            for rel, (old, new) in p["files"].items():
-                path = ensure_under(self.repo / rel, self.repo)
-                if old is not None:
-                    (folder / f"{stamp}_{path.name}.bak").write_bytes(raw(old))
-                rows.append({"path": str(path), "old_bytes": raw(old or ""), "existed": old is not None})
-                if new is None:
-                    path.unlink()
-                    continue
-                path.parent.mkdir(parents=True, exist_ok=True)
-                tmp = path.with_name(path.name + ".forge.tmp")
-                tmp.write_bytes(raw(new))
-                os.replace(tmp, path)
+            stamp = time.strftime("%Y%m%d_%H%M%S")
+            rows = write_files(self.repo, {rel: tuple(None if v is None else raw(v) for v in pair) for rel, pair in p["files"].items()}, self.cfg.backups_dir(), stamp)  # type: ignore[misc]
             entry = seal({"kind": self.KIND, "name": p["name"], "timestamp": stamp, "files": rows})
             self.reload()
         return {"ok": True, "files": sorted(p["files"]), "undo_entry": entry}

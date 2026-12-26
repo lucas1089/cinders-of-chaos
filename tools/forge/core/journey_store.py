@@ -28,7 +28,7 @@ class JourneyStore:
         last = "Instale o luajit ou o lua5.3 para ler a jornada."
         for lua in ("luajit", "lua5.3"):
             try:
-                r = subprocess.run([lua, *cmd], cwd=self.repo / "server", capture_output=True, text=True, timeout=90)
+                r = subprocess.run([lua, *cmd], cwd=self.repo / "server", capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=90)
             except FileNotFoundError:
                 continue
             except subprocess.TimeoutExpired:

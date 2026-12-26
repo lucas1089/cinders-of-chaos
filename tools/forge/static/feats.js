@@ -12,8 +12,9 @@
   const form = (a) => ({ name: a.name, desc: a.desc, pt: { ...a.pt }, points: a.points, target: a.target || 1, title: a.title || '', hidden: Boolean(a.hidden), gold: a.gold || 0, items: a.items.map((i) => ({ ...i })) });
   const now = (a) => st.edit[a.id] || a, cur = () => (st.pick === null ? null : typeof st.pick === 'number' ? st.add.find((a) => a.n === st.pick) : st.edit[st.pick] || st.d.list.find((a) => a.id === st.pick));
 
-  async function activate() { if (!st.d) { $('feats-body').innerHTML = '<p class="muted">Lendo as conquistas.</p>'; await load(); } else draw(); }
-  async function load() { st.d = await M().load('feats'); clear(); draw(); }
+  const me = window.ForgeBridge.page({ tab: 'feats', dirty: () => count(), loaded: () => st.d, reload: () => load() });
+  async function activate() { if (!me.fresh(st.d)) { $('feats-body').innerHTML = '<p class="muted">Lendo as conquistas.</p>'; await load(); } else draw(); }
+  async function load() { clearTimeout(st.wait); st.turn += 1; st.d = await M().load('feats'); clear(); draw(); }
   function clear() { Object.assign(st, { edit: {}, add: [], drop: [], pick: null, error: '', told: [] }); }
   async function run() {
     const mine = ++st.turn; if (!count()) { st.error = ''; st.told = []; note(); return; }

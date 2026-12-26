@@ -361,6 +361,12 @@ def run_audits(server, world, log):
     w, found = A.load_world(world['files']['otbm'], otb, xml, log=lambda *_a: None)
     f = A.audit(w, teles_found=found)
     out, looks = {}, 0
+    import map_mechs
+    flags = w.db.flags
+    for r in world['manifest'].get('extras') or []:      # O1168: the things of the mechanisms stay where they are
+        for text, pos in map_mechs.loose(r.get('mechs') or [], lambda i: int(flags[i]) if 0 <= i < len(flags) else None):
+            out['MECH_MOVES'] = out.get('MECH_MOVES', 0) + 1
+            log('  sent map %s %s: %s' % (r['id'], ','.join(map(str, pos)), text))
     sent = bool(world['manifest'].get('extras'))      # O1145: a map the owner drew may have a wall joint or a roof its own way
     for c in A.CODES:
         if not f.count(c):

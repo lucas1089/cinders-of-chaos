@@ -12,15 +12,16 @@
   const st = { list: null, d: null, p: null, words: {}, pick: ['', 0], out: null, asked: 0, wait: 0, t: 0, run: true, speed: 4, last: 0, timer: 0, players: 0, seed: 7, job: null };
   const box = () => $('bf-body'), go = (fn) => Promise.resolve().then(fn).catch((e) => B().toast(e.message, true));
 
+  const me = window.ForgeBridge.page({ tab: 'monsters', name: 'Luta por fases', modal: 'modal-bossfight', draft: () => [st.p, st.words], loaded: () => st.d, reload: () => open(st.d.key) });
   async function open(key) {
-    B().openModal('modal-bossfight'); box().innerHTML = '<p class="muted">Abrindo a luta.</p>';
+    me.base(); clearTimeout(st.wait); st.asked += 1; B().openModal('modal-bossfight'); box().innerHTML = '<p class="muted">Abrindo a luta.</p>';
     if (!st.list) st.list = (await B().api('/api/bossfight/list')).data;
     const k = key || (st.d && st.d.key) || st.list.bosses[0].key, { ok, data } = await B().api(`/api/bossfight?key=${encodeURIComponent(k)}`, { allowError: true });
     if (!ok) { box().innerHTML = `<p>${esc(data.error)}</p>`; return; } start(data);
   }
   function start(d) {
     Object.assign(st, { d, p: copy(d.profile), words: { ...d.words }, out: null, t: 0, players: 0, pick: (d.profile.telegraphs || []).length ? ['telegraphs', 0] : (d.profile.timed || []).length ? ['timed', 0] : ['', 0] });
-    $('bf-title').textContent = `Luta: ${d.name}`; draw(); ask(); clearInterval(st.timer); st.last = performance.now(); st.timer = setInterval(tick, 40);
+    $('bf-title').textContent = `Luta: ${d.name}`; draw(); me.base(); ask(); clearInterval(st.timer); st.last = performance.now(); st.timer = setInterval(tick, 40);
   }
   const row = () => { const [k, i] = st.pick; return k === 'debuff' || k === 'softEnrage' ? st.p[k] : k ? (st.p[k] || [])[i] : null; };
   const titleOf = (k, r, i) => (k === 'phases' ? `Fase ${i + 2}` : r.label || r.name || r.key);
@@ -94,7 +95,7 @@
 
   // ---------------------------------------------------------------- the arena
   function tick() {
-    const cv = $('bf-stage'), now = performance.now(), dt = now - st.last; st.last = now; if (!cv || $('modal-bossfight').classList.contains('hidden') || $('modal-backdrop').classList.contains('hidden')) { if (!cv || cv.offsetParent === null) { clearInterval(st.timer); st.timer = 0; } return; }
+    const cv = $('bf-stage'), now = performance.now(), dt = now - st.last; st.last = now; if (!cv || $('modal-bossfight').classList.contains('hidden') || $('modal-backdrop').classList.contains('hidden')) { if (!cv || $('modal-backdrop').classList.contains('hidden')) { clearInterval(st.timer); st.timer = 0; } return; }
     const o = st.out; if (!o || !o.line || !o.line.length) return; if (st.run) { st.t += dt * st.speed; if (st.t > o.ended + 1500) st.t = 0; } const t = Math.min(st.t, o.ended), R = o.radius, n = 2 * R + 1;
     if (cv.width !== n * T) { cv.width = cv.height = n * T; } const g = cv.getContext('2d'), sq = (x, y) => [(x + R) * T, (y + R) * T]; g.imageSmoothingEnabled = false;
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { g.fillStyle = (x + y) % 2 ? '#2b2724' : '#322d29'; g.fillRect(x * T, y * T, T, T); }
@@ -163,7 +164,7 @@
   };
   function wire(el) {
     const each = (q, fn) => el.querySelectorAll(q).forEach(fn);
-    each('[data-bf]', (b) => { b.onclick = () => go(doing[b.dataset.bf]); }); each('[data-boss]', (s) => { s.onchange = () => go(() => open(s.value)); });
+    each('[data-bf]', (b) => { b.onclick = () => go(doing[b.dataset.bf]); }); each('[data-boss]', (s) => { s.onchange = () => { if (me.leave()) go(() => open(s.value)); else s.value = st.d.key; }; });
     each('[data-speed]', (b) => { b.onclick = () => { st.speed = Number(b.dataset.speed); each('[data-speed]', (q) => q.classList.toggle('active', q === b)); }; });
     each('[data-add]', (b) => { b.onclick = () => { const k = b.dataset.add, r = make[k](); for (const f of ['text', 'doneText']) if (r[f] && !st.words[r[f]]) st.words[r[f]] = FIRST[r[f]]; if (k === 'debuff' || k === 'softEnrage') { st.p[k] = r; st.pick = [k, 0]; } else { (st.p[k] = st.p[k] || []).push(r); st.pick = [k, st.p[k].length - 1]; } redo(); }; });
     each('[data-sel]', (b) => { b.onclick = () => { const [k, i] = b.dataset.sel.split(':'); st.pick = [k, Number(i)]; form(); life(); }; });

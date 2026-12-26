@@ -571,7 +571,7 @@
 #                               (enabled, not started), logrotate. Restarts the bot when it runs and the code changed.
 #                               Also chaos-discordbot-sync.service / .timer (root, every 5 min, enabled and started):
 #                               the game's changes for the patch notes (BOTDATA/changes.json from git log of the repo
-#                               checkout, only when HEAD moved; discord_bot/changes_export.py) and the copy of new
+#                               checkout, only when the installed commit moved; discord_bot/changes_export.py) and the copy of new
 #                               patch note files into SERVER/data/patchnotes; the first run happens during the install
 #   discord-bot set NAME        saves one setting into the env file, the value on stdin (one line, checked per NAME, never
 #                               printed, never on a command line). NAME: DISCORD_TOKEN ANTHROPIC_API_KEY DISCORD_OWNER_ID
@@ -1307,7 +1307,7 @@ bot_unit_text() {
 bot_sync_text() {
   sed -e "s#/opt/chaos/discord-bot#$BOTDIR#g; s#/var/lib/chaos/discord-bot#$BOTDATA#g; s#/opt/chaos/repo#$REPO#g" \
       -e "s#/opt/chaos/server/data#$SERVER/data#g; s#/var/log/chaos#$(dirname "$BOTLOG")#g" \
-      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g" \
+      -e "s#/var/www/chaos#$(setting CHAOS_SITE_DIR /var/www/chaos)#g; s#/var/lib/chaos/kit-update/state#$FSDEPLOY#g" \
       "$REPO/server/deploy/$BOTSYNC.$1"
 }
 # changes.json and the patch note copy, now (the timer does it every 5 minutes); prints its lines
@@ -1317,7 +1317,7 @@ bot_sync_now() {
   # O552: the launcher pictures of the patch notes into the site's assets/launcher (when the site is installed)
   bsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
   [ -d "$bsite/plugins/chaos/assets" ] && sd+=(--site-launcher "$bsite/plugins/chaos/assets/launcher")
-  python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}"
+  python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}" --state "$FSDEPLOY"
 }
 
 # ---- Discord announcements (discord-* commands): CHAOS_DISCORD_WEBHOOK_<CHANNEL> lines of $DENV, mode 600
@@ -1748,7 +1748,8 @@ case $cmd in
     echo "unit=$UNIT"
     echo "unit_state=$(unit_state)"
     echo "service=$(systemctl is-active "$UNIT" 2>/dev/null || true)"
-    echo "since=$(systemctl show "$UNIT" -p ActiveEnterTimestamp --value 2>/dev/null || true)"
+    # in UTC: in the zone the game needs systemd writes "-03", which the installed apps misread
+    echo "since=$(TZ=UTC systemctl show "$UNIT" -p ActiveEnterTimestamp --value 2>/dev/null || true)"
     echo "pid=$(engine_pid || true)"
     ep=""; if p=$(run_pid); then ep=$(proc_user "$p"); fi
     echo "engine_user=$ep"
@@ -3213,6 +3214,12 @@ for r in data if isinstance(data, list) else []:
                             ('android', r'android-([0-9]{1,5})', 'CindersOfChaos-Android.apk'),
                             ('admin', r'adminapp-([0-9]{1,6})', 'CindersAdmin.apk')):
         m = re.fullmatch(pat, tag)
+        # a run that still builds, or that failed, already holds the server package: only a whole release counts (O1168,
+        # the same rule as releases() of chaos_kit_update.sh)
+        if m and kind == 'winpkg' and (not names.issuperset(('CindersOfChaos-Client-Windows.zip', 'CindersOfChaos-Client-Linux.tar.gz'))
+                                       or names & {'server.tar', 'server-exe.tar', 'client.tar'}
+                                       and not re.search(r'^Client build [0-9]', str(r.get('body') or ''), re.M)):
+            continue
         if m and need in names:
             out.append((kind, int(m.group(1)), sha))
 out.sort(key=lambda x: -x[1])
@@ -5632,7 +5639,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         if [ -f "$SYSD/$BOTUNIT.service" ]; then echo unit_installed=yes; else echo unit_installed=no; fi
         echo "unit_enabled=$(systemctl is-enabled "$BOTUNIT" 2>/dev/null | head -n 1 || true)"
         echo "unit_active=$(systemctl is-active "$BOTUNIT" 2>/dev/null | head -n 1 || true)"
-        echo "since=$(systemctl show "$BOTUNIT" -p ActiveEnterTimestamp --value 2>/dev/null | head -n 1)"
+        echo "since=$(TZ=UTC systemctl show "$BOTUNIT" -p ActiveEnterTimestamp --value 2>/dev/null | head -n 1)"
         if [ -e "$BOTENV" ]; then echo "env_file=$(stat -c '%a %U:%G' "$BOTENV" 2>/dev/null)"; else echo "env_file=missing"; fi
         for bk in $BOT_KEYS; do
           if bot_has "$bk"; then echo "set_$bk=yes"; else echo "set_$bk=no"; fi

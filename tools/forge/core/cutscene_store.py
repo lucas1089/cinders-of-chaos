@@ -245,7 +245,7 @@ class CutsceneStore(FilePlan):
             if not old:
                 raise PlanError("Esta cena não está no arquivo.")
             rest = [text[c.start:c.end] for c in table.items if c is not node]
-            new = text[:table.start] + "{\n\t\t" + ",\n\t\t".join(rest) + "\n\t}" + text[table.end:]
+            new = text[:table.start] + ("{\n\t\t" + ",\n\t\t".join(rest) + "\n\t}" if rest else "{}") + text[table.end:]
             return {"files": {CONFIG: (text, new)}, "problems": [], "warnings": [], "name": f"Tirar a cena {old['name']}", "id": ""}
         s = self._scene(body.get("data"), d, old, zones)
         bad, odd = self._judge(s, d["limits"])
@@ -254,8 +254,11 @@ class CutsceneStore(FilePlan):
         elif node:
             new = text[:node.start] + self._written(s, node, text) + text[node.end:]
         else:
-            last = table.items[-1].end
-            new = text[:last] + ",\n\t\t" + self._written(s, None, text) + text[last:]
+            if table.items:
+                last = table.items[-1].end
+                new = text[:last] + ",\n\t\t" + self._written(s, None, text) + text[last:]
+            else:
+                new = text[:table.start] + "{\n\t\t" + self._written(s, None, text) + "\n\t}" + text[table.end:]
             new = re.sub(r"(\n\tnextIndex = )\d+", lambda m: f"{m[1]}{s['index'] + 1}", new, count=1)
         if new != text and not bad:
             got = self._lua(new)

@@ -28,13 +28,16 @@ XML_LINE = re.compile(r'^(?P<indent>[ \t]*)(?P<tag><talkaction\s[^>]*words="(?P<
 TALK_CTOR = re.compile(r'(?P<lhs>(?:local\s+)?(?P<var>[A-Za-z_][\w]*)\s*=\s*)TalkAction\((?P<args>[^()]*)\)')
 STRING = re.compile(r'"([^"]*)"|\'([^\']*)\'')
 
-# exact text swaps in base files: (path relative to DATA_DIR, old, new); a missing file or text is skipped
+# exact text swaps in base files: (path relative to DATA_DIR, olds, new); a missing file or text is skipped. The olds are
+# the base text and every text an earlier version of this step wrote: when the new text changes, the last one goes there.
 TEXTS = [
-    ('scripts/customs/actions/double_exp_potion.lua', 'type: !exp to show the remaining time.',
+    ('scripts/customs/actions/double_exp_potion.lua',
+     ('type: !exp to show the remaining time.', 'Character > Character Info shows the remaining time.'),
      'Hero > Character Info shows the remaining time.'),
 ]
 NPC_DIR = 'npc/scripts'
-NPC_OLD = 'Say {!ancestral} to see information about your current task.'
+NPC_OLDS = ('Say {!ancestral} to see information about your current task.',
+            'Your current task: Character > Character Info, in the menu.')
 NPC_NEW = 'Your current task: Hero > Character Info, in the menu.'
 
 # base revscripts with "/" words that players may use too: the staff guard goes in as the first line of the onSay
@@ -168,19 +171,22 @@ def main(argv):
         new, n = fix_login(old)
         write(login, old, new, '%d command hint line(s) commented out' % n)
 
-    for rel, a, b in TEXTS:
+    def swap(path, olds, new_text):
+        old = new = read(path)
+        for a in olds:
+            new = new.replace(a, new_text)
+        write(path, old, new, 'hint points to the menu')
+
+    for rel, olds, b in TEXTS:
         path = os.path.join(data, rel)
         if os.path.isfile(path):
-            old = read(path)
-            write(path, old, old.replace(a, b), 'hint points to the menu')
+            swap(path, olds, b)
     npc = os.path.join(data, NPC_DIR)
     if os.path.isdir(npc):
         for name in sorted(os.listdir(npc)):
             path = os.path.join(npc, name)
             if name.endswith('.lua') and os.path.isfile(path):
-                old = read(path)
-                if NPC_OLD in old:
-                    write(path, old, old.replace(NPC_OLD, NPC_NEW), 'hint points to the menu')
+                swap(path, NPC_OLDS, NPC_NEW)
 
     for c in changes:
         print(('would change ' if dry else 'changed ') + c)

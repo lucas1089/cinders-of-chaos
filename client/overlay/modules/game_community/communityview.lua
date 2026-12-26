@@ -164,16 +164,17 @@ function V.goalTimeText(data, elapsed)
 end
 
 -- ---------------------------------------------------------------- the Brazier dialog
--- "150k" / "1.5m" / "25,000" / "2kk" -> gold, or nil
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typed(text)
+  local c = rawget(_G, 'ChaosLocale')
+  if c and c.parseAmount then return c.parseAmount(text) end
+  return tonumber(text)
+end
+
+-- "150k" / "1.5m" / "25,000" / "25.000" / "2kk" -> gold, or nil
 function V.parseGold(text)
-  text = tostring(text or ''):lower():gsub('[%s,]', '')
-  if text == '' then return nil end
-  local n, suffix = text:match('^(%d+%.?%d*)(%a*)$')
-  n = tonumber(n)
-  if not n then return nil end
-  local mult = ({[''] = 1, k = 1000, kk = 1000000, m = 1000000})[suffix]
-  if not mult then return nil end
-  return math.floor(n * mult + 0.5)
+  local n = typed(text)
+  return n and math.floor(n + 0.5)
 end
 
 -- what a donation of `gold` would take: whole `per` units, within the limits; returns gold, points, problem (or nil)

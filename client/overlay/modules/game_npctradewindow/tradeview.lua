@@ -25,6 +25,12 @@ local function alive(w)
   return ok and not destroyed
 end
 
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typedAmount(text)
+  if ChaosLocale and ChaosLocale.parseAmount then return ChaosLocale.parseAmount(text) end
+  return tonumber(text)
+end
+
 -- the money texts: short in the lists (15.3k), exact where it counts; a host can replace them
 V.fmt = {
   short = function(n) return formatShortNumber and formatShortNumber(n) or tostring(n) end,
@@ -103,7 +109,7 @@ function V.new(window)
   ui.sortButton.onClick = function() view:fire('sort') end
   ui.clearSearchButton.onClick = function() view:fire('clearSearch') end
   ui.searchText.onTextChange = function(_, text) if not view.quiet then view:fire('search', text) end end
-  ui.amountText.onTextChange = function(_, text) if not view.quiet then view:fire('amount', tonumber(text)) end end
+  ui.amountText.onTextChange = function(_, text) if not view.quiet then view:fire('amount', typedAmount(text)) end end
   ui.minusButton.onClick = function() view:fire('step', -1) end
   ui.plusButton.onClick = function() view:fire('step', 1) end
   ui.maxButton.onClick = function() view:fire('max') end
@@ -356,7 +362,7 @@ function V:setSelection(card, d, ctx)
 end
 
 function V:amountText()
-  return tonumber(self.ui.amountText:getText())
+  return typedAmount(self.ui.amountText:getText())
 end
 
 function V:focusSearch()

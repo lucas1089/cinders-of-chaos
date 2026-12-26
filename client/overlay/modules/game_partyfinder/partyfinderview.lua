@@ -236,7 +236,8 @@ function V.formKind(act)
 end
 
 local function int(v)
-  local n = tonumber(v)
+  local c = type(v) == 'string' and rawget(_G, 'ChaosLocale') -- a typed '1.000' is a thousand
+  local n = c and c.parseAmount and c.parseAmount(v) or tonumber(v)
   if not n or n ~= n then return nil end
   return math.floor(n)
 end

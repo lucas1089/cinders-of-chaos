@@ -53,7 +53,7 @@ def _probe_durations(paths: Sequence[Path], max_files: int = 20) -> List[float]:
             proc = subprocess.run(
                 [ffprobe, "-v", "error", "-show_entries", "format=duration", "-of", "default=noprint_wrappers=1:nokey=1", str(fp)],
                 capture_output=True,
-                text=True,
+                text=True, encoding="utf-8", errors="replace",
                 timeout=5,
             )
             if proc.returncode == 0:

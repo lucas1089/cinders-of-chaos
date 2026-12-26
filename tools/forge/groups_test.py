@@ -17,6 +17,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 
 sys.path.append(str(FORGE_DIR.parent / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 from core import closed_lists, groups_store as gs  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
@@ -105,6 +106,11 @@ class GroupsTest(unittest.TestCase):
         self.assertEqual(len([x for x in self.lines(self.fitted(b)) if "seed" in x]), 2)
         self.assertEqual(self.store.play(b)["problems"], [])
 
+    def test_the_makers_run_alone(self) -> None:
+        self.assertNotIn("gen_dungeon_banners.py", " ".join(m["label"] for m in self.store.MAKERS))  # it needs the pair in hand
+        self.assertGreater(len(self.store.MAKERS), 3)
+        self.assertIn("client/tools/gen_dungeon_banners.py", [c["label"] for c in self.store.configs.checks_of("areagen_config.lua")])
+
     def test_refusals(self) -> None:
         b = self.body("dungeon")
         b["data"]["spawns"]["density"] = 3
@@ -192,6 +198,11 @@ class GroupsTest(unittest.TestCase):
         d["dailyRewards"] = 4
         self.assertEqual(self.store.play(b)["problems"], [])
         self.written(b, "minievents")
+
+
+class PageTest(unittest.TestCase):
+    def test_the_numbers_land_on_their_dungeon(self) -> None:
+        page_run.run(self, "fit_of_another")
 
 
 if __name__ == "__main__":

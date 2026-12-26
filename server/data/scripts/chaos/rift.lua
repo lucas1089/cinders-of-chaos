@@ -331,7 +331,7 @@ function RF.greaterPay(player, cost, have)
 	if have >= cost or not RF.wholeKeysOn() or not omenItemReady(C().omen.key.id) then
 		return nil
 	end
-	return ChaosEmberAtlasCore.greaterPay(cost, have, player:getItemCount(C().omen.key.id), C().omen.keyCost)
+	return ChaosEmberAtlasCore.greaterPay(cost, have, Chaos.countItem(player, C().omen.key.id), C().omen.keyCost)
 end
 
 -- gives an Omen Key of `kind` (nil: a random kind); returns the kind or nil
@@ -1096,14 +1096,14 @@ function RF.buyGreaterKey(player)
 		player:sendCancelMessage(Chaos.t(player, "You bound %d Greater Rift Keys today; try again tomorrow.", key.boughtPerDay))
 		return false
 	end
-	local have = player:getItemCount(fragment)
+	local have = Chaos.countItem(player, fragment)
 	-- O871 phase 3: while whole Omen Keys replace the fragments (the Ember Atlas on), an Omen Key counts as keyCost fragments
 	-- (emberatlas_core.lua E.greaterPay: fragments first, the change of a last key back as fragments). Off: nil, as before.
 	local pay = RF.greaterPay(player, key.fragmentCost, have)
 	if have < key.fragmentCost and not pay then
 		if RF.wholeKeysOn() then
 			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments, or Omen Keys worth %d each, to bind a Greater Rift Key (you carry %d fragments and %d keys).",
-				key.fragmentCost, cfg.omen.keyCost, have, player:getItemCount(cfg.omen.key.id)))
+				key.fragmentCost, cfg.omen.keyCost, have, Chaos.countItem(player, cfg.omen.key.id)))
 		else
 			player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind a Greater Rift Key (you carry %d).",
 				key.fragmentCost, have))
@@ -1115,11 +1115,11 @@ function RF.buyGreaterKey(player)
 		return false
 	end
 	if pay and pay.keys > 0 then
-		if (pay.frags > 0 and not player:removeItem(fragment, pay.frags)) then
+		if (pay.frags > 0 and not Chaos.takeItem(player, fragment, pay.frags)) then
 			player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
 			return false
 		end
-		if not player:removeItem(cfg.omen.key.id, pay.keys) then
+		if not Chaos.takeItem(player, cfg.omen.key.id, pay.keys) then
 			if pay.frags > 0 then
 				giveStack(player, fragment, pay.frags) -- the keys failed: the fragments taken go back
 			end
@@ -1129,7 +1129,7 @@ function RF.buyGreaterKey(player)
 		if pay.back > 0 then
 			giveStack(player, fragment, pay.back)
 		end
-	elseif not player:removeItem(fragment, key.fragmentCost) then
+	elseif not Chaos.takeItem(player, fragment, key.fragmentCost) then
 		player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
 		return false
 	end
@@ -3073,7 +3073,7 @@ keyAction:register()
 -- Omen Fragments: using them (with keyCost or more in the backpack) binds an Omen Key of a random kind
 function RF.useFragments(player)
 	local o = C().omen
-	local have = player:getItemCount(o.fragment.id)
+	local have = Chaos.countItem(player, o.fragment.id)
 	if have < o.keyCost then
 		player:sendCancelMessage(Chaos.t(player, "You need %d omen fragments to bind an Omen Key (you carry %d).", o.keyCost, have))
 		return false
@@ -3082,7 +3082,7 @@ function RF.useFragments(player)
 		player:sendCancelMessage(Chaos.t(player, "Omen Keys are not installed on this server."))
 		return false
 	end
-	if not player:removeItem(o.fragment.id, o.keyCost) then
+	if not Chaos.takeItem(player, o.fragment.id, o.keyCost) then
 		player:sendCancelMessage(Chaos.t(player, "The fragments could not be bound."))
 		return false
 	end
@@ -3972,7 +3972,7 @@ local function onRift(player, words, param)
 	local o = cfg.omen
 	if omenItemReady(o.fragment.id) then
 		lines[#lines + 1] = Chaos.t(player, "Omen fragments: %d / %d (rifts of tier %d+ give them; use %d to bind an Omen Key that opens a guardian's arena).",
-			player:getItemCount(o.fragment.id), o.keyCost, o.minTier, o.keyCost)
+			Chaos.countItem(player, o.fragment.id), o.keyCost, o.minTier, o.keyCost)
 	end
 	if R.greaterOn(cfg) then
 		lines[#lines + 1] = Chaos.t(player, "Greater Rift: a tier %d guardian may leave a Greater Rift Key, or %d omen fragments bind one. The ladder and the key are on the Rift Keys page of the Info window.",

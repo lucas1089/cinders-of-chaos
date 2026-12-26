@@ -6,6 +6,8 @@
 HotbarLogic = {}
 local L = HotbarLogic
 
+local function tr(s, ...) local g = (rawget(_G, 'tr') or (rawget(_G, 'ChaosLocale') or {}).tr) if g then return g(s, ...) end if select('#', ...) > 0 then return string.format(s, ...) end return s end -- i18n (client_chaos_locale)
+
 -- ------------------------------------------------------------------ art geometry (unscaled pixels)
 L.SLOT_FRAME = 44      -- frame of one slot (the base button, 36 px, sits inside it)
 L.BUTTON = 36
@@ -437,15 +439,15 @@ L.EVENT_FADE_MS = 1000  -- then it fades out (5 s in all)
 -- "You advanced to Level 120" -> "Level 120". Anything else is no event.
 function L.eventFromMessage(text)
   if type(text) ~= 'string' then return nil end
-  local items = text:match('^[Ll]oot of [^:]*:%s*(.+)$')
+  local items = text:match('^[Ll]oot of [^:]*:%s*(.+)$') or text:match('^[Ll]oot de [^:]*:%s*(.+)$') -- the server's pt-BR line
   if items then
-    if items:lower() == 'nothing' then return nil end
+    if items:lower():find('^nothing%.?$') or items:lower():find('^nada%.?$') then return nil end
     items = items:gsub('%.$', '')
     if #items > 60 then items = items:sub(1, 57) .. '...' end
-    return 'Gained ' .. items
+    return tr('Gained %s', items)
   end
   local lvl = text:match('[Aa]dvanced from Level %d+ to Level (%d+)') or text:match('[Aa]dvanced to [Ll]evel (%d+)')
-  if lvl then return 'Level ' .. lvl end
+  if lvl then return tr('Level %d', tonumber(lvl)) end
   return nil
 end
 

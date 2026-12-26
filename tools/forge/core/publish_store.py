@@ -4,6 +4,7 @@ The Forge never pushes to the main branch and never rewrites history. GitHub is 
 page gets a link with the pull request already filled in. No token is read here."""
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import shutil
@@ -41,12 +42,27 @@ AREAS: List[Tuple[str, str, str, Tuple[str, ...]]] = [
 ]
 EXTRAS = "server/tools/areaplan/world/extras"
 MONSTER_CHECKS = ("tune_monsters", "check_content", "onehit_model", "audit_monster_loot")
-# made from other files, in seconds: the checks on GitHub refuse an old one. (folder, script)
-GENERATORS: List[Tuple[str, str]] = [
-    (".", "client/tools/gen_spell_data.py"), (".", "client/tools/gen_spell_previews.py"), (".", "client/tools/gen_credits.py"), ("server", "tools/gen_unique_specs.py"), (".", "server/tools/gen_base_wands.py"), (".", "server/tools/gen_item_prices.py"),
-    (".", "tools/forge/gen_mechanics.py"), ("server", "tools/gen_codex_data.lua"), ("server", "tools/gen_wiki_data.lua"), ("server", "tools/gen_starter_builds.lua"),
-    ("server", "tools/gen_howitworks_data.lua"), ("server", "tools/gen_guide_data.lua"), ("server", "tools/gen_forms_data.lua"), ("server", "tools/gen_awakened_data.lua"),
-    ("server", "tools/gen_mainquest_script.lua"), ("server", "tools/gen_card_descriptions.lua"), (".", "website/tools/gen_calendar_data.py"), (".", "server/tools/gen_tester_scenarios.py"),
+# made from other files, in seconds: the checks on GitHub refuse an old one. (folder, script, every file it writes): a file saved in another
+# tab while they run is not theirs and stays out of the commit
+GENERATORS: List[Tuple[str, str, Tuple[str, ...]]] = [
+    (".", "client/tools/gen_spell_data.py", ("client/overlay/modules/game_chaosspells/spelldata.lua",)),
+    (".", "client/tools/gen_spell_previews.py", ("client/overlay/modules/game_spellbook/spellpreview_data.lua",)),
+    (".", "client/tools/gen_credits.py", ("client/overlay/modules/client_chaos_credits/credits_data.lua", "website/overlay/plugins/chaos/credits/credits_data.json",)),
+    ("server", "tools/gen_unique_specs.py", ("server/data/lib/chaos_unique_specs.lua", "server/data/lib/chaos_unique_desc_pt.lua", "client/overlay/modules/client_chaos_locale/pt_br.lua",)),
+    (".", "server/tools/gen_base_wands.py", ("server/data/lib/chaos_base_wands.lua",)),
+    (".", "server/tools/gen_item_prices.py", ("server/data/lib/chaos_item_prices_data.lua", "server/data/scripts/chaos/sell_prices.lua",)),
+    (".", "tools/forge/gen_mechanics.py", ("tools/forge/data/mechanics.json", "tools/forge/data/boss_shape_vectors.json",)),
+    ("server", "tools/gen_codex_data.lua", ("client/overlay/modules/game_codex/codex_data.lua",)),
+    ("server", "tools/gen_wiki_data.lua", ("website/overlay/plugins/chaos/wiki/wiki_data.json",)),
+    ("server", "tools/gen_starter_builds.lua", ("website/overlay/plugins/chaos/guide/starter_builds_data.json",)),
+    ("server", "tools/gen_howitworks_data.lua", ("client/overlay/modules/game_howitworks/howitworks_data.lua",)),
+    ("server", "tools/gen_guide_data.lua", ("client/overlay/modules/game_helpsearch/helpsearch_data.lua", "website/overlay/plugins/chaos/guide/guide_data.json",)),
+    ("server", "tools/gen_forms_data.lua", ("client/overlay/modules/game_spellranks/forms_data.lua",)),
+    ("server", "tools/gen_awakened_data.lua", ("client/overlay/modules/game_spellranks/awakened_data.lua",)),
+    ("server", "tools/gen_mainquest_script.lua", ("docs/ROTEIRO_QUEST_PRINCIPAL.md",)),
+    ("server", "tools/gen_card_descriptions.lua", ("server/data/items/card_descriptions.csv",)),
+    (".", "website/tools/gen_calendar_data.py", ("website/overlay/plugins/chaos/calendar/calendar_data.json",)),
+    (".", "server/tools/gen_tester_scenarios.py", ("server/tools/tester_scenarios.json",)),
 ]
 SECRET_PATH = re.compile(r"(^|/)(\.env[^/]*|[^/]*\.(pem|p12|pfx|key|keystore|jks)|id_(rsa|ed25519)|credentials\.json|forge\.json|config\.lua|settings\.local\.json)$", re.I)
 SECRET_TEXT = re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----|\bgh[pousr]_[A-Za-z0-9]{30,}|\bgithub_pat_[A-Za-z0-9_]{40,}|\bAIza[0-9A-Za-z_-]{35}|\bsk-[A-Za-z0-9_-]{32,}")
@@ -298,7 +314,7 @@ class PublishStore:
     def generate(self, rec: JobRecord) -> List[str]:
         """the generated files made again; the names that failed"""
         lua, bad = shutil.which("luajit") or shutil.which("lua5.3"), []
-        todo = [(d, s) for d, s in GENERATORS if (self.repo / d / s).is_file() and (s.endswith(".py") or lua)]
+        todo = [(d, s) for d, s, _ in GENERATORS if (self.repo / d / s).is_file() and (s.endswith(".py") or lua)]
         for i, (d, s) in enumerate(todo):
             rc, out = self._run(rec, [sys.executable, "-I", s] if s.endswith(".py") else [str(lua), s], str(self.repo / d), 120)
             rec.progress = 2 + i * 13 // max(1, len(todo))
@@ -362,11 +378,20 @@ class PublishStore:
             raise PublishError("Não há nada para publicar.")
         return self.jobs.start("publish", "Publicar", lambda rec: self._publish(rec, title, body, chosen, generate, send), assignee="forge")
 
+    def _sha(self, path: str) -> str:
+        p = self.repo / path
+        return hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else ""
+
     def _publish(self, rec: JobRecord, title: str, body: str, chosen: List[Dict[str, Any]], generate: bool, send: bool) -> None:
         def stop(text: str) -> None:
             rec.output, rec.status = text, "failed"
 
-        before = {f["path"] for f in self.files()}
+        def moved(paths: List[str]) -> Optional[str]:
+            return next((q for q in paths if pins.get(q) != self._sha(q)), None)
+
+        again = "{} mudou durante a publicação. Nada foi enviado. Publique de novo."
+        before, outputs = {f["path"] for f in self.files()}, {o for _, _, outs in GENERATORS for o in outs}
+        pins = {f["path"]: self._sha(f["path"]) for f in chosen}  # what was chosen is what goes, never a later save
         if generate and chosen:
             rec.output = "Atualizando os arquivos gerados."
             bad = self.generate(rec)
@@ -374,14 +399,21 @@ class PublishStore:
                 return
             if bad:
                 return stop(f"Um gerador falhou: {', '.join(bad)}. Nada foi enviado.")
-            made = [f for f in self.files() if f["path"] not in before and not f["stop"]]  # only what the generators just touched
+            late = moved([f["path"] for f in chosen if f["path"] not in outputs])
+            if late:
+                return stop(again.format(late))
+            made = [f for f in self.files() if f["path"] in outputs and f["path"] not in before and not f["stop"]]  # only what the generators write
             chosen = chosen + made
+            pins = {f["path"]: self._sha(f["path"]) for f in chosen}
         paths = [f["path"] for f in chosen] + [f["old"] for f in chosen if f["old"]]
         if chosen:
             if not self.check(rec, chosen, 15, 80):
                 return None if rec.cancel_requested else stop("Uma checagem falhou. Nada foi enviado.")
             if rec.cancel_requested:
                 return
+            late = moved(list(pins))
+            if late:
+                return stop(again.format(late))
         main, br = self.main(), self.branch()
         old, sent = br, ""
         if br in ("", main):
@@ -397,8 +429,18 @@ class PublishStore:
                 self.git("switch", "-c", br)
         if chosen:
             rec.output, rec.progress = "Gravando o commit.", 84
-            self.git("add", "-A", "--", *paths)
-            self.git("commit", "-m", title, *(["-m", body] if body else []), "--", *paths)
+            late = moved(list(pins))
+            if late:
+                return stop(again.format(late))
+            try:
+                known = set(self.git("ls-files", "-z", "--", *paths).split("\0"))  # a deletion staged before is in neither place, and add refuses it
+                there = [q for q in paths if q in known or (self.repo / q).is_file()]
+                if there:
+                    self.git("add", "-A", "--", *there)
+                self.git("commit", "-m", title, *(["-m", body] if body else []), "--", *paths)
+            except BaseException:
+                self.git("reset", "-q", "--", *paths, ok=False)  # nothing stays staged behind the page's back
+                raise
         if sent:
             self._onto_main(main, sent, old, br, paths)
             if self.git("rev-list", "--count", f"origin/{main}..HEAD").strip() == "0":

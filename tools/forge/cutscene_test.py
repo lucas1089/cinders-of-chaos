@@ -105,6 +105,16 @@ class CutsceneTest(unittest.TestCase):
         self.assertEqual((d["scenes"][-1]["id"], d["limits"]["next"]), ("made_3", first + 5))  # the number of a scene that went away is never given again
         self.tests()
 
+    def test_every_scene_taken_out_and_a_first_one_again(self) -> None:
+        text = (self.repo / cs.CONFIG).read_bytes()
+        self.addCleanup((self.repo / cs.CONFIG).write_bytes, text)
+        for q in self.store.overview()["scenes"]:
+            self.save({"id": q["id"], "drop": True})
+        self.assertEqual(self.store.overview()["scenes"], [])
+        s = dict(copy.deepcopy(self.view["scenes"][0]), id="first_again", name="First again")
+        self.save({"fresh": True, "data": s})
+        self.assertEqual([q["id"] for q in self.store.overview()["scenes"]], ["first_again"])
+
     def test_refusals(self) -> None:
         def refused(words: str, change, fresh: bool = False) -> None:
             b = self.body()

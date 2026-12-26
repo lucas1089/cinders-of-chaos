@@ -268,6 +268,20 @@ local blade = gear(7390, 10); G.setCount(blade, 2)
 G.insert(blade, G.gemId(5, 5)) -- perfect topaz: 5%
 M.syncAttackSpeed(blade)
 eq(blade.attrs[ITEM_ATTRIBUTE_ATTACK_SPEED], 1425, "1500 ms -5%")
+do -- O1168: an orb that makes a new copy of the weapon copies the gems, so the copy needs their speed too
+	local C = ChaosCrafting
+	local kept
+	local parent = {addItemEx = function(_, it) kept = it return RETURNVALUE_NOERROR or 0 end}
+	local old = {getParent = rawget(blade, "getParent"), remove = rawget(blade, "remove")}
+	blade.getParent, blade.remove = function() return parent end, function() return true end
+	for _, rarity in ipairs({0, 4}) do
+		local copy = C.recreate(blade, rarity, 100)
+		eq(copy, kept, "the copy lies where the weapon was")
+		eq(copy:getAttribute(ITEM_ATTRIBUTE_ATTACK_SPEED) ~= nil and copy:getAttribute(ITEM_ATTRIBUTE_ATTACK_SPEED) <= 1425, true,
+			"the Topaz still speeds the copy, rarity " .. rarity)
+	end
+	blade.getParent, blade.remove = old.getParent, old.remove
+end
 M.set(blade, "attackspeed", 10)
 eq(blade.attrs[ITEM_ATTRIBUTE_ATTACK_SPEED], 1275, "mod 10% + gem 5%")
 G.insert(blade, G.gemId(5, 5)); M.syncAttackSpeed(blade)

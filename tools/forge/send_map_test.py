@@ -19,6 +19,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 sys.path[:0] = [str(FORGE_DIR), str(REPO_DIR / "tools" / "ci")]
 
 import numpy  # noqa: E402,F401  the audits ask for it
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 import forge as forge_srv  # noqa: E402
 from core import publish_store, send_map  # noqa: E402
@@ -89,6 +90,7 @@ class SendTests(unittest.TestCase):
             send_map.drop(self.ed, "ilha")
         (self.root / "ilha" / "minha nota.txt").unlink()
         self.assertEqual(send_map.drop(self.ed, "ilha")["sent"], [])
+        self.assertEqual(X.read_places(str(self.root))["ilha"]["slot"], 0)  # its place stays its own (O1168)
 
     def test_what_refuses_a_map(self) -> None:
         doc = self.ed.doc
@@ -153,6 +155,12 @@ class SendTests(unittest.TestCase):
         man, _tiles = X.load_all(root=str(self.root))[0]
         by = {m["n"]: m for m in man["mechs"]}
         self.assertEqual((by[1]["id"], by[2]["tiles"], by[3]["id"], by[4]["inside"], by[4]["outside"]), (LEVER, [[108, 110, 7, ROCK]], CHEST, [113, 110, 7], [111, 110, 7]))
+
+        OTB[CHEST] = (0, 1 | 64)  # O1168: a chest that monsters push
+        self.addCleanup(OTB.update, {CHEST: (0, 1)})
+        self.ed.facts.otb[CHEST] = OTB[CHEST]
+        self.assertEqual([t.split(" (")[0] for t in self.texts()], ["Baú 3: os monstros empurram este objeto"])
+        self.ed.facts.otb[CHEST] = (0, 1)
 
         def said(change):
             rows = json.loads(json.dumps(mechs))
@@ -223,6 +231,11 @@ class PageTests(unittest.TestCase):
         code = "const {slug}=require(process.argv[1]);console.log(JSON.stringify(['Ilha Perdida','  Vulcão do Ção! ','---'].map(slug)))"
         out = subprocess.run([node, "-e", code, str(FORGE_DIR / "static" / "editor_send.js")], capture_output=True, text=True, check=True, env=dict(os.environ))
         self.assertEqual(json.loads(out.stdout), ["ilha-perdida", "vulcao-do-cao", ""])
+
+
+class PanelTest(unittest.TestCase):
+    def test_an_answer_draws_only_its_own_panel(self) -> None:
+        page_run.run(self, "send_panel")
 
 
 if __name__ == "__main__":

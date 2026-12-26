@@ -22,6 +22,12 @@ function V.hasFlag(states, flag)
   return math.floor(states / flag) % 2 == 1
 end
 
+-- the search box: the typed words anywhere in the name, any case; the text is no pattern ("two-handed", "(")
+function V.matches(name, text)
+  text = tostring(text or '')
+  return text == '' or tostring(name or ''):lower():find(text:lower(), 1, true) ~= nil
+end
+
 -- withdrawing: in a protection zone (the client's own state, live while walking) or where the server said so for
 -- another reason (inside a hideout). The server checks again on every request.
 function V.canWithdraw(tabs, states)

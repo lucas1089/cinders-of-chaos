@@ -202,6 +202,21 @@ def errors(mechs, tiles, level):
     return out
 
 
+MOVEABLE = 1 << 6                    # items.otb flag
+
+
+def loose(mechs, flags_of):
+    """[(text, position)] of the things a monster can push away or break (O1168): the server finds a lever, a chest, a door or a wall by its place.
+    flags_of(id) -> items.otb flags or None"""
+    out = []
+    for m in mechs:
+        for t, i in [(m['at'], m.get('id'))] if m.get('at') else [(q[:3], q[3]) for q in m.get('tiles') or [] if m.get('k') == 'wall' and len(q) > 3]:
+            if i and (flags_of(i) or 0) & MOVEABLE:
+                out.append(('%s %s: os monstros empurram este objeto (%d) e o mecanismo para de funcionar. Troque por um que não se move.'
+                            % (LABEL.get(m.get('k'), 'Mecanismo'), m.get('n'), i), list(t)))
+    return out
+
+
 # ------------------------------------------------------------------------------------------------ into the world
 def moved(mechs, dx, dy):
     """the same mechanisms with their tiles at the map's place in the world"""

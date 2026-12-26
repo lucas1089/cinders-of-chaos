@@ -80,7 +80,7 @@ local function refreshDetail()
     local lookCid = selectedLook and selectedLook.cid or (item.look and item.look.cid) or nil
     showItem(d.previewItem, item.cid, lookCid)
     d.itemName:setText(item.name or '')
-    local lookText = selectedLook and ('Preview: ' .. selectedLook.name)
+    local lookText = selectedLook and tr('Preview: %s', selectedLook.name)
       or (item.look and (tr('Looks like: %s', item.look.name)) or tr('Shows its own look'))
     d.lookName:setText(lookText)
     d.kindLabel:setText(item.kind and (item.kindName or item.kind) or '')

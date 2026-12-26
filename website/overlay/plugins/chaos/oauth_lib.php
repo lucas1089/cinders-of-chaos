@@ -647,7 +647,16 @@ function chaos_oauth_unlink(array $session, array $post, int $accountId): array 
 	if (count($links) === 1 && chaos_oauth_needs_password($accountId)) {
 		return array(false, 'needpassword');
 	}
-	db()->execute('DELETE FROM `chaos_account_oauth` WHERE `account_id` = ? AND `provider` = ?;', [$accountId, $provider]);
+	// "no password of its own" stands on the link that made the account: the links that stay take it over first
+	if ((int)$links[$provider]['made_account'] === 1 && (int)$links[$provider]['password_set'] === 0) {
+		db()->execute('UPDATE `chaos_account_oauth` SET `made_account` = 1 WHERE `account_id` = ? AND `provider` <> ?;', [$accountId, $provider]);
+	}
+	// the rule once more inside the statement: two unlinks at the same time both counted two links above
+	db()->execute('DELETE FROM `chaos_account_oauth` WHERE `account_id` = ? AND `provider` = ? AND (`made_account` = 0 OR `password_set` = 1 '
+		. 'OR (SELECT `n` FROM (SELECT COUNT(*) AS `n` FROM `chaos_account_oauth` WHERE `account_id` = ?) AS `x`) > 1);', [$accountId, $provider, $accountId]);
+	if (isset(chaos_oauth_links($accountId)[$provider])) {
+		return array(false, 'needpassword');
+	}
 	return array(true, 'unlinked');
 }
 

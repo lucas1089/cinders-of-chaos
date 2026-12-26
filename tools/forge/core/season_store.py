@@ -353,9 +353,10 @@ class SeasonStore(FilePlan):
             mult = mod.get("expMult")
             if isinstance(mult, bool) or not isinstance(mult, (int, float)) or not 1 <= mult <= 1.5:
                 raise PlanError("A experiência a mais vai de 0 a 50%.")
-            text_en = f"Season characters gain {round((mult - 1) * 100, 1):g}% more experience from monsters."
+            n = f"{round((mult - 1) * 100, 1):g}"
+            text_en = f"Season characters gain {n}% more experience from monsters."
             mod = {"name": self._name(mod.get("name"), "Nome do modificador"), "description": text_en, "expMult": round(mult, 3)}
-            words.setdefault(text_en, f"Personagens da temporada ganham {round((mult - 1) * 100, 1):g}% a mais de experiência dos monstros.".replace(".", ",", 1) if mult * 100 % 1 else f"Personagens da temporada ganham {round((mult - 1) * 100):g}% a mais de experiência dos monstros.")
+            words.setdefault(text_en, f"Personagens da temporada ganham {n.replace('.', ',')}% a mais de experiência dos monstros.")
         if s.get("mechanic") not in ("", None, "altar"):
             raise PlanError("Mecânica desconhecida.")
         spans: List[Tuple[int, int, str]] = []

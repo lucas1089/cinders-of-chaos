@@ -68,7 +68,7 @@
     chest: () => ({ i: freePlace(E.mechs, rules.chests), u: 1 + Math.floor(Math.random() * 2147483646), level: 50, gold: 1000, items: [] }), door: () => ({ need: { level: 50 } }), passage: () => ({ to: null }),
     trap: () => ({ pct: 10, element: 'fire', secs: 3 }), ambush: () => ({ m: [], r: 2, secs: 300 }),
   };
-  const PUT = { lever: 1945, chest: 1740, passage: 1740 };
+  const PUT = { lever: 1945, chest: 8587, passage: 8587 };
   const WHERE = { lever: 'onde fica a alavanca', chest: 'onde fica o baú', door: 'onde fica a porta', passage: 'onde fica o objeto que se usa', wall: 'os que somem', trap: 'onde se pisa', ambush: 'onde se pisa' };
   async function add(k) {
     const one = ['lever', 'chest', 'door', 'passage'].includes(k), tiles = chosen(one ? 1 : 60, WHERE[k]), keys = tiles.map((t) => C.key(...t)); await U.ready(keys, 3);

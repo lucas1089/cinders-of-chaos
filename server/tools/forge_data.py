@@ -61,15 +61,10 @@ def parse(lines):
 
 
 def marks(path):
-    """name -> [x, y, z] of the hunts of data/chaos_poi.lua"""
-    try:
-        with open(path, encoding='utf-8') as f:
-            text = f.read()
-    except OSError:
-        return {}
+    """name -> [x, y, z] of the hunts of the running map (game_health.py marks_text)"""
     out = {}
-    for m in re.finditer(r'\{k = "hunt",([^\n]*?)\bn = "((?:[^"\\]|\\.)*)"', text):
-        at = [re.search(r'\b%s = (\d+)' % c, m.group(1)) for c in 'xyz']
+    for m in re.finditer(r'\{k = "hunt",([^\n]*?)\bn = "((?:[^"\\\n]|\\.)*)"([^\n]*)', gh.marks_text(path)):
+        at = [re.search(r'\b%s = (\d+)' % c, m.group(1) + m.group(3)) for c in 'xyz']
         if all(at):
             out.setdefault(gh.clip(m.group(2).replace('\\"', '"').replace('\\\\', '\\')), [int(q.group(1)) for q in at])
     return out

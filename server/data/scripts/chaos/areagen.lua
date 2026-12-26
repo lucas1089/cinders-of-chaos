@@ -287,10 +287,18 @@ local function fillPoint(point, noForce)
 	point.dueAt = nil
 end
 
-local function forget(mid)
-	AG.scaled[mid] = nil
+-- keep: the monster died and its loot is still to come (onDropLoot runs after the death event): its point and its scaling stay
+-- known for the loot, the pace and the Cursed Chest, and only its place in the point is free (O1168)
+local function forget(mid, keep)
 	local point = AG.pointOf[mid]
-	AG.pointOf[mid] = nil
+	if keep then
+		addEvent(function(id)
+			AG.scaled[id], AG.pointOf[id] = nil, nil
+		end, 10000, mid)
+	else
+		AG.scaled[mid] = nil
+		AG.pointOf[mid] = nil
+	end
 	if not point then
 		return nil
 	end
@@ -683,7 +691,7 @@ think:register()
 
 local death = CreatureEvent("ChaosAreaGenDeath")
 function death.onDeath(creature, corpse, killer, mostDamageKiller)
-	local point = forget(creature:getId())
+	local point = forget(creature:getId(), true)
 	if point and #point.alive < point.count and not point.dueAt then
 		point.dueAt = nowMs() + respawnDelayMs(point)
 	end

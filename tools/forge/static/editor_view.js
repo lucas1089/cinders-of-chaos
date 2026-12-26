@@ -13,7 +13,7 @@
   const E = {
     C, $, store, cat: null, world: new C.World(), map: null, cam: { x: 512, y: 512, z: 7, tile: 32 }, back: [], view: Object.assign({}, VIEW, store.get('view', {})), edge: Object.assign({ auto: true, mode: 'both',
       replaceManual: true, vary: true, onPaste: false }, store.get('edge', {})), sel: new Set(), mask: null, locks: store.get('locks', []), mechs: [], marks: [], ghost: null, hover: null, spawns: [], houses: [], towns: [], waypoints: [], notes: [],
-    undo: [], redo: [], pending: new Map(), sideDirty: new Set(), sprites: new Map(), wanted: new Set(), asked: new Set(), loading: new Map(), mini: new Map(), play: null, flashes: [], dirty: true, saved: true, looks: new Map(), draft: null, hits: [],
+    undo: [], redo: [], pending: new Map(), aside: new Map(), edits: 0, sideDirty: new Set(), sprites: new Map(), wanted: new Set(), asked: new Set(), loading: new Map(), mini: new Map(), play: null, flashes: [], dirty: true, saved: true, looks: new Map(), draft: null, hits: [],
   };
   window.ForgeEd = E;
   const B = () => window.ForgeBridge;
@@ -25,7 +25,7 @@
 
   // ---------------------------------------------------------------- the map
   E.reset = (state) => {
-    E.map = state; E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.undo = []; E.redo = []; E.pending.clear(); E.sideDirty.clear(); E.sel = new Set(); E.mask = null; E.ghost = null; E.draft = null; E.play = null; E.hits = [];
+    E.map = state; E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.undo = []; E.redo = []; E.pending.clear(); E.aside.clear(); E.sideDirty.clear(); E.sel = new Set(); E.mask = null; E.ghost = null; E.draft = null; E.play = null; E.hits = [];
     E.spawns = state.spawns; E.houses = state.houses; E.towns = state.towns; E.waypoints = state.waypoints; E.notes = state.notes; E.mechs = state.mechs || []; E.saved = !state.dirty;
     [E.cam.x, E.cam.y, E.cam.z] = state.start;
     E.redraw();
@@ -61,7 +61,7 @@
   /** takes an edit in: `side` holds new lists of spawns, houses, towns or waypoints; `join` adds it to the last entry (one stroke) */
   E.commit = (tx, side, join) => {
     const ch = tx ? tx.commit() : [], s = {};
-    for (const k of SIDE) if (side && side[k] && side[k] !== E[k]) { s[k] = [E[k], side[k]]; E[k] = side[k]; E.sideDirty.add(k); }
+    for (const k of SIDE) if (side && side[k] && side[k] !== E[k]) { s[k] = [E[k], side[k]]; E[k] = side[k]; sideChanged(k); }
     if (tx && tx.refused) E.refused = (E.refused || 0) + tx.refused;
     if (!ch.length && !Object.keys(s).length) return 0;
     const last = E.undo[E.undo.length - 1];
@@ -84,31 +84,48 @@
     if (E.view.flash && kind !== 'stroke' && ch.length < 6000) E.flashes.push({ at: performance.now(), pts: ch.map((c) => [c[0], c[1], c[2]]) });
   }
   function touched(ch) {
-    for (const c of ch) { E.pending.set(C.key(c[0], c[1], c[2]), c[4]); const ck = CK(c[0] >> 8, c[1] >> 8, c[2]), m = E.mini.get(ck); if (m && m.data) paintMini(m, c[0], c[1], c[4]); else if (m && !m.asked) E.mini.delete(ck); }
-    E.saved = false; E.redraw(); later();
+    for (const c of ch) { const at = C.key(c[0], c[1], c[2]); E.pending.set(at, c[4]); E.aside.delete(at); const ck = CK(c[0] >> 8, c[1] >> 8, c[2]), m = E.mini.get(ck); if (m && m.data) paintMini(m, c[0], c[1], c[4]); else if (m && !m.asked) E.mini.delete(ck); }
+    changed(); E.redraw(); later();
     if (E.onChange) E.onChange();
   }
-  async function step(from, to, back) {
-    const u = from.pop();
+  /** counts the edits, so a save knows whether the map changed while it was being written */
+  function changed() { E.saved = false; E.edits++; }
+  function sideChanged(k) { E.sideDirty.add(k); E.aside.delete(k); }
+  // what reads the map from the server before it writes runs one after the other
+  let line = Promise.resolve();
+  E.inTurn = (fn) => { const p = line.then(fn).catch(E.fail); line = p; return p; };
+  /** loads the parts of the map these changes touch, and only them */
+  const loadOf = (ch) => { const m = new Map(); for (const [x, y, z] of ch) m.set(CK(x >> 5, y >> 5, z), [x >> 5, y >> 5, z]); return fetchChunks([...m.values()]); };
+  async function step(name, back) {
+    const u = E[name][E[name].length - 1], world = E.world;
     if (!u) { E.toast(back ? 'Nada para desfazer.' : 'Nada para refazer.'); return; }
     if (u.op) {
-      try { await E.flush(); const d = await E.api('undo', { op: u.op }); if (d.spawns) E.spawns = d.spawns; E.reload(); } catch (e) { E.fail(e); return; }
+      await E.flush(); const d = await E.api('undo', { op: u.op }); if (d.spawns) E.spawns = d.spawns; if (d.houses) E.houses = d.houses; E.reload();
     } else {
+      // a floor or place that is not loaded would be written empty round the changed tiles; when it cannot be read the entry stays
+      try { await loadOf(u.ch); } catch (e) { return; }
+      if (E.world !== world || E[name][E[name].length - 1] !== u) return;
       const ch = u.ch.map(([x, y, z, a, b]) => [x, y, z, b, back ? a : b]);
       for (const [x, y, z, , t] of ch) E.world.set(x, y, z, t);
-      for (const [k, v] of Object.entries(u.side)) { E[k] = back ? v[0] : v[1]; E.sideDirty.add(k); }
+      for (const [k, v] of Object.entries(u.side)) { E[k] = back ? v[0] : v[1]; sideChanged(k); }
       show(ch, back ? 'undo' : '');
       touched(ch);
     }
     u.join = null;
-    to.push(u);
+    E[name] = E[name].filter((q) => q !== u); E[back ? 'redo' : 'undo'].push(u);
     if (E.onChange) E.onChange();
   }
-  E.doUndo = () => step(E.undo, E.redo, true);
-  E.doRedo = () => step(E.redo, E.undo, false);
+  E.doUndo = () => E.inTurn(() => step('undo', true));
+  E.doRedo = () => E.inTurn(() => step('redo', false));
   /** the server changed the map by itself: drop what is loaded and read it again */
-  E.reload = () => { E.world = new C.World(); E.loading.clear(); E.mini.clear(); E.saved = false; E.redraw(); };
-  E.bulkDone = (res) => { if (res.spawns) E.spawns = res.spawns; E.undo.push({ label: res.label, op: res.op, side: {}, ch: [], when: Date.now() }); E.redo = []; E.reload(); if (E.onChange) E.onChange(); };
+  E.reload = () => { E.world = new C.World(); E.loading.clear(); E.mini.clear(); changed(); E.redraw(); };
+  E.bulkDone = (res) => { if (res.spawns) E.spawns = res.spawns; if (res.houses) E.houses = res.houses; E.undo.push({ label: res.label, op: res.op, side: {}, ch: [], when: Date.now() }); E.redo = []; E.reload(); if (E.onChange) E.onChange(); };
+
+  /** lists the server already took in (an XML file): one step of the undo, nothing to send now */
+  E.tookIn = (label, lists) => {
+    const s = {}; for (const [k, v] of Object.entries(lists)) { s[k] = [E[k], v]; E[k] = v; E.sideDirty.delete(k); E.aside.delete(k); }
+    E.undo.push({ label, ch: [], side: s, join: null, at: null, when: Date.now() }); E.redo = []; changed(); E.redraw(); if (E.onChange) E.onChange();
+  };
 
   let timer = null, sending = null;
   function later() { clearTimeout(timer); timer = setTimeout(() => E.flush().catch(() => {}), 500); }
@@ -122,13 +139,20 @@
         for (const k of sides) body[k] = E[k];
         for (const [k] of part) E.pending.delete(k);
         E.sideDirty.clear();
-        try { await E.api('apply', body); } catch (e) { for (const [k, t] of part) if (!E.pending.has(k)) E.pending.set(k, t); sides.forEach((k) => E.sideDirty.add(k)); E.fail(e); throw e; }
+        try { setAside((await E.api('apply', body)).bad || [], new Map(part)); } catch (e) { for (const [k, t] of part) if (!E.pending.has(k)) E.pending.set(k, t); sides.forEach((k) => E.sideDirty.add(k)); E.fail(e); throw e; }
       }
     };
     sending = work();
     try { await sending; } finally { sending = null; }
   };
-  E.save = async (label) => { await E.flush(); const r = await E.api('save', { label: label || '' }); E.saved = !E.pending.size; if (E.onChange) E.onChange(); return r; };
+  const SAID = { spawns: 'Os spawns', houses: 'As casas', towns: 'As cidades', waypoints: 'Os waypoints' };
+  /** what the server refused waits here, out of the next sends, until it is changed or undone */
+  function setAside(bad, sent) {
+    const says = [];
+    for (const b of bad) { const k = b.side || C.key(...b.at); if (b.side ? E.sideDirty.has(k) : E.pending.has(k)) continue; E.aside.set(k, b.side ? E[k] : sent.get(k)); says.push(`${b.side ? SAID[k] : 'O tile ' + b.at.join(', ')}: ${b.why}`); }
+    if (says.length) E.toast(`Não entrou no mapa. ${says.slice(0, 3).join('. ')}. Corrija ou desfaça.`, true);
+  }
+  E.save = async (label) => { await E.flush(); const n = E.edits, r = await E.api('save', { label: label || '' }); E.saved = n === E.edits && !E.pending.size && !E.sideDirty.size && !E.aside.size; if (E.onChange) E.onChange(); return r; };
 
   // ---------------------------------------------------------------- sprites
   let sheetBusy = false;

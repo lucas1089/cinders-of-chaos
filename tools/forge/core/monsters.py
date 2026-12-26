@@ -5,6 +5,8 @@ import copy
 import csv
 import difflib
 import hashlib
+import importlib.util
+import io
 import os
 import re
 import statistics
@@ -19,7 +21,7 @@ from . import monster_xml as mx
 from .config import ForgeConfig, ensure_under
 from .items_index import ItemsIndex
 from .ownership import OwnershipMap
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 COIN_VALUE = {2148: 1, 2152: 100, 2160: 10000}
 
@@ -54,6 +56,34 @@ def _diff_text(old: str, new: str, path_label: str) -> str:
     old_lines = old.splitlines(keepends=True)
     new_lines = new.splitlines(keepends=True)
     return "".join(difflib.unified_diff(old_lines, new_lines, fromfile=f"a/{path_label}", tofile=f"b/{path_label}", n=3))
+
+
+def _with_row(text: str, row: List[str]) -> Optional[str]:
+    """a table of monsters (name first, sorted by it) with one more row at its place; None when the name has a row"""
+    lines, low = text.splitlines(keepends=True), row[0].lower()
+    names = [(next(csv.reader([line]), None) or [""])[0].lower() for line in lines]
+    if low in names[1:]:
+        return None
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    out = io.StringIO()
+    csv.writer(out, lineterminator="\n").writerow(row)
+    lines.insert(next((i for i, n in enumerate(names) if i and n > low), len(lines)), out.getvalue())
+    return "".join(lines)
+
+
+def _tables_of(repo: Path, table: str, text: str) -> Dict[Path, str]:
+    """the Lua files the repository's own generators make from this table, so none is left stale"""
+    tool = repo / "server" / "tools" / {"monster_families.csv": "gen_monster_families.py", "boss_names_pt.csv": "gen_boss_names.py"}[table]
+    if not tool.is_file():
+        return {}
+    spec = importlib.util.spec_from_file_location("forge_" + tool.stem, tool)
+    gen = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+    spec.loader.exec_module(gen)  # type: ignore[union-attr]
+    rows = list(csv.DictReader(io.StringIO(text)))
+    root = repo.resolve()
+    made = {gen.LUA: gen.lua_text({r["name"].lower(): r for r in rows})} if table == "monster_families.csv" else {gen.SERVER_LUA: gen.render_server(rows), gen.CLIENT_LUA: gen.render_client(rows)}
+    return {repo / Path(p).resolve().relative_to(root): t for p, t in made.items()}
 
 
 def _is_boss_model(model: Dict[str, Any], rel_path: str) -> bool:
@@ -914,27 +944,23 @@ class MonsterStore:
         repo = self.cfg.resolved_repo_dir()
         repo_rel = str(target.relative_to(repo)).replace(os.sep, "/")
         diffs = [_diff_text("", new_xml, repo_rel)]
-        planned_writes: List[Tuple[Path, bytes, bool]] = [(target, new_xml.encode("utf-8" if encoding.lower().startswith("utf") else "iso-8859-1"), False)]
-
-        if family.strip():
-            fam_path = self.cfg.monster_root() / "monster_families.csv"
-            if fam_path.is_file():
-                old_fam = fam_path.read_text(encoding="utf-8")
-                if not re.search(rf"(?mi)^{re.escape(clean_name)},", old_fam):
-                    line = f"{clean_name},{family.strip()},forge\n"
-                    new_fam = old_fam + ("" if old_fam.endswith("\n") else "\n") + line
-                    diffs.append(_diff_text(old_fam, new_fam, "server/data/monster/monster_families.csv"))
-                    planned_writes.append((fam_path, new_fam.encode("utf-8"), True))
-
-        if pt_name.strip():
-            pt_path = self.cfg.monster_root() / "boss_names_pt.csv"
-            if pt_path.is_file():
-                old_pt = pt_path.read_text(encoding="utf-8")
-                if not re.search(rf"(?mi)^{re.escape(clean_name)},", old_pt):
-                    line = f"{clean_name},{pt_name.strip()},created in Cinders Forge\n"
-                    new_pt = old_pt + ("" if old_pt.endswith("\n") else "\n") + line
-                    diffs.append(_diff_text(old_pt, new_pt, "server/data/monster/boss_names_pt.csv"))
-                    planned_writes.append((pt_path, new_pt.encode("utf-8"), True))
+        writes: Dict[str, Tuple[Optional[bytes], Optional[bytes]]] = {repo_rel: (None, new_xml.encode("utf-8" if encoding.lower().startswith("utf") else "iso-8859-1"))}
+        if pt_name.strip() and not _is_boss_model(model, rel_path):
+            raise ValueError("O nome em português é só para chefes, e este monstro não tem a marca de chefe. Apague o nome em português ou copie de um chefe.")
+        for table, row in (("monster_families.csv", [clean_name, family.strip(), "forge"]), ("boss_names_pt.csv", [clean_name, pt_name.strip(), "created in Cinders Forge"])):
+            path = self.cfg.monster_root() / table
+            if not row[1] or not path.is_file():
+                continue
+            old = path.read_bytes()
+            new = _with_row(old.decode("utf-8"), row)
+            if new is None:
+                continue
+            changed = {path: new, **_tables_of(repo, table, new)}
+            for file, text in changed.items():
+                rel, was = file.relative_to(repo).as_posix(), file.read_bytes() if file.is_file() else None
+                if was != text.encode("utf-8"):
+                    diffs.append(_diff_text((was or b"").decode("utf-8"), text, rel))
+                    writes[rel] = (was, text.encode("utf-8"))
 
         combined_diff = "\n".join(d for d in diffs if d)
         if dry_run or not validation["ok"]:
@@ -947,22 +973,14 @@ class MonsterStore:
                 "validation": validation,
             }
 
-        undo_files = []
-        for path, data, existed in planned_writes:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            undo_files.append({
-                "path": str(path),
-                "old_bytes": path.read_bytes() if existed else b"",
-                "existed": existed,
-            })
-            path.write_bytes(data)
-
+        stamp = time.strftime("%Y%m%d_%H%M%S")
+        undo_files = write_files(repo, writes, self.cfg.backups_dir(), stamp)
         undo_entry = seal({
             "kind": "create",
             "monster_id": new_id,
             "name": clean_name,
             "files": undo_files,
-            "timestamp": time.strftime("%Y%m%d_%H%M%S"),
+            "timestamp": stamp,
         })
         self.undo_stack.append(undo_entry)
         self.reload()
@@ -985,7 +1003,7 @@ class MonsterStore:
         return {**res, "undo_count": len(self.undo_stack)}
 
     def restore_undo_entry(self, entry: Dict[str, Any]) -> Dict[str, Any]:
-        restored = put_back(entry["files"], self.cfg.monster_root())
+        restored = put_back(entry["files"], self.cfg.resolved_repo_dir())
         self.reload()
         return {
             "ok": True,

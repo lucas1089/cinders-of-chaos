@@ -789,6 +789,8 @@ def test_changes():
           'auto: the same head never twice')
     p = core.auto_patch_plan('publish', ex, 'b' * 40, {commit(1, 0)['sha'], commit(2, 0)['sha']}, None, now)
     check(p == {'action': 'skip', 'head': 'a' * 40}, 'auto: a new head with nothing new is skipped')
+    check(core.auto_patch_plan('publish', dict(ex, rollback=True), 'b' * 40, set(), None, now)['action'] == 'skip',
+          'auto: a rollback to an older commit makes no patch')
     check(core.auto_version(datetime.datetime(2027, 1, 15, 10)) == '2027-01-15', 'auto version is the date')
 
     # the pending automatic preview survives a restart
@@ -1030,6 +1032,35 @@ def test_fixed_by_commit():
             got = changes_export.collect_fixes(tmp, gc, 120, None, core)
             check(sorted(x['bug'] for x in got) == [2, 3, 6] and all(len(x['sha']) == 40 for x in got),
                   'collect_fixes reads every commit: %r' % got)
+            # only what is installed counts: the update script's state names the commit, HEAD moved before
+            head = git('rev-parse', 'HEAD').strip()
+            old = git('rev-parse', 'HEAD~1').strip()
+            state, path = os.path.join(tmp, 'state'), os.path.join(tmp, 'changes.json')
+            os.makedirs(os.path.join(tmp, 'server', 'tools'))
+            with open(os.path.join(tmp, 'server', 'tools', 'gen_changelog.py'), 'w') as f:
+                f.write('import subprocess\nNAME_HIT = lambda s: False\nTAG_ORDER = []\n'
+                        'def classify(paths, subject):\n    return ()\n'
+                        'def git(repo, *a):\n    return subprocess.run(["git", "-C", repo] + list(a), '
+                        'capture_output=True, text=True, check=True).stdout\n')
+
+            def export(text):
+                with open(state, 'w') as f:
+                    f.write(text)
+                changes_export.export_changes(tmp, tmp, states=(state,))
+                doc = core.load_changes(path)
+                return doc['head'], sorted(x['bug'] for x in doc['fixes']), doc['rollback']
+            check(export('status=running\ndeployed_commit=%s\n' % old) == (old, [3], False),
+                  'export: the installed commit, not the checkout, while an update runs')
+            check(export('status=ok\ndeployed_commit=%s\n' % head) == (head, [2, 3, 6], False), 'export: the update is live')
+            check(export('status=rolled-back\ndeployed_commit=%s\n' % old) == (old, [3], True), 'export: a rollback says so')
+            check(export('deployed=%s\nstatus=deployed\n' % head) == (head, [2, 3, 6], False),
+                  'export: the state of chaos_update.sh too')
+            try:
+                export('status=running\n')
+                check(False, 'export: a first update that runs exports nothing')
+            except RuntimeError:
+                pass
+            check(changes_export.installed_commit(tmp, gc, (state + '.none',)) == head, 'export: no state: HEAD')
             check(changes_export.body_text('Fix it.\n\nFixes-Discord-Bug: 3', type('G', (), {
                 'SENSITIVE': re.compile('zzz'), 'NAME_HIT': staticmethod(lambda s: False)})) == 'Fix it.',
                 'the trailer is not body text')

@@ -11,10 +11,11 @@
   const kind = (o) => (st.d.gain[o.cat] ? GAIN[st.d.gain[o.cat]] : o.parent === 'Cosmetics' || o.cat === 'Themed Sets' ? 'Só aparência' : o.kind === 'bundle' ? 'Pacote' : 'Conforto'), changed = () => JSON.stringify(st.front) !== JSON.stringify(st.d.front), dirty = () => Object.keys(st.prices).length + (changed() ? 1 : 0), body = () => ({ prices: st.prices, front: changed() ? st.front : {} });
   const pic = (o, dir = 's') => (!o || !o.look ? '' : o.look.kind === 'outfit' || o.look.kind === 'addons' || o.look.kind === 'mount' || o.look.kind === 'subject' ? `/api/sprite/outfit?look=${o.look.id}&dir=${dir}&addons=${o.look.kind === 'outfit' || o.look.kind === 'addons' ? 3 : 0}` : `/api/shop/wear?look=${o.look.id}&kind=${o.look.kind}&dir=${dir}&body=${st.body}`);
 
-  async function activate() { if (!st.d) { $('shop-body').innerHTML = '<p class="muted">Montando a loja com as regras do servidor.</p>'; await load(); } else draw(); }
-  async function load() { st.d = await M().load('shop'); st.prices = {}; st.front = copy(st.d.front); st.r = null; st.error = ''; draw(); }
+  const me = window.ForgeBridge.page({ tab: 'shop', dirty: () => dirty(), loaded: () => st.d, reload: () => load() });
+  async function activate() { if (!me.fresh(st.d)) { $('shop-body').innerHTML = '<p class="muted">Montando a loja com as regras do servidor.</p>'; await load(); } else draw(); }
+  async function load() { clearTimeout(st.wait); st.turn += 1; st.d = await M().load('shop'); st.prices = {}; st.front = copy(st.d.front); st.r = null; st.error = ''; draw(); }
   async function run() {
-    const mine = ++st.turn; if (!dirty()) { st.r = null; st.error = ''; note(); return; }
+    const mine = ++st.turn; if (!dirty()) { st.r = null; st.error = ''; note(); if (st.tab === 'front') weeks(); else tags(); return; }
     const { ok, data } = await M().post('shop', 'play', body()); if (mine !== st.turn) return; st.error = ok ? '' : data.error; if (ok) st.r = data; note(); if (st.tab === 'front') weeks(); else tags();
   }
   const soon = () => { note(); clearTimeout(st.wait); st.wait = setTimeout(run, 400); };

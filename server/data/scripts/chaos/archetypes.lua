@@ -124,8 +124,9 @@ local function originName(origin)
 end
 
 -- ------------------------------------------------------------------------------------------------ who holds what
-M.flags = {} -- player id -> {flag = true} (only players holding one)
-M.uniques = {} -- player id -> {key = true} (equipped archetype uniques)
+-- kept over /reload scripts: only a login or a tree save fills them (O1168)
+M.flags = M.flags or {} -- player id -> {flag = true} (only players holding one)
+M.uniques = M.uniques or {} -- player id -> {key = true} (equipped archetype uniques)
 
 local function flagsOf(pid)
 	return M.flags[pid]
@@ -202,7 +203,13 @@ local function onTree(player, bonuses)
 		s.sigil = nil
 	end
 end
-ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = onTree
+M.onTree = onTree
+if not M.listening then -- one listener for good; it calls the code of the last load (O1168)
+	M.listening = true
+	ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(...)
+		return M.onTree(...)
+	end
+end
 
 -- ------------------------------------------------------------------------------------------------ targets and damage
 local function validTarget(attacker, c)
@@ -423,7 +430,8 @@ ChaosFistSync.openHandWanted = function(player)
 end
 
 -- ------------------------------------------------------------------------------------------------ per player state
-local state = {} -- player id -> {leech, cascadeAt, effigies, sigil, relic, relicAt, castBuffer, bosses}
+M.state = M.state or {}
+local state = M.state -- player id -> {leech, cascadeAt, effigies, sigil, relic, relicAt, castBuffer, bosses}
 local function stateOf(pid)
 	local s = state[pid]
 	if not s then

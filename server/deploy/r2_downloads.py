@@ -322,7 +322,7 @@ def cmd_game_push(a):
     before = list_keys(cfg, 'updates/')
     os.makedirs(mdir, mode=0o755, exist_ok=True)
     os.chmod(mdir, 0o755)
-    have, sent = marks(a.live), 0
+    have, sent, dead = marks(a.live), 0, None
     for blob, size in sorted(blobs.items()):
         sha, key, mark = blob[-64:], 'updates/' + blob, os.path.join(mdir, blob[-64:])
         if before.get(key) != size:
@@ -341,12 +341,21 @@ def cmd_game_push(a):
                 raise Failed('%s was not taken: %s' % (blob, why(status, body)))
             sent += 1
             print('sent %d bytes: %s' % (size, blob[:-52]), flush=True)
-        public_check(cfg, key, size)
+        try:
+            public_check(cfg, key, size)
+        except Failed as e:  # not served there: the site sends it itself from now on (O1168); the others are checked too
+            if sha in have:
+                os.unlink(mark)
+                have.discard(sha)
+            dead = dead or e
+            continue
         if sha not in have:
             with open(mark, 'w'):
                 pass
             os.chmod(mark, 0o644)
             have.add(sha)
+    if dead:
+        raise dead
     if own_htaccess(a.live) != rules:
         write_file(os.path.join(a.live, '.htaccess'), rules, 0o644)
     try:
@@ -460,13 +469,14 @@ def cmd_push(a):
     before = list_keys(cfg)
     urls = {}
     for name, f in files.items():
-        path, key, size = os.path.join(a.dl, name), 'winpkg-%d/%s' % (release, name), int(f['size'])
+        # part of the digest in the key: a release number built again has other bytes, and an address is cached for a year (O1168)
+        path, key, size = os.path.join(a.dl, name), 'winpkg-%d/%s/%s' % (release, f['sha256'][:12], name), int(f['size'])
         with open(path, 'rb') as src:
             if os.fstat(src.fileno()).st_size != size:
                 raise Failed('%s is not the file of downloads.json (its size differs): run update-downloads --force' % name)
             if size > MAX_PUT:
                 raise Failed('%s is too large for one upload' % name)
-            if key in before:
+            if before.get(key) == size:
                 print('%s: there already' % key)
             else:
                 print('send %s (%d bytes)' % (key, size), flush=True)
@@ -488,7 +498,7 @@ def cmd_push(a):
     # room for the next release: what is neither this one nor the one a rollback brings back
     keep = {release, load_list(a.dl, 'downloads.json.prev')[1]}
     for key in before:
-        m = re.fullmatch(r'winpkg-([0-9]{1,9})/(.+)', key)
+        m = re.fullmatch(r'winpkg-([0-9]{1,9})/(?:[0-9a-f]{12}/)?([^/]+)', key)
         if m and m.group(2) in NAMES and int(m.group(1)) not in keep and int(m.group(1)) < release:
             status, body = request(cfg, 'DELETE', key)
             print('old %s: %s' % (key, 'removed' if status in (200, 204) else why(status, body)))

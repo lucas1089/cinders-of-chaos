@@ -240,6 +240,33 @@ env.receive({ action = 'closeOffer' })
 eq(offerTab:isVisible(), false, 'closeOffer hides offerTab')
 eq(rawget(_G, 'offer'), nil, '_G.offer remains nil after closeOffer')
 
+-- a run started while the result of the last one still shows
+do
+  local events = {}
+  local oldSchedule, oldRemove = scheduleEvent, removeEvent
+  scheduleEvent = function(f, ms) local e = { f = f, ms = ms } events[#events + 1] = e return e end
+  removeEvent = function(e) e.gone = true end
+  local hud = created.hud
+  for _, id in ipairs({ 'result', 'buttons' }) do makeWidget(id, hud) end
+  local function shown(id) return hud:recursiveGetChildById(id):isVisible() end
+  local function hudMsg(state, room)
+    env.receive({ action = 'hud', data = { state = state, room = room, rooms = 10, depth = room - 1, left = 2700, type = 'fight', embers = 0,
+      boons = {}, curses = {}, party = {} } })
+  end
+  hudMsg('fight', 7)
+  env.receive({ action = 'end', data = { result = 'fallen', depth = 6, rooms = 10, gold = 1000, items = {}, text = 'You fell.' } })
+  eq(shown('result'), true, 'the result of run 1')
+  local hide
+  for _, e in ipairs(events) do if e.ms == 20000 then hide = e end end
+  hudMsg('done', 7)
+  eq(shown('result') and not hide.gone, true, 'a late message of the ended run changes nothing')
+  hudMsg('fight', 1)
+  eq(shown('result'), false, 'run 2: the old result is gone')
+  eq(shown('state') and shown('buttons') and shown('party'), true, 'run 2: its own lines and buttons')
+  eq(hide.gone, true, 'run 2: the old event no longer hides the HUD')
+  scheduleEvent, removeEvent = oldSchedule, oldRemove
+end
+
 env.terminate()
 
 print(string.format('descent_offer_test: %d checks, %d failed', count, fails))

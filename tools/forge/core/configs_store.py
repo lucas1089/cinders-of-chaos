@@ -16,12 +16,12 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import lua_tree
 from .config import ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 FOLDER = "server/data/scripts/chaos"
 MAX_CHECKS = 40
@@ -90,12 +90,8 @@ class LuaFile:
         folder = self.cfg.backups_dir()
         folder.mkdir(parents=True, exist_ok=True)
         backup = folder / f"{stamp}_{self.path.name}.bak"
-        backup.write_bytes(old.encode("utf-8"))
-        tmp = self.path.with_name(self.path.name + ".forge.tmp")
-        tmp.write_bytes(new.encode("utf-8"))
-        os.replace(tmp, self.path)
-        return seal({"kind": kind, "name": self.path.name, "backup": str(backup), "timestamp": stamp,
-                     "files": [{"path": str(self.path), "old_bytes": old.encode("utf-8"), "existed": True}]})
+        rows = write_files(self.path.parent, {self.path.name: (old.encode("utf-8"), new.encode("utf-8"))}, folder, stamp)
+        return seal({"kind": kind, "name": self.path.name, "backup": str(backup), "timestamp": stamp, "files": rows})
 
 
 def restore(cfg: ForgeConfig, entry: Dict[str, Any]) -> Dict[str, Any]:
@@ -104,7 +100,11 @@ def restore(cfg: ForgeConfig, entry: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "name": entry.get("name", ""), "message": f"Desfeito: {entry.get('name', '')}"}
 
 
+LINKED = ("client/tools/sprites/", "docs/")  # the source art, which no maker of a tab writes: a trial links it, 90 MB less to copy
 NEEDS_MORE = re.compile(r"usage:[^\n]*\.py +(--check +)?[A-Z][A-Z_]{2,}|python3 -I [^\n]*--check [a-z]+/")  # a tool that asks for the installed server or a file never runs alone
+
+
+NEEDS_ART = ("client/tools/gen_dungeon_banners.py",)  # it writes only with the pair and the item tables in hand: `plan`, then `build`
 
 
 class ConfigsStore:
@@ -114,6 +114,7 @@ class ConfigsStore:
         self.repo = cfg.resolved_repo_dir()
         self._lock = threading.Lock()
         self._users: Optional[Dict[str, List[Dict[str, Any]]]] = None
+        self.saves: Callable[[], List[Dict[str, Any]]] = list  # every save that can still be undone, of every tab (forge.py)
 
     def file(self, name: str) -> LuaFile:
         if not re.fullmatch(r"[a-z0-9_]+_config\.lua", str(name)) or not (self.repo / FOLDER / name).is_file():
@@ -177,7 +178,9 @@ class ConfigsStore:
                 else:
                     continue
                 row = {"label": rel, "kind": kind, "cmd": cmd, "cwd": cwd}
-                if kind == "gerado":
+                if kind == "gerado" and rel in NEEDS_ART:
+                    row["again"] = f"python3 -I {rel} build --dat Tibia.dat --spr Tibia.spr"
+                elif kind == "gerado":
                     row["again"] = ("cd server && luajit " + rel.split("/", 1)[1] if path.suffix == ".lua" else f"python3 -I {rel}") + (" --write" if '"--write"' in text or "'--write'" in text else "")
                 for n in names:
                     out.setdefault(n, []).append(row)
@@ -187,7 +190,7 @@ class ConfigsStore:
         """what makes the generated files that read this config, ready to run"""
         out = []
         for c in self.checks_of(name):
-            if c["kind"] == "gerado":
+            if c["kind"] == "gerado" and c["label"] not in NEEDS_ART:
                 cmd = [a for a in c["cmd"] if a != "--check"] + (["--write"] if c["again"].endswith(" --write") else [])
                 out.append({"label": c["label"], "kind": "gerado", "cmd": cmd, "cwd": c["cwd"]})
         return tuple(out)
@@ -200,7 +203,7 @@ class ConfigsStore:
     def start_remake(self, tools: Tuple[Dict[str, Any], ...], undo: Any, kind: str, label: str) -> Dict[str, Any]:
         """runs generators in the repository; `undo(kind, entry)` gets what they moved"""
         def run(rec: JobRecord) -> None:
-            was, rows = self._moved(), []
+            was, rows, saves = self._moved(), [], self.saved()
             for c in tools:
                 if not rec.cancel_requested:
                     rows += self._side_by_side(rec, self.repo, [c])
@@ -214,11 +217,18 @@ class ConfigsStore:
                     moved.append({"path": str(self.repo / rel), "old_bytes": old, "existed": True})
             for rel in set(was) - set(self._moved()):  # made again as it was committed
                 moved.append({"path": str(self.repo / rel), "old_bytes": was[rel], "existed": True})
+            now = self.saved()  # what another tab saved or took back meanwhile is that tab's, never part of this undo
+            theirs = {Path(f["path"]).resolve() for key in set(saves) ^ set(now) for f in {**saves, **now}[key].get("files") or ()}
+            moved = [f for f in moved if Path(f["path"]).resolve() not in theirs]
             if moved:
                 undo(kind, seal({"kind": kind, "name": label, "files": moved, "timestamp": time.strftime("%Y%m%d_%H%M%S")}))
             rec.result = {"checks": rows, "moved": [str(Path(f["path"]).relative_to(self.repo)) for f in moved]}
             rec.status = "canceled" if rec.cancel_requested else "failed" if any(q["status"] == "failed" for q in rows) else "passed"
         return self.jobs.start(kind=f"{kind}:remake", label=label, runner=run, assignee=f"forge-{kind}")
+
+    def saved(self) -> Dict[int, Dict[str, Any]]:
+        """the saves that can be undone now, by identity"""
+        return {id(e): e for e in self.saves()}
 
     # ---------------------------------------------------------------- trying a change
     def try_change(self, rel: str, old: str, new: str, checks: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
@@ -281,8 +291,8 @@ class ConfigsStore:
             if dst.parent not in made:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 made.add(dst.parent)
-            if n.endswith((".lua", ".xml", ".json", ".csv", ".py", ".md", ".sums", ".txt")):
-                shutil.copyfile(src, dst)  # a tool that writes one of these never reaches the real file
+            if not n.startswith(LINKED) or n.endswith((".lua", ".xml", ".json", ".csv", ".py", ".md", ".sums", ".txt")):
+                shutil.copyfile(src, dst)  # a tool that writes in the copy never reaches the real file
             else:
                 try:
                     os.link(src, dst)

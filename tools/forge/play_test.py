@@ -9,6 +9,8 @@ import threading
 import types
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
+from unittest import mock
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -125,7 +127,7 @@ class Play(unittest.TestCase):
             (s.server / "data" / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(path, s.server / "data" / rel)
         (s.server / "data/lib/chaos_x.lua").write_text("x = 2 -- a step wrote it")
-        s._record()
+        s._record(s._snapshot())
         s._remember(made="now")
         return r, s
 
@@ -137,15 +139,45 @@ class Play(unittest.TestCase):
         self.assertEqual(s.plan(), {"mode": "quick", "files": ["monster/monsters/chaos/x.xml", "scripts/chaos/new_core.lua"]})
         (r / "server/data/lib/chaos_x.lua").write_text("x = 3")
         self.assertEqual(s.plan()["mode"], "full", "a step of the install rewrites this file")
-        s._record()
+        s._record(s._snapshot())
         (r / "server/data/monster/monsters/chaos/y.xml").write_text("<m/>")
         self.assertEqual(s.plan()["mode"], "full", "a new monster needs its registration")
-        s._record()
+        s._record(s._snapshot())
         (r / "server/data/items/x.csv").write_text("longer")
         self.assertEqual(s.plan()["mode"], "full")
-        s._record()
+        s._record(s._snapshot())
         (r / "server/data/scripts/chaos/new_core.lua").unlink()
         self.assertEqual(s.plan()["mode"], "full", "a file that went away")
+
+    def test_a_file_saved_while_the_copy_is_made(self):
+        r, s = self.repo()
+        cfg, there = r / "server/data/scripts/chaos/a_config.lua", s.server / "data/scripts/chaos/a_config.lua"
+        home = self.tmp / "game"
+        (home / "server").mkdir(parents=True)
+        (home / "server/engine").write_text("x")
+        s.home, s.engine, s.tool = lambda: home, lambda server: home / "server/engine", lambda n, h=None: Path("mariadb")
+        s.stop = s._make = s._finish = s._db_up = s._db_fill = s._hero = lambda *a, **k: None
+        s.ours, s.ask = lambda: True, lambda rows, *a: []
+        (s.server / "config.lua").write_text("")
+
+        def install(rec, cmd, cwd, timeout):
+            there.write_bytes(cfg.read_bytes())  # its first step
+            cfg.write_text("return 22 -- saved while the later steps ran")
+            return 0, ""
+        s.jobs.run_command = install
+        rec = SimpleNamespace(cancel_requested=False, progress=0, output="")
+        s._bring_up(rec, True)
+        self.assertEqual(s.plan(), {"mode": "quick", "files": ["scripts/chaos/a_config.lua"]})
+        real = P.shutil.copyfile
+
+        def copy(a, b):  # the quick copy has the same moment
+            real(a, b)
+            cfg.write_text("return 333")
+        with mock.patch.object(P.shutil, "copyfile", copy):
+            s._bring_up(rec, False)
+        self.assertEqual(s.plan()["mode"], "quick")
+        s._bring_up(rec, False)
+        self.assertEqual((there.read_text(), s.plan()["mode"]), ("return 333", "none"))
 
     def test_no_game_folder_and_bad_requests(self):
         s = P.PlayStore(ForgeConfig(), JobManager(), root=self.tmp / "play")

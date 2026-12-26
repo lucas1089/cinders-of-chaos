@@ -593,8 +593,9 @@ eq(relicsGiven[#relicsGiven], "storm", "the missing relic given")
 local refined = {rarity = 4, custom = {}}
 function refined:getId() return 2400 end
 function refined:setCustomAttribute(k, v) self.custom[k] = v if k == "rarity" then self.rarity = v end end
-local added = 0
+local added, based = 0, nil
 ChaosCrafting = {
+	applyBaseBonus = function(it, rarity, level) based = {it, rarity, level, added} end,
 	isGear = function() return true end, rarityOf = function(it) return it.rarity end, isUnique = function() return false end,
 	itemName = function() return "a fine blade" end, rarityName = function(r) return "R" .. r end,
 	candidates = function() return {{key = "x"}} end, random = math.random, orbLevel = function() return 100 end,
@@ -608,7 +609,17 @@ X.bal[1] = nil
 X.buy(hero, {k = "refine:" .. CONST_SLOT_LEFT})
 eq(refined.rarity, 5, "one rarity up")
 eq(added, 1, "one modifier added, the others kept")
+check(based and based[1] == refined and based[2] == 5 and based[3] == 100, "the attack, defence and armour of the new rarity (O1168)")
+eq(based and based[4], 0, "before the new modifier is rolled on them")
 eq(DB.balance[1], 1000 - K.refinePrice(cfg, 4), "its price")
+-- O1168: the row said another item or rarity: refused, no token taken
+refined.rarity = 4
+for _, tail in ipairs({"1:4", "2400:3"}) do
+	local bal = DB.balance[1]
+	X.buy(hero, {k = "refine:" .. CONST_SLOT_LEFT .. ":" .. tail})
+	eq(refined.rarity, 4, "refused: " .. tail)
+	eq(DB.balance[1], bal, "no token taken")
+end
 refined.rarity = 12
 X.buy(hero, {k = "refine:" .. CONST_SLOT_LEFT})
 eq(refined.rarity, 12, "the top rarity stays luck")

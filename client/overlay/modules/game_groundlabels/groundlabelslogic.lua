@@ -287,7 +287,7 @@ end
 
 function GL.corpseText(row, d)
   local n = d.matches > 0 and d.matches or (tonumber(row.n) or 0)
-  return 'Corpse: ' .. n .. (n == 1 and ' item' or ' items')
+  return tr(n == 1 and 'Corpse: %d item' or 'Corpse: %d items', n)
 end
 
 function GL.text(row, d, s, now)

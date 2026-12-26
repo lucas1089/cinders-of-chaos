@@ -70,7 +70,11 @@ K.farBelow = 0.1 -- a monster of the pool is raised to its hunt only when it sho
 
 -- "Hunting: Rat, Snake (level 4-9)" -> lo, hi (the hunting level band of a hunt mark)
 function K.bandOf(name)
-	local lo, hi = tostring(name or ""):match("%(level (%d+)%-(%d+)%)")
+	name = tostring(name or "")
+	local lo, hi = name:match("%(level (%d+)%-(%d+)%)")
+	if not lo then -- a campaign zone's mark: "Name (1-5)"
+		lo, hi = name:match("%((%d+)%-(%d+)%)$")
+	end
 	if not lo then
 		return nil
 	end

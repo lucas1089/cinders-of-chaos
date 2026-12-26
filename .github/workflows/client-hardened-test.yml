@@ -22,6 +22,9 @@ on:
     paths:
       - "client/base-patches/0225-*.patch"
       - "client/base-patches/0226-*.patch"
+      - "client/tools/chaos_hardening.cmake"
+      - "client/tools/check_pe_hardening.py"
+      - "client/tools/hardening_manifest.py"
       - "tools/ci/hardened_client.py"
       - "tools/windows/hardened-test/**"
       - ".github/workflows/client-hardened-test.yml"

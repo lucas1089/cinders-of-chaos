@@ -1,5 +1,9 @@
 -- luajit communityview_test.lua && lua5.3 communityview_test.lua (CI runs every client/overlay/modules/*/*_test.lua)
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
+dofile(dir .. '../client_chaos_locale/locale_core.lua')
+ChaosLocale = { lang = 'en' } -- the client's reader of typed amounts and its number form (client_chaos_locale)
+function ChaosLocale.parseAmount(t, d) return ChaosLocaleCore.parseAmount(t, ChaosLocale.lang, d) end
+function ChaosLocale.localize(t) return ChaosLocaleCore.localize(t, ChaosLocale.lang) end
 dofile(dir .. 'communityview.lua')
 local fails, checks = 0, 0
 local function eq(a, b, what)
@@ -83,6 +87,15 @@ eq(V.parseGold(' 7 '), 7, 'spaces')
 eq(V.parseGold('abc'), nil, 'garbage')
 eq(V.parseGold('5x'), nil, 'unknown suffix')
 eq(V.parseGold(''), nil, 'empty')
+-- a thousands dot or comma is never a decimal point: 100.000 was read as 100
+for _, lang in ipairs({ 'en', 'pt-BR' }) do
+  ChaosLocale.lang = lang
+  eq(V.parseGold('100.000'), 100000, lang .. ': dot thousands')
+  eq(V.parseGold('100,000'), 100000, lang .. ': comma thousands')
+  eq(V.parseGold('1.234.567'), 1234567, lang .. ': two groups')
+  eq(V.parseGold('2,5m'), 2500000, lang .. ': a comma decimal with a suffix')
+end
+ChaosLocale.lang = 'en'
 local g, p, why = V.donation(data, 25500)
 eq(g .. '/' .. p .. '/' .. tostring(why), '25000/25/nil', 'whole thousands')
 g, p, why = V.donation(data, 500)

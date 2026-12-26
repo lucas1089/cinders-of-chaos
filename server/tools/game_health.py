@@ -145,15 +145,31 @@ def parse(lines):
 
 
 # ---------------------------------------------------------------- the report
+def marks_text(poi):
+    """the map marks of the running map as text (O1168): a generated world's own (data/lib/chaos_world_places.lua, when it is
+    the world of config.lua mapName, the rule of data/lib/chaos_place.lua), else data/chaos_poi.lua, which on a world still
+    holds the base map's; '' when neither can be read"""
+    server = os.path.dirname(os.path.dirname(os.path.abspath(poi)))
+    try:
+        with open(os.path.join(server, 'config.lua'), encoding='utf-8', errors='replace') as f:
+            here = re.search(r'^\s*mapName\s*=\s*"([^"]+)"', f.read(), re.M)
+        with open(os.path.join(server, 'data', 'lib', 'chaos_world_places.lua'), encoding='utf-8') as f:
+            text = f.read()
+        world = re.search(r'^\tworld = "([^"]+)"', text, re.M)
+        if here and world and here.group(1) == world.group(1):
+            return text
+    except OSError:
+        pass
+    try:
+        with open(poi, encoding='utf-8') as f:
+            return f.read()
+    except OSError:
+        return ''
+
+
 def poi_hunts(path):
     """the hunt marker names of data/chaos_poi.lua (tools/gen_poi.py render), cut as the server cuts them"""
-    if not path:
-        return []
-    try:
-        with open(path, encoding='utf-8') as f:
-            text = f.read()
-    except OSError:
-        return []
+    text = marks_text(path) if path else ''
     names = []
     for m in re.finditer(r'\{k = "hunt",[^\n]*?\bn = "((?:[^"\\]|\\.)*)"', text):
         n = clip(m.group(1).replace('\\"', '"').replace('\\\\', '\\'))

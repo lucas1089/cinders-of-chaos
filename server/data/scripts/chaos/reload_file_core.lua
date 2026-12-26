@@ -71,6 +71,19 @@ local function trackedName(path)
 	if name and name:sub(-#c.suffix) == c.suffix then return name end
 end
 
+-- the keys each live config table got from its file. A script adds its own to the table after the load (bounty.lua goalMult,
+-- bestiary.lua goalOf): a reload takes away only what the file had and has no more (O1168)
+R.keys = R.keys or setmetatable({}, {__mode = "k"})
+function R.remember(t, depth)
+	if type(t) ~= "table" or R.keys[t] or depth > R.config().maxDepth then return end
+	local set = {}
+	R.keys[t] = set
+	for k, v in pairs(t) do
+		set[k] = true
+		R.remember(v, depth + 1)
+	end
+end
+
 -- remember the table a config file returned
 function R.track(path, value)
 	if type(value) ~= "table" then return end
@@ -82,6 +95,7 @@ function R.track(path, value)
 		if t == value then return end
 	end
 	list[#list + 1] = value
+	R.remember(value, 0)
 	if #list > R.config().maxTracked then table.remove(list, 1) end
 end
 
@@ -115,14 +129,17 @@ local function sync(live, new, depth, seen, parent, out)
 		if #out.list < R.config().maxChanges then out.list[#out.list + 1] = keyText(parent, k) .. " " .. how end
 	end
 	local gone = {}
+	local known = R.keys[live]
 	for k in pairs(live) do
-		if new[k] == nil then gone[#gone + 1] = k end
+		if new[k] == nil and (not known or known[k]) then gone[#gone + 1] = k end
 	end
 	for _, k in ipairs(gone) do
 		if type(live[k]) ~= "function" then note(k, "removed") end
 		live[k] = nil
+		if known then known[k] = nil end
 	end
 	for k, v in pairs(new) do
+		if known then known[k] = true end
 		local old = live[k]
 		if type(v) == "table" and type(old) == "table" then
 			if not seen[old] then
@@ -134,6 +151,7 @@ local function sync(live, new, depth, seen, parent, out)
 		elseif old ~= v then
 			if old == nil then note(k, "added") else note(k, "changed") end
 			live[k] = v
+			R.remember(v, depth + 1)
 		end
 	end
 end

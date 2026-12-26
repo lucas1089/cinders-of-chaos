@@ -559,6 +559,17 @@ eq(id('coinsAmount'):getText(), '0', 'the amount cleared')
 id('coinsAmount').props.text = '99999'
 transferCoins()
 eq(sent[2] and sent[2].data.amount, 1000, 'at most 1000 a gift, as the spin box allowed')
+do -- 1.000 sent 1 coin
+  dofile(dir .. '../client_chaos_locale/locale_core.lua')
+  local before = rawget(_G, 'ChaosLocale')
+  ChaosLocale = { parseAmount = function(t) return ChaosLocaleCore.parseAmount(t, 'pt-BR') end }
+  for i, t in ipairs({ '1.000', '1,000', '25x' }) do
+    id('coinsAmount').props.text = t
+    transferCoins()
+    eq(sent[2 + i] and sent[2 + i].data.amount, i == 3 and 25 or 1000, 'the gift amount typed as ' .. t)
+  end
+  ChaosLocale = before
+end
 hide()
 eq(getStorePage(), 'shop', 'closed: the Store opens on the Shop again')
 showTransfer()

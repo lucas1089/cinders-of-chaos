@@ -160,7 +160,7 @@
     side();
   }
   function edit(key) {
-    const h = st.d.hunts.find((v) => v.key === key), r = h.rewards; st.b = { ...blank(), key, zone: { id: h.zone }, quest: { name: copy(h.name), story: copy(h.story), outro: copy(h.outro), faction: h.faction, count: h.kill.count, kill: h.kill.monsters, lord: h.lord.name, lordOf: h.lord.monster, level: h.level, top: h.top, xpLevels: r.xpLevels, gold: r.gold, rep: r.rep } };
+    const h = st.d.hunts.find((v) => v.key === key), r = h.rewards; st.b = { ...blank(), key, zone: { id: h.zone }, quest: { name: copy(h.name), story: copy(h.story), outro: copy(h.outro), faction: h.faction, count: h.kill.count, kill: h.kill.monsters, lord: h.lord.name, lordOf: h.lord.monster, level: h.level, top: h.top, xpLevels: r.xpLevels, gold: r.gold, rep: r.rep } }; st.kept = JSON.stringify(st.b);
     st.own = new Set(['text', 'lord', 'gold', 'xpLevels', 'rep']); st.out = null; st.made = null; st.saved = null; st.step = 3; go(async () => { await ask(); step(); });
   }
   async function make() {
@@ -186,9 +186,10 @@
     dress: () => { const i = DRESS.findIndex((v) => v.type === st.b.npc.look.type); st.b.npc.look = { ...DRESS[(i + 1) % DRESS.length] }; soon(); step(); },
     noloot: () => { st.b.items = []; soon(); step(); }, draft: () => { st.own.delete('text'); draft(((st.draft || 0) + 1) % DRAFTS.length); st.own.add('text'); soon(); step(); },
     try: async () => { await M().follow(await M().must('hunt', 'try', st.b), $('hm-job'), 'Testando numa cópia'); },
-    save: () => { const loot = st.b.items.length > 0, name = zoneName(), quest = q().name.pt, moved = st.out.moved, n = st.b.items.length; return M().save('hunt', st.b, async () => { st.saved = { title: `Caçada nova: ${name}`.slice(0, 110), body: `${moved ? `O lugar ${name} entrou na campanha, nível ${band().join(' a ')}.` : `A caçada usa o lugar ${name}, que já existia.`}\n${loot ? `${n} itens que ninguém derrubava saem dos monstros de lá.\n` : ''}A Arquivista conta a missão "${quest}", com ${q().lord} no fim.` }; const at = st.d.hunts.length; st.d = await M().load('hunt'); st.step = LAST; draw(); if (loot || st.b.npc) await M().follow(await M().must('hunt', 'remake', {}), $('hm-job'), 'Refazendo a tabela de preços'); if (st.d.hunts.length === at && !st.b.key) await renew(); await B().refreshAll(); }); },
-    publish: () => window.ForgePublish.open(st.saved), again: () => { Object.assign(st, { b: blank(), own: new Set(), out: null, made: null, saved: null, step: 0, error: '', fit: '', read: null, text: '' }); draw(); },
+    save: () => { const loot = st.b.items.length > 0, name = zoneName(), quest = q().name.pt, moved = st.out.moved, n = st.b.items.length; return M().save('hunt', st.b, async () => { st.kept = JSON.stringify(st.b); st.saved = { title: `Caçada nova: ${name}`.slice(0, 110), body: `${moved ? `O lugar ${name} entrou na campanha, nível ${band().join(' a ')}.` : `A caçada usa o lugar ${name}, que já existia.`}\n${loot ? `${n} itens que ninguém derrubava saem dos monstros de lá.\n` : ''}A Arquivista conta a missão "${quest}", com ${q().lord} no fim.` }; const at = st.d.hunts.length; st.d = await M().load('hunt'); st.step = LAST; draw(); if (loot || st.b.npc) await M().follow(await M().must('hunt', 'remake', {}), $('hm-job'), 'Refazendo a tabela de preços'); if (st.d.hunts.length === at && !st.b.key) await renew(); await B().refreshAll(); }); },
+    publish: () => window.ForgePublish.open(st.saved), again: () => { Object.assign(st, { b: blank(), kept: '', own: new Set(), out: null, made: null, saved: null, step: 0, error: '', fit: '', read: null, text: '' }); draw(); },
   };
+  window.ForgeBridge.page({ tab: 'hunt', dirty: () => st.b && JSON.stringify(st.b) !== (st.kept || JSON.stringify(blank())), loaded: () => st.d, keeps: true, reload: async () => { await activate(); await ask(); } });
   async function activate() { if (!st.b) st.b = blank(); if (!st.d) $('hm-body').innerHTML = '<p class="muted">Lendo a campanha e os itens.</p>'; st.d = await M().load('hunt'); draw(); }
   window.ForgeHunt = { activate, state: st };
 })();

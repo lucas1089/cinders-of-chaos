@@ -141,6 +141,7 @@ with tempfile.TemporaryDirectory() as tmp:
             json.dump({'release': n, 'tag': 'winpkg-%d' % n, 'updated': 'x', 'files': files}, f)
 
     listed = lambda: json.load(open(os.path.join(dl, 'downloads.json')))
+    place = lambda n, name: 'winpkg-%d/%s/%s' % (n, hashlib.sha256(('%s of %d' % (name, n)).encode() * 1000).hexdigest()[:12], name)
     good = ('set', ACC, BUCKET, ADDR)
     rc, out = run('status')
     check(rc == 0 and 'r2=off' in out and 'access=not set yet' in out, 'status before: ' + out)
@@ -177,21 +178,35 @@ with tempfile.TemporaryDirectory() as tmp:
     release(10, prev=False)
     rc, out = run('push')
     d = listed()
-    check(rc == 0 and d['files'][WIN]['url'] == 'https://%s/winpkg-10/%s' % (ADDR, WIN) and d['release'] == 10
-          and d['files'][LINUX]['url'].endswith('winpkg-10/' + LINUX) and 'links=2/2' in out, 'push: ' + out)
+    check(rc == 0 and d['files'][WIN]['url'] == 'https://%s/%s' % (ADDR, place(10, WIN)) and d['release'] == 10
+          and d['files'][LINUX]['url'].endswith(place(10, LINUX)) and 'links=2/2' in out, 'push: ' + out)
     check(stat.S_IMODE(os.stat(os.path.join(dl, 'downloads.json')).st_mode) == 0o644, 'the web server reads the list')
     check(os.path.exists(os.path.join(dl, WIN)), 'the local file stays')
     rc, out = run('status')
     check('r2=on' in out and 'links=2/2' in out and 'access=ok' in out and 'release=10' in out, 'status: ' + out)
     del CALLS[:]
     check(run('push')[0] == 0 and not [c for c in CALLS if c[0] == 'PUT'], 'push again sends nothing')
+    # the same number built again (O1168): other bytes, another address
+    STORE['winpkg-8/' + WIN] = b'x'  # the address form of before
+    d['files'][WIN].update(sha256=hashlib.sha256(b'again' * 9000).hexdigest(), size=45000)
+    del d['files'][WIN]['url']
+    with open(os.path.join(dl, WIN), 'wb') as f:
+        f.write(b'again' * 9000)
+    with open(os.path.join(dl, 'downloads.json'), 'w') as f:
+        json.dump(d, f)
+    rc, out = run('push')
+    again = listed()['files'][WIN]['url'].split('/', 3)[3]
+    check(rc == 0 and again != place(10, WIN) and len(STORE[again]) == 45000 and 'winpkg-8/' + WIN not in STORE, 'release 10 built again: ' + out)
+    del STORE[again]
+    release(10, prev=False)
+    check(run('push')[0] == 0, 'back to the first bytes')
     # the next releases: this one and the one before stay, what is not ours is never touched
     STORE['winpkg-9/notes.txt'] = STORE['mine/' + WIN] = b'x'
     release(11)
-    check(run('push')[0] == 0 and 'winpkg-10/' + WIN in STORE, 'release 11 keeps 10')
+    check(run('push')[0] == 0 and place(10, WIN) in STORE, 'release 11 keeps 10')
     release(12)
     rc, out = run('push')
-    check(rc == 0 and sorted(STORE) == sorted(['winpkg-%d/%s' % (n, f) for n in (11, 12) for f in r2.NAMES]
+    check(rc == 0 and sorted(STORE) == sorted([place(n, f) for n in (11, 12) for f in r2.NAMES]
                                               + ['winpkg-9/notes.txt', 'mine/' + WIN]), 'old releases removed: %s' % sorted(STORE))
     # off: both lists lose their addresses, so a rollback does not bring one back
     before = dict(STORE)
@@ -257,6 +272,11 @@ with tempfile.TemporaryDirectory() as tmp:
     del CALLS[:]
     rc, out = game('game-push')
     check(rc == 0 and 'sent=0' in out and not [c for c in CALLS if c[0] in ('PUT', 'DELETE')], 'again: nothing sent')
+    # the public address goes away while two files are marked: neither may be sent on to it (O1168)
+    MODE['public'] = False
+    check(game('game-push')[0] == 1 and not r2.marks(live), 'a dead address: the site sends every file itself')
+    MODE['public'] = True
+    check(game('game-push')[0] == 0 and len(r2.marks(live)) == 2, 'and back')
     # version 2 changes one file; until it is sent, the new one has no mark
     two = publish(2, 'pair', 'chaos2.exe')
     check('game_files=1/2' in game('status')[1], 'a new version: ' + game('status')[1])

@@ -51,7 +51,13 @@ local NOERR = RETURNVALUE_NOERROR or 0
 local NOTPOSSIBLE = RETURNVALUE_NOTPOSSIBLE or 1
 local CONTAINER_POS = CONTAINER_POSITION or 0xFFFF
 
-S.ov = S.ov or {} -- [seasonId] = {start, finish} from server_config (/season start|end)
+-- S.ov: [seasonId] = {start, finish} from server_config (/season start|end). Read on first use: the startup events run in name
+-- order, and the Chronicle and Discord ask for the season before the season's own event loads them (O1168)
+setmetatable(S, {__index = function(t, k)
+	if k == "ov" then
+		return t.loadOverrides()
+	end
+end})
 S.rows = S.rows or {} -- guid -> row {season, migrated, account} | false (online characters, and offline lookups)
 S.rowAt = S.rowAt or {} -- guid -> os.time of an offline lookup (cached offlineCacheSeconds)
 S.stats = S.stats or {} -- guid -> {[stat] = value} (season stats of online season characters)
@@ -807,6 +813,14 @@ local function doJoin(player, season)
 	pcall(function() player:save() end)
 end
 
+-- the Seasonal Journey counts from the join on, not from the next login (O1168)
+local function startJourney(player)
+	local J = rawget(_G, "ChaosSeasonJourney")
+	if J and J.load and J.load(player) then
+		J.check(player)
+	end
+end
+
 -- confirm = false: check and ask for the confirmation; true: join when the confirmation is still open
 function S.join(player, confirm, modeKey)
 	local guid = player:getGuid()
@@ -833,6 +847,7 @@ function S.join(player, confirm, modeKey)
 		if mode and S.modesJoined then
 			S.modesJoined(player, season, mode)
 		end
+		startJourney(player)
 		S.sendState(player, false)
 		return true
 	end
@@ -872,6 +887,7 @@ function S.applyRequest(player)
 	if mode and S.modesJoined then
 		S.modesJoined(player, season, mode)
 	end
+	startJourney(player)
 	return true
 end
 

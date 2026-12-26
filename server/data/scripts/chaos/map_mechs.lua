@@ -300,6 +300,11 @@ function step.ambush(player, m, pos)
 				if tile and tile:getGround() and not tile:hasFlag(TILESTATE_PROTECTIONZONE) then
 					mon = Game.createMonster(who[1], to, false, false)
 					if mon then
+						-- a script's monster gets the hunt's pace here (health, experience, loot; pace.lua), as in
+						-- wandering_paths.lua (O1168)
+						if ChaosPace and ChaosPace.apply then
+							pcall(ChaosPace.apply, mon, true)
+						end
 						to:sendMagicEffect(cfg.effects.ambush)
 						ids[#ids + 1] = mon:getId()
 					end

@@ -1577,5 +1577,16 @@ runEvents()
 check(spawning.c.events.ChaosArchetypesHit, "a new monster gets the hit event")
 check(spawning.c.events.ChaosArchetypesDeath, "a new monster gets the death event")
 
+-- O1168: a /reload scripts keeps the keystones of the players online, and adds no second listener
+do
+	local held, n = 0, #ChaosPassiveTree.listeners
+	for _ in pairs(ChaosArchetypes.flags) do held = held + 1 end
+	local flags, state = ChaosArchetypes.flags, ChaosArchetypes.state
+	check(held > 0, "somebody holds a keystone")
+	dofile("data/scripts/chaos/archetypes.lua")
+	check(ChaosArchetypes.flags == flags and ChaosArchetypes.state == state, "who holds what survives a reload")
+	check(#ChaosPassiveTree.listeners == n, "one listener after a reload")
+end
+
 print(string.format("archetypes_test: %d checks, %d failures", count, failures))
 if failures > 0 then os.exit(1) end

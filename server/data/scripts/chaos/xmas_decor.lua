@@ -126,7 +126,9 @@ function X.activeRows()
 				temples[#temples + 1] = c.temple
 			end
 		end
-		local rows, problems = D.campaignRows(cfg, okIds and ids or {}, temples)
+		-- the event's own tree goes first (O1168): without it nobody can take the daily gift, so a small piece gives way
+		local okE, event = pcall(dofile, "data/scripts/chaos/xmas_event_config.lua")
+		local rows, problems = D.campaignRows(cfg, okIds and ids or {}, temples, okE and type(event) == "table" and event.tree or nil)
 		for _, p in ipairs(problems) do
 			log("campaign rows: " .. p)
 		end
@@ -143,6 +145,10 @@ function X.place()
 			n = n + 1
 		elseif refused(row) then
 			skipped = skipped + 1
+			if row.zone == "tree" then
+				log(string.format("the event tree cannot stand at %d, %d, %d (%s): nobody can take the daily gift", row.x, row.y, row.z,
+					tostring(refused(row))))
+			end
 		else
 			local ok, item = pcall(Game.createItem, row.id, 1, Position(row.x, row.y, row.z))
 			if ok and item then

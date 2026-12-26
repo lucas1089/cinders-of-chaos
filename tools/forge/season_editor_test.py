@@ -74,6 +74,12 @@ class SeasonEditorTest(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertIn("7% more damage", rows[1])
         self.assertIn("7% a mais de dano", rows[1])
+        for mult, en, pt in ((1.15, "gain 15% more", "ganham 15% a mais de experiência dos monstros."), (1.125, "gain 12.5% more", "ganham 12,5% a mais de experiência dos monstros.")):
+            b = self.body()  # 1.15 * 100 is not a whole number for the computer
+            b["one"]["season"]["modifier"]["expMult"] = mult
+            rows = " ".join(self.lines(b))
+            self.assertIn(en, rows)
+            self.assertIn(pt, rows)
         b = self.body()  # a season that lasts longer
         b["one"]["season"]["lengthDays"] = 98
         self.assertIn("LC.ymd(98)", " ".join(self.lines(b)))

@@ -410,6 +410,32 @@ do
 	local _, r2 = C.apply("chaos", g)
 	eq(#C.readMods(r2.item), n + 1, "upheaval keeps the grafted count")
 	eq(C.rarityOf(r2.item), 3, "and the rarity")
+	-- O1168: also with both sides full, where only the grafted side's extra slot has room, at every rarity
+	local diced = C.random
+	C.random = math.random
+	for _, rarity in ipairs({2, 3, 4, 5, 10}) do
+		for _ = 1, 20 do
+			local it = rareItem(2466, rarity, {})
+			it:setCustomAttribute(M.ILVL, 200)
+			local _, res1 = C.apply("chaos", it)
+			it = res1.item
+			for _ = 1, 8 do -- fill it, then graft with the Orb of Ruin's own mark
+				local affix = M.pick(C.candidates(it, rarity), C.random)
+				if not affix then break end
+				C.rollAffix(it, affix, 200, C.random)
+			end
+			it:setCustomAttribute(M.EXTRA, 1)
+			local affix = M.pick(C.candidates(it, rarity), C.random)
+			if affix then
+				C.rollAffix(it, affix, 200, C.random)
+				local count = #C.readMods(it)
+				local _, res2 = C.apply("chaos", it)
+				eq(#C.readMods(res2.item), count, "a full rarity " .. rarity .. " item keeps the grafted count")
+				eq(res2.item:getCustomAttribute(M.EXTRA), 1, "and the extra slot")
+			end
+		end
+	end
+	C.random = diced
 end
 ok, res = C.apply("divine", rareItem(2400, 4, {}))
 eq(C.rarityOf(res.item), 5, "the Orb of Fate raises Rare to Legendary")

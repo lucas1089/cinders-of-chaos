@@ -132,7 +132,8 @@ def send(ed: Any, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[s
     back = _way_back(tiles, seen, entry)
     if back is None:
         raise ValueError("Não há lugar livre perto da chegada para o portal de volta. Abra um espaço de 3 x 3 a até 12 tiles dela.")
-    bad = [{"pos": p, "text": t} for t, p in X.content_errors(tiles, spawns, houses, entry, back) + wrong] + shut
+    loose = X.MM.loose(mechs, lambda i: ed.facts.otb.get(i, (0, 0))[1])
+    bad = [{"pos": p, "text": t} for t, p in X.content_errors(tiles, spawns, houses, entry, back) + wrong + loose] + shut
     warn: List[Dict[str, Any]] = odd
     mons, npcs = _names(ed)
     called = [(m, who[0]) for m in mechs if m.get("k") == "ambush" for who in m.get("m") or []] if not wrong else []
@@ -174,17 +175,12 @@ def send(ed: Any, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[s
         return out
     files = X.pack(str(q.get("id") or ""), str(q.get("name") or ""), str(q.get("name_en") or ""), str(q.get("city") or ""), q.get("level") or [0, 0], tiles, spawns,
                    houses, entry, back, root=str(_root(ed)), mechs=mechs)
-    folder = _root(ed) / str(q["id"])
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, raw in files.items():
-        tmp = folder / (name + ".tmp")
-        tmp.write_bytes(raw)
-        tmp.replace(folder / name)
+    X.save(str(q["id"]), files, root=str(_root(ed)))
     return {**out, "written": True, "id": q["id"], "size": sum(map(len, files.values()))}
 
 
 def drop(ed: Any, eid: str) -> Dict[str, Any]:
-    """a sent map taken out of the next world; the map of the editor stays"""
+    """a sent map taken out of the next world; the map of the editor stays. Its place in the world stays its own (places.json)"""
     X = _tools(ed.repo)
     folder = _root(ed) / eid
     if not X.ID.fullmatch(eid) or not folder.is_dir():

@@ -433,5 +433,29 @@ foreach (CHAOS_PAY_KEYS as $k) {
 check(!preg_match('/(APP_USR-|ACCESS_TOKEN=\S|SECRET=\S|CLIENT_ID=\S)/', $example), 'no credential in the example');
 check(strpos((string)file_get_contents(__DIR__ . '/../../.gitignore'), 'payments.env') !== false, 'payments.env is git-ignored');
 
+// the worker keeps running over an update of the server or the site: it sees the change and ends, systemd starts it again
+$tmp = sys_get_temp_dir() . '/chaos-pay-mark-' . getmypid();
+mkdir($tmp . '/scripts/chaos', 0700, true);
+$lua = $tmp . '/scripts/chaos/shop_coins_config.lua';
+copy(__DIR__ . '/../../server/data/scripts/chaos/shop_coins_config.lua', $lua);
+touch($lua, 1700000000);
+$dataBefore = $GLOBALS['config']['chaos']['server_data'];
+$GLOBALS['config']['chaos']['server_data'] = $tmp;
+$mark = chaos_pay_files_mark();
+check($mark === chaos_pay_files_mark() && strpos($mark, 'shop_coins_config.lua 1700000000') !== false
+	&& strpos($mark, 'pay/Service.php') !== false && strpos($mark, 'chaos/lib.php') !== false, 'worker: the same files, the same mark');
+touch($lua, 1700000060);
+check($mark !== chaos_pay_files_mark(), 'worker: a new price file is seen');
+unlink($lua);
+check($mark !== chaos_pay_files_mark(), 'worker: a missing price file is seen, no warning');
+$GLOBALS['config']['chaos']['server_data'] = $dataBefore;
+rmdir($tmp . '/scripts/chaos'); rmdir($tmp . '/scripts'); rmdir($tmp);
+$worker = (string)file_get_contents(__DIR__ . '/../overlay/plugins/chaos/pay/worker.php');
+check(strpos($worker, '$mark = chaos_pay_files_mark()') < strpos($worker, '$service = chaos_pay_service(')
+	&& preg_match('/sleep\(\$interval\);.*chaos_pay_files_mark\(\) !== \$mark\).*break;.*while \(!\$stop\)/s', $worker) === 1,
+	'worker: the loop ends when the mark changes');
+check(strpos((string)file_get_contents(__DIR__ . '/../../server/deploy/chaos-payworker.service'), "\nRestart=always\n") !== false,
+	'worker: systemd starts it again after a clean end');
+
 echo $failed === 0 ? "chaos_pay_test: OK\n" : "chaos_pay_test: $failed failed\n";
 exit($failed === 0 ? 0 : 1);

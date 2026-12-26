@@ -203,7 +203,7 @@ function T.sample(now)
 						local _, l = Chaos.instanceAt(pos)
 						label = l
 					end
-					K.addArea(T.acc, K.huntAreaOf({x = pos.x, y = pos.y, z = pos.z}, label, T.marks(), cfg), band, guid, d)
+					K.addArea(T.acc, T.huntAt({x = pos.x, y = pos.y, z = pos.z}, label), band, guid, d)
 					if not label then
 						K.addPlace(T.acc, pos, cfg.placeCell, 0, d.secs)
 					end
@@ -340,13 +340,38 @@ function T.onCast(player, name)
 end
 
 -- ---------------------------------------------------------------- deaths
--- the map markers (data/chaos_poi.lua, written at install by tools/gen_poi.py), read once
+-- the marks of the running map (data/lib/chaos_place.lua: a generated world's own, else data/chaos_poi.lua), read once
+if not (ChaosPlace and ChaosPlace.marks) then
+	dofile("data/lib/chaos_place.lua")
+end
 function T.marks()
 	if T.poiMarks == nil then
-		local ok, data = pcall(dofile, "data/chaos_poi.lua")
-		T.poiMarks = ok and type(data) == "table" and data.marks or false
+		T.poiMarks = ChaosPlace.marks() or false
 	end
 	return T.poiMarks or {}
+end
+
+-- the campaign zone a position lies in, under the name of its mark (tools/world_places.py poi), or nil. A zone is far
+-- wider than poiRange round its start (O1168)
+function T.zoneName(pos)
+	local C, CK = ChaosCampaign, ChaosCampaignCore
+	if not (C and C.idx and CK and CK.zoneAt) then
+		return nil
+	end
+	local ok, z = pcall(CK.zoneAt, C.idx, pos)
+	if not (ok and z and z.name) then
+		return nil
+	end
+	local lv = z.level
+	return K.clip(z.name .. (lv and lv[2] and lv[2] > 0 and string.format(" (%d-%d)", lv[1], lv[2]) or ""), 64)
+end
+
+-- the hunt of a position: the instance's label, the campaign zone, the nearest hunting mark; nil in a town or on the road
+function T.huntAt(pos, label)
+	if label and label ~= "" then
+		return K.huntAreaOf(pos, label, nil, cfg)
+	end
+	return T.zoneName(pos) or K.huntAreaOf(pos, nil, T.marks(), cfg)
 end
 
 function T.onDeath(player, killer, mostDamageKiller)
@@ -359,7 +384,8 @@ function T.onDeath(player, killer, mostDamageKiller)
 		local _, l = Chaos.instanceAt(pos)
 		label = l
 	end
-	local area = K.areaOf({x = pos.x, y = pos.y, z = pos.z}, label, T.marks(), cfg)
+	local at = {x = pos.x, y = pos.y, z = pos.z}
+	local area = not label and T.zoneName(at) or K.areaOf(at, label, T.marks(), cfg)
 	local k = killer or mostDamageKiller
 	local info, boss
 	if k then
@@ -402,9 +428,25 @@ function T.fight(creature, what)
 	return K.addFight(T.acc, K.clip(Chaos.monsterTypeName(creature) or creature:getName(), 64), what)
 end
 
+-- did a character that counts (no staff, no tester bot) hurt it? A summon's hits are its master's
+function T.realFighter(creature)
+	for cid in pairs(creature.getDamageMap and creature:getDamageMap() or {}) do
+		local c = Creature(cid)
+		local p = c and playerOf(c)
+		if p and counted(p) then
+			return true
+		end
+	end
+	return false
+end
+
 local bossFall = CreatureEvent("ChaosTelemetryBossFall")
 function bossFall.onDeath(creature)
-	local ok, err = pcall(T.fight, creature, "kills")
+	local ok, err = pcall(function()
+		if T.realFighter(creature) then
+			T.fight(creature, "kills")
+		end
+	end)
 	if not ok then
 		log("boss death: " .. tostring(err))
 	end
@@ -437,7 +479,8 @@ spawn.onSpawn = function(self, position, startup, artificial)
 	if ok and idx and idx.byType and typeName and idx.byType[typeName:lower()] then
 		self:registerEvent("ChaosTelemetryBossHit")
 	end
-	if T.isBoss(self) then
+	-- the reduced copy of a boss for the tester bots (testers_boss.lua) is no fight of the players (O1168)
+	if T.isBoss(self) and not (ChaosTestersBoss and ChaosTestersBoss.creating) then
 		self:registerEvent("ChaosTelemetryBossFall")
 		local okF, err = pcall(T.fight, self, "seen")
 		if not okF then

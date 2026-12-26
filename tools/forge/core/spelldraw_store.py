@@ -24,9 +24,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from . import lua_tree
 from . import spells_xml as sx
-from .config import ForgeConfig, ensure_under
+from .config import ForgeConfig
 from .configs_store import ConfigsStore, digest, unified
-from .undo import put_back, seal
+from .undo import put_back, seal, write_files
 
 CHAOS = "server/data/scripts/chaos"
 XML = "server/data/spells/chaos/spells_chaos.xml"
@@ -495,7 +495,7 @@ class SpellDrawStore:
             pair = max([int(v) for v in re.findall(r"^PAIR_ASSETS = (\d+)", self._read("server/tools/client_pair.py"), re.M)] or [0])
             dist = self.distance(p["spec"])
             cmd = [lua, G.fx.PROBE, str(G.fx.VOC[cls]), str(p["id"]), entry["attrs"]["script"], "300", str(dist), "0", "", str(pair), "plain", str(direction)]
-            run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, timeout=30, stdin=subprocess.DEVNULL)
+            run = subprocess.run(cmd, cwd=root, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30, stdin=subprocess.DEVNULL)
             lines = run.stdout.strip().split("\n") if run.stdout.strip() else []
             steps, cancel = G.parse(lines, dist)
         bad = [q for q in lines if q.startswith("RESULT\tfalse")]
@@ -568,23 +568,13 @@ class SpellDrawStore:
             p = self._ready(body)
             if body.get("sha") != self._sign(p):
                 raise SpellDrawError("Os arquivos mudaram desde a comparação. Veja a diferença de novo.")
-            entry = self._write({rel: new for rel, (_, new) in p["files"].items()}, p["info"]["namePt"] or p["info"]["name"])
+            entry = self._write(p["files"], p["info"]["namePt"] or p["info"]["name"])
         self.spells.reload()
         return {"ok": True, "files": sorted(p["files"]), "undo_entry": entry}
 
-    def _write(self, files: Dict[str, str], name: str) -> Dict[str, Any]:
+    def _write(self, files: Dict[str, Tuple[str, str]], name: str) -> Dict[str, Any]:
         stamp = time.strftime("%Y%m%d_%H%M%S")
-        folder = self.cfg.backups_dir()
-        folder.mkdir(parents=True, exist_ok=True)
-        rows = []
-        for rel, text in files.items():
-            path = ensure_under(self.repo / rel, self.repo)
-            old = path.read_bytes()
-            (folder / f"{stamp}_{path.name}.bak").write_bytes(old)
-            rows.append({"path": str(path), "old_bytes": old, "existed": True})
-            tmp = path.with_name(path.name + ".forge.tmp")
-            tmp.write_bytes(text.encode("utf-8"))
-            os.replace(tmp, path)
+        rows = write_files(self.repo, {rel: (old.encode("utf-8"), new.encode("utf-8")) for rel, (old, new) in files.items()}, self.cfg.backups_dir(), stamp)
         return seal({"kind": "spelldraw", "name": name, "timestamp": stamp, "files": rows})
 
     def restore(self, entry: Dict[str, Any]) -> Dict[str, Any]:

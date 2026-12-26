@@ -27,6 +27,7 @@ REPO_DIR = FORGE_DIR.parent.parent
 if str(FORGE_DIR) not in sys.path:
     sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(REPO_DIR / "tools" / "ci"))
+import page_run  # noqa: E402
 import testskip  # noqa: E402
 
 import forge as forge_srv  # noqa: E402
@@ -108,6 +109,16 @@ class OtbmTests(unittest.TestCase):
     def test_spawns_and_houses(self) -> None:
         sp = [{"x": 10, "y": 20, "z": 7, "r": 3, "m": [["Rat & <co>", 1, -1, 60, 0, 2], ["Iselde", 0, 0, 60, 1, 3]]}]
         self.assertEqual(read_spawns(write_spawns(sp)), sp)
+        raw = (b'<spawns><spawn centerx="5" centery="6" centerz="7" radius="1" chaoshunt="a &amp; b"><monster name="Rat" x="0" y="0" z="7" spawntime="60" direction="2" '
+               b'chaosapex="Rat" /><monster name="Bat" x="1" y="0" z="7" spawntime="60" /></spawn></spawns>')
+        got = read_spawns(raw)
+        self.assertEqual([m[5] for m in got[0]["m"]], [2, 0])  # none written: north, as the server reads it
+        again = write_spawns(got)
+        for word in (b'chaoshunt="a &amp; b"', b'direction="2" chaosapex="Rat"', b'spawntime="60" />'):
+            self.assertIn(word, again)
+        self.assertEqual(read_spawns(again), got)
+        with self.assertRaises(ValueError):
+            write_spawns([dict(got[0], a={'x="1" y': "2"})])
         ho = [{"id": 3, "name": 'Casa "A"', "entry": [5, 6, 7], "rent": 100, "town": 1}]
         self.assertEqual(read_houses(write_houses(ho, {3: 12})), ho)
 
@@ -144,6 +155,10 @@ class PageTests(unittest.TestCase):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")
+
+
+    def test_the_editor_at_work(self) -> None:
+        page_run.run(self, "editor_undo_far", "editor_bad_value", "editor_move", "editor_clipboard", "editor_house", "editor_xml", "editor_other_map", "editor_save")
 
 
 class StoreTests(unittest.TestCase):
@@ -210,7 +225,12 @@ class StoreTests(unittest.TestCase):
         self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [36456]], [101, 200, 7]],
                                         "spawns": [{"x": 103, "y": 203, "z": 7, "r": 3, "m": [["Rat", 0, 0, 60, 0, 2]]}]})
         self.call("/api/editor/apply", {"open": "outro", "tiles": []}, code=400)
-        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [99999]]]}, code=400)
+        # a tile or a list that cannot be written is named and stays out; the others go in
+        bad = self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 201, 7, 0, 0, [99999]], [102, 200, 7, 0, 0, [36456]]], "houses": [{"id": 1}],
+                                              "towns": [{"id": 9, "name": "Sem lugar"}], "waypoints": [{"name": "A", "pos": [100, 200, 7]}]})["bad"]
+        self.assertEqual([b.get("at") or b["side"] for b in bad], [[100, 201, 7], "houses", "towns"])
+        self.assertEqual(self.ed.doc.get((102, 200, 7))[2], [36456])
+        self.assertEqual((self.ed.houses, self.ed.doc.towns[0]["name"], self.ed.doc.waypoints[0]["name"]), ([], "Cinderhold", "A"))
         saved = self.call("/api/editor/save", {})
         self.assertEqual(len(saved["backups"]), 2)  # one a save, also when both fall in the same second
         on_disk = OtbmDoc(Path(saved["path"]).read_bytes())
@@ -244,6 +264,23 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36300])
         main = self.ed._dir(self.name) / f"{self.name}.otbm"
         self.assertEqual(OtbmDoc(main.read_bytes()).get((100, 200, 7))[2], [36300])  # the file too, not only the page
+        self.assertFalse(st["dirty"])
+
+    def test_restore_keeps_the_edits_not_saved_yet(self) -> None:
+        saved = self.call("/api/editor/save", {})
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [36456]]]})
+        folder = self.ed._dir(self.name)
+        (folder / "recover.jsonl").write_bytes(b'{"tiles":[]}\n')  # an older lost session, not answered
+        first = saved["backups"][0]["id"]
+        self.call("/api/editor/restore", {"backup": first})
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36300])
+        self.assertFalse((folder / "recover.jsonl").exists())
+        aside = self.ed.backups(self.name)[0]
+        self.assertEqual(aside["label"], "antes_de_restaurar")
+        self.assertEqual((folder / "backups" / aside["id"] / "recover.jsonl").read_bytes(), b'{"tiles":[]}\n')
+        st = self.call("/api/editor/restore", {"backup": aside["id"]})  # the promise of the question: that version is kept
+        self.assertEqual(self.ed.doc.get((100, 200, 7))[2], [36456])
+        self.assertTrue((folder / "recover.jsonl").exists())
         self.assertFalse(st["dirty"])
 
     def test_a_lost_session_comes_back(self) -> None:
@@ -295,6 +332,16 @@ class StoreTests(unittest.TestCase):
         self.call("/api/editor/undo", {"op": r["op"]})
         self.assertEqual(self.ed.doc.get((110, 210, 7))[2], [36456])
 
+    def test_a_house_goes_from_every_floor_and_comes_back(self) -> None:
+        homes = [{"id": n, "name": f"Casa {n}", "entry": [100, 200, 7], "rent": 0, "town": 1} for n in (2, 30)]
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, z, 1, 30, [36300]] for z in (6, 7)] + [[101, 200, 7, 0, 2, [36300]]], "houses": homes})
+        self.assertEqual(self.job("house-top")["top"], 30)
+        r = self.job("house", id=30)
+        self.assertEqual((r["tiles"], r["houses"]), (2, homes[:1]))
+        self.assertEqual([self.ed.doc.get((100, 200, z))[1] for z in (6, 7)] + [self.ed.doc.get((101, 200, 7))[1]], [0, 0, 2])
+        self.assertEqual(self.call("/api/editor/undo", {"op": r["op"]})["houses"], homes)
+        self.assertEqual([self.ed.doc.get((100, 200, z))[1] for z in (6, 7)], [30, 30])
+
     def test_search_kinds(self) -> None:
         for what, text, n in (("aid", "1001", 1), ("aid", "1002-1010", 0), ("uid", "", 1), ("text", "olá", 1), ("teleport", "", 1), ("item", "2148", 1), ("item", "36300", 400)):
             self.assertEqual(self.job("search", what=what, text=text)["total"], n, (what, text))
@@ -318,6 +365,11 @@ class StoreTests(unittest.TestCase):
         g = self.job("clean", what="group")
         self.assertEqual(sum(len(s["m"]) for s in g["spawns"]), 3)
         self.assertLess(len(g["spawns"]), 3)
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [], "spawns": [
+            {"x": 103, "y": 203 + i, "z": 7, "r": 1, "m": [["Rat", 0, 0, 60, 0, 2, {"chaosapex": "Rat"}]], **({"a": {"chaoshunt": "h"}} if i else {})} for i in range(2)]})
+        g = self.job("clean", what="group", radius=12)
+        self.assertEqual(sorted(str(s.get("a")) for s in g["spawns"]), ["None", "{'chaoshunt': 'h'}"])  # an install finds its spawns by the mark
+        self.assertEqual(g["spawns"][0]["m"][0][6], {"chaosapex": "Rat"})
 
     def test_mechanics_creatures_and_export(self) -> None:
         mech = self.call("/api/editor/mechanics")

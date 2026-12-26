@@ -13,9 +13,10 @@
   const body = () => ({ part: st.part, id: st.id, data: st.data, fresh: st.fresh, words: st.words, faction: st.faction, area: st.area, players: st.players });
   const time = (s) => `${Math.floor(s / 60)}min${String(Math.round(s) % 60).padStart(2, '0')}`, fmt = (v) => B().fmtNum(v);
 
-  async function activate() { if (st.d) return; $('gr-body').innerHTML = '<p class="muted">Lendo as masmorras e os eventos.</p>'; await load(); }
+  const me = window.ForgeBridge.page({ tab: 'groups', dirty: () => st.data && dirty(), loaded: () => st.d, reload: () => load() });
+  async function activate() { if (me.fresh(st.d)) return; $('gr-body').innerHTML = '<p class="muted">Lendo as masmorras e os eventos.</p>'; await load(); }
   async function load(id) {
-    st.d = await M().load('groups'); const f = Object.keys(st.d.invasion.factions); if (!f.includes(st.faction)) st.faction = f[0];
+    clearTimeout(st.wait); st.asked += 1; st.d = await M().load('groups'); const f = Object.keys(st.d.invasion.factions); if (!f.includes(st.faction)) st.faction = f[0];
     const open = st.d.invasion.areas.filter((a) => a.enabled); if (!open.some((a) => a.key === st.area)) st.area = open[0].key;
     await choose(st.part, id || st.id);
   }
@@ -153,7 +154,11 @@
       Object.assign(g, { name: 'The New Delve', seed: 1 + Math.floor(Math.random() * 99999), forge: true }); g.boss.name = 'Name of the Boss'; g.dungeon.level = Math.min(2500, g.dungeon.level + 100);
       Object.assign(st, { part: 'dungeon', id: '', data: g, fresh: true, past: [], out: null }); draw(); await check();
     },
-    fit: () => work(async () => { const { data } = await M().must('groups', 'fit', body()); change(() => { st.data = data; }); B().toast('Desenho, vida do chefe e vida dos monstros ajustados'); }),
+    fit: () => work(async () => {
+      const sent = [st.part, st.id, now()].join('|'), { data } = await M().must('groups', 'fit', body()); // the answer is for this dungeon with these numbers
+      if ([st.part, st.id, now()].join('|') !== sent) { B().toast('Você mudou a masmorra durante a conta. Nada foi ajustado, peça de novo.', true); return; }
+      change(() => { st.data = data; }); B().toast('Desenho, vida do chefe e vida dos monstros ajustados');
+    }),
     seed: () => change(() => { st.data.seed = 1 + Math.floor(Math.random() * 99999); }),
     less: ({ list, i }) => change(() => { at(list).splice(Number(i), 1); }),
     monster: () => change(() => { const l = st.data.spawns.monsters, used = l.map((r) => r[0]), lv = st.data.dungeon.level, near = st.d.hunters.filter((m) => !m.boss && m.level && !used.includes(m.name)).sort((a, b) => Math.abs(a.level - lv) - Math.abs(b.level - lv))[0]; l.push([near.name, 2]); }),

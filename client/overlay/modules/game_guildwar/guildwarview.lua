@@ -35,15 +35,18 @@ function V.clock(s)
   return string.format('%d:%02d', math.floor(s / 60), s % 60)
 end
 
--- "5k" / "2.5m" / "1,500,000" -> number, '' / '0' -> 0, else nil
+-- a typed amount, '.' and ',' both read as the thousands sign (client_chaos_locale)
+local function typed(text)
+  local c = rawget(_G, 'ChaosLocale')
+  if c and c.parseAmount then return c.parseAmount(text) end
+  return tonumber(text)
+end
+
+-- "5k" / "2.5m" / "1,500,000" / "1.500.000" -> number, '' / '0' -> 0, else nil
 function V.parseAmount(s)
-  s = tostring(s or ''):lower():gsub(',', ''):gsub('%s', '')
-  if s == '' then return 0 end
-  local n, suffix = s:match('^(%d+%.?%d*)([km]?)$')
-  if not n then return nil end
-  n = tonumber(n)
-  if suffix == 'k' then n = n * 1000 elseif suffix == 'm' then n = n * 1000000 end
-  return math.floor(n)
+  if not tostring(s or ''):find('%S') then return 0 end
+  local n = typed(s)
+  return n and math.floor(n)
 end
 
 -- what the winner of a war with `stake` per side gets (both stakes minus the fee percent)

@@ -59,7 +59,7 @@ local function setStat(key, text, tooltip, color)
 end
 
 local function goldStat(key, n, color)
-  setStat(key, HuntMath.short(n), HuntMath.exact(n) .. ' gold', color)
+  setStat(key, HuntMath.short(n), tr('%s gold', HuntMath.exact(n)), color)
 end
 
 local function seconds()
@@ -83,7 +83,7 @@ local function showStats()
   window.sessionPanel.pauseButton:setText(paused and tr('Resume') or tr('Pause'))
   window.sessionPanel.pauseButton:setTooltip(paused and tr('Count again from here.') or tr('Stop the clock and the counters.'))
 
-  setStat('xp', HuntMath.short(st.xp), HuntMath.exact(st.xp) .. ' experience')
+  setStat('xp', HuntMath.short(st.xp), tr('%s experience', HuntMath.exact(st.xp)))
   setStat('xph', HuntMath.short(st.xph), tr('%s experience per hour', HuntMath.exact(st.xph)))
   setStat('next', HuntMath.nextLevel(st.ttl),
     tr('Level %d: %s experience to level %d at the current rate', tonumber(st.lvl) or 0, HuntMath.exact(st.left),
@@ -134,7 +134,7 @@ local function showList()
   elseif selected == 'loot' then
     for i, r in ipairs(HuntMath.lootRows(st.l)) do
       local label, color = HuntMath.itemLabel(r.name, r.rarity, r.unique, r.orb)
-      addRow(i, r.id, label, color, r.count .. 'x', HuntMath.short(r.value), HuntMath.exact(r.value) .. ' gold')
+      addRow(i, r.id, label, color, r.count .. 'x', HuntMath.short(r.value), tr('%s gold', HuntMath.exact(r.value)))
       n = n + 1
     end
     total = tr('Loot value: %s gold', HuntMath.exact(st.lv))
@@ -142,7 +142,7 @@ local function showList()
   elseif selected == 'supplies' then
     for i, r in ipairs(HuntMath.supplyRows(st.s)) do
       addRow(i, r.id, HuntMath.itemLabel(r.name), nil, r.count .. 'x', HuntMath.short(r.value),
-        HuntMath.exact(r.value) .. ' gold')
+        tr('%s gold', HuntMath.exact(r.value)))
       n = n + 1
     end
     total = tr('Supplies used: %s gold', HuntMath.exact(st.sv))

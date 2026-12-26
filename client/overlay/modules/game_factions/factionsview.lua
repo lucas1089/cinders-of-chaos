@@ -218,7 +218,7 @@ end
 
 function V.priceText(o, f)
   local parts = {}
-  if num(o.price) > 0 then parts[#parts + 1] = V.fmt(o.price) .. ' gold' end
+  if num(o.price) > 0 then parts[#parts + 1] = tr('%s gold', V.fmt(o.price)) end
   if num(o.tokens) > 0 then
     parts[#parts + 1] = string.format('%d %s', num(o.tokens), f and f.tn or 'tokens')
   end
@@ -271,7 +271,7 @@ function V.offerTooltip(o, f)
   elseif o.desc and o.desc ~= '' then
     lines[#lines + 1] = o.desc
   end
-  lines[#lines + 1] = 'Price: ' .. V.priceText(o, f)
+  lines[#lines + 1] = tr('Price: %s', V.priceText(o, f))
   if o.why and o.why ~= '' then lines[#lines + 1] = o.why end
   return table.concat(lines, '\n')
 end

@@ -73,6 +73,23 @@ function Chaos.placeNames(_, value)
 	return value
 end
 
+-- what a character can spend of an item and the taking of it: the engine's walk (slots, bags) plus the pouches in the purse, which
+-- player:getItemCount and player:removeItem never see (pouches.lua countOrbs / removeOrbs; O719, O1168)
+function Chaos.countItem(player, id)
+	local PO = rawget(_G, "ChaosPouches")
+	if PO and PO.countOrbs then
+		return PO.countOrbs(player, id)
+	end
+	return player:getItemCount(id)
+end
+function Chaos.takeItem(player, id, n)
+	local PO = rawget(_G, "ChaosPouches")
+	if PO and PO.removeOrbs then
+		return PO.removeOrbs(player, id, n)
+	end
+	return player:removeItem(id, n)
+end
+
 -- ---------------------------------------------------------------------------
 -- Extended opcodes
 -- ---------------------------------------------------------------------------
@@ -306,6 +323,7 @@ Chaos.botdetTables = {events = "chaos_botdet_events", scores = "chaos_botdet_sco
 -- 170 is free in the reference server's list, the base client's ExtendedIds, every other ChaosOpcodes value and every client
 -- module (tests/collection_log_test.lua checks all four). Chase pity storages 7106600 - 7106619 (chase_pity_config.lua).
 ChaosOpcodes.collectionLog = 170
+Chaos.storage.shopGiftMark = 7102470 -- the id of the last store gift given to the character (shop.lua deliverGifts, O1168)
 Chaos.storage.chasePity = 7106600
 
 -- Wardrobe: footprints and outlines (cosmetics.lua kinds footprint / outline, client game_cosmeticfx) and the visual
@@ -742,7 +760,7 @@ Chaos.passive = {
 	-- (passivetree.lua migrateCap), which keeps every point the old rule gave as a tree or a Paragon point
 	legacy = {startLevel = 8, levelsPerPoint = 4},
 	maxPresets = 6,
-	resetCostPerLevel = 250 -- gold per level; the client text promises "level x 250"
+	resetCostPerLevel = 250 -- gold per level; the client shows the cost the server sends
 }
 
 -- Paragon track (paragon.lua): 1 point per level above startLevel, spent on small capped stats. A stat's cap is

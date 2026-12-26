@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 KEEP = 12            # pasted readings kept
+BAND = re.compile(r"\((?:level )?(\d{1,4})-(\d{1,4})\)$")
 DEADLY = 3.0         # deaths per hunting hour, times the median of the hunts, that names a hunt deadly
 FEW_DEATHS = 5       # fewer deaths than this name nothing
 LOW_HOURS = 20       # hours played by the class at the level under which an unused spell says nothing yet
@@ -135,10 +136,11 @@ class PlayersStore:
         rates = sorted(h[3] * 3600 / h[1] for h in d["hunts"] if h[1] >= 3600)
         mid = rates[len(rates) // 2] if rates else 0
         for name, secs, kills, deaths, at in (h[:5] for h in d["hunts"]):
-            lv, flag, note = level.get(name), "", ""
+            band = BAND.search(name)  # the marks of the server carry their levels: "Hunting: A, B (level 480-580)", "Zone (1-5)"
+            lv, flag, note = level.get(name) or ([int(band[1]), int(band[2])] if band else None), "", ""
             could = sum(p[2] for p in d["played"] if lv and _low(p[0])[0] <= lv[1] and _low(p[0])[1] >= lv[0]) / 3600
             if not secs:
-                flag, note = ("empty", "Ninguém caçou aqui, e houve quem jogasse nesse nível.") if could >= 1 or not lv else ("wait", "Ninguém jogou nesse nível ainda.")
+                flag, note = ("empty", "Ninguém caçou aqui, e houve quem jogasse nesse nível.") if could >= 1 else ("wait", "Ninguém jogou nesse nível ainda.") if lv else ("wait", "Ninguém caçou aqui. O nível desta caçada não está no nome.")
             elif deaths >= FEW_DEATHS and deaths * 3600 / secs > max(DEADLY * mid, 0.5):
                 flag, note = "deadly", "Mata muito mais por hora que as outras caçadas."
             out.append({"name": name, "level": lv, "hours": round(secs / 3600, 1), "kills": round(kills * 3600 / secs) if secs else 0, "deaths": deaths, "rate": round(deaths * 3600 / secs, 2) if secs else 0, "flag": flag, "note": note, "at": at})

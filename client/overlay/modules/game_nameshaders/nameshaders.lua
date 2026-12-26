@@ -374,7 +374,7 @@ function refreshShaderList(searchText)
 
             widget.onClick = function()
                 if description ~= "" then
-                    modules.game_textmessage.displayBroadcastMessage("Locked: " .. description)
+                    modules.game_textmessage.displayBroadcastMessage(tr("Locked: %s", description))
                 else
                     modules.game_textmessage.displayBroadcastMessage(tr("This name shader is locked."))
                 end

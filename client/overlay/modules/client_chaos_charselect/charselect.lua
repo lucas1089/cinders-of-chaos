@@ -427,7 +427,9 @@ local function setLogoHidden(hidden)
   end
 end
 
+local noteTicket
 local function onShow()
+  noteTicket()
   -- a login that went past the login screen's "press any key" (a launcher, a script) leaves its splash line waiting
   local cl = modules.client_chaos_login and modules.client_chaos_login.ChaosLogin
   if cl and cl.endSplash then pcall(cl.endSplash) end
@@ -461,12 +463,72 @@ local function onHide(showLogin)
   if showLogin then Api.reset() end
 end
 
+-- ---------------------------------------------------------------- a login with Google or Discord (O903)
+-- its password is a token the account login takes once (server src-patch 0099). The game takes the same token for 30 minutes
+-- after the character list or the last game entry (GAME_WINDOW there). Past that, the player signs in once more.
+local SOCIAL_MARK = 'chaos-sso1:'
+local SOCIAL_WINDOW = 1800 - 30
+local ticket, ticketAt  -- the token in use, the time of its list or last game entry
+local leavingAt         -- the game is being left to sign in again
+
+local function socialPassword()
+  local p = G and G.password
+  return type(p) == 'string' and p:sub(1, #SOCIAL_MARK) == SOCIAL_MARK and p or nil
+end
+
+local function signInAgain(note)
+  CharacterList.hide(true)
+  local m = modules.client_chaos_sociallogin
+  local social = m and m.ChaosSocialLogin
+  if not (social and social.again and social.again(note)) then
+    displayInfoBox(tr('Login with Google or Discord'), note)
+  end
+end
+
+local function windowEnded()
+  signInAgain(tr('Your login with Google or Discord has ended. Sign in once more to enter the game.'))
+end
+
+function noteTicket(entered)
+  local p = socialPassword()
+  if entered or p ~= ticket then ticket, ticketAt = p, os.time() end
+end
+
+local function onGameStart()
+  leavingAt = nil
+  noteTicket(true)
+end
+
+local function onGameEnd()
+  local at = leavingAt
+  leavingAt = nil
+  -- a moment later: the stock list opens at the end of the game too
+  if at and os.time() - at <= 40 then scheduleEvent(windowEnded, 100) end
+end
+
+-- true when the token would be refused: no game login is sent, the provider login starts again
+local function ticketPassed()
+  local p = socialPassword()
+  if not p or p ~= ticket or os.time() - ticketAt < SOCIAL_WINDOW then return false end
+  if g_game.isOnline() then
+    leavingAt = os.time()
+    g_game.safeLogout()
+  else
+    windowEnded()
+  end
+  return true
+end
+
 -- after a creation: read the character list again from the login server, the new character chosen
 function CharSelect.afterCreate(name)
   if type(name) == 'string' and name ~= '' then
     g_settings.set('last-used-character', name)
     local first = G.characters and G.characters[1]
     if first and first.worldName then g_settings.set('last-used-world', first.worldName) end
+  end
+  if socialPassword() then
+    signInAgain(tr('%s was created. Sign in once more to see the new character.', tostring(name or '?')))
+    return
   end
   CharacterList.hide()
   EnterGame.doLogin(G.account, G.password, G.authenticatorToken, nil, G.gtoken)
@@ -479,7 +541,7 @@ function init()
     return
   end
   g_ui.importStyle('charselect')
-  for _, k in ipairs({ 'create', 'show', 'hide', 'isVisible', 'destroy', 'rebuildCharactersList' }) do
+  for _, k in ipairs({ 'create', 'show', 'hide', 'isVisible', 'destroy', 'rebuildCharactersList', 'doLogin' }) do
     orig[k] = CharacterList[k]
   end
   CharacterList.show = function(...)
@@ -494,6 +556,11 @@ function init()
   CharacterList.isVisible = function(...)
     return orig.isVisible(...) or CharSelect.isVisible()
   end
+  CharacterList.doLogin = function(...)
+    if ticketPassed() then return end
+    return orig.doLogin(...)
+  end
+  connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   CharacterList.destroy = function(...)
     onHide(true)
     return orig.destroy(...)
@@ -510,6 +577,7 @@ end
 function terminate()
   if CharacterList then
     for k, fn in pairs(orig) do CharacterList[k] = fn end
+    disconnect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
   end
   orig = {}
   CharCreate.close()

@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
@@ -17,7 +18,7 @@ sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(REPO_DIR / "tools" / "ci"))
 import testskip  # noqa: E402
 
-from core import lua_tree as L  # noqa: E402
+from core import lua_tree as L, undo  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.configs_store import ConfigsStore, compiles, digest, restore  # noqa: E402
 from core.jobs import JobManager  # noqa: E402
@@ -162,6 +163,14 @@ class ChangeTests(unittest.TestCase):
         got = L.plain(L.find(L.parse(new), n.at), new)
         return got if isinstance(got, list) else list(got.values())
 
+    def test_fields_with_odd_names_and_several_taken_out(self) -> None:
+        for text in ("return {a = 1, b = 2, c = 3, d = 4}", "return {\n\ta = 1,\n\tb = 2,\n\tc = 3,\n\td = 4\n}", "return {\n\ta = 1,\n\tb = 2,\n\tc = 3,\n\td = 4,\n}"):
+            for drops in (("d",), ("c", "d"), ("b", "c", "d"), ("a", "d"), ("a", "b"), ("b", "d"), ("a", "b", "c", "d")):
+                left = {k: v for k, v in dict(a=1, b=2, c=3, d=4).items() if k not in drops}
+                for new in ({}, {"100_rats": 5, "end": 6, "ok": 7}) if left else ({},):
+                    got = L.fields(text, "0", new, drops)
+                    self.assertEqual(L.plain(L.parse(got).items[0], got) or {}, {**left, **new}, got)
+
     def test_plain_values_become_lua_and_come_back(self) -> None:
         for v in ({"a": 1, "b b": [1.5, "x\"\\\n", True], "end": [], "long": ["palavra" * 6] * 6}, [], [[{"x": -2}]], "é"):
             text = "return " + L.to_lua(v, 0)
@@ -241,7 +250,69 @@ class StoreTests(unittest.TestCase):
             self.assertEqual(rows["demo_test.lua"]["status"], want)
             self.assertTrue(rows["old_test.lua"]["before"])
         self.assertEqual(path.read_bytes(), old, "the model wrote in the copy only")
+        # O1168: a maker that draws pictures writes in the copy too, never through a link
+        art = self.repo / "client/overlay/modules/demo/images/a.png"
+        art.parent.mkdir(parents=True)
+        art.write_bytes(b"by hand")
+        draw = {"label": "draw", "kind": "gerado", "cmd": [sys.executable, "-I", "-c", "open('client/overlay/modules/demo/images/a.png', 'wb').write(b'made')"], "cwd": ""}
+        self.wait(self.store.try_files({"new.txt": (None, "x")}, [], "t", (draw,)))
+        self.assertEqual(art.read_bytes(), b"by hand")
         self.assertEqual(list((self.repo / "tools/forge/out/trial").iterdir()), [])
+
+    def wait(self, job: dict) -> dict:
+        for _ in range(400):
+            got = self.jobs.get(job["id"])
+            if got and got["status"] not in ("queued", "running"):
+                return got
+            time.sleep(0.05)
+        raise AssertionError("the job did not end")
+
+    def test_a_remake_keeps_what_another_tab_saves(self) -> None:
+        run = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], cwd=self.repo, check=True, capture_output=True)  # noqa: E731
+        for n in ("made.txt", "other.txt"):
+            (self.repo / n).write_text("old", encoding="utf-8")
+        run("add", "-A")
+        run("commit", "-qm", "x")
+        history: list = []
+        self.store.saves = lambda: list(history)
+        other = self.repo / "other.txt"
+
+        def save_in_another_tab() -> None:
+            rows = undo.write_files(self.repo, {"other.txt": (b"old", b"mine")}, self.repo / "bak", "s")
+            history.append(undo.seal({"kind": "x", "files": rows}))
+        tool = {"label": "tool", "kind": "gerado", "cmd": [sys.executable, "-I", "-c", "import time; open('made.txt', 'w').write('new'); time.sleep(1)"], "cwd": ""}
+        job = self.store.start_remake((tool,), lambda kind, entry: history.append(entry), "shop", "again")
+        time.sleep(0.4)
+        save_in_another_tab()
+        self.assertEqual(self.wait(job)["result"]["moved"], ["made.txt"])
+        undo.put_back(history[-1]["files"], self.repo)
+        self.assertEqual((other.read_text(), (self.repo / "made.txt").read_text()), ("mine", "old"))
+
+    def test_a_save_of_several_files_is_whole_or_nothing(self) -> None:
+        names = ["a.txt", "b.txt", "c.txt"]
+        for n in names[:2]:
+            (self.repo / n).write_text("old", encoding="utf-8")
+        files = {"a.txt": (b"old", b"new"), "c.txt": (None, b"new"), "b.txt": (b"old", b"new")}
+        was, real = lambda: {n: (self.repo / n).read_text() if (self.repo / n).is_file() else None for n in names}, undo.os.replace  # noqa: E731
+        before = was()
+
+        def held(a: object, b: object) -> None:
+            if str(b).endswith("b.txt"):
+                raise PermissionError("in use")
+            real(a, b)
+        with mock.patch.object(undo.os, "replace", held), mock.patch.object(undo.time, "sleep"), self.assertRaisesRegex(undo.UndoError, "b.txt está em uso.*Nada foi gravado"):
+            undo.write_files(self.repo, files, self.repo / "bak", "s")
+        self.assertEqual(was(), before)
+        self.assertEqual(list(self.repo.glob("*.forge.tmp")), [])
+        (self.repo / "b.txt").write_text("another tab", encoding="utf-8")
+        with self.assertRaisesRegex(undo.UndoError, "b.txt mudou"):
+            undo.write_files(self.repo, files, self.repo / "bak", "s")
+        self.assertEqual((self.repo / "a.txt").read_text(), "old")
+        (self.repo / "b.txt").write_text("old", encoding="utf-8")
+        rows = undo.write_files(self.repo, files, self.repo / "bak", "s")
+        self.assertEqual(set(was().values()), {"new"})
+        undo.put_back(undo.seal({"files": rows})["files"], self.repo)
+        self.assertEqual(was(), before)
 
     def test_the_compilers_have_the_last_word(self) -> None:
         self.assertEqual(compiles("return 1"), "")

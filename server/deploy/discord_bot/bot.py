@@ -51,6 +51,16 @@ class PatchSession:
         self.seen_shas, self.newest_sha, self.summary, self.auto = seen_shas, newest_sha, summary, auto
         self.message_id = None
         self.image = None
+        self.publishing = False  # Publicar was pressed: the other buttons and a second click are refused
+        self.posted = 0          # messages of the post already in the channel (a try again goes on after them)
+
+    def busy_text(self):
+        """Why this session takes no click or edit now, or None."""
+        if self.publishing:
+            return 'Este patch já está sendo publicado. Espere a mensagem mudar.'
+        if self.posted:
+            return 'Parte deste patch já está no canal. Use Publicar para mandar o resto.'
+        return None
 
     def to_dict(self):
         return {'version': self.version, 'date': self.date, 'pt': self.pt, 'en': self.en, 'bug_ids': self.bug_ids,
@@ -107,6 +117,10 @@ class EditModal(discord.ui.Modal):
             self.add_item(ti)
 
     async def on_submit(self, interaction):
+        why = self.session.busy_text()
+        if why:
+            await interaction.response.send_message(why, ephemeral=True)
+            return
         try:
             notes = core.parse_hand_written(self.ftitle.value, {s: t.value for s, t in self.fields.items()})
         except core.BotError as e:
@@ -137,32 +151,48 @@ class PatchView(discord.ui.View):
 
     @discord.ui.button(label='Publicar', style=discord.ButtonStyle.success)
     async def publish(self, interaction, button):
-        await interaction.response.defer()
-        if self.session.auto and not self.bot.auto_pending_is(self.session.message_id):
-            self.stop()
-            await interaction.edit_original_response(content='Esta prévia não vale mais: outro patch saiu depois '
-                                                     'dela. Use /patch gerar.', embeds=[], view=None)
+        s = self.session
+        if s.publishing:
+            await interaction.response.send_message(s.busy_text(), ephemeral=True)
             return
+        s.publishing = True  # before the first await: a second click runs while this one waits
         try:
-            msg = await self.bot.publish(self.session)
+            await interaction.response.defer()
+            if s.auto and not self.bot.auto_pending_is(s.message_id):
+                self.stop()
+                await interaction.edit_original_response(content='Esta prévia não vale mais: outro patch saiu depois '
+                                                         'dela. Use /patch gerar.', embeds=[], view=None)
+                return
+            msg = await self.bot.publish(s)
         except Exception as e:
+            s.publishing = False
             log.error('publish failed: %s', type(e).__name__)
-            await interaction.followup.send('Não consegui publicar (%s). Nada foi marcado como publicado.'
-                                            % type(e).__name__, ephemeral=True)
+            await interaction.followup.send('Não consegui publicar (%s). Nada foi marcado como publicado.%s'
+                                            % (type(e).__name__, ' %d mensagem(ns) já estão no canal: Publicar de novo '
+                                               'manda só o resto.' % s.posted if s.posted else ''), ephemeral=True)
             return
         self.stop()
         await interaction.edit_original_response(content=msg, embeds=[], view=None)
 
     @discord.ui.button(label='Editar', style=discord.ButtonStyle.secondary)
     async def edit(self, interaction, button):
+        why = self.session.busy_text()
+        if why:
+            await interaction.response.send_message(why, ephemeral=True)
+            return
         await interaction.response.send_modal(EditModal(self.bot, self.session, self))
 
     @discord.ui.button(label='Cancelar', style=discord.ButtonStyle.danger)
     async def cancel(self, interaction, button):
+        if self.session.publishing:
+            await interaction.response.send_message(self.session.busy_text(), ephemeral=True)
+            return
         self.stop()
         if self.session.auto:
             self.bot.clear_auto_pending()
-        await interaction.response.edit_message(content='Cancelado. Nada foi publicado.', embeds=[], view=None)
+        await interaction.response.edit_message(content='Cancelado. ' + (
+            '%d mensagem(ns) do patch já estão no canal: apague à mão se precisar.' % self.session.posted
+            if self.session.posted else 'Nada foi publicado.'), embeds=[], view=None)
 
 
 async def read_launcher_image(attachment):
@@ -267,6 +297,7 @@ class BugBot(discord.Client):
         self.catch_lock = asyncio.Lock()
         self.dm_lock = asyncio.Lock()
         self.limiter = core.RateLimiter(cfg.per_user_hour)
+        self.reading = set()  # ids of the messages read_message works on now
         self.last_fail_dm = 0.0
         self.channels_checked = False
         self.ignored_seen = {}
@@ -518,7 +549,9 @@ class BugBot(discord.Client):
             return
         async with self.catch_lock:
             for name, store, cid, handle, limit in (
-                    ('bugs', self.store, self.cfg.bugs_channel_id, self.handle_report, core.CATCHUP_LIMIT),
+                    # no hourly limit here: hours of messages are read in one minute (CATCHUP_LIMIT holds the cost)
+                    ('bugs', self.store, self.cfg.bugs_channel_id,
+                     lambda m: self.handle_report(m, limited=False), core.CATCHUP_LIMIT),
                     ('suggestions', self.suggest, self.suggest_channel_id,
                      lambda m: self.handle_suggestion(m, limited=False), SUGGEST_LIMIT)):
                 if not cid:
@@ -554,7 +587,8 @@ class BugBot(discord.Client):
                       if not m.author.bot and not core.catchup_skip(store, m.id, time.time())]
         found.sort(key=lambda m: m.id)
         for m in found:
-            await handle(m)
+            if not core.catchup_skip(store, m.id, time.time()):  # answered live since the list was made
+                await handle(m)
         log.info('catch-up: %d message(s) read from the %s channel since id %s', len(found), name, after)
 
     async def on_message(self, m):
@@ -652,6 +686,16 @@ class BugBot(discord.Client):
                                    self.bot_role_ids(m))
 
     async def read_message(self, m, store, ask, apply, where, limited=True):
+        """_read_message, once at a time for one message: the catch-up may find one that is being read live."""
+        if m.id in self.reading:
+            return None
+        self.reading.add(m.id)
+        try:
+            return await self._read_message(m, store, ask, apply, where, limited)
+        finally:
+            self.reading.discard(m.id)
+
+    async def _read_message(self, m, store, ask, apply, where, limited):
         """One message of the bugs or the suggestions channel (live or read back at start) -> what apply made of it, or
         None when it was skipped or failed. ask(text, images, history, thread): the Claude call; apply(cls): stores the
         answer. A message that tags the bot also sends the conversation before it (O1057). limited: counts against the
@@ -676,6 +720,7 @@ class BugBot(discord.Client):
             log.info('message %s: author over the hourly limit, skipped', m.id)
             core.note_seen(store, m.id)
             return None
+        core.note_pending(store, m.id)  # a restart from here on reads it again
         async with self.lock:  # one at a time, so two reports of one bug in a row are seen as duplicates
             history = []
             try:
@@ -703,13 +748,13 @@ class BugBot(discord.Client):
                     for h in history:
                         h['images'] = []
                     cls = await ask(text, [], history, thread)  # no images
+                result = apply(cls)
             except Exception as e:
                 log.error('message %s: classify failed: %s', m.id, type(e).__name__)
                 if core.note_failed(store, m.id):
                     log.error('message %s: given up after %d failed attempts', m.id, core.FAILED_TRIES)
                 await self.warn_failure(type(e).__name__, where)
                 return None
-            result = apply(cls)
             core.note_seen(store, m.id)
         log.info('message %s: kind=%s action=%s id=%s images=%d dropped=%d history=%s', m.id, cls['kind'],
                  result['action'], result.get('bug_id', result.get('id', '-')), len(images), dropped,
@@ -726,13 +771,14 @@ class BugBot(discord.Client):
         except discord.HTTPException as e:
             log.error('message %s: could not react or reply: %s', m.id, type(e).__name__)
 
-    async def handle_report(self, m):
+    async def handle_report(self, m, limited=True):
         """One message of the bugs channel."""
         result = await self.read_message(
             m, self.store,
             lambda text, images, history, _: self.claude.classify(text, images, self.store.list('abertos'), history,
                                                                   self.tz),
-            lambda cls: core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url), 'bugs')
+            lambda cls: core.handle_classification(self.store, cls, m.id, m.author.id, m.jump_url), 'bugs',
+            limited)
         if result is None:
             return
         emoji = {'new': '\U0001F41E', 'duplicate': '\U0001F501'}.get(result['action'])
@@ -826,6 +872,14 @@ class BugBot(discord.Client):
 
     # ---- patch notes
     async def publish(self, s):
+        """Posts the notes and writes the files of the site and the game. The translation comes first, so nothing slow
+        runs after the post; s.posted lets a try after an error go on where the post stopped."""
+        en_error = None
+        if s.en is None:
+            try:
+                s.en = await self.claude.translate_patch(s.pt)
+            except Exception as e:
+                en_error = e
         ch = self.get_channel(self.cfg.patch_channel_id) or await self.fetch_channel(self.cfg.patch_channel_id)
         try:
             can_embed = ch.permissions_for(ch.guild.me).embed_links
@@ -833,6 +887,8 @@ class BugBot(discord.Client):
             can_embed = True
         if can_embed:
             for i, m in enumerate(post_of(s)):
+                if i < s.posted:
+                    continue
                 embeds = [discord.Embed.from_dict(e) for e in m['embeds']]
                 if i == 0 and s.image and embeds:  # the launcher picture under the first card too (O552)
                     embeds[0].set_image(url='attachment://patch.jpg')
@@ -840,15 +896,19 @@ class BugBot(discord.Client):
                                   allowed_mentions=NO_PINGS)
                 else:
                     await ch.send(embeds=embeds, allowed_mentions=NO_PINGS)
+                s.posted = i + 1
         else:  # no Insert links in the channel: the same post as plain text (O951)
             log.warning('patch channel: no embed_links permission, posting plain text')
-            for text in core.render_plain(s.pt, s.version, s.date, SITE_URL):
+            for i, text in enumerate(core.render_plain(s.pt, s.version, s.date, SITE_URL)):
+                if i < s.posted:
+                    continue
                 await ch.send(text, allowed_mentions=NO_PINGS, suppress_embeds=True)
+                s.posted = i + 1
         note = ''
         nid = ''
         try:
-            if s.en is None:
-                s.en = await self.claude.translate_patch(s.pt)
+            if en_error is not None:
+                raise en_error
             nid = core.write_site_files(self.cfg.patchnotes_dir, s.date, s.pt, s.en, s.image)
             note = (' Arquivos do site: %s.md e %s.pt-br.md%s (o jogo recebe em até 5 minutos; na hora: Levar patch '
                     'notes ao jogo).' % (nid, nid, ', imagem do launcher %s.jpg' % nid if s.image else ''))

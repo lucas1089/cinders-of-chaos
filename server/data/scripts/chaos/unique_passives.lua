@@ -33,8 +33,9 @@ local C = ChaosUniquePassivesCore
 local CFG = ChaosUniquePassivesConfig
 
 local guard = false
-local states = {} -- player id -> {S = core state, act = {entries}, key = "ids", line = "warrior", at = ms}
-M.states = states
+-- kept over /reload scripts (O1168): the tick chain of the server start goes on, and must see what the reloaded events write
+M.states = M.states or {}
+local states = M.states -- player id -> {S = core state, act = {entries}, key = "ids", line = "warrior", at = ms}
 
 local function now()
 	return os.mtime and os.mtime() or os.time() * 1000
@@ -620,7 +621,7 @@ local function partyOf(player, radius)
 	return out
 end
 
-local function tick()
+function M.tick() -- by its name on the module: the chain runs the code of the last load
 	local t = now()
 	for _, player in ipairs(Game.getPlayers()) do
 		local ok, err = pcall(function()
@@ -648,12 +649,12 @@ local function tick()
 			print("[ChaosUniquePassives] " .. tostring(err))
 		end
 	end
-	addEvent(tick, CFG.tickMs)
+	addEvent(function() M.tick() end, CFG.tickMs)
 end
 
 local startup = GlobalEvent("ChaosUPStartup")
 function startup.onStartup()
-	addEvent(tick, CFG.tickMs)
+	addEvent(function() M.tick() end, CFG.tickMs)
 	return true
 end
 startup:register()

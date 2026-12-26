@@ -130,38 +130,52 @@
     const s = E.spawns[i]; m[1] = x - s.x; m[2] = y - s.y;
     return E.spawns.map((q, n) => (n === i ? Object.assign({}, q, { m: [...q.m, m] }) : q));
   }
-  function dropCreatures(inside) {
-    return E.spawns.map((s) => { const m = s.m.filter((q) => !inside(s.x + q[1], s.y + q[2], s.z)); return m.length === s.m.length ? s : m.length ? Object.assign({}, s, { m }) : null; }).filter(Boolean);
-  }
-  const spawnsIn = (set) => E.spawns.filter((s) => set.has(key(s.x, s.y, s.z)));
+  const dropCreatures = (inside) => C.splitSpawns(E.spawns, inside)[1];
+  /** the highest house number of the map: of the list, and of tiles whose house is gone from it. Read once for each open map */
+  async function houseTop() { const map = E.map; if (E.topHouse === undefined) { const got = await job('house-top', {}, 'Vendo as casas'); if (E.map !== map) throw new Error('Outro mapa foi aberto.'); E.topHouse = got.top; } return topHouse(); }
+  const topHouse = () => (E.topHouse = E.houses.reduce((m, h) => Math.max(m, h.id), E.topHouse || 0));
 
   // ---------------------------------------------------------------- clipboard, selection commands
-  function copy(cut) {
-    try {
-      const keys = needSel(); T.clip = C.copyKeys(E.world, keys);
-      if (!T.clip) throw new Error('A seleção está vazia.');
-      const b = T.clip.from; T.clip.spawns = spawnsIn(E.sel).map((s) => Object.assign({}, s, { x: s.x - b[0], y: s.y - b[1], z: s.z - b[2] }));
-      if (cut) { const tx = E.tx('Recortar'), gone = E.sel; keys.forEach((k) => tx.set(...unkey(k), null)); C.borderize(tx, keys, E.edge); E.commit(tx, { spawns: E.spawns.filter((s) => !gone.has(key(s.x, s.y, s.z))) }); }
-      E.toast(`${T.clip.tiles.length} tiles na área de transferência. Ctrl+V cola, R gira, Y espelha.`);
-    } catch (e) { E.fail(e); }
+  // each waits for the map round its tiles and for the one before it (E.inTurn): what is not loaded would be copied and written as empty
+  const refusedNote = () => { if (E.refused) { E.toast(`${E.refused} tiles ficaram de fora (máscara, área trancada ou mapa ainda carregando).`, true); E.refused = 0; } };
+  /** the selection as it is now, for a command that has to wait: fn(keys, inside) */
+  function withSel(fn) {
+    let keys; try { keys = needSel(); } catch (e) { E.fail(e); return undefined; }
+    const map = E.map, set = new Set(keys);
+    return E.inTurn(async () => { let world; do { if (E.map !== map) return; world = E.world; await ready(keys, 2); } while (E.world !== world); await fn(keys, (x, y, z) => set.has(key(x, y, z))); });
   }
-  function startPaste() { if (!T.clip) { E.toast('Nada copiado.', true); return; } E.ghost = { paste: T.clip }; movePaste(); }
-  function movePaste() {
+  function clear(label, keys, inside) { const tx = E.tx(label); keys.forEach((k) => tx.set(...unkey(k), null)); C.borderize(tx, keys, E.edge); E.commit(tx, { spawns: dropCreatures((x, y, z) => inside(x, y, z) && E.allow(x, y, z)) }); refusedNote(); }
+  function copy(cut) {
+    return withSel((keys, inside) => {
+      const clip = C.copyKeys(E.world, keys); if (!clip) throw new Error('A seleção está vazia.');
+      const b = clip.from; clip.spawns = C.shifted(C.splitSpawns(E.spawns, inside)[0], -b[0], -b[1], -b[2]); T.clip = clip;
+      E.toast(`${clip.tiles.length} tiles na área de transferência. Ctrl+V cola, R gira, Y espelha.`);
+      if (cut) clear('Recortar', keys, inside);
+    });
+  }
+  function startPaste() { return E.inTurn(() => { if (!T.clip) { E.toast('Nada copiado.', true); return; } E.ghost = { paste: T.clip }; movePaste(); }); }
+  function movePaste(at) {
     const g = E.ghost;
-    if (!g || !g.paste || !E.hover) return;
+    if (!g || !g.paste || !(at || E.hover)) return;
     if (g.stamp) { moveStamp(g); return; }
-    const tx = E.tx('Colar'), [x, y] = E.hover, c = g.paste;
+    const tx = E.tx('Colar'), [x, y] = at || E.hover, c = g.paste;
     g.at = [x, y, E.cam.z]; g.tx = tx; g.keys = new Set(C.pasteClip(tx, c, x, y, E.cam.z, { merge: g.merge, auto: E.edge.onPaste }));
     g.spawns = (c.spawns || []).map((s) => Object.assign({}, s, { x: s.x + x, y: s.y + y, z: s.z + E.cam.z }));
     E.redraw();
   }
   async function dropPaste(stay) {
-    const g = E.ghost;
+    const g = E.ghost, at = E.hover, z = E.cam.z;
     if (g.stamp) { await dropStamp(g); return; }
-    await ready([...g.keys], 2); movePaste();
-    const n = E.commit(g.tx, { spawns: g.spawns.length ? [...E.spawns, ...g.spawns] : E.spawns });
-    E.sel = new Set(g.keys); E.ghost = stay ? { paste: g.paste } : null;
-    E.toast(`${n} tiles colados.`); if (stay) movePaste(); panel();
+    await E.inTurn(async () => {
+      if (E.ghost !== g) return;
+      // every tile the clip covers, not only those that are loaded already
+      const to = g.paste.tiles.map((t) => [at[0] + t[0], at[1] + t[1], z + t[2]]).filter((p) => p[0] >= 0 && p[1] >= 0 && p[2] >= 0 && p[0] < 65536 && p[1] < 65536 && p[2] < 16).map((p) => key(...p));
+      await ready(to, 2); if (E.ghost !== g || E.cam.z !== z) return;
+      movePaste(at);
+      const n = E.commit(g.tx, { spawns: g.spawns.length ? [...E.spawns, ...g.spawns] : E.spawns });
+      E.sel = new Set(g.keys); E.ghost = stay ? { paste: g.paste } : null;
+      E.toast(`${n} tiles colados.`); refusedNote(); if (stay) movePaste(); panel(); E.redraw();
+    });
   }
   // a stamp builds itself again wherever the mouse is: {label, build(tx, x, y, z, seed) -> {keys, add, info} or {why}, turn(flip), pad, up}
   function startStamp(s) { E.ghost = { paste: { tiles: [] }, stamp: s, seed: seed() }; if (!E.hover) E.hover = [Math.floor(E.cam.x), Math.floor(E.cam.y)]; movePaste(); }
@@ -178,20 +192,26 @@
     try {
       await around(g.stamp); if (E.ghost !== g) return; moveStamp(g); if (g.all) { await ready(g.all, 2); if (E.ghost !== g) return; moveStamp(g); }
       const got = g.got; if (!g.tx) { E.toast(got.why || 'Nada para colocar aqui.', true); return; }
-      const side = {}; addSides(g.tx, got.add || {}, side); const n = E.commit(g.tx, Object.assign(side, { label: g.stamp.label, fx: { biome: T.stampTheme } }));
+      const side = {}; if ((got.add || {}).houses && got.add.houses.length) { await houseTop(); if (E.ghost !== g) return; } addSides(g.tx, got.add || {}, side); const n = E.commit(g.tx, Object.assign(side, { label: g.stamp.label, fx: { biome: T.stampTheme } }));
       E.toast(`${g.stamp.label}: ${n} tiles. Ctrl+Z desfaz.`); g.seed = seed(); g.tx = null; g.all = g.keys = null; E.redraw(); // the next one shows when the mouse moves
     } catch (e) { E.fail(e); } finally { g.busy = false; }
   }
-  function del() { const keys = floorSel(); if (!keys.length) return; const gone = E.sel, tx = E.tx('Apagar'); keys.forEach((k) => tx.set(...unkey(k), null)); C.borderize(tx, keys, E.edge); E.commit(tx, { spawns: dropCreatures((x, y, z) => gone.has(key(x, y, z))) }); }
+  function del() { return E.sel.size ? withSel((keys, inside) => clear('Apagar', keys, inside)) : undefined; }
+  /** a move or a turn of the selection: loads where it stands and where it goes, and does all of it or nothing */
+  function carrySel(label, to, make) {
+    const sel = E.sel;
+    return withSel(async (keys) => {
+      const all = to(keys); if (all) await ready([...keys, ...all], 2);
+      const tx = E.tx(label), got = make(tx, keys);
+      if (got.why) { E.toast(got.why, true); E.redraw(); return; }
+      const n = E.commit(tx, { spawns: got.spawns }); if (E.sel === sel) E.sel = new Set(got.keys);
+      E.toast(`${label}: ${n} tiles mudaram.`); refusedNote(); E.redraw();
+    });
+  }
   function rotateSel(flip) {
     if (E.ghost && E.ghost.stamp) { if (E.ghost.stamp.turn) { E.ghost.stamp.turn(flip); movePaste(); } return; }
     if (E.ghost && E.ghost.paste) { E.ghost.paste = T.clip = flip ? C.mirrorClip(E.ghost.paste) : C.rotateClip(E.ghost.paste); movePaste(); return; }
-    onSel(flip ? 'Espelhar' : 'Girar', (tx, keys) => {
-      const clip = C.copyKeys(E.world, keys); if (!clip) return 'Nada na seleção.';
-      const b = clip.from, next = flip ? C.mirrorClip(clip) : C.rotateClip(clip);
-      keys.forEach((k) => tx.set(...unkey(k), null));
-      const put = C.pasteClip(tx, next, b[0], b[1], b[2]); C.borderize(tx, [...keys, ...put], E.edge); E.sel = new Set(put); return undefined;
-    }, 40);
+    carrySel(flip ? 'Espelhar' : 'Girar', (keys) => C.turnKeys(keys, flip), (tx, keys) => C.turnSel(tx, keys, flip, E.spawns, E.edge));
   }
 
   // ---------------------------------------------------------------- previews of generators: up to four, then one is kept
@@ -205,7 +225,7 @@
   }
   /** box [x0, y0, x1, y1]: where the veil with the progress lies while a big area is made */
   async function draft(label, build, count, prep, box) {
-    const big = box && (box[2] - box[0] + 1) * (box[3] - box[1] + 1) * count > 1500 && Fx.cfg.quality !== 'off', t0 = performance.now(), say = async (l, part) => { if (!big) return; if (!E.veil) E.veil = { box, z: E.cam.z, at: performance.now() }; Object.assign(E.veil, { label: l, part }); E.redraw(); await frame(); await frame(); };
+    const big = box && (box[2] - box[0] + 1) * (box[3] - box[1] + 1) * count > 1500 && Fx.cfg.quality !== 'off', t0 = performance.now(), world = E.world, say = async (l, part) => { if (!big) return; if (!E.veil) E.veil = { box, z: E.cam.z, at: performance.now() }; Object.assign(E.veil, { label: l, part }); E.redraw(); await frame(); await frame(); };
     try {
       await say('Lendo o lugar', 0.05); if (prep) await prep();
       const list = [], g = T.gen || {};
@@ -215,6 +235,7 @@
         list.push(d);
       }
       await say('Pronto', 1); if (big && performance.now() - t0 < 520) await new Promise((r) => { setTimeout(r, 520 - (performance.now() - t0)); });
+      if (E.world !== world) return; // another map was opened meanwhile
       E.draft = { label, build, list, at: 0, count, prep, box }; show(0);
     } catch (e) { E.fail(e); } finally { if (E.veil) { E.veil.gone = performance.now(); E.redraw(); } }
   }
@@ -236,19 +257,25 @@
   /** the houses and birth places a build brings, as new entries of the map */
   function addSides(tx, add, side) {
     if (add.houses && add.houses.length) {
-      let id = E.houses.reduce((m, h) => Math.max(m, h.id), 0); side.houses = E.houses.slice();
+      let id = topHouse(); side.houses = E.houses.slice();
       for (const h of add.houses) { id++; side.houses.push({ id, name: `Casa ${id}`, entry: h.entry, rent: 0, town: (E.towns[0] || {}).id || 1 }); C.setHouse(tx, h.keys || C.rectKeys(h.x0, h.y0, h.x1, h.y1, h.z), id); }
     }
     if (add.towns && add.towns.length) { let id = E.towns.reduce((m, t) => Math.max(m, t.id), 0); side.towns = [...E.towns, ...add.towns.map((p) => { id++; return { id, name: `Cidade ${id}`, pos: p }; })]; }
   }
-  function keepDraft() {
-    const d = E.draft, v = d.list[d.at], add = (v.side && v.side.add) || {}, side = {};
+  async function keepDraft() {
+    const d = E.draft; if (!d) return;
+    const v = d.list[d.at], add = (v.side && v.side.add) || {}, side = {};
+    if (v.tx.world !== E.world) { dropDraft(); E.toast('O mapa mudou por baixo da prévia. Gere de novo.', true); return; }
+    if (add.houses && add.houses.length) { try { await houseTop(); } catch (e) { E.fail(e); return; } if (E.draft !== d || d.list[d.at] !== v) return; }
     if (add.spawns && add.spawns.length) side.spawns = [...(v.before ? v.before().spawns : E.spawns), ...add.spawns];
     addSides(v.tx, add, side);
     const n = E.commit(v.tx, Object.assign(side, { label: d.label, fx: v.fx }));
     if (add.notes && add.notes.length) { E.notes = [...E.notes, ...add.notes.map((q) => note(q.text, '', [q.pos[0], q.pos[1], q.pos[0], q.pos[1], q.pos[2]]))]; saveNotes(); }
     dropDraft(); E.toast(`${d.label}: ${n ? n + ' tiles no mapa' : 'pronto'}. Ctrl+Z desfaz.`); panel();
   }
+  // another map: the bar of a draft and the active house were of the one before
+  const viewReset = E.reset;
+  E.reset = (state) => { viewReset(state); T.house = 0; E.topHouse = undefined; draftBar(); };
   function dropDraft() { E.draft = null; E.ghost = null; draftBar(); E.redraw(); }
 
   // ---------------------------------------------------------------- pointer
@@ -277,7 +304,7 @@
       if (T.tool === 'bucket') { bucketAt(t); return; }
       if (T.tool === 'edge') { from = { paint: true, last: t, keys: new Set(brush(...t)) }; cv.setPointerCapture(ev.pointerId); return; }
       if (['ground', 'mountain', 'wall', 'doodad', 'item', 'creature'].includes(T.tool) && !{ ground: T.ground, mountain: 1, wall: T.wall, doodad: T.doodads.length, item: T.item, creature: T.creature }[T.tool]) { E.toast('Escolha algo na paleta antes.', true); return; }
-      if (T.tool === 'house' && !T.house && !ev.altKey) { panelTo('world'); E.toast('Crie ou escolha uma casa antes.', true); return; }
+      if (T.tool === 'house' && !ev.altKey && !E.houses.some((h) => h.id === T.house)) { T.house = 0; panelTo('world'); E.toast('Crie ou escolha uma casa antes.', true); return; }
       stroke = Date.now(); scatter = C.rng(seed()); from = { paint: true, last: t, seen: new Set() }; cv.setPointerCapture(ev.pointerId); paintAt(t, ev);
     });
     cv.addEventListener('pointermove', (ev) => {
@@ -287,7 +314,7 @@
       if (from && from.pan) { E.cam.x = from.cam[0] - (p[0] - from.pan[0]) / E.cam.tile; E.cam.y = from.cam[1] - (p[1] - from.pan[1]) / E.cam.tile; E.redraw(); return; }
       if (!moved) return;
       if (from && from.rect) { E.drag = { rect: [...from.rect, ...t] }; }
-      else if (from && from.move) { if (!from.clip) { from.clip = C.copyKeys(E.world, floorSel()); from.spawns = spawnsIn(E.sel); } if (from.clip) { const tx = E.tx('Mover'); floorSel().forEach((k) => tx.set(...unkey(k), null)); const b = from.clip.from; from.to = new Set(C.pasteClip(tx, from.clip, b[0] + t[0] - from.move[0], b[1] + t[1] - from.move[1], b[2], { merge: true })); E.ghost = { tx, keys: from.to }; } }
+      else if (from && from.move) { if (!from.clip) { from.clip = C.copyKeys(E.world, floorSel()); } if (from.clip) { const tx = E.tx('Mover'); floorSel().forEach((k) => tx.set(...unkey(k), null)); const b = from.clip.from; from.to = new Set(C.pasteClip(tx, from.clip, b[0] + t[0] - from.move[0], b[1] + t[1] - from.move[1], b[2], { merge: true })); E.ghost = { tx, keys: from.to }; } }
       else if (from && from.paint) { for (const q of C.line(...from.last, ...t).slice(1)) if (from.keys) brush(...q).forEach((k) => from.keys.add(k)); else paintAt(q, ev); from.last = t; }
       else if (E.ghost && E.ghost.paste) movePaste();
       E.redraw(); status(); card();
@@ -305,10 +332,9 @@
         keys.forEach((k) => (f.cut ? E.sel.delete(k) : E.sel.add(k)));
         if (single) panelTo('props'); else panel();
       } else if (f.move) {
-        if (f.clip && E.ghost) { const b = f.move, t = E.hover, dx = t[0] - b[0], dy = t[1] - b[1], set = new Set(f.spawns); const tx = E.ghost.tx, old = floorSel(); E.ghost = null; C.borderize(tx, [...old, ...f.to], E.edge); E.commit(tx, { spawns: set.size ? E.spawns.map((s) => (set.has(s) ? Object.assign({}, s, { x: s.x + dx, y: s.y + dy }) : s)) : E.spawns }); E.sel = f.to; } else { E.sel = new Set([key(...f.move, E.cam.z)]); panelTo('props'); }
+        if (f.clip) { const dx = E.hover[0] - f.move[0], dy = E.hover[1] - f.move[1]; E.ghost = null; E.refused = 0; if (dx || dy) carrySel('Mover', (keys) => C.moveKeys(keys, dx, dy), (tx, keys) => C.moveSel(tx, keys, dx, dy, E.spawns, E.edge)); } else { E.sel = new Set([key(...f.move, E.cam.z)]); panelTo('props'); }
       } else if (f.keys && T.edge) { const tx = E.tx('Borda à mão'); C.drawEdge(tx, [...f.keys], T.edge, T.edgeInner); E.commit(tx); } else if (f.keys) E.toast('Escolha uma borda na paleta antes.', true);
-      if (E.refused) { E.toast(`${E.refused} tiles ficaram de fora (máscara, área trancada ou mapa ainda carregando).`, true); E.refused = 0; }
-      E.redraw(); status(); ev.preventDefault();
+      refusedNote(); E.redraw(); status(); ev.preventDefault();
     });
     cv.addEventListener('pointerleave', () => { $('ed-card').classList.add('hidden'); });
     cv.addEventListener('wheel', (ev) => {
@@ -607,13 +633,13 @@
       if (one === null) { H('ed-panel', '<p class="muted">Clique em um tile com a ferramenta Selecionar para ver o que ele tem.</p>'); return; }
       const p = unkey(one), t = E.world.get(...p);
       const f = (i, k, l, v, type) => `<label><small>${l}</small><input class="input" data-i="${i}" data-k="${k}" type="${type || 'number'}" value="${esc(v === undefined ? '' : v)}"></label>`;
-      const line = (it, i) => { const e = typeof it === 'object' ? it : { i: it }, fact = E.cat.fact(e.i); return `<details class="ed-prop"${typeof it === 'object' ? ' open' : ''}><summary>${icon(e.i, 28)}<span>${esc(itemName(e.i))}</span><small class="muted mono">${e.i}</small></summary><div class="ed-props">${f(i, 'a', 'Action id', e.a)}${f(i, 'u', 'Unique id', e.u)}${f(i, 'n', 'Quantidade', e.n)}${f(i, 'ch', 'Cargas', e.ch)}${f(i, 'dp', 'Depot', e.dp)}${f(i, 'dr', 'Porta de casa', e.dr)}${f(i, 'to', 'Destino X, Y, Z', e.to ? e.to.join(', ') : '', 'text')}${f(i, 's', 'Descrição', e.s, 'text')}</div><label><small>Texto</small><textarea class="input" rows="2" data-i="${i}" data-k="t">${esc(e.t || '')}</textarea></label>${fact.ct || e.c ? `<label><small>Conteúdo, id:quantidade</small><input class="input" type="text" data-i="${i}" data-k="c" value="${esc((e.c || []).map((q) => (typeof q === 'object' ? q.i + (q.n ? ':' + q.n : '') : q)).join(', '))}"></label>` : ''}<div class="ed-row"><button class="btn-chip" type="button" data-up="${i}">Subir</button><button class="btn-chip" type="button" data-down="${i}">Descer</button><button class="btn-chip" type="button" data-rm="${i}">Tirar</button>${e.to ? `<button class="btn-chip" type="button" data-go="${e.to.join()}">Ir ao destino</button>` : ''}</div></details>`; };
+      const line = (it, i) => { const e = typeof it === 'object' ? it : { i: it }, fact = E.cat.fact(e.i); return `<details class="ed-prop"${typeof it === 'object' ? ' open' : ''}><summary>${icon(e.i, 28)}<span>${esc(itemName(e.i))}</span><small class="muted mono">${e.i}</small></summary><div class="ed-props">${f(i, 'a', 'Action id', e.a)}${f(i, 'u', 'Unique id', e.u)}${f(i, 'n', 'Quantidade', e.n)}${f(i, 'ch', 'Cargas', e.ch)}${f(i, 'dp', 'Depot', e.dp)}${f(i, 'dr', 'Porta de casa', e.dr)}${f(i, 'to', 'Destino X, Y, Z', e.to ? e.to.join(', ') : '', 'text')}${f(i, 's', 'Descrição', e.s, 'text')}</div><label><small>Texto</small><textarea class="input" rows="2" data-i="${i}" data-k="t">${esc(e.t || '')}</textarea></label>${fact.ct || e.c ? `<label><small>Conteúdo, id:quantidade</small><input class="input" type="text" data-i="${i}" data-k="c" value="${esc(C.contentsText(e.c))}">${C.contentsText(e.c).includes('*') ? '<small class="muted">O * marca o que guarda mais que a quantidade: action id, texto ou outros itens dentro. Tirar da lista apaga isso também.</small>' : ''}</label>` : ''}<div class="ed-row"><button class="btn-chip" type="button" data-up="${i}">Subir</button><button class="btn-chip" type="button" data-down="${i}">Descer</button><button class="btn-chip" type="button" data-rm="${i}">Tirar</button>${e.to ? `<button class="btn-chip" type="button" data-go="${e.to.join()}">Ir ao destino</button>` : ''}</div></details>`; };
       const flags = t ? [[1, 'Proteção'], [4, 'Sem PvP'], [16, 'PvP'], [8, 'Sem logout']].filter(([b]) => t[0] & b).map((q) => q[1]) : [];
       H('ed-panel', `<p class="mono">${p.join(', ')}</p><p class="muted">${t ? `${t[2].length} itens${flags.length ? ' · ' + flags.join(', ') : ''}${t[1] ? ' · casa ' + t[1] : ''} · ${E.cat.walkable(t, true) ? 'dá para andar' : 'bloqueado'}` : 'Tile vazio.'}</p>${t ? t[2].map(line).join('') : ''}<div class="ed-row"><input class="input" id="pr-id" type="number" placeholder="id do item"><button class="btn btn-secondary" type="button" id="pr-add">Pôr item</button></div>`);
       const put = (items) => { const tx = E.tx('Propriedades'), q = E.world.get(...p) || [0, 0, []]; tx.set(...p, [q[0], q[1], items]); E.commit(tx); panels.props(); };
       $('ed-panel').querySelectorAll('[data-k]').forEach((el) => { el.onchange = () => {
         const i = Number(el.dataset.i), k = el.dataset.k, it = t[2][i], e = Object.assign({}, typeof it === 'object' ? it : { i: it }), v = el.value.trim();
-        if (k === 'to') { const q = (v.match(/\d+/g) || []).map(Number); if (q.length >= 3) e.to = q.slice(0, 3); else delete e.to; } else if (k === 'c') e.c = v.split(/[,;\s]+/).filter(Boolean).map((q) => q.split(':').map(Number)).filter(([a]) => a > 0 && a < 65536).map(([a, n]) => (n ? { i: a, n: Math.min(255, n) } : a)); else if (k === 't' || k === 's') { if (v) e[k] = v; else delete e[k]; } else { const n = Math.max(0, Math.min(k === 'n' || k === 'dr' ? 255 : 65535, num(v, 0))); if (n) e[k] = n; else delete e[k]; }
+        if (k === 'to') { let to; try { to = C.placeOf(v); } catch (err) { E.fail(err); el.value = e.to ? e.to.join(', ') : ''; return; } if (to) e.to = to; else delete e.to; } else if (k === 'c') e.c = C.contentsOf(e.c, v); else if (k === 't' || k === 's') { if (v) e[k] = v; else delete e[k]; } else { const n = Math.max(0, Math.min(k === 'n' || k === 'dr' ? 255 : 65535, num(v, 0))); if (n) e[k] = n; else delete e[k]; }
         if (e.c && !e.c.length) delete e.c;
         put(t[2].map((q, j) => (j === i ? (Object.keys(e).length === 1 ? e.i : e) : q)));
       }; });
@@ -750,12 +776,12 @@
       const here = () => (E.sel.size ? unkey([...E.sel][0]) : [Math.floor(E.cam.x), Math.floor(E.cam.y), E.cam.z]);
       H('ed-panel', `<h3>Casas</h3><p class="muted">Escolha uma casa e pinte os tiles com a ferramenta Casa. Alt apaga.</p><div class="ed-row"><button class="btn btn-secondary" type="button" id="hs-new">Nova casa</button><button class="btn btn-secondary" type="button" id="hs-sel">Seleção vira casa</button></div><div class="ed-list ed-short">${E.houses.map((h) => `<div class="ed-item${T.house === h.id ? ' active' : ''}"><button type="button" class="ed-link" data-h="${h.id}">${esc(h.name)}</button><small class="muted mono">${h.id}</small><button class="btn-chip" type="button" data-he="${h.id}">Editar</button><button class="btn-chip" type="button" data-hd="${h.id}">Entrada aqui</button></div>`).join('') || '<p class="muted">Nenhuma casa.</p>'}</div><h3>Cidades</h3><div class="ed-row"><button class="btn btn-secondary" type="button" id="tw-new">Templo aqui</button></div><div class="ed-list ed-short">${E.towns.map((t, i) => `<div class="ed-item"><button type="button" class="ed-link" data-go="${t.pos.join()}">${esc(t.name)}</button><small class="muted mono">${t.id}</small><button class="btn-chip" type="button" data-te="${i}">Editar</button></div>`).join('')}</div><h3>Waypoints</h3><div class="ed-row"><button class="btn btn-secondary" type="button" id="wp-new">Waypoint aqui</button></div><div class="ed-list ed-short">${E.waypoints.map((t, i) => `<div class="ed-item"><button type="button" class="ed-link" data-go="${t.pos.join()}">${esc(t.name)}</button><button class="btn-chip" type="button" data-wd="${i}">Excluir</button></div>`).join('')}</div>`);
       const side = (label, s) => { E.commit(null, Object.assign({ label }, s)); panels.world(); };
-      const make = async (tiles) => { const id = E.houses.reduce((m, h) => Math.max(m, h.id), 0) + 1, v = await ask('Nova casa', [['name', 'Nome', `Casa ${id}`], ['rent', 'Aluguel', 0, 'number'], ['town', 'Cidade', (E.towns[0] || {}).id || 1, 'number']], 'Criar'); if (!v) return; const tx = E.tx('Nova casa'); if (tiles) C.setHouse(tx, tiles, id); E.commit(tx, { houses: [...E.houses, { id, name: v.name, entry: here(), rent: num(v.rent, 0), town: num(v.town, 1) }] }); T.house = id; setTool('house'); panels.world(); };
+      const make = async (tiles) => { const world = E.world; if (tiles) await ready(tiles, 0); const id = (await houseTop()) + 1, v = await ask('Nova casa', [['name', 'Nome', `Casa ${id}`], ['rent', 'Aluguel', 0, 'number'], ['town', 'Cidade', (E.towns[0] || {}).id || 1, 'number']], 'Criar'); if (!v || E.world !== world) return; const tx = E.tx('Nova casa'); if (tiles) C.setHouse(tx, tiles, id); E.commit(tx, { houses: [...E.houses, { id, name: v.name, entry: here(), rent: num(v.rent, 0), town: num(v.town, 1) }] }); T.house = id; setTool('house'); panels.world(); };
       on('hs-new', () => make(null)); on('hs-sel', () => make(needSel()));
       const each = (a, fn) => $('ed-panel').querySelectorAll(`[data-${a}]`).forEach((b) => { b.onclick = run(() => fn(b.dataset[a])); });
       each('h', (id) => { T.house = Number(id); const h = E.houses.find((q) => q.id === T.house); if (h.entry[0]) E.go(...h.entry); setTool('house'); panels.world(); });
       each('hd', (id) => side('Entrada da casa', { houses: E.houses.map((h) => (h.id === Number(id) ? Object.assign({}, h, { entry: here() }) : h)) }));
-      each('he', async (id) => { const h = E.houses.find((q) => q.id === Number(id)), v = await ask('Casa', [['name', 'Nome', h.name], ['rent', 'Aluguel', h.rent, 'number'], ['town', 'Cidade', h.town, 'number'], ['gone', 'Excluir esta casa?', 'nao', [['nao', 'não'], ['sim', 'sim, sem apagar o prédio']]]], 'Salvar'); if (!v) return; if (v.gone === 'sim') { const keys = []; for (const [ck, ch] of E.world.chunks) { const [cx, cy, z] = unkey(ck); ch.forEach((t, i) => { if (t && t[1] === h.id) keys.push(key(cx * 32 + (i & 31), cy * 32 + (i >> 5), z)); }); } const tx = E.tx('Excluir casa'); C.setHouse(tx, keys, 0); E.commit(tx, { houses: E.houses.filter((q) => q !== h) }); panels.world(); } else side('Casa', { houses: E.houses.map((q) => (q === h ? Object.assign({}, h, { name: v.name, rent: num(v.rent, 0), town: num(v.town, 0) }) : q)) }); });
+      each('he', async (id) => { const h = E.houses.find((q) => q.id === Number(id)), v = await ask('Casa', [['name', 'Nome', h.name], ['rent', 'Aluguel', h.rent, 'number'], ['town', 'Cidade', h.town, 'number'], ['gone', 'Excluir esta casa?', 'nao', [['nao', 'não'], ['sim', 'sim, sem apagar o prédio']]]], 'Salvar'); if (!v) return; if (v.gone === 'sim') { E.bulkDone(await job('house', { id: h.id }, 'Excluindo a casa')); if (T.house === h.id) T.house = 0; panels.world(); toolOptions(); } else side('Casa', { houses: E.houses.map((q) => (q === h ? Object.assign({}, h, { name: v.name, rent: num(v.rent, 0), town: num(v.town, 0) }) : q)) }); });
       on('tw-new', async () => { const id = E.towns.reduce((m, t) => Math.max(m, t.id), 0) + 1, p = here(), v = await ask('Nova cidade', [['name', 'Nome', `Cidade ${id}`]], 'Criar'); if (v) side('Cidade', { towns: [...E.towns, { id, name: v.name, pos: p }] }); });
       each('te', async (i) => { const t = E.towns[i], p = here(), v = await ask('Cidade', [['name', 'Nome', t.name], ['what', 'Templo', 'fica', [['fica', 'fica onde está'], ['aqui', `vem para ${p.join(', ')}`], ['sai', 'excluir a cidade']]]], 'Salvar'); if (v) side('Cidade', { towns: v.what === 'sai' ? E.towns.filter((q) => q !== t) : E.towns.map((q) => (q === t ? Object.assign({}, t, { name: v.name, pos: v.what === 'aqui' ? p : t.pos }) : q)) }); });
       on('wp-new', async () => { const p = here(), v = await ask('Novo waypoint', [['name', 'Nome', '']], 'Criar'); if (v && v.name) side('Waypoint', { waypoints: [...E.waypoints, { name: v.name, pos: p }] }); }); each('wd', (i) => side('Waypoint', { waypoints: E.waypoints.filter((_, n) => n !== Number(i)) }));
@@ -775,7 +801,7 @@
       if ($('fl-auto')) $('fl-auto').onchange = (ev) => { store.set('auto', Number(ev.target.value)); autosave(); };
       if ($('fl-impn')) $('fl-impn').onchange = run(async () => importForm(await E.api('import-from', { name: $('fl-impn').value })));
       const root = $('ed-panel'); root.querySelectorAll('[data-open]').forEach((q) => { q.onclick = run(() => openMap({ name: q.dataset.open })); }); root.querySelectorAll('[data-base]').forEach((q) => { q.onclick = run(() => openMap({ name: q.dataset.base, base: true })); });
-      root.querySelectorAll('[data-back]').forEach((q) => { q.onclick = run(async () => { if (await ask('Voltar a este ponto? A versão atual é guardada antes.', [], 'Voltar')) { E.reset(await E.api('restore', { backup: q.dataset.back })); topbar(); panels.files(); } }); });
+      root.querySelectorAll('[data-back]').forEach((q) => { q.onclick = run(async () => { if (await ask('Voltar a este ponto? A versão atual é guardada antes.', [], 'Voltar')) { await E.flush(); E.reset(await E.api('restore', { backup: q.dataset.back })); topbar(); panels.files(); } }); });
     },
     undo() { H('ed-panel', `<p class="muted">Da mais nova para a mais velha. Clique para voltar até ali.</p><div class="ed-list">${E.undo.map((u, i) => `<button type="button" class="ed-item" data-n="${E.undo.length - i}"><span>${esc(u.label)}</span><small class="muted">${u.op ? 'mapa inteiro' : u.ch.length + ' tiles'}</small></button>`).reverse().join('') || '<p class="muted">Nada feito ainda.</p>'}</div>`); $('ed-panel').querySelectorAll('[data-n]').forEach((b) => { b.onclick = run(async () => { for (let n = Number(b.dataset.n); n > 0; n--) await E.doUndo(); }); }); },
   };
@@ -785,6 +811,8 @@
     const names = { unknown: 'Ids desconhecidos', tele: 'Teleportes ruins', town: 'Templos', spawn: 'Criaturas fora do mapa', spawnstuck: 'Criaturas presas', spawnpz: 'Monstros em proteção', uid: 'Unique ids repetidos', house: 'Casas', noground: 'Itens sem chão', dup: 'Itens repetidos', corpse: 'Corpos', reach: 'Sem acesso' }, max = Math.max(1, ...Object.values(d.floors)), fmt = window.ForgeBridge.fmtNum;
     return `<div id="dg-text"><p class="ed-score"><b>${d.score}</b> de 100</p><p>${fmt(d.tiles)} tiles, ${fmt(d.items)} itens de ${fmt(d.kinds)} tipos, ${fmt(d.monsters)} monstros e ${d.npcs} NPCs em ${fmt(d.spawns)} spawns, ${d.houses} casas, ${d.towns.length} cidades.</p><p class="muted">${d.special.door || 0} portas, ${d.special.container || 0} baús e recipientes, ${d.special.teleport || 0} teleportes, ${d.special.aid || 0} action ids, ${d.special.uid || 0} unique ids, ${d.special.text || 0} textos, ${d.special.depot || 0} depósitos, ${fmt(d.zones.pz || 0)} tiles de proteção.</p>${Object.entries(d.issues).map(([k, v]) => `<details><summary>${names[k] || k} <b>${fmt(v.n)}</b></summary><div class="ed-list ed-short">${v.rows.map((r) => `<button type="button" class="ed-item" data-go="${r.pos.join()}"><span>${esc(r.text)}</span><small class="muted mono">${r.pos.join(', ')}</small></button>`).join('')}</div></details>`).join('') || '<p class="ed-good">Nenhum problema achado.</p>'}</div><details><summary>Tiles por andar</summary>${Object.entries(d.floors).map(([z, n]) => `<div class="ed-bar"><span class="mono">${z}</span><i style="width:${(100 * n) / max}%"></i><small>${fmt(n)}</small></div>`).join('')}</details><details><summary>Chãos e itens mais usados</summary>${[...d.grounds, ...d.loot].map(([i, n]) => `<div class="ed-item">${icon(i, 24)}<span>${esc(d.names[i])}</span><small class="muted">${fmt(n)}</small></div>`).join('')}</details><button class="btn-chip" type="button" id="dg-copy">Copiar resumo</button>`;
   }
+  /** draws a panel again after a wait, only when it is still the one on screen */
+  const againTo = (p) => (T.panel === p ? panels[p]() : undefined);
   function panelTo(p) { T.panel = p; panel(); }
   function panel() { if (!E.cat) return; if (!E.map && T.panel !== 'files') T.panel = 'files'; $('ed-panel-pick').value = T.panel; Promise.resolve(panels[T.panel]()).catch(E.fail); }
 
@@ -853,7 +881,7 @@
 
   // ---------------------------------------------------------------- files
   async function openMap(body) { if (!(await leave())) return; E.reset(await E.api('open', body)); topbar(); panelTo('mini'); }
-  async function leave() { if (!E.map || E.saved) return true; const v = await ask('O mapa aberto tem mudanças não gravadas', [['what', 'O que fazer', 'save', [['save', 'gravar antes'], ['drop', 'abrir sem gravar']]]], 'Continuar'); if (!v) return false; if (v.what === 'save') await E.save(); return true; }
+  async function leave() { if (!E.map || E.saved) return true; const v = await ask('O mapa aberto tem mudanças não gravadas', [['what', 'O que fazer', 'save', [['save', 'gravar antes'], ['drop', 'abrir sem gravar']]]], 'Continuar'); if (!v) return false; if (v.what === 'save') { await E.save(); if (!E.saved) { E.toast('Parte do mapa não foi gravada. Corrija ou desfaça antes de sair.', true); return false; } } return true; }
   async function newMap() { const v = await ask('Novo mapa', [['name', 'Nome', 'meu-mapa'], ['width', 'Largura', 1024, 'number'], ['height', 'Altura', 1024, 'number'], ['fill', 'Começar com', '', [['', 'nada'], ...Object.keys(E.cat.grounds).filter((n) => !E.cat.grounds[n].solid).map((n) => [n, n.replace(/^cinders /, '')])]]], 'Criar'); if (!v || !(await leave())) return; E.reset(await E.api('new', v)); if (v.fill) { const keys = areaKeys(64, 48); await E.ensureKeys(keys); const tx = E.tx('Chão inicial'); C.paintGround(tx, keys, v.fill, {}, C.rng(seed())); E.commit(tx); } topbar(); panelTo('mini'); }
   function files(accept, many, then) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.multiple = many; inp.onchange = run(async () => { if (inp.files.length) await then([...inp.files]); }); inp.click(); }
   async function send(f, mode) {
@@ -872,11 +900,11 @@
       const r = await fetch(`/api/editor/upload?mode=${mode}&filename=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }), d = await r.json(); status();
       if (!r.ok) throw new Error(d.error || 'O arquivo não pôde ser lido.');
       if (mode === 'import') { importForm(d); return; }
-      if (mode === 'xml') { E.spawns = d.spawns; E.houses = d.houses; E.saved = false; E.redraw(); topbar(); E.toast('XML carregado.'); } else { E.reset(d); topbar(); panelTo('mini'); }
+      if (mode === 'xml') { E.tookIn('Carregar XML', { spawns: d.spawns, houses: d.houses }); topbar(); E.toast('XML carregado. Ctrl+Z desfaz.'); } else { E.reset(d); topbar(); panelTo('mini'); }
     } catch (e) { status(); E.fail(e); }
   }
   const importForm = (d) => E.importGhost(d).catch(E.fail);
-  async function doSave(label) { try { status('Gravando...'); const r = await E.save(typeof label === 'string' ? label : ''); status(); topbar(); E.toast(`Gravado em ${r.path}`); } catch (e) { status(); E.fail(e); } }
+  async function doSave(label) { try { status('Gravando...'); const r = await E.save(typeof label === 'string' ? label : ''); status(); topbar(); if (E.aside.size) E.toast('Gravado, menos o que o mapa não aceitou. Corrija ou desfaça essas mudanças.', true); else E.toast(`Gravado em ${r.path}`); } catch (e) { status(); E.fail(e); } }
   let auto = null;
   function autosave() { clearInterval(auto); const m = store.get('auto', 5); if (m) auto = setInterval(() => { if (E.map && !E.saved && !E.draft && !from) E.save('automatico').then(() => { topbar(); status('Gravado sozinho agora'); }).catch(E.fail); }, m * 60000); }
 
@@ -966,6 +994,6 @@
     E.fit(); E.redraw();
   }
   E.palette = palette;
-  E.ui = { esc, H, goRows, itemName, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, modal, status, onSel, brushName: () => T.ground, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
+  E.ui = { esc, H, goRows, itemName, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, againTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, modal, status, onSel, brushName: () => T.ground, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
   window.ForgeEditor = { activate, /** where the owner is looking, everything drawn already sent */ async spot() { if (!E.map) return null; await E.flush(); const [x, y] = E.sel.size ? ((b) => [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1])(selArea()) : [Math.floor(E.cam.x), Math.floor(E.cam.y)]; return { x, y, z: E.cam.z }; }, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();

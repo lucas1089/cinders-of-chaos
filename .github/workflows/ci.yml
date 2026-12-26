@@ -2605,6 +2605,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/login_queue_expiry_patch_test.py
 
+      - name: A transaction that lost its connection writes nothing more (server src-patch 0117, O1168; live-pair runs the real functions)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/lost_transaction_patch_test.py
+
       - name: Login, guard log, tester queue and forced logout (server src-patches 0111 to 0116, O1130; shape, apply; live-pair runs the real functions)
         if: env.CI_ALL == 'true'
         run: |
@@ -4449,6 +4453,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/log_text_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/tester_queue_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
@@ -4464,7 +4469,7 @@ jobs:
             libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
             libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
           cd "$RUNNER_TEMP/base-server/src"
-          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp | xargs -P 4 -I {} \
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp database.cpp | xargs -P 4 -I {} \
             g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
               -include otpch.h {}
 

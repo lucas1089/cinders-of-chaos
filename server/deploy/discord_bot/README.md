@@ -213,7 +213,7 @@ O `read -rs` não deixa a senha no histórico do shell. O arquivo de ajustes é 
 
 ### De onde vêm as mudanças
 
-O bot puxa sozinho as mudanças do jogo. A cada 5 minutos o `chaos-discordbot-sync.timer` lê o histórico do git do repositório da VPS (`/opt/chaos/repo`) e grava `/var/lib/chaos/discord-bot/changes.json`. Só regrava quando o repositório mudou, ou seja, depois de um **Atualizar servidor**.
+O bot puxa sozinho as mudanças do jogo. A cada 5 minutos o `chaos-discordbot-sync.timer` lê o histórico do git do repositório da VPS (`/opt/chaos/repo`) e grava `/var/lib/chaos/discord-bot/changes.json`. Só regrava quando o commit instalado mudou, ou seja, depois que um **Atualizar servidor** termina bem. O commit instalado é o que a atualização anota no fim. Uma atualização que ainda roda ou que falhou não conta. Uma volta para a versão anterior não gera patch.
 
 Entram só commits do que o jogador recebe: dados do servidor, patches do motor, SQL, passos de instalação, cliente e site. Ficam de fora docs, testes, CI, ferramentas, o app de admin e o próprio bot. Commits de merge também. Assuntos que parecem internos ou privados (endereço, caminho, chave) caem fora inteiros. O texto do commit vai sem caminhos de arquivo e sem ids como O123. São no máximo 120 dias e 400 commits.
 
@@ -269,7 +269,7 @@ O `/patch gerar` e o `/patch escrever` aceitam um anexo opcional `imagem`. Ele v
 - O texto das mensagens dos jogadores não é guardado. O bot guarda o título, o resumo e os passos que o Claude escreveu, o id do autor, o id da mensagem e o link dela.
 - Os logs têm só ids e contadores. Nunca o texto de uma mensagem, o token ou a chave.
 - O texto de cada mensagem dos canais de bugs e de sugestões e seus prints vão para a API da Anthropic. Quando alguém marca o bot, a conversa antes da marcação também vai, com apelidos no lugar dos nomes. Avise isso na política de privacidade e no topo dos dois canais.
-- Um jogador gera no máximo 20 chamadas ao Claude por hora. Muda com `DISCORD_BOT_USER_LIMIT_HOUR`.
+- Um jogador gera no máximo 20 chamadas ao Claude por hora. O limite vale para mensagens ao vivo, não para o que ele lê ao iniciar. Muda com `DISCORD_BOT_USER_LIMIT_HOUR`.
 - O bot nunca menciona ninguém além do autor da mensagem que ele responde. `@everyone` e menções vindas do Claude são neutralizadas.
 
 ## 7. Custo por mês

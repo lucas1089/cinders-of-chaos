@@ -848,6 +848,13 @@ python3 -I tools/forge/objects_test.py  # montador de objetos (numpy e Pillow)
 python3 -I tools/forge/editor_test.py   # editor de mapas; as regras em JavaScript rodam com node
 ```
 
+**Casos de página (O1168).** `page_cases.js` abre o `index.html` de verdade com todos os scripts num DOM pequeno para Node (`page_dom.js`, sem
+dependências), contra um servidor da Forge de verdade. `page_run.py` roda os casos a partir dos `*_test.py` de cada área. Um caso novo cabe ali
+quando o defeito está no que a pessoa clica ou digita: desfazer, cancelar, colar, trocar de página com algo não gravado.
+
+**Trabalho não gravado.** Uma página que guarda edições se registra em `ForgePages` (começo de `static/forge.js`): `dirty` ou `draft`, e `reload`.
+O desfazer, o fechar do navegador e as janelas perguntam ali antes de perder algo. `forge_test.py` falha quando uma página que grava não está registrada.
+
 Os arquivos gerados em tempo de execução (`tools/forge/forge.json`, `tools/forge/data/`, `tools/forge/out/`, `tools/forge/backups/`) são ignorados pelo git.
 
 ## Forge em inglês (O1105)

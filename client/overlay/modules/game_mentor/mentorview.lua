@@ -26,8 +26,8 @@ end
 
 function V.leftText(seconds)
   seconds = math.floor(num(seconds))
-  if seconds <= 0 then return 'expired' end
-  if seconds < 60 then return seconds .. 's left' end
+  if seconds <= 0 then return tr('expired') end
+  if seconds < 60 then return tr('%ds left', seconds) end
   return tr('%s min left', math.ceil(seconds / 60))
 end
 
@@ -116,7 +116,7 @@ function V.milestoneRows(list)
   for _, m in ipairs(list or {}) do
     local marks = ''
     if m.state == 'paid' then marks = '+' .. num(m.got)
-    elseif m.state == 'open' then marks = num(m.marks) .. ' marks' end
+    elseif m.state == 'open' then marks = tr('%d marks', num(m.marks)) end
     out[#out + 1] = { text = tostring(m.name or m.key), state = V.STATE_TEXT[m.state] or tostring(m.state),
       color = V.STATE_COLOR[m.state] or V.COLORS.dim, marks = marks }
   end
@@ -202,9 +202,9 @@ function V.shopRows(s)
   local marks = s and s.mentor and num(s.mentor.marks) or 0
   local isMentor = s and s.mentor ~= nil
   for _, o in ipairs(s and s.shop or {}) do
-    local button, buyable = 'Buy', true
+    local button, buyable = tr('Buy'), true
     if not isMentor then buyable, button = false, tr('Mentors only')
-    elseif o.owned then buyable, button = false, 'Owned'
+    elseif o.owned then buyable, button = false, tr('Owned')
     elseif o.weeklyLeft ~= nil and num(o.weeklyLeft) <= 0 then buyable, button = false, tr('Next week')
     elseif marks < num(o.cost) then buyable = false end
     local desc = o.desc or ''
@@ -212,7 +212,7 @@ function V.shopRows(s)
     local kind = ({ title = 'Title', cosmetic = 'Cosmetic', item = 'Supplies' })[o.kind] or ''
     out[#out + 1] = { key = o.key, name = (kind ~= '' and (kind .. ': ') or '') .. tostring(o.name or o.key),
       color = o.kind == 'title' and (o.color or V.COLORS.gold) or V.COLORS.text, desc = desc,
-      price = num(o.cost) .. ' marks', buyable = buyable, button = button }
+      price = tr('%d marks', num(o.cost)), buyable = buyable, button = button }
   end
   return out
 end

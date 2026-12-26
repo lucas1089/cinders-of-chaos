@@ -368,8 +368,131 @@ LYNDA_EDITS = [
 ]
 
 
+# The base dialog added a new "yes" to the shared "remove" and "divorce" keywords at every question, and the old ones stayed and ran
+# too: rings and boxes came back again and again, and each divorce took the fee once per question asked before it. The answers are
+# added once, at the load, and each asks the character's state again before it gives or takes anything (O1168).
+LYNDA_DIALOG_MARK = '-- Chaos: one answer a question for remove and divorce (patch_base_npcs.py step 8, O1168)'
+LYNDA_DIALOG_START = 'local function confirmRemoveEngage(cid, message, keywords, parameters, node)'
+LYNDA_DIALOG_END = "local node1 = keywordHandler:addKeyword({'marry'}"
+LYNDA_DIALOG = LYNDA_DIALOG_MARK + """
+local function confirmRemoveEngage(cid, message, keywords, parameters, node)
+    if not npcHandler:isFocused(cid) then
+        return false
+    end
+    local guid = Player(cid):getGuid()
+    if getPlayerMarriageStatus(guid) == PROPOSED_STATUS then
+        npcHandler:say('Are you sure you want to remove your wedding proposal with {' .. getPlayerNameById(getPlayerSpouse(guid)) .. '}?', cid)
+    else
+        npcHandler:say('You don\\'t have any pending proposal to be removed.', cid)
+        keywordHandler:moveUp(cid, 1)
+    end
+    return true
+end
+
+local function removeEngage(cid, message, keywords, parameters, node)
+    if not npcHandler:isFocused(cid) then
+        return false
+    end
+    local guid = Player(cid):getGuid()
+    if getPlayerMarriageStatus(guid) == PROPOSED_STATUS then
+        local name = getPlayerNameById(getPlayerSpouse(guid))
+        setPlayerMarriageStatus(guid, 0)
+        setPlayerSpouse(guid, -1)
+        doPlayerAddItem(cid, ITEM_WEDDING_RING, 1)
+        doPlayerAddItem(cid, 10503, 1)
+        npcHandler:say('Ok, your marriage proposal to {' .. name .. '} has been removed. Take your wedding ring back.', cid)
+    else
+        npcHandler:say('You don\\'t have any pending proposal to be removed.', cid)
+    end
+    keywordHandler:moveUp(cid, 2)
+    return true
+end
+
+local function confirmDivorce(cid, message, keywords, parameters, node)
+    if not npcHandler:isFocused(cid) then
+        return false
+    end
+    local player = Player(cid)
+    local guid = player:getGuid()
+    if getPlayerMarriageStatus(guid) == MARRIED_STATUS then
+        npcHandler:say('Are you sure you want to divorce of {' .. getPlayerNameById(getPlayerSpouse(guid)) .. '}?' .. (ChaosMarriage and ChaosMarriage.divorceFeeNote(player) or ''), cid)
+    else
+        npcHandler:say('You aren\\'t married to get a divorce.', cid)
+        keywordHandler:moveUp(cid, 1)
+    end
+    return true
+end
+
+local function divorce(cid, message, keywords, parameters, node)
+    if not npcHandler:isFocused(cid) then
+        return false
+    end
+    local player = Player(cid)
+    local guid = player:getGuid()
+    if getPlayerMarriageStatus(guid) ~= MARRIED_STATUS then
+        npcHandler:say('You aren\\'t married to get a divorce.', cid)
+    elseif ChaosMarriage and not ChaosMarriage.payDivorce(player) then
+        npcHandler:say(ChaosMarriage.divorceFeeMissing(player), cid)
+    else
+        local spouse = getPlayerSpouse(guid)
+        setPlayerMarriageStatus(guid, 0)
+        setPlayerSpouse(guid, -1)
+        setPlayerMarriageStatus(spouse, 0)
+        setPlayerSpouse(spouse, -1)
+        npcHandler:say('Ok, you are now divorced of {' .. getPlayerNameById(spouse) .. '}. Think better next time after marrying someone.', cid)
+    end
+    keywordHandler:moveUp(cid, 2)
+    return true
+end
+
+"""
+LYNDA_NODES = [
+    ("keywordHandler:addKeyword({'remove'}, confirmRemoveEngage, {})\n",
+     "local chaosRemove = keywordHandler:addKeyword({'remove'}, confirmRemoveEngage, {})\n"
+     "chaosRemove:addChildKeyword({'no'}, StdModule.say, {npcHandler = npcHandler, onlyFocus = true, moveup = 2, "
+     "text = 'Ok, let\\'s keep it then.'})\n"
+     "chaosRemove:addChildKeyword({'yes'}, removeEngage, {})\n"),
+    ("keywordHandler:addKeyword({'divorce'}, confirmDivorce, {})\n",
+     "local chaosDivorce = keywordHandler:addKeyword({'divorce'}, confirmDivorce, {})\n"
+     "chaosDivorce:addChildKeyword({'no'}, StdModule.say, {npcHandler = npcHandler, onlyFocus = true, moveup = 2, "
+     "text = 'Great! Marriages should be an eternal commitment.'})\n"
+     "chaosDivorce:addChildKeyword({'yes'}, divorce, {})\n"),
+]
+
+
+def patch_lynda_dialog(text):
+    """Lynda.lua after the edits of step 8: the remove and divorce questions with one answer each. -> (new text, status)"""
+    if LYNDA_DIALOG_MARK in text:
+        return text, 'already'
+    crlf = '\r\n' in text
+    text = text.replace('\r\n', '\n')
+    for part in [LYNDA_DIALOG_START, LYNDA_DIALOG_END] + [old for old, _ in LYNDA_NODES]:
+        if text.count(part) != 1:
+            return text, 'unexpected Lynda.lua (not found once: %s)' % part.strip()[:60]
+    a, b = text.index(LYNDA_DIALOG_START), text.index(LYNDA_DIALOG_END)
+    old = text[a:b]
+    if b < a or 'payDivorce(player)' not in old or 'removeEngage' not in old or old.count('local function ') != 4:
+        return text, 'unexpected Lynda.lua (the remove and divorce dialog)'
+    text = text[:a] + LYNDA_DIALOG + text[b:]
+    for o, n in LYNDA_NODES:
+        text = text.replace(o, n, 1)
+    return (text.replace('\n', '\r\n') if crlf else text), 'patched'
+
+
 def patch_lynda(text):
-    """Lynda.lua: the edits of step 8, all or none. -> (new text, status)"""
+    """Lynda.lua, step 8: the words and the fee, then the dialog; a script of an earlier install gets the part it lacks.
+    -> (new text, status)"""
+    first, status = patch_lynda_words(text)
+    if status not in ('patched', 'already'):
+        return text, status
+    new, status2 = patch_lynda_dialog(first)
+    if status2 not in ('patched', 'already'):
+        return text, status2
+    return new, 'already' if status == status2 == 'already' else 'patched'
+
+
+def patch_lynda_words(text):
+    """the edits of LYNDA_EDITS, all or none. -> (new text, status)"""
     if LYNDA_MARK in text:
         return text, 'already'
     crlf = '\r\n' in text

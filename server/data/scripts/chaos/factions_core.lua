@@ -357,6 +357,22 @@ function K.dr(cfg, dayGain, amount)
 	return out
 end
 
+-- how many of n tokens the room under the weekly cap and the rank ceiling still pays for, at least 1; each one gives
+-- `each` before the daily bands (K.gain). The rest stays with the character (O1168: one click took them all)
+function K.tokensPaid(cfg, e, n, each)
+	local room = min(max(0, K.weekCap(cfg, e) - e.weekGain), max(0, cfg.rep.max - e.rep))
+	local lo, hi = 1, max(1, n)
+	while lo < hi do
+		local mid = floor((lo + hi) / 2)
+		if floor(K.dr(cfg, e.dayGain, mid * each) + (e.carry or 0) + 1e-9) >= room then
+			hi = mid
+		else
+			lo = mid + 1
+		end
+	end
+	return lo
+end
+
 -- the multiplier the next point of activity reputation gets (for the window)
 function K.drMult(cfg, dayGain)
 	for _, b in ipairs(cfg.daily.bands) do

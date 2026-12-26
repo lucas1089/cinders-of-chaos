@@ -220,7 +220,7 @@ W.frontierPath = os.tmpname()
 globals.ChaosRealmWarStartup.onStartup()
 check(queryHas("CREATE TABLE IF NOT EXISTS `chaos_realmwar_side`"), "tables created when on")
 check(type(titleSources.realmwar) == "function", "on: the season titles registered at startup")
-check(type(ChaosLootConfig.rateMult) == "function" and ChaosLootConfig.rateMult == W.lootWrapped, "loot wrapped")
+check(ChaosWrapChain.has(ChaosLootConfig.rateMult, "realmwar"), "loot wrapped")
 registry.ChaosRealmWarLogin.onLogin(hero)
 check(hero.events.ChaosRealmWarExtended, "events on the player")
 -- the login push: state and bars a second later
@@ -452,6 +452,14 @@ do
 	local m = mkMonster("x", Position(1, 1, 7))
 	eq(callbacks.onGainExperience(hero, m, 1000, 1000), 1050, "+5% xp")
 	eq(ChaosLootConfig.rateMult({player = hero}), 1.05, "+5% loot rate")
+	-- O1168: guild.lua hooks the same function; at every login each of the two put a wrapper of its own on the other
+	ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "guild", function(res) res[1] = res[1] * 2 end)
+	for _ = 1, 10 do
+		W.wrapLoot()
+		ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "guild", function(res) res[1] = res[1] * 2 end)
+	end
+	eq(ChaosLootConfig.rateMult({player = hero}), 2.1, "each bonus once after ten logins")
+	ChaosWrapChain.wrap(ChaosLootConfig, "rateMult", "guild", function() end)
 	eq(callbacks.onGainExperience(hero, hero, 1000, 1000), 1000, "not from a player")
 	-- board
 	responses[#responses + 1] = {"JOIN `players`", {{name = "Hero", points = 900, zones = "2:6,3:130", side = "sky"},
@@ -501,6 +509,13 @@ do
 	local P = W.stateOf(hero)
 	eq(P.e.week, 20261214, "new week entry")
 	eq(P.e.points, 0, "new week points")
+	eq(P.rec.side, "hell", "the side paid for")
+	eq(P.weekSide, nil, "and no side of last week kept for the character that stayed online (O1168)")
+	-- points not written yet when the week turns are written before their entry is replaced
+	P.e.week, P.e.points, P.dirty = 20261207, 77, true
+	queries = {}
+	eq(W.stateOf(hero).e.points, 0, "a new entry")
+	check(queryHas("INSERT INTO `chaos_realmwar_points`"), "last week's points went to the table first")
 end
 
 -- ---------------------------------------------------------------- season rewards (O864 phase 5)

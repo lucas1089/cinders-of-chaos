@@ -316,6 +316,17 @@ fire(cfg.ambush.life * 1000)
 walk(r, 122, 107)
 eq(#called, 6, "gone, the time not passed")
 
+-- O1168: the hunt's pace on every one of them, as on the same monster of the map
+do
+	local paced = 0
+	ChaosPace = {apply = function(mon, include) paced = paced + (mon and include == true and 1 or 0) end}
+	clock = clock + 300
+	walk(r, 122, 107)
+	eq(#called, 9, "they come again")
+	eq(paced, 3, "each with the pace")
+	ChaosPace = nil
+end
+
 -- ---------------------------------------------------------------- words, ids
 local strings = real("data/scripts/chaos/i18n_strings.lua")
 strings = type(strings) == "table" and strings or ChaosI18nStrings

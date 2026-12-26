@@ -7,6 +7,7 @@
   const KIND = { new: 'Entrou', changed: 'Mudou', removed: 'Saiu' }, when = (t) => new Date(t * 1000).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const go = (fn) => M().go(fn), ask = (act, body) => M().must('history', act, body);
 
+  window.ForgeBridge.page({ tab: 'history', loaded: () => st.d, reload: () => activate() });
   async function activate() { const d = await M().load('history'); st.d = d; list(); if (st.f) await open(st.f.path); else file(); }
   async function show(path, before) { B().switchTab('history'); await open(path, before); }
 
@@ -67,7 +68,7 @@
     $('hy-at').onchange = (e) => go(() => from(e.target.value));
     if (!free) el.querySelectorAll('[data-pick]').forEach((i) => { i.closest('label').classList.add('off'); i.remove(); });
     el.querySelectorAll('[data-pick]').forEach((i) => { i.onchange = () => { const k = Number(i.dataset.pick); if (i.checked) st.pick.add(k); else st.pick.delete(k); const at = el.closest('.view-single').scrollTop; file(); el.closest('.view-single').scrollTop = at; const q = el.querySelector(`[data-pick="${k}"]`); if (q) q.focus({ preventScroll: true }); }; });
-    const body = (all) => ({ path: f.path, from: f.at, mark: c.mark, ...(all ? { all: true } : { parts: [...st.pick] }) }), save = (all) => M().save('history', body(all), async () => { st.d = await M().load('history'); list(); await open(f.path); });
+    const body = (all) => ({ path: f.path, from: f.at, mark: c.mark, ...(all ? { all: true } : { parts: [...st.pick] }) }), save = (all) => M().save('history', body(all), async () => { st.d = await M().load('history'); list(); await open(f.path); await B().filesChanged(); });
     const DO = { save: () => save(false), all: () => save(true), try: async () => M().follow(await ask('try', body(false)), $('hy-out'), 'Testando numa cópia') };
     el.querySelectorAll('[data-do]').forEach((b) => { b.onclick = () => go(DO[b.dataset.do]); });
   }

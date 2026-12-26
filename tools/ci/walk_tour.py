@@ -10,7 +10,7 @@ usage: python3 -I tools/ci/walk_tour.py GAME_DIR ENV_FILE OUT_DIR [--nets none,b
 The game connection goes through a delay line of this script: every byte waits half a round trip plus a drawn jitter, in order, and now and
 then the time of a lost packet sent again. The client module test_walktour (armed by CHAOS_WALKTOUR=1) asks for a connection and for keys in
 its log; this script presses them on a virtual screen (xdotool), so the walk takes the path of a player's keyboard. The run fails on one
-position that differs from the server's, on one repair of the safety net (base patch 0242: "[selfsync]"), on one move the client could not
+position that differs from the server's, on a leg in which nobody walked (or no stair changed the floor), on one repair of the safety net (base patch 0242: "[selfsync]"), on one move the client could not
 place, and when fewer checks ran than the plan holds. Needs Xvfb and xdotool. Software OpenGL, no sound, no update.
 """
 import argparse
@@ -122,7 +122,7 @@ def key_changes(held, wanted):
 
 def read_log(lines):
     """The facts of the client's log: checks, faults, bad lines by kind, held keys, how it ended."""
-    out = {'ok': 0, 'monsters': 0, 'faults': [], 'bad': {k: [] for k in BAD_LINES}, 'held': [], 'fails': [], 'done': None, 'by_net': {}}
+    out = {'ok': 0, 'monsters': 0, 'faults': [], 'bad': {k: [] for k in BAD_LINES}, 'held': [], 'fails': [], 'done': None, 'by_net': {}, 'walked': {}}
     net = 'none'
     for line in lines:
         for kind, pattern in BAD_LINES.items():
@@ -132,6 +132,9 @@ def read_log(lines):
         if not m:
             continue
         text = m.group(1).strip()
+        leg = re.match(r'check (?:ok|FAULT) (\w+ \d+ \w+)', text)
+        if leg:
+            out['walked'].setdefault(leg[1], [0, 0])
         if text.startswith('net '):
             net = text[4:]
         elif text.startswith('check ok '):
@@ -145,6 +148,12 @@ def read_log(lines):
             if h:
                 out['held'].append({'net': h[1], 'speed': int(h[2]), 'ms': int(h[4]), 'stood': int(h[5]), 'longest': int(h[6]),
                                     'stops': int(h[7]), 'moved': h[8] == 'true'})
+        elif text.startswith('walked '):
+            w = re.match(r'walked (\w+ \d+ \w+) steps (\d+) floors (\d+) server (\w+)', text)
+            if w:
+                row = out['walked'].setdefault(w[1], [0, 0])
+                row[0] += int(w[2]) if w[4] == 'moved' else 0
+                row[1] += int(w[3])
         elif text.startswith('fail '):
             out['fails'].append(text[5:])
         elif text.startswith('done '):
@@ -172,6 +181,11 @@ def verdict(facts, planned, connections):
         why.append('no monster was compared')
     if any(not h['moved'] for h in facts['held']):
         why.append('a held key did not move the character')
+    for leg, (steps, floors) in facts['walked'].items():  # the same place on both sides is no proof when nobody walked
+        if not steps:
+            why.append('nobody walked: ' + leg)
+        elif leg.endswith(' stairs') and not floors:
+            why.append('no floor changed: ' + leg)
     return why
 
 

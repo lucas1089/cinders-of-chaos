@@ -473,6 +473,11 @@ def _comments(root: Node, r: _Reader) -> None:
 
 
 # ---------------------------------------------------------------- changes
+def key_name(k: Any) -> str:
+    """a key as a table takes it: plain when it is a Lua name, else in brackets"""
+    return k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) and k not in _WORDS else f"[{k if isinstance(k, int) else quote(str(k))}]"
+
+
 def to_lua(value: Any, tabs: int = 0, wide: int = 110) -> str:
     """a plain value written the way the configs of the repository write it"""
     if value is None:
@@ -492,8 +497,7 @@ def to_lua(value: Any, tabs: int = 0, wide: int = 110) -> str:
     elif isinstance(value, dict):
         parts = []
         for k, v in value.items():
-            name = k if re.fullmatch(r"[A-Za-z_]\w*", str(k)) and k not in _WORDS else f"[{k if isinstance(k, int) else quote(str(k))}]"
-            parts.append(f"{name} = {to_lua(v, tabs + 1, wide)}")
+            parts.append(f"{key_name(k)} = {to_lua(v, tabs + 1, wide)}")
     else:
         raise LuaError("Valor que não vira Lua.")
     line = "{" + ", ".join(parts) + "}"
@@ -657,27 +661,29 @@ def fields(text: str, at: str, sets: Dict[str, Any], drops: Tuple[str, ...] = ()
     if n.kind != "table" or not n.items:
         raise LuaError("Só uma tabela com campos muda assim.")
     spans: List[Tuple[int, int, str]] = []
-    for key in drops:
-        c = n.child(key)
-        if c is None:
+    gone = [c for c in n.items if c.keyed and c.key in drops]
+    first = len(n.items)  # the ones at the end with no comma after them go together, with the comma before the first of them
+    while n.items[-1].stop == n.items[-1].end and first and n.items[first - 1] in gone:
+        first -= 1
+    if first < len(n.items):
+        spans.append((n.items[first - 1].end if first else n.items[0].head, n.items[-1].end, ""))
+    for c in gone:
+        if c in n.items[first:]:
             continue
         a, b = c.head, c.stop
-        if c is n.items[-1] and len(n.items) > 1 and c.stop == c.end:
-            a = n.items[n.items.index(c) - 1].end  # the comma before the last one goes with it
-        else:
-            while b < len(text) and text[b] in " \t":
-                b += 1
-            line = text.rfind("\n", 0, a) + 1
-            if text[b:b + 1] == "\n" and not text[line:a].strip():
-                a, b = line, b + 1  # it had the line for itself
-            elif text[b:b + 1] == "\n" and text[a - 1] == " ":
-                a -= 1
+        while b < len(text) and text[b] in " \t":
+            b += 1
+        line = text.rfind("\n", 0, a) + 1
+        if text[b:b + 1] == "\n" and not text[line:a].strip():
+            a, b = line, b + 1  # it had the line for itself
+        elif text[b:b + 1] == "\n" and text[a - 1] == " ":
+            a -= 1
         spans.append((a, b, ""))
     new, deep = [], _tabs(text, n)
     for key, value in sets.items():
         c = n.child(key)
         if c is None:
-            new.append(f"{key} = {to_lua(value, deep)}")
+            new.append(f"{key_name(key)} = {to_lua(value, deep)}")
         elif plain(c, text) != value or c.kind == "code":
             spans.append((c.start, c.end, to_lua(value, deep)))
     if new:

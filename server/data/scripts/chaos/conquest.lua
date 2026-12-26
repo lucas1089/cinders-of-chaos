@@ -751,6 +751,7 @@ function X.raiseRarity(player, item, from)
 	local C, M = ChaosCrafting, ChaosItemMods
 	local rarity = ChaosRarity.idOfRank(ChaosRarity.rank(from) + 1) -- the next stored id
 	item:setCustomAttribute("rarity", rarity)
+	C.applyBaseBonus(item, rarity, C.orbLevel(item)) -- the new rarity's attack, defence and armour, as the Crown Orb (O1168)
 	local added = ""
 	local affix = M.pick(C.candidates(item, rarity), C.random)
 	if affix then
@@ -762,10 +763,14 @@ function X.raiseRarity(player, item, from)
 	return rarity, added
 end
 
-local function refine(player, slot)
+-- cid, rarity: the item of the row the player saw (its client id and rarity); a client of before O1168 sends neither
+local function refine(player, slot, cid, rarityShown)
 	slot = Chaos.toInt(slot, 1, 10)
 	local item = slot and player:getSlotItem(slot)
 	local info = refineInfo(item)
+	if info and cid ~= "" and (tonumber(cid) ~= clientId(item:getId()) or tonumber(rarityShown) ~= info.rarity) then
+		return refuse(player, "changed") -- the slot holds another item now: not at a price nobody saw (O1168)
+	end
 	local ok, why = K.refineCheck(cfg, info)
 	if not ok then
 		return refuse(player, why)
@@ -810,7 +815,7 @@ function X.buy(player, d)
 		elseif a == "conv" then
 			return convert(player, b, c2, d2)
 		elseif a == "refine" then
-			return refine(player, b)
+			return refine(player, b, c2, d2)
 		end
 		return refuse(player, "unknown")
 	end)

@@ -251,13 +251,21 @@ class PlayStore:
             files, mode = files + gone, "full"
         return {"mode": mode if files else "none", "files": sorted(files)}
 
-    def _record(self) -> None:
-        direct, data = self._direct(), self.server / "data"
-        files = {}
+    def _snapshot(self) -> Tuple[Dict[str, List[Any]], str]:
+        """the repository as it is now: {file: [digest, time, size]} of what is copied, and one digest of the rest"""
+        direct, files = self._direct(), {}
         for rel, path in direct.items():
-            st, digest, there = path.stat(), sha(path), data / rel
-            files[rel] = [digest, st.st_mtime_ns, st.st_size, there.is_file() and sha(there) == digest]
-        self._remember(files=files, rest=self._rest(direct))
+            st = path.stat()
+            files[rel] = [sha(path), st.st_mtime_ns, st.st_size]
+        return files, self._rest(direct)
+
+    def _record(self, seen: Tuple[Dict[str, List[Any]], str]) -> None:
+        """`seen`: the snapshot of before the copy, so a file saved while it ran still counts as changed"""
+        data, files = self.server / "data", {}
+        for rel, row in seen[0].items():
+            there = data / rel
+            files[rel] = [*row, there.is_file() and sha(there) == row[0]]
+        self._remember(files=files, rest=seen[1])
         self._stale = (0.0, {})
 
     def _make(self, home: Path) -> None:
@@ -426,6 +434,7 @@ class PlayStore:
             tell(8, "Copiando o servidor da pasta do jogo.")
             self._make(home)
             self._remember(origin=origin, made="", files={}, rest="", filled=False)
+        seen = self._snapshot()  # before the plan: what is saved from here on waits for the next start
         plan = self.plan()
         only_monsters = plan["mode"] == "quick" and all(f.startswith("monster/") for f in plan["files"])
         if self.ours() and plan["mode"] != "none" and not only_monsters:
@@ -445,7 +454,7 @@ class PlayStore:
                 bad = [q for q in text.splitlines() if re.search(r"\[FAIL|ERROR|failed|exited with", q)]
                 raise PlayError("A instalação falhou: " + (" | ".join(bad[:4]) or text[-400:]))
             self._finish()
-            self._record()
+            self._record(seen)
             self._remember(made=time.strftime("%Y-%m-%d %H:%M"))
         elif plan["mode"] == "quick":
             tell(60, f"Copiando {len(plan['files'])} arquivo(s) mudado(s).")
@@ -454,7 +463,7 @@ class PlayStore:
                 dst = ensure_under(self.server / "data" / rel, self.server / "data")
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(data / rel, dst)
-            self._record()
+            self._record(seen)
             if self.ours():
                 self.ask([{"do": "reload", "what": "monsters"}])
         self._finish()

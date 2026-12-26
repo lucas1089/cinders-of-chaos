@@ -16,6 +16,7 @@ FORGE_DIR = Path(__file__).resolve().parent
 REPO_DIR = FORGE_DIR.parent.parent
 sys.path.insert(0, str(FORGE_DIR))
 sys.path.append(str(REPO_DIR / "server" / "deploy" / "discord_bot"))
+import page_run  # noqa: E402
 import bot_core  # noqa: E402
 import suggest_core  # noqa: E402
 from core.ideas_store import IdeasError, IdeasStore, read_list  # noqa: E402
@@ -114,6 +115,11 @@ class IdeasTest(unittest.TestCase):
         self.s.path.write_text("{", encoding="utf-8")
         with self.assertRaises(IdeasError):
             self.s.overview()
+
+
+class PageTest(unittest.TestCase):
+    def test_typing_survives_an_answer(self) -> None:
+        page_run.run(self, "ideas_typing")
 
 
 if __name__ == "__main__":

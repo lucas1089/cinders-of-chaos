@@ -3,7 +3,7 @@
 (() => {
   'use strict';
   const B = () => window.ForgeBridge, $ = (id) => document.getElementById(id), esc = (s) => B().esc(String(s === undefined || s === null ? '' : s)), box = () => $('spr-view-maker');
-  const st = { view: null, kind: 'item', words: '', size: 0, palette: '', ref: true, run: null, pick: -1, turn: 0, wait: '', form: {} };
+  const st = { view: null, kind: 'item', words: '', size: 0, palette: '', ref: true, run: null, pick: -1, turn: 0, wait: '', form: {}, said: {} };
   const go = (fn) => (ev) => Promise.resolve().then(() => fn(ev)).catch((e) => B().toast(e.message, true));
   const post = async (act, body) => { const { ok, data } = await B().api(`/api/maker/${act}`, { method: 'POST', body, allowError: true }); if (!ok) throw new Error(data.error); return data; };
   const AS = { item: [['pickup', 'Item que se pega'], ['stack', 'Item que empilha']], decor: [['solid', 'Enfeite que bloqueia'], ['decor', 'Enfeite no chão'], ['tall', 'Árvore ou pilar'], ['top', 'Por cima de quem passa'], ['wall', 'Pendurado na parede']] };
@@ -31,7 +31,7 @@
     $('mk-words').oninput = (ev) => { st.words = ev.target.value; }; if ($('mk-ref')) $('mk-ref').onchange = (ev) => { st.ref = ev.target.checked; };
     on('#mk-figure', async () => { await window.ForgeSprites.show('struct_human_base'); B().toast('Uma figura nasce no Refinar: Redesenhar com o gerador, Criar variação.'); });
     on('#mk-draft', async (b) => { b.disabled = true; try { use(await post('draft', { kind: st.kind, words: st.words, size: st.size, palette: st.palette, ref: st.ref })); } finally { await open(); } });
-    on('[data-mr]', (b) => { use(st.view.runs.find((r) => r.id === b.dataset.mr)); draw(); }); show();
+    on('[data-mr]', (b) => { if (!st.run || st.run.id !== b.dataset.mr) use(st.view.runs.find((r) => r.id === b.dataset.mr)); draw(); }); show();
   }
 
   function show() {
@@ -53,7 +53,7 @@
           <button class="btn btn-primary" type="button" id="mk-keep">${flat ? 'Guardar peças e pincel' : 'Guardar no próximo par'}</button>`}
           <a class="btn-chip" href="/api/maker/picture?id=${r.id}&name=opt/${o.n}" download="${esc(r.kind)}_${o.n + 1}.png">Baixar PNG</a></div></div>` : ''}
       <details${has ? '' : ' open'}><summary>O pedido</summary>${r.ref ? `<p class="muted rf-small">Folha de estilo que vai junto:</p><img class="mk-ref" src="/api/maker/picture?id=${r.id}&name=ref" alt="Folha de estilo">` : '<p class="muted rf-small">Só o texto é enviado, nenhuma imagem.</p>'}
-        <textarea class="textarea mono" id="mk-prompt" rows="10" maxlength="6000">${esc(r.prompt)}</textarea>
+        <textarea class="textarea mono" id="mk-prompt" rows="10" maxlength="6000">${esc(st.said[r.id] === undefined ? r.prompt : st.said[r.id])}</textarea>
         ${st.view.key_ready ? '' : `<p class="lf-bad-t">Falta a chave do gerador. Defina <span class="mono">${esc(st.view.key_env)}</span> no ambiente do computador e abra a Forge de novo. A Forge não pede nem guarda a chave.</p>`}
         <div class="chip-row"><button class="btn ${has ? 'btn-secondary' : 'btn-primary'}" type="button" id="mk-send"${wait || !st.view.key_ready ? ' disabled' : ''}>${has ? 'Gerar outra resposta: 1 imagem' : 'Gerar: 1 imagem'}</button><button class="btn btn-secondary" type="button" id="mk-copy">Copiar o pedido</button><button class="btn btn-secondary" type="button" id="mk-take"${wait ? ' disabled' : ''}>Usar uma resposta que já tenho</button><input type="file" id="mk-file" class="hidden" accept="image/png,image/jpeg,image/webp"></div>
         <p class="muted rf-small">Cada imagem é cobrada na sua conta do gerador (${esc(r.model)}), mesmo quando não serve. ${r.sent ? `Já foram ${r.sent}.` : ''} Sem chave, copie o pedido, gere na página do Gemini e traga a imagem aqui.</p></details>`;
@@ -61,7 +61,8 @@
     el.querySelectorAll('[data-mo]').forEach((b) => { b.onclick = () => { keepForm(); st.pick = Number(b.dataset.mo); show(); }; });
     const again = async () => { keepForm(); const n = st.pick, run = await post('finish', { id: r.id, light: $('mk-light').checked, snap: $('mk-snap').checked, palette: $('mk-pal2').value }); st.turn++; if (st.run && st.run.id === r.id) { st.run = run; st.pick = n; show(); } };
     on('mk-light', 'onchange', again); on('mk-snap', 'onchange', again); on('mk-pal2', 'onchange', again);
-    on('mk-drop', 'onclick', async () => { if (r.sent && !window.confirm(`Esta criação já usou ${r.sent} ${r.sent === 1 ? 'imagem' : 'imagens'}. Jogar fora mesmo assim?`)) return; await post('drop', { id: r.id }); use(null); await open(); });
+    on('mk-drop', 'onclick', async () => { if (r.sent && !window.confirm(`Esta criação já usou ${r.sent} ${r.sent === 1 ? 'imagem' : 'imagens'}. Jogar fora mesmo assim?`)) return; await post('drop', { id: r.id }); delete st.said[r.id]; use(null); await open(); });
+    $('mk-prompt').oninput = (ev) => { st.said[r.id] = ev.target.value; }; for (const k of ['pt', 'en', 'as', 'solid']) if ($(`mk-${k}`)) $(`mk-${k}`).addEventListener('input', keepForm);
     on('mk-copy', 'onclick', async () => { await navigator.clipboard.writeText($('mk-prompt').value); B().toast('Pedido copiado.'); });
     on('mk-take', 'onclick', () => $('mk-file').click()); on('mk-file', 'onchange', async (ev) => { if (ev.target.files[0]) await bring(r, ev.target.files[0]); });
     on('mk-send', 'onclick', () => send(r, $('mk-prompt').value)); on('mk-keep', 'onclick', () => { keepForm(); return keep(r, o); });
@@ -71,13 +72,13 @@
     const png = await new Promise((yes, no) => { const q = new FileReader(); q.onload = () => yes(q.result); q.onerror = () => no(new Error('Não deu para ler o arquivo.')); q.readAsDataURL(file); }); await work(r, () => post('take', { id: r.id, png }));
   }
   /** a long step of a run: the page says so, and shows what came when the run is still open */
-  async function work(r, fn) { st.wait = r.id; show(); try { await fn(); } finally { st.wait = ''; const mine = st.run && st.run.id === r.id; await open(); if (mine && st.run) { use(st.run); draw(); } } }
+  async function work(r, fn) { st.wait = r.id; show(); try { await fn(); } finally { st.wait = ''; const mine = st.run && st.run.id === r.id; await open(); if (mine && st.run) { const form = st.form; use(st.run); st.form = form; draw(); } } }
   async function send(r, prompt) {
     if (!window.confirm('Enviar 1 imagem para o gerador? Isso é cobrado na sua conta.')) return;
     await work(r, async () => {
       let job = await post('send', { id: r.id, prompt, pay: 1 }); B().pollJobs();
       while (job.status === 'running' || job.status === 'pending') { await new Promise((q) => setTimeout(q, 1200)); job = (await B().api(`/api/jobs/${job.id}`)).data; if ($('mk-wait') && st.run && st.run.id === r.id) $('mk-wait').textContent = `${job.output || 'Gerando'}, ${Math.round(job.elapsed)} s.`; }
-      if (job.status === 'failed') throw new Error(job.output || 'O gerador parou.');
+      if (job.status === 'failed') throw new Error(job.output || 'O gerador parou.'); if (st.said[r.id] === prompt) delete st.said[r.id]; // sent: the server has it now
     });
   }
   async function keep(r, o) {

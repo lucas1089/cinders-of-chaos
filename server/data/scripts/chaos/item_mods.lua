@@ -76,7 +76,14 @@ end
 local M = ChaosItemMods
 ChaosItemModsCache = ChaosItemModsCache or {} -- player id -> totals {key -> value}
 local cache = ChaosItemModsCache
-local applied = {} -- player id -> {speed = n, sig = "..."}
+-- player id -> {speed = n, sig = "..."}. On the module's table: the check below is one timer chain started at the server
+-- start, and /reload scripts loads this file again without starting it again (O1168). A file-local table left the chain
+-- on the old one: gear froze for every later login and the boots' speed was added twice.
+M.applied = M.applied or {}
+local applied = M.applied
+for _, state in pairs(applied) do
+	state.sig = nil -- new code or numbers: count the worn pieces again, only the difference is applied
+end
 local CHECK_INTERVAL = 3000 -- ms between two checks of the same player's equipment
 -- the players online are checked in this many groups (player id modulo CHECK_SLICES), one group every
 -- CHECK_INTERVAL / CHECK_SLICES ms, so every player is still checked every CHECK_INTERVAL ms. A check of everyone in one
@@ -273,7 +280,8 @@ local function heal(creature, amount)
 	end
 end
 
-local regenFrac = {} -- player id -> the part of a mana point the last tick could not give
+M.regenFrac = M.regenFrac or {}
+local regenFrac = M.regenFrac -- player id -> the part of a mana point the last tick could not give
 
 local function regenerate(player)
 	local totals = cache[player:getId()]
@@ -296,7 +304,8 @@ local function regenerate(player)
 end
 
 -- one group of the players online (CHECK_SLICES above); the next group CHECK_INTERVAL / CHECK_SLICES ms later
-local function checkSlice(slice)
+-- called by its name on the module, so that the chain runs the code of the last load
+function M.checkSlice(slice)
 	for _, player in ipairs(Game.getPlayers()) do
 		local id = player:getId()
 		if id % CHECK_SLICES == slice and applied[id] then
@@ -304,12 +313,12 @@ local function checkSlice(slice)
 			regenerate(player)
 		end
 	end
-	addEvent(checkSlice, CHECK_INTERVAL / CHECK_SLICES, (slice + 1) % CHECK_SLICES)
+	addEvent(function(n) ChaosItemMods.checkSlice(n) end, CHECK_INTERVAL / CHECK_SLICES, (slice + 1) % CHECK_SLICES)
 end
 
 local startup = GlobalEvent("ChaosItemModsStartup")
 function startup.onStartup()
-	addEvent(checkSlice, CHECK_INTERVAL / CHECK_SLICES, 0)
+	addEvent(function(n) ChaosItemMods.checkSlice(n) end, CHECK_INTERVAL / CHECK_SLICES, 0)
 	return true
 end
 startup:register()

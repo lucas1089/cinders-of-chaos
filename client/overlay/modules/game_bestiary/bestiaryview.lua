@@ -112,11 +112,11 @@ V.short = short
 function V.rewardText(r)
   r = type(r) == 'table' and r or {}
   local parts = {}
-  if num(r.gold) > 0 then parts[#parts + 1] = short(r.gold) .. ' gold' end
+  if num(r.gold) > 0 then parts[#parts + 1] = tr('%s gold', short(r.gold)) end
   if num(r.chaos) > 0 then parts[#parts + 1] = num(r.chaos) .. (num(r.chaos) > 1 and tr(' Orbs of Upheaval') or tr(' Orb of Upheaval')) end
   if num(r.divine) > 0 then parts[#parts + 1] = num(r.divine) .. (num(r.divine) > 1 and tr(' Orbs of Fate') or tr(' Orb of Fate')) end
-  if num(r.exp) > 0 then parts[#parts + 1] = short(r.exp) .. ' exp' end
-  if num(r.points) > 0 then parts[#parts + 1] = num(r.points) .. ' points' end
+  if num(r.exp) > 0 then parts[#parts + 1] = tr('%s exp', short(r.exp)) end
+  if num(r.points) > 0 then parts[#parts + 1] = tr('%s points', num(r.points)) end
   return table.concat(parts, ', ')
 end
 
@@ -124,11 +124,11 @@ end
 function V.rewardShort(r)
   r = type(r) == 'table' and r or {}
   local parts = {}
-  if num(r.gold) > 0 then parts[#parts + 1] = short(r.gold) .. ' gold' end
-  if num(r.chaos) > 0 then parts[#parts + 1] = num(r.chaos) .. ' Upheaval' end
-  if num(r.divine) > 0 then parts[#parts + 1] = num(r.divine) .. ' Fate' end
-  if num(r.exp) > 0 then parts[#parts + 1] = short(r.exp) .. ' exp' end
-  if num(r.points) > 0 then parts[#parts + 1] = num(r.points) .. ' points' end
+  if num(r.gold) > 0 then parts[#parts + 1] = tr('%s gold', short(r.gold)) end
+  if num(r.chaos) > 0 then parts[#parts + 1] = tr('%d Upheaval', num(r.chaos)) end
+  if num(r.divine) > 0 then parts[#parts + 1] = tr('%d Fate', num(r.divine)) end
+  if num(r.exp) > 0 then parts[#parts + 1] = tr('%s exp', short(r.exp)) end
+  if num(r.points) > 0 then parts[#parts + 1] = tr('%s points', num(r.points)) end
   return table.concat(parts, ', ')
 end
 

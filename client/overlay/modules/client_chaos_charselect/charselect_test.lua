@@ -81,4 +81,65 @@ eq(CharSelect.choose('Zed'), true, 'a character by name')
 eq(rows._focused.characterName, 'Zed', 'the stock list follows: CharacterList.doLogin() enters with it')
 eq(CharSelect.choose('Nobody'), false, 'no such character')
 eq(rows._focused.characterName, 'Zed', 'and the choice stays')
+
+-- a login with Google or Discord: the account login takes its token once, the game for 30 minutes after the last entry
+do
+  local logins, entered, asked, scheduled, left, online, now = {}, 0, {}, {}, 0, false, 1000000
+  local realTime = os.time
+  os.time = function() return now end
+  EnterGame = { doLogin = function(_, password) logins[#logins + 1] = password end }
+  modules.client_chaos_sociallogin = { ChaosSocialLogin = { again = function(note) asked[#asked + 1] = note return true end } }
+  local hidden
+  CharacterList = { show = function() win._shown = true end, hide = function(showLogin) win._shown, hidden = false, showLogin end, create = noop,
+    isVisible = function() return win._shown end, destroy = noop, rebuildCharactersList = noop, isAutoReconnectEnabled = noop,
+    doLogin = function() entered = entered + 1 end }
+  local signals
+  connect = function(_, s) if s.onGameEnd then signals = s end end
+  scheduleEvent = function(f) scheduled[#scheduled + 1] = f end
+  g_game.isOnline = function() return online end
+  g_game.safeLogout = function() left = left + 1 end
+  g_settings.set = noop
+  local env = Sandbox.load(dir, 'client_chaos_charselect')
+  env.init()
+
+  G.account, G.password, G.gtoken = 'acc', 'secret', ''
+  env.CharSelect.afterCreate('Newbie')
+  eq(logins[1], 'secret', 'a password login reads the list again with the password')
+  eq(#asked, 0, 'and asks nothing')
+
+  G.password, G.gtoken = 'chaos-sso1:' .. ('0f'):rep(32), 'chaos-sso'
+  CharacterList.show()
+  env.CharSelect.afterCreate('Newbie')
+  eq(#logins, 1, 'the used token is not sent to the account login again')
+  eq(asked[1]:find('Newbie was created', 1, true), 1, 'the provider login starts again and says why')
+  eq(hidden, true, 'back at the login window')
+
+  CharacterList.show()
+  now = now + 1200
+  CharacterList.doLogin()
+  eq(entered, 1, '20 minutes in the list: the token still enters')
+  signals.onGameStart() online = true
+  now = now + 1200
+  CharacterList.doLogin()
+  eq(entered, 2, '20 minutes of play: the token still enters')
+  signals.onGameStart()
+  now = now + 2400
+  CharacterList.doLogin()
+  eq(entered, 2, '40 minutes of play: the token the server would refuse is not sent')
+  eq(left, 1, 'the game is left first')
+  eq(#asked, 1, 'nothing opens over the running game')
+  online = false
+  signals.onGameEnd()
+  for _, f in ipairs(scheduled) do f() end
+  eq(#asked, 2, 'then the provider login starts again')
+  signals.onGameEnd()
+  eq(#scheduled, 1, 'once')
+  CharacterList.doLogin()
+  eq(#asked, 3, 'offline: at once')
+
+  G.password = 'secret'
+  CharacterList.doLogin()
+  eq(entered, 3, 'a password has no window')
+  os.time = realTime
+end
 print('charselect_test: ' .. n .. ' checks OK')

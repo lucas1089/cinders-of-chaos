@@ -118,4 +118,17 @@ with tempfile.TemporaryDirectory() as tmp:
     for rel in files:
         eq(get(data, rel), before[rel], 'idempotent: ' + rel)
 
+# the hints: from the base text and from what this step wrote before 2026-12-16, both to the menu path of today
+POTION, NPC = 'scripts/customs/actions/double_exp_potion.lua', 'npc/scripts/task.lua'
+for potion, npc in (('type: !exp to show the remaining time.', 'Say {!ancestral} to see information about your current task.'),
+                    ('Character > Character Info shows the remaining time.',
+                     'Your current task: Character > Character Info, in the menu.')):
+    with tempfile.TemporaryDirectory() as tmp:
+        put(tmp, POTION, 'say("Active, %s")\n' % potion)
+        put(tmp, NPC, 'say("%s")\n' % npc)
+        run(tmp)
+        eq(get(tmp, POTION), 'say("Active, Hero > Character Info shows the remaining time.")\n', 'potion hint')
+        eq(get(tmp, NPC), 'say("Your current task: Hero > Character Info, in the menu.")\n', 'NPC hint')
+        eq('nothing to do' in run(tmp), True, 'hints: a second run changes nothing')
+
 print('install_commands_test: OK (%d checks)' % checks)

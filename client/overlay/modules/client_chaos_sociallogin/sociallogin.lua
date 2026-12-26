@@ -10,12 +10,14 @@
 --     starts nor when the character list comes. The two boxes stay as the player left them.
 --   * the launcher's "Entrar com Google / Discord" starts the client with CINDERS_SOCIAL=<provider>: once the providers
 --     are known, that login starts by itself (once per client start).
+--   * again(note): the same provider once more, when the character select cannot use the one-time token again.
 
 ChaosSocialLogin = {}
 local Core = SocialLoginCore
 
 local providers = {}
-local current            -- { req, box, startedAt, event }
+local current            -- { req, box, startedAt, event, provider }
+local lastProvider       -- the provider of the last login that went through
 local envUsed = false
 local fetchEvent
 local GTOKEN = 'chaos-sso' -- the stock login keeps a password with a gtoken out of the settings (entergame.lua)
@@ -61,6 +63,7 @@ local function stop()
 end
 
 local function finish(login)
+  lastProvider = current and current.provider or lastProvider
   stop()
   local eg = g_ui.getRootWidget():recursiveGetChildById('enterGame')
   if not (EnterGame and alive(eg)) then return end
@@ -105,7 +108,7 @@ local function poll()
   end)
 end
 
-function ChaosSocialLogin.start(provider)
+function ChaosSocialLogin.start(provider, note)
   if current then return end
   local url = oauthUrl()
   if not url or not Core.has(providers, provider) then
@@ -118,12 +121,19 @@ function ChaosSocialLogin.start(provider)
     local req, err = Core.checkBegin(body, url)
     if not req then current = nil showError(err) return end
     g_platform.openUrl(req.url)
-    local box = displayCancelBox(tr('Login with Google or Discord'),
+    local box = displayCancelBox(tr('Login with Google or Discord'), (note and note .. '\n\n' or '') ..
       tr('Your browser opened the website. Check that it shows this code, then sign in there:') .. '\n\n' .. req.code
       .. '\n\n' .. tr('The game logs in by itself when you are done.'))
-    current = { req = req, box = box, startedAt = os.time() }
+    current = { req = req, box = box, startedAt = os.time(), provider = provider }
     current.event = scheduleEvent(poll, req.interval * 1000)
   end)
+end
+
+-- the last provider login once more; note = the line above the code. false: there was none
+function ChaosSocialLogin.again(note)
+  if not lastProvider then return false end
+  ChaosSocialLogin.start(lastProvider, note)
+  return true
 end
 
 local function applyProviders(list)

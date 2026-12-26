@@ -102,8 +102,8 @@ function V.cells(s)
     out[#out + 1] = {
       i = num(it.i), id = num(it.id), clientId = V.clientId(it.c), name = (tostring(it.n or ''):gsub('^%l', string.upper)),
       slotText = it.sn or it.s or '', levelText = 'iLvl ' .. num(it.l), level = num(it.l),
-      priceText = V.fmtNum(it.p) .. ' gold', priceColor = it.sold and V.COLORS.sold or (afford and V.COLORS.gold or V.COLORS.bad),
-      sold = it.sold == true, canBuy = can, buyText = it.sold and 'Sold' or ('Buy ' .. V.short(it.p)),
+      priceText = tr('%s gold', V.fmtNum(it.p)), priceColor = it.sold and V.COLORS.sold or (afford and V.COLORS.gold or V.COLORS.bad),
+      sold = it.sold == true, canBuy = can, buyText = it.sold and tr('Sold') or tr('Buy %s', V.short(it.p)),
       tip = tr('%s\n%s, item level %d\nRarity: sealed until bought\nPrice: %s gold\n%s',
         (tostring(it.n or ''):gsub('^%l', string.upper)), it.sn or it.s or '', num(it.l), V.fmtNum(it.p), why)
     }

@@ -25,11 +25,12 @@
   const opts = (rows, v) => rows.map(([k, t]) => `<option value="${esc(k)}"${String(k) === String(v) ? ' selected' : ''}>${esc(t)}</option>`).join('');
   const field = (label, inner) => `<label class="obj-f"><span>${esc(label)}</span>${inner}</label>`;
 
+  const me = window.ForgeBridge.page({ tab: 'items', name: 'Montar único', modal: 'modal-uniques', draft: () => st.u, loaded: () => st.d, reload: () => open(st.was) });
   async function open(id) {
-    B().openModal('modal-uniques'); box().innerHTML = '<p class="muted">Lendo as peças e as regras dos itens.</p>';
+    me.base(); clearTimeout(st.wait); st.asked += 1; B().openModal('modal-uniques'); box().innerHTML = '<p class="muted">Lendo as peças e as regras dos itens.</p>';
     st.d = await M().load('unique'); const old = st.d.mine.find((u) => u.id === id);
     Object.assign(st, { u: old ? JSON.parse(JSON.stringify(old)) : null, was: old ? id : 0, out: null, force: null, q: '' });
-    if (old) st.kind = piece().kind;
+    me.base(); if (old) st.kind = piece().kind;
     draw(); if (old) await ask();
   }
   /** a piece is chosen: the game's own numbers for it, a level of its own */
@@ -37,7 +38,7 @@
     const p = st.d.pieces.find((q) => q.id === id), keep = st.u || { name: '', article: 'the', text: '', textPt: '', tier: 'boss', chance: 10, passive: { name: '', namePt: '', family: 'mark', set: {} } };
     st.u = { ...keep, id, level: Math.max(8, p.level), lines: p.lines, attributes: [], monsters: [] }; st.was = 0; await numbers(); draw();
   }
-  async function numbers() { const u = st.u, r = await M().must('unique', 'suggest', { id: u.id, level: u.level, lines: u.lines }); u.attributes = r.attributes; u.monsters = r.monsters; st.from = r.from; st.force = null; await ask(); }
+  async function numbers() { const u = st.u, sent = { id: u.id, level: u.level, lines: u.lines }, r = await M().must('unique', 'suggest', sent); if (st.u !== u || u.id !== sent.id || u.level !== sent.level || u.lines !== sent.lines) return; u.attributes = r.attributes; u.monsters = r.monsters; st.from = r.from; st.force = null; await ask(); }
 
   function draw() {
     const d = st.d, u = st.u, mine = d.mine.length ? `<div class="chip-row">${d.mine.map((q) => `<button type="button" class="btn-chip${u && u.id === q.id ? ' active' : ''}" data-mine="${q.id}">${esc(q.name)}, nível ${q.level}</button>`).join('')}</div>` : '';
@@ -97,7 +98,7 @@
     $('um-mon').onchange = (e) => { if (list.some((m) => m.name === e.target.value)) { u.monsters.push(e.target.value); who(); soon(); } };
   }
 
-  const soon = () => { st.stale = true; st.force = null; show(); clearTimeout(st.wait); st.wait = setTimeout(() => go(ask), 400); };
+  const soon = () => { st.stale = true; st.asked += 1; st.force = null; show(); clearTimeout(st.wait); st.wait = setTimeout(() => go(ask), 400); };
   async function ask() {
     st.stale = true; const mine = ++st.asked, { ok, data } = await M().post('unique', 'play', st.u); if (mine !== st.asked) return;
     st.stale = false; st.out = ok ? data : { ...(st.out || { numbers: [], gain: {}, limit: [], like: [], notes: [], en: '', pt: '' }), problems: [data.error] }; if ($('um-card')) { near(); show(); }
@@ -121,14 +122,14 @@
   async function work(fn) { st.busy = true; show(); try { await fn(); } finally { st.busy = false; show(); } }
   const remake = () => work(async () => { await M().follow(await M().must('unique', 'remake', {}), $('um-job') || box(), 'Refazendo o que lê os itens'); });
   const doing = {
-    numbers: () => work(async () => { await numbers(); draw(); }), judge: () => work(async () => { $('um-force').innerHTML = '<p class="muted">Fazendo as contas.</p>'; st.force = await M().must('unique', 'judge', st.u); }),
+    numbers: () => work(async () => { await numbers(); draw(); }), judge: () => work(async () => { $('um-force').innerHTML = '<p class="muted">Fazendo as contas.</p>'; const mine = st.asked, r = await M().must('unique', 'judge', st.u); if (mine === st.asked) st.force = r; }), // an edit since then: the answer is for another item
     try: () => work(async () => { await M().follow(await M().must('unique', 'try', st.u), $('um-job'), 'Testando numa cópia'); }),
     save: () => M().save('unique', st.u, async () => { const id = st.u.id; await open(id); await remake(); }),
     remove: () => { B().toast('Quem já tem o item fica com ele. Ele só para de cair.'); return M().save('unique', { id: st.u.id, remove: true }, async () => { await open(0); await remake(); }); },
   };
   function wire(el) {
     const every = (q, fn) => el.querySelectorAll(q).forEach(fn);
-    every('[data-do]', (b) => { b.onclick = () => go(doing[b.dataset.do]); }); every('[data-kind]', (b) => { b.onclick = () => { st.kind = b.dataset.kind; every('[data-kind]', (q) => q.classList.toggle('active', q === b)); pieces(); }; }); every('[data-mine]', (b) => { b.onclick = () => go(() => open(Number(b.dataset.mine))); });
+    every('[data-do]', (b) => { b.onclick = () => go(doing[b.dataset.do]); }); every('[data-kind]', (b) => { b.onclick = () => { st.kind = b.dataset.kind; every('[data-kind]', (q) => q.classList.toggle('active', q === b)); pieces(); }; }); every('[data-mine]', (b) => { b.onclick = () => { if (me.leave()) go(() => open(Number(b.dataset.mine))); }; });
     every('#um-q', (i) => { i.oninput = () => { st.q = i.value.trim(); pieces(); }; });
     every('[data-line]', (b) => { b.onclick = () => { const k = b.dataset.line, u = st.u; u.lines = Object.keys(LINE).filter((q) => (q === k) !== u.lines.includes(q)).join(''); b.classList.toggle('active', u.lines.includes(k)); b.setAttribute('aria-pressed', u.lines.includes(k)); soon(); }; });
     every('[data-u]', (i) => { i.oninput = () => { const k = i.dataset.u; st.u[k] = i.type === 'number' ? Number(i.value) : i.value; if (k === 'tier') who(); if (k === 'level') box().querySelector('[data-do=numbers]').textContent = `Sugerir para o nível ${st.u.level}`; soon(); }; });

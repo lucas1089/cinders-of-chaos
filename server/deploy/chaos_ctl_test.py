@@ -118,7 +118,8 @@ case "$*" in
   *StandardOutput*) [ -n "${STUB_SVCLOG:-}" ] && echo "append:$STUB_SVCLOG" || echo journal ;;
   list-unit-files*) printf 'chaos-backup.timer enabled\nchaos-helpai.service enabled\nchaos-server.service enabled\napache2.service enabled\nssh.service enabled\n' ;;
   is-active*) if [ -n "${STUB_NOUNIT:-}" ]; then echo inactive; exit 4; else echo active; fi ;;
-  show*) echo "Tue 2026-10-20 06:00:01 UTC" ;;
+  # as systemd does, in the zone of the caller (a machine on America/Sao_Paulo prints -03)
+  show*) TZ="${TZ:-America/Sao_Paulo}" date -d @1792476001 '+%a %Y-%m-%d %H:%M:%S %Z' ;;
   *) [ -z "${STUB_NOUNIT:-}" ] || { echo "Failed to $1 $2.service: Unit $2.service not found." >&2; exit 5; } ;;
 esac
 exit 0
@@ -267,6 +268,7 @@ def main(argv=()):
         out = dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
         check(r.returncode == 0, 'status runs')
         check(out.get('service') == 'active', 'status: service')
+        check(out.get('since') == 'Tue 2026-10-20 06:00:01 UTC', 'status: since in UTC: %s' % out.get('since'))
         check(out.get('players') == '7', 'status: players from the database')
         check(out.get('errors') == '1', 'status: one Lua error in the log')
         check(out.get('backup') == 'none', 'status: no backup yet')
@@ -3978,7 +3980,7 @@ case "$*" in
   enable*) touch "$STUB/enabled" ;;
   start*|restart*) touch "$STUB/active" ;;
   stop*) rm -f "$STUB/active" ;;
-  show*) echo "Tue 2026-10-20 06:00:01 UTC" ;;
+  show*) TZ="${TZ:-America/Sao_Paulo}" date -d @1792476001 '+%a %Y-%m-%d %H:%M:%S %Z' ;;
 esac
 exit 0
 '''
@@ -4054,7 +4056,8 @@ exit 0
                    CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'), CHAOS_LOG=os.path.join(tmp, 'no.log'),
                    CHAOS_BOT_USER=me, CHAOS_BOT_ENV=envf, CHAOS_BOT_DIR=botdir, CHAOS_BOT_DATA=data, CHAOS_BOT_LOG=blog,
                    CHAOS_BOT_PYTHON=os.path.join(stub, 'fakepython'), CHAOS_BOT_WAIT='0', CHAOS_SYSTEMD_DIR=sysd,
-                   CHAOS_LOGROTATE_FILE=os.path.join(tmp, 'logrotate-chaos'))
+                   CHAOS_LOGROTATE_FILE=os.path.join(tmp, 'logrotate-chaos'),
+                   CHAOS_DEPLOY_STATE=os.path.join(tmp, 'deploy.state'))
         for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
             env.pop(k, None)
         seen = []
@@ -4113,7 +4116,8 @@ exit 0
               in sunit and 'append:%s/discord-bot-sync.log' % os.path.dirname(blog) in sunit
               and '/opt/chaos' not in sunit and '/var/lib/chaos' not in sunit, 'the sync unit gets the paths: ' + sunit)
         check(' --site-launcher ' in sunit and '/plugins/chaos/assets/launcher' in sunit
-              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0],
+              and '/plugins/chaos/assets' in sunit.split('ReadWritePaths=')[1].splitlines()[0]
+              and ' --state ' + os.path.join(tmp, 'deploy.state') + '\n' in sunit,
               'the sync unit copies the launcher pictures to the site (O552): ' + sunit)
         check(os.path.exists(os.path.join(sysd, 'chaos-discordbot-sync.timer'))
               and 'systemctl enable --now chaos-discordbot-sync.timer' in c, 'the sync timer is installed and started')
@@ -4233,6 +4237,7 @@ exit 0
         check('site link' not in r.stdout and ('\n' + open(envf).read()).count('\nDISCORD_BOT_SITE_URL=') == 1, 'copied once: %r %r' % (r.stdout[-300:] + r.stderr[-300:], open(envf).read()[-300:]))
         check(run('set', 'DISCORD_BOT_SITE_URL', stdin='https://jogo.cinders.example\n').returncode == 0
               and kvs(run('status')).get('site_url') == 'https://jogo.cinders.example', 'set the site url')
+        check(kvs(run('status')).get('since') == 'Tue 2026-10-20 06:00:01 UTC', 'the bot start time in UTC')
         for bad in ('http://x.org', 'https://x.org/a b', 'https://x.org/?a=1', 'ftp://x'):
             check(run('set', 'DISCORD_BOT_SITE_URL', stdin=bad + '\n').returncode != 0, 'DISCORD_BOT_SITE_URL refuses ' + bad)
         k = kvs(run('status'))
@@ -6092,10 +6097,11 @@ esac
             data = []
             for kind, n, sha in rows:
                 tag, asset = {'winpkg': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),
+                              'half': ('winpkg-%d', 'CindersOfChaos-Server-Linux.tar.gz'),  # a run that still builds (O1168)
                               'android': ('android-%d', 'CindersOfChaos-Android.apk'),
                               'admin': ('adminapp-%d', 'CindersAdmin.apk')}[kind]
                 data.append({'tag_name': tag % n, 'draft': False, 'target_commitish': sha,
-                             'assets': [{'name': asset}]})
+                             'assets': [{'name': asset}] + [{'name': 'CindersOfChaos-Client-' + c} for c in ('Windows.zip', 'Linux.tar.gz') if kind == 'winpkg']})
             put('releases.json', json.dumps(data))
 
         def ci(state):
@@ -6213,6 +6219,8 @@ esac
         check(r.returncode == 0 and not dispatches() and s.get('prep_result') == 'nothing', 'prep: nothing changed: %s' % s)
         # a server patch: the Windows package with the same client number; android and admin app stay
         head = commit({'server/src-patches/0002-b.patch': 'b\n'}, 'engine patch')
+        # a run of this very commit that failed after the Linux server is no release (O1168): the build is started again
+        releases(('half', 131, head), ('winpkg', 130, base), ('android', 30, base), ('admin', 50, base))
         r = run('run-prep', '--foreground')
         d = dispatches()
         s = st()

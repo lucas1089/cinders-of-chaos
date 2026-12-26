@@ -415,27 +415,40 @@ class OtbmDoc:
 
 # ---------------------------------------------------------------- the two XML files beside a map
 def read_spawns(raw: bytes) -> List[Dict[str, Any]]:
-    """[{x, y, z, r, m: [[name, dx, dy, seconds, npc, direction], ...]}]"""
+    """[{x, y, z, r, m: [[name, dx, dy, seconds, npc, direction], ...]}]; a creature without a direction faces north (0), as on the server.
+    Marks the install tools put on a tag (chaoshunt, chaoscontent ...) stay: `a` of the spawn, a seventh value of the creature"""
     out = []
     for sp in ET.fromstring(raw).findall("spawn"):
         g = sp.get
         rec = {"x": int(g("centerx") or 0), "y": int(g("centery") or 0), "z": int(g("centerz") or 7), "r": int(g("radius") or 1), "m": []}
+        marks = {k: v for k, v in sp.attrib.items() if k not in ("centerx", "centery", "centerz", "radius")}
+        if marks:
+            rec["a"] = marks
         for m in sp:
             if m.tag in ("monster", "npc") and m.get("name"):
                 rec["m"].append([m.get("name"), int(m.get("x") or 0), int(m.get("y") or 0), int(m.get("spawntime") or 60),
-                                 1 if m.tag == "npc" else 0, int(m.get("direction") or 2)])
+                                 1 if m.tag == "npc" else 0, int(m.get("direction") or 0)])
+                marks = {k: v for k, v in m.attrib.items() if k not in ("name", "x", "y", "z", "spawntime", "direction")}
+                if marks:
+                    rec["m"][-1].append(marks)
         out.append(rec)
     return out
+
+
+def _marks(rows: Dict[str, Any]) -> str:
+    if not all(re.fullmatch(r"[A-Za-z_][\w.-]*", k) for k in rows):
+        raise ValueError("Marca de spawn inválida.")
+    return "".join(f" {k}={quoteattr(str(v))}" for k, v in rows.items())
 
 
 def write_spawns(spawns: List[Dict[str, Any]]) -> bytes:
     o = ['<?xml version="1.0"?>', "<spawns>"]
     for s in spawns:
-        o.append('\t<spawn centerx="%d" centery="%d" centerz="%d" radius="%d">' % (s["x"], s["y"], s["z"], s["r"]))
-        for name, dx, dy, secs, npc, direction in s["m"]:
-            o.append('\t\t<%s name=%s x="%d" y="%d" z="%d" spawntime="%d"%s />' % (
+        o.append('\t<spawn centerx="%d" centery="%d" centerz="%d" radius="%d"%s>' % (s["x"], s["y"], s["z"], s["r"], _marks(s.get("a") or {})))
+        for name, dx, dy, secs, npc, direction, *more in s["m"]:
+            o.append('\t\t<%s name=%s x="%d" y="%d" z="%d" spawntime="%d"%s%s />' % (
                 "npc" if npc else "monster", quoteattr(str(name)), dx, dy, s["z"], secs,
-                "" if int(direction) == 2 else ' direction="%d"' % int(direction)))
+                "" if int(direction) == 0 else ' direction="%d"' % int(direction), _marks(more[0]) if more else ""))
         o.append("\t</spawn>")
     return ("\n".join(o + ["</spawns>", ""])).encode("utf-8")
 

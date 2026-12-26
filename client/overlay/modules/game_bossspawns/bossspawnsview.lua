@@ -52,7 +52,7 @@ function V.status(row, elapsed)
   local left = row['in'] ~= nil and math.max(0, num(row['in']) - num(elapsed)) or nil
   if st == 'alive' then
     local n = num(row.alive)
-    return n > 1 and tr('Alive (%d)', n) or 'Alive', V.COLORS.alive
+    return n > 1 and tr('Alive (%d)', n) or tr('Alive'), V.COLORS.alive
   elseif st == 'respawn' then
     if left and left > 0 then return tr('Respawns in %s', V.countdown(left)), V.COLORS.respawn end
     return tr('Respawn due'), V.COLORS.due
@@ -67,7 +67,7 @@ function V.status(row, elapsed)
     return tr('On demand'), V.COLORS.ondemand
   elseif st == 'cooldown' then
     if left and left > 0 then return tr('Your cooldown %s', V.countdown(left)), V.COLORS.cooldown end
-    return 'Ready', V.COLORS.ready
+    return tr('Ready'), V.COLORS.ready
   end
   return tr('Not seen yet'), V.COLORS.unknown
 end
@@ -79,9 +79,8 @@ function V.statusSub(row, elapsed)
     return tostring(row.at)
   end
   if row.ago ~= nil then
-    local text = 'Slain ' .. V.ago(num(row.ago) + num(elapsed))
-    if row.by then text = text .. ' by ' .. tostring(row.by) end
-    return text
+    local ago = V.ago(num(row.ago) + num(elapsed))
+    return row.by and tr('Slain %s by %s', ago, tostring(row.by)) or tr('Slain %s', ago)
   end
   if row.st == 'ondemand' or row.st == 'cooldown' or row.st == 'random' then
     return tostring(row.sh or row.tx or '')
@@ -114,15 +113,15 @@ function V.tooltip(row, elapsed)
   row = type(row) == 'table' and row or {}
   local lines = { tostring(row.n or '?') }
   if row.tx and row.tx ~= '' then lines[#lines + 1] = tostring(row.tx) end
-  if row.at then lines[#lines + 1] = 'Next: ' .. tostring(row.at) end
+  if row.at then lines[#lines + 1] = tr('Next: %s', tostring(row.at)) end
   if row.ago ~= nil then
-    local line = tr('Last kill: %s', V.ago(num(row.ago) + num(elapsed)))
-    if row.by then line = line .. ' by ' .. tostring(row.by) end
+    local ago = V.ago(num(row.ago) + num(elapsed))
+    local line = row.by and tr('Last kill: %s by %s', ago, tostring(row.by)) or tr('Last kill: %s', ago)
     if num(row.kills) > 0 then line = line .. tr(' (%d kills)', num(row.kills)) end
     lines[#lines + 1] = line
   end
   local c = V.coords(row.p)
-  if c ~= '' then lines[#lines + 1] = 'Position: ' .. c end
+  if c ~= '' then lines[#lines + 1] = tr('Position: %s', c) end
   return table.concat(lines, '\n')
 end
 

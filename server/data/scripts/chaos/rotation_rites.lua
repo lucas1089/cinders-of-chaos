@@ -44,7 +44,13 @@ local function onTree(player, bonuses)
 	local f = C.flagsOf(bonuses)
 	M.flags[player:getId()] = (f.narrow or f.echo) and f or nil
 end
-ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = onTree
+M.onTree = onTree
+if not M.listening then -- one listener for good; it calls the code of the last load (O1168)
+	M.listening = true
+	ChaosPassiveTree.listeners[#ChaosPassiveTree.listeners + 1] = function(...)
+		return M.onTree(...)
+	end
+end
 
 local logout = CreatureEvent("ChaosRotationRitesLogout")
 function logout.onLogout(player)

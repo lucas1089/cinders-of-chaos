@@ -88,8 +88,8 @@ end
 -- the extra line under a row: title and reward
 function V.extraText(row)
   local parts = {}
-  if row.ti and row.ti ~= '' then parts[#parts + 1] = 'Title: ' .. row.ti end
-  if row.r and row.r ~= '' then parts[#parts + 1] = 'Reward: ' .. row.r end
+  if row.ti and row.ti ~= '' then parts[#parts + 1] = tr('Title: %s', row.ti) end
+  if row.r and row.r ~= '' then parts[#parts + 1] = tr('Reward: %s', row.r) end
   return table.concat(parts, '   -   ')
 end
 
@@ -161,7 +161,7 @@ end
 function V.rewardTooltip(r, ap)
   local lines = { string.format('%s  -  %s', r.n or '?', V.kindName(r.k)) }
   if r.d and r.d ~= '' then lines[#lines + 1] = r.d end
-  if r.c then lines[#lines + 1] = 'Colour: ' .. r.c end
+  if r.c then lines[#lines + 1] = tr('Colour: %s', r.c) end
   if r.a then lines[#lines + 1] = tr('Label background: %s', r.a:sub(1, 7)) end
   if r.p then
     if num(ap) >= num(r.p) then
@@ -170,7 +170,7 @@ function V.rewardTooltip(r, ap)
       lines[#lines + 1] = tr('Unlocks at %s account points (%s to go).', group(num(r.p)), group(num(r.p) - num(ap)))
     end
   end
-  if r.ti then lines[#lines + 1] = 'Title: ' .. r.ti end
+  if r.ti then lines[#lines + 1] = tr('Title: %s', r.ti) end
   lines[#lines + 1] = r.o and tr('Owned: choose it in Hero > Cosmetics.') or tr('Earned by playing, never sold.')
   return table.concat(lines, '\n')
 end
@@ -180,7 +180,7 @@ function V.categoryReward(track, key)
   for _, c in ipairs(type(track) == 'table' and type(track.cats) == 'table' and track.cats or {}) do
     if c.key == key then
       return tr('Complete all %d: title %s + %s (%s)%s', num(c.t), c.ti or '?', c.n or '?', V.kindName(c.k),
-        num(c.x) == 1 and '  -  done' or '')
+        num(c.x) == 1 and tr('  -  done') or '')
     end
   end
   return nil
@@ -202,18 +202,18 @@ function V.trackRows(track)
   local ap = num(track and track.ap)
   for _, s in ipairs(steps(track)) do
     local done = ap >= num(s.p)
-    out[#out + 1] = { name = s.n or '?', right = group(num(s.p)) .. ' pts', desc = V.shortDesc(s.d),
-      extra = V.kindName(s.k) .. (s.o and '  -  owned' or ''), done = done, color = s.c, accent = s.a,
+    out[#out + 1] = { name = s.n or '?', right = tr('%s pts', group(num(s.p))), desc = V.shortDesc(s.d),
+      extra = V.kindName(s.k) .. (s.o and tr('  -  owned') or ''), done = done, color = s.c, accent = s.a,
       percent = done and 100 or math.floor(math.min(ap, num(s.p)) * 100 / math.max(1, num(s.p))),
-      progress = done and 'Unlocked' or (tr('%s / %s account points', group(ap), group(num(s.p)))),
+      progress = done and tr('Unlocked') or (tr('%s / %s account points', group(ap), group(num(s.p)))),
       tip = V.rewardTooltip(s, ap) }
   end
   for _, c in ipairs(type(track) == 'table' and type(track.cats) == 'table' and track.cats or {}) do
     local done = num(c.x) == 1
-    out[#out + 1] = { name = string.format('%s: %s', c.cn or c.key or '?', c.n or '?'), right = 'Category',
-      desc = V.shortDesc(c.d), extra = 'Title: ' .. (c.ti or '?') .. '   -   ' .. V.kindName(c.k) .. (c.o and '  -  owned' or ''),
+    out[#out + 1] = { name = string.format('%s: %s', c.cn or c.key or '?', c.n or '?'), right = tr('Category'),
+      desc = V.shortDesc(c.d), extra = tr('Title: %s', c.ti or '?') .. '   -   ' .. V.kindName(c.k) .. (c.o and tr('  -  owned') or ''),
       done = done, color = c.c, accent = c.a, percent = num(c.t) > 0 and math.floor(math.min(num(c.dn), num(c.t)) * 100 / num(c.t)) or 0,
-      progress = done and 'Complete' or (group(num(c.dn)) .. ' / ' .. group(num(c.t)) .. ' achievements'),
+      progress = done and tr('Complete') or tr('%s / %s achievements', group(num(c.dn)), group(num(c.t))),
       tip = V.rewardTooltip(c, ap) }
   end
   return out

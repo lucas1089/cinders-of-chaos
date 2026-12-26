@@ -9,13 +9,14 @@
   const w = () => st.w[st.lang], full = () => `${w().post}${st.beta && w().date ? `\n\n${w().date}` : ''}\n${w().site}`.trim();
 
   async function activate() { if (!st.d) { $('studio-body').innerHTML = '<p class="muted">Abrindo o estúdio.</p>'; st.d = (await B().api('/api/studio')).data; await pick(st.d.subjects.zone[0].key); } else draw(); }
-  async function pick(key) { st.key = key; st.f = await send('facts', { kind: st.kind, key }); st.w = JSON.parse(JSON.stringify(st.f.words)); st.who = st.f.who.slice(0, 3).map((q) => q.key); st.pic = null; draw(); paint(); read(); }
+  async function pick(key) { st.key = key; const kind = st.kind, f = await send('facts', { kind, key }); if (st.key !== key || st.kind !== kind) return; st.f = f; st.w = JSON.parse(JSON.stringify(st.f.words)); st.who = st.f.who.slice(0, 3).map((q) => q.key); st.pic = null; draw(); paint(); read(); }
   async function paint() {
-    const mine = ++st.turn, el = $('su-pic'); if (el) el.classList.add('busy');
+    clearTimeout(st.wait); old(); const mine = ++st.turn, el = $('su-pic'); if (el) el.classList.add('busy');
     try { const p = await send('picture', { kind: st.kind, key: st.key, lang: st.lang, format: st.format, kicker: w().kicker, title: w().title, line: w().line, date: st.beta ? w().date : '', own: st.own, dark: st.dark / 100, who: st.who }); if (mine !== st.turn) return; st.pic = p; st.error = ''; } catch (e) { if (mine !== st.turn) return; st.error = e.message; }
     see();
   }
-  const soon = () => { clearTimeout(st.wait); st.wait = setTimeout(paint, 500); };
+  const old = () => { const b = $('su-save'); if (b) b.disabled = true; }; // the picture on screen no longer says what the fields say
+  const soon = () => { st.turn += 1; old(); clearTimeout(st.wait); st.wait = setTimeout(paint, 500); };
   async function read() { const d = await send('read', { text: `${w().title}\n${w().line}\n${full()}`, lang: st.lang }); st.told = d.told; const el = $('su-told'); if (el) el.innerHTML = told(); }
   const told = () => st.told.map((t) => `<p class="cf-up">${esc(t)}</p>`).join('');
   function see() {

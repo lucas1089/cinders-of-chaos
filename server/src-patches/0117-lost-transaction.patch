@@ -1,0 +1,239 @@
+# A transaction that lost its connection is over (server/README.md "Lost connection inside a transaction").
+# Database::executeQuery and storeQuery repeat a statement after a reconnect. Inside a transaction the database had already
+# rolled the earlier statements back, so the rest ran alone, each written at once: items twice in a house or a backpack (the
+# INSERT without its DELETE), coins of a paid order given twice (the credit without its status). Now the statement that meets
+# the loss fails, and so does every one after it until the transaction ends; COMMIT answers false. The same after a deadlock,
+# which rolls the whole transaction back too. A statement outside a transaction is still repeated.
+# New src/chaostxn.h (pure). Tests: server/tools/chaostxn_test.cpp, server/tools/lost_transaction_patch_test.py.
+# Applies with --fuzz=0 after 0001-0116.
+diff --git a/src/chaostxn.h b/src/chaostxn.h
+--- /dev/null
++++ b/src/chaostxn.h
+@@ -0,0 +1,85 @@
++// Chaos (patch 0117): a transaction that lost its connection is over.
++// The database rolls an open transaction back when the connection goes away. Database::executeQuery repeats a statement after a
++// reconnect, so the rest of the transaction ran alone, one statement at a time, without the statements before the loss. Now the
++// statement that meets the loss fails, and so does every one after it, until the transaction ends.
++// Pure: no database here. Test: server/tools/chaostxn_test.cpp
++#ifndef FS_CHAOSTXN_H
++#define FS_CHAOSTXN_H
++
++#include <cctype>
++#include <string>
++
++namespace ChaosTxn {
++
++enum class Head { Begin, Commit, Rollback, Other };
++
++// the first word of a statement (START needs its TRANSACTION), in any letter case
++inline Head headOf(const std::string& sql)
++{
++	size_t i = 0;
++	auto word = [&]() {
++		while (i < sql.size() && std::isspace(static_cast<unsigned char>(sql[i]))) {
++			++i;
++		}
++		std::string w;
++		while (i < sql.size() && w.size() < 16 && std::isalpha(static_cast<unsigned char>(sql[i]))) {
++			w.push_back(static_cast<char>(std::toupper(static_cast<unsigned char>(sql[i++]))));
++		}
++		return w;
++	};
++	const std::string first = word();
++	if (first == "BEGIN" || (first == "START" && word() == "TRANSACTION")) {
++		return Head::Begin;
++	}
++	return first == "COMMIT" ? Head::Commit : first == "ROLLBACK" ? Head::Rollback : Head::Other;
++}
++
++class Guard
++{
++	public:
++		// false: the statement must not run, its transaction is gone. A COMMIT is refused too and ends the lost transaction,
++		// so a caller that does not look at the answer does not block what comes next
++		bool allows(Head head) {
++			if (!lost || head == Head::Begin || head == Head::Rollback) {
++				return true;
++			}
++			if (head == Head::Commit) {
++				end();
++			}
++			return false;
++		}
++
++		// a statement met a lost connection, or a deadlock (the database rolled the whole transaction back).
++		// true: it must not be repeated
++		bool broke(Head head) {
++			if (!open || head == Head::Begin || head == Head::Rollback) {
++				return false; // nothing before it is lost: repeat it, as before
++			}
++			if (head == Head::Commit) {
++				end();
++			} else {
++				lost = true;
++			}
++			return true;
++		}
++
++		void done(Head head) {
++			if (head == Head::Begin) {
++				open = true;
++				lost = false;
++			} else if (head != Head::Other) {
++				end();
++			}
++		}
++
++		void end() { open = lost = false; }
++		bool isLost() const { return lost; }
++
++	private:
++		bool open = false;
++		bool lost = false;
++};
++
++}
++
++#endif
+diff --git a/src/database.cpp b/src/database.cpp
+--- a/src/database.cpp
++++ b/src/database.cpp
+@@ -66,6 +66,7 @@
+ 			std::chrono::steady_clock::now() - start).count(), 0);
+ 	}
+ 	LoginPrefetch::transactionEnd(prefetchTxn); // Chaos (patch 0031)
++	txnGuard.end(); // Chaos (patch 0117)
+ 	if (!ok) {
+ 		std::cout << "[Error - mysql_rollback] Message: " << mysql_error(handle) << std::endl;
+ 		databaseLock.unlock();
+@@ -78,6 +79,12 @@
+ 
+ bool Database::commit()
+ {
++	// Chaos (patch 0117): the connection was lost inside this transaction, the database rolled it back
++	if (!txnGuard.allows(ChaosTxn::Head::Commit)) {
++		LoginPrefetch::transactionEnd(prefetchTxn);
++		databaseLock.unlock();
++		return false;
++	}
+ 	// Chaos (patch 0027): slow task log, the database part (dispatcher thread only): a COMMIT waits for the database's
+ 	// log flush
+ 	const bool timed = TaskTiming::current != nullptr;
+@@ -89,6 +96,7 @@
+ 	}
+ 	// Chaos (patch 0031): the transaction's writes count from here (a failed COMMIT too: more invalidation, never less)
+ 	LoginPrefetch::transactionEnd(prefetchTxn);
++	txnGuard.end(); // Chaos (patch 0117)
+ 	if (!ok) {
+ 		std::cout << "[Error - mysql_commit] Message: " << mysql_error(handle) << std::endl;
+ 		databaseLock.unlock();
+@@ -99,6 +107,18 @@
+ 	return true;
+ }
+ 
++// Chaos (patch 0117): true when this error ended the open transaction, so its statement must not be repeated
++bool Database::txnBroke(unsigned int error, ChaosTxn::Head head)
++{
++	const bool gone = error == CR_SERVER_LOST || error == CR_SERVER_GONE_ERROR || error == CR_CONN_HOST_ERROR ||
++		error == 1053/*ER_SERVER_SHUTDOWN*/ || error == CR_CONNECTION_ERROR || error == 1213/*ER_LOCK_DEADLOCK*/;
++	if (!gone || !txnGuard.broke(head)) {
++		return false;
++	}
++	std::cout << "[Warning - Database] The open transaction is lost, nothing of it was written." << std::endl;
++	return true;
++}
++
+ bool Database::executeQuery(const std::string& query)
+ {
+ 	bool success = true;
+@@ -116,9 +136,20 @@
+ 		locked = std::chrono::steady_clock::now();
+ 	}
+ 
++	// Chaos (patch 0117): no statement of a transaction the database already rolled back
++	const ChaosTxn::Head head = ChaosTxn::headOf(query);
++	if (!txnGuard.allows(head)) {
++		databaseLock.unlock();
++		return false;
++	}
++
+ 	while (mysql_real_query(handle, query.c_str(), query.length()) != 0) {
+ 		std::cout << "[Error - mysql_real_query] Query: " << query.substr(0, 256) << std::endl << "Message: " << mysql_error(handle) << std::endl;
+ 		auto error = mysql_errno(handle);
++		if (txnBroke(error, head)) { // Chaos (patch 0117)
++			success = false;
++			break;
++		}
+ 		if (error != CR_SERVER_LOST && error != CR_SERVER_GONE_ERROR && error != CR_CONN_HOST_ERROR && error != 1053/*ER_SERVER_SHUTDOWN*/ && error != CR_CONNECTION_ERROR) {
+ 			success = false;
+ 			break;
+@@ -127,6 +158,9 @@
+ 	}
+ 
+ 	MYSQL_RES* m_res = mysql_store_result(handle);
++	if (success) {
++		txnGuard.done(head); // Chaos (patch 0117)
++	}
+ 	LoginPrefetch::statementDone(*this, prefetchTxn, query); // Chaos (patch 0031): the write clock
+ 	databaseLock.unlock();
+ 
+@@ -164,10 +198,22 @@
+ 		locked = std::chrono::steady_clock::now();
+ 	}
+ 
++	// Chaos (patch 0117): no statement of a transaction the database already rolled back
++	const ChaosTxn::Head head = ChaosTxn::headOf(query);
++	if (!txnGuard.allows(head)) {
++		databaseLock.unlock();
++		return nullptr;
++	}
++
+ 	retry:
+ 	while (mysql_real_query(handle, query.c_str(), query.length()) != 0) {
+ 		std::cout << "[Error - mysql_real_query] Query: " << query << std::endl << "Message: " << mysql_error(handle) << std::endl;
+ 		auto error = mysql_errno(handle);
++		if (txnBroke(error, head)) { // Chaos (patch 0117)
++			LoginPrefetch::statementDone(*this, prefetchTxn, query);
++			databaseLock.unlock();
++			return nullptr;
++		}
+ 		if (error != CR_SERVER_LOST && error != CR_SERVER_GONE_ERROR && error != CR_CONN_HOST_ERROR && error != 1053/*ER_SERVER_SHUTDOWN*/ && error != CR_CONNECTION_ERROR) {
+ 			break;
+ 		}
+@@ -180,6 +226,11 @@
+ 	if (res == nullptr) {
+ 		std::cout << "[Error - mysql_store_result] Query: " << query << std::endl << "Message: " << mysql_error(handle) << std::endl;
+ 		auto error = mysql_errno(handle);
++		if (txnBroke(error, head)) { // Chaos (patch 0117)
++			LoginPrefetch::statementDone(*this, prefetchTxn, query);
++			databaseLock.unlock();
++			return nullptr;
++		}
+ 		if (error != CR_SERVER_LOST && error != CR_SERVER_GONE_ERROR && error != CR_CONN_HOST_ERROR && error != 1053/*ER_SERVER_SHUTDOWN*/ && error != CR_CONNECTION_ERROR) {
+ 			LoginPrefetch::statementDone(*this, prefetchTxn, query); // Chaos (patch 0031): a write without a result
+ 			databaseLock.unlock();
+diff --git a/src/database.h b/src/database.h
+--- a/src/database.h
++++ b/src/database.h
+@@ -9,6 +9,7 @@
+ #include <mysql/mysql.h>
+ 
+ #include "chaosprefetch.h"
++#include "chaostxn.h"
+ 
+ class DBResult;
+ using DBResult_ptr = std::shared_ptr<DBResult>;
+@@ -131,11 +132,13 @@
+ 		bool beginTransaction();
+ 		bool rollback();
+ 		bool commit();
++		bool txnBroke(unsigned int error, ChaosTxn::Head head); // Chaos (patch 0117)
+ 
+ 		MYSQL* handle = nullptr;
+ 		std::recursive_mutex databaseLock;
+ 		uint64_t maxPacketSize = 1048576;
+ 		ChaosPrefetch::TxnState prefetchTxn; // Chaos (patch 0031): tables written in the open transaction
++		ChaosTxn::Guard txnGuard; // Chaos (patch 0117): no statement of a transaction that lost its connection
+ 
+ 	friend class DBTransaction;
+ };

@@ -47,7 +47,7 @@
       <h3>2. Enviar</h3><p class="muted">Guarda o mapa no projeto e abre o painel Publicar, que cria o pedido no GitHub.</p><button class="btn btn-primary" type="button" id="sd-go"${S.got && !S.got.bad ? '' : ' disabled'}>Enviar</button>
       ${worldBox(d)}
       ${d.sent.length ? `<h3>Mapas enviados</h3><div class="ed-list ed-short">${d.sent.map((m) => `<div class="ed-item"><span>${esc(m.name || m.id)}${m.error ? `<br><small class="ed-bad">${esc(m.error)}</small>` : ''}</span><small class="muted">${m.level ? `nível ${m.level[0]} a ${m.level[1]}` : ''}</small><button type="button" class="btn-chip" data-drop="${esc(m.id)}">Tirar</button></div>`).join('')}</div>` : ''}`);
-    const root = $('ed-panel'), again = () => panels.send();
+    const root = $('ed-panel'), again = () => U.againTo('send');
     ['name', 'name_en', 'city', 'lo', 'hi'].forEach((k) => { $('sd-' + k).onchange = read; });
     root.querySelectorAll('[data-at]').forEach((b) => { b.onclick = () => E.go(...b.dataset.at.split(',').map(Number)); });
     on('sd-see', () => E.go(...S.entry));
@@ -65,7 +65,7 @@
     if ($('sd-world')) on('sd-world', async () => { S.world = (await window.ForgeBridge.api('/api/publish/world')).data; await again(); });
     if ($('sd-build')) on('sd-build', async () => {
       const { ok, data } = await window.ForgeBridge.api('/api/publish/world', { method: 'POST', body: {}, allowError: true }); if (!ok) throw new Error(data.error);
-      E.toast('Pedido aceito. O mundo está sendo montado no GitHub.'); setTimeout(async () => { S.world = (await window.ForgeBridge.api('/api/publish/world')).data; if (E.T.panel === 'send') again(); }, 6000);
+      E.toast('Pedido aceito. O mundo está sendo montado no GitHub.'); setTimeout(async () => { S.world = (await window.ForgeBridge.api('/api/publish/world')).data; again(); }, 6000);
     });
     root.querySelectorAll('[data-drop]').forEach((b) => { b.onclick = U.run(async () => { if (await U.ask('Tirar este mapa do próximo mundo? O mapa do editor continua com você. Casas e itens que os jogadores deixaram nele se perdem quando o mundo novo entrar.', [], 'Tirar')) { await E.api('send-drop', { id: b.dataset.drop }); S.world = null; await again(); } }); });
   };
