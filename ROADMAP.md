@@ -1,5 +1,13 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [partida iniciada no nível 150](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51846282345), o Mystic chegou à loja com 45 doses de mana e 47.084 de ouro. Comprou 171 e saiu com 216. A simulação reproduziu a compra e chegou à meta de 300 ao reservar ouro e capacidade para as próximas pilhas. O bot também confirma a posição e a ordem de parar quando o recuo ultrapassa o prazo de espera pelo combate. Na [main desde o nível 8](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51870629367), o servidor confirmou 5 das 36 etapas. A volta até Ysolde terminou sem mana no Poço.
+
+- F1. Na [partida de nível 150](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51841746256), o Mystic recuou 48 vezes diante de grupos a caminho das Minas Rachadas. O descanso de um minuto consumia quase todo o intervalo de controle. O bot de campanha agora conta recuos concluídos e pode fugir em emergência. Na botica, repete uma leitura perdida da mochila antes de decidir a compra ou confirmar a entrega. A validação desde o nível 8 segue em separado.
+
+- F1. Os testes reproduziram uma resposta atrasada que fazia o bot voltar uma casa e perder o identificador da poção, além de um passo enviado após a ordem de parar. O bot confere a parada antes do envio, descarta respostas antigas e mantém a contagem durante a atualização da mochila. O recuo termina quando a fuga ou a reposição interrompe a caminhada. Se o escudo cai, o bot pode recalcular a rota quando estiver fora de combate e com vida recuperada.
+
+- F1. Na [volta do Poço](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51833062206), o Mystic saiu com 357 doses antes do chefe e voltou com 89 até ficar cercado sem mana. Antes do chefe do prólogo, o bot com escudo agora considera a reserva da volta se puder pagar e carregar pelo menos 100 doses adicionais. O teste local reproduziu a compra de 143 doses. Atravessar o caminho de volta ainda depende do teste em servidor.
+
 - F1. Na [ida às Minas Rachadas](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51830222107) o Mystic partiu com 361 doses de mana, gastou todas e fugiu no nível 33. Antes de atravessar para a próxima zona do Ato I, ele verifica a meta da viagem e o custo da reposição. A patrulha mantém o limite anterior. O teste de tempo restante das fendas usa o mesmo segundo para definir e consultar o prazo.
 
 - F1. Na simulação da ida a Thraxas, duas recusas a cada 23 chamadas de caminhada deixaram o bot a quatro casas do chefe em três das 23 variações. A última aproximação agora usa a mesma espera limitada por combate do restante da rota. Os três casos voltaram a alcançar o destino. A posição após a terceira tentativa também é conferida.

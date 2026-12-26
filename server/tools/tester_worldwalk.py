@@ -763,11 +763,15 @@ async def watch_supplies(io, held, dry):
     bot = bot_of(io)
     info = getattr(bot, 'helper', None)
     pots = ((info.get('info') or {}).get('potions') if isinstance(info, dict) else None) or {}
-    if held and ((held[0] > 0 and pots.get('health') == 0) or (held[1] > 0 and pots.get('mana') == 0)):
-        await io.helper('info', 'info', ANSWER)
+    # A timeout on the preceding info request may have removed the entire
+    # cache. Snapshot both counters before yielding to the refresh.
     tally = getattr(bot, 'tally', None) or {}
+    sent_health, sent_mana = tally.get('potion:health', 0), tally.get('potion:mana', 0)
+    if held and isinstance(info, dict) and any(
+            n > 0 and not pots.get(line) for line, n in zip(('health', 'mana'), held)):
+        await io.helper('info', 'info', ANSWER)
     if held and held[0] >= POTION_RESERVE[0]:
-        io.grind_health_watch = (held[0], tally.get('potion:health', 0),
+        io.grind_health_watch = (held[0], sent_health,
                                  GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
         floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
@@ -775,7 +779,7 @@ async def watch_supplies(io, held, dry):
         # starting level, stop a long pull as soon as a refill is due.
         if shield_bot(bot) and (getattr(bot, 'level', None) or 0) >= 80 and held[1] >= GRIND_RESTOCK[1]:
             floor = GRIND_RESTOCK[1]
-        io.grind_watch = (held[1], tally.get('potion:mana', 0), floor)
+        io.grind_watch = (held[1], sent_mana, floor)
 
 
 @contextmanager
@@ -1007,11 +1011,11 @@ async def fight_hold(io, secs):
     return False
 
 
-def afford_tier(line, level, want, gold):
+def afford_tier(line, level, want, gold, free=None):
     """the row of POTION_TIERS[line] a bot buys `want` of with `gold`: the strongest it drinks and can pay whole, else the plain one.
     A few strong potions left it under GRIND_RESTOCK, so it was dry. Only tiers its bag count reads (potion_ids)"""
     rows = [r for r in POTION_TIERS[line] if r[1] in potion_ids(level)[line]]
-    return next((r for r in reversed(rows) if want * r[3] <= gold), rows[0])
+    return next((r for r in reversed(rows) if want * r[3] <= gold and (free is None or want * r[4] <= free)), rows[0])
 
 
 def potion_tier(line, level):
@@ -1027,7 +1031,7 @@ def potion_ids(level):
     return {line: [r[1] for r in rows if r[0] <= lv] for line, rows in POTION_TIERS.items()}
 
 
-def health_order(level, counts, gold):
+def health_order(level, counts, gold, free=None):
     """Fill the best affordable tier to 100, crediting that tier and better ones already held.
     Only the plain tier can be ordered partially when even the cheapest refill is too dear."""
     held = 0
@@ -1037,7 +1041,7 @@ def health_order(level, counts, gold):
             continue
         held += counts.get(row[1], 0)
         missing = max(0, 100 - held)
-        if missing * row[3] <= gold or row[1] == ids[0]:
+        if row[1] == ids[0] or (missing * row[3] <= gold and (free is None or missing * row[4] <= free)):
             return row, missing
 
 
@@ -1048,7 +1052,7 @@ def potion_rows_named(shop, names):
 
 
 async def hunt_stock(io, record, stage):
-    """A missing read disables both watches. Retry once before deciding whether to hunt."""
+    """Retry a missing bag read once before deciding whether to hunt or buy."""
     held = await potion_stock(io, record, stage)
     if held is None and io.alive():
         held = await potion_stock(io, record, stage)
@@ -1061,10 +1065,16 @@ async def potion_stock(io, record, stage):
     answer = await io.helper('count ' + ' '.join(str(i) for i in ids['health'] + ids['mana']), 'count', ANSWER)
     if not isinstance(answer, dict) or answer.get('err') or not isinstance(answer.get('n'), list):
         return None
-    record[stage + '_bag'] = {k: answer[k] for k in ('slots', 'free', 'money', 'bank') if k in answer}   # an old helper: none of them
-    counts = {item['id']: item['n'] for item in answer['n'] if isinstance(item, dict)}
+    counts = {}
+    for item in answer['n']:
+        if not isinstance(item, dict) or type(item.get('id')) is not int or type(item.get('n')) is not int:
+            return None
+        if item['n'] < 0 or item['id'] in counts:
+            return None
+        counts[item['id']] = item['n']
     if not any(i in counts for i in ids['health']) or not any(i in counts for i in ids['mana']):
         return None
+    record[stage + '_bag'] = {k: answer[k] for k in ('slots', 'free', 'money', 'bank') if k in answer}   # an old helper: none of them
     health = sum(counts.get(i, 0) for i in ids['health'])
     bot = bot_of(io)
     bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}
@@ -1251,7 +1261,8 @@ def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD, mana=100):
 async def camp_potions(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        got = await potion_stock(io, record, stage)
+        # Retry the observation, never the purchase, on a lost count reply.
+        got = await hunt_stock(io, record, stage)
         left = gold_of(record.get(stage + '_bag'))
         if left is not None:
             record['gold_left'] = left   # restock_move: how much richer it is since this trip
@@ -1265,6 +1276,13 @@ async def camp_potions(io, ex, state, shop, record):
         bag = record.get(stage + '_bag', {})
         return (bag.get('slots', 0) > 0 and bag.get('free', 0) >= amount * row[4]
                 and bag.get('bank', 0) + bag.get('money', 0) >= keep + amount * row[3])
+
+    # 51846282345: tier upgrades consumed the budget for the last stack.
+    # Hold back the plain cost and weight of later mandatory doses only.
+    def later_mana(target):
+        count = max(0, mana_target - target) if shield_bot(bot_of(io)) else 0
+        plain = POTION_TIERS['mana'][0]
+        return count * plain[3], count * plain[4]
 
     before = await stock('before')
     record['before'] = before
@@ -1300,6 +1318,14 @@ async def camp_potions(io, ex, state, shop, record):
         if not extra_amount('before', amount, extra_budget()):
             reserve_target = mana_target
     enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
+    # 51833062206: the prologue boss and the return through the well share one supply.
+    # Only detour for an optional stack when both the purse and bag can cover it.
+    if before and shop.get('prologue') and shop.get('enough') and shield_bot(bot_of(io)):
+        plain = POTION_TIERS['mana'][0]
+        slots = 2 if before[1] % 100 else 1
+        if (reserve_target - before[1] >= 100 and record['before_bag'].get('slots', 0) >= slots
+                and can_buy_mana('before', 100, plain, GEAR_KEEP)):
+            enough = enough[0], reserve_target
     if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
         return 'foot'
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.
@@ -1339,16 +1365,28 @@ async def camp_potions(io, ex, state, shop, record):
         want = hp, mp
         if 'free' in bag and any(k in bag for k in ('bank', 'money')):   # a count with no bag facts (an old helper) asks as before
             purse = gold('shop')
-            mana_row = afford_tier('mana', level, mp, purse)
+            later_gold, _ = later_mana(held[1] + mp)
+            if later_gold:
+                # Never starve the first stack or the basic health refill.
+                base_hp = max(0, 100 - held[0])
+                hp_row, plain = POTION_TIERS['health'][0], POTION_TIERS['mana'][0]
+                future = max(0, min(later_gold // plain[3],
+                                    (purse - base_hp * hp_row[3]) // plain[3] - mp,
+                                    (free - base_hp * hp_row[4]) // plain[4] - mp))
+                purse -= future * plain[3]
+                free -= future * plain[4]
+                mana_row = afford_tier('mana', level, mp, purse - base_hp * hp_row[3], free - base_hp * hp_row[4])
+            else:
+                mana_row = afford_tier('mana', level, mp, purse)
             mp = max(0, min(mp, purse // mana_row[3], free // mana_row[4]))
             health_gold = purse - mp * mana_row[3]
-            health_row, hp = health_order(level, bot_of(io).health_counts, health_gold)
+            health_row, hp = health_order(level, bot_of(io).health_counts, health_gold, free - mp * mana_row[4])
             tier = health_row, mana_row
             names = tier[0][2], tier[1][2]
             record['potions'] = list(names)
             hp = max(0, min(hp, health_gold // health_row[3], (free - mp * mana_row[4]) // health_row[4]))
         if (hp, mp) != want:
-            record['short'] = {'wanted': list(want), 'gold': gold('shop'), 'free': free}
+            record['short'] = {'wanted': list(want), 'gold': gold('shop'), 'free': bag.get('free', 0)}
         record['requested'] = hp, mp
         previous = 'shop'
         record['after'] = held
@@ -1392,8 +1430,11 @@ async def camp_potions(io, ex, state, shop, record):
                 amount = extra_amount(previous, amount, protected)
                 if amount <= 0:
                     break
+            later_gold, later_weight = later_mana(target_mp)
+            room = record.get(previous + '_bag', {}).get('free', 0)
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
-                            if r[1] in usable and can_buy_mana(previous, amount, r, protected)), None)
+                            if r[1] in usable and room >= amount * r[4] + later_weight
+                            and can_buy_mana(previous, amount, r, protected + later_gold)), None)
             if not reserve and not protected and shield_bot(bot_of(io)):
                 # Run 51709197827 left 3,413 gold behind when the next stack cost 5,000.
                 bag = record.get(previous + '_bag', {})
@@ -2362,17 +2403,24 @@ async def wait_pack(io, state, router, wp=None):
         await io.sleep(PACK_POLL)
         if not io.alive() or fled_since(io, t0) or (halt and halt()):
             return 'fled'
-        if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
-            continue   # O1047: stepped back from the pack and came in again
-        here = await where(io)
-        if here is None:
+        # A retreat can outlast the poll window and finish on a different tile.
+        moved = hasattr(io, 'retreat_if_due') and await io.retreat_if_due()
+        if not io.alive() or fled_since(io, t0) or (halt and halt()):
             return 'fled'
+        here = await where(io)
+        if here is None or not io.alive() or fled_since(io, t0) or (halt and halt()):
+            return 'fled'
+        if wp is not None and wp[2] == here[2] and cheb(here, wp) <= WP_NEAR:
+            rs['pack_progress'] = rs.get('pack_progress', 0) + 1
+            return 'progress'
+        if moved:
+            continue
         if not await pack_beside(io, router, here):
             rs['pack_clear'] = rs.get('pack_clear', 0) + 1
             return 'clear'
         # A sustained fight can leave a way forward long before the last neighbour is gone.
         # Give the initial pack time to thin out, then ask the engine for a walk at each poll.
-        if wp is None or wp[2] != here[2] or cheb(here, wp) <= WP_NEAR or io.now() - t0 < PACK_PROBE:
+        if wp is None or wp[2] != here[2] or io.now() - t0 < PACK_PROBE:
             continue
         rs['pack_probes'] = rs.get('pack_probes', 0) + 1
         r = await io.helper('path pos %d %d %d' % tuple(wp), 'path', ANSWER)

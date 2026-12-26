@@ -1417,6 +1417,20 @@ class GapIO(WRP.HelperIO):
         self.clock += s
 
 
+class HoldIO(GapIO):
+    async def retreat_if_due(self):
+        self.clock += W.PACK_WAIT
+        self.pos = (11, 5, 7)
+        return True
+
+
+for _stop, _expected in [(False, 'progress'), (True, 'fled')]:
+    _hold = HoldIO(pr, (4, 5, 7), creatures={(10, 5, 7)})
+    _hold.walk_halt = lambda: _stop and _hold.clock >= W.PACK_WAIT
+    eq(asyncio.run(W.wait_pack(_hold, W.new_state([], {}), pr, (12, 5, 7))), _expected,
+       'resolve a retreat that crossed the wait deadline from the observed position and stop signal')
+
+
 gap = GapIO(pr, (4, 5, 7), creatures={(3, 5, 7)})
 gp = W.new_state([], {})
 eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 7))), 'progress', 'take an opening while another monster remains')
@@ -1823,6 +1837,35 @@ class Shopper(Bot):
         return {'window': True, 'bought': sum(order)}
 
 
+class MissedCount(Shopper):
+    orders = 0
+
+    async def shop_here(self, *args, **kwargs):
+        self.orders += 1
+        return await super().shop_here(*args, **kwargs)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and self.inventory[0] is None:
+            return self.inventory.pop(0)
+        return await super().helper(command, kind, wait)
+
+
+for _lost in range(3):
+    _buyer = MissedCount(Map(), 'Buyer')
+    _buyer.inventory = [(92, 5), (90, 0), (100, 100)]
+    _buyer.inventory.insert(_lost, None)
+    _receipt = {}
+    asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+    eq(_receipt.get('after'), (100, 100), 'retry a missing bag read before, at or after shopping')
+    eq((_buyer.orders, _buyer.order), (1, ('Veyra', (10, 100))), 'one order from the fresh count')
+
+_buyer = MissedCount(Map(), 'Buyer')
+_buyer.inventory = [(92, 5), (90, 0), None, None]
+_receipt = {}
+asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+eq((_buyer.orders, _receipt['after'], _buyer.inventory), (1, None, []), 'two lost replies: delivery unknown, no new order')
+
+
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')
     shopper.inventory = [(92, 5), (90, 0), after]
@@ -1938,6 +1981,21 @@ class InfoGrind(GrindShop):
         return await GrindShop.helper(self, command, kind, wait)
 
 
+class LostInfo(InfoGrind):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append('info')
+            self.tally['potion:mana'] = 1
+            self.bot.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+            return self.bot.helper['info']
+        return await super().helper(command, kind, wait)
+
+
+_lost = LostInfo(Map(), 'Missing', at=(1004, 1004, 7))
+_lost.bot.helper.clear()
+asyncio.run(W.watch_supplies(_lost, (100, 60), None))
+eq((_lost.cmds.count('info'), W.supplies_low(_lost)), (1, True), 'restore a missing id and count a use during refresh')
+
 ig = InfoGrind(Map(), 'InfoGrind', at=(1004, 1004, 7))
 ig.inventory = [(100, 500)]
 rec = {}
@@ -2018,6 +2076,11 @@ async def _pr_helper(command, kind, wait):
 pr.helper = dict(pr.helper)
 pio = SimpleNamespace(bot=pr, helper=_pr_helper)
 eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (30, 0), 'the bag read')
+for _bad in [{'id': 7588, 'n': -1}, {'id': 7588, 'n': True}, {'id': 7620, 'n': 25}, {'id': 7588}, None]:
+    pr.helper_answers = [{'bank': 123, 'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}, _bad]}]
+    _invalid = {}
+    eq(asyncio.run(W.potion_stock(pio, _invalid, 'bad')), None, 'invalid or duplicate stack is not a bag read')
+    eq((_invalid, W.health_potions_left(pr)), ({}, 30), 'invalid count cannot replace confirmed bag or health stock')
 pr.tally['potion:health'] = 27
 eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
 pr.helper['info']['potions']['health'] = 0
@@ -2576,6 +2639,22 @@ asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop
 eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
 eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
 
+# 51833062206: 357 doses before the Well Ghoul, 89 after it, none on the way back.
+_well_shop = planned[4]['shop']
+for _role, _gold, _slots, _amount, _orders in [
+        ('shield', 9171, 39, 357, [43, 100]), ('shield', 6999, 39, 357, []),
+        ('shield', 9171, 0, 357, []), ('shield', 9171, 1, 357, []), ('caster', 9171, 39, 357, []),
+        ('shield', 9171, 39, 401, []), ('shield', 9171, 39, 500, [])]:
+    _well = Seller(Map(), 'WellReturn')
+    _well.level, _well.mana_role = 30, lambda: _role
+    _well.visits = []
+    _well.bag = dict(slots=_slots, free=1668790, bank=_gold)
+    _well.inventory = [(100, _amount)] * 2 + [(100, 400), (100, 500)]
+    _report = {}
+    asyncio.run(W.camp_potions(_well, _well, W.new_state([], {}), _well_shop, _report))
+    eq([order[1] for _, order in _well.visits], _orders, 'a worthwhile shield refill before the prologue boss')
+    eq(_well.bag['bank'], _gold - 50 * sum(_orders), 'pay for the return reserve from existing gold')
+
 # Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
 for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
     _early = Seller(Map(), 'BeforeGambler')
@@ -2843,6 +2922,37 @@ try:
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
     eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
+
+    class CutRest(_WorldwalkRetreatProbe):
+        async def sleep(self, seconds):
+            await super().sleep(seconds)
+            if self.cause == 'flee':
+                self.last_resort = (self.clock, 'boxed')
+            elif self.cause == 'supplies':
+                self.grind_watch = (0, 0, 60)
+            else:
+                self.shield_lapsed = True
+
+    for _reason in ('flee', 'supplies', 'lapse'):
+        _cut = CutRest(regen=0)
+        _cut.cause, _cut.trail = _reason, [(1, 0)] * 3
+        _cut.mana, _cut.hit_at = 10, _cut.clock
+        asyncio.run(_cut.retreat_if_due())
+        eq(_cut.sent, [(-1, 0)] * 3, 'do not retrace a retreat after ' + _reason)
+        ok(_cut.retreat_stats['rest'] < 10, 'release the retreat promptly after ' + _reason)
+
+    def _halt_during_tile(dest, probe):
+        if probe.cause == 'flee':
+            probe.last_resort = (probe.clock, 'boxed')
+        else:
+            probe.grind_watch = (0, 0, 60)
+        return {}
+
+    for _cause in ('flee', 'supplies'):
+        _late = _WorldwalkRetreatProbe(tile_fn=_halt_during_tile)
+        _late.cause = _cause
+        eq(asyncio.run(_late.walk([(1, 0)])), (0, None), 'stop received while checking a tile')
+        eq(_late.sent, [], 'send no stale step after ' + _cause)
 
     def _new_attack(dest, probe):
         if getattr(probe, 'returning', False) and dest[0] == 102:
@@ -3207,6 +3317,34 @@ class MixedStock(Shopper):
         self.buys.append((names[0], order))
         self.stock[7588] += order[0]
         return await super().shop_here(name, order, names)
+
+
+class ShieldCounter(MixedStock):
+    level = 150
+
+    def mana_role(self):
+        return 'shield'
+
+    async def shop_here(self, name, order, names=None):
+        for kind, n, label in zip(('health', 'mana'), order, names):
+            row = next(r for r in W.POTION_TIERS[kind] if r[2] == label)
+            self.bag['bank'] -= n * row[3]
+            self.bag['free'] -= n * row[4]
+            self.stock[row[1]] = self.stock.get(row[1], 0) + n
+        return {'window': True}
+
+
+# 51846282345: the road to the shop used 60 mana potions. Pricing each
+# upgrade independently left only 216 doses despite enough for 300.
+for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (100000, 255 * 270, 300),
+                            (12749, 1886780, 299), (100000, 255 * 270 - 1, 299)]:
+    _shield = ShieldCounter(Map(), 'Shield')
+    _shield.bag = dict(slots=46, free=_free, bank=_gold)
+    _shield.stock = {7618: 100, 7620: 45}
+    _rec = {}
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}), dict(boss_shop, buyer=None, enough=None, mana_target=300), _rec))
+    eq(_rec['after'][1], _goal, 'protect the affordable shield supply before upgrades')
+    ok(min(_shield.bag['bank'], _shield.bag['free']) >= 0, 'all orders fit the current bag and purse')
 
 
 mixed = MixedStock(Map(), 'Mixed')

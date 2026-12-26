@@ -10643,6 +10643,19 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51846282345 (level 150).** The Mystic spent 60 mana potions on the detour and bought 171 at the counter.
+The shield shopper now budgets the weight and gold of the remaining mandatory stacks before choosing stronger tiers.
+The local replay takes 45 doses to 300 with 47,084 gold, or to 299 with 12,749 gold. Each purchase still needs a fresh count.
+When a retreat crosses the pack wait deadline, the walker checks for a stop and reads the actual waypoint distance before
+reporting a timeout. Only a server quest read can confirm story credit.
+
+**Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
+47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
+the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
+Two missing delivery reads leave stock unknown and stop the reserve order. To test progression from the prologue use
+`mode=worldwalk world=campaign only=story:Mystic bots=1 levels=8 minutes=300` in Live testers.
+
+
 Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
 unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
@@ -12421,6 +12434,16 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The story walker checks for a supply stop or flee after the tile reply, before sending a step.
+A retreat does not replay its return steps after such a stop or when shield upkeep has lapsed
+and the bot has recovered health out of combat. Numbered info replies older than a newer info
+request cannot overwrite potion ids. Older coordinates do not rewind a more recent step.
+The hunt takes its use counters before refreshing missing ids. Invalid or duplicate item counts
+leave the last confirmed bag read unchanged. Sent uses are estimates until the next count.
+Before the prologue boss, a shield user with room for at least 100 extra mana potions
+can visit the apothecary for the return journey when the planned reserve is short by that
+much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
+checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
 threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
 doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
