@@ -437,6 +437,16 @@ ChaosUniquePassivesConfig = {
 	[9928] = {lv = 700, name = "Patient Wound", namePt = "Ferida Paciente", family = "delay", lines = "WPKT", share = 30, ticks = 4}, -- Legplates of the Patient Wound
 	[27286] = {lv = 850, name = "Bound Pack", namePt = "Matilha Atada", family = "sharepain", lines = "WP", share = 30, selfLess = 15}, -- Oathbound Greaves
 	[10309] = {lv = 1000, name = "Frostburn", namePt = "Queimadura de Gelo", family = "chillfire", lines = "MRP", slow = 30, ms = 2000}, -- Ring of the Frozen Pyre
+	-- BEGIN uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift)
+	[49979] = {lv = 120, name = "Tallied Kills", namePt = "Mortes Contadas", family = "stacks", lines = "ALL", takenPerStack = 2}, -- Butcher's Tally (O1177)
+	[51886] = {lv = 250, name = "Surrounded", namePt = "Cercado", family = "crowd", lines = "ALL"}, -- Fourgate Treads (O1177)
+	[49954] = {lv = 400, name = "Locked Haul", namePt = "Saque Travado", family = "ward", lines = "ALL"}, -- Collar of the Locked Haul (O1177)
+	[49970] = {lv = 650, name = "Tenth Wave", namePt = "Décima Onda", family = "opener", lines = "ALL", malus = 3}, -- Tenth Wave Signet (O1177)
+	[49872] = {lv = 900, name = "Slaughterfloor", namePt = "Chão do Massacre", family = "feast", lines = "ALL", healLess = 23}, -- Slaughterfloor Striders (O1177)
+	[49936] = {lv = 1300, name = "Deferred Curse", namePt = "Maldição Adiada", family = "delay", lines = "ALL"}, -- Cursebearer's Choker (O1177)
+	[49971] = {lv = 1800, name = "Third Choice", namePt = "Terceira Escolha", family = "critrule", lines = "ALL"}, -- Ring of the Third Choice (O1177)
+	[49960] = {lv = 2300, name = "Closed Gates", namePt = "Portões Fechados", family = "panic", lines = "ALL"}, -- Last to Leave (O1177)
+	-- END uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift)
 	},
 }
 

@@ -33,8 +33,24 @@ L.RARITY = {
 -- the rarity colours of items by stored id (1 Common .. 10 Divine, 16 unique or set piece)
 function L.itemColor(r)
   r = num(r)
-  if r >= 16 then return '#c98a4b' elseif r >= 10 then return '#e86ad0' elseif r >= 5 then return '#f0a03c' elseif r == 4 then return '#e8d24a' elseif r == 3 then return '#5aa9f0' end
-  return '#c8c0b4'
+  if r >= 16 then return '#e07b24' elseif r >= 10 then return '#c8e8ff' elseif r >= 5 then return '#ffd040' elseif r == 4 then return '#a35cf0'
+  elseif r == 3 then return '#4a90ff' elseif r == 2 then return '#5ccf5c' end
+  return '#c8c8c8'
+end
+
+-- the item of a card: {id, name, kind ('rare' .. 'unique'), color, tip}; nil without one
+L.GIFTS = {
+  rare = function() return tr('Rare item') end,
+  legendary = function() return tr('Legendary item') end,
+  set = function() return tr('Set item') end,
+  unique = function() return tr('Unique item') end
+}
+function L.gift(o)
+  local it = type(o) == 'table' and o.item
+  if type(it) ~= 'table' or num(it.id) <= 0 or type(it.name) ~= 'string' then return nil end
+  local kind = L.GIFTS[it.kind]
+  return { id = num(it.id), name = it.name, kind = kind and kind() or '', color = L.itemColor(it.r),
+    tip = type(it.tip) == 'table' and it.tip or nil }
 end
 
 function L.group(n)

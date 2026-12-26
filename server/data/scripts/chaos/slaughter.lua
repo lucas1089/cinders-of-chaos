@@ -9,6 +9,7 @@
 --   a rest      every restEvery waves: each player may stop with the whole bag, the leader takes one of three curses and
 --               the rest go on; no answer in restTime is a stop. A fall, the Leave button in a wave, a logout or a wave out
 --               of time leaves keepFall of the bag
+--   the gifts   every card of a curse holds an item of its own for each player (S.gift): shown whole, locked when it is taken
 --   the pay     goes through chaos_slaughter_pending: a dead or absent character finds it at the next login
 --
 -- Protocol (JSON {action, data}) on ChaosOpcodes.slaughter:
@@ -60,6 +61,10 @@ end
 
 local function log(text)
 	print("[Chaos slaughter] " .. text)
+end
+
+local function rarityOf(item)
+	return tonumber(item:getCustomAttribute("rarity")) or 0
 end
 
 local function isTester(player)
@@ -253,7 +258,9 @@ end
 local function sendRest(run, player, entry)
 	local offers = {}
 	for i, c in ipairs(run.offers) do
-		offers[i] = {k = c.key, side = c.side, r = c.rarity, v = c.value, xp = c.xp, loot = c.loot}
+		local g = entry.gifts and entry.gifts[i]
+		offers[i] = {k = c.key, side = c.side, r = c.rarity, v = c.value, xp = c.xp, loot = c.loot,
+			item = g and {id = g.cid, name = g.name, r = g.e.r, kind = g.kind, tip = g.tip} or nil}
 	end
 	send(player, "rest", {w = run.cleared, s = math.max(1, run.due - os.time()), offers = offers, lead = run.leader == player:getId(),
 		gold = entry.gold, items = #entry.bag, best = best(entry, 8), boss = S.isBoss(cfg, run.cleared + cfg.restEvery),
@@ -549,12 +556,115 @@ end
 
 local startWave
 
+-- ------------------------------------------------------------------ the gifts of the curses
+-- what may lie on this character's cards: uniques and set pieces of the right level, rolled pieces from the Gambler's pools
+function X.giftPool(player)
+	local G, K, U = ChaosGamble, ChaosGambleCore, ChaosUniqueEquip
+	local level, pool = player:getLevel(), {gear = {}, set = {}, unique = {}, own = {}}
+	local voc = player:getVocation()
+	local name = voc and voc:getName() or ""
+	for _, e in ipairs(ChaosLoot and ChaosLoot.uniqueList and ChaosLoot.uniqueList() or {}) do
+		local lv = tonumber(e.level) or 0
+		local fits = lv <= level and lv >= level * cfg.gift.levelFrom and (e.grounds or not e.bossOnly) and not e.ascended
+		if fits and e.season and ChaosSeason and ChaosSeason.uniqueBlocked and ChaosSeason.uniqueBlocked(e.season, player) then
+			fits = false
+		end
+		if fits then
+			local rule = U and U.ruleOf(e.id, true, ChaosUniqueSpecs, nil)
+			if rule then
+				fits = U.allows(rule, level, name)
+			else
+				local r = G and G.rules and G.rules()[e.id]
+				fits = not r or r.level <= level and (r.vocs == nil or r.vocs[name:lower()] == true)
+			end
+		end
+		if fits then
+			local list = e.grounds and pool.own or e.set and pool.set or pool.unique
+			list[#list + 1] = {id = e.id, unique = true}
+		end
+	end
+	if G and K and G.canUseFor and Chaos.gambleConfig then
+		local canUse, sets = G.canUseFor(level, name), G.setEntries()
+		for _, slot in ipairs(Chaos.gambleConfig.stock.order) do
+			for _, e in ipairs(K.candidates(Chaos.gambleConfig, slot, level, canUse, G.kindOf)) do
+				pool.gear[#pool.gear + 1] = {id = e.id}
+			end
+			for _, e in ipairs(K.setCandidates(Chaos.gambleConfig, slot, level, canUse, sets)) do
+				if e.lv >= level * cfg.gift.levelFrom then
+					pool.set[#pool.set + 1] = {id = e.id}
+				end
+			end
+		end
+	end
+	return pool
+end
+
+local function makeGift(player, kind, e, ilvl)
+	local item
+	if e.unique then
+		item = Game.createItem(e.id, 1)
+		if item and not ChaosMakeUnique(item) then
+			item = nil
+		end
+	else
+		item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(e.id, kind == "rare" and 4 or 5, ilvl)
+	end
+	if not item then
+		return nil
+	end
+	local codec, data = ChaosItemCodec.encode(item)
+	local it, gift = ItemType(e.id), {kind = kind, name = item:getName(), e = {id = e.id, n = 1, c = codec, d = data, r = e.unique and 16 or rarityOf(item)}}
+	gift.cid = it and it.getClientId and it:getClientId() or 0
+	local T = ChaosItemTooltip
+	if T and T.build then
+		local attrs
+		if item.getClientAttributes then
+			local okA, a = pcall(item.getClientAttributes, item)
+			attrs = okA and a or nil
+		end
+		local ok, tip = pcall(T.build, item, {attrs = attrs, setState = ChaosItemSets and ChaosItemSets.stateOf and ChaosItemSets.stateOf(player) or nil})
+		if ok and type(tip) == "table" then
+			if T.viewTip then
+				local okV, err = pcall(T.viewTip, player, item, tip)
+				if not okV then
+					log("the text of item " .. e.id .. ": " .. tostring(err))
+				end
+			end
+			gift.tip = ChaosDisplayScale and ChaosDisplayScale.itemTip and ChaosDisplayScale.itemTip(tip) or tip
+		end
+	end
+	return gift
+end
+
+-- the three items of one player's cards
+local function giftsFor(run, player)
+	local out, used, pool = {}, {}, X.giftPool(player)
+	local M = ChaosItemMods
+	local wave = math.min(S.waveLevel(cfg, run.level, run.cleared), math.floor(player:getLevel() * cfg.gift.overLevel))
+	local ilvl = M and M.sourceLevel and M.sourceLevel({monsterLevel = wave, tier = "rare"}) or nil
+	for i, card in ipairs(run.offers) do
+		local kind, e = S.gift(cfg, card.rarity, pool, used)
+		out[i] = e and makeGift(player, kind, e, ilvl) or false
+		if not out[i] then
+			log(string.format("no item for a card of %s (%s %s)", player:getName(), tostring(kind), tostring(e and e.id)))
+		end
+	end
+	return out
+end
+
 local function rest(run)
 	run.state = "rest"
 	run.offers = S.offer(cfg, math.floor(run.cleared / cfg.restEvery))
-	each(run, function(player)
+	each(run, function(player, entry)
 		Chaos.heal(player, player:getMaxHealth())
 		player:addMana(player:getMaxMana())
+		if cfg.gift.enabled then
+			local ok, gifts = pcall(giftsFor, run, player)
+			entry.gifts = ok and gifts or nil
+			if not ok then
+				log("no items on the cards: " .. tostring(gifts))
+			end
+		end
 	end)
 	later(run, cfg.restTime, function(r)
 		endRun(r, "stop") -- nobody answered: everyone keeps all of it
@@ -669,10 +779,6 @@ X._monsterDead = monsterDead
 
 -- ------------------------------------------------------------------ the locked loot
 local COIN = {[2148] = 1, [2152] = 100, [2160] = 10000}
-
-local function rarityOf(item)
-	return tonumber(item:getCustomAttribute("rarity")) or 0
-end
 
 local function sellPrice(item)
 	return ChaosItemPrices and ChaosItemPrices.sellPrice and tonumber(ChaosItemPrices.sellPrice(item, item:getCount())) or 0
@@ -977,6 +1083,14 @@ function X.take(player, index)
 	end
 	run.taken[#run.taken + 1] = {key = card.key, rarity = card.rarity}
 	run.mods = S.mods(cfg, run.taken)
+	each(run, function(member, entry)
+		local g = entry.gifts and entry.gifts[tonumber(index)]
+		if g then
+			entry.bag[#entry.bag + 1] = g.e
+			member:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(member, "%s joins your locked loot.", g.name))
+		end
+		entry.gifts = nil
+	end)
 	run.state = "wait"
 	later(run, cfg.nextDelay, startWave)
 	pushHud(run)

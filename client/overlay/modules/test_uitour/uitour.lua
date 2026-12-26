@@ -553,8 +553,11 @@ local function slaughterTour(view, done)
     {'slaughter_rest', function()
       hud({st = 'rest', c = 10, w = 10, t = 38})
       feed('rest', {w = 10, s = 38, lead = true, gold = 210691, items = 30, best = best, boss = false, xp = 10, loot = 20, fall = 50,
-        offers = {{k = 'swiftness', side = 'monster', r = 1, v = 8, xp = 6, loot = 3},
-          {k = 'elites', side = 'monster', r = 3, v = 30, xp = 6, loot = 29}, {k = 'withering', side = 'player', r = 4, v = 40, xp = 30, loot = 16}}})
+        offers = {{k = 'swiftness', side = 'monster', r = 1, v = 8, xp = 6, loot = 3,
+            item = {id = 3281, name = 'Stormcharged Giant Sword of Frenzy', r = 4, kind = 'rare', tip = {name = 'Stormcharged Giant Sword of Frenzy'}}},
+          {k = 'elites', side = 'monster', r = 3, v = 30, xp = 6, loot = 29,
+            item = {id = 3388, name = 'Demon Armor of the Unhallowed Path', r = 5, kind = 'legendary', tip = {name = 'Demon Armor'}}}, {k = 'withering', side = 'player', r = 4, v = 40, xp = 30, loot = 16,
+            item = {id = 45971, name = 'Ring of the Third Choice', r = 16, kind = 'unique', tip = {name = 'Ring of the Third Choice'}}}}})
       return 'three curses, the locked bag'
     end},
   }

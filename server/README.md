@@ -15795,6 +15795,23 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 - **The curses.** Nine kinds: Vigor, Fury, Swiftness, Horde, Elites and Tyrant make the monsters stronger; Frailty, Withering and Weakness
   weaken the players. Common, Uncommon, Rare or Legendary: a rarer one is heavier and pays more. Later rests offer rarer ones. They last the
   whole run and add up, to at most +50% experience and +80% loot. Gold grows by 35% of the loot bonus only.
+- **The item of a curse** (owner 2026-12-26, `slaughter_config.lua` `gift`). Every card holds an item, another one for each player of the run,
+  made for the player's class and level. It is identified and shown with its whole tooltip; taking the curse puts it into the locked bag.
+  What it is goes by the rarity of the curse, in percent (no fitting piece: the next lower kind):
+
+  | Curse | Rare | Legendary | Set piece | Unique |
+  |---|---|---|---|---|
+  | Common | 90 | 9 | 1 | 0 |
+  | Uncommon | 72 | 23 | 4 | 1 |
+  | Rare | 35 | 52 | 10 | 3 |
+  | Legendary | 0 | 66 | 24 | 10 |
+
+  Rolled pieces come from the Gambler's pools at the item level of the wave. Set pieces are those monsters drop and the equipment sets; raid
+  and Descent sets stay where they are. Computed: a unique lies on one of the three cards in about 2% of the first rests and 8% from the fourth.
+- **The grounds' own uniques.** Half of the uniques on the cards are one of eight that nothing else drops (`chaos_unique_items.lua`
+  `grounds = true`; `X.giftPool` is the only reader): Butcher's Tally (120), Fourgate Treads (250), Collar of the Locked Haul (400), Tenth Wave
+  Signet (650), Slaughterfloor Striders (900), Cursebearer's Choker (1300), Ring of the Third Choice (1800), Last to Leave (2300). Every class
+  can wear them. The Conquest vendor sells one a character has seen, as every boss unique.
 - **The loot.** The sweep (onDropLoot at 1.95, after the loot layer and the tower drops, before anything that takes or shows loot) puts each
   corpse into the locked bag of one player after the other. Gear under Magic and plain things an NPC buys become gold. Bags hold 200 lines;
   uniques, set pieces and Legendary drops always fit.

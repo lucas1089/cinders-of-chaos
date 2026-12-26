@@ -7,6 +7,9 @@
 --                                            healing, dealt} in percent, capped, and xp, loot
 --   S.plan(cfg, B, BC, level, wave, players, mods, rng) -> {wave, floor, level, boss, spawns}; a spawn also has gate 1..4
 --   S.offer(cfg, rest, rng)                  three curses {key, side, kind, rarity 1..4, value, xp, loot}
+--   S.giftKind(cfg, rarity, rng)             what the card of a curse holds: "rare", "legendary", "set" or "unique"
+--   S.gift(cfg, rarity, pool, used, rng)     -> kind, entry: pool = {gear, set, unique, own} lists of {id = ...} for one
+--                                            character; used[id] = true: already on another card
 --   S.xp(cfg, perMinute, seconds, boss, mods)   the experience of a cleared wave
 --   S.share(entries, gold, keep, rng)        what a player takes out: entries, gold (keep 1: all)
 --   S.goldMult(cfg, loot)                    the gold factor of a loot bonus (goldPart of it)
@@ -165,6 +168,55 @@ function S.offer(cfg, rest, rng)
 		out[#out + 1] = S.card(cfg, table.remove(left, rng(#left)), weighted(row, rng))
 	end
 	return out
+end
+
+local GIFTS = {"rare", "legendary", "set", "unique"} -- the better ones last: a missing one falls to the one before
+S.GIFTS = GIFTS
+
+function S.giftKind(cfg, rarity, rng)
+	local row, roll = cfg.gift.odds[rarity], (rng or math.random)(100)
+	for _, k in ipairs(GIFTS) do
+		roll = roll - row[k]
+		if roll <= 0 then
+			return k
+		end
+	end
+	return GIFTS[1]
+end
+
+function S.gift(cfg, rarity, pool, used, rng)
+	rng, used = rng or math.random, used or {}
+	local function draw(list)
+		local free = {}
+		for _, e in ipairs(list or {}) do
+			if not used[e.id] then
+				free[#free + 1] = e
+			end
+		end
+		return #free > 0 and free[rng(#free)] or nil
+	end
+	local kind, at = S.giftKind(cfg, rarity, rng), 1
+	for i, k in ipairs(GIFTS) do
+		if k == kind then
+			at = i
+		end
+	end
+	for i = at, 1, -1 do
+		local k, e = GIFTS[i], nil
+		if k == "unique" then
+			local first, second = pool.unique, pool.own
+			if rng(100) <= cfg.gift.own then
+				first, second = second, first
+			end
+			e = draw(first) or draw(second)
+		else
+			e = draw(k == "set" and pool.set or k ~= "set" and pool.gear or nil)
+		end
+		if e then
+			used[e.id] = true
+			return k, e
+		end
+	end
 end
 
 function S.xp(cfg, perMinute, seconds, boss, mods)

@@ -10656,6 +10656,7 @@ return {
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",
 		["One flame still burns here. Carry it to the three frozen hearths before it goes out."] = "Uma chama ainda arde aqui. Leve-a às três lareiras congeladas antes que ela se apague.",
 		-- the Slaughtering Grounds (slaughter.lua, O1177)
+		["%s joins your locked loot."] = "%s entra no seu saque travado.",
 		["Slaughtering Grounds, wave %d: %s gold in your bank and %d item(s)."] = "Campos do Massacre, onda %d: %s de ouro no seu banco e %d item(ns).",
 		["You need level %d to enter the Slaughtering Grounds."] = "Você precisa do nível %d para entrar nos Campos do Massacre.",
 		["The Slaughtering Grounds are closed."] = "Os Campos do Massacre estão fechados.",

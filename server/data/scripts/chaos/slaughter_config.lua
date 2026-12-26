@@ -88,6 +88,22 @@ return {
 		{key = "withering", side = "player", kind = "healing", value = {8, 14, 22, 34}, favour = "xp"},
 		{key = "weakness", side = "player", kind = "dealt", value = {6, 10, 16, 25}, favour = "xp"}
 	},
+	-- Every card of a curse also holds an item, one of its own for each player of the run: it suits the class and level, it is
+	-- shown with all its numbers and it goes into the locked bag when the curse is taken (owner 2026-12-26).
+	gift = {
+		enabled = true,
+		-- what a card holds by the rarity of its curse, percent. rare / legendary: a rolled piece (the Gambler's pools);
+		-- set: a piece of an item set or equipment set; unique: a unique. Without a fitting one the next lower kind is taken
+		odds = {
+			{rare = 90, legendary = 9, set = 1, unique = 0},
+			{rare = 72, legendary = 23, set = 4, unique = 1},
+			{rare = 35, legendary = 52, set = 10, unique = 3},
+			{rare = 0, legendary = 66, set = 24, unique = 10}
+		},
+		own = 50, -- percent of the uniques that are the grounds' own (chaos_unique_items.lua `grounds = true`): nothing else drops them
+		levelFrom = 0.5, -- a unique or set piece is made for a level between this share of the character's and the character's own
+		overLevel = 1.25 -- a rolled piece has the item level of the wave, at most as if the monster had this times the character's level
+	},
 	-- the most one kind can add up to, percent (a player never heals or hits for nothing)
 	kindCap = {healing = 60, dealt = 45, speed = 80, count = 120, tier = 80},
 

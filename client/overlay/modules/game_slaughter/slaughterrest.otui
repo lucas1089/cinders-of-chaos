@@ -1,12 +1,17 @@
 // The rest of the Slaughtering Grounds (game_slaughter, O1177): every five waves. Three curses side by side (what it does
-// in red, what it pays in gold), the locked bag with its best pieces, and Stop with all the loot. Only the leader of the
+// in red, what it pays in gold, the item that comes with it: its full tooltip on hover), the locked bag with its best pieces, and Stop with all the loot. Only the leader of the
 // run takes a curse; no answer is a stop. The kit X and Escape stop, the safe answer. Kit styles only.
+SlaughterBagItem < ChaosKitSlot
+  size: 36 36
+  border-width: 1
+  virtual: true
+
 SlaughterCard < ChaosKitCard
   width: 196
-  height: 168
+  height: 212
   padding: 8
   $mobile:
-    height: 176
+    height: 220
 
   ChaosKitHeading
     id: cardName
@@ -52,6 +57,23 @@ SlaughterCard < ChaosKitCard
     height: 32
     phantom: true
 
+  SlaughterBagItem
+    id: cardItem
+    anchors.top: cardReward.bottom
+    anchors.left: parent.left
+    margin-top: 2
+
+  UILabel
+    id: cardItemName
+    anchors.top: cardItem.top
+    anchors.bottom: cardItem.bottom
+    anchors.left: cardItem.right
+    anchors.right: parent.right
+    margin-left: 6
+    font: verdana-11px-rounded
+    text-align: left
+    text-wrap: true
+
   ChaosKitPrimaryButton
     id: cardButton
     anchors.bottom: parent.bottom
@@ -59,18 +81,13 @@ SlaughterCard < ChaosKitCard
     anchors.right: parent.right
     !text: tr('Take the curse')
 
-SlaughterBagItem < ChaosKitSlot
-  size: 36 36
-  border-width: 1
-  virtual: true
-
 ChaosKitMainWindow
   id: slaughterRest
-  size: 640 410
+  size: 640 456
   !text: tr('Stop or go on')
   @onEscape: modules.game_slaughter.stopRun()
   $mobile:
-    size: 640 430
+    size: 640 474
 
   ChaosKitCloseButton
     @onClick: modules.game_slaughter.stopRun()

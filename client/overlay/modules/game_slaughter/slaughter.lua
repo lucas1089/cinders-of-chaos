@@ -6,6 +6,7 @@ local L = SlaughterLogic
 local OPCODE = L.OPCODE
 
 local window, hud, rest
+local tipSerial = 0 -- a new rest is a new set of items: the tooltip cache must not mix them
 local hudData, info, board = nil, nil, 'solo_wave'
 local tickEvent, restEvent, doneEvent, leaveAt
 local menuAdded = false
@@ -61,6 +62,7 @@ end
 local function hideRest()
   restEvent = stop(restEvent)
   if rest then rest:hide() end
+  if modules.game_itemtooltip and modules.game_itemtooltip.hideTip then pcall(modules.game_itemtooltip.hideTip) end
 end
 
 local function hideHud()
@@ -109,7 +111,26 @@ function take(i)
   if rest and rest:isVisible() then send('take', i) end
 end
 
+-- the item of a curse: the same tooltip as an item in the bag
+local function showGift(box, i, gift)
+  local slot, name = box:getChildById('cardItem'), box:getChildById('cardItemName')
+  slot:setVisible(gift ~= nil)
+  name:setVisible(gift ~= nil)
+  if not gift then return end
+  slot:setItemId(gift.id)
+  slot:setBorderColor(gift.color)
+  name:setText(gift.name .. '\n' .. gift.kind)
+  name:setColor(gift.color)
+  local function hover(widget, inside)
+    local tt = modules.game_itemtooltip
+    if not tt or not gift.tip then return end
+    if inside then pcall(tt.showTip, widget, 'slaughter:' .. i .. ':' .. tipSerial, gift.tip) else pcall(tt.hideTip, widget) end
+  end
+  slot.onHoverChange, name.onHoverChange = hover, hover
+end
+
 local function showRest(data)
+  tipSerial = tipSerial + 1
   rest:getChildById('intro'):setText(L.restIntro(data))
   rest:getChildById('ahead'):setText(L.restNext(data))
   rest:getChildById('bag'):setText(L.bag(data))
@@ -127,6 +148,7 @@ local function showRest(data)
       rarity:setColor(card.color)
       box:getChildById('cardText'):setText(card.text)
       box:getChildById('cardReward'):setText(card.reward)
+      showGift(box, i, L.gift(data.offers[i]))
       local button = box:getChildById('cardButton')
       button:setEnabled(data.lead == true)
       button:setText(data.lead and tr('Take the curse') or tr('The leader chooses'))

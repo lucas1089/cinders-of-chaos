@@ -125,6 +125,37 @@ end
 ok(byRarity[1][4] < byRarity[2][4], "later rests offer more legendary curses")
 ok(byRarity[1][1] > byRarity[1][2] and byRarity[1][2] > byRarity[1][3], "a common curse is the usual one at first")
 
+-- the gifts: an item on every card
+eq(#cfg.gift.odds, #cfg.rarities, "odds for every rarity")
+for r, row in ipairs(cfg.gift.odds) do
+	eq(row.rare + row.legendary + row.set + row.unique, 100, "the odds of rarity " .. r .. " add up")
+	ok(r == 1 or row.unique > cfg.gift.odds[r - 1].unique and row.rare < cfg.gift.odds[r - 1].rare, "a rarer curse has the better item")
+end
+local pool = {gear = {{id = 1}, {id = 2}, {id = 3}, {id = 4}}, set = {{id = 11}}, unique = {{id = 21}, {id = 22}}, own = {{id = 31}}}
+local kinds, ids = {}, {}
+rng = lcg(23)
+for _ = 1, 20000 do
+	local k, e = S.gift(cfg, 4, pool, nil, rng)
+	kinds[k], ids[e.id] = (kinds[k] or 0) + 1, (ids[e.id] or 0) + 1
+end
+ok(math.abs(kinds.unique / 200 - 10) < 1 and math.abs(kinds.set / 200 - 24) < 1.5 and not kinds.rare, "the odds of a legendary curse")
+ok(math.abs(ids[31] / kinds.unique - 0.5) < 0.05, "half of the uniques are the grounds' own")
+local used = {}
+for _ = 1, 4 do
+	local _, e = S.gift(cfg, 1, {gear = pool.gear}, used, rng)
+	ok(e, "a piece while one is left")
+end
+eq(S.gift(cfg, 1, {gear = pool.gear}, used, rng), nil, "never the same item on two cards")
+eq((S.gift({gift = {odds = {{rare = 0, legendary = 0, set = 0, unique = 100}}, own = 50}}, 1, {gear = pool.gear}, nil, rng)), "legendary", "without a unique or a set piece: the next lower kind")
+-- the pace: a unique for every 25 rests at first and never more often than every 10 (a rest is about 50 monsters)
+for rest, row in ipairs(cfg.weights) do
+	local none1, total = 0, 0
+	for _, w in ipairs(row) do total = total + w end
+	for r, w in ipairs(row) do none1 = none1 + w / total * (1 - cfg.gift.odds[r].unique / 100) end
+	local any = 1 - none1 ^ cfg.offerCount
+	ok(any > 0.01 and any < 0.10, string.format("rest %d: a unique on one of the cards %.1f%%", rest, any * 100))
+end
+
 -- experience: never more than hunting before curses, and waiting pays nothing
 eq(S.xp(cfg, 6000, 10, false, none), 800, "ten seconds")
 eq(S.xp(cfg, 6000, 500, false, none), S.xp(cfg, 6000, cfg.xpSeconds, false, none), "waiting pays nothing")
@@ -238,6 +269,31 @@ ChaosAutoSell = {sellable = function(item) return (item.price or 0) > 0 end}
 ChaosItemCodec = {isPlain = function(i) return not i.attr.rarity and not i.attr.chaos_unique end, encode = function(i) return "attrs", i.id .. "/" .. (i.attr.rarity or 0) end,
 	decode = function(id, _, _, d) return {made = id, data = d} end}
 ChaosRiftConfig = {}
+-- the gifts: one unique, one of the grounds, one of a later season, one set piece and two bases a Warrior may wear
+ChaosLoot = {uniqueList = function() return {{id = 9001, name = "Own Ring", level = 700, grounds = true, bossOnly = true}, {id = 9002, name = "Old Blade", level = 790},
+	{id = 9003, name = "Boss Only", level = 790, bossOnly = true}, {id = 9004, name = "Too Low", level = 100}, {id = 9005, name = "Not Yet", level = 810, grounds = true, bossOnly = true},
+	{id = 9006, name = "Set Helm", level = 600, set = "embers"}, {id = 9007, name = "Mystic Hood", level = 700}, {id = 9008, name = "Next Season", level = 700, season = 2}} end}
+ChaosSeason = {uniqueBlocked = function() return true end}
+ChaosUniqueSpecs = {[9007] = {equip = {level = 700, vocations = {"Mystic"}}}}
+dofile("data/lib/chaos_unique_equip.lua")
+Chaos.gambleConfig = {stock = {order = {"ring", "helmet"}}}
+ChaosGambleCore = {candidates = function(_, slot) return slot == "ring" and {{id = 8001, lv = 780}, {id = 8002, lv = 700}} or {{id = 8003, lv = 700}} end,
+	setCandidates = function(_, slot) return slot == "helmet" and {{id = 8101, lv = 500}, {id = 8102, lv = 40}} or {} end}
+ChaosGamble = {canUseFor = function() return function() return true end end, setEntries = function() return {} end, rules = function() return {[9002] = {level = 100, vocs = {warrior = true}}} end, kindOf = function() end}
+local function gem(id, attr)
+	local i = {id = id, attr = attr}
+	function i:getName() return "gift " .. id end function i:getCustomAttribute(k) return self.attr[k] end
+	return i
+end
+do
+	local tileItem = Game.createItem
+	function Game.createItem(id, c, p) if p then return tileItem(id, c, p) end return gem(id, {}) end
+end
+function ChaosMakeUnique(i) i.attr.chaos_unique = 1 return true end
+local ilvls = {}
+ChaosCrafting = {createItem = function(id, r, l) ilvls[#ilvls + 1] = l return gem(id, {rarity = r}) end}
+ChaosItemMods = {sourceLevel = function(s) return math.min(150, math.floor(s.monsterLevel / 10)) end}
+ChaosItemTooltip = {build = function(i) return {name = "tip " .. i.id} end}
 ChaosRiftCore = {expRatePerMinute = function() return 6000 end}
 ChaosTower = {currentSeason = function() return 3 end}
 -- the two tables
@@ -289,6 +345,7 @@ Chaos.isTester = function(p) return p.tester end
 local function newPlayer(id, name, level)
 	local p = {id = id, name = name, level = level, pos = Position(100 + id, 100, 7), hp = 100, bank = 0, exp = 0, got = {}, made = {}, events = {}, msgs = {}}
 	function p:getId() return self.id end function p:getGuid() return self.id end function p:getName() return self.name end
+	function p:getVocation() return {getName = function() return "Warrior" end, getId = function() return 1 end} end
 	function p:getLevel() return self.level end function p:getParty() return self.party end function p:getPosition() return self.pos end
 	function p:teleportTo(q) self.pos = q end function p:registerEvent(e) self.events[e] = true end function p:unregisterEvent(e) self.events[e] = nil end
 	function p:sendTextMessage(_, t) self.msgs[#self.msgs + 1] = t end function p:sendCancelMessage(t) self.cancel = t end function p:getCondition() return self.fight end
@@ -400,6 +457,21 @@ eq(#sent[1].rest.offers, 3, "three curses")
 eq(sent[1].rest.lead, true, "the leader chooses")
 eq(sent[2].rest.lead, false, "the other one does not")
 eq(sent[1].rest.best[1].r, 5, "the best piece first")
+local gifts, mineIds = {}, {}
+for i = 1, 3 do
+	local g = sent[1].rest.offers[i].item
+	ok(g and g.id > 0 and #g.name > 0 and g.tip and g.tip.name == "tip " .. g.id, "card " .. i .. " shows its item with the whole tooltip")
+	ok(not mineIds[g.id], "three different items")
+	gifts[i], mineIds[g.id] = g, true
+	ok(sent[2].rest.offers[i].item, "the other player has one of his own")
+end
+local poolA = X.giftPool(a)
+local function list(l) local o = {} for i, e in ipairs(l) do o[i] = e.id end table.sort(o) return table.concat(o, ",") end
+eq(list(poolA.own), "9001", "the grounds' own uniques of the level")
+eq(list(poolA.unique), "9002", "no boss unique, none of another season, class or level")
+eq(list(poolA.set), "8101,9006", "set pieces of both kinds, none far below the level")
+eq(list(poolA.gear), "8001,8002,8003", "the bases of the Gambler")
+local bagBefore, bagB = #run.players[1].bag, #run.players[2].bag
 ask(b, "take", {i = 1})
 eq(#run.taken, 0, "only the leader takes a curse")
 ask(a, "take", {i = 9})
@@ -408,6 +480,11 @@ ask(a, "take", {i = 2})
 eq(#run.taken, 1, "one curse taken")
 eq(run.taken[1].key, sent[1].rest.offers[2].k, "the chosen one")
 ok(run.mods.xp > 0 and run.mods.loot > 0, "and it pays")
+eq(#run.players[1].bag, bagBefore + 1, "the item of the card is locked in")
+eq(run.players[1].bag[bagBefore + 1].id, gifts[2].id, "the one that was shown")
+eq(run.players[1].bag[bagBefore + 1].r, gifts[2].r, "with its rarity")
+eq(#run.players[2].bag, bagB + 1, "each player gets his own")
+eq(run.players[1].gifts, nil, "the other two are gone")
 ask(a, "take", {i = 1})
 eq(#run.taken, 1, "once a rest")
 for w = 6, 10 do advance(conf.nextDelay) eq(run.wave, w, "wave " .. w) if w == 10 then ok(dressed[living()[1].id].spawn.boss, "a boss at wave 10") end clearWave() end
