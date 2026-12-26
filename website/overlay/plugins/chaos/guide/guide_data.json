@@ -39,7 +39,7 @@
 		{"level": 300, "cards": ["bosses"]},
 		{"level": 800, "cards": ["raid"]}
 	],
-	"anytime": ["weeklychest", "embercache", "season", "spelldamage", "dot", "increaseddamage", "bestiary", "defence", "achievements", "itemfinder", "guild", "pact", "potions", "shop"],
+	"anytime": ["weeklychest", "embercache", "season", "spelldamage", "dot", "increaseddamage", "bestiary", "defence", "achievements", "identify", "itemfinder", "guild", "pact", "potions", "shop"],
 	"cards": {
 		"tower": {
 			"title": {"en": "Infinity Tower", "pt-BR": "Infinity Tower"},
@@ -412,6 +412,15 @@
 				{"id": "what", "text": {"en": "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", "pt-BR": "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."}},
 				{"id": "who", "text": {"en": "Every player. Start from a preset, then change any rule.", "pt-BR": "Todo jogador. Comece de um modelo e depois mude qualquer regra."}},
 				{"id": "often", "text": {"en": "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", "pt-BR": "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}}
+			]
+		},
+		"identify": {
+			"title": {"en": "Unidentified items", "pt-BR": "Itens não identificados"},
+			"level": null,
+			"menu": null,
+			"rows": [
+				{"id": "what", "text": {"en": "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", "pt-BR": "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."}},
+				{"id": "who", "text": {"en": "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 500 gold, and your first drop brings a few.", "pt-BR": "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 500 de ouro, e o seu primeiro item traz alguns."}}
 			]
 		},
 		"itemfinder": {
