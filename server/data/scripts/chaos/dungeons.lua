@@ -694,6 +694,9 @@ local function scaleMonster(run, monster)
 	else
 		hp = DIFF.health(monster:getMaxHealth(), run.difficulty)
 	end
+	if run.mech and ex.bossName and monster:getName():lower() == ex.bossName:lower() then
+		partyHp = partyHp * ChaosDungeonMechs.bossFactor(run) -- the altars broken on the way (O1173)
+	end
 	hp = math.max(1, math.floor(hp * partyHp + 0.5)) -- group size (solo = x1.0)
 	-- O686 phase 3: x H of the spell ranks at the typical player's level (the dungeon's + 25, as boss_length_model.py); 1 while off.
 	-- A generated dungeon (a trash or boss curve of its own) has it already: its trash is paced (pace.lua) and its boss point takes it
@@ -1210,6 +1213,15 @@ local function startRun(dungeonId, difficulty, players, side)
 	if extra.populate then
 		pcall(extra.populate, dungeonId)
 	end
+	-- what this dungeon asks for on the way to its boss (dungeon_mechs.lua, O1173); its keybearers and totems join the count below
+	if ChaosDungeonMechs and extra.entry then
+		local okM, why = pcall(ChaosDungeonMechs.start, run, dungeonId, extra.entry, function()
+			return memberPlayers(run)
+		end)
+		if not okM then
+			print("[Chaos dungeons] mechanism of dungeon " .. dungeonId .. ": " .. tostring(why))
+		end
+	end
 
 	for _, p in ipairs(players) do
 		local guid = p:getGuid()
@@ -1260,8 +1272,12 @@ local function startRun(dungeonId, difficulty, players, side)
 			left = monsters,
 			duration = durationMs,
 			need = cfg.progressNeeded,
-			objectives = #objectives > 0 and objectives or nil
+			objectives = #objectives > 0 and objectives or nil,
+			mech = run.mech and ChaosDungeonMechs.line(run, p) or nil
 		})
+	end
+	if run.mech then
+		ChaosDungeonMechs.greet(run)
 	end
 
 	addEvent(function(runId)
@@ -1281,6 +1297,9 @@ local function fireUnlock(run, extra)
 		return
 	end
 	run.unlockFired = true
+	if run.mech then
+		ChaosDungeonMechs.opened(run)
+	end
 	placeStepBoss(run) -- a step tile dungeon's boss comes now, once (O183 seen in a client)
 	if extra.unlock then
 		pcall(extra.unlock, run.dungeonId)
@@ -1310,7 +1329,7 @@ local function stallCheck(run, extra, percent, left, monsterList, bossName)
 	if not st or left <= 0 or now - run.progressAt < st.seconds * 1000 then
 		return
 	end
-	if percent >= st.minPercent then
+	if percent >= st.minPercent and not (run.mech and ChaosDungeonMechs.holds(run)) then
 		run.unlocked = true
 		local boss = tostring(extra.bossName or "the boss"):gsub("(%a)([%w'%-]*)", function(a, b) return a:upper() .. b end)
 		for _, p in ipairs(memberPlayers(run)) do
@@ -1501,7 +1520,11 @@ tick = function()
 					end
 				end
 				if not run.unlocked and percent >= cfg.progressNeeded then
-					unlockBoss(run, extra, percent, monsters)
+					if run.mech and ChaosDungeonMechs.holds(run) then
+						ChaosDungeonMechs.remind(run) -- the kills are enough, the gate still holds (O1173)
+					else
+						unlockBoss(run, extra, percent, monsters)
+					end
 				end
 				if not run.unlocked and not run.ended then
 					stallCheck(run, extra, percent, monsters, monsterList, bossName)
@@ -1544,7 +1567,7 @@ function KillEvent.onKill(creature, target)
 	end
 	local bossName = extraOf(run.dungeonId).bossName
 	if bossName and target:getName():lower() == bossName:lower() then
-		if run.unlocked or run.lastPercent >= cfg.progressNeeded or run.total == 0 then
+		if run.unlocked or (run.lastPercent >= cfg.progressNeeded and not run.mech) or run.total == 0 then
 			endRun(run, true)
 		end
 	end

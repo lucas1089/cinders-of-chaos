@@ -384,5 +384,8 @@ clip = V.artClip(S.artClip, 140)
 eq(clip.height == 50 and clip.y == S.artClip.y and clip.width == 132, true, 'a narrow short card: the middle of its slice')
 eq(V.cardOps('nonsense').card, V.LAYOUTS.full.card, 'an unknown layout: the full sizes')
 
+eq(V.mechText({ text = 'Hold the seals', done = 1, need = 3, pct = 40 }), 'Hold the seals 1/3 (40%)', 'the mechanism: how far it is')
+eq(V.mechText({ text = 'Break the altars', done = 0, need = 3, optional = true }), 'Break the altars 0/3 (optional)', 'an optional one says so')
+
 if fails > 0 then print(fails .. ' failure(s)'); os.exit(1) end
 print('dungeonsview tests passed')

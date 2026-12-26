@@ -13,6 +13,8 @@ local timerEvent = nil
 local timeLeft = 0
 local timeLeftEvent = nil
 local bossUnlocked = false
+local counterBase = 170 -- the kill counter's height without the mechanism's line
+local MECH_ROW = 34 -- a line of up to two rows
 local bossNeed = 85 -- percent of the run's monsters that unlock the boss (the server's `need` in "start")
 
 local pendingDifficulty = nil
@@ -302,6 +304,8 @@ function onExtendedOpcode(protocol, code, buffer)
     onDungeonObjective(data)
   elseif action == "killed" then
     onDungeonKilled(data)
+  elseif action == "mech" then
+    onDungeonMech(data)
   elseif action == "queueUpdate" then
     onDungeonQueueUpdate(data)
   elseif action == "difficulty" then
@@ -1205,11 +1209,11 @@ function onDungeonStart(data)
       end
       bonusObjectives:setHeight(h)
       bonusObjectives:setMarginTop(5)
-      killCounter:setHeight(170 + h)
+      counterBase = 170 + h
     else
       bonusObjectives:setHeight(0)
       bonusObjectives:setMarginTop(0)
-      killCounter:setHeight(170)
+      counterBase = 170
     end
   end
 
@@ -1224,6 +1228,7 @@ function onDungeonStart(data)
   bossObjective:setText(tr('Kill %s', (data.boss or "")))
   bossObjective:setEnabled(false)
   bossObjective:setChecked(false)
+  onDungeonMech(data.mech)
   killCounter:getChildById("monstersLeft"):setText(tr('Monsters remaining %s', (data.left or 0)))
   killCounter:getChildById("timeLeft"):setText(tr('Time left %s', MsToShortTime(data.duration or 0)))
 
@@ -1232,6 +1237,21 @@ function onDungeonStart(data)
   timeLeftEvent = scheduleEvent(doTimeLeft, 100)
   placeKillCounter()
   addEvent(placeKillCounter) -- again after the layout pass: the objectives' wrapped height
+end
+
+-- the mechanism on the way to the boss (O1173): its line, how far it is, or no line at all
+function onDungeonMech(mech)
+  local box = killCounter and killCounter:getChildById("mechObjective")
+  if not box then return end
+  local on = type(mech) == 'table' and type(mech.text) == 'string'
+  box:setVisible(on)
+  box:setMarginTop(on and 5 or 0)
+  killCounter:setHeight(counterBase + (on and MECH_ROW or 0))
+  box:setText(on and DungeonsView.mechText(mech) or '')
+  if not on then
+    box:setHeight(0)
+  end
+  box:setChecked(on and (tonumber(mech.done) or 0) >= (tonumber(mech.need) or 1))
 end
 
 function doTimeLeft()

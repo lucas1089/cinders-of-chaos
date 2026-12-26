@@ -642,6 +642,24 @@ eq(counter:getChildById('label').text, 'Boss unlocked!', 'the boss is unlocked')
 opcode('objective', { id = 1, finished = true })
 opcode('killed', { boss = true })
 eq(counter:getChildById('bossObjective').checked, true, 'the boss is down')
+-- the mechanism on the way to the boss (O1173): a line of its own, gone in a dungeon without one
+do
+  local box, plain = counter:getChildById('mechObjective'), counter.height
+  eq(box.visible, false, 'no mechanism: no line')
+  opcode('start', { boss = 'Ossivane', left = 120, duration = 900000, need = 85, objectives = { 'No deaths', 'Fast' },
+    mech = { text = 'Hold the bone seals', done = 0, need = 2 } })
+  eq(box.visible, true, 'the mechanism has a line')
+  eq(box.text, 'Hold the bone seals 0/2', 'its text')
+  eq(counter.height > plain, true, 'the counter grows by it')
+  opcode('mech', { text = 'Hold the bone seals', done = 1, need = 2, pct = 50 })
+  eq(box.text, 'Hold the bone seals 1/2 (50%)', 'its progress')
+  eq(box.checked, false, 'not done yet')
+  opcode('mech', { text = 'Hold the bone seals', done = 2, need = 2 })
+  eq(box.checked, true, 'done')
+  opcode('start', { boss = 'X', left = 10, duration = 60000, need = 85, objectives = { 'No deaths', 'Fast' } })
+  eq(box.visible, false, 'the next dungeon has none')
+  eq(counter.height, plain, 'and the counter its height')
+end
 opcode('finish')
 eq(counter.visible, false, 'the counter hides')
 opcode('challenge', 'Speed Runner')

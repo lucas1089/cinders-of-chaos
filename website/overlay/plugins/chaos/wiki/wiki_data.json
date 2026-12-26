@@ -284,7 +284,7 @@
 		"descent.minLevel": 100,
 		"descent.name": "The Ember Descent",
 		"descent.on": true,
-		"dungeon.count": 9,
+		"dungeon.count": 12,
 		"dungeon.difficulties": 6,
 		"events.count": 4,
 		"factions.count": 4,
@@ -52558,6 +52558,9 @@
 								["Master of the Elements", "Master Of The Elements"],
 								["Forbidden Chevalier", "Forbidden Chevalier"],
 								["Rootmaw", "The Rootmaw"],
+								["The Dim Cellars", "Mogrim the Lampeater"],
+								["The Sporebound Cloister", "Abbess Moldra the Overgrown"],
+								["The Unlit Priory", "Prior Aldemar the Ashless"],
 								["The Hollow Vault", "Vault Keeper Ossrim"],
 								["The Marrow Crypts", "Ossivane the Gravecage"],
 								["The Iron Crucible", "Forgewarden Kharzun"],
@@ -52569,6 +52572,9 @@
 								"dungeon:2",
 								"dungeon:3",
 								"dungeon:4",
+								"dungeon:11",
+								"dungeon:12",
+								"dungeon:13",
 								"dungeon:5",
 								"dungeon:6",
 								"dungeon:7",
@@ -52692,6 +52698,186 @@
 						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
 					],
 					"icon": "wiki/i/k-nature-thorns.png"
+				},
+				{
+					"id": "dungeon:11",
+					"name": "The Dim Cellars",
+					"sub": "Dungeon, level 50. Boss: Mogrim the Lampeater.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 50 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 104 monsters of level 50-100 in packs: Goblin Grunt, Goblin Spearman, Goblin Archer, Goblin Trapper, Goblin Sneak. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Mogrim the Lampeater (level 150). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 103% to 144%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Flame Belch (cone)", "2.8 s", "He belches the fire he ate: step to his side."],
+								[
+									"Lamp Shards (puddles)",
+									"2.8 s",
+									"Burning lamps fall on you and beside you: step off."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "300", "1", "Magic", "+0", "1"],
+								["2", "525", "1", "Magic", "+1", "1"],
+								["3", "600", "2", "Rare", "+2", "1"],
+								["4", "900", "2", "Rare", "+3", "2"],
+								["5", "1,200", "3", "Rare", "+4", "2"],
+								["6", "1,500", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:12",
+					"name": "The Sporebound Cloister",
+					"sub": "Dungeon, level 100. Boss: Abbess Moldra the Overgrown.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 100 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 104 monsters of level 100-150 in packs: Shroomling, Morel Imp, Moss Slime, Treant Sapling, Myconid Shaman. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Abbess Moldra the Overgrown (level 200). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 101% to 131%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Spore Ring (ring)", "2.8 s", "A ring of spores: stand close to her or far away."],
+								["Creeping Root (line)", "2.8 s", "A root runs towards you: sidestep."],
+								[
+									"Mould (stacks)",
+									"on its hits",
+									"Her blows stack Mould (+3% damage taken each): step away now and then."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "800", "1", "Magic", "+0", "1"],
+								["2", "1,400", "1", "Magic", "+1", "1"],
+								["3", "1,600", "2", "Rare", "+2", "1"],
+								["4", "2,400", "2", "Rare", "+3", "2"],
+								["5", "3,200", "3", "Rare", "+4", "2"],
+								["6", "4,000", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:13",
+					"name": "The Unlit Priory",
+					"sub": "Dungeon, level 300. Boss: Prior Aldemar the Ashless.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 300 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 101 monsters of level 300-350 in packs: Gallows Fledgling, Barrow Haunt, Doomcrow Flock, Bogtusk Cleaver. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Prior Aldemar the Ashless (level 400). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 102% to 125%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								[
+									"Cold Cross (cross)",
+									"2.7 s",
+									"Cold runs through him in a cross: stand on a diagonal."
+								],
+								["Noose (follows you)", "2.7 s", "It follows you, then stops: walk out."],
+								[
+									"Last Hearth (soak)",
+									"2.7 s",
+									"Stand in the circle: alone you take half your health; nobody in it: 40% to all."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "4,000", "1", "Magic", "+0", "1"],
+								["2", "7,000", "1", "Magic", "+1", "1"],
+								["3", "8,000", "2", "Rare", "+2", "1"],
+								["4", "12,000", "2", "Rare", "+3", "2"],
+								["5", "16,000", "3", "Rare", "+4", "2"],
+								["6", "20,000", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
 				},
 				{
 					"id": "dungeon:5",
@@ -57939,7 +58125,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-7"],
+								["platinum coin", "40%", "1-7"],
 								["wild pear", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -58082,7 +58268,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -58136,7 +58322,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -58145,8 +58331,8 @@
 								["golden legs", "0.375%", "1"],
 								["royal helmet dragon shield golden armor golden legs", "0.375%", "1"],
 								["boots of haste", "0.25%", "1"],
+								["crown armor", "0.25%", "1"],
 								["dragon scale mail", "0.25%", "1"],
-								["item 2487", "0.25%", "1"],
 								["item 2488", "0.25%", "1"],
 								["item 2491", "0.25%", "1"],
 								["item 2519", "0.25%", "1"],
@@ -58202,7 +58388,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-3"],
+								["platinum coin", "40%", "1-3"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -58238,7 +58424,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-50"],
+								["platinum coin", "65%", "1-50"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-100"],
@@ -58286,7 +58472,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["fried fish", "12%", "1-2"],
 								["wild honeycomb", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -58324,7 +58510,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
 								["Jadefen armor", "0.375%", "1"],
@@ -58371,7 +58557,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-4"],
+								["platinum coin", "40%", "1-4"],
 								["wild pear", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -58458,7 +58644,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -58513,7 +58699,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -58561,7 +58747,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -58590,7 +58776,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -58619,7 +58805,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -58753,7 +58939,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["grilled steak", "12%", "1-2"],
 								["roast lamb", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -58785,7 +58971,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-4"],
+								["platinum coin", "40%", "1-4"],
 								["honey cake", "12%", "1-2"],
 								["hunter's platter", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
@@ -59020,7 +59206,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59083,7 +59269,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["grilled steak", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59121,7 +59307,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -59214,7 +59400,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-50"],
+								["platinum coin", "65%", "1-50"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -59294,7 +59480,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -59343,7 +59529,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1"],
+								["platinum coin", "40%", "1"],
 								["hunter's platter", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59409,7 +59595,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59496,7 +59682,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -59551,7 +59737,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-80"],
@@ -59602,7 +59788,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
@@ -59750,7 +59936,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-11"],
+								["platinum coin", "40%", "1-11"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59780,7 +59966,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-5"],
+								["platinum coin", "40%", "1-5"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -59875,7 +60061,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -59924,7 +60110,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["roast chicken leg", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59954,7 +60140,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["bowl of mushroom stew", "12%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
@@ -59991,7 +60177,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -60079,7 +60265,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -60181,7 +60367,7 @@
 							"w": [56, 26, 18],
 							"rows": [
 								["gold coin", "60%", "1-100"],
-								["Platinum Coin", "40%", "1-2"],
+								["platinum coin", "40%", "1-2"],
 								["health potion", "6%", "1-2"],
 								["mana potion", "6%", "1-2"],
 								["strong health potion", "4%", "1"],
@@ -60217,7 +60403,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],
 								["gold coin", "43.8%", "1-90"],
@@ -60387,7 +60573,7 @@
 							"cols": ["Item", "Chance per kill", "Count"],
 							"w": [56, 26, 18],
 							"rows": [
-								["Platinum Coin", "65%", "1-25"],
+								["platinum coin", "65%", "1-25"],
 								["gold coin", "43.8%", "1-90"],
 								["gold coin", "43.8%", "1-75"],
 								["gold coin", "43.8%", "1-80"],

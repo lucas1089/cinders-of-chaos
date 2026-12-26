@@ -1439,6 +1439,74 @@ return {
 				spawntime = 3600, radius = 7},
 			entrance = place("areagen.cinderfall.entrance", {x = 31667, y = 31269, z = 7}), back = place("areagen.cinderfall.back", {x = 31667, y = 31270, z = 7})
 		},
+		-- ---------------------------------------------------------------- the leveling dungeons 11-13 (O1174, owner 2026-12-26)
+		-- Levels 50, 100 and 300 had no dungeon of their own. Built and timed like the deep ones; the chest is for the levels the dungeon is
+		-- played at (chest.upTo) and never above Epic (chest.maxRarity), so nobody farms orbs in a place he outgrew.
+		{
+			-- goblins that nest under an old inn and eat every light they find
+			id = "cellars", name = "The Dim Cellars", kind = "dungeon", theme = "rift_hall", enabled = true, seed = 9001,
+			origin = {x = 25344, y = 24576, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, health = 14, level = {50, 100},
+				monsters = {{"Goblin Grunt", 3}, {"Goblin Spearman", 3}, {"Goblin Archer", 2}, {"Goblin Trapper", 2},
+					{"Goblin Sneak", 2}}},
+			boss = {monster = "Mogrim the Lampeater", name = "Mogrim the Lampeater", level = 150, healthMult = 5.07,
+				damageMult = 1.4},
+			dungeon = {id = 11, level = 50, party = 1, time = 900, title = "The Dim Cellars",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {103, 111, 119, 128, 136, 144},
+				loot = {{id = 2160, count = 1}},
+				chest = {gold = 300, upTo = 150, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a cloister the mould took, with its abbess still in charge
+			id = "cloister", name = "The Sporebound Cloister", kind = "dungeon", theme = "ossuary", enabled = true, seed = 9102,
+			origin = {x = 25088, y = 24832, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, health = 15, level = {100, 150},
+				monsters = {{"Shroomling", 2}, {"Morel Imp", 3}, {"Moss Slime", 3}, {"Treant Sapling", 2},
+					{"Myconid Shaman", 2}}},
+			boss = {monster = "Abbess Moldra the Overgrown", name = "Abbess Moldra the Overgrown", level = 200, healthMult = 5.1,
+				damageMult = 1.4},
+			dungeon = {id = 12, level = 100, party = 1, time = 900, title = "The Sporebound Cloister",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {101, 107, 113, 119, 125, 131},
+				loot = {{id = 2160, count = 2}},
+				chest = {gold = 800, upTo = 250, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a priory whose hearths went cold on the night its prior hanged the last of the brothers
+			id = "priory", name = "The Unlit Priory", kind = "dungeon", theme = "rift_crypt", enabled = true, seed = 9202,
+			origin = {x = 25344, y = 24832, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, level = {300, 350},
+				monsters = {{"Gallows Fledgling", 3}, {"Barrow Haunt", 3}, {"Doomcrow Flock", 2}, {"Bogtusk Cleaver", 2}}},
+			boss = {monster = "Prior Aldemar the Ashless", name = "Prior Aldemar the Ashless", level = 400, healthMult = 5.08,
+				damageMult = 1.4},
+			dungeon = {id = 13, level = 300, party = 1, time = 900, title = "The Unlit Priory",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {102, 106, 111, 116, 121, 125},
+				loot = {{id = 2160, count = 6}},
+				chest = {gold = 4000, upTo = 500, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
 		{
 			-- a run of the dungeon system (dungeons.lua): registered as base dungeon `dungeon.id` at startup, monsters
 			-- spawned at the start of each run (no respawn), the boss in the boss room

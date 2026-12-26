@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 103,
   "out": 27,
-  "passive": 147,
+  "passive": 148,
   "place": 15,
   "staff": 24
  },
@@ -17481,6 +17481,15 @@
   "dot": {
    "files": [
     "item_mods.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "dungeon_mechs": {
+   "files": [
+    "dungeon_mechs.lua"
    ],
    "kind": "passive",
    "opcodes": [],

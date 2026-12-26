@@ -23,8 +23,19 @@ local function xml(name, folder)
 	end
 	return t:find('name="' .. name .. '"', 1, true) and t or nil
 end
+-- the health of a monster file; a file under another name than its monster's: the bounty pool's row
+local pool
 local function hp(name, folder)
-	return tonumber((xml(name, folder) or ""):match('<health now="(%d+)"')) or 0
+	local t = xml(name, folder) or xml(name, "goblins/") or xml(name, "wildwood/") or xml(name, "pack30/")
+	if t then
+		return tonumber(t:match('<health now="(%d+)"')) or 0
+	end
+	if not pool then
+		local f = io.open(C .. "bounty_pool.lua", "r")
+		pool = f and f:read("*a") or ""
+		if f then f:close() end
+	end
+	return tonumber(pool:match('{name = "' .. name:gsub("%p", "%%%0") .. '", [^\n]-health = (%d+)')) or 0
 end
 local mode, out = arg[1], {}
 
@@ -41,8 +52,12 @@ if mode == "read" then
 	out.taken = {week.area and week.area.origin or week.origin or {x = 25088, y = 24576}}
 	out.weekId = week.dungeon.id
 	out.themes = {}
+	local used = {}
+	for _, d in ipairs(out.dungeons) do
+		used[d.theme] = true
+	end
 	for name, t in pairs(area.themes) do
-		if t.wall and t.bossFloor and not name:find("^rift_") then
+		if t.wall and t.bossFloor and (used[name] or not name:find("^rift_")) then
 			out.themes[#out.themes + 1] = name
 		end
 	end
@@ -87,12 +102,12 @@ elseif mode == "dungeon" then
 	end
 	local mons, spots = {}, {}
 	for i, s in ipairs(m.spawns) do
-		mons[i] = {hp = hp(s.monster), level = s.level, count = s.count, pace = ChaosPaceCore.factors(pc, s.level, true, true).health}
+		mons[i] = {hp = hp(s.monster) * (def.spawns.health or 1), level = s.level, count = s.count, pace = ChaosPaceCore.factors(pc, s.level, true, true).health}
 		spots[i] = {s.x - ox, s.y - oy, s.count, s.monster}
 	end
 	local b, dg = def.boss, def.dungeon
 	local spec = {level = dg.level + 25, monsters = mons, need = 0.85, packs = #m.spawns, boss = D.levelHealth(hp(b.monster), b.level) * b.healthMult,
-		bossCurve = dg.bossHealth, trashCurve = dg.trashHealth}
+		bossCurve = dg.bossHealth, trashCurve = dg.trashHealth, mech = (dofile(C .. "dungeon_mechs_config.lua").areas[def.id] or {}).seconds}
 	out = {seed = def.seed, sum = A.checksum(m), w = m.w, h = m.h, rows = rows, spots = spots, start = {m.arrival.x - ox, m.arrival.y - oy}, boss = {m.boss.x - ox, m.boss.y - oy}, packs = #m.spawns,
 		rooms = #(m.rooms or {}), bossRoom = {m.bossRoom.x1 - ox, m.bossRoom.y1 - oy, m.bossRoom.x2 - ox, m.bossRoom.y2 - oy}, runs = {}, fit = {trash = {}}}
 	for d = 1, 6 do

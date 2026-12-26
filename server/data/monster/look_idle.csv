@@ -568,9 +568,12 @@ look,idle,phases,frames,how,walk,walk_frames
 1536,no,9,1,none,9,9
 1537,no,9,1,none,9,9
 1538,yes,6,4,animateAlways,6,4
+1540,no,9,1,none,9,9
 1541,no,10,1,none,10,9
 1548,no,9,1,none,9,9
 1550,no,10,1,none,10,9
+2014,yes,2,2,idle group,0,0
+2035,yes,2,2,idle group,0,0
 2116,yes,8,8,idle group,0,0
 2117,yes,8,8,idle group,0,0
 2118,yes,4,4,idle group,0,0
