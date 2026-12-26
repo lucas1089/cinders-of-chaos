@@ -150,7 +150,19 @@ local readers = {
 	rifts = function() return dofile("data/scripts/chaos/rift_config.lua").tiers[1].minLevel end,
 	siege = function() return dofile("data/scripts/chaos/siege_config.lua").minLevel end,
 	tower = function() return fromFile("data/scripts/chaos/infinitytower_run.lua", "\n\tminLevel = (%d+),") end,
-	dungeons = function() return dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults[1].level end,
+	-- O1182: the lowest level of every queue dungeon there is: the base ones and the generated ones (never the Weekly Challenge)
+	dungeons = function()
+		local low
+		for _, d in ipairs(dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults) do
+			low = math.min(low or d.level, d.level)
+		end
+		for _, a in ipairs(dofile("data/scripts/chaos/areagen_config.lua").areas) do
+			if a.dungeon and a.enabled ~= false and not a.weekly and not a.forge then
+				low = math.min(low, a.dungeon.level)
+			end
+		end
+		return low
+	end,
 	-- crafting has no config file of its own: its orbs and numbers live in data/lib/chaos_crafting.lua (needs the engine
 	-- libs to load, so the field is read from the text, like the Tower's); the gate itself is ChaosCrafting.levelGate
 	crafting = function() return fromFile("data/lib/chaos_crafting.lua", "\n\tminLevel = (%d+),") end,
@@ -282,7 +294,7 @@ do
 	ok(u > 0 and u == sn, "above it silent and seen")
 	ok(M.has(u, indexOf("passive")) and not M.has(u, indexOf("events")), "only the entries of its level")
 	u = M.firstMasks(500)
-	ok(M.has(u, indexOf("arena")) and M.has(u, indexOf("dungeons")) == (500 >= 150), "level 500")
+	ok(M.has(u, indexOf("arena")) and M.has(u, indexOf("dungeons")), "level 500")
 	-- entries added later
 	local mask = M.sync(M.all(3), 3, #cfg.entries, function(i) return cfg.entries[i].level end, 100)
 	for i, e in ipairs(cfg.entries) do
@@ -450,9 +462,9 @@ for _ = 1, 40 do
 	order[#order + 1] = t[#t].data.key
 end
 eq(table.concat(order, ","), "loadouts,charms,crafting,salvage,orbexchange,professions,pets,events,transmog,hideout," ..
-	"gamble,factions,arena,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,descent,battleground",
+	"gamble,factions,arena,dungeons,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,descent,battleground",
 	"one per gap in level order, ties by index")
-eq(take("state")[#take("state")].data.next.key, "dungeons")
+eq(take("state")[#take("state")].data.next.level > 100, true, "the next one is above its level")
 -- a level lost: nothing is taken back, the state follows
 sent = {}
 new.level = 40
@@ -462,7 +474,7 @@ local function upTo(level)
 	for _, e in ipairs(cfg.entries) do if e.level <= level then n = n + 1 end end
 	return n
 end
-eq(#take("new"), 0); eq(#take("state")[1].data.unlocked, upTo(100), "still unlocked after dying (dungeons not yet)")
+eq(#take("new"), 0); eq(#take("state")[1].data.unlocked, upTo(100), "still unlocked after dying")
 -- a veteran: silent
 sent = {}
 local vet = mk(2, 600)

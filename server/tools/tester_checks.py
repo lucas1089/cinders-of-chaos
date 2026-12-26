@@ -2394,6 +2394,11 @@ def dungeon_verdict(t):
     if t.get('asked', 1) > 1 or t.get('difficulty', 1) > 1:
         how += '; difficulty %s%s, %d of %d monster(s) scaled' % (t.get('difficulty'), ' (asked for %s)' % t['asked'] if t.get('asked') != t.get('difficulty') else '',
                                                                 t.get('scaled', 0), t.get('monsters', 0))
+    m = t.get('mech')
+    if m:   # O1182: the mechanism on the way to the boss
+        how += '; mechanism %s %s of %s, %d use(s)%s%s' % (m.get('kind'), m.get('done'), m.get('need'), t.get('used', 0),
+                                                         ' (optional)' if m.get('optional') else '',
+                                                         ', THE GATE GAVE WAY before it was done' if m.get('gaveWay') else '')
     if t.get('won') or t.get('percent', 0) > 0:
         return PASS, '%s: %s' % (t.get('title') or 'dungeon', how)
     if t.get('fought', 0) >= DUNGEON_FIGHT_MIN:
@@ -2572,10 +2577,16 @@ async def dungeon_walk_all(io, name, cls, squad, trace):
         if run.get('unlocked') and boss_seen and run.get('bossHp') is None:
             trace['won'] = True
             await io.loot()
-        mark = (run.get('percent'), run.get('left'), run.get('bossHp'), run.get('unlocked'))
+        if isinstance(run.get('mech'), dict):
+            trace['mech'] = run['mech']
+        mark = (run.get('percent'), run.get('left'), run.get('bossHp'), run.get('unlocked'), (run.get('mech') or {}).get('done'))
         if mark != progress:
             progress, fight_since = mark, None
         mode = guide.get('mode')
+        if mode == 'use' and isinstance(guide.get('goal'), dict) and guide.get('clientId') and not run.get('unlocked'):
+            await io.use_at(guide['goal'], guide['clientId'], guide.get('stack') or 1)   # O1182: a lever, a brazier, a valve, the flame, an altar
+            trace['used'] = trace.get('used', 0) + 1
+            elapsed += 1.5   # the wait of use_at
         if mode == 'fight':
             fight_since = elapsed if fight_since is None else fight_since
             trace['fought'] = max(trace['fought'], elapsed - fight_since)

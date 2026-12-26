@@ -2822,6 +2822,42 @@ class DungeonClosed(unittest.TestCase):
         self.assertEqual(io.moves.count('town'), 1)
         self.assertIn(('Tester Aaa', 'dungeon path'), io.cmds)                    # inside: the engine path to the goal
 
+    def test_the_mechanism_is_played_by_the_guide(self):
+        """O1182: the guide names a lever at x 15: the bot walks to it, uses it with its client id and place in the stack, and goes on"""
+        class LeverWorld(DungeonWorld):
+            LEVER = 15
+            pulled = 0
+
+            def guide(self, pos):
+                if self.monsters_alive() == [20, 30] and not self.pulled:
+                    if abs(pos[0] - self.LEVER) <= 3:
+                        return {'mode': 'use', 'goal': {'x': self.LEVER, 'y': 5, 'z': 8}, 'area': 'mechanism', 'why': 'test', 'clientId': 77, 'stack': 2}
+                    return {'mode': 'walk', 'goal': {'x': self.LEVER, 'y': 5, 'z': 8}, 'area': 'mechanism', 'why': 'test', 'reach': 1}
+                return super().guide(pos)
+
+            def facts(self, name):
+                out = super().facts(name)
+                if out.get('run'):
+                    out['run']['mech'] = {'kind': 'levers', 'done': self.pulled, 'need': 1}
+                return out
+
+        class LeverIO(DungeonIO):
+            used = ()
+
+            async def use_at(self, pos, client_id, stackpos=0, wait=1.5):
+                self.used += ((pos['x'], client_id, stackpos),)
+                self.w.pulled = 1
+                return []
+
+        world = LeverWorld()
+        io = LeverIO(world, me='Tester Aaa', partner=None)
+        r = run(TX.check_closed_dungeon(io, 'Tester Aaa', 'Warrior', 900))
+        self.assertEqual(r.status, TX.PASS, r.detail)
+        self.assertEqual(io.used, ((15, 77, 2),))
+        self.assertIn('boss slain', r.detail)
+        self.assertIn('mechanism levers 1 of 1, 1 use(s)', r.detail)
+        self.assertIn('GATE GAVE WAY', TX.dungeon_verdict({'percent': 90, 'mech': {'kind': 'seals', 'done': 1, 'need': 3, 'gaveWay': True}})[1])
+
     def test_a_party_of_two_in_a_dungeon_of_two(self):
         world = DungeonWorld(level=300, dungeons=(1,))
         r, io = self.play(world, level=300)

@@ -46612,22 +46612,30 @@ in the arrival or the boss room, and everything goes with the run.
 |---|---|---|
 | The Dim Cellars (11) | light | lights three cold braziers; each one calls three monsters |
 | The Sporebound Cloister (12) | totems | breaks three Spore Totems, which heal the monsters within 5 tiles |
-| The Unlit Priory (13) | carry | takes the flame at its source and brings it to three hearths within 60 seconds each |
+| The Unlit Priory (13) | carry | takes the flame at its source and brings it to three hearths; a flame lasts 60 seconds, however many it lights, and can be taken again |
 | The Hollow Vault (5) | levers | pulls three coloured levers in the order said at the entry; a wrong one stings and puts all of them up |
 | The Marrow Crypts (6) | seals | stands by three seals for 18 seconds each, through two small waves |
 | The Iron Crucible (7) | valves | shuts three valves in rooms where the floor burns after a mark of 1.4 seconds |
 | The Fallen Sanctum (8) | bearers | finds two Keybearers, pack leaders with three times the health |
 | The Pyre Throne (9) | altars | optional: each of three altars broken takes a tenth of the boss's health |
 
-- **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing.
-- **No run is blocked for good:** 150 seconds without a kill and without a step of the mechanism and the gate gives way (`yieldSeconds`).
+- **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing (the lever order too), one
+  with the mechanism done early that the kills are missing.
+- **No run is blocked for good:** `yieldSeconds` (120) after the kills were enough, or after the last real step, the gate gives way (O1182). A
+  real step is a piece more than ever or a seal held longer than ever: a wrong lever, the flame taken again or a step in and out of a seal is
+  none, and more kills do not start the wait again. Whoever stands at a seal as the wait ends has the time of one hold more. Waiting costs more
+  than any mechanism (at least 1.5 times its `seconds`) and fits the 15 minutes at difficulty 6 (`tests/areagen_test.lua`).
 - **Damage** of a mechanism takes at most 40% of the health that is left, so it kills nobody by itself. Called monsters have no loot.
 - **Time:** `seconds` of each row goes into `D.runSeconds` (`mech`). The runs stay inside the owner's 15 minutes: 8:06 to 9:26 at
   difficulty 1 and 11:42 to 13:10 at difficulty 6 (computed, not measured).
 - **The Weekly Challenge** has no mechanism (`def.weekly`): its map is new every week.
-- **Action id** 47142 on the things used; 47143 to 47149 are free.
-- **Client:** the objectives panel gets one more row (opcode 90, action `mech`; the start message carries it too). An older client ignores both.
+- **Action ids** 47142 on the things used, 47143 on the seals and the spent pieces; no player moves either (the hook of `ChaosDepot.onMoveItem`).
+  47144 to 47149 are free.
+- **Client:** the objectives panel gets one more row (opcode 109, action `mech`; the start message carries it too). An older client ignores both.
+- **Testers:** `ChaosDungeons.probe` names the next piece (`K.nextPiece`) and the guide turns it into walk, `use`, `stand` or `fight`, so the
+  check `closed_dungeon` plays each mechanism; its result says the pieces done and whether the gate gave way (O1182).
 - Tests: `tests/dungeon_mechs_test.lua` (every kind on every map, the wrong order, the slip, the flame that dies, the give-way, the clean-up),
+  `tests/dungeon_mechs_run_test.lua` (whole runs of `dungeons.lua`, and a bot that follows the guide through the eight),
   `tests/areagen_test.lua` (times), client `game_dungeons` tests.
 
 ## Leveling dungeons (O1174)
@@ -46643,7 +46651,8 @@ Three more queue dungeons of `areagen_config.lua`, for the levels that had only 
 - Same rules as the deep ones: at least 100 monsters, six difficulties, 15 minutes, a boss of 150 seconds alone at difficulty 1.
 - `spawns.health`: a factor on the health of the common monsters at the dungeon's points. The goblins (14) and the wildwood (15) monsters are far
   too weak for a pack run without it.
-- **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count), and
+- **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count). It goes by the
+  level at the entry, is told there, and the window has it as `chestUpTo` in the `dungeon` message (O1182).
   `chest.maxRarity = 4` keeps the chest at Epic.
 - The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
@@ -46667,7 +46676,7 @@ writes, and removes when the next world has none. The script does nothing withou
 - **Chest prizes:** only items with an NPC price (`chaos_item_prices_data.lua`), which leaves out coins, keys, orbs, quest, store and unique items. The
   whole prize is worth at most 30 minutes of hunting gold at the map's lowest level. At most 12 chests a map.
 - **Once a character:** storage 7103500 + slot x 12 + place holds the chest's own random mark, so a chest that takes the place of an older one opens again.
-- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 is the dungeon mechanisms' (O1173), 47143 to 47149 are free. A player cannot move a
+- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 and 47143 are the dungeon mechanisms' (O1173), 47144 to 47149 are free. A player cannot move a
   thing with 47140 (the hook of `ChaosDepot.onMoveItem`).
 - **Things that move:** the server finds a mechanism by its place, so a thing a monster can push away stops working. The Forge and
   `install_world.py` name every such thing (O1168; the items.otb flag). Choose one that does not move.

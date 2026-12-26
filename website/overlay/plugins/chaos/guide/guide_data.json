@@ -33,9 +33,9 @@
 		{"level": 25, "cards": ["pets"]},
 		{"level": 30, "cards": ["invasion", "minievents", "hideout", "transmog"]},
 		{"level": 40, "cards": ["factions", "gamble"]},
-		{"level": 50, "cards": ["arena", "nemesis", "conquest", "guildwar"]},
+		{"level": 50, "cards": ["arena", "dungeons", "nemesis", "conquest", "guildwar"]},
 		{"level": 100, "cards": ["tower", "rift", "battleground", "descent", "siege"]},
-		{"level": 150, "cards": ["dungeons", "pvpzone"]},
+		{"level": 150, "cards": ["pvpzone"]},
 		{"level": 300, "cards": ["bosses"]},
 		{"level": 800, "cards": ["raid"]}
 	],
@@ -91,10 +91,10 @@
 		},
 		"dungeons": {
 			"title": {"en": "Dungeons", "pt-BR": "Masmorras"},
-			"level": 150,
+			"level": 50,
 			"menu": "Adventure > Dungeons",
 			"rows": [
-				{"id": "who", "text": {"en": "Level 150+, by dungeon: Prince Skeletal 150, Master of the Elements 200, Forbidden Chevalier 500, The Rootmaw 600. Enter alone or queue with a group.", "pt-BR": "Nível 150+, conforme a dungeon: Prince Skeletal 150, Master of the Elements 200, Forbidden Chevalier 500, The Rootmaw 600. Entre sozinho ou na fila com um grupo."}},
+				{"id": "who", "text": {"en": "Level 50+, by dungeon: Prince Skeletal 150, Master of the Elements 200, Forbidden Chevalier 500, The Rootmaw 600. Enter alone or queue with a group.", "pt-BR": "Nível 50+, conforme a dungeon: Prince Skeletal 150, Master of the Elements 200, Forbidden Chevalier 500, The Rootmaw 600. Entre sozinho ou na fila com um grupo."}},
 				{"id": "levels", "text": {"en": "The monsters match the dungeon. In a group they get tougher with each extra player.", "pt-BR": "Os monstros seguem a masmorra. Em grupo, ficam mais fortes a cada jogador extra."}},
 				{"id": "drops", "text": {"en": "Boss chests. The item level of the loot rises with the difficulty.", "pt-BR": "Baús de chefe. O nível dos itens sobe com a dificuldade."}},
 				{"id": "death", "text": {"en": "A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half.", "pt-BR": "Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade."}},

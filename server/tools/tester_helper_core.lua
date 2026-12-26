@@ -349,10 +349,14 @@ function H.dungeonAnswer(probe, extra)
 			members = r.members, difficulty = r.difficulty, percent = r.percent, total = r.total, left = r.left,
 			unlocked = r.unlocked and true or false, ended = r.ended and true or false, deaths = r.deaths, bossHp = r.bossHp,
 			endsIn = r.endsIn, scaled = r.scaled, bossScaled = r.bossScaled, weekly = r.weekly}
+		if type(r.mech) == "table" then -- the mechanism on the way to the boss (O1173)
+			out.run.mech = {kind = r.mech.kind, done = r.mech.done, need = r.mech.need, optional = r.mech.optional, gaveWay = r.mech.gaveWay}
+		end
 	end
 	local g = probe.guide
 	if type(g) == "table" then
-		out.guide = {mode = g.mode, goal = xyz(g.goal), why = g.why and tostring(g.why):sub(1, 60) or nil, area = g.area}
+		out.guide = {mode = g.mode, goal = xyz(g.goal), why = g.why and tostring(g.why):sub(1, 60) or nil, area = g.area,
+			reach = g.reach, clientId = g.clientId, stack = g.stack} -- reach: of the walk; the other two: the use packet of a mechanism's piece
 	end
 	for k, v in pairs(extra or {}) do
 		out[k] = v

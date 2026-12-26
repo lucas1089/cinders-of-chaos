@@ -248,6 +248,13 @@ do
 		ok(r1.monsters >= 100, def.id .. string.format(": at least 100 monsters (%d)", r1.monsters))
 		ok(r1.monsters / #m.spawns >= 4, def.id .. string.format(": in packs (%.1f a pack)", r1.monsters / #m.spawns))
 		ok(r1.total >= 480 and r1.total <= 660, def.id .. string.format(": about 10 minutes at difficulty 1 (%d s)", math.floor(r1.total)))
+		-- O1182: who skips the mechanism waits for the gate instead: never quicker than doing it, and still inside the limit at 6
+		local mech = mechs.areas[def.id]
+		if mech and not mech.optional then
+			ok(mechs.yieldSeconds >= 1.5 * mech.seconds, def.id .. ": waiting for the gate is no short way (" .. mech.seconds .. " s)")
+			local waited = r6.total - mech.seconds + mechs.yieldSeconds
+			ok(waited <= 0.97 * def.dungeon.time, def.id .. string.format(": the gate gives way in time at 6 (%d s)", math.floor(waited)))
+		end
 		ok(r6.total <= 0.92 * def.dungeon.time, def.id .. string.format(": difficulty 6 inside the limit (%d s)", math.floor(r6.total)))
 		ok(r1.boss >= 120 and r1.boss <= 180, def.id .. string.format(": the boss 2-3 minutes at 1 (%d s)", math.floor(r1.boss)))
 		ok(r6.boss >= 270 and r6.boss <= 390, def.id .. string.format(": the boss 4.5-6.5 minutes at 6 (%d s)", math.floor(r6.boss)))
@@ -946,6 +953,21 @@ do
 		eq(#made, 3, "difficulty 6: three pieces")
 		ok(made[1].rarity == 5 and made[1].level == 143, "difficulty 6: Legendary rarity, item level + 5")
 		eq(stats.dungeon_throne, 2, "two clears counted")
+		-- a leveling dungeon's chest goes by the level at the entry (O1182)
+		do
+			local c = AG.areas.cellars.def.dungeon
+			local clear = Chaos.dungeons.extra[c.id].onClear
+			eq(Chaos.dungeons.extra[c.id].chestUpTo, c.chest.upTo, "the limit is there for the entry and the window")
+			local level, was = c.chest.upTo + 5, bank
+			player.getLevel = function() return level end
+			clear(player, {difficulty = 1, level = c.chest.upTo})
+			ok(bank > was, "in at the limit, out above it: the chest opens")
+			was = bank
+			clear(player, {difficulty = 1, level = c.chest.upTo + 1})
+			eq(bank, was, "in above the limit: closed")
+			clear(player, {difficulty = 1})
+			eq(bank, was, "no entry level known: the level now")
+		end
 		eq(stats.dungeon_throne_top, 6, "the best difficulty")
 		eq(stats.dungeon_throne_d6, 1, "won on difficulty 6")
 		eq(Chaos.dungeons.extra[AG.areas.vault.def.dungeon.id].onClear, nil, "the Vault has no chest (unchanged)")
