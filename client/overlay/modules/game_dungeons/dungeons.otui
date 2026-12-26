@@ -737,6 +737,11 @@ ChaosKitMainWindow
           DungeonChip
             id: reqGold
 
+          // the level limit of the boss chest (dungeons.lua applyChestNotice)
+          DungeonChip
+            id: reqChest
+            visible: false
+
         UIWidget
           id: reqRow
           anchors.top: reqChips.bottom

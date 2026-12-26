@@ -23,7 +23,7 @@ HelpSearchData = {
 		["rift"] = {level = 100, menu = "Adventure > Rifts"},
 		["arena"] = {level = 50, menu = "Adventure > Arena", words = {en = "pvp orbs", pt = "pvp orbes"}},
 		["battleground"] = {level = 100, menu = "Adventure > Battleground"},
-		["dungeons"] = {level = 150, menu = "Adventure > Dungeons"},
+		["dungeons"] = {level = 50, menu = "Adventure > Dungeons"},
 		["bosses"] = {level = 300, menu = "Adventure > Boss Spawns"},
 		["descent"] = {level = 100, menu = "Adventure > Ember Descent"},
 		["raid"] = {level = 800, menu = "Adventure > Raid: Ashen Sepulchre"},

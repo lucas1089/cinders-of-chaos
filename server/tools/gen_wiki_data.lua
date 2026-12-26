@@ -1119,7 +1119,9 @@ function W.dungeonEntries(D)
 					num(c.currency)}
 			end
 			sections[#sections + 1] = {h = "Boss chest", p = {
-				"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."},
+				(d.chest.upTo and string.format("Finishers up to level %s get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight",
+					num(d.chest.upTo)) or "Every finisher gets the boss chest at the end of a won run, straight") ..
+				" into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."},
 				cols = {"Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"}, w = {14, 18, 12, 20, 18, 18}, rows = rows}
 		end
 		sections[#sections + 1] = {h = "Challenges", cols = {"Challenge", "Goal", "Points"}, w = {30, 55, 15}, rows = ch}

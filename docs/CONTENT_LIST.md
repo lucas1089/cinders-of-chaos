@@ -22,7 +22,7 @@ Rules for this list:
 | of these: pets | 15 | `monsters/chaos/pets/` |
 | Custom monsters (Lua) | 4 | `data/monster/lua/chaos/` (plus one example file) |
 | World bosses | 5 | `monsters/chaos/world_bosses/` |
-| Our own boss types | 24 | world 5, Omens 3, Ascended 4, Sepulchre 5, guild 1, ascension 1, trials 1, deep dungeons 4 |
+| Our own boss types | 27 | world 5, Omens 3, Ascended 4, Sepulchre 5, guild 1, ascension 1, trials 1, deep dungeons 4, leveling dungeons 3 |
 | Bosses tracked in the Boss Spawns window (fixed list) | 66 | `bossspawns_config.lua` |
 | Dungeons (queue) | 12 | 4 base dungeons + The Dim Cellars (50), The Sporebound Cloister (100), The Unlit Priory (300) + The Hollow Vault (800) + the deep dungeons: The Marrow Crypts (1000), The Iron Crucible (1300), The Fallen Sanctum (1600), The Pyre Throne (2000) |
 | Generated hunting areas | 3 | `areagen_config.lua` |
@@ -241,7 +241,7 @@ Other bosses in the game:
 | Rift Guardian | 1 per rift | any Rift Key; 4 big guardian looks (#115) |
 | Twin and Dread guardians | rift modifiers | Twin Guardians, Dread Guardian, Wrathful Guardian |
 | Ember Descent boss | 1 per run | last room of the Descent |
-| Generated area bosses | 8 | Emberdeep Maw, Ossuary Warden, Cinderwing, Vault Keeper Ossrim; deep dungeons: Ossivane the Gravecage, Forgewarden Kharzun, Vaelith the Fallen Seraph, Azhkarrath the Chained Wyrm |
+| Generated area bosses | 11 | Emberdeep Maw, Ossuary Warden, Cinderwing, Vault Keeper Ossrim; leveling dungeons: Mogrim the Lampeater, Abbess Moldra the Overgrown, Prior Aldemar the Ashless; deep dungeons: Ossivane the Gravecage, Forgewarden Kharzun, Vaelith the Fallen Seraph, Azhkarrath the Chained Wyrm |
 | Base dungeon bosses | 4 | Prince Skeletal, Master of the Elements, Forbidden Chevalier, The Rootmaw |
 | Infinity Tower bosses | 12 | every 10th floor |
 | Invasion bosses | 8 | one or two per faction, by area level |

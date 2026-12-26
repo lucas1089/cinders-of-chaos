@@ -14,12 +14,30 @@
 --   window   the client module whose window shows the "?" button (nil: only a popup or goal opens it)
 --   unlocks  keys of unlocks_config.lua entries whose "New" window opens this card
 --   goals    keys of goals_config.lua goals that open it from the Next Goals window
+--   level    optional function(C) -> the level the guide and the help search show, where it is not the unlock entry's
 --   values   function(C, H) -> {name = value}; a value is a number, a string or {en = ..., pt = ...}
 --   who / levels / drops / death / often / what   {en, pt} sentences with {name} places (any may be missing)
 -- An entry of unlocks_config.lua that no card names goes to the card of the same key here, else to the card whose window
 -- the entry opens (go.open); the others get a card made from the unlock entry itself (generator).
 
 local P = {}
+
+-- every dungeon of the queue, lowest level first: the base ones (their bosses) and the generated ones
+local function dungeonsByLevel(C)
+	local list = {}
+	for _, d in ipairs(C.bossspawns.dungeons.defaults) do
+		list[#list + 1] = {name = d.name, level = d.level}
+	end
+	for _, def in ipairs(C.areagen.areas) do
+		if def.dungeon and def.enabled ~= false then
+			list[#list + 1] = {name = def.dungeon.title, level = def.dungeon.level}
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.level < b.level or a.level == b.level and a.name < b.name
+	end)
+	return list
+end
 
 -- the row headings, in the order of the card (the client has tr() texts for them)
 P.rows = {"what", "who", "levels", "drops", "death", "often"}
@@ -113,16 +131,19 @@ P.features = {
 			"Entre na fila quando quiser. {prep} segundos de preparo, depois {mins} minutos. Vence a maior pontuação."}},
 
 	{key = "dungeons", title = {"Dungeons", "Masmorras"}, window = "game_dungeons", unlocks = {"dungeons"}, goals = {"dungeon1"},
-		values = function(C, H)
-			local list = {}
-			for i = 1, #C.bossspawns.dungeons.defaults do
-				local d = C.bossspawns.dungeons.defaults[i]
-				list[#list + 1] = d.name .. " " .. d.level
-			end
-			return {min = H.unlock("dungeons"), list = table.concat(list, ", ")}
+		-- the lowest dungeon, not the unlock entry: the first ones open below it (O1174)
+		level = function(C)
+			return dungeonsByLevel(C)[1].level
 		end,
-		who = {"Level {min}+, by dungeon: {list}. Enter alone or queue with a group.",
-			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho ou na fila com um grupo."},
+		values = function(C)
+			local list, rows = {}, dungeonsByLevel(C)
+			for i, d in ipairs(rows) do
+				list[i] = d.name .. " " .. d.level
+			end
+			return {min = rows[1].level, list = table.concat(list, ", ")}
+		end,
+		who = {"Level {min}+, by dungeon: {list}. Enter alone; some also take a group.",
+			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho; algumas aceitam grupo."},
 		levels = {"The monsters match the dungeon. In a group they get tougher with each extra player.",
 			"Os monstros seguem a masmorra. Em grupo, ficam mais fortes a cada jogador extra."},
 		drops = {"Boss chests. The item level of the loot rises with the difficulty.",

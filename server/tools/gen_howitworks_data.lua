@@ -21,6 +21,7 @@ Gen.SOURCES = {"tools/howitworks_config.lua", "data/scripts/chaos/unlocks_config
 	"data/scripts/chaos/gentledeath_config.lua", "data/scripts/chaos/infinitytower_balance_config.lua",
 	"data/scripts/chaos/infinitytower_run.lua", "data/scripts/chaos/rift_config.lua", "data/scripts/chaos/arena_config.lua",
 	"data/scripts/chaos/battleground_config.lua", "data/scripts/chaos/bossspawns_config.lua",
+	"data/scripts/chaos/areagen_config.lua",
 	"data/scripts/chaos/chaos_constants.lua", "data/scripts/chaos/pocketboss_config.lua",
 	"data/scripts/chaos/descent_config.lua", "data/scripts/chaos/raid_config.lua", "data/scripts/chaos/siege_config.lua",
 	"data/scripts/chaos/invasion_config.lua", "data/scripts/chaos/bounty_config.lua", "data/scripts/chaos/daily_config.lua",
@@ -179,6 +180,7 @@ function Gen.load()
 		unlocks = loadConfig("unlocks_config"), goals = loadConfig("goals_config"), gentle = loadConfig("gentledeath_config"),
 		tower = loadConfig("infinitytower_balance_config"), rift = loadConfig("rift_config"), arena = loadConfig("arena_config"),
 		bg = loadConfig("battleground_config"), bossspawns = loadConfig("bossspawns_config"),
+		areagen = loadConfig("areagen_config"),
 		pocket = loadConfig("pocketboss_config"), descent = loadConfig("descent_config"), raid = loadConfig("raid_config"),
 		siege = loadConfig("siege_config"), invasion = loadConfig("invasion_config"), minievents = loadConfig("minievents_config"), bounty = loadConfig("bounty_config"),
 		daily = loadConfig("daily_config"), weeklychest = loadConfig("weeklychest_config"),
@@ -234,7 +236,7 @@ function Gen.build(C, P)
 		values.gentle = gentle
 		local used = {gentle = true}
 		local card = {key = f.key, title = {en = f.title[1], pt = f.title[2]}, window = f.window, unlocks = f.unlocks,
-			goals = f.goals, rows = {}}
+			goals = f.goals, level = f.level and f.level(C) or nil, rows = {}} -- level: only gen_guide_data.lua reads it
 		for _, id in ipairs(P.rows) do
 			local t = f[id]
 			if t then

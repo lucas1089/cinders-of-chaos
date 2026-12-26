@@ -52731,7 +52731,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Finishers up to level 150 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -52790,7 +52790,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Finishers up to level 250 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -52853,7 +52853,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Finishers up to level 500 get the boss chest at the end of a won run; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],

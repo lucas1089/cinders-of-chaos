@@ -406,6 +406,15 @@ function V.lockText(level, playerLevel)
   return tr('Needs level %s', short(level))
 end
 
+-- the boss chest of a leveling dungeon stays shut above a level (the server's `chestUpTo`, O1183): the line and whether the character
+-- is above it. nil without a limit or from an older server
+function V.chestNotice(upTo, playerLevel)
+  upTo, playerLevel = tonumber(upTo), tonumber(playerLevel)
+  if not upTo or upTo < 1 then return nil, false end
+  return tr('The boss chest opens only up to level %d. You can still finish the run.', math.floor(upTo)),
+    playerLevel ~= nil and playerLevel > upTo
+end
+
 V.DIFFICULTY_NAMES = { 'Normal', 'Hard', 'Expert', 'Master', 'Torment', 'Hell' }
 
 function V.difficultyName(d)

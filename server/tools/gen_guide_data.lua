@@ -131,6 +131,9 @@ end
 
 -- the level of a card (nil: any level)
 function Guide.levelOf(card, unlockByKey)
+	if card.level then
+		return card.level -- howitworks_config.lua `level`: a system that starts below its unlock entry
+	end
 	local best
 	for _, u in ipairs(card.unlocks or {}) do
 		local e = unlockByKey[u]

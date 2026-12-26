@@ -10,7 +10,23 @@ Instanced content to play alone or in a group.
 - Higher difficulties give more experience, gold and loot.
 - Speed and flawless challenges give points and count for the rankings.
 - Every dungeon run lasts at most 15 minutes and holds at least 100 monsters in packs: pull a group and kill it together.
-- The generated dungeons are solo runs for the late game: [The Hollow Vault](wiki:dungeon:5) from level 800, then the four deep dungeons, [The Marrow Crypts](wiki:dungeon:6) (1000), [The Iron Crucible](wiki:dungeon:7) (1300), [The Fallen Sanctum](wiki:dungeon:8) (1600) and [The Pyre Throne](wiki:dungeon:9) (2000). Each is a short run of about 10-15 minutes with packs of monsters; the boss room opens once 85% of them are dead. Each boss has its own [mechanics](wiki:boss:mechanics), and the deep dungeons give every finisher a boss chest: gold, gear of the boss with a higher rarity and item level on each difficulty, and orbs.
+- The generated dungeons are solo runs. Three are for leveling: [The Dim Cellars](wiki:dungeon:11) from level 50, [The Sporebound Cloister](wiki:dungeon:12) (100) and [The Unlit Priory](wiki:dungeon:13) (300). The late game has [The Hollow Vault](wiki:dungeon:5) from level 800, then the four deep dungeons, [The Marrow Crypts](wiki:dungeon:6) (1000), [The Iron Crucible](wiki:dungeon:7) (1300), [The Fallen Sanctum](wiki:dungeon:8) (1600) and [The Pyre Throne](wiki:dungeon:9) (2000). Each is a short run of about 10-15 minutes with packs of monsters; the boss room opens once 85% of them are dead and the dungeon's mechanism is done. Each boss has its own [mechanics](wiki:boss:mechanics), and the leveling and deep dungeons give a boss chest: gold, gear of the boss with a higher rarity and item level on each difficulty, and orbs.
+- The boss chest of the leveling dungeons has a level limit: 150 in The Dim Cellars, 250 in The Sporebound Cloister and 500 in The Unlit Priory. Above it you can still finish the run, but the chest stays shut. The dungeon window shows the limit.
+
+### The mechanism before the boss
+
+Each generated dungeon asks for one thing of its own on the way to the boss. The objectives panel shows how far you are.
+
+- **The Dim Cellars:** light three cold braziers. Each one calls monsters.
+- **The Sporebound Cloister:** break three totems that heal the monsters near them.
+- **The Unlit Priory:** carry the flame from its source to three hearths. It goes out after 60 seconds.
+- **The Hollow Vault:** pull three coloured levers in the order said at the entry. A wrong one hurts and resets them all.
+- **The Marrow Crypts:** stand by each of three bone seals until it breaks, 18 seconds in all. Two waves of monsters come.
+- **The Iron Crucible:** shut three valves in rooms where the floor burns. Step off the marked ground.
+- **The Fallen Sanctum:** find and kill two Keybearers, tougher pack leaders with the halves of the key.
+- **The Pyre Throne:** optional. Each of three altars you break before the boss wakes takes a tenth of its health.
+
+No run gets stuck: after 150 seconds with no kill and no progress in the mechanism, the gate gives way by itself. The Weekly Challenge has no mechanism.
 
 ## The Infinity Tower
 
