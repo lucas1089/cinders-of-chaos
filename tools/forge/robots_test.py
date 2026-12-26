@@ -67,7 +67,7 @@ shutAt = {} local function open(x, y) if shutAt[x * 100 + y] then return false e
 local all, ids, handlers = {}, 100, {} said = {} CONST_SLOT_BACKPACK, TALKTYPE_SAY = 3, 1
 local function at(x, y) for _, c in pairs(all) do if c.p.x == x and c.p.y == y then return c end end end
 function Tile(p) if p.z ~= 7 or not (open(p.x, p.y) or p.x == 11) then return nil end
-  return {getGround = function() return {getId = function() return 1 end} end, hasFlag = function(_, f) return f == 4 and not open(p.x, p.y) end, getItems = function() return {} end,
+  return {getGround = function() return {getId = function() return 1 end} end, hasFlag = function(_, f) return f == 4 and not open(p.x, p.y) or f == 2 and portal ~= nil and portal[p.x * 100 + p.y] or false end, getItems = function() return {} end,
     getCreatureCount = function() return at(p.x, p.y) and 1 or 0 end} end
 function ItemType() return {getSpeed = function() return 100 end} end
 function MonsterType(n) return n ~= "Nobody" end
@@ -131,7 +131,7 @@ THINGS = GAME[:GAME.index("local ask = {")] + r"""
 dofile(HERE .. "/../../server/data/scripts/chaos/map_mechs_core.lua")
 local K = ChaosMapMechsCore
 local X = {config = dofile(HERE .. "/../../server/data/scripts/chaos/map_mechs_config.lua"), state = {}, alive = {}} ChaosMapMechs = X
-shutAt[1105] = true
+shutAt[1105] = true portal = {[201] = true, [1703] = true} -- the passage looks like a teleport, and one teleport leads nowhere
 local L = {{n = 1, k = "lever", at = {4, 2, 7}}, {n = 2, k = "lever", at = {8, 9, 7}}, {n = 3, k = "wall", tiles = {{11, 5, 7, 9}}, levers = {2, 1}, ordered = true, secs = 20},
   {n = 4, k = "chest", at = {1, 9, 7}, i = 0, u = 77, level = 10, gold = 5, items = {}}, {n = 5, k = "chest", at = {20, 1, 7}, i = 1, u = 78, level = 90, gold = 5, items = {}},
   {n = 6, k = "door", at = {11, 8, 7}, outside = {10, 8, 7}, inside = {12, 8, 7}, need = {chest = 4}}, {n = 7, k = "door", at = {11, 2, 7}, outside = {10, 2, 7}, inside = {12, 2, 7}, need = {item = {500, 2}, take = true}},
@@ -164,6 +164,7 @@ check(by[4].done and by[6].done and not by[6].why, "the chest, then the door it 
 check(not by[5].done and by[5].why.a == 90, "a chest over the level") check(by[8].done and by[10].done, "passage and trap") check(by[9].done and by[9].made == 0, "an ambush that called nobody")
 check(not by[11].done and not by[11].near, "nobody gets to the last chest")
 check(by["Old Sage"].done and not by["Old Sage"].silent and by.Mute.silent and by.Lost.bad, "who answered")
+local stuck = {} for _, q in ipairs(s.report.stuck) do stuck[q.x .. "," .. q.y] = true end check(stuck["17,3"] and stuck["30,5"] and not stuck["2,1"], "the teleport to nowhere and the island with no way back, never the passage")
 local all_said = table.concat(said, " ") check(all_said:find("hi.* work.* place.* bye"), all_said)
 print(n)
 """

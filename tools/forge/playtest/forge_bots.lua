@@ -173,9 +173,12 @@ local function stepTo(run, bot, player, q)
 			run.jumps[k] = B.key(now.x, now.y, now.z)
 		else
 			run.ground[k] = true -- it leads nowhere: a plain square
-			B.stuck(run.report, q, "escada ou teleporte que não leva a lugar nenhum")
-			B.stuck(run.report, q)
-			B.stuck(run.report, q)
+			local idx = ChaosMapMechs and ChaosMapMechs.idx
+			if not (idx and idx.use and idx.use[ChaosMapMechsCore.key(q)]) then -- a hidden passage may look like a teleport: it is used, not walked on
+				B.stuck(run.report, q, "escada ou teleporte que não leva a lugar nenhum")
+				B.stuck(run.report, q)
+				B.stuck(run.report, q)
+			end
 		end
 	end
 	B.step(run.report, now)
