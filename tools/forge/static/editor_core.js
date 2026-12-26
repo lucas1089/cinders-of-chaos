@@ -654,7 +654,7 @@
   /** the list the text asks for; what was inside already keeps all it holds and changes only its count */
   function contentsOf(old, text) {
     const had = old || [], used = new Set();
-    const rows = text.split(/[,;\s]+/).filter(Boolean).map((q) => q.replace('*', '').split(':').map(Number)).filter(([a]) => a > 0 && a < 65536 && a % 1 === 0);
+    const rows = text.split(/[,;\s]+/).filter(Boolean).map((q) => q.replace(/\*$/, '').split(':').map(Number)).filter(([a]) => a > 0 && a < 65536 && a % 1 === 0);
     const from = rows.map(([a], i) => (had[i] !== undefined && idOf(had[i]) === a ? (used.add(i), i) : -1));
     return rows.map(([a, n], i) => {
       let j = from[i];
