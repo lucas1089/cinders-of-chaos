@@ -1823,6 +1823,35 @@ class Shopper(Bot):
         return {'window': True, 'bought': sum(order)}
 
 
+class MissedCount(Shopper):
+    orders = 0
+
+    async def shop_here(self, *args, **kwargs):
+        self.orders += 1
+        return await super().shop_here(*args, **kwargs)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and self.inventory[0] is None:
+            return self.inventory.pop(0)
+        return await super().helper(command, kind, wait)
+
+
+for _lost in range(3):
+    _buyer = MissedCount(Map(), 'Buyer')
+    _buyer.inventory = [(92, 5), (90, 0), (100, 100)]
+    _buyer.inventory.insert(_lost, None)
+    _receipt = {}
+    asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+    eq(_receipt.get('after'), (100, 100), 'retry a missing bag read before, at or after shopping')
+    eq((_buyer.orders, _buyer.order), (1, ('Veyra', (10, 100))), 'one order from the fresh count')
+
+_buyer = MissedCount(Map(), 'Buyer')
+_buyer.inventory = [(92, 5), (90, 0), None, None]
+_receipt = {}
+asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+eq((_buyer.orders, _receipt['after'], _buyer.inventory), (1, None, []), 'two lost replies: delivery unknown, no new order')
+
+
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')
     shopper.inventory = [(92, 5), (90, 0), after]

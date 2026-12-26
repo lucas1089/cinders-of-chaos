@@ -10642,6 +10642,13 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
+47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
+the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
+Two missing delivery reads leave stock unknown and stop the reserve order. To test progression from the prologue use
+`mode=worldwalk world=campaign only=story:Mystic bots=1 levels=8 minutes=300` in Live testers.
+
+
 Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
 unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 

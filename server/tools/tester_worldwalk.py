@@ -1052,7 +1052,7 @@ def potion_rows_named(shop, names):
 
 
 async def hunt_stock(io, record, stage):
-    """A missing read disables both watches. Retry once before deciding whether to hunt."""
+    """Retry a missing bag read once before deciding whether to hunt or buy."""
     held = await potion_stock(io, record, stage)
     if held is None and io.alive():
         held = await potion_stock(io, record, stage)
@@ -1261,7 +1261,8 @@ def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD, mana=100):
 async def camp_potions(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
-        got = await potion_stock(io, record, stage)
+        # Retry the observation, never the purchase, on a lost count reply.
+        got = await hunt_stock(io, record, stage)
         left = gold_of(record.get(stage + '_bag'))
         if left is not None:
             record['gold_left'] = left   # restock_move: how much richer it is since this trip

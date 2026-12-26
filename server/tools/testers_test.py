@@ -3465,6 +3465,19 @@ try:
     _sf.foes, _sf.mana, _sf.hit_at, _sf.only = _three, 65, _sf.clock, 'foot'
     eq((T.asyncio.run(_sf.retreat_if_due()), _sf.sent), (False, []), 'the foot walk keeps the shared rule')
 
+    # 51841746256: each hold took a minute. The third retreat began
+    # immediately after the second because the first start had expired.
+    _holds = StoryFight()
+    _holds.foes = _three * 2
+    for _expected in (True, True, False):
+        _holds.hit_at, _holds.trail = _holds.clock, [(1, 0)] * 2
+        eq(T.asyncio.run(_holds.retreat_if_due()), _expected, 'limit consecutive minute-long pack holds')
+    _holds.mana = 1
+    eq(T.asyncio.run(_holds.retreat_if_due()), True, 'critical shield can still escape after consecutive holds')
+    _holds.clock += TC.FOOT_RETREAT_SPAN
+    _holds.hit_at, _holds.trail = _holds.clock, [(1, 0)] * 2
+    eq(T.asyncio.run(_holds.retreat_if_due()), True, 'ordinary retreats resume after the window')
+
     # distance
     _kf = StoryFight()
     _kf.foes = [_foe(101, 100)]

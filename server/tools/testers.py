@@ -2105,7 +2105,6 @@ class ExploreIO(JourneyIO):
                 gone += more
             if gone:
                 self.retreat_fail_until = 0.0
-                recent.append(now)
                 started = self.now()
                 interrupted = False
                 with TWW.shield_recovery(bot, TC.BACK_MANA):
@@ -2147,6 +2146,9 @@ class ExploreIO(JourneyIO):
                 self.step_note('stuck boxed in ' + why, box['at'])
                 self.__dict__.setdefault('walk_stuck', []).append({'at': list(box['at'] or ()), 'why': why})
             return False
+        # 51841746256: a minute under fire spent most of the 90 s window.
+        # Count completed retreats so two long holds still allow time to fight.
+        recent.append(self.now() if self.story() else now)
         bot.retreat_boxed = None
         # the world walk's movement line (tester_worldwalk.fold_walk): live run 50846565845 counted 0 of its 22 retreats
         self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again})

@@ -1,5 +1,7 @@
 # Cinders of Chaos roadmap
 
+- F1. Na [partida de nível 150](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51841746256), o Mystic recuou 48 vezes diante de grupos a caminho das Minas Rachadas. O descanso de um minuto consumia quase todo o intervalo de controle. O bot de campanha agora conta recuos concluídos e pode fugir em emergência. Na botica, repete uma leitura perdida da mochila antes de decidir a compra ou confirmar a entrega. A validação desde o nível 8 segue em separado.
+
 - F1. Os testes reproduziram uma resposta atrasada que fazia o bot voltar uma casa e perder o identificador da poção, além de um passo enviado após a ordem de parar. O bot confere a parada antes do envio, descarta respostas antigas e mantém a contagem durante a atualização da mochila. O recuo termina quando a fuga ou a reposição interrompe a caminhada. Se o escudo cai, o bot pode recalcular a rota quando estiver fora de combate e com vida recuperada.
 
 - F1. Na [volta do Poço](https://github.com/lucas1089/cinders-of-chaos/actions/runs/51833062206), o Mystic saiu com 357 doses antes do chefe e voltou com 89 até ficar cercado sem mana. Antes do chefe do prólogo, o bot com escudo agora considera a reserva da volta se puder pagar e carregar pelo menos 100 doses adicionais. O teste local reproduziu a compra de 143 doses. Atravessar o caminho de volta ainda depende do teste em servidor.
