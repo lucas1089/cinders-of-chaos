@@ -98,6 +98,42 @@ function ACT.spawns(a)
 	return true, n .. " monstros", {made = n, unknown = names}
 end
 
+-- the mechanisms of the piece join the ones the server has; every piece is laid in its own place, with fresh marks for its chests
+function ACT.mechs(a)
+	local X, R = ChaosMapMechs, ChaosMapMechsCore
+	if not X or not X.onUse or not R then
+		return false, "este servidor não tem os mecanismos de mapa"
+	end
+	local new = R.index({id = "forge", maps = {{id = "forge", slot = X.config.storage.maps - 1, level = a.level, mechs = a.list}}}, "forge")
+	if X.idx then
+		for _, k in ipairs({"use", "step"}) do
+			for at, m in pairs(new[k]) do
+				X.idx[k][at] = m
+			end
+		end
+		for _, w in ipairs(new.walls) do
+			X.idx.walls[#X.idx.walls + 1] = w
+		end
+		X.idx.count = X.idx.count + new.count
+	else
+		X.idx = new
+	end
+	X.setup()
+	return true, new.count .. " mecanismos"
+end
+
+function ACT.npcs(a)
+	local n, bad = 0, {}
+	for i, s in ipairs(a.list) do
+		if Game.createNpc(s.name, Position(s.pos.x, s.pos.y, s.pos.z), true, true) then
+			n = n + 1
+		else
+			bad[#bad + 1] = i
+		end
+	end
+	return true, n .. " NPCs", {bad = bad}
+end
+
 function ACT.go(a, player)
 	local p = land(player, a.pos)
 	if not p then
@@ -226,6 +262,10 @@ function ACT.botsays(a)
 		return false, "este servidor não tem os robôs"
 	end
 	return true, "robôs", {state = ForgeBots.state(a.full)}
+end
+
+function ACT.bothear(a)
+	return ForgeBots and ForgeBots.hear(a.list) or false, "ouvido"
 end
 
 function ACT.botstop()

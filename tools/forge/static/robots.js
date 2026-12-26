@@ -32,7 +32,7 @@
     const el = $('robots-body'); if (!el || !st.info) return;
     const k = kind(), t = st.target || {}; el.hidden = !st.ready; if (!st.ready) return;
     el.innerHTML = `<h3>Testar com robôs</h3>
-      ${k ? `<p class="muted">${k === 'map' ? 'Os robôs entram no servidor de teste, andam pelo mapa todo e caçam. O relatório diz onde ninguém chega, onde travam, onde morrem e quanto rende.' : 'Os robôs lutam contra o monstro numa arena vazia. O relatório diz quanto durou, quem caiu e quantos avisos levaram.'} Cada robô tem a força do personagem típico da classe nesse nível.</p>
+      ${k ? `<p class="muted">${k === 'map' ? 'Os robôs entram no servidor de teste, andam pelo mapa todo, caçam, usam os mecanismos e falam com os NPCs. O relatório diz onde ninguém chega, onde travam, onde morrem, o que não funciona e quanto rende.' : 'Os robôs lutam contra o monstro numa arena vazia. O relatório diz quanto durou, quem caiu e quantos avisos levaram.'} Cada robô tem a força do personagem típico da classe nesse nível.</p>
       <div class="play-row"><label class="field"><span>Nível</span><input id="rb-lvl" class="input mono" type="number" min="1" max="2500" value="${st.level || ''}"></label>
         <label class="field"><span>Tempo</span>${sel('rb-secs', TIMES, st.seconds)}</label>
         ${k === 'fight' ? `<label class="field"><span>Monstros</span><input id="rb-count" class="input mono" type="number" min="1" max="20" value="${st.count}"></label><label class="field"><span>Avisos que desviam</span>${sel('rb-care', CARE, st.care)}</label>` : ''}</div>

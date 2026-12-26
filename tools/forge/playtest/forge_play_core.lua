@@ -80,6 +80,36 @@ K.KINDS = {
 	end}
 }
 
+-- the mechanisms and the NPCs of the piece of map that was just laid (core/play_store.py, O1166)
+K.KINDS.mechs = {clean = function(r)
+	if type(r.list) ~= "table" or #r.list > 200 then
+		return nil
+	end
+	for _, m in ipairs(r.list) do
+		if type(m) ~= "table" or not int(m.n, 1, 9999) or type(m.k) ~= "string" or not (type(m.at) == "table" or type(m.tiles) == "table") then
+			return nil
+		end
+	end
+	return {list = r.list, level = int(r.level or 1, 1, 2500) or 1}
+end}
+K.KINDS.npcs = {clean = K.KINDS.spawns.clean}
+K.KINDS.bothear = {clean = function(r)
+	if type(r.list) ~= "table" or #r.list > 200 then
+		return nil
+	end
+	local out = {}
+	for _, h in ipairs(r.list) do
+		if type(h) == "table" and name(h.bot) and name(h.who) then
+			local words = {}
+			for _, w in ipairs(type(h.words) == "table" and h.words or {}) do
+				words[#words + 1] = name(w)
+			end
+			out[#out + 1] = {bot = h.bot, who = h.who, words = words}
+		end
+	end
+	return {list = out}
+end}
+
 -- the robots (forge_bots.lua, O1148)
 local function robot(b)
 	local n = type(b) == "table" and type(b.name) == "string" and b.name:match("^Loadbot %a+$")
@@ -115,6 +145,15 @@ K.KINDS.bots = {clean = function(r)
 			end
 			p.name, p.every = n, int(s.every or 60, 1, 86400) or 60
 			out.spawns[i] = p
+		end
+		out.npcs = {}
+		for i, s in ipairs(type(r.npcs) == "table" and r.npcs or {}) do
+			local p, n = place(s), name(s.name)
+			if not p or not n or i > 200 then
+				return nil
+			end
+			p.name, p.bad = n, s.bad and true or nil
+			out.npcs[i] = p
 		end
 	else
 		local b = type(r.boss) == "table" and place(r.boss)

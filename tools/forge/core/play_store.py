@@ -22,6 +22,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from . import mechs, send_map
 from .config import FORGE_DIR, ForgeConfig, ensure_under
 from .jobs import JobManager, JobRecord
 from .otbm_edit import OtbmDoc
@@ -108,6 +109,7 @@ class PlayStore:
         self.game: Optional[subprocess.Popen] = None
         self.client: Optional[subprocess.Popen] = None
         self._ids = 0
+        self.laid: Dict[str, Any] = {}
         self._stale: Tuple[float, Dict[str, Any]] = (0.0, {})
 
     # ------------------------------------------------------------ what is there
@@ -525,13 +527,13 @@ class PlayStore:
 
     def lay_map(self, editor: Any, x: int, y: int, z: int, radius: int) -> List[Dict[str, Any]]:
         """the editor's map round a square, laid in an empty part of the running world; the requests that take the character there"""
-        people, (dx, dy), _size = self.lay(editor, x, y, radius)
+        people, (dx, dy), _size = self.lay(editor, x, y, radius, z)
         wants: List[Dict[str, Any]] = [{"do": "go", "x": x + dx, "y": y + dy, "z": z}]
         if people:
             wants.insert(0, {"do": "spawns", "list": people[:5000]})
         return wants
 
-    def lay(self, editor: Any, x: int, y: int, radius: int) -> Tuple[List[Dict[str, Any]], Tuple[int, int], int]:
+    def lay(self, editor: Any, x: int, y: int, radius: int, z: int = 7) -> Tuple[List[Dict[str, Any]], Tuple[int, int], int]:
         """(monsters of the piece at their new places, how far the piece moved, its side)"""
         radius = max(8, min(MAX_RADIUS, radius))
         with editor.lock:
@@ -555,7 +557,27 @@ class PlayStore:
         got = self.ask([{"do": "map", "file": name}], wait=60)[0]
         if not got.get("ok"):
             raise PlayError(f"O servidor recusou o pedaço do mapa: {got.get('text')}")
-        return people, (to[0] - max(0, x - radius), to[1] - max(0, y - radius)), size
+        dx, dy = to[0] - max(0, x - radius), to[1] - max(0, y - radius)
+        self.laid = self._things(editor, spawns, (x, y, z), (max(0, x - radius), max(0, y - radius), max(0, x - radius) + size - 1, max(0, y - radius) + size - 1), dx, dy)
+        return people, (dx, dy), size
+
+    def _things(self, editor: Any, spawns: List[Dict[str, Any]], at: Tuple[int, int, int], box: Tuple[int, int, int, int], dx: int, dy: int) -> Dict[str, Any]:
+        """the NPCs and the mechanisms of the piece, put on the laid map (O1166): {npcs (at their new places), mechs, left (what was not laid and why)}"""
+        npcs = [{"name": m[0], "x": s["x"] + m[1] + dx, "y": s["y"] + m[2] + dy, "z": s["z"]} for s in spawns for m in s["m"]
+                if m[4] and box[0] <= s["x"] + m[1] <= box[2] and box[1] <= s["y"] + m[2] <= box[3]][:200]
+        with editor.lock:
+            good, left = mechs.piece(editor, box, at)
+        if npcs:
+            got = self.ask([{"do": "npcs", "list": npcs}], wait=20)[0]
+            for i in got.get("bad") if got.get("ok") and isinstance(got.get("bad"), list) else []:
+                npcs[i - 1]["bad"] = True
+        if good:
+            moved = send_map._tools(self.repo).MM.moved(good, dx, dy)
+            got = self.ask([{"do": "mechs", "level": 1, "list": moved}], wait=20)[0]
+            if not got.get("ok"):
+                left.append({"pos": list(at), "text": f"Os mecanismos ficaram de fora: {got.get('text')}."})
+                good = []
+        return {"npcs": npcs, "mechs": len(good), "left": left}
 
     def open_client(self) -> bool:
         cmd = self.client_command()

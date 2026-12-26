@@ -4,6 +4,7 @@ a tile is used, what closes a wall, which side of a door is the inside, and who 
 from __future__ import annotations
 
 import json
+import random
 import re
 from typing import Any, Dict, List, Set, Tuple
 
@@ -150,6 +151,58 @@ def reach(ed: Any, mechs: List[Dict[str, Any]], tiles: Dict[Pos, Any], entry: Po
             if any(tiles[tuple(q[:3])][0] & FLAG_PZ for q in m["tiles"] if tuple(q[:3]) in tiles):
                 bad.append({"pos": at, "text": f"{name} em zona de proteção."})
     return walk, seen, bad, warn
+
+
+def piece(ed: Any, box: Tuple[int, int, int, int], entry: Pos) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """(the mechanisms that lie whole inside the box x1, y1, x2, y2, as the server reads them, what was left out and why): for the test server, where a
+    piece of the map is laid. The marks of the chests are new each time, so a chest opens in every test"""
+    mine = read(ed) if getattr(ed, "name", None) else []
+    if not mine:
+        return [], []
+    from . import send_map
+    MM = send_map._tools(ed.repo).MM
+    x1, y1, x2, y2 = box
+    tiles: Dict[Pos, Any] = {}
+    for z in range(16):
+        for cy in range(y1 >> 5, (y2 >> 5) + 1):
+            for cx in range(x1 >> 5, (x2 >> 5) + 1):
+                for row in ed._need().chunk(cx, cy, z):
+                    x, y = cx * 32 + row[0] % 32, cy * 32 + row[0] // 32
+                    if x1 <= x <= x2 and y1 <= y <= y2 and row[3]:
+                        tiles[(x, y, z)] = [row[1], row[2], row[3]]
+    good, out = [], []  # type: List[Dict[str, Any]], List[Dict[str, Any]]
+    for m in server_form(ed, mine, tiles):
+        spots = [m["at"]] if m.get("at") else m.get("tiles") or []
+        spots = spots + ([m["to"]] if m.get("to") else [])
+        held = [tuple(q[:3]) in tiles for q in spots if isinstance(q, list)]
+        if not any(held):
+            continue
+        name = f"{MM.LABEL.get(m.get('k'), 'Mecanismo')} {m.get('n')}"
+        why = MM._shape({**m, "inside": list(entry), "outside": list(entry)} if m.get("k") == "door" else m) if m.get("k") in MM.KINDS else "tipo desconhecido"
+        if why or not all(held):
+            out.append({"pos": list(spots[0][:3]), "text": f"{name}: {why or 'uma parte fica fora do trecho testado'}."})
+            continue
+        good.append(m)
+    while True:  # a wall without one of its levers and a door without its chest cannot be tried
+        have = {m["n"] for m in good}
+        lost = [m for m in good if set(m.get("levers") or []) - have or (m.get("need") or {}).get("chest", next(iter(have))) not in have]
+        if not lost:
+            break
+        out += [{"pos": first(m), "text": f"{MM.LABEL[m['k']]} {m['n']}: o que abre fica fora do trecho testado."} for m in lost]
+        good = [m for m in good if m not in lost]
+    if good:
+        bad = reach(ed, good, tiles, entry)[2]
+        for m in [m for m in good if m["k"] == "door" and not m.get("inside")]:
+            out += [b for b in bad if b["pos"] == list(m["at"])][:1]
+            good.remove(m)
+    for m in good:
+        if m["k"] == "chest":
+            m["u"] = random.randrange(1, 2 ** 31 - 1)
+    return good, out
+
+
+def first(m: Dict[str, Any]) -> List[int]:
+    return list((m.get("at") or m["tiles"][0])[:3])
 
 
 def bosses(ed: Any) -> Set[str]:

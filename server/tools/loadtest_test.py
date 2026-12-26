@@ -317,6 +317,16 @@ eq(lt.snap_to_spawn((1000, 1290, 8), idx), (1000, 1300, 8), 'across a cell borde
 eq(lt.snap_to_spawn((1012, 1003, 7), idx), (1012, 1003, 7), 'none on the floor: unchanged')
 eq(lt.snap_to_spawn((1500, 1500, 8), idx), (1500, 1500, 8), 'none within reach: unchanged')
 
+# --hear: what somebody else said to a bot, never its own words
+with tempfile.TemporaryDirectory() as tmp:
+    a = lt.parse(['run', '--hear', os.path.join(tmp, 'heard')])
+    bot = lt.Bot.__new__(lt.Bot)
+    bot.args, bot.name = a, 'Loadbot Aaa'
+    say = lambda who, text: b'\xaa' + bytes(4) + struct.pack('<H', len(who)) + who + struct.pack('<HB', 1, 1) + bytes(5) + struct.pack('<H', len(text)) + text  # noqa: E731
+    bot.heard(say(b'Sage', b'I know of {work}.') + say(b'Loadbot Aaa', b'hi'))
+    bot.heard(b'\x1e')
+    eq([json.loads(q) for q in open(a.hear, encoding='utf-8')], [{'bot': 'Loadbot Aaa', 'who': 'Sage', 'text': 'I know of {work}.'}], '--hear')
+
 a = lt.parse(['run', '--classes', 'Elementalist:3,Berserker', '--levels', '100,600', '--server-data', '/x', '--pull', '5,8'])
 eq((a.class_weights, a.level_list, a.pull), ([('Elementalist', 3), ('Berserker', 1)], [100, 600], (5, 8.0)),
    '--classes, --levels, --pull')
