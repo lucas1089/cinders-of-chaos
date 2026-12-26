@@ -12444,8 +12444,18 @@ can visit the apothecary for the return journey when the planned reserve is shor
 much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
 checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
-threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
-doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
+threshold. A deficit of 20 or more prompts a refill only when the trip pays (`trip_mana`, `trip_gain`). The way to the
+shop is estimated at 0.53 doses a tile in a straight line (`MANA_PER_TILE`, the worst of the walks measured). The bot must hold that many, and the doses it can pay
+and carry, less the way back, must leave at least 20 more than it holds. Run 51884270865 left Minas Rachadas with 460 doses for 40
+more and reached the counter with 86. Run 51870899490 left with 253 and arrived with 8.
+An unsuccessful previous trip keeps its normal retry rules. An unknown position makes no optional trip.
+In an Act I hunt or level gate, a shield bot that holds less than the way costs makes no refill or Gambler trip. It hunts on and
+the step ends under `POTION_RESERVE`. The row says `return_blocked` with the doses held and the cost. The threshold is not raised with
+the distance: at the far hunts a full bag would be under it on arrival and the bot would turn back at once.
+A straight line does not see detours, floors or crowded roads. The rate was measured in Act I only, so other acts keep the old thresholds.
+In Act I the shield reserve of 800 comes before stronger tiers and the 30,000 gold kept for gear. Its doses are held back at
+the plain price. From 500 doses on, 2,000 gold (`GEAR_KEEP`) stays in the purse for a next refill. The Gambler still shops before the
+apothecary and keeps the gold of the 500 target only.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with

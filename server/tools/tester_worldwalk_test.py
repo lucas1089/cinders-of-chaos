@@ -2656,7 +2656,8 @@ for _role, _gold, _slots, _amount, _orders in [
     eq(_well.bag['bank'], _gold - 50 * sum(_orders), 'pay for the return reserve from existing gold')
 
 # Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
-for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
+# Run 51884270865: from level 40 the same reserve comes before the gear budget; GEAR_KEEP stays in the purse.
+for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100, 87]), (None, [100, 100, 87])]:
     _early = Seller(Map(), 'BeforeGambler')
     _early.level = _lv
     _early.mana_role = lambda: 'shield'
@@ -2665,12 +2666,12 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None
     _early.inventory = [(100, 500)] * 2 + [(100, n) for n in (600, 700, 787)]
     _report = {}
     asyncio.run(W.camp_potions(_early, _early, W.new_state([], {}), planned[6]['shop'], _report))
-    eq([o[1] for _, o in _early.visits], _orders, 'apply the gear budget only when available at %r' % _lv)
+    eq([o[1] for _, o in _early.visits], _orders, 'the mana reserve before the gear budget at %r' % _lv)
     eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
-for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
-                               (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+for bank, slots, role, end in [(62000, 5, 'shield', 800), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
+                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
@@ -2678,7 +2679,7 @@ for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 6
     shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
     report = {}
     asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
-    eq(report.get('after', report['before']), (100, end), 'keep the weapon budget and use spare room on the long trip')
+    eq(report.get('after', report['before']), (100, end), 'the whole reserve before the gear budget, with GEAR_KEEP left')
     eq(shopper.bag['bank'], bank - (end - 500) * 50, 'pay for every extra potion from the existing purse')
 
 for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
@@ -3334,6 +3335,8 @@ class ShieldCounter(MixedStock):
         return {'window': True}
 
 
+# an act with no shield reserve of its own: Act I's order of spending is checked below
+_later = {k: v for k, v in dict(boss_shop, buyer=None, enough=None).items() if k != 'shield_reserve'}
 # 51846282345: the road to the shop used 60 mana potions. Pricing each
 # upgrade independently left only 216 doses despite enough for 300.
 for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (100000, 255 * 270, 300),
@@ -3342,9 +3345,25 @@ for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (10000
     _shield.bag = dict(slots=46, free=_free, bank=_gold)
     _shield.stock = {7618: 100, 7620: 45}
     _rec = {}
-    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}), dict(boss_shop, buyer=None, enough=None, mana_target=300), _rec))
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}), dict(_later, mana_target=300), _rec))
     eq(_rec['after'][1], _goal, 'protect the affordable shield supply before upgrades')
     ok(min(_shield.bag['bank'], _shield.bag['free']) >= 0, 'all orders fit the current bag and purse')
+
+
+# Run 51884270865: Veyra sold 100 strong health and 414 strong mana potions for 43,120 gold at level 58, 500 doses in all.
+# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP.
+for _gold, _free, _held, _goal, _strong in [
+        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 800, 0), (37699, 1781700, 86, 799, 0),
+        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 800, 0), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
+    _shield = ShieldCounter(Map(), 'ActOne')
+    _shield.level = 58
+    _shield.bag = dict(slots=41, free=_free, bank=_gold)
+    _shield.stock = {7618: 100, 7620: _held}
+    _rec = {}
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}),
+                               dict(boss_shop, buyer=None, enough=None, mana_target=500, shield_reserve=800), _rec))
+    eq((_rec['after'][1], _shield.stock.get(7588, 0)), (_goal, _strong), 'Act I shield reserve with %d gold' % _gold)
+    ok(_shield.bag['bank'] >= (W.GEAR_KEEP if _goal > 500 else 0) and _shield.bag['free'] >= 0, 'the orders fit, GEAR_KEEP stays over the target')
 
 
 mixed = MixedStock(Map(), 'Mixed')
@@ -4293,9 +4312,13 @@ try:
         return 100, _mana
 
     W.potion_stock = _mine_stock
-    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'mana_target': 500, 'shield_reserve': 800})
+    # Veyra on the campaign world built from this commit, and the ends of Campos de Varn and Minas Rachadas (run 51884270865)
+    _town, _campos, _minas = (40133, 41316, 7), (40359, 41838, 7), (40578, 41865, 7)
+    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'x': _town[0], 'y': _town[1], 'z': _town[2],
+                                                  'mana_target': 500, 'shield_reserve': 800})
     _miner = Bot(Map(), 'Miner')
     _miner.level = 33
+    _miner.pos = _miner.last_pos = _campos
     for _leaving, _role, _mana, _bank, _slots, _buy in [
             (True, 'shield', 361, 59323, 39, True), (False, 'shield', 361, 59323, 39, False),
             (True, 'shield', 500, 59323, 39, False), (True, 'heal', 361, 59323, 39, False),
@@ -4306,6 +4329,63 @@ try:
         asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}), _mine, _prep, None, departure=_leaving))
         eq((len(visits) - _visits, _prep.get('departure_shortfall')), (int(_buy), 139 if _buy else None),
            'Act I departure check stays out of the patrol and respects resources')
+
+    # Run 51884270865: 460 doses left Minas Rachadas for the shop and 86 arrived. Run 51870899490: 253 left, 8 arrived.
+    # A departure trip needs the mana for the way and more doses back at the hunt than it holds now.
+    _slots = 37
+    _far = (_town[0], _town[1] + 540, 7)
+    for _what, _at, _mana, _bank, _buy in [
+            ('Minas with 460', _minas, 460, 44028, False), ('Campos with 312', _campos, 312, 68792, True),
+            ('Campos with little gold', _campos, 312, 9000, False), ('540 tiles with 253', _far, 253, 60000, False),
+            ('beside the shop with 253', (_town[0] + 40, _town[1], 7), 253, 60000, True),
+            ('beside the shop, 5 doses to gain', (_town[0], _town[1], 7), 461, W.GEAR_KEEP + 250, False),
+            ('position unknown', None, 361, 59323, False)]:
+        _miner.mana_role = lambda: 'shield'
+        _prep, _visits = {}, len(visits)
+        _saved_where = W.where
+
+        async def _where_at(io, _at=_at):
+            return _at
+        W.where = _where_at
+        try:
+            _got = asyncio.run(W.credit_supplies(_miner, _miner, dict(W.new_state([], {}), gear_at=40), _mine, _prep, None, departure=True))
+        finally:
+            W.where = _saved_where
+        eq((_got[0], len(visits) - _visits, 'departure_shortfall' in _prep), ('foot', int(_buy), _buy), 'departure trip: ' + _what)
+
+    # GRIND_RESTOCK in a hunt: the way back must be payable in doses, else the bot hunts on and the step ends under POTION_RESERVE
+    _vilas = (40788, 41914, 7)
+    for _what, _at, _mana, _role, _act, _want in [
+            ('Vilas with 91', _vilas, 91, 'shield', 1, ('foot', 0, True)), ('near the town with 91', (40275, 41340, 7), 91, 'shield', 1, ('foot', 1, False)),
+            ('Vilas with 14', _vilas, 14, 'shield', 1, ('credit shield potions out', 0, True)),
+            ('not a shield bot', _vilas, 91, 'heal', 1, ('foot', 1, False)), ('an act with no measured cost', _vilas, 91, 'shield', 2, ('foot', 1, False))]:
+        _miner.mana_role = lambda: _role
+        _miner.pos = _miner.last_pos = _at
+        _bank, _prep, _visits = 11871, {}, len(visits)
+        _got = asyncio.run(W.credit_supplies(_miner, _miner, dict(W.new_state([], {}), gear_at=40), dict(_mine, act_index=_act), _prep, None))
+        eq((_got[0], len(visits) - _visits, 'return_blocked' in _prep), _want, 'hunt refill: ' + _what)
+    # the first Gambler visit is no reason to walk home dry either
+    _miner.mana_role, _miner.level = (lambda: 'shield'), 40
+    _miner.pos = _miner.last_pos = _vilas
+    for _mana, _want in [(150, 0), (500, 1)]:
+        _visits = len(visits)
+        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}),
+                                      dict(_mine, restock=dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})), {}, None))
+        eq(len(visits) - _visits, _want, 'the Gambler from Vilas with %d doses' % _mana)
+
+    # the level gate: the same rule. Out of reach of the shop it hunts on, with no trip and no loop
+    _reads = [(200, 91), (200, 40), (200, 14)]
+
+    async def _falling(io, record, stage):
+        return _reads.pop(0) if len(_reads) > 1 else _reads[0]
+    W.potion_stock = _falling
+    _gs = GrindShop(Map(), 'Afar', at=(1004, 1004, 7))
+    _gs.mana_role = lambda: 'shield'
+    _rec, _visits = {}, len(visits)
+    _got = asyncio.run(W.level_gate(_gs, _gs, dict(W.new_state([], {}), gear_at=200),
+                                    dict(gated2[2], act_index=1, restock=dict(_mine['restock'], x=1500, y=1500)), _rec))
+    eq((_got, len(visits) - _visits, 'restocks' in _rec, (_rec.get('return_blocked') or {}).get('held')), ('grind shield potions out', 0, False, 14),
+       'the gate makes no trip it cannot survive')
 
     async def _low_once(io, record, stage):
         return (100, 80 if not _shops else 300)

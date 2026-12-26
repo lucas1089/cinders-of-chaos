@@ -46,6 +46,7 @@ Standard library only (the router's map reading needs numpy; without it the plai
 import asyncio
 from contextlib import contextmanager
 import json
+import math
 import os
 import re
 import sys
@@ -126,6 +127,11 @@ RESTOCK_POTIONS = 20
 RESTOCK_RETRY = 300.0
 RESTOCK_TRIES = 3
 POTION_RESERVE = (12, 15)
+# Mana potions a shield bot drinks per tile of a straight line (Euclid) to the act's shop: the worst walk measured. Run 51884270865
+# drank 374 from Minas Rachadas to Veyra, 707 tiles (0.53), and 175 from Campos de Varn, 569 tiles (0.31); run 51870899490 left with
+# 253 and arrived with 8. (Over the longer axis alone the same walks read 0.68, 0.34 and 0.45.)
+MANA_PER_TILE = 0.53
+MANA_TRIP_ACT = 1         # the story act (index) those walks were measured in; the others keep the plain thresholds
 BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
 RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
 RECOVER_RETREATS = 3      # steps back in that wait at which it goes on all the same
@@ -707,6 +713,48 @@ def hunt_shop(shop, state, bot):
     return trip_shop
 
 
+def trip_mana(here, shop):
+    """the mana potions one way to the shop costs a shield bot, None when either place is unknown. In a straight line: the A* over the
+    continent takes seconds and the rate was measured in line, so a long detour or a denser road costs more than this"""
+    if not here or not isinstance(shop.get('x'), int) or not isinstance(shop.get('y'), int):
+        return None
+    return math.ceil(math.hypot(here[0] - shop['x'], here[1] - shop['y']) * MANA_PER_TILE)
+
+
+def shield_first(shop, bot):
+    """Act I's shop and a shield bot: the mana reserve comes before the stronger tiers and the gear budget"""
+    return bool(shop.get('shield_reserve')) and not shop.get('prologue') and shield_bot(bot)
+
+
+def trip_gain(held, bag, shop, cost):
+    """the mana potions a shield bot would hold back at the hunt after a trip to the shop, over what it holds now: what is left at the
+    counter plus the plain ones its gold (GEAR_KEEP and the basic health refill apart), capacity and slots take, less the way back"""
+    left = held[1] - cost
+    plain, health = POTION_TIERS['mana'][0], POTION_TIERS['health'][0]
+    base = max(0, 100 - held[0])
+    room = min(((gold_of(bag) or 0) - GEAR_KEEP - base * health[3]) // plain[3],
+               ((bag.get('free') or 0) + cost * plain[4] - base * health[4]) // plain[4], (bag.get('slots') or 0) * 100)
+    goal = max(shop.get('mana_target', 0), shop.get('shield_reserve', 0))
+    return min(goal, left + max(0, room)) - cost - held[1]
+
+
+def stranded_move(held):
+    """restock_move for a shield bot that cannot survive the way to the shop: it hunts on with what it holds (the kills may still end the
+    step) down to POTION_RESERVE. The trigger is not raised instead: from the far hunts a full bag would be under it on arrival"""
+    if held[0] < POTION_RESERVE[0]:
+        return 'health'
+    return 'shield' if held[1] < POTION_RESERVE[1] else 'hunt'
+
+
+def trip_blocked(t, bot, here, shop, held, record):
+    """True when a shield bot in MANA_TRIP_ACT holds fewer mana potions than the way to the shop costs; said in the record"""
+    cost = trip_mana(here, shop) if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot) else None
+    if cost is None or held[1] >= cost:
+        return False
+    record['return_blocked'] = {'held': held[1], 'cost': cost}
+    return True
+
+
 async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
@@ -723,15 +771,19 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False):
     move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
     # Run 51830222107: 361 doses sufficed for a patrol but ran out crossing
     # to the next hunt. Check the act target once before travel, never per spawn.
-    if departure and t.get('act_index') == 1 and not dry and shield_bot(bot):
-        missing = shop.get('mana_target', 0) - held[1]
-        bag = read.get('credit_bag') or {}
-        plain = POTION_TIERS['mana'][0]
-        if (missing >= RESTOCK_POTIONS and bag.get('slots', 0) > 0 and bag.get('free', 0) >= missing * plain[4]
-                and (gold_of(bag) or 0) >= GEAR_KEEP + missing * plain[3]):
-            move = 'trip'
-            record['departure_shortfall'] = missing
+    # Run 51884270865: 460 doses went back for 40 more and 86 arrived. The trip must pay for both ways.
+    missing = shop.get('mana_target', 0) - held[1]
+    ask = departure and t.get('act_index') == MANA_TRIP_ACT and not dry and shield_bot(bot) and missing >= RESTOCK_POTIONS
     first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
+    if ask or move == 'trip' or first_gear:
+        here = await where(io) if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot) else None
+        if trip_blocked(t, bot, here, shop, held, record):
+            move, first_gear = stranded_move(held) if move == 'trip' else move, False
+        elif ask:
+            cost = trip_mana(here, shop)
+            if cost is not None and trip_gain(held, read.get('credit_bag') or {}, shop, cost) >= RESTOCK_POTIONS:
+                move = 'trip'
+                record['departure_shortfall'] = missing
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
     if move == 'hunt' and not first_gear:
@@ -1182,11 +1234,14 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 return 'grind stock unavailable'
             record['held'] = list(held)
             move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot))
+            gear = not dry and gear_due(t['restock'], state, bot)
+            if (move == 'trip' or gear) and trip_blocked(t, bot, here, t['restock'], held, record):
+                move, gear = stranded_move(held) if move == 'trip' else move, False
             if move in ('health', 'shield'):
                 return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
             if not restock_low(held):
                 dry = state['dry'] = None
-            if move == 'trip' or (not dry and gear_due(t['restock'], state, bot)):
+            if move == 'trip' or gear:
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
@@ -1279,10 +1334,14 @@ async def camp_potions(io, ex, state, shop, record):
 
     # 51846282345: tier upgrades consumed the budget for the last stack.
     # Hold back the plain cost and weight of later mandatory doses only.
+    # Run 51884270865: 48,685 gold went on 100 strong health and 414 strong mana potions, 500 doses. In Act I the whole
+    # shield reserve is held back at the plain price, and GEAR_KEEP with it: stronger tiers get only what is over both.
     def later_mana(target):
-        count = max(0, mana_target - target) if shield_bot(bot_of(io)) else 0
+        bot = bot_of(io)
+        first = shield_first(shop, bot)
+        count = max(0, (shop['shield_reserve'] if first else mana_target) - target) if shield_bot(bot) else 0
         plain = POTION_TIERS['mana'][0]
-        return count * plain[3], count * plain[4]
+        return count * plain[3] + (GEAR_KEEP if first and count and target <= mana_target else 0), count * plain[4]
 
     before = await stock('before')
     record['before'] = before
@@ -1298,8 +1357,10 @@ async def camp_potions(io, ex, state, shop, record):
     def extra_budget():
         # Run 51735937877: reserving the first gear purchase before the
         # Gambler opens left the Mystic without mana on the way to level 40.
+        # Run 51884270865: the 30,000 kept for gear at level 58 left the Act I reserve at 500 of 800. The mana comes
+        # first there; GEAR_KEEP stays, the gold of 40 plain potions for a next trip that finds no loot to sell.
         level = getattr(bot_of(io), 'level', None)
-        if shop.get('prologue') or (isinstance(level, int) and 0 < level < TX.GAMBLE_MIN):
+        if shop.get('prologue') or shield_first(shop, bot_of(io)) or (isinstance(level, int) and 0 < level < TX.GAMBLE_MIN):
             return GEAR_KEEP
         return STORY_GEAR_GOLD + GEAR_KEEP
 
@@ -1435,12 +1496,12 @@ async def camp_potions(io, ex, state, shop, record):
             reserve = next((r for r in reversed(POTION_TIERS['mana'])
                             if r[1] in usable and room >= amount * r[4] + later_weight
                             and can_buy_mana(previous, amount, r, protected + later_gold)), None)
-            if not reserve and not protected and shield_bot(bot_of(io)):
+            if not reserve and shield_bot(bot_of(io)):
                 # Run 51709197827 left 3,413 gold behind when the next stack cost 5,000.
                 bag = record.get(previous + '_bag', {})
                 plain = POTION_TIERS['mana'][0]
-                amount = min(amount, (gold_of(bag) or 0) // plain[3], bag.get('free', 0) // plain[4])
-                if amount > 0 and can_buy_mana(previous, amount, plain):
+                amount = min(amount, ((gold_of(bag) or 0) - protected) // plain[3], bag.get('free', 0) // plain[4])
+                if amount > 0 and can_buy_mana(previous, amount, plain, protected):
                     reserve = plain
             if not reserve:
                 break
