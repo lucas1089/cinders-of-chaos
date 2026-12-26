@@ -94,7 +94,7 @@ TEMPLATES = (
     ('harvest', 'open', 'The Haunted Harvest has begun! Harvest Portals stand next to the temples.'),
     ('harvest', 'close', 'The Haunted Harvest is over. The village sleeps until next year.'),
     ('harvest', 'refused', "The Haunted Harvest is the players' event: the testers stay out of it."),
-    ('xmas', 'open', "The Christmas event has begun! Use the town tree beside Cinderhold's temple for a daily gift."),
+    ('xmas', 'open', "The Christmas event has begun! Use the great Christmas tree near the temple of %s for a daily gift."),
     ('xmas', 'close', 'The Christmas event is over. Merry Christmas, and see you next year!'),
     ('xmas', 'refused', "The Christmas event is the players' event: the testers stay out of it."),
     ('carnaval', 'open', 'The Ember Carnival has begun! Masked revelers roam the hunts, and a parade leaves every temple at 20:00.'),

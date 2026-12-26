@@ -257,11 +257,11 @@ end
 
 -- the gold of one climb: floors, milestone coins, dropped coins
 function M.towerClimb(top)
-	local base, floors, coins, drops = towerFloorGold(), 0, 0, 0
+	local base, floors, milestone, drops = towerFloorGold(), 0, 0, 0
 	for f = 1, top do
 		floors = floors + base * min(f, towerCfg.maxFloor)
 		for _, it in ipairs(TB.rewardItems(towerCfg.rewards.repeatable, f, towerCfg.maxFloor)) do
-			coins = coins + (COIN_VALUE[it.id] or 0) * it.count
+			milestone = milestone + (COIN_VALUE[it.id] or 0) * it.count
 		end
 		local n = TB.count(towerCfg, f, 1)
 		if f % towerCfg.bossEvery == 0 then
@@ -269,7 +269,7 @@ function M.towerClimb(top)
 		end
 		drops = drops + n * M.towerDropGold(f)
 	end
-	return floors, coins, drops
+	return floors, milestone, drops
 end
 
 function M.tower()
