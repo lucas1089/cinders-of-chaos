@@ -150,14 +150,14 @@ class ConfigsStore:
         """the tests, models and generators of the repository that name this file"""
         if self._users is None:
             self._users = self._scan()
-        stem = name[: -len("_config.lua")]
+        stem = re.sub(r"_(config|data)\.lua$", "", name)
         rows = sorted(self._users.get(name, []), key=lambda c: (not c["label"].split("/")[-1].startswith(stem), c["kind"] != "teste", c["label"]))
         return rows[:MAX_CHECKS]
 
     def _scan(self) -> Dict[str, List[Dict[str, Any]]]:
         repo, out = self.repo, {}
         lua = shutil.which("luajit") or shutil.which("lua5.3")
-        wanted = re.compile(r"\b([a-z0-9_]+_config\.lua)\b")
+        wanted = re.compile(r"\b([a-z0-9_]+_config\.lua|achievements_data\.lua)\b")
         places = [("server/tests", "*_test.lua", "teste"), ("server/tools", "*_model.py", "modelo"), ("server/tools", "*_model.lua", "modelo"),
                   ("server/tools", "gen_*.py", "gerado"), ("server/tools", "gen_*.lua", "gerado"), ("server/tools", "*_coverage.lua", "modelo"),
                   ("client/tools", "gen_*.py", "gerado"), ("tools/forge", "gen_*.py", "gerado"), ("tools/ci", "check_*.py", "checagem")]

@@ -47,6 +47,7 @@ STATIC_FILES = {
     "history.js": ("history.js", "application/javascript; charset=utf-8"),
     "buildlab.js": ("buildlab.js", "application/javascript; charset=utf-8"),
     "journey.js": ("journey.js", "application/javascript; charset=utf-8"),
+    "feats.js": ("feats.js", "application/javascript; charset=utf-8"),
     "shop.js": ("shop.js", "application/javascript; charset=utf-8"),
     "crafts.js": ("crafts.js", "application/javascript; charset=utf-8"),
     "links.js": ("links.js", "application/javascript; charset=utf-8"),
@@ -140,6 +141,7 @@ from core.calendar_store import CalendarStore  # noqa: E402
 from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
 from core.crafts_store import CraftsStore  # noqa: E402
+from core.feats_store import FeatsStore  # noqa: E402
 from core.shop_store import ShopStore  # noqa: E402
 from core.cutscene_store import CutsceneStore  # noqa: E402
 from core.groups_store import GroupsStore  # noqa: E402
@@ -217,6 +219,7 @@ class ForgeApp:
         scenes = CutsceneStore(self.cfg, self.configs, self.monsters, self.npcs)
         self.plans = {p.KIND: p for p in (loot, campaign, HuntStore(self.cfg, self.configs, campaign, loot, self.npcmaker, scenes), TreeStore(self.cfg, self.configs), SeasonStore(self.cfg, self.configs, self.texts), GroupsStore(self.cfg, self.configs, self.texts, self.items, self.monsters), scenes, SoundsStore(self.cfg, self.configs), NewsStore(self.cfg, self.configs), UniquesStore(self.cfg, self.configs, self.item_store, loot.targets), CraftsStore(self.cfg, self.configs, self.item_store))}
         self.shop = self.plans["shop"] = ShopStore(self.cfg, self.configs)
+        self.plans["feats"] = FeatsStore(self.cfg, self.configs, self.texts, self.monsters, self.items, self.journey)
         self.plans["history"] = HistoryStore(self.cfg, self.configs, self.items.name_of, self._read_again)
         self.calendar = CalendarStore(self.cfg)
         self.refine = RefineStore(self.cfg, self.sprite_studio, self.jobs)

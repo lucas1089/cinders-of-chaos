@@ -1971,6 +1971,7 @@ jobs:
           python3 -I tools/forge/journey_test.py  # the player's journey (O1158)
           python3 -I tools/forge/crafts_test.py  # crafting and collections (O1159)
           python3 -I tools/forge/shop_test.py  # store and pass (O1160)
+          python3 -I tools/forge/feats_test.py  # achievements, titles and tales (O1161)
           # dungeons, the raid, invasions and mini-events (O1150): the store, a new dungeon and faction under the server's tests
           python3 -I tools/forge/groups_test.py
           # cutscenes on a timeline (O1151): the store, new scenes under the server's tests, the page's player against the client's maths

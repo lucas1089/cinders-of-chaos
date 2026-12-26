@@ -632,6 +632,18 @@ A cada mudança, as regras de preço do servidor respondem embaixo: desconto for
 
 Asas, capas e peças de cabeça compradas têm o preço na tabela da arte, e aqui ele só aparece. Os trajes e montarias vêm de uma lista gerada: a Forge grava o preço na lista e também na ferramenta que a gera. Os pacotes de coins em dinheiro não estão nesta aba.
 
+### Conquistas, títulos e contos (O1161)
+
+Aba Conquistas, em três partes.
+
+- **Conquistas:** a lista inteira, nos dois idiomas. Uma conquista nova espera por uma de três coisas: abater um monstro certo número de vezes, chegar a uma zona da campanha ou terminar um conto. A Forge escreve um primeiro texto, e você muda à vontade. Dali saem também os pontos, o título do jogador e a recompensa.
+- **Títulos:** cada título do jogo com o sistema que o dá. Os que saem de mais de um sistema aparecem primeiro.
+- **Contos:** cada conto com o nível, os passos e a conquista dele. Um conto novo nasce na aba Nova caçada.
+
+No abate, conta todo jogador que feriu o monstro. O bicho invocado conta para o dono. Quem já terminou o conto ganha a conquista no próximo login. Abates e zonas visitadas contam a partir da instalação.
+
+Uma conquista tirada da lista guarda os pontos de quem já ganhou, e o nome interno dela nunca volta a ser usado. Só as feitas aqui podem sair.
+
 ### Histórico (O1154)
 
 A aba **Histórico** mostra qualquer conteúdo como era e como está agora, e devolve só a parte que você escolher.

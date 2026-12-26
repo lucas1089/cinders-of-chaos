@@ -711,7 +711,7 @@ working directory, as with the rest of the base server libs).
 | game_nameplate | `nameplate.lua`, `nameplate_core.lua`, `titles.lua` | 248, the Achievements window | Name plates over players: active title, `{guild}` and the name on a frame (client base patch 0022); title registry `ChaosTitles.register`; tested in game (see "Name plates and titles"). |
 | game_guild | `guild.lua`, `guild_hall.lua`, `guild_core.lua`, `guild_config.lua` | 252, Social > Guild | Guild levels (guild XP from the members, perks), guild bank, guild halls (runtime instance, upgrades, rent, Guild Stash), weekly top guilds; tested in game with two members (see "Guild levels and guild halls"). |
 | game_guildwar | `guildwar.lua`, `guildwar_core.lua`, `guildwar_config.lua`, `guildboss.lua`, `guildboss_core.lua`, `guildboss_config.lua`, `sql/chaos_guildwar.sql`, monsters `monsters/chaos/guildboss/`, engine patch 0020 | **197**, Social > Guild Wars, the Summoning Stone in the guild hall | Guild wars declared and answered in game (terms, gold stake in escrow, anti-farming kill rules, frag limit / time / surrender, base `guild_wars` rows for the engine's war emblems, war board) and the weekly guild boss (fuel, summon, instanced fight, rewards, banner, weekly board); see "Guild wars in game" and "The weekly guild boss". Unit and mocked-engine tests; tested on a live test server with two clients. |
-| game_achievements | `achievements.lua`, `achievements_core.lua`, `achievements_data.lua` | 250, Character > Achievements | Achievements: 189 in 11 categories (4640 points) with points, titles and rewards, progress fed by the other systems, retroactive at login; tested in game (see "Achievements"). |
+| game_achievements | `achievements.lua`, `achievements_core.lua`, `achievements_data.lua` | 250, Character > Achievements | Achievements: 193 in 11 categories (4735 points) with points, titles and rewards, progress fed by the other systems, retroactive at login; tested in game (see "Achievements"). |
 | game_pets | `pets.lua`, `pets_core.lua`, `pets_config.lua` | 254, Character > Pets / `/pet` | Pets: one companion out at a time that follows its owner, levels from kills, two small abilities per species; drops, store and achievements; tested in game (see "Pets"). |
 | game_buffbar | `buffbar.lua`, `data/lib/chaos_buffs.lua` | 234 (server -> client), Character > Buff Bar | Buff / debuff bar: icons with a countdown and stacks for the engine conditions, the Chaos class buffs, world buffs, the Victory buff, world events, trial kill stacks, chi, Rage and Reprisal; diffs only; tested in game (see "Buff bar and party frames"). |
 | game_partyframes | `partyframes.lua`, `partyframes_core.lua` | 235, Hunt > Party Frames | Party frames: health, mana, level, floor, distance, state and buffs of the party members every 500 ms, exact numbers only in range; kick / pass leadership / invite actions checked on the server; tested in game with three characters (see "Buff bar and party frames"). |
@@ -27543,9 +27543,9 @@ character creation (client and website) and the cancel text name the level, not 
 
 ## Achievements (`achievements.lua`, `achievements_core.lua`, `achievements_data.lua`, client `game_achievements`)
 
-Long-term goals across every system: 189 achievements in 11 categories (Combat & Leveling, Level Milestones, Monsters, World
-Bosses, Rifts, Raids, Bounties, Items & Crafting, PvP, Exploration & Social, Secrets), 4640 points in all (counted from
-`achievements_data.lua` on 2026-11-03, O378 added the 14 level milestones 800-2200 but 1000; earlier the five deep dungeon ones, in Raids: a clear of each of the four, 10 / 10 / 15 /
+Long-term goals across every system: 193 achievements in 11 categories (Combat & Leveling, Level Milestones, Monsters, World
+Bosses, Rifts, Raids, Bounties, Items & Crafting, PvP, Exploration & Social, Secrets), 4735 points in all (counted from
+`achievements_data.lua` on 2026-12-26, O378 added the 14 level milestones 800-2200 but 1000; earlier the five deep dungeon ones, in Raids: a clear of each of the four, 10 / 10 / 15 /
 25 points, and the hidden "Into the Last Fire", all four on difficulty 6, 50 points, title "the Unchained"; their
 counters `dungeon_<area id>`, `_top`, `_d6` come from `areagen.lua` at a won run). Client `game_achievements` (Chaos ->
 Achievements in the top menu, or Character > Achievements), extended opcode 250 (`ChaosOpcodes.achievements`), tables
@@ -27555,6 +27555,10 @@ Achievements in the top menu, or Character > Achievements), extended opcode 250 
   {stats}`: each at least once), optional `hidden`, `title` (24 characters at most) and `reward` (`gold`, `items`, `outfit =
   {name, female, male, addons}`, `mount = {name, id}`; outfits and mounts the base server already has). Bad entries are
   printed at startup and left out. Never rename a live `id`: it is what the database stores.
+- **`watch` in place of `stat` (O1161).** A row may wait for a monster (`watch = {monster = "Ash Drake"}, target = 50`), a zone of the
+  campaign (`{zone = "ID"}`) or a tale (`{tale = "KEY"}`). The core gives it the counter `w_<id>`. A kill counts for every player in the
+  damage map, a summon for its master; `campaign.lua` calls `ChaosAchievements.reached(player, "zone", id)` where the player stands and
+  `tales.lua` `reached(player, "tale", key)` at a turn-in and at the login. The Forge writes these rows (tab Conquistas).
 - **A relog keeps the counters (O823).** A death or a lost connection runs no `onLogout`, so the old copy stays in memory with
   counts not yet written (every 30 s), and a logout's write is an async query a quick relog's read can pass. The login keeps
   the higher value of the database, the copy still in memory and the logout copy (`A.recent`, kept 10 minutes):
