@@ -31,14 +31,17 @@ local cur
 db = {escapeString = function(s) return "'" .. tostring(s) .. "'" end, asyncQuery = function() return true end}
 function db.query(q)
 	local g, a, s, j = q:match("INSERT INTO `chaos_season_players` .-VALUES %((%d+), (%d+), (%d+), (%d+)")
-	if g then seasonRow[tonumber(g)] = {season = tonumber(s), account_id = tonumber(a), migrated_at = 0} end
+	if g then seasonRow[tonumber(g)] = {season = tonumber(s), account_id = tonumber(a), joined_at = tonumber(j), migrated_at = 0} end
+	-- a join starts with joined_at = 0 and counts once it is set (O1186; its failures: season_join_atomic_test.lua)
+	local at, of = q:match("UPDATE `chaos_season_players` SET `joined_at` = (%d+) WHERE `player_id` = (%d+)")
+	if at then seasonRow[tonumber(of)].joined_at = tonumber(at) end
 	local d = q:match("DELETE FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if d then request[tonumber(d)] = nil end
 	return true
 end
 function db.storeQuery(q)
 	local g = q:match("FROM `chaos_season_players` WHERE `player_id` = (%d+)")
-	if g and seasonRow[tonumber(g)] then cur = seasonRow[tonumber(g)] return 1 end
+	if g and seasonRow[tonumber(g)] and seasonRow[tonumber(g)].joined_at > 0 then cur = seasonRow[tonumber(g)] return 1 end
 	return false
 end
 result = {getNumber = function(_, c) return cur[c] or 0 end, getString = function(_, c) return tostring(cur[c] or "") end, free = function() end}
@@ -53,7 +56,10 @@ function Chaos.select(q)
 	if t then
 		if broken[t] then return {} end
 		local guid = tonumber(q:match("_?id` = (%d+)"))
-		if t == "chaos_season_players" then return {{n = seasonRow[guid] and 1 or 0}} end
+		if t == "chaos_season_players" then
+			local row = seasonRow[guid]
+			return {{n = row and (row.joined_at == 0 or not q:find("`joined_at` = 0", 1, true)) and 1 or 0}}
+		end
 		return {{n = market[t] and market[t][1] == guid and market[t][2] or 0}} -- {[table] = {guid, rows}}
 	end
 	return {}
@@ -75,7 +81,10 @@ local function make(guid, name)
 	function p:getGroup() return {getId = function() return 1 end, getAccess = function() return false end} end
 	function p:getPosition() return {sendMagicEffect = function() end} end
 	function p:sendTextMessage(_, t) self.msgs[#self.msgs + 1] = t end
-	function p:getDepotChest() return nil end function p:getStorageValue() return -1 end
+	function p:getDepotChest() return nil end
+	local storage = {}
+	function p:getStorageValue(k) return storage[k] or -1 end function p:setStorageValue(k, v) storage[k] = v end
+	function p:save() return true end
 	function p:hasOutfit() return true end function p:hasMount() return true end
 	players[#players + 1] = p return p
 end

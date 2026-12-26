@@ -2309,6 +2309,12 @@ return {
 		["%s has ended. This character is now a standard character: it keeps its level, skills, items and passive tree and can trade with everyone."] =
 			"%s acabou. Este personagem agora é um personagem padrão: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
 		["The season"] = "A temporada",
+		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
+			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
+		["Joining the season is taking longer than usual. It is finished by itself in a moment."] =
+			"A entrada na temporada está demorando mais que o normal. Ela termina sozinha em instantes.",
+		["Joining the season was interrupted and undone: this character keeps everything it had."] =
+			"A entrada na temporada foi interrompida e desfeita: este personagem continua com tudo o que tinha.",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
 			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",
 		["%s %s: %s left. Adventure > Season shows your milestones."] =
