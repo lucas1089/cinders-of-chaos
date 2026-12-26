@@ -198,10 +198,20 @@ function S.realmOf(player)
 	return S.realmOfGuid(player:getGuid())
 end
 
+-- the realm of a mail's receiver; nil: no character has that name (the engine then sends nothing). S.PENDING also when the name
+-- could not be looked up (Chaos.findPlayer says nil for both), with the message that tells why
 local function realmByName(name)
 	local guid = Chaos.findPlayer(name)
 	if not guid then
-		return nil
+		local row = Chaos.select("SELECT COUNT(*) AS `n` FROM `players` WHERE `name` = " .. db.escapeString(name), {{"n", "n"}})[1]
+		if row and row.n == 0 then
+			return nil
+		end
+		return S.PENDING, "unread"
+	end
+	local pending, unknown = S.joinPending(guid)
+	if pending then
+		return S.PENDING, unknown and "unread" or "pending"
 	end
 	return S.realmOfGuid(guid)
 end
@@ -305,25 +315,29 @@ end
 
 -- called first in Player:onMoveItem (tools/patch_season_events.py); returns a RETURNVALUE
 function S.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
-	if not S.current() or staff(player) then
+	if staff(player) then
 		return NOERR
 	end
-	local m = {mover = S.realmOf(player), tags = {}}
+	local tile = toPosition.x ~= CONTAINER_POS and Tile(toPosition) or nil
+	local receiver = tile and isMailboxTile(tile) and receiverOf(item) or nil
+	local mail, refusal
+	if receiver then
+		mail, refusal = realmByName(receiver)
+		if refusal then -- also when no season runs: a join left pending by one that ended is settled at the next login
+			notice(player, refusal)
+			return NOTPOSSIBLE
+		end
+	end
+	if not S.current() then
+		return NOERR
+	end
+	local m = {mover = S.realmOf(player), tags = {}, mail = mail}
 	-- source: the item, the containers around it, the house it lies in
 	local fromTile = chainTags(item, m.tags)
 	m.houseFrom = houseRealm(fromTile)
 	-- destination
 	if toPosition.x ~= CONTAINER_POS then
-		local tile = Tile(toPosition)
-		if tile then
-			m.houseTo = houseRealm(tile)
-			if isMailboxTile(tile) then
-				local name = receiverOf(item)
-				if name then
-					m.mail = realmByName(name)
-				end
-			end
-		end
+		m.houseTo = houseRealm(tile)
 	elseif toCylinder and type(toCylinder) ~= "boolean" and toCylinder:isItem() then
 		local toTile = chainTags(toCylinder, m.tags)
 		m.houseTo = houseRealm(toTile)
@@ -335,7 +349,7 @@ function S.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinde
 	if ok then
 		return NOERR
 	end
-	notice(player, why == "mail" and m.mail == S.PENDING and "pending" or why)
+	notice(player, why)
 	return NOTPOSSIBLE
 end
 

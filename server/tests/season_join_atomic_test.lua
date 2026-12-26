@@ -27,6 +27,7 @@ end
 local disk, txn, live, saved -- the committed tables, the open transaction, the character in memory and as last saved
 local op, plan, dead -- calls since the confirmation, {at, how}, the server is gone
 local registered, timers, msgs
+local namesFail -- the names of the characters cannot be read
 
 -- one call to the database or one save: do it, or what the plan says
 local function call(fn, failed)
@@ -52,6 +53,8 @@ local function write(q)
 		t.row = {season = tonumber(s), joined_at = tonumber(j), migrated_at = 0, account_id = 1}
 	elseif q:find("UPDATE `chaos_season_players` SET `joined_at`", 1, true) then
 		if t.row and t.row.joined_at == 0 then t.row.joined_at = tonumber(q:match("`joined_at` = (%d+)")) end
+	elseif q:find("UPDATE `chaos_season_players` SET `migrated_at`", 1, true) then
+		if t.row and t.row.migrated_at == 0 then t.row.migrated_at = tonumber(q:match("`migrated_at` = (%d+)")) end
 	elseif q:find("DELETE FROM `chaos_season_players`", 1, true) then
 		if t.row and t.row.joined_at == 0 then t.row = nil end
 	elseif q:find("REPLACE INTO `chaos_season_modes`", 1, true) then
@@ -176,6 +179,10 @@ local function boot()
 			local t = txn or disk
 			if q:find("COUNT(*)", 1, true) then
 				local n = 0
+				if q:find("FROM `players` WHERE `name`", 1, true) then
+					if namesFail then return {} end
+					n = q:find("'Joiner'", 1, true) and 1 or 0
+				end
 				if q:find("FROM `chaos_season_players`", 1, true) and t.row then
 					if q:find("`joined_at` = 0", 1, true) then n = t.row.joined_at == 0 and 1 or 0
 					elseif q:find("`joined_at` > 0", 1, true) then n = t.row.joined_at > 0 and 1 or 0
@@ -374,9 +381,12 @@ eq(whole("step 3 at the login"), "joined", "step 3 at the login")
 
 -- offline and not settled, nobody can send it anything: it would go into the season with it, or be emptied by the join. The
 -- sender keeps what it has. The same after a restart of the server, and for one whose save was lost (it will be undone)
+local others = 0
 local function other(group)
+	others = others + 1
+	local id = 5000 + others -- a new one each time: a notice comes at most every 2 s for the same
 	local p = setmetatable({}, {__index = function() return function() return nil end end})
-	function p:getGuid() return 9 end function p:getId() return 1009 end function p:getName() return "Sender" end
+	function p:getGuid() return 9 end function p:getId() return id end function p:getName() return "Sender" end
 	function p:getLevel() return 200 end function p:getAccountId() return 9 end
 	function p:getGroup() return {getId = function() return group or 1 end, getAccess = function() return false end} end
 	function p:sendTextMessage(_, t) msgs[#msgs + 1] = t end
@@ -403,6 +413,17 @@ local function pendingJoin(mark)
 	eq(saved.storage[Chaos.storage.seasonJoin] ~= nil, mark, "pending: the mark")
 end
 local CONTAINER = 0xFFFF
+Tile = function() return {getItems = function() return {{getId = function() return 2593 end}} end, getHouse = function() end,
+	getTopDownItem = function() end} end
+-- a letter put into a mailbox: true when it may go, and what the sender is told
+local function mail(from, name)
+	local letter = setmetatable({}, {__index = function() return function() return nil end end})
+	function letter:isTile() return false end function letter:isItem() return true end function letter:getId() return 2597 end
+	function letter:getAttribute() return name .. "\nThais" end
+	msgs = {}
+	local ret = ChaosSeason.onMoveItem(from, letter, 1, {x = CONTAINER, y = 1, z = 0}, {x = 1, y = 1, z = 7})
+	return ret == (RETURNVALUE_NOERROR or 0), msgs[#msgs] or ""
+end
 for _, mark in ipairs({true, false}) do
 	for _, restart in ipairs({false, true}) do
 		for _, group in ipairs({1, 5}) do
@@ -443,15 +464,9 @@ for _, mark in ipairs({true, false}) do
 			eq(S.realmOfGuid(GUID) ~= 1, true, what .. ": nor of a season character")
 			eq(tostring(S.storeProblem(GUID, {kind = "outfit", name = "x"}, true, "Joiner")):find("Nothing was sent", 1, true) ~= nil, true, what .. ": no gift")
 			if group == 1 then
-				-- a letter to it, put into a mailbox
-				Tile = function() return {getItems = function() return {{getId = function() return 2593 end}} end, getHouse = function() end,
-					getTopDownItem = function() end} end
-				local letter = setmetatable({}, {__index = function() return function() return nil end end})
-				function letter:isTile() return false end function letter:isItem() return true end function letter:getId() return 2597 end
-				function letter:getAttribute() return "Joiner\nThais" end
-				eq(S.onMoveItem(sender, letter, 1, {x = CONTAINER, y = 1, z = 0}, {x = 1, y = 1, z = 7}) ~= (RETURNVALUE_NOERROR or 0), true,
-					what .. ": no mail")
-				eq(msgs[#msgs]:find("Nothing was sent", 1, true) ~= nil, true, what .. ": no mail, and the sender is told")
+				local went, told = mail(sender, "Joiner")
+				eq(went, false, what .. ": no mail")
+				eq(told:find("after its next login", 1, true) ~= nil, true, what .. ": no mail, and the sender is told")
 			end
 			sender = nil
 			-- and its next login settles it, with nothing of the others
@@ -488,6 +503,66 @@ ChaosSeason.migrateAll("season ended")
 eq(disk.row.migrated_at, 0, "a started join does not end as a veteran")
 login() runTimers()
 eq(whole("the season ended"), "out", "the season ended")
+
+-- the season ends while a join is pending: still nothing reaches it, and its next login makes a standard character of it: whole,
+-- with the kit and nothing of before when it was wiped (as one that joined just before the end), else with all it had
+for _, mark in ipairs({true, false}) do
+	for _, restart in ipairs({false, true}) do
+		local what = "the season ended, " .. (mark and "wiped" or "not wiped") .. (restart and ", restart" or "")
+		pendingJoin(mark)
+		if restart then boot() end
+		local S = ChaosSeason
+		S.ov = {[1] = {start = os.time() - 7200, finish = os.time() - 60}}
+		S.migrateAll("season ended")
+		local realFind = Chaos.findPlayer
+		Chaos.findPlayer = function(name) if name == "Joiner" then return GUID, "Joiner" end end
+		sender = other()
+		eq(S.current(), nil, what .. ": no season runs")
+		local went, told = mail(sender, "Joiner")
+		eq(went, false, what .. ": no mail")
+		eq(told:find("after its next login", 1, true) ~= nil, true, what .. ": and the sender is told")
+		eq(S.transferBlocked(sender, GUID), true, what .. ": no gold")
+		for day = 1, 2 do
+			local when = what .. ", login " .. day
+			eq(login(), true, when .. ": in")
+			runTimers()
+			eq(S.realmOf(player), 0, when .. ": a standard character")
+			eq(S.modesOf(player).hc, false, when .. ": no Hardcore")
+			eq(saved.storage[Chaos.storage.seasonJoin], mark and day == 1 and 1 or nil, when .. ": the mark")
+			eq(live.items, mark and "kit" or "old", when .. ": its items")
+			eq(live.bank, mark and 0 or 900, when .. ": its bank balance")
+			eq(disk.stash, mark and 0 or 50, when .. ": its stash")
+			eq(disk.stars, mark and 0 or 3, when .. ": its stars")
+			if mark then
+				eq(disk.row.joined_at > 0 and disk.row.migrated_at > 0, true, when .. ": joined and over")
+			else
+				eq(disk.row, nil, when .. ": no row left")
+				eq(disk.hc, nil, when .. ": no mode left")
+			end
+			player:save()
+			player = nil
+		end
+		sender = other()
+		eq(mail(sender, "Joiner"), true, what .. ": settled, mail goes to it")
+		eq(S.transferBlocked(sender, GUID), false, what .. ": and gold")
+		-- a name that is not known: the engine answers as always; one that could not be looked up: nothing goes
+		sender = other()
+		went, told = mail(sender, "Nobody")
+		eq(went, true, what .. ": a name nobody has is left to the engine")
+		eq(told, "", what .. ": without a message of ours")
+		Chaos.findPlayer = function() return nil end
+		for _, fails in ipairs({true, false}) do -- all reads fail; only the first did
+			namesFail = fails
+			sender = other()
+			went, told = mail(sender, "Joiner")
+			eq(went, false, what .. ": the name could not be read: no mail")
+			eq(told:find("could not be checked", 1, true) ~= nil, true, what .. ": the name could not be read: the sender is told")
+		end
+		namesFail = nil
+		Chaos.findPlayer = realFind
+		sender = nil
+	end
+end
 
 print = realPrint
 print("season_join_atomic_test: " .. checks .. " checks OK")

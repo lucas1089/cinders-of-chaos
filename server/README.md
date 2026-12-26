@@ -21341,7 +21341,7 @@ it, also after a crash (`S.settleJoin`), by the mark: without it the save never 
 everything it had (a choice of the creation is then joined again by itself); with it, step 3 is done. Asking again never gives
 a second kit. While such a character is offline its realm is `S.PENDING` (nobody's): bank transfers of gold and stars, mail, the
 market, the Orb Exchange and store gifts are refused before they leave the sender, also when its row
-cannot be read. Update the
+or its name cannot be read, and when the season ended meanwhile (its next login then makes it a standard character). Update the
 engine (src-patch 0117) and the Lua together: without 0117 a connection lost inside a join could write half of it.
 `tests/season_join_atomic_test.lua` fails, or ends the server at, every database call and save of a join.
 
