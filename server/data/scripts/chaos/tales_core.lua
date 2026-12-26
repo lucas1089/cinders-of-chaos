@@ -175,10 +175,14 @@ end
 
 -- slots 1..storage.slots live in the first block (+1 + slot state, +21 + slot count); the later slots in the second
 -- block (storage.ext: +0 + n state, +count + n count, n = slot - storage.slots - 1), the slots from storage.forge.first on
--- (the Forge's hunts, O1086) in the third, from storage.reaches.first on (the Reaches, O1119) in the fourth, the same way
+-- (the Forge's hunts, O1086) in the third, from storage.reaches.first on (the Reaches, O1119) in the fourth, from storage.beyond.first on
+-- (O1167) in the fifth, the same way
 local function extOf(t)
 	local s = M.cfg().storage
 	local first = s.slots or 19
+	if s.beyond and t.slot >= s.beyond.first then
+		return s.beyond, t.slot - s.beyond.first
+	end
 	if s.reaches and t.slot >= s.reaches.first then
 		return s.reaches, t.slot - s.reaches.first
 	end
@@ -586,7 +590,7 @@ function M.problems(cfg)
 		for _, k in ipairs({M.stateKey(t), M.countKey(t)}) do
 			local inBase = k > s.base + s.lang and k <= s.last
 			local inExt = false
-			for _, b in ipairs({s.ext or {}, s.forge or {}, s.reaches or {}}) do
+			for _, b in ipairs({s.ext or {}, s.forge or {}, s.reaches or {}, s.beyond or {}}) do
 				inExt = inExt or b.base ~= nil and k >= b.base and k <= b.last
 			end
 			if not inBase and not inExt then

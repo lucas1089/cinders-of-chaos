@@ -1040,6 +1040,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7101560 - 7101599 | tales, slots 20-39 (`tales_config.lua` `storage.ext`): +(slot - 20) quest state, +20 + (slot - 20) kill count |
 | 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
 | 7103430 - 7103469 | tales, slots 90-109: the tales of the Reaches (`tales_config.lua` `storage.reaches`, `tales_campaign_config.lua` `high`, O1119): +(slot - 90) quest state, +20 + (slot - 90) kill count |
+| 7103470 - 7103499 | tales, slots 110-124: more tales of the Reaches (`tales_config.lua` `storage.beyond`, O1167): +(slot - 110) quest state, +15 + (slot - 110) kill count |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -36750,7 +36751,9 @@ hunt was served with Swamplings), and the texts sent the player to towns that do
 - **`tales_campaign_core.lua`** lays the rows over `tales_config.lua` when the map holds the campaign's hunts (`tale.hunts`, "World
   places"). On the base map nothing changes. A row with a monster that has no hunt is left out: the old story stays with a
   substitute, so a zone changed in the Forge never leaves a tale without a target.
-- **13 tales of the Reaches** (`high`), only on the campaign: slots 90-102, storages 7103430 - 7103469 (slots 90-109). They hunt
+- **26 tales of the Reaches** (`high`), only on the campaign: slots 90-115, storages 7103430 - 7103469 (slots 90-109) and
+  7103470 - 7103499 (slots 110-124). The first 13 are of O1119, the 13 of O1167 stand in the middle of the stretches above level 1300
+  that opened nothing new for over 20 hours of play (tab Jornada of the Forge). They hunt
   the monsters and chapter bosses that already stand there, so no new map is needed. Gold, experience and reputation follow the
   curve of `forge_hunts_config.lua`.
 - **The prize.** Chapter X gives the orbiting aura The Ten Pages (`orbit_ledger`, cosmetic 930, "Orbiting auras"): source achievement
@@ -36769,13 +36772,26 @@ hunt was served with Swamplings), and the texts sent the player to towns that do
 | 850 | The Salt Ledger | compact | Corsairs' Reach | 93 | 1,200,000 |
 | 960 | The Moonless King | circle | Rimewind Isle | 94 | 1,900,000 |
 | 1090 | The Last Masque | choir | Scaldmoor Expanse | 95 | 2,400,000 |
+| 1345 | The Unsaid Names | choir | Gallowfen Mire | 103 | 3,000,000 |
 | 1440 | The Shattered Pane | vigil | Shiverspine Ridge | 96 | 3,400,000 |
+| 1535 | The Hundredth Anvil | compact | Anvilmourn Wastes | 104 | 3,700,000 |
 | 1700 | The Weight of an Oath | compact | Dreadcoffer Vaults | 97 | 4,200,000 |
+| 1860 | Stitches | circle | Worldscar Abyss | 105 | 4,600,000 |
 | 1920 | The Endless | circle | Duskmarrow Crater | 98 | 4,800,000 |
+| 1960 | What the Storks Carry | vigil | Duskmarrow Crater | 106 | 4,850,000 |
+| 2040 | The Tyrant's Toll | compact | Gloomsilt Mire | 107 | 5,000,000 |
 | 2080 | Those Who Weep | choir | Gloomsilt Mire | 99 | 5,000,000 |
+| 2125 | A Coat for the Steppe | circle | Rimewrath Steppe | 108 | 4,500,000 |
+| 2155 | The Charge | vigil | Rimewrath Steppe | 109 | 5,000,000 |
+| 2225 | The Ferryman's Song | choir | Sorrowmere Crossing | 110 | 5,000,000 |
+| 2254 | A Bridge of Backs | compact | Sorrowmere Crossing | 111 | 5,000,000 |
 | 2300 | The Hangmen of Soot | vigil | Ashfall Hamlet | 100 | 5,000,000 |
+| 2325 | The Last Harvest | compact | Ashfall Hamlet | 112 | 5,000,000 |
+| 2370 | Those Who Dug Down | circle | Cindervein Hollows | 113 | 5,000,000 |
 | 2400 | The Other End of the Road | vigil | Gravelight Necropolis | 101 | 5,000,000 |
+| 2425 | Lullaby | choir | Gravelight Necropolis | 114 | 5,000,000 |
 | 2460 | The Last Horizon | choir | The Umbral Maw | 102 | 5,000,000 |
+| 2480 | The Page After | vigil | The Umbral Maw | 115 | 5,000,000 |
 
 ## First hour (`firsthour.lua`, `firsthour_core.lua`, `firsthour_config.lua`)
 

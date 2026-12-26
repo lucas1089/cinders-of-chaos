@@ -53,11 +53,13 @@ local config = {
 	-- step's count. Block 7101560-7101599 (`ext`) for the slots after `slots`: ext.base + n = state, ext.base +
 	-- ext.count + n = count, n = s - slots - 1 (slots 20-39). Block 7102120-7102219 (`forge`, O1086) the same way for the
 	-- hunts of forge_hunts_config.lua (slots 40-89), block 7103430-7103469 (`reaches`, O1119) the same way for the tales of
-	-- the Reaches (tales_campaign_config.lua `high`, slots 90-109). A slot is never reused.
+	-- the Reaches (tales_campaign_config.lua `high`, slots 90-109), block 7103470-7103499 (`beyond`, O1167) for slots 110-124.
+	-- A slot is never reused.
 	storage = {base = 7101500, lang = 0, state = 1, count = 21, last = 7101549, slots = 19,
 		ext = {base = 7101560, count = 20, last = 7101599},
 		forge = {first = 40, base = 7102120, count = 50, last = 7102219},
-		reaches = {first = 90, base = 7103430, count = 20, last = 7103469}},
+		reaches = {first = 90, base = 7103430, count = 20, last = 7103469},
+		beyond = {first = 110, base = 7103470, count = 15, last = 7103499}},
 	done = 100,
 
 	-- the visit steps: the characters waiting for one are checked this often; every visitSweep checks all online
