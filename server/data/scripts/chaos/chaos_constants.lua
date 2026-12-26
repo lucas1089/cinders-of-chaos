@@ -657,6 +657,12 @@ Chaos.tables.marriage = "chaos_marriage"
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139
+-- Slaughtering Grounds (O1177, waves from four gates; client game_slaughter; slaughter.lua, slaughter_core.lua,
+-- slaughter_config.lua, sql/chaos_slaughter.sql): opcode 135 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/slaughter_test.lua checks it). No storage
+ChaosOpcodes.slaughter = 135
+Chaos.tables.slaughter = "chaos_slaughter"
+Chaos.tables.slaughterPending = "chaos_slaughter_pending"
 -- Ember Easter (O924, the Easter event; client game_easter; easter_event.lua, easter_event_core.lua, easter_event_config.lua;
 -- docs/PASCOA.md): opcode 143 was free in the reference server list, the base client's ExtendedIds (140 is 0x8C),
 -- every ChaosOpcodes value and every client module, two above the next free number 141 so a parallel event can take it

@@ -16,8 +16,9 @@ EscCloseWindows = {
     partyFinderWindow = true, partyFramesSettings = true, partyInviteWindow = true, playerInspectWindow = true,
     pouchesWindow = true, professionsWindow = true, pvpWindow = true, pvpZoneConfirm = true, raidWindow = true,
     realmWarWindow = true, referralWindow = true, reportWindow = true, rewardsWindow = true, riftAtlasWindow = true,
-    seasonJoinWindow = true, seasonWindow = true, settingsWindow = true, shopWindow = true, spellbookWindow = true,
-    stashFindWindow = true, supportsWindow = true, trialsWindow = true, wardrobeWindow = true,
+    seasonJoinWindow = true, seasonWindow = true, settingsWindow = true, shopWindow = true, slaughterRest = true,
+    slaughterWindow = true, spellbookWindow = true, stashFindWindow = true, supportsWindow = true,
+    trialsWindow = true, wardrobeWindow = true,
   },
   styles = {
     BgBoard = true, CandlemarkWindow = true, ChaosHelperWindow = true, ChaosPerfWindow = true, CharmsWindow = true,

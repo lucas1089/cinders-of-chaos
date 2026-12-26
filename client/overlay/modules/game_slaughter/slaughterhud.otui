@@ -1,0 +1,101 @@
+// Slaughtering Grounds HUD (game_slaughter, O1177): top centre of the map while a run goes on. The wave, a bar of the
+// kills, the wave's clock (red under 20 s), the locked bag, the curses (what each does in the tooltip), the run's time
+// and Leave. The result sits under it for 10 s when the run ends. Kit styles only.
+ChaosKitPanel
+  id: slaughterHud
+  width: 280
+  anchors.top: parent.top
+  anchors.horizontalCenter: parent.horizontalCenter
+  margin-top: 36
+  padding: 8
+  focusable: false
+  visible: false
+  layout:
+    type: verticalBox
+    fit-children: true
+  $mobile:
+    width: 320
+
+  ChaosKitHeading
+    id: title
+    !text: tr('Slaughtering Grounds')
+    height: 18
+    text-align: center
+    phantom: true
+
+  ChaosKitProgressBar
+    id: bar
+    height: 12
+    margin-top: 4
+    phantom: true
+    $mobile:
+      height: 16
+
+  UIWidget
+    id: line
+    height: 18
+    margin-top: 4
+    phantom: true
+
+    ChaosKitLabel
+      id: status
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: left
+      text-auto-resize: true
+      color: #f0e4d0
+
+    ChaosKitDisplay
+      id: timer
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: right
+      text-auto-resize: true
+      color: #e3c04f
+
+  ChaosKitLabel
+    id: bag
+    height: 16
+    margin-top: 2
+    text-align: left
+    color: #e3c04f
+    phantom: true
+
+  ChaosKitLabelSecondary
+    id: curses
+    height: 16
+    text-align: left
+
+  UIWidget
+    id: foot
+    height: 28
+    margin-top: 4
+    $mobile:
+      height: 36
+
+    ChaosKitLabelMuted
+      id: total
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      text-align: left
+      width: 110
+      height: 18
+
+    ChaosKitButton
+      id: leave
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      width: 146
+      height: 26
+      !text: tr('Leave')
+      @onClick: modules.game_slaughter.leave()
+      $mobile:
+        height: 34
+
+  ChaosKitToastInfo
+    id: done
+    margin-top: 6
+    text-wrap: true
+    text-auto-resize: false
+    text-vertical-auto-resize: true
+    visible: false

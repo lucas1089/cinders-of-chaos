@@ -170,6 +170,7 @@ local readers = {
 	guildwar = function() return dofile("data/scripts/chaos/guildwar_config.lua").minLevel end,
 	nemesis = function() return dofile("data/scripts/chaos/nemesis_config.lua").birth.minLevel end,
 	riftatlas = function() return dofile("data/scripts/chaos/atlas_config.lua").minLevel end,
+	slaughter = function() return dofile("data/scripts/chaos/slaughter_config.lua").minLevel end,
 	descent = function() return dofile("data/scripts/chaos/descent_config.lua").minLevel end,
 	battleground = function() return dofile("data/scripts/chaos/battleground_config.lua").minLevel end,
 	pvpzone = function() return dofile("data/scripts/chaos/pvpzone_config.lua").minLevel end,
@@ -450,7 +451,7 @@ for _ = 1, 40 do
 	order[#order + 1] = t[#t].data.key
 end
 eq(table.concat(order, ","), "loadouts,charms,crafting,salvage,orbexchange,professions,pets,events,transmog,hideout," ..
-	"gamble,factions,arena,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,descent,battleground",
+	"gamble,factions,arena,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,slaughter,descent,battleground",
 	"one per gap in level order, ties by index")
 eq(take("state")[#take("state")].data.next.key, "dungeons")
 -- a level lost: nothing is taken back, the state follows

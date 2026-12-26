@@ -34,3 +34,4 @@
 128 | not ported yet: Goal Board (O876, main client module game_goalboard). Unity is out of CI since O842 and paused by the owner (2026-11); a Unity player gets its goals and rewards from the server as before, only sees no board
 185 | not ported yet: debuff icons under the monster bars (O944, main client module game_debufficons). Unity is out of CI since O842 and paused by the owner (2026-11); the Unity client never sends the hello, so the server sends it nothing
 187 | not ported yet: tree jewels (O949, main client module game_passivetree, the socket menu of the passive tree). Unity is out of CI since O842 and paused by the owner (2026-11); a Unity player keeps the jewels set in the main client, their bonuses come from the server
+135 | not ported yet: Slaughtering Grounds (O1177, main client module game_slaughter). Unity is out of CI since O842 and paused by the owner (2026-11); the server answers only a client that asks, so a Unity player cannot start a run
