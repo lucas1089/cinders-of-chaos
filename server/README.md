@@ -22154,6 +22154,13 @@ the gold per hour.
   trash); a crafted item that is not equipment at least what its materials sell for; crafted equipment at least 20% of
   them (a crafted copy rolls a rarity and item level, at most x1.9 expected, `craft_bonus_config.lua`); 2 gold for
   anything sellable.
+- No crafting table makes gold (O1165, owner 2026-12-26): a crafted item sells for at most the gold and the materials (at
+  their own price) of its cheapest recipe, with the table's bonus counted at the best mastery (x1.195 pieces of a potion,
+  the x1.77 expected rarity of equipment); the floor above reads the cheapest recipe too. Before it, 46 of the 308 recipes
+  of an installed server sold for more than they cost: 30 gathered herbs and 15,000 gold made 50 Mythic potions worth
+  500,000. The potions sell for 214 to 311 now (they were 650 to 10,000), the ingots, planks, vials and the Arcane Essence
+  Orb follow. `--check` holds every recipe. Measured on the real server before and after: 46 and 0. The hunts that dropped
+  those potions keep their gold: the `coins` points 500 to 650 of `pace_config.lua` went up by about 2% (`loot_model.lua`).
 - Caps: crafted equipment at most an hour of hunting gold at its level band (`gamble_config.lua` `balance.hunting`; the
   band is its level requirement or the highest lowest-monster level of its materials; 14 items). Every piece of
   equipment at most 30,252 for a plain copy: the Wandering Merchant's Orb of Gilding (650,000) adds x4.25 on average

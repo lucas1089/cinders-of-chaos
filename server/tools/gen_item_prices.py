@@ -42,7 +42,8 @@ The rules (README "Item prices"):
     - floors: a drop of monsters of level 200+ is worth at least LATE_FLOOR of its formula value (no late-game drop
       below early trash); a crafted item at least what its materials sell for (equipment: CRAFT_GEAR_SHARE of it);
       MIN_PRICE for anything sellable
-    - caps: crafted equipment at most CRAFT_HOURS of hunting gold at its level band; equipment so low that the
+    - caps: a crafted item at most the gold and materials of its cheapest recipe (O1165: no crafting
+      table makes gold); crafted equipment at most CRAFT_HOURS of hunting gold at its level band; equipment so low that the
       Wandering Merchant's rarity orbs (Gilding, Fate) on a plain copy do not pay (MERCHANT_MARGIN); a base the Gambler sells: its expected sale stays under his price at every level (GAMBLE_MARGIN); at most
       BUY_SHARE of what the NPCs ask for it (median of their gold prices), SUPPLY_SHARE for supplies (potions, runes,
       ammunition). install_item_prices.py raises every NPC buy price below twice the sell price.
@@ -54,6 +55,7 @@ The rules (README "Item prices"):
 """
 import argparse
 import csv
+import functools
 import io
 import math
 import os
@@ -648,8 +650,11 @@ def build():
             if p < floor:
                 p, why = floor, why + ' + late floor'
         e['price'], e['why'] = int(p), why
-    # crafted items are worth at least (a share of) their materials; twice, for materials made of crafted materials
+    # crafted items are worth at least (a share of) their materials (the cheapest recipe of an item that has several: a
+    # floor from the dearest one makes the cheap one print gold); twice, for materials made of crafted materials
+    cheapest = {}
     for _ in range(2):
+        cheapest.clear()
         for r in recipes:
             e = table.get(r['id'])
             if not e or e['price'] <= 0 or 'fixed' in e:
@@ -657,10 +662,31 @@ def build():
             share = CRAFT_GEAR_SHARE if e['cat'] == 'equip' else 1.0
             mats = sum(table.get(m, {}).get('price', 0) * n for m, n in r['materials'])
             per = int(math.ceil(mats * share / float(r['count'])))
-            if per > e['price']:
+            if e['cat'] != 'equip':
+                cheapest[r['id']] = min(cheapest.get(r['id'], per), per)
+            elif per > e['price']:
                 e['price'] = per
                 if 'craft floor' not in e['why']:
                     e['why'] += ' + craft floor'
+        for iid, per in cheapest.items():
+            if per > table[iid]['price']:
+                table[iid]['price'] = per
+                table[iid]['why'] += ' + craft floor'
+    # O1165: a crafted item sells for at most what its cheapest recipe costs (gold + materials at their own price; the
+    # table's bonus pieces and the rarity a crafted piece of equipment rolls counted at the best mastery); again while a cheaper material lowers the next product
+    for _ in range(len(recipes)):
+        moved = False
+        for r in recipes:
+            e = table.get(r['id'])
+            if not e or e['price'] <= 0 or 'fixed' in e:
+                continue
+            cap = craft_cap(table, r)
+            if e['price'] > cap:
+                e['price'], moved = max(cap, MIN_PRICE), True
+                if 'craft cost cap' not in e['why']:
+                    e['why'] += ' + craft cost cap'
+        if not moved:
+            break
     # crafted equipment: at most about an hour of hunting at its level band
     hunt = hunting_curve()
     for r in recipes:
@@ -904,6 +930,32 @@ def problems(table, recipes, snap_rows=None, uq=None):
     return out
 
 
+def craft_yield():
+    """{potion id: the expected pieces per piece of its recipe at the best mastery} (craft_bonus_config.lua yield: the best
+    step first, at most one)"""
+    text = read(os.path.join(DATA, 'scripts', 'chaos', 'craft_bonus_config.lua'))
+    left, more = 1.0, 1.0
+    for mult, top in re.findall(r'\{mult = ([\d.]+), [^}]*max = ([\d.]+)\}', text):
+        more += left * float(top) / 100.0 * float(mult)
+        left *= 1 - float(top) / 100.0
+    ids = re.search(r'yield = \{.*?ids = \{([\d, ]+)\}', text, re.S).group(1)
+    return {int(i): more for i in ids.split(',')}
+
+
+CRAFT_YIELD = None
+
+
+def craft_cap(table, r):
+    """the highest price of a recipe's product that makes no gold: (gold + materials) / pieces, the bonus counted"""
+    global CRAFT_YIELD
+    if CRAFT_YIELD is None:
+        CRAFT_YIELD = craft_yield()
+    mats = sum(table.get(m, {}).get('price', 0) * n for m, n in r['materials'])
+    more = craft_ev() if table[r['id']]['cat'] == 'equip' else CRAFT_YIELD.get(r['id'], 1.0)
+    return int((mats + r['cost']) / (r['count'] * more))
+
+
+@functools.lru_cache(maxsize=None)
 def craft_ev():
     """the expected R x L of a crafted copy at the best mastery (craft_bonus_config.lua gear)"""
     text = read(os.path.join(DATA, 'scripts', 'chaos', 'craft_bonus_config.lua'))
@@ -953,6 +1005,11 @@ def check(table, uq, recipes):
             bad.append('item %d: an NPC buys it for %d, %s sells it for %d (arbitrage)' % (i, e['price'], where, p))
     price = {i: e['price'] for i, e in table.items()}
     for r in recipes:
+        # O1165: gathered or looted materials count as well: no crafting table makes gold
+        e = table.get(r['id'])
+        if e and e['price'] > max(craft_cap(table, r), MIN_PRICE):
+            bad.append('recipe %d: sells for %d a piece, gold and materials are worth %d (the crafting table makes gold)'
+                       % (r['id'], e['price'], craft_cap(table, r)))
         mats = [(m, n) for m, n in r['materials']]
         buyable = all(table.get(m, {}).get('buy_min') for m, _ in mats)
         if buyable:
