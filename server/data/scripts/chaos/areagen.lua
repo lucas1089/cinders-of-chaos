@@ -279,6 +279,8 @@ local function spawnPoint(point, noForce)
 	return m
 end
 
+AG.spawnPoint = spawnPoint -- dungeon_mechs.lua: a monster of the dungeon that is no point of the area
+
 local function fillPoint(point, noForce)
 	local want = point.count - #point.alive
 	for _ = 1, want do
@@ -313,9 +315,10 @@ end
 
 local function pointsOf(model)
 	local list = {}
+	local health = model.def and model.def.spawns and model.def.spawns.health -- weak types made to last a pack fight (O1174)
 	for _, s in ipairs(model.spawns) do
 		list[#list + 1] = {x = s.x, y = s.y, z = s.z, monster = s.monster, level = s.level, count = s.count,
-			spawntime = s.spawntime, alive = {}}
+			spawntime = s.spawntime, alive = {}, healthMult = health}
 	end
 	if model.boss then
 		local b = model.boss
@@ -354,6 +357,12 @@ function AG.giveChest(entry, player, difficulty, rand)
 	end
 	rand = rand or math.random
 	local DD = ChaosDungeonDifficulty or dofile("data/scripts/chaos/dungeons_difficulty.lua")
+	-- a leveling dungeon's chest is for the levels it is played at (O1174): nobody farms it from far above
+	if d.chest.upTo and player:getLevel() > d.chest.upTo then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
+			"The boss chest of %s opens for heroes up to level %d.", entry.def.name, d.chest.upTo))
+		return nil
+	end
 	local c = DD.chest(d.chest, difficulty)
 	local L, M = ChaosLoot, ChaosItemMods
 	local found, inbox = {}, false
@@ -383,7 +392,7 @@ function AG.giveChest(entry, player, difficulty, rand)
 				break
 			end
 		end
-		local rarity = L.upgradeRarity and L.upgradeRarity(c.tier, c.rarity, itemFind) or c.rarity
+		local rarity = math.min(L.upgradeRarity and L.upgradeRarity(c.tier, c.rarity, itemFind) or c.rarity, d.chest.maxRarity or 99)
 		local item = ChaosCrafting and ChaosCrafting.createItem and ChaosCrafting.createItem(pick.itemId, rarity, level)
 			or Game.createItem(pick.itemId, 1)
 		if item then
@@ -494,6 +503,7 @@ local function registerDungeon(entry)
 		-- the boss shows its own name (Chaos.createMonsterNamed); the dungeon matches the kill by that name
 		bossName = b and ((Chaos.createMonsterNamed and b.name or b.monster):lower()) or nil,
 		bossType = b and b.monster or nil,
+		entry = entry, -- the mechanisms on the way to the boss read the entry (dungeon_mechs.lua)
 		loot = d.loot, challenges = d.challenges, bossHealth = d.bossHealth, trashHealth = d.trashHealth,
 		-- the boss chest and the achievement counters of a won run (dungeons.lua endRun, per finisher); the Weekly
 		-- Challenge (O390) records the run time on its board instead

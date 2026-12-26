@@ -43,7 +43,7 @@ function D.chest(spec, difficulty)
 	local _, d = D.of(difficulty)
 	local c = D.chestLevels[d]
 	local gold = math.floor((spec and spec.gold or 0) * (1 + D.levels[d].gold / 100))
-	return {pieces = c.pieces, rarity = c.rarity, itemLevel = c.itemLevel, tier = c.tier, currency = c.currency,
+	return {pieces = c.pieces, rarity = math.min(c.rarity, spec and spec.maxRarity or c.rarity), itemLevel = c.itemLevel, tier = c.tier, currency = c.currency,
 		gold = gold}
 end
 
@@ -170,7 +170,8 @@ function D.runSeconds(spec, difficulty)
 	local trash = single * (spec.need or 1) * tc / 100 / aoe
 	local walk = D.model.walk + (spec.packs or 0) * (spec.need or 1) * (D.model.walkPerPack or 0)
 	local boss = (spec.boss or 0) * bc / 100 / dps
-	return {trash = trash, boss = boss, walk = walk, total = trash + boss + walk, monsters = n}
+	local mech = spec.mech or 0 -- the mechanism on the way (dungeon_mechs_config.lua seconds, O1173)
+	return {trash = trash, boss = boss, walk = walk, mech = mech, total = trash + boss + walk + mech, monsters = n}
 end
 
 -- Party size (dungeons.lua, Chaos.dungeons.party; beta feedback 2026-10-22: every dungeon can be run solo). The monster

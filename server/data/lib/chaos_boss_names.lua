@@ -2,6 +2,7 @@
 -- The pt-BR display names of our bosses, keyed by the lower-case English name. UTF-8 (the client turns it into
 -- cp1252). ChaosI18n (i18n_core.lua) swaps a boss name argument of a pt-BR text, look_i18n_core.lua the look text.
 return {
+	["abbess moldra the overgrown"] = "Moldra, a Abadessa Tomada",
 	["abyssal sovereign"] = "Soberano Abissal",
 	["ancestral egg"] = "Ovo Ancestral",
 	["ancient treant"] = "Ente Ancião",
@@ -51,6 +52,7 @@ return {
 	["malgrath, the drowned crown"] = "Malgrath, a Coroa Afogada",
 	["malvorn the hollow king"] = "Malvorn, o Rei Oco",
 	["master of shadows"] = "Mestre das Sombras",
+	["mogrim the lampeater"] = "Mogrim, o Devorador de Lamparinas",
 	["moloveth"] = "Moloveth",
 	["moon stalker"] = "Espreitador da Lua",
 	["morgashal"] = "Morgashal",
@@ -69,6 +71,7 @@ return {
 	["orvhast the moonless"] = "Orvhast, o Sem Lua",
 	["ossivane the gravecage"] = "Ossivane, a Jaula Tumular",
 	["pestrogh"] = "Pestrogh",
+	["prior aldemar the ashless"] = "Aldemar, o Prior Sem Cinzas",
 	["pyre warden"] = "Guardião da Pira",
 	["pyrevorn"] = "Pyrevorn",
 	["sanctum warden"] = "Guardião do Santuário",

@@ -49,6 +49,12 @@ Panel
     anchors.top: prev.bottom
     margin-top: 5
 
+  // what the dungeon asks for on the way to the boss (O1173); no height without one
+  ObjectiveCheckBox
+    id: mechObjective
+    anchors.top: prev.bottom
+    margin-top: 5
+
   ObjectiveCheckBox
     id: bossObjective
     anchors.top: prev.bottom

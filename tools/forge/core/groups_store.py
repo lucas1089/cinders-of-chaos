@@ -20,6 +20,7 @@ DIR = "server/data/scripts/chaos"
 AREA, RAID, INVASION, MINI, WORDS = (f"{DIR}/{n}" for n in ("areagen_config.lua", "raid_config.lua", "invasion_config.lua", "minievents_config.lua", "i18n_strings.lua"))
 FILES = {"dungeon": AREA, "raid": RAID, "invasion": INVASION, "mini": MINI}
 MONSTERS = "server/data/monster/monsters/chaos"
+LOW = ("goblins", "wildwood", "pack30")  # folders of the low level groups a dungeon may use (O1174)
 MECHS = ("sunder", "cleave", "sweep", "soak", "adds", "marks", "totem", "hex")
 GEAR = (29861, 29890)  # the late-game boss gear (server/tests/raid_test.lua)
 BLOCK, CELL = (24576, 25599), 256  # the empty part of the map that holds the generated dungeons
@@ -94,7 +95,7 @@ class GroupsStore(FilePlan):
         if self._files is None:
             level = {m["name"]: m["level"] for m in self.monsters.list_summary()}
             self._files = {}
-            for key in ("", "raid"):
+            for key in ("", "raid", *LOW):
                 rows = []
                 for f in sorted((self.repo / MONSTERS / key).glob("*.xml")):
                     text = f.read_text(encoding="utf-8", errors="replace")
@@ -104,6 +105,14 @@ class GroupsStore(FilePlan):
                         rows.append({"name": m[1], "boss": 'isboss="1"' in text, "level": level.get(m[1]) or 0})
                 self._files[key] = sorted(rows, key=lambda r: (r["level"], r["name"]))
         return self._files[folder]
+
+    def _hunters(self) -> List[Dict[str, Any]]:
+        """what a dungeon may hold: our own files and the groups of the low levels (O1174)"""
+        seen: Dict[str, Dict[str, Any]] = {}
+        for folder in ("", *LOW):
+            for m in self._of(folder):
+                seen.setdefault(m["name"], m)
+        return sorted(seen.values(), key=lambda r: (r["level"], r["name"]))
 
     def _names(self) -> Dict[str, int]:
         """every hunt monster and every file of ours: name -> level"""
@@ -118,7 +127,7 @@ class GroupsStore(FilePlan):
             invaders.update({m["name"]: m["level"] for m in [*f["monsters"], *f["bosses"]]})
         raiders = {b["name"] for b in d["raid"]["bosses"]}
         return {**d, "sheets": {m["name"]: m["id"] for m in self.monsters.list_summary() if m["name"] in raiders and m["source"] == "xml"}, "words": {t: pt.get(t, "") for t in said}, "limits": {k: v[:3] for k, v in N.items()}, "mechs": MECHS,
-                "hunters": self._of(""), "trash": [m["name"] for m in self._of("raid") if not m["boss"] and m["name"] != "Hex Effigy"],
+                "hunters": self._hunters(), "trash": [m["name"] for m in self._of("raid") if not m["boss"] and m["name"] != "Hex Effigy"],
                 "invaders": [{"name": k, "level": v} for k, v in sorted(invaders.items(), key=lambda q: (q[1], q[0]))],
                 "gear": [{"id": i, "name": self.items.name_of(i)} for i in range(GEAR[0], GEAR[1] + 1)], "free": len(self._plots(d))}
 
@@ -165,7 +174,7 @@ class GroupsStore(FilePlan):
 
     # ---------------------------------------------------------------- the four parts: (path in the table, new value)
     def _dungeon(self, g: Dict[str, Any], old: Dict[str, Any], d: Dict[str, Any]) -> List[Tuple[str, Any]]:
-        ours = {m["name"] for m in self._of("")}
+        ours = {m["name"] for m in self._hunters()}
         n, lay, sp, boss, run = self._n, g["layout"], g["spawns"], g["boss"], g["dungeon"]
         mons = [[self._among(r[0], ours, "Monstro"), n(r[1], "weight")] for r in self._rows(sp["monsters"], 3, 8, "Tipos de monstro")]
         if len({r[0] for r in mons}) != len(mons):

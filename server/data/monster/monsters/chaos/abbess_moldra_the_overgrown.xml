@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Boss of The Sporebound Cloister (generated dungeon 12, level 100): the abbess who prayed to the mould until it answered. Spawned by areagen.lua at the unlock of each run, health x its healthMult (about 5) and damage x1.4 there; mechanics in boss_mechanics_config.lua. server/README.md "Leveling dungeons (O1174)". -->
+<monster name="Abbess Moldra the Overgrown" nameDescription="Abbess Moldra the Overgrown" race="venom" experience="18000" speed="140" manacost="0">
+	<health now="4500" max="4500"/>
+	<look type="2035" head="130" body="120" legs="121" feet="44" corpse="6068"/>
+	<level min="190" max="210"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-130" max="-270"/>
+		<attack name="earth" interval="2000" chance="20" radius="3" target="0" min="-110" max="-230">
+			<attribute key="areaEffect" value="greenbubble"/>
+		</attack>
+		<attack name="earth" interval="2000" chance="15" range="7" radius="2" target="1" min="-100" max="-210">
+			<attribute key="shootEffect" value="poison"/>
+			<attribute key="areaEffect" value="greenshimmer"/>
+		</attack>
+	</attacks>
+	<defenses armor="24" defense="24"/>
+	<elements>
+		<element physicalPercent="20"/>
+		<element earthPercent="50"/>
+		<element firePercent="-15"/>
+		<element icePercent="10"/>
+		<element energyPercent="10"/>
+		<element deathPercent="15"/>
+		<element holyPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Kneel in the soft dark."/>
+		<voice sentence="Everything here grows."/>
+		<voice sentence="Breathe deep, child."/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="60" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="2" chance="80000"/><!-- crystal coin -->
+		<item id="7588" countmax="4" chance="30000"/><!-- strong health potion -->
+		<item id="2475" chance="4000"/><!-- warrior helmet -->
+		<item id="2476" chance="4000"/><!-- knight armor -->
+		<item id="2477" chance="4000"/><!-- knight legs -->
+		<item id="2516" chance="4000"/><!-- dragon shield -->
+	</loot>
+</monster>

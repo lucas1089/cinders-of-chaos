@@ -1205,7 +1205,7 @@ names the mood; the numbers are on the client (`grademood_logic.lua`), which eas
   none (same 3 s tick and one `getPosition` per player as before). Leaving a region sends the message without `m`, which eases the
   client back to the plain grade.
 - **Places in the default config:** exact from `areagen_config.lua` (origin and size): Emberdeep Hollows z 9-10 and Cinderfall Wastes z 7
-  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`.
+  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`. The leveling dungeons (O1174): Dim Cellars and Unlit Priory `crypt`, Sporebound Cloister `swamp`.
   The Fallen Sanctum has none. **Marked for the owner to fit (guesses; the map is not in the repository):** `swamp town` (swamp,
   32880,32010-33000,32110 z 7), `desert west` (33000,31330-33100,31420 z 7) and `desert east` (33200,31310-33300,31410 z 7),
   `ice settlement` (31950,31310-32040,31400 z 6-7) and `ice field` (32000,31060-32100,31150 z 6-7) are boxes of about 100 x 100 around
@@ -29392,7 +29392,8 @@ writer stays so the owner can open, review or hand-place an area in the map edit
 - Where: a block of their own outside the world, x/y 24576-25599 (the 14336-15359 block is full of planned hunts). The
   full map read with `tools/map/otbm.py` (18,388,336 tiles) has no tile and no spawn there; the nearest tile is 5,315
   sqm away; the rift slots use 20480-21503. Cells of 256 sqm: Marrow Crypts 24576, 24576; Iron Crucible 24832, 24576;
-  Fallen Sanctum 24576, 24832; Pyre Throne 24832, 24832 (z 9; 52 x 42 each since the 15 minute runs). docs/MAP_GUIDE.md
+  Fallen Sanctum 24576, 24832; Pyre Throne 24832, 24832; since O1174 Dim Cellars 25344, 24576; Sporebound Cloister
+  25088, 24832; Unlit Priory 25344, 24832 (z 9; 52 x 42 each since the 15 minute runs). docs/MAP_GUIDE.md
   "Content plans".
 - Each has its theme (`marrow`, `crucible`, `sanctum`, `throne`: only ids of the checked palettes, so nothing new for
   `areagen_export.py check`), trash of its band scaled to the dungeon's level (the 1600 and 2000 dungeons use the
@@ -46557,6 +46558,53 @@ Baixar mundo, Conferir mundo, Instalar mundo.
 Levers, chests, doors and traps of a sent map: the next section. Tests: `world_extras_test.py`, `install_world_test.py`,
 `tools/forge/send_map_test.py`.
 
+## Dungeon mechanisms (O1173) (`dungeon_mechs.lua`, `dungeon_mechs_core.lua`, `dungeon_mechs_config.lua`)
+
+Owner 2026-12-26: "pode fazer os dois, começando pelas masmorras". Each generated dungeon asks for one thing of its own on the way
+to the boss, beside the 85% of the monsters. The places are chosen from the rooms of the generated map at the start of each run, never
+in the arrival or the boss room, and everything goes with the run.
+
+| Dungeon | Mechanism | What the player does |
+|---|---|---|
+| The Dim Cellars (11) | light | lights three cold braziers; each one calls three monsters |
+| The Sporebound Cloister (12) | totems | breaks three Spore Totems, which heal the monsters within 5 tiles |
+| The Unlit Priory (13) | carry | takes the flame at its source and brings it to three hearths within 60 seconds each |
+| The Hollow Vault (5) | levers | pulls three coloured levers in the order said at the entry; a wrong one stings and puts all of them up |
+| The Marrow Crypts (6) | seals | stands by three seals for 18 seconds each, through two small waves |
+| The Iron Crucible (7) | valves | shuts three valves in rooms where the floor burns after a mark of 1.4 seconds |
+| The Fallen Sanctum (8) | bearers | finds two Keybearers, pack leaders with three times the health |
+| The Pyre Throne (9) | altars | optional: each of three altars broken takes a tenth of the boss's health |
+
+- **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing.
+- **No run is blocked for good:** 150 seconds without a kill and without a step of the mechanism and the gate gives way (`yieldSeconds`).
+- **Damage** of a mechanism takes at most 40% of the health that is left, so it kills nobody by itself. Called monsters have no loot.
+- **Time:** `seconds` of each row goes into `D.runSeconds` (`mech`). The runs stay inside the owner's 15 minutes: 8:06 to 9:26 at
+  difficulty 1 and 11:42 to 13:10 at difficulty 6 (computed, not measured).
+- **The Weekly Challenge** has no mechanism (`def.weekly`): its map is new every week.
+- **Action id** 47142 on the things used; 47143 to 47149 are free.
+- **Client:** the objectives panel gets one more row (opcode 90, action `mech`; the start message carries it too). An older client ignores both.
+- Tests: `tests/dungeon_mechs_test.lua` (every kind on every map, the wrong order, the slip, the flame that dies, the give-way, the clean-up),
+  `tests/areagen_test.lua` (times), client `game_dungeons` tests.
+
+## Leveling dungeons (O1174)
+
+Three more queue dungeons of `areagen_config.lua`, for the levels that had only the four base ones.
+
+| Dungeon | Level | Boss | Level, health at difficulty 1 | Look | Chest up to level |
+|---|---|---|---|---|---|
+| The Dim Cellars (11) | 50 | Mogrim the Lampeater | 150, 33k | stock 2014, own colours | 150 |
+| The Sporebound Cloister (12) | 100 | Abbess Moldra the Overgrown | 200, 56k | stock 2035, own colours | 250 |
+| The Unlit Priory (13) | 300 | Prior Aldemar the Ashless | 400, 163k | stock 1540 | 500 |
+
+- Same rules as the deep ones: at least 100 monsters, six difficulties, 15 minutes, a boss of 150 seconds alone at difficulty 1.
+- `spawns.health`: a factor on the health of the common monsters at the dungeon's points. The goblins (14) and the wildwood (15) monsters are far
+  too weak for a pack run without it.
+- **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count), and
+  `chest.maxRarity = 4` keeps the chest at Epic.
+- The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
+- Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
+  stand in. Lengths held by `boss_length_model.py`.
+
 ## Mechanisms of a sent map (O1147) (`map_mechs.lua`, `map_mechs_core.lua`, `map_mechs_config.lua`, `tools/map_mechs.py`)
 
 Owner 2026-12-25: the maps of the Forge get mechanisms that work in the game. They are made in the panel "Mecanismos" of the map editor and travel
@@ -46575,7 +46623,7 @@ writes, and removes when the next world has none. The script does nothing withou
 - **Chest prizes:** only items with an NPC price (`chaos_item_prices_data.lua`), which leaves out coins, keys, orbs, quest, store and unique items. The
   whole prize is worth at most 30 minutes of hunting gold at the map's lowest level. At most 12 chests a map.
 - **Once a character:** storage 7103500 + slot x 12 + place holds the chest's own random mark, so a chest that takes the place of an older one opens again.
-- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 to 47149 are free. A player cannot move a
+- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 is the dungeon mechanisms' (O1173), 47143 to 47149 are free. A player cannot move a
   thing with 47140 (the hook of `ChaosDepot.onMoveItem`).
 - **Things that move:** the server finds a mechanism by its place, so a thing a monster can push away stops working. The Forge and
   `install_world.py` name every such thing (O1168; the items.otb flag). Choose one that does not move.

@@ -469,7 +469,7 @@ C.goals = {
 		title = T("Become Trusted by a faction", "Torne-se Confiável numa facção"),
 		why = T("Faction ranks unlock gear, orb bundles and titles.", "Postos de facção liberam equipamento, pacotes de orbes e títulos."),
 		where = win("game_factions"), effort = T("A few days of faction contracts.", "Alguns dias de contratos de facção.")},
-	{key = "dungeon1", level = 150, stat = "dungeon_clears", target = 1,
+	{key = "dungeon1", level = 50, stat = "dungeon_clears", target = 1,
 		title = T("Clear a dungeon", "Conclua uma dungeon"),
 		why = T("Every finisher gets the boss chest.", "Todo finalista ganha o baú do chefe."),
 		where = win("game_dungeons"), effort = T("10-15 minutes a run.", "10-15 minutos por corrida.")},

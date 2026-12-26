@@ -1205,6 +1205,7 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_dungeons/dungeons.lua: the challenge names and lines the server sends (chaos_constants.lua, areagen_config.lua)
   ["Speed Runner"] = "Corrida contra o tempo",
   ["Finish in under 6 minutes."] = "Termine em menos de 6 minutos.",
+  ["(optional)"] = "(opcional)",
   ["Finish without anyone dying."] = "Termine sem ninguém morrer.",
   ["Finish without dying."] = "Termine sem morrer.",
   ["Requirements"] = "Requisitos",
