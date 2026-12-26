@@ -16,6 +16,7 @@ on:
       - "server/tools/backup.sh"
       - "server/tools/backup_offsite.sh"
       - "server/tools/restore.sh"
+      - "server/tools/restore_kit_test.py"
       - "server/deploy/backup_save_wait_test.py"
       - "server/deploy/chaos-backup.*"
       - "server/deploy/chaos.env.example"
