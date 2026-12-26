@@ -50237,6 +50237,18 @@ Five pieces of the base data had no giver. They drop now, each at 1 in 1000 kill
 The star had attack 250 and no level, so a new character could have thrown it. Install step `saelithstar` gives it level 2400 and attack 165,
 which is 0.67 of the level 2160 bow because a thrown weapon attacks every 2 s and a bow every 3 s. It drops at 1 in 5000 kills.
 
+## Land of rot and blighted crypt (O1170) (areagen_config.lua `rotrealms`, step `forgeobjects`, client pair 125)
+
+Two more places drawn by code (client/MANIFEST.md, same title), rows `rl_*` and `tc_*` of `data/items/forge_objects.csv` (52613-52747). They work
+like the abyss and the astral heaven below and wait for `chaosClientPair` 125.
+
+- **Area generator.** Seven ground families, six edge sets, four walls and the themes `rot_land` and `blight_crypt`, refused below pair 125.
+- **Planner.** Six biomes: `rot_land`, `blight_crypt`, each also as `_cave` and `_hall`.
+- **Order.** The meat lies over the grey rock and both over the blood. The crypt's slabs and paving hang a stone edge over the acid.
+- **Editors.** Palettes "Cinders land of rot" and "Cinders blighted crypt", the scenario words `podre`, `sangue`, `infestada`, `acido`, and the
+  Forge themes "Terra podre" and "Cripta infestada".
+- **Tests.** `tests/areagen_tworealms_test.lua` and `tools/area_plan_tworealms_test.py` run both sets.
+
 ## Abyss and astral heaven (O1121) (areagen_config.lua `tworealms`, step `forgeobjects`, client pair 123)
 
 Two places for the map, drawn by code (client/MANIFEST.md "Abyss and astral heaven (O1121)"). The items are rows `ab_*` and `as_*` of

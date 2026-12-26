@@ -127,6 +127,19 @@ CONCEPTS = [
      'colour': '#eef6ff'},
     {'key': 'magma_sea', 'words': ['brasa', 'fornalha', 'furnace'],
      'role': 'water', 'ground': ('brush', 'cinders drifting magma'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#d8501a'},
+    # the land of rot and the blighted crypt (O1170)
+    {'key': 'rot', 'words': ['rot', 'podridao', 'podre', 'apodrecida'],
+     'role': 'area', 'ground': ('brush', 'cinders dead meat'),
+     'decor': [('piece:rl_drops_a', 0.02), ('piece:rl_drops_b', 0.02), ('piece:rl_boils_small', 0.008), ('piece:rl_ribs', 0.006), ('piece:rl_knot', 0.008),
+               ('piece:rl_maw_small', 0.006)], 'noise': 'cave', 'share': 0.34, 'colour': '#371019'},
+    {'key': 'blood_sea', 'words': ['blood', 'sangue'],
+     'role': 'water', 'ground': ('brush', 'cinders sea of blood'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#8f0d12'},
+    {'key': 'blight', 'words': ['blight', 'infestada', 'infestacao', 'praga'],
+     'role': 'area', 'ground': ('brush', 'cinders blighted crypt slabs'),
+     'decor': [('piece:tc_stud', 0.006), ('piece:tc_bloom', 0.006), ('piece:tc_bloom_small', 0.01), ('piece:tc_rubble', 0.008), ('piece:tc_column', 0.004)],
+     'noise': (10, 3), 'share': 0.34, 'colour': '#1a2620'},
+    {'key': 'acid', 'words': ['acid', 'acido'],
+     'role': 'water', 'ground': ('brush', 'cinders seething acid'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#4fc21a'},
     {'key': 'night', 'words': ['night', 'noite', 'stars', 'estrelas'],
      'role': 'water', 'ground': ('brush', 'cinders starry night below'), 'decor': [], 'noise': (9, 3), 'share': 0.25, 'colour': '#0e1638'},
 ]
@@ -269,10 +282,10 @@ def lua_block(text, name, start=0):
 
 def after_sky(text, start=0):
     """the place after the pair-gated `sky` block (O857), `cryptkit` block (O886), `realms` block (O863), `nature` block
-    (O880), `tworealms` block (O1121) and `skykit` block (O885) of areagen_config.lua, whose own families and themes tables are not the planner's;
+    (O880), `tworealms` and `rotrealms` blocks (O1121, O1170) and `skykit` block (O885) of areagen_config.lua, whose own families and themes tables are not the planner's;
     `start` when there are none"""
     pos = start
-    for name in ('sky', 'cryptkit', 'realms', 'nature', 'tworealms', 'skykit'):
+    for name in ('sky', 'cryptkit', 'realms', 'nature', 'tworealms', 'rotrealms', 'skykit'):
         try:
             block, bpos = lua_block(text, name, pos)
         except ValueError:

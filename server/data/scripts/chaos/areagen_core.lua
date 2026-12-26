@@ -3139,7 +3139,7 @@ end
 -- gets the sky parts and then the realms parts (it lays the O857 void, faces, walls and decor too) and needs
 -- opts.clientPair >= cfg.realms.pair. The library nature of O880 (cfg.nature, pair 103): a def of one of
 -- cfg.nature.themes gets the nature parts alone (no sky part) and needs opts.clientPair >= cfg.nature.pair; the abyss and the
--- astral heaven of O1121 (cfg.tworealms, pair 123) the same way. A def of any
+-- astral heaven of O1121 (cfg.tworealms, pair 123), the land of rot and the blighted crypt of O1170 (cfg.rotrealms, pair 125) the same way. A def of any
 -- other theme never touches cfg.
 -- The sky island kit of O885 (cfg.skykit, pair 104): a def of theme sky_isle gets the sky parts and the kit parts and needs
 -- opts.clientPair >= cfg.skykit.pair; a def of sky_ruin or sky_heaven with opts.clientPair at least that pair also gets the
@@ -3229,7 +3229,7 @@ local function skyPart(cfg, def, opts)
 		mergeKit(cfg, K)
 		return
 	end
-	for _, P in ipairs({N or false, cfg.tworealms or false}) do      -- two sets that need no sky part (O880, O1121)
+	for _, P in ipairs({N or false, cfg.tworealms or false, cfg.rotrealms or false}) do      -- the sets that need no sky part (O880, O1121, O1170)
 		if P and theme and P.themes[theme] then
 			local have = opts and opts.clientPair or 0
 			assert(have >= P.pair, string.format("theme %s needs client pair %d (opts.clientPair %d)", theme, P.pair, have))

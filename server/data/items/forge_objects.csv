@@ -122,3 +122,138 @@ server_id,client_id,pair,key,name,name_pt,kind,otb_group,otb_flags,top_order,spe
 52610,48610,123,as_posts_v,standing ivory bridge posts,postes da ponte de marfim em pé,decor,0,0,0,0,0,0,0
 52611,48611,123,as_gate,gate of dawn,portão da aurora,top,0,16785408,3,0,6,17,0
 52612,48612,123,as_feathers,white feathers,penas brancas,decor,0,0,0,0,0,0,0
+52613,48613,125,rl_meat,dead meat,carne morta,ground,1,0,0,130,0,0,0
+52614,48614,125,rl_meat_n,"dead meat edge, north","borda de carne morta, norte",border,0,8192,1,0,0,0,0
+52615,48615,125,rl_meat_e,"dead meat edge, east","borda de carne morta, leste",border,0,8192,1,0,0,0,0
+52616,48616,125,rl_meat_s,"dead meat edge, south","borda de carne morta, sul",border,0,8192,1,0,0,0,0
+52617,48617,125,rl_meat_w,"dead meat edge, west","borda de carne morta, oeste",border,0,8192,1,0,0,0,0
+52618,48618,125,rl_meat_cnw,"dead meat edge, outer north-west","borda de carne morta, ponta noroeste",border,0,8192,1,0,0,0,0
+52619,48619,125,rl_meat_cne,"dead meat edge, outer north-east","borda de carne morta, ponta nordeste",border,0,8192,1,0,0,0,0
+52620,48620,125,rl_meat_csw,"dead meat edge, outer south-west","borda de carne morta, ponta sudoeste",border,0,8192,1,0,0,0,0
+52621,48621,125,rl_meat_cse,"dead meat edge, outer south-east","borda de carne morta, ponta sudeste",border,0,8192,1,0,0,0,0
+52622,48622,125,rl_meat_dnw,"dead meat edge, inner north-west","borda de carne morta, canto noroeste",border,0,8192,1,0,0,0,0
+52623,48623,125,rl_meat_dne,"dead meat edge, inner north-east","borda de carne morta, canto nordeste",border,0,8192,1,0,0,0,0
+52624,48624,125,rl_meat_dse,"dead meat edge, inner south-east","borda de carne morta, canto sudeste",border,0,8192,1,0,0,0,0
+52625,48625,125,rl_meat_dsw,"dead meat edge, inner south-west","borda de carne morta, canto sudoeste",border,0,8192,1,0,0,0,0
+52626,48626,125,rl_ash,bare grey rock,rocha cinza nua,ground,1,0,0,110,0,0,0
+52627,48627,125,rl_ash_n,"grey rock edge, north","borda de rocha cinza, norte",border,0,8192,1,0,0,0,0
+52628,48628,125,rl_ash_e,"grey rock edge, east","borda de rocha cinza, leste",border,0,8192,1,0,0,0,0
+52629,48629,125,rl_ash_s,"grey rock edge, south","borda de rocha cinza, sul",border,0,8192,1,0,0,0,0
+52630,48630,125,rl_ash_w,"grey rock edge, west","borda de rocha cinza, oeste",border,0,8192,1,0,0,0,0
+52631,48631,125,rl_ash_cnw,"grey rock edge, outer north-west","borda de rocha cinza, ponta noroeste",border,0,8192,1,0,0,0,0
+52632,48632,125,rl_ash_cne,"grey rock edge, outer north-east","borda de rocha cinza, ponta nordeste",border,0,8192,1,0,0,0,0
+52633,48633,125,rl_ash_csw,"grey rock edge, outer south-west","borda de rocha cinza, ponta sudoeste",border,0,8192,1,0,0,0,0
+52634,48634,125,rl_ash_cse,"grey rock edge, outer south-east","borda de rocha cinza, ponta sudeste",border,0,8192,1,0,0,0,0
+52635,48635,125,rl_ash_dnw,"grey rock edge, inner north-west","borda de rocha cinza, canto noroeste",border,0,8192,1,0,0,0,0
+52636,48636,125,rl_ash_dne,"grey rock edge, inner north-east","borda de rocha cinza, canto nordeste",border,0,8192,1,0,0,0,0
+52637,48637,125,rl_ash_dse,"grey rock edge, inner south-east","borda de rocha cinza, canto sudeste",border,0,8192,1,0,0,0,0
+52638,48638,125,rl_ash_dsw,"grey rock edge, inner south-west","borda de rocha cinza, canto sudoeste",border,0,8192,1,0,0,0,0
+52639,48639,125,rl_blood,sea of blood,mar de sangue,void,1,16777221,0,100,1,180,0
+52640,48640,125,tc_flags,blighted crypt slabs,lajes da cripta infestada,ground,1,0,0,100,0,0,0
+52641,48641,125,tc_cobble,blighted crypt paving,calçamento da cripta infestada,ground,1,0,0,110,0,0,0
+52642,48642,125,tc_cobble_n,"crypt paving edge, north","borda de calçamento da cripta, norte",border,0,8192,1,0,0,0,0
+52643,48643,125,tc_cobble_e,"crypt paving edge, east","borda de calçamento da cripta, leste",border,0,8192,1,0,0,0,0
+52644,48644,125,tc_cobble_s,"crypt paving edge, south","borda de calçamento da cripta, sul",border,0,8192,1,0,0,0,0
+52645,48645,125,tc_cobble_w,"crypt paving edge, west","borda de calçamento da cripta, oeste",border,0,8192,1,0,0,0,0
+52646,48646,125,tc_cobble_cnw,"crypt paving edge, outer north-west","borda de calçamento da cripta, ponta noroeste",border,0,8192,1,0,0,0,0
+52647,48647,125,tc_cobble_cne,"crypt paving edge, outer north-east","borda de calçamento da cripta, ponta nordeste",border,0,8192,1,0,0,0,0
+52648,48648,125,tc_cobble_csw,"crypt paving edge, outer south-west","borda de calçamento da cripta, ponta sudoeste",border,0,8192,1,0,0,0,0
+52649,48649,125,tc_cobble_cse,"crypt paving edge, outer south-east","borda de calçamento da cripta, ponta sudeste",border,0,8192,1,0,0,0,0
+52650,48650,125,tc_cobble_dnw,"crypt paving edge, inner north-west","borda de calçamento da cripta, canto noroeste",border,0,8192,1,0,0,0,0
+52651,48651,125,tc_cobble_dne,"crypt paving edge, inner north-east","borda de calçamento da cripta, canto nordeste",border,0,8192,1,0,0,0,0
+52652,48652,125,tc_cobble_dse,"crypt paving edge, inner south-east","borda de calçamento da cripta, canto sudeste",border,0,8192,1,0,0,0,0
+52653,48653,125,tc_cobble_dsw,"crypt paving edge, inner south-west","borda de calçamento da cripta, canto sudoeste",border,0,8192,1,0,0,0,0
+52654,48654,125,tc_moss,dark leaf mat,tapete de folhas escuras,ground,1,0,0,130,0,0,0
+52655,48655,125,tc_moss_n,"leaf mat edge, north","borda de tapete de folhas, norte",border,0,8192,1,0,0,0,0
+52656,48656,125,tc_moss_e,"leaf mat edge, east","borda de tapete de folhas, leste",border,0,8192,1,0,0,0,0
+52657,48657,125,tc_moss_s,"leaf mat edge, south","borda de tapete de folhas, sul",border,0,8192,1,0,0,0,0
+52658,48658,125,tc_moss_w,"leaf mat edge, west","borda de tapete de folhas, oeste",border,0,8192,1,0,0,0,0
+52659,48659,125,tc_moss_cnw,"leaf mat edge, outer north-west","borda de tapete de folhas, ponta noroeste",border,0,8192,1,0,0,0,0
+52660,48660,125,tc_moss_cne,"leaf mat edge, outer north-east","borda de tapete de folhas, ponta nordeste",border,0,8192,1,0,0,0,0
+52661,48661,125,tc_moss_csw,"leaf mat edge, outer south-west","borda de tapete de folhas, ponta sudoeste",border,0,8192,1,0,0,0,0
+52662,48662,125,tc_moss_cse,"leaf mat edge, outer south-east","borda de tapete de folhas, ponta sudeste",border,0,8192,1,0,0,0,0
+52663,48663,125,tc_moss_dnw,"leaf mat edge, inner north-west","borda de tapete de folhas, canto noroeste",border,0,8192,1,0,0,0,0
+52664,48664,125,tc_moss_dne,"leaf mat edge, inner north-east","borda de tapete de folhas, canto nordeste",border,0,8192,1,0,0,0,0
+52665,48665,125,tc_moss_dse,"leaf mat edge, inner south-east","borda de tapete de folhas, canto sudeste",border,0,8192,1,0,0,0,0
+52666,48666,125,tc_moss_dsw,"leaf mat edge, inner south-west","borda de tapete de folhas, canto sudoeste",border,0,8192,1,0,0,0,0
+52667,48667,125,tc_acid,seething acid,ácido fervente,void,1,16777221,0,100,3,30,0
+52668,48668,125,tc_acid_n,"acid edge, north","borda de ácido, norte",border,0,16785408,1,0,0,0,0
+52669,48669,125,tc_acid_e,"acid edge, east","borda de ácido, leste",border,0,16785408,1,0,0,0,0
+52670,48670,125,tc_acid_s,"acid edge, south","borda de ácido, sul",border,0,16785408,1,0,0,0,0
+52671,48671,125,tc_acid_w,"acid edge, west","borda de ácido, oeste",border,0,16785408,1,0,0,0,0
+52672,48672,125,tc_acid_cnw,"acid edge, outer north-west","borda de ácido, ponta noroeste",border,0,16785408,1,0,0,0,0
+52673,48673,125,tc_acid_cne,"acid edge, outer north-east","borda de ácido, ponta nordeste",border,0,16785408,1,0,0,0,0
+52674,48674,125,tc_acid_csw,"acid edge, outer south-west","borda de ácido, ponta sudoeste",border,0,16785408,1,0,0,0,0
+52675,48675,125,tc_acid_cse,"acid edge, outer south-east","borda de ácido, ponta sudeste",border,0,16785408,1,0,0,0,0
+52676,48676,125,tc_acid_dnw,"acid edge, inner north-west","borda de ácido, canto noroeste",border,0,16785408,1,0,0,0,0
+52677,48677,125,tc_acid_dne,"acid edge, inner north-east","borda de ácido, canto nordeste",border,0,16785408,1,0,0,0,0
+52678,48678,125,tc_acid_dse,"acid edge, inner south-east","borda de ácido, canto sudeste",border,0,16785408,1,0,0,0,0
+52679,48679,125,tc_acid_dsw,"acid edge, inner south-west","borda de ácido, canto sudoeste",border,0,16785408,1,0,0,0,0
+52680,48680,125,tc_edge_n,"crypt floor edge, north","beira do chão da cripta, norte",border,0,8192,1,0,0,0,0
+52681,48681,125,tc_edge_e,"crypt floor edge, east","beira do chão da cripta, leste",border,0,8192,1,0,0,0,0
+52682,48682,125,tc_edge_s,"crypt floor edge, south","beira do chão da cripta, sul",border,0,8192,1,0,0,0,0
+52683,48683,125,tc_edge_w,"crypt floor edge, west","beira do chão da cripta, oeste",border,0,8192,1,0,0,0,0
+52684,48684,125,tc_edge_cnw,"crypt floor edge, outer north-west","beira do chão da cripta, ponta noroeste",border,0,8192,1,0,0,0,0
+52685,48685,125,tc_edge_cne,"crypt floor edge, outer north-east","beira do chão da cripta, ponta nordeste",border,0,8192,1,0,0,0,0
+52686,48686,125,tc_edge_csw,"crypt floor edge, outer south-west","beira do chão da cripta, ponta sudoeste",border,0,8192,1,0,0,0,0
+52687,48687,125,tc_edge_cse,"crypt floor edge, outer south-east","beira do chão da cripta, ponta sudeste",border,0,8192,1,0,0,0,0
+52688,48688,125,tc_edge_dnw,"crypt floor edge, inner north-west","beira do chão da cripta, canto noroeste",border,0,8192,1,0,0,0,0
+52689,48689,125,tc_edge_dne,"crypt floor edge, inner north-east","beira do chão da cripta, canto nordeste",border,0,8192,1,0,0,0,0
+52690,48690,125,tc_edge_dse,"crypt floor edge, inner south-east","beira do chão da cripta, canto sudeste",border,0,8192,1,0,0,0,0
+52691,48691,125,tc_edge_dsw,"crypt floor edge, inner south-west","beira do chão da cripta, canto sudoeste",border,0,8192,1,0,0,0,0
+52692,48692,125,tc_edge_n_end,"crypt floor edge, start of the north side","beira do chão da cripta, começo do lado norte",border,0,8192,1,0,0,0,0
+52693,48693,125,tc_edge_w_end,"crypt floor edge, start of the west side","beira do chão da cripta, começo do lado oeste",border,0,8192,1,0,0,0,0
+52694,48694,125,tc_rill_h,runnel of acid,fio de ácido,decor,0,16777216,0,0,1,30,0
+52695,48695,125,tc_rill_v,runnel of acid to the south,fio de ácido para o sul,decor,0,16777216,0,0,1,30,0
+52696,48696,125,tc_rill_nw,"runnel of acid, bend north-west","fio de ácido, curva noroeste",decor,0,16777216,0,0,1,30,0
+52697,48697,125,tc_rill_ne,"runnel of acid, bend north-east","fio de ácido, curva nordeste",decor,0,16777216,0,0,1,30,0
+52698,48698,125,tc_rill_sw,"runnel of acid, bend south-west","fio de ácido, curva sudoeste",decor,0,16777216,0,0,1,30,0
+52699,48699,125,tc_rill_se,"runnel of acid, bend south-east","fio de ácido, curva sudeste",decor,0,16777216,0,0,1,30,0
+52700,48700,125,rl_rock_h,boulder cliff,penhasco de pedregulhos,tall,0,8199,2,0,0,0,0
+52701,48701,125,rl_rock_v,boulder cliff to the south,penhasco de pedregulhos para o sul,tall,0,8199,2,0,0,0,0
+52702,48702,125,rl_rock_corner,boulder cliff corner,"penhasco de pedregulhos, canto",tall,0,8199,2,0,0,0,0
+52703,48703,125,rl_rock_pole,boulder cliff pillar,"penhasco de pedregulhos, pilar",tall,0,8199,2,0,0,0,0
+52704,48704,125,rl_gorerock_h,cliff of rock and meat,penhasco de pedra e carne,tall,0,8199,2,0,0,0,0
+52705,48705,125,rl_gorerock_v,cliff of rock and meat to the south,penhasco de pedra e carne para o sul,tall,0,8199,2,0,0,0,0
+52706,48706,125,rl_gorerock_corner,cliff of rock and meat corner,"penhasco de pedra e carne, canto",tall,0,8199,2,0,0,0,0
+52707,48707,125,rl_gorerock_pole,cliff of rock and meat pillar,"penhasco de pedra e carne, pilar",tall,0,8199,2,0,0,0,0
+52708,48708,125,rl_root_h,hedge of roots,cerca de raízes,solid,0,5,0,0,0,0,0
+52709,48709,125,rl_root_v,hedge of roots to the south,cerca de raízes para o sul,solid,0,5,0,0,0,0,0
+52710,48710,125,rl_root_corner,hedge of roots corner,"cerca de raízes, canto",solid,0,5,0,0,0,0,0
+52711,48711,125,rl_root_pole,hedge of roots pillar,"cerca de raízes, pilar",solid,0,5,0,0,0,0,0
+52712,48712,125,tc_wall_h,blighted crypt wall,parede da cripta infestada,tall,0,8199,2,0,0,0,0
+52713,48713,125,tc_wall_v,blighted crypt wall to the south,parede da cripta infestada para o sul,tall,0,8199,2,0,0,0,0
+52714,48714,125,tc_wall_corner,blighted crypt wall corner,"parede da cripta infestada, canto",tall,0,8199,2,0,0,0,0
+52715,48715,125,tc_wall_pole,blighted crypt wall pillar,"parede da cripta infestada, pilar",tall,0,8199,2,0,0,0,0
+52716,48716,125,rl_ribs,rib cage with a live heart,costelas com coração vivo,solid,0,16777221,0,0,3,193,0
+52717,48717,125,rl_boils,swollen sores,feridas inchadas,solid,0,16777221,0,0,3,193,0
+52718,48718,125,rl_boils_small,small sores,feridas pequenas,decor,0,16777216,0,0,2,193,0
+52719,48719,125,rl_husk,split husk,carcaça rachada,solid,0,16777221,0,0,3,193,0
+52720,48720,125,rl_maw_wide,mouth in the ground,boca no chão,decor,0,16777216,0,0,0,0,0
+52721,48721,125,rl_maw_small,small mouth in the ground,boca pequena no chão,decor,0,16777216,0,0,0,0,0
+52722,48722,125,rl_gullet,toothed gullet,goela dentada,solid,0,16777221,0,0,0,0,0
+52723,48723,125,rl_eye,watching stalk,talo vigia,solid,0,16777221,0,0,0,0,0
+52724,48724,125,rl_tree,sinew tree,árvore de tendões,tall,0,8199,2,0,0,0,0
+52725,48725,125,rl_tree_bent,bent sinew tree,árvore de tendões torta,tall,0,8199,2,0,0,0,0
+52726,48726,125,rl_sore_rock,rock with sores,pedra com feridas,solid,0,16777221,0,0,3,193,0
+52727,48727,125,rl_boulder,grey boulder,pedregulho cinza,solid,0,5,0,0,0,0,0
+52728,48728,125,rl_drops_a,drops of rot,gotas de podridão,decor,0,0,0,0,0,0,0
+52729,48729,125,rl_drops_b,spray of rot,respingos de podridão,decor,0,0,0,0,0,0,0
+52730,48730,125,rl_drops_c,large drops of rot,gotas grandes de podridão,decor,0,0,0,0,0,0,0
+52731,48731,125,rl_knot,groping roots,raízes que tateiam,solid,0,16777221,0,0,0,0,0
+52732,48732,125,rl_tusks,tusks from below,presas saídas do chão,solid,0,5,0,0,0,0,0
+52733,48733,125,rl_cave,cliff maw,bocarra do penhasco,tall,0,16785415,2,0,0,0,0
+52734,48734,125,rl_fall,blood fall,cascata de sangue,solid,0,16777221,0,0,0,0,0
+52735,48735,125,tc_column,broken crypt pillar,pilar quebrado da cripta,tall,0,8199,2,0,0,0,0
+52736,48736,125,tc_column_low,low broken crypt pillar,pilar baixo quebrado da cripta,tall,0,8199,2,0,0,0,0
+52737,48737,125,tc_stump,pillar stump,toco de pilar,solid,0,5,0,0,0,0,0
+52738,48738,125,tc_rubble,crypt rubble,entulho da cripta,solid,0,5,0,0,0,0,0
+52739,48739,125,tc_bloom,watching bloom,flor vigilante,solid,0,16777221,0,0,3,30,0
+52740,48740,125,tc_bloom_small,small watching bloom,flor vigilante pequena,decor,0,16777216,0,0,2,30,0
+52741,48741,125,tc_blooms,pair of watching blooms,par de flores vigilantes,decor,0,16777216,0,0,2,30,0
+52742,48742,125,tc_bud,closed watching bloom,flor vigilante fechada,solid,0,16777221,0,0,2,30,0
+52743,48743,125,tc_snapper,snapping flower,flor mordedora,solid,0,16777221,0,0,3,30,0
+52744,48744,125,tc_stud,acid lantern,lanterna de ácido,solid,0,16777221,0,0,5,30,0
+52745,48745,125,tc_outfall,acid drain,dreno de ácido,solid,0,16777221,0,0,5,30,0
+52746,48746,125,tc_fall,acid fall,cascata de ácido,solid,0,16777221,0,0,6,30,0
+52747,48747,125,tc_matron,blight matron,matrona da praga,tall,0,16785415,2,0,7,30,0
