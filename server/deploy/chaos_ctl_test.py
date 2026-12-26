@@ -2061,6 +2061,9 @@ HEALTH_MYSQL = r'''#!/usr/bin/env bash
 echo "$(basename "$0") $*" >> "$STUB/calls"
 case " $* " in *" -e "*) q="$*" ;; *) q=$(cat); echo "STDIN: $q" >> "$STUB/calls" ;; esac
 case "$q" in
+  *chaos_telemetry_place*)
+    [ "${STUB_FD_FAIL:-}" != table ] || { echo "ERROR 1146 (42S02): Table 'chaos.chaos_telemetry_place' doesn't exist" >&2; exit 1; }
+    cat "$STUB/fd.tsv" ;;
   *chaos_telemetry_online*)
     case "${STUB_GH_FAIL:-}" in
       table) echo "ERROR 1146 (42S02) at line 1: Table 'chaos.chaos_telemetry_area' doesn't exist" >&2; exit 1 ;;
@@ -2089,7 +2092,7 @@ def test_health_balance():
         for d in (stub, os.path.join(repo, 'server', 'tools'), os.path.join(repo, 'server', 'deploy'),
                   os.path.join(server, 'data', 'scripts', 'chaos'), sysd, botdata):
             os.makedirs(d)
-        for f in ('game_health.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
+        for f in ('game_health.py', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
             shutil.copy(os.path.join(repo_root, 'server', 'tools', f), os.path.join(repo, 'server', 'tools'))
         for f in ('chaos-balance.service', 'chaos-balance.timer'):
             shutil.copy(os.path.join(HERE, f), os.path.join(repo, 'server', 'deploy'))
@@ -2145,6 +2148,23 @@ def test_health_balance():
             if os.path.exists(os.path.join(stub, 'calls')):
                 os.unlink(os.path.join(stub, 'calls'))
 
+        # ---- forge-data (O1149)
+        with open(os.path.join(stub, 'fd.tsv'), 'w') as f:
+            f.write('pl\t138\t137\t8\t3\t900\npn\t1\nhu\tAshen Caves\t36000\t900\nfi\tGrimjaw\t9\t0\t4\nca\t4\tBrutal Strike\t70\n')
+        r = run('forge-data')
+        check(r.returncode == 0 and re.match(r'^FORGE1:[0-9a-f]{8}:[A-Za-z0-9+/=]+:\n$', r.stdout), 'forge-data: one line: ' + r.stdout[:120] + r.stderr)
+        q = calls()
+        for column in ('player_id', 'account', 'lastip', '`name`', '`players`'):
+            check(column not in q, 'forge-data never reads ' + column)
+        check('secret' not in q, 'forge-data: the password is not on a command line')
+        r = run('forge-data', '--days', '7', '--text')
+        check(r.returncode == 0 and 'últimos 7 dias' in r.stdout and 'Caçadas: 2, 1 sem ninguém' in r.stdout and 'sem nenhuma vitória: 1' in r.stdout, 'forge-data --text: ' + r.stdout)
+        r = run('forge-data', extra={'STUB_FD_FAIL': 'table'})
+        check(r.returncode == 1 and r.stdout.strip() == 'forge-data: no-table', 'forge-data: no table: ' + r.stdout)
+        reset()
+        for args in (('forge-data', '--days'), ('forge-data', '--days', '0'), ('forge-data', '--days', '91'), ('forge-data', '--days', '1;id'), ('forge-data', 'x')):
+            check(run(*args).returncode != 0, 'refuses %r' % (args,))
+        check(calls() == '', 'a refused forge-data never reaches the database')
         # ---- game-health (O397)
         r = run('game-health', '--kv', '--pt')
         kv = r.stdout.splitlines()

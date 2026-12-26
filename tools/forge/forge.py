@@ -40,6 +40,7 @@ STATIC_FILES = {
     "huntmaker.js": ("huntmaker.js", "application/javascript; charset=utf-8"),
     "calendar.js": ("calendar.js", "application/javascript; charset=utf-8"),
     "campaign.js": ("campaign.js", "application/javascript; charset=utf-8"),
+    "players.js": ("players.js", "application/javascript; charset=utf-8"),
     "health.js": ("health.js", "application/javascript; charset=utf-8"),
     "npcmaker.js": ("npcmaker.js", "application/javascript; charset=utf-8"),
     "bossfight.js": ("bossfight.js", "application/javascript; charset=utf-8"),
@@ -127,6 +128,7 @@ from core.npcmaker_store import NpcMakerStore  # noqa: E402
 from core.calendar_store import CalendarStore  # noqa: E402
 from core.campaign_store import CampaignStore  # noqa: E402
 from core.health_store import HealthStore  # noqa: E402
+from core.players_store import PlayersStore  # noqa: E402
 from core.hunt_store import HuntStore  # noqa: E402
 from core.lootplan_store import LootPlanStore  # noqa: E402
 from core.news_store import NewsStore  # noqa: E402
@@ -183,6 +185,7 @@ class ForgeApp:
         self.bosses = BossesStore(self.cfg, self.monsters, self.configs)
         self.npcmaker = NpcMakerStore(self.cfg, self.npcs, self.items, self.configs)
         self.health = HealthStore(self.cfg.resolved_repo_dir(), self.monsters, self.item_store, self.npcs, self.texts, self.bosses, self.spell_store)
+        self.players = PlayersStore(repo, self.monsters, self.spell_store, self.vocations, self.health)
         # the makers of core/file_plan.py, one address each: /api/plan/KIND, /api/plan/KIND/ACTION
         loot = LootPlanStore(self.cfg, self.configs, self.monsters, lambda: [q[:3] for q in self.health.lone_gear(self.health._lua())])
         campaign = CampaignStore(self.cfg, self.configs, self.jobs, lambda: list(loot.targets().values()))
@@ -536,6 +539,9 @@ def _make_handler(app: ForgeApp):
                     return
                 if path.startswith("/api/plan/"):
                     self._send_json(app.plans[path.split("/")[3]].overview())
+                    return
+                if path == "/api/players":
+                    self._send_json(app.players.report((qs.get("id") or [None])[0]))
                     return
                 if path == "/api/health":
                     self._send_json(app.health.report())
@@ -957,6 +963,12 @@ def _make_handler(app: ForgeApp):
                     else:
                         res.pop("undo_entry", None)
                     self._send_json(res, 200 if res.get("ok") else HTTPStatus.BAD_REQUEST)
+                    return
+                if path == "/api/players/paste":
+                    self._send_json(app.players.paste(body.get("text")))
+                    return
+                if path == "/api/players/forget":
+                    self._send_json(app.players.forget(body.get("id")))
                     return
                 if path == "/api/health/mark":
                     self._send_json(app.health.mark(str(body.get("section") or ""), str(body.get("key") or ""), bool(body.get("fine"))))

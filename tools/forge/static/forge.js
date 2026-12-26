@@ -21,6 +21,7 @@
     { id: 'study', g: 'art', pt: 'Estudar', en: 'Study', phase: 5, ready: true, descPt: 'Central de Estudo: sprites, mapas, artes/UI, FX, áudio, balanceamento e textos.' },
     { id: 'calc', g: 'check', pt: 'Calculadora', en: 'Calculator', phase: 3, ready: true, descPt: 'Dano, vida, tempo para matar e XP/ouro por hora por classe e nível.' },
     { id: 'health', g: 'check', pt: 'Saúde', en: 'Health', phase: 8, ready: true, descPt: 'O que falta, o que ninguém usa e o que está quebrado.' },
+    { id: 'players', g: 'check', pt: 'Jogadores', en: 'Players', phase: 8, ready: true, descPt: 'Onde os jogadores morrem, as caçadas vazias, os chefes que ninguém vence e as magias sem uso.' },
     { id: 'news', g: 'check', pt: 'Novidades', en: 'News', phase: 8, ready: true, descPt: 'A nota de atualização para os jogadores, nas duas línguas, com o que mudou desde a última.' },
     { id: 'texts', g: 'check', pt: 'Textos', en: 'Texts', phase: 4, ready: true, descPt: 'Pares en / pt-BR com regras do check_pt_terms.py e check_locales.py.' },
     { id: 'ids', g: 'check', pt: 'Ids', en: 'IDs', phase: 4, ready: true, descPt: 'Blocos de storages, opcodes e action ids com próximo livre e colisão.' },
@@ -36,6 +37,7 @@
     items: 'M14 4l6-1-1 6-9 9-4-1-1-4zM6 17l-3 4M5 13l6 6',
     spells: 'M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 1-3-1-5 1-9zM8 21h8',
     vocations: 'M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM12 8v7M9 11h6',
+    players: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     npcs: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c1-4 4-6 8-6s7 2 8 6',
     quests: 'M7 3h11v15a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3h9a3 3 0 0 0 3 3M7 3v15M10 8h5M10 12h5',
     map: 'M9 4L3 6v14l6-2 6 2 6-2V4l-6 2zM9 4v14M15 6v14',
@@ -231,6 +233,8 @@
       if (window.ForgeSeason) window.ForgeSeason.activate().catch((e) => toast(e.message, true));
     } else if (id === 'tree') {
       if (window.ForgeTree) window.ForgeTree.activate().catch((e) => toast(e.message, true));
+    } else if (id === 'players') {
+      if (window.ForgePlayers) window.ForgePlayers.activate().catch((e) => toast(e.message, true));
     } else if (id === 'health') {
       if (window.ForgeHealth) window.ForgeHealth.activate().catch((e) => toast(e.message, true));
     } else if (id === 'credits') {

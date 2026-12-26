@@ -66,6 +66,10 @@
 #                               keystones under 5% of their line in the newest build snapshot with a +10..+20% suggestion,
 #                               the most played ones (touched only above +25% in tools/keystone_model.py), attack spells
 #                               no named rotation uses, builds per line; --notes adds a patch notes draft. Read-only
+#   forge-data [--days N] [--text]
+#                               player data for the Forge (O1149, server/README.md "Player data for the Forge (O1149)"): deaths
+#                               and hunting time per square of the map, hunts, bosses and spells of the last N days (default 30,
+#                               1 to 90) as one line to paste into the Forge; --text a short summary. Sums only. Read-only
 #   broadcast TEXT              a message to everyone online     (remote.cmd, server/README.md "Remote admin commands")
 #   kick NAME | open | close    kick one character / let players log in / close the server for login
 #   catalog ACTOR               the admin panel's catalog (all actions and their parameters) for the admin character ACTOR
@@ -2104,6 +2108,34 @@ case $cmd in
       exit 1
     fi
     printf '%s\n' "$srows" | python3 -I "$spy" report ${SARGS[@]+"${SARGS[@]}"}
+    ;;
+  forge-data)
+    # read-only (O1149): the SELECT script comes from forge_data.py, built from fixed numbers and a checked day count; no
+    # argument reaches the shell or the SQL as text. Sums of the telemetry only (no names, accounts, IPs or head counts)
+    fdays=30 fargs=()
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --days) shift; { num "${1:-}" && [ "${#1}" -le 2 ] && [ "$((10#$1))" -ge 1 ] && [ "$((10#$1))" -le 90 ]; } \
+          || die "forge-data --days N (1 to 90)"
+          fdays=$((10#$1)) ;;
+        --text) fargs+=(--text) ;;
+        *) die "forge-data [--days N] [--text]" ;;
+      esac
+      shift
+    done
+    fpy="$REPO/server/tools/forge_data.py"
+    [ -r "$fpy" ] || die "no $fpy"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    fnow=$(date +%s)
+    fsql=$(python3 -I "$fpy" --sql --days "$fdays" --now "$fnow") || die "the query could not be built"
+    frc=0
+    frows=$(mysql_q - <<< "$fsql" 2>&1) || frc=$?
+    if [ "$frc" -ne 0 ]; then
+      case $frows in *"doesn't exist"*) ferr=no-table ;; *) ferr=database ;; esac
+      python3 -I "$fpy" --error "$ferr"
+      exit 1
+    fi
+    printf '%s\n' "$frows" | python3 -I "$fpy" --days "$fdays" --now "$fnow" --server "$SERVER" ${fargs[@]+"${fargs[@]}"}
     ;;
   feedback)
     # players' bug reports and suggestions (chaos_reports, reason bug) as plain text for the owner and for Claude.

@@ -511,6 +511,25 @@ Botão `▶ Testar no jogo`, no alto. Sobe um servidor neste computador com o qu
 - **Feche** pelo painel. Fechar a Forge não fecha o servidor de teste, e ela o acha de novo ao abrir.
 - `core/play_store.py` faz a cópia, liga e fala com o servidor. `playtest/forge_play.lua` e `forge_play_core.lua` só existem na cópia. `play_test.py` testa sem servidor.
 
+### Jogadores (O1149)
+
+A aba **Jogadores** mostra o que os jogadores fazem de verdade.
+
+1. No app admin, abra Painel, depois Saúde do jogo, e toque em **Copiar para o Forge**. No app do computador: Jogadores, Saúde do jogo, **Dados para o Forge**.
+2. Cole o texto na aba e toque em **Ler os dados**.
+
+O que aparece:
+
+- **Onde mais morrem:** os 20 quadrados do mapa com mais mortes. **Ver no mapa** leva até lá no Editor.
+- **Caçadas:** horas, monstros e mortes por hora. **Vazia** quer dizer que ninguém caçou e houve quem jogasse no nível. **Mortal** mata três vezes mais por hora que a caçada do meio da lista, com pelo menos 5 mortes.
+- **Chefes:** quantas vezes apareceram, caíram e mataram. **Ninguém vence** nunca caiu. **Fácil** caiu 10 vezes ou mais e não matou.
+- **Magias:** usos por hora jogada pelas classes que podem usar. **Sem uso** só aparece com 20 horas ou mais jogadas pela classe no nível.
+- **Quem mais mata:** os 30 monstros que mais matam.
+- **No mapa:** pinta as mortes ou o tempo caçando sobre o mapa aberto no Editor. Abra o mapa que está no servidor. Para um mapa enviado, escolha o nome dele na lista, porque no servidor ele fica em outro lugar.
+
+São só somas, sem nome, conta ou número de pessoas. As últimas 12 leituras ficam em `tools/forge/out/players/`, só neste computador.
+Partes: `core/players_store.py`, `static/players.js`, `server/tools/forge_data.py`. Teste: `python3 -I tools/forge/players_test.py`.
+
 ### Testar com robôs (O1148)
 
 Na mesma janela, embaixo. Robôs jogam o conteúdo no servidor de teste, e um relatório diz o que acharam. Precisa do `game_dir` acima. O cliente não abre.

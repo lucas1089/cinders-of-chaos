@@ -590,6 +590,7 @@ acima).
 | `start`, `stop`, `save`, `restart [S]`, `backup` | Painel > Ações |
 | `logs`, `errors [clear]`, `gm-logs`, `update-log`, `publish-log`, `site-log` | Logs |
 | `metrics`, `newplayer-funnel`, `survey`, `game-health`, `balance-report`, `feedback`, `feedback-close` | Painel > cards de métricas, Novos jogadores, Saúde do jogo, Relatório de equilíbrio, Bugs e sugestões |
+| `forge-data [--days N] [--text]` | Painel > Saúde do jogo > Copiar para o Forge (O1149; no app desktop: Jogadores > Saúde do jogo > Dados para o Forge). O botão do Android precisa de um APK novo |
 | `season-builds [--pt] [--json] [--notes]` | Painel > Relatório de equilíbrio > Builds da temporada (O873; no app desktop: Jogadores > Relatório de equilíbrio > Builds da temporada) |
 | `update-check`, `update-apply`, `update-status`, `update-rollback` | Painel > Atualizar servidor (Voltar à versão anterior em Mais) |
 | `engine-build`, `github-token-set`, `github-token-status` | Painel > Recompilar engine (> Definir token do GitHub) |

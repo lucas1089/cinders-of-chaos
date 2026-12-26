@@ -1558,3 +1558,11 @@ button.pair-cell { color: inherit; font: inherit; cursor: pointer; } button.pair
 .mk-opt img, #mk-scene { image-rendering: pixelated; }
 .mk-one { display: flex; flex-wrap: wrap; gap: 14px; } .mk-one > div { flex: 1 1 240px; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; } .mk-one .obj-f { width: 100%; } #mk-scene { width: min(576px, 100%); border-radius: 6px; }
 .mk-ref { width: 180px; image-rendering: pixelated; border-radius: 4px; } #mk-run summary { cursor: pointer; } #mk-run details { display: grid; gap: 8px; } #mk-run details > * { margin-top: 8px; }
+
+/* what the players did (players.js) */
+#players-body { padding: 4px 0 30px; } .pl-paste { max-width: 760px; margin-bottom: 18px; } .pl-paste textarea { width: 100%; margin: 8px 0; font-size: 12px; }
+.pl-tab td .muted { display: block; font-size: 12.5px; } .pl-tab td:last-child { text-align: right; } .pl-tab td { font-variant-numeric: tabular-nums; }
+.pl-bar { display: inline-block; width: 90px; height: 8px; margin-right: 8px; } .pl-bar i { display: block; height: 100%; border-radius: 0 4px 4px 0; background: #cf7a54; }
+.pl-flag { font-size: 12.5px; color: var(--muted); } .pl-flag.tell { color: inherit; border-left: 3px solid var(--warn); padding-left: 6px; }
+.pl-heat { max-width: 760px; margin: 0 0 18px; } .pl-heat h2 { margin: 0; font-size: 15px; } .pl-heat .field { max-width: 360px; margin-top: 10px; } .pl-key { display: flex; gap: 8px; align-items: center; font-size: 12.5px; } .pl-key i { width: 160px; height: 10px; border-radius: 2px; }
+@media (max-width: 760px) { .pl-bar { display: none; } }
