@@ -138,9 +138,11 @@ ChaosKitMainWindow
 
   ChaosKitScrollBar
     id: listScroll
-    anchors.top: list.top
-    anchors.bottom: list.bottom
+    anchors.top: hint.bottom
+    anchors.bottom: enter.top
     anchors.right: parent.right
+    margin-top: 4
+    margin-bottom: 8
     step: 24
     pixels-scroll: true
 
