@@ -1,5 +1,5 @@
 # Dedicated F2 capture, disposable media branch only. No deployment or merge.
-name: F2 projectile arrival timing and health deltas
+name: F2 arrival timing with explicit mirror copy flag
 on:
   push:
     branches: [media/f2-eight-cba5bb6]

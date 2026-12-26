@@ -396,7 +396,7 @@ local function landing(key, x, y, z, dir)
 end
 
 -- Resolve only on arrival. Never retain live engine objects across events.
-local function arrive(pid, tid, key, x, y, z, lo, hi, effect, copy)
+local function arrive(pid, tid, key, x, y, z, lo, hi, copy, effect)
 	local caster = Creature(pid)
 	local player = caster and caster:getPlayer()
 	local target = Creature(tid)
@@ -419,7 +419,7 @@ local function arrive(pid, tid, key, x, y, z, lo, hi, effect, copy)
 end
 
 function A.scheduleArrival(ms, player, victim, key, pos, lo, hi, effect, copy)
-	addEvent(arrive, ms, player:getId(), victim:getId(), key, pos.x, pos.y, pos.z, lo, hi, effect, copy == true)
+	addEvent(arrive, ms, player:getId(), victim:getId(), key, pos.x, pos.y, pos.z, lo, hi, copy == true, effect)
 end
 
 function A.cast(key, creature, variant)
