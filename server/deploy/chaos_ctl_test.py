@@ -4960,7 +4960,7 @@ def test_launch_check():
         check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'beta_testers (no-table)' in r.stdout,
               'launch-check: a missing table fails only that count: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_DB_FAIL': '1'})
-        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 21,
+        check(r.returncode == 1 and st(r).get('database') == 'FAIL' and 'players (database)' in r.stdout and len(st(r)) == 22,
               'launch-check: the database down: FAIL, no crash, every other check ran: ' + r.stdout)
         r = run('launch-check', '--max-players', '400', extra={'STUB_GIT_DIRTY': '1'})
         check(r.returncode == 0 and st(r).get('checkout') == 'WARN' and 'dirty' in r.stdout,
