@@ -14,6 +14,7 @@ data\1098\   the client data the editor reads:
                                       Tibia.dat: without it the items show as black boxes or stripes
                items.otb, items.xml   every item, Chaos items included
                creatures.xml          every monster and NPC of the game for the creature list
+luajit\      luajit.exe with its licence, for the Forge (tools/forge); a map editor does not need it
 data\versions.xml  the versions list sprite and item editors read: dat and spr signatures, otb version,
                    read from the files above at build time
 

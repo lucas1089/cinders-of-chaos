@@ -588,6 +588,12 @@ eq(e.stacks, 4, "capped at max")
 eq(G.stackDecay(e, d, 8000 + 10000), 2, "two fall off in 10 s")
 eq(G.stackDecay(e, d, 8000 + 60000), 0, "and all of them later")
 -- soak
+do -- O1182: Prior Aldemar is met alone at level 300: obeying the call has to cost less than ignoring it
+	for _, m in ipairs(dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles["prior aldemar the ashless"].timed) do
+		local alone, missed = G.soakShare(m, 1), select(2, G.soakShare(m, 0))
+		check(alone < missed, "Last Hearth: in the circle alone " .. alone .. " < nobody in it " .. missed)
+	end
+end
 local each, miss = G.soakShare({total = 1.5, min = 3, missShare = 0.5}, 1)
 eq(each, 0.5, "a lone soaker counts as min")
 each = G.soakShare({total = 1.5, min = 3}, 5)
@@ -1686,6 +1692,22 @@ do
 	end
 	cfg.profiles["clock boss"] = nil
 	Chaos.isStaff = savedStaff
+end
+
+-- O1188: a soak one player may take alone (min = 1) costs a lone player less inside the circle than ignoring it
+do
+	local found = 0
+	-- a fresh load: the profiles this file adds to cfg are left out
+	for name, p in pairs(dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles) do
+		for _, m in ipairs(p.timed or {}) do
+			if m.kind == "soak" and (m.min or 1) == 1 then
+				found = found + 1
+				check(m.total < m.missShare, string.format("%s, %s: alone inside takes %d%%, ignoring takes %d%%", name, m.label,
+					math.floor(m.total * 100 + 0.5), math.floor(m.missShare * 100 + 0.5)))
+			end
+		end
+	end
+	check(found == 4, "the solo soaks were found (" .. found .. ")")
 end
 
 print(string.format("boss_mechanics_test: %d checks, %d failures", count, failures))

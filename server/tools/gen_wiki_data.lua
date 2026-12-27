@@ -2724,6 +2724,9 @@ function W.uniqueEffort(D, u)
 	if not ChaosGoalsCore then
 		dofile("data/scripts/chaos/goals_core.lua")
 	end
+	if u.grounds then
+		return nil -- no kill rolls it: its Sources row names the curses
+	end
 	local K = ChaosGoalsCore
 	local lu = D.loot.unique
 	local parts = {}

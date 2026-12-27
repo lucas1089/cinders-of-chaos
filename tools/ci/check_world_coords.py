@@ -65,6 +65,7 @@ BASE = (30700, 30900, 34600, 33850)
 # Boxes are the grid's footprint (cols x rows x spacing) with its walls; the first row that holds a point names it.
 GRIDS = [
     ('tower', 2000, 2000, 2679, 2079, 'infinitytower_run.lua', 'arenaBase = {x = 2000, y = 2000, z = 7}'),
+    ('slaughter', 2000, 2100, 2679, 2179, 'slaughter_config.lua', 'arenaBase = {x = 2000, y = 2100, z = 7}'),
     ('tutorial', 4500, 4500, 4799, 4699, 'newplayer_config.lua', 'origin = {x = 4600, y = 4600, z = 7}'),
     ('worldboss', 5000, 5000, 5099, 5099, 'chaos_constants.lua', 'origin = {x = 5000, y = 5000, z = 7}'),
     ('siege', 5100, 5000, 5599, 5199, 'siege_config.lua', 'origin = {x = 5100, y = 5000, z = 7}'),

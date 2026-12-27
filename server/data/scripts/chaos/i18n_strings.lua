@@ -1858,6 +1858,7 @@ return {
 		["Clear The Dim Cellars."] = "Limpe The Dim Cellars.",
 		["Clear The Sporebound Cloister."] = "Limpe The Sporebound Cloister.",
 		["Clear The Unlit Priory."] = "Limpe The Unlit Priory.",
+		["The boss chest of %s stays closed for you in this run: it opens for heroes who enter up to level %d."] = "O baú do chefe de %s fica fechado para você nesta corrida: ele abre para heróis que entram até o nível %d.",
 		["The boss chest of %s opens for heroes up to level %d."] = "O baú do chefe de %s abre para heróis até o nível %d.",
 		["%s puts out the Last Hearth! Stand in the circle!"] = "%s apaga a última lareira! Fique no círculo!",
 		["Clear The Marrow Crypts."] = "Limpe The Marrow Crypts.",
@@ -2309,6 +2310,12 @@ return {
 		["%s has ended. This character is now a standard character: it keeps its level, skills, items and passive tree and can trade with everyone."] =
 			"%s acabou. Este personagem agora é um personagem padrão: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
 		["The season"] = "A temporada",
+		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
+			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
+		["Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."] =
+			"Não foi possível salvar a entrada na temporada agora. Entre de novo no jogo em instantes: ela é concluída, ou desfeita com tudo o que você tinha.",
+		["Joining the season was interrupted and undone: this character keeps everything it had."] =
+			"A entrada na temporada foi interrompida e desfeita: este personagem continua com tudo o que tinha.",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
 			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",
 		["%s %s: %s left. Adventure > Season shows your milestones."] =
@@ -4670,6 +4677,10 @@ return {
 			"Sua denúncia sobre %s foi enviada à equipe.",
 		["You cannot transfer gold to that character."] =
 			"Você não pode transferir ouro para esse personagem.",
+		["That character is still joining the season. Nothing was sent: try again after its next login."] =
+			"Esse personagem ainda está entrando na temporada. Nada foi enviado: tente de novo depois do próximo login dele.",
+		["That character could not be checked right now. Nothing was sent: try again in a moment."] =
+			"Não foi possível verificar esse personagem agora. Nada foi enviado: tente de novo em instantes.",
 		["Season characters can only transfer gold to characters of the same season."] =
 			"Personagens de temporada só podem transferir ouro para personagens da mesma temporada.",
 		["Self-Found characters cannot send or receive gold."] =
@@ -6403,8 +6414,14 @@ return {
 			"O mercado ainda tem uma entrega para este personagem. Entre de novo no jogo para recebê-la. Se ela não chegar, avise a equipe.",
 		["Your items and market offers could not be checked right now. Try again in a moment."] =
 			"Não foi possível conferir seus itens e o mercado agora. Tente de novo em instantes.",
-		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."] =
-			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega.",
+		["The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries and empties its bank balance and supply stash."] =
+			"Não foi possível entrar agora na temporada escolhida na criação deste personagem. Entre de novo no jogo para tentar outra vez. A entrada destrói todos os itens que o personagem carrega e zera o saldo do banco e o estoque de suprimentos.",
+		["This character has a store purchase that season characters cannot have (%s). Make a new character to join."] =
+			"Este personagem tem uma compra da loja que personagens de temporada não podem ter (%s). Crie um personagem novo para participar.",
+		["This character trained too much for a season: skill %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: perícia %d, o limite é %d. Crie um personagem novo para participar.",
+		["This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join."] =
+			"Este personagem treinou demais para a temporada: nível mágico %d, o limite é %d. Crie um personagem novo para participar.",
 		["Characters that own a house cannot join a season."] =
 			"Personagens que possuem uma casa não podem participar de uma temporada.",
 		["The season chosen when this character was created is over. %s is running now: Adventure > Season to join it."] =
@@ -10632,16 +10649,16 @@ return {
 		["green"] = "verde",
 		["Pull the levers in the right order"] = "Puxe as alavancas na ordem certa",
 		["The vault answers to one order only: %s."] = "O cofre só responde a uma ordem: %s.",
-		["Hold the bone seals"] = "Segure os selos de osso",
+		["Break the bone seals"] = "Quebre os selos de osso",
 		["Three bone seals keep the crypt shut. Stand by each one until it breaks."] = "Três selos de osso mantêm a cripta fechada. Fique perto de cada um até ele quebrar.",
 		["Shut the furnace valves"] = "Feche as válvulas da fornalha",
 		["The floor burns where the furnace breathes. Shut the three valves."] = "O chão queima onde a fornalha respira. Feche as três válvulas.",
 		["Take the halves of the key"] = "Pegue as metades da chave",
-		["Two Keybearers carry the halves of the sanctum key. Find them."] = "Dois Portadores da Chave levam as metades da chave do santuário. Encontre-os.",
-		["Break the altars that feed the wyrm"] = "Quebre os altares que alimentam o wyrm",
-		["Three altars feed the chained wyrm. Each one you break takes a tenth of its life."] = "Três altares alimentam o wyrm acorrentado. Cada um que você quebra tira um décimo da vida dele.",
+		["Two Keybearers carry the halves of the sanctum key. Find them."] = "Dois Keybearers (Portadores da Chave) levam as metades da chave do santuário. Encontre-os.",
+		["Break the altars that feed the wyrm"] = "Quebre os altares que alimentam a Serpe Acorrentada",
+		["Three altars feed the chained wyrm. Each one you break takes a tenth of its life."] = "Três altares alimentam a Serpe Acorrentada. Cada um que você quebra tira um décimo da vida dela.",
 		["Wrong lever. The order is %s."] = "Alavanca errada. A ordem é %s.",
-		["The %s lever holds. %d of %d."] = "A alavanca %s ficou presa. %d de %d.",
+		["The %s lever is in place. %d of %d."] = "A alavanca %s está no lugar. %d de %d.",
 		["The brazier burns. %d of %d."] = "O braseiro está aceso. %d de %d.",
 		["A seal breaks. %d of %d."] = "Um selo se quebra. %d de %d.",
 		["The fire dies here. %d of %d."] = "O fogo se apaga aqui. %d de %d.",
@@ -10651,17 +10668,32 @@ return {
 		["Something guards the altar. Kill it, then break the altar."] = "Algo guarda o altar. Mate a guarda e depois quebre o altar.",
 		["The boss is already awake. The altar is cold."] = "O chefe já acordou. O altar está frio.",
 		["You carry the flame. It lasts %d seconds."] = "Você carrega a chama. Ela dura %d segundos.",
-		["The flame went out."] = "A chama se apagou.",
+		["The flame went out. Take it again at its source."] = "A chama se apagou. Pegue outra na fonte.",
 		["Bring the flame here."] = "Traga a chama até aqui.",
 		["The hearth burns. %d of %d."] = "A lareira está acesa. %d de %d.",
 		["What held the gate is broken."] = "O que prendia o portão se quebrou.",
+		["Mechanism complete. The gate opens when %d%% of the monsters are dead."] = "Mecanismo concluído. O portão abre quando %d%% dos monstros morrerem.",
 		["Enough of them are dead, but the gate still holds: %s."] = "Já morreram inimigos o bastante, mas o portão ainda resiste: %s.",
 		["The gate gives way by itself."] = "O portão cede sozinho.",
 		["Light the cold braziers"] = "Acenda os braseiros frios",
-		["The cellar wakes in the dark. Light the three braziers."] = "O porão acorda no escuro. Acenda os três braseiros.",
+		["The cellar wakes in the dark. Use the three braziers to light them. Each one calls enemies."] = "O porão acorda no escuro. Use os três braseiros para acendê-los. Cada um atrai inimigos.",
 		["Break the plague totems"] = "Quebre os totens da praga",
 		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",
 		["One flame still burns here. Carry it to the three frozen hearths before it goes out."] = "Uma chama ainda arde aqui. Leve-a às três lareiras congeladas antes que ela se apague.",
+		-- the Slaughtering Grounds (slaughter.lua, O1177)
+		["%s joins your locked loot."] = "%s entra no seu saque travado.",
+		["Slaughtering Grounds, wave %d: %s gold in your bank and %d item(s)."] = "Campos do Massacre, onda %d: %s de ouro no seu banco e %d item(ns).",
+		["You need level %d to enter the Slaughtering Grounds."] = "Você precisa do nível %d para entrar nos Campos do Massacre.",
+		["The Slaughtering Grounds are closed."] = "Os Campos do Massacre estão fechados.",
+		["Only the party leader can start the slaughter."] = "Só o líder do grupo pode começar o massacre.",
+		["All slaughter arenas are busy. Try again in a moment."] = "Todas as arenas do massacre estão ocupadas. Tente de novo daqui a pouco.",
+		["The arena is not ready. Tell a game master."] = "A arena não está pronta. Avise um game master.",
+		["The gates open in %d seconds. The loot stays locked until you stop or fall: a fall keeps %d%% of it."] = "Os portões abrem em %d segundos. O saque fica travado até você parar ou cair: quem cai fica com %d%% dele.",
+		["The leader of the run chooses the curse."] = "Quem escolhe a maldição é o líder da corrida.",
+		["Wave %d cleared. Stop with all the loot, or go on under a curse."] = "Onda %d vencida. Pare com todo o saque ou continue com uma maldição.",
+		["Wave %d: a boss walks in!"] = "Onda %d: um chefe entrou!",
+		["Time is up: the wave was not cleared."] = "O tempo acabou: a onda não foi vencida.",
+		["The grounds close for you: you keep all the loot."] = "O seu tempo nos campos acabou: você fica com todo o saque.",
 	},
 }

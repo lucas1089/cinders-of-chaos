@@ -691,7 +691,8 @@ function L.uniqueList(source)
 				minMonsterLevel = e.minMonsterLevel,
 				season = e.season, -- season uniques (season.lua)
 				set = e.set, -- a set piece (chaos_item_sets.lua)
-				ascended = e.ascended
+				ascended = e.ascended,
+				grounds = e.grounds -- only the curses of the Slaughtering Grounds bring it (slaughter.lua)
 			}
 		end
 	end

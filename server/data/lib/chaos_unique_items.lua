@@ -512,6 +512,24 @@ ChaosUniqueItems = {
 	{ name = "Ring of the Frozen Pyre", id = 10309, minTier = "boss", chance = 12, level = 1000, slot = "ring",
 	  bossOnly = true, story = true, monsters = {"Moloveth", "Vharagoth", "Morgashal", "Vhalkareth", "Ghorzuul", "Ashvoran", "The Spawnmother",
 	    "Kaelgor the Infernal Warlord", "Skaldra the Rime Queen", "The Rotmother", "Nyxareth the Void Archon", "Vharok the Blood Colossus"} },
+	-- BEGIN uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift)
+	{ name = "Butcher's Tally", id = 49979, minTier = "boss", chance = 1, level = 120, slot = "ring", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Fourgate Treads", id = 51886, minTier = "boss", chance = 1, level = 250, slot = "feet", pair = 113, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Collar of the Locked Haul", id = 49954, minTier = "boss", chance = 1, level = 400, slot = "necklace", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Tenth Wave Signet", id = 49970, minTier = "boss", chance = 1, level = 650, slot = "ring", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Slaughterfloor Striders", id = 49872, minTier = "boss", chance = 1, level = 900, slot = "feet", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Cursebearer's Choker", id = 49936, minTier = "boss", chance = 1, level = 1300, slot = "necklace", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Ring of the Third Choice", id = 49971, minTier = "boss", chance = 1, level = 1800, slot = "ring", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	{ name = "Last to Leave", id = 49960, minTier = "boss", chance = 1, level = 2300, slot = "necklace", pair = 100, grounds = true,
+	  bossOnly = true, monsters = {"Slaughtering Grounds"} },
+	-- END uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift)
 }
 
 -- name (and lower-case name) -> entry

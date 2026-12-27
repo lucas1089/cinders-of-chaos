@@ -384,7 +384,10 @@ do
 	end
 	for _, a in ipairs(cfg.activities) do
 		local k = ({dungeon = "dungeons", rift = "rifts", tower = "tower"})[a.key]
-		if k then
+		if k == "dungeons" then -- O1182: the menu opens at the lowest dungeon (50), the chest still counts from the first base one
+			eq(a.level, dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults[1].level, "activity dungeon: the first base dungeon's level")
+			check(a.level >= menu[k], "activity dungeon: never before the menu opens it")
+		elseif k then
 			eq(a.level, menu[k], "activity " .. a.key .. " level matches unlocks_config " .. k)
 		end
 	end

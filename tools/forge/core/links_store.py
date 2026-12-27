@@ -21,7 +21,7 @@ RULES: Tuple[Tuple[str, str, str, bool], ...] = (
     (r"(embercache|cursedchest|weeklychest|vaultkeys|gamble|roulette_\w+|boss_roulette|retention_loot|loot|brews|potions|pickups|trophies|soulalbum)_config", "loot", "Baús, roletas e quedas", True),
     (r"(tales|tales_campaign|mainquest|mainquest_boss|campaign|campaign_bosses|spellquest|ascension_quest|forge_hunts|chronicle|lore|harvest_event|easter_event|xmas_event|carnaval|aniversario|cutscene|vigils|emberatlas)_(config|data)", "story", "Missão, conto ou história", True),
     (r"(boss_mechanics|bosslair|bosspoints|bossspawns|pocketboss|pinnacle|uber|nemesis|guildboss|treasure_goblin|villain_lines|telegraph|fightboard)", "boss", "Chefes", True),
-    (r"(areagen|raid|invasion|rift|descent|siege|minievents|realmwar\w*|waystone\w*|ashrite|infinitytower\w*|trials|altar|community|factions|groupqueue|party_finder)", "content", "Masmorras, fendas e eventos", True),
+    (r"(areagen|raid|invasion|rift|descent|slaughter|siege|minievents|realmwar\w*|waystone\w*|ashrite|infinitytower\w*|trials|altar|community|factions|groupqueue|party_finder)", "content", "Masmorras, fendas e eventos", True),
     (r"(hunt_teleports|bestiary_spawns|hunt_warnings|waypoints|poi|map_marks|map_mechs|cityportals|temple_portals|place_marks|rumours|wandering_paths)", "map", "Mapa e viagens", True),
     (r"areaplan/", "map", "Plano de área", True), (r"bounty_pool|bestiary|bounty_config|professions|charms", "hunt", "Caçadas, contratos e bestiário", True),
     (r"(shop\w*|market\w*|store_food|sell_prices|conquest|orbexchange|apothecary|restock|exclusives|npc_booths|forge_npcs|service_npcs|item_prices)", "shop", "Lojas e preços", True), (r"data/npc/", "shop", "NPC", True),

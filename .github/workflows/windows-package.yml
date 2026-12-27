@@ -1010,6 +1010,10 @@ jobs:
           cp -al "$P/mapeditor/client" "$M/data/1098"
           # (items.otb came with the editor's client folder)
           cp -al "$P/server/data/items/items.xml" "$P/mapeditor/data/1098/creatures.xml" "$M/data/1098/"
+          # the Forge on a Windows without a Lua uses this one (O1184, tools/forge/core/sync_store.py)
+          if [ -s "$P/mapeditor/worldgen/luajit/luajit.exe" ]; then
+            cp -al "$P/mapeditor/worldgen/luajit" "$M/luajit"
+          fi
           # the sprite editors' versions list, read from the shipped dat, spr and otb so it never goes stale
           python3 -I chaos/tools/windows/editor_versions.py "$M/data/1098" "$M/data/versions.xml"
           for f in 1098/Tibia.dat 1098/Tibia.spr 1098/Tibia.otfi 1098/items.otb 1098/items.xml 1098/creatures.xml versions.xml; do

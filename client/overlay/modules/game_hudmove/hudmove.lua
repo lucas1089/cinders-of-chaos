@@ -16,6 +16,8 @@
 -- detach(panel)              stops it (the panel keeps its spot)
 -- place(panel)               this character's spot again (attach and showing the panel do it)
 -- isMoved(panel)             true while the panel sits at a saved spot (a module that re-anchors its panel skips then)
+-- under(panel, ids, gap)     margin-top so that the panel stands under the lowest shown widget of these ids (a HUD anchored
+--                            to the top of the map panel, which starts above the window; a moved panel stays)
 -- reset(panel)               back to the default place, the spot forgotten (as the double-click)
 -- register(panel, id)        a HUD panel that does not move by this helper (it has its own place or drag) but that the
 --                            others keep clear of (UI revamp batch 1, audit H8: no two HUD panels stack)
@@ -205,6 +207,19 @@ end
 function M.isMoved(panel)
   local st = find(panel)
   return st ~= nil and st.moved == true
+end
+
+-- the default place of a panel anchored to the top of the map panel: under the widgets of these ids (shown ones only)
+function M.under(panel, ids, gap)
+  local parent = panel and panel:getParent()
+  if not parent or M.isMoved(panel) then return end
+  local rects = {}
+  for _, id in ipairs(ids) do
+    local w = rootWidget:recursiveGetChildById(id)
+    if w and w ~= panel and w:isVisible() then rects[#rects + 1] = w:getRect() end
+  end
+  local top = C.underTop(parent:getY(), rects, gap)
+  if panel:getMarginTop() ~= top then panel:setMarginTop(top) end
 end
 
 function M.reset(panel)

@@ -29,7 +29,7 @@ end
 local SYSTEMS = {
 	arena_config = {"Arena", "Arena"}, atlas_config = {"Atlas de waystones", "Waystone atlas"}, battleground_config = {"Campo de batalha", "Battleground"},
 	bazaar_config = {"Bazar de personagens", "Character Bazaar"}, build_trends_config = {"Builds em alta", "Build trends"}, charms_config = {"Charms do bestiário", "Bestiary charms"},
-	conquest_config = {"Conquest Tokens", "Conquest Tokens"}, descent_config = {"Ember Descent", "Ember Descent"}, emberatlas_config = {"Ember Atlas", "Ember Atlas"}, factions_config = {"Facções", "Factions"},
+	conquest_config = {"Conquest Tokens", "Conquest Tokens"}, descent_config = {"Ember Descent", "Ember Descent"}, slaughter_config = {"Campos do Massacre", "Slaughtering Grounds"}, emberatlas_config = {"Ember Atlas", "Ember Atlas"}, factions_config = {"Facções", "Factions"},
 	gamble_config = {"Apostador", "Gambler"}, guildboss_config = {"Chefe de guilda", "Guild boss"}, guildwar_config = {"Guerra de guildas", "Guild wars"}, hideout_config = {"Refúgio", "Hideout"},
 	invasion_config = {"Invasões", "Invasions"}, loadouts_config = {"Conjuntos salvos", "Loadouts"}, market_config = {"Mercado", "Market"}, minievents_config = {"Mini-eventos", "Mini-events"},
 	orbexchange_config = {"Troca de orbes", "Orb Exchange"}, pets_config = {"Mascotes", "Pets"}, professions_config = {"Profissões", "Professions"}, pvpzone_config = {"Zona de PvP", "PvP zone"},

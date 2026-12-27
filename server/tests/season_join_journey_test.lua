@@ -25,20 +25,27 @@ GlobalEvent, CreatureEvent, TalkAction = eventMock, eventMock, eventMock
 SKILL_LEVEL = 8
 json = {encode = function(t) return t end}
 -- one fake table store: chaos_season_players and chaos_season_requests
-local seasonRow, request, market, broken = {}, {}, {}, {}
+local seasonRow, request, market, broken, purchases, gifts = {}, {}, {}, {}, {}, {}
 local START = dofile("data/scripts/chaos/start_stats.lua").startLevel
 local cur
 db = {escapeString = function(s) return "'" .. tostring(s) .. "'" end, asyncQuery = function() return true end}
 function db.query(q)
 	local g, a, s, j = q:match("INSERT INTO `chaos_season_players` .-VALUES %((%d+), (%d+), (%d+), (%d+)")
-	if g then seasonRow[tonumber(g)] = {season = tonumber(s), account_id = tonumber(a), migrated_at = 0} end
+	if g then seasonRow[tonumber(g)] = {season = tonumber(s), account_id = tonumber(a), joined_at = tonumber(j), migrated_at = 0} end
+	-- a join starts with joined_at = 0 and counts once it is set (O1186; its failures: season_join_atomic_test.lua)
+	local at, of = q:match("UPDATE `chaos_season_players` SET `joined_at` = (%d+) WHERE `player_id` = (%d+)")
+	if at then seasonRow[tonumber(of)].joined_at = tonumber(at) end
 	local d = q:match("DELETE FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if d then request[tonumber(d)] = nil end
 	return true
 end
 function db.storeQuery(q)
 	local g = q:match("FROM `chaos_season_players` WHERE `player_id` = (%d+)")
-	if g and seasonRow[tonumber(g)] then cur = seasonRow[tonumber(g)] return 1 end
+	if g then
+		cur = seasonRow[tonumber(g)] or {}
+		cur.n = seasonRow[tonumber(g)] and 1 or 0
+		return 1
+	end
 	return false
 end
 result = {getNumber = function(_, c) return cur[c] or 0 end, getString = function(_, c) return tostring(cur[c] or "") end, free = function() end}
@@ -46,14 +53,29 @@ dofile("data/scripts/chaos/chaos_constants.lua")
 dofile("data/scripts/chaos/i18n_core.lua")
 local sends, timers = {}, {}
 function Chaos.send(p, op, action, data) sends[#sends + 1] = {action = action, data = data} end
+-- the purchase log: what a character bought itself, plus the gifts to it when the query asks for them
+local function sold(guid, q)
+	local out = {}
+	for _, r in ipairs(purchases[guid] or {}) do out[#out + 1] = r end
+	if q:find("`gift_player` = " .. guid, 1, true) then
+		for _, r in ipairs(gifts[guid] or {}) do out[#out + 1] = r end
+	end
+	return out
+end
 function Chaos.select(q)
+	local bought = q:match("^SELECT `offer_key`, `title` FROM `chaos_shop_purchases` WHERE .-`player_id` = (%d+)")
+	if bought then return sold(tonumber(bought), q) end
 	local g = q:match("FROM `chaos_season_requests` WHERE `player_id` = (%d+)")
 	if g and request[tonumber(g)] then return {request[tonumber(g)]} end
 	local t = q:match("^SELECT COUNT%(%*%) AS `n` FROM `([%w_]+)`") -- COUNT always gives one row, unless the query fails
 	if t then
 		if broken[t] then return {} end
 		local guid = tonumber(q:match("_?id` = (%d+)"))
-		if t == "chaos_season_players" then return {{n = seasonRow[guid] and 1 or 0}} end
+		if t == "chaos_season_players" then
+			local row = seasonRow[guid]
+			return {{n = row and (row.joined_at == 0 or not q:find("`joined_at` = 0", 1, true)) and 1 or 0}}
+		end
+		if t == "chaos_shop_purchases" then return {{n = #sold(tonumber(q:match("`player_id` = (%d+)")), q)}} end
 		return {{n = market[t] and market[t][1] == guid and market[t][2] or 0}} -- {[table] = {guid, rows}}
 	end
 	return {}
@@ -75,7 +97,10 @@ local function make(guid, name)
 	function p:getGroup() return {getId = function() return 1 end, getAccess = function() return false end} end
 	function p:getPosition() return {sendMagicEffect = function() end} end
 	function p:sendTextMessage(_, t) self.msgs[#self.msgs + 1] = t end
-	function p:getDepotChest() return nil end function p:getStorageValue() return -1 end
+	function p:getDepotChest() return nil end
+	local storage = {}
+	function p:getStorageValue(k) return storage[k] or -1 end function p:setStorageValue(k, v) storage[k] = v end
+	function p:save() return true end
 	function p:hasOutfit() return true end function p:hasMount() return true end
 	players[#players + 1] = p return p
 end
@@ -143,7 +168,7 @@ eq(S.realmOf(e), 1, "nothing in the market: joins")
 -- a check whose query fails refuses the join for now, never reads as "nothing there"
 local f = make(6, "Database Down")
 local TABLES = {"chaos_market_offers", "chaos_market_orders", "chaos_market_deliveries", "chaos_orbx_orders", "chaos_orbx_deliveries",
-	"chaos_stash_items", "chaos_season_players"}
+	"chaos_stash_items", "chaos_season_players", "chaos_shop_purchases"}
 for _, t in ipairs(TABLES) do
 	broken[t] = true
 	S.join(f, false) S.join(f, true)
@@ -164,5 +189,52 @@ request[7] = {season = 1, mode = "standard"}
 S.join(g, false) S.join(g, true)
 eq(S.realmOf(g), 1, "joined in the window")
 eq(request[7], nil, "no choice left for the next login")
+-- O1185: what the store sold to this character, and what it trained
+ChaosShopConfig = dofile("data/scripts/chaos/shop_config.lua")
+local h = make(8, "Store Buyer")
+purchases[8] = {{offer_key = "pack:essentials", title = "Essentials Pack"}} -- a bundle: the real catalog names its parts
+S.join(h, false) S.join(h, true)
+eq(S.realmOf(h), 0, "a pack with a pouch: refused")
+eq(h.msgs[#h.msgs]:find("Essentials Pack", 1, true) ~= nil, true, "the refusal names the purchase")
+purchases[8] = {{offer_key = "pack:style", title = "Style Pack"}}
+S.join(h, false) S.join(h, true)
+eq(S.realmOf(h), 1, "a pack of looks: joins")
+local i = make(9, "Trained Warrior")
+function i:getSkillLevel(skill) return skill == 3 and 75 or 10 end
+function i:getBaseMagicLevel() return 2 end
+function i:getVocation() return {getId = function() return 4 end} end
+S.join(i, false) S.join(i, true)
+eq(S.realmOf(i), 0, "a trained axe skill: refused")
+eq(i.msgs[#i.msgs]:find("75", 1, true) ~= nil, true, "the refusal names the skill")
+function i:getSkillLevel() return 10 end
+function i:getBaseMagicLevel() return 20 end
+S.join(i, false) S.join(i, true)
+eq(S.realmOf(i), 0, "a Warrior with trained magic: refused")
+function i:getVocation() return {getId = function() return 5 end} end
+S.join(i, false) S.join(i, true)
+eq(S.realmOf(i), 1, "the same magic level on a Mystic line: joins")
+-- the choice made at the creation follows the same rule
+local j = make(10, "Website Buyer")
+purchases[10] = {{offer_key = "unlock:autoSeller", title = "Auto Seller"}}
+request[10] = {season = 1, mode = "standard"}
+eq(S.applyRequest(j), false, "a purchase refuses the choice of the creation")
+eq(S.realmOf(j), 0, "and nothing is joined")
+eq(j.msgs[#j.msgs]:find("Auto Seller", 1, true) ~= nil, true, "told why")
+-- an empty bag or pouch in the inbox or a depot is an item too
+local k = make(11, "Empty Bags")
+local bag = {isContainer = function() return true end}
+function k:getInbox() return {getItems = function() return {bag} end} end
+S.join(k, false) S.join(k, true)
+eq(S.realmOf(k), 0, "an empty container in the inbox: refused")
+eq(k.msgs[#k.msgs]:find("Empty your depot", 1, true) ~= nil, true, "told to empty it")
+-- a gift anyone can send must not lock a character out; the same thing bought by itself does
+local m = make(12, "Gifted")
+gifts[12] = {{offer_key = "item:7618x100", title = "100 Great Mana Potions"}}
+S.join(m, false) S.join(m, true)
+eq(S.realmOf(m), 1, "a gift from another account does not refuse")
+local n = make(13, "Potion Buyer")
+purchases[13] = {{offer_key = "item:7618x100", title = "100 Great Mana Potions"}}
+S.join(n, false) S.join(n, true)
+eq(S.realmOf(n), 0, "its own purchase does")
 print = realPrint
 print("season_join_journey_test: " .. checks .. " checks OK")

@@ -1984,6 +1984,7 @@ jobs:
           python3 -I tools/forge/cutscene_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
+          python3 -I tools/forge/sync_test.py  # keeps the Forge and the game files up to date (O1184)
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
@@ -3126,6 +3127,8 @@ jobs:
           sh -n server/tools/chaos_crashlog.sh
           # off-site retention keeps the newest dump and data archive on the target (fake rsync, ssh and rclone)
           python3 -I server/tools/backup_offsite_test.py
+          # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
+          python3 -I server/tools/kit_crash_alert_test.py
           # Linux kit restore (--kit DIR starts temporary MariaDB without networking and shuts it down on exit)
           python3 -I server/tools/restore_kit_test.py
 

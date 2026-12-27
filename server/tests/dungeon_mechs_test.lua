@@ -93,6 +93,24 @@ local st = {need = 3, done = 1, stepAt = 1000}
 ok(K.holds(cfg, st, 100000, 50000), "the gate holds")
 ok(not K.holds(cfg, st, 50000 + cfg.yieldSeconds * 1000, 50000), "and gives way after the wait")
 ok(not K.holds(cfg, {need = 3, done = 3}, 0, 0), "done: open")
+do
+	local far = 1000 + cfg.yieldSeconds * 1000 -- just when the wait is over
+	local held = {need = 3, done = 1, stepAt = 1000, spec = seal, standing = true}
+	ok(K.holds(cfg, held, far, 0) and K.holds(cfg, held, far + seal.hold * 1000, 0), "a seal held as the wait ends is not cut")
+	ok(not K.holds(cfg, held, far + seal.hold * 1000 + 2000, 0), "but only for the time of one hold")
+	local p = {done = 1}
+	ok(K.advance(p, 5) and p.stepAt == 5, "a first step counts")
+	p.done = 0
+	ok(not K.advance(p, 6), "back to none is no step")
+	p.done = 1
+	ok(not K.advance(p, 7) and p.stepAt == 5, "the same one again neither")
+	local s, spot = {}, {at = 4}
+	ok(K.heldMore(s, spot, 9) and s.stepAt == 9, "a seal held longer than ever is a step")
+	spot.at = 3.5
+	ok(not K.heldMore(s, spot, 10), "less is none")
+	spot.at = 4
+	ok(not K.heldMore(s, spot, 11) and s.stepAt == 9, "in and out again is none")
+end
 ok(not K.holds(cfg, {need = 3, done = 0, optional = true}, 0, 0), "an optional one never holds")
 ok(math.abs(K.bossFactor(cfg.areas.throne, 3) - 0.7) < 1e-9 and K.bossFactor(cfg.areas.throne, 0) == 1, "three altars: 70% of the health")
 eq(K.bossFactor(cfg.areas.marrow, 3), 1, "only altars touch the boss")
@@ -158,6 +176,8 @@ local function advance(ms)
 	clock = stop
 end
 MESSAGE_EVENT_ADVANCE, MESSAGE_STATUS_SMALL = 1, 2
+RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE = 0, 1
+ChaosDepot = {onMoveItem = function() return RETURNVALUE_NOERROR end}
 local fx = {}
 function Position(x, y, z)
 	return {x = x, y = y, z = z, sendMagicEffect = function(_, id) fx[id] = (fx[id] or 0) + 1 end}
@@ -168,6 +188,7 @@ function Game.createItem(id, _, pos)
 	local key = K.key(pos)
 	local item = {id = id}
 	function item:setActionId(a) self.aid = a end
+	function item:getActionId() return self.aid or 0 end
 	function item:remove() things[key] = nil end
 	things[key] = item
 	return item
@@ -255,7 +276,10 @@ do
 	eq(s.done, 1, "levers: the first holds")
 	use(s.spots[s.order[1]])
 	eq(s.done, 1, "levers: twice is once")
+	local stepAt = s.stepAt
+	advance(5000)
 	use(s.spots[s.order[3]])
+	eq(s.stepAt, stepAt, "levers: a wrong one is no step")
 	ok(s.done == 0 and hero.hp == 900, "levers: a wrong one resets them and stings")
 	for i = 1, 3 do
 		eq(s.spots[i].id, s.spec.colours[i].id, "levers: up again")
@@ -282,6 +306,28 @@ do
 	start("marrow")
 	advance(30000)
 	eq(count(monsters), 0, "seals: nobody near, nothing comes")
+	-- stepping in and out for ever does not hold the gate; an honest hold is not cut by it
+	run, s = start("marrow")
+	local spot, turns = s.spots[1], 0
+	run.neededAt = clock
+	while X.holds(run) and turns < 100 do
+		go(spot)
+		advance(2000)
+		hero.pos = Position(0, 0, 0)
+		advance(4000)
+		turns = turns + 1
+	end
+	ok(turns * 6 <= cfg.yieldSeconds + 12, "seals: in and out, the gate gives way on time (" .. turns * 6 .. " s)")
+	run, s = start("marrow")
+	run.neededAt = clock
+	advance((cfg.yieldSeconds - 3) * 1000)
+	go(s.spots[1])
+	for _ = 1, s.spec.hold do
+		advance(1000)
+		ok(X.holds(run), "seals: held as the wait ends, still shut")
+	end
+	advance(1000)
+	ok(s.done == 1 and X.holds(run), "seals: it broke, and the wait begins again")
 end
 -- valves
 do
@@ -335,6 +381,45 @@ do
 	advance(1500)
 	eq(count(things), 0, "altars: nothing left")
 end
+-- carry: only a hearth that burns is a step; the flame can be taken again
+do
+	local run, s = start("priory")
+	local stepAt = s.stepAt
+	advance(5000)
+	use(s.source)
+	eq(s.stepAt, stepAt, "carry: taking the flame is no step")
+	advance(s.spec.lasts * 1000 + 1000)
+	ok(hero.texts[#hero.texts]:find("Take it again at its source", 1, true), "carry: it went out, and where to take another")
+	for _, spot in ipairs(s.spots) do
+		use(s.source)
+		use(spot)
+	end
+	ok(s.stepAt > stepAt, "carry: a hearth is")
+	over(run, s, "carry")
+end
+-- nobody moves a piece: the ones used, the seals, the spent ones; everything else moves as before
+do
+	for id in pairs(cfg.areas) do
+		local _, s = start(id)
+		for _, item in pairs(things) do
+			eq(ChaosDepot.onMoveItem(hero, item), RETURNVALUE_NOTPOSSIBLE, id .. ": nobody pushes " .. item.id .. " away")
+			ok(id ~= "marrow" or item.aid ~= cfg.aid, id .. ": a seal is nothing to use")
+		end
+		if s.spec.gone and s.spec.kind ~= "altars" and s.spec.kind ~= "carry" then
+			local spot = s.spots[s.order and s.order[1] or 1]
+			if s.spec.kind == "seals" then
+				go(spot)
+				advance(s.spec.hold * 1000 + 1000)
+			else
+				use(spot)
+			end
+			local spent = things[K.key(spot)]
+			ok(spent and spent.id == s.spec.gone, id .. ": spent")
+			eq(ChaosDepot.onMoveItem(hero, spent), RETURNVALUE_NOTPOSSIBLE, id .. ": a spent one stays too")
+		end
+	end
+	eq(ChaosDepot.onMoveItem(hero, {getActionId = function() return 0 end}), RETURNVALUE_NOERROR, "any other thing moves as before")
+end
 -- the gate gives way, a new run clears the old one's things, no mechanism elsewhere
 do
 	local run, s = start("vault")
@@ -345,6 +430,7 @@ do
 		n = n + (t:find("still holds", 1, true) and 1 or 0)
 	end
 	eq(n, 1, "said once")
+	ok(hero.texts[#hero.texts]:find(s.spec.colours[s.order[1]].name .. ", " .. s.spec.colours[s.order[2]].name, 1, true), "with the order of the levers")
 	advance(cfg.yieldSeconds * 1000 + 1)
 	ok(not X.holds(run), "with nothing done for so long the gate gives way")
 	X.opened(run)
