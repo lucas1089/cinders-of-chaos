@@ -12647,6 +12647,9 @@ Every walk is on foot by `tester_explore.walk_watch` (refused steps, stuck spots
 findings), the last tiles by `path pos`. The only teleports are `!tester campaign go` to a region's start and past a target the walk
 did not reach (counted in the report). Helper v68 (v79: `act N`): `!tester campaign [state | seal | open | go X Y Z | act N]`;
 seal, open, go and act are TEST ONLY and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s;
+since O1201 (v96) open also writes every act bit and seal clears them. The "finished" mark alone opens only the first chapter of the
+post-campaign: in live run 52102122908 the server sent the bots back out of Confins 2 to 5, and 48 targets failed in those chapters and
+at their portals. Run the walk with `levels` 2500: the last chapters go up to that level, and bots of 1000 to 1800 fled or died there;
 `act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
 so a story bot starts at act N.
 
