@@ -454,6 +454,32 @@ eq(finalized, 1, "gear rolled on the way out (ChaosLoot.finalizeRarity)")
 eq(junk.parent, c1, "other loot stays in the corpse") eq(rare.parent, c1, "gear without a rule stays")
 eq(hero.msgs[#hero.msgs], "Looted: [Uncommon] item2400, 2 item29856, item10155, 3 item32071, item32010 and 1 more.",
 	"one loot line per kill: the items, rarity gear first, capped")
+-- O1196: Organize sends what lies in the backpack and its plain bags to the pouches; the Loot Bag gets nothing
+do
+	local q = newPlayer(4242)
+	q.slots[CONST_SLOT_BACKPACK] = item(1988) q.slots[CONST_SLOT_BACKPACK].parent = q
+	local qbp = q.slots[CONST_SLOT_BACKPACK]
+	local lastMsg = function() return q.msgs[#q.msgs] end
+	local o1, g1 = item(29856, {count = 5}), item(32010)
+	o1:moveTo(qbp, 1) g1:moveTo(qbp, 1)
+	PO.tidy(q)
+	eq(lastMsg(), P.NO_POUCH, "no pouch: says which ones it needs") eq(o1.parent, qbp, "nothing moved")
+	local op, lp = PO.create(q, "orbs"), PO.create(q, "loot")
+	op.parent, lp.parent = q.purse, q.purse q.purse.items = {op, lp}
+	local bagIn, o2, sword = item(1987), item(32256, {count = 2}), item(2400, {cat = "equipment", rarity = 2})
+	bagIn:moveTo(qbp, 1) o2:moveTo(bagIn, 1) sword:moveTo(qbp, 1)
+	PO.tidy(q)
+	eq(o1.parent, op, "the orbs of the backpack -> the Orbs Pouch in the purse") eq(g1.parent, op, "a gem too, no Gem Pouch carried")
+	eq(o2.parent, op, "and the orbs of a bag in the backpack")
+	eq(sword.parent, qbp, "gear stays") eq(#lp.items, 0, "the Loot Bag is one-way: nothing goes in")
+	eq(lastMsg(), "Backpack organized. Orbs Pouch: 3.", "one line")
+	PO.tidy(q)
+	eq(lastMsg(), P.NOTHING_TO_ORGANIZE, "a second time: nothing left")
+	local g3 = item(32011) g3:moveTo(qbp, 1) -- the pouch of this test holds 3 stacks
+	PO.tidy(q)
+	eq(g3.parent, qbp, "a full pouch: the item stays") eq(lastMsg(), "Backpack organized. Orbs Pouch is full.", "and it says so")
+	players[4242] = nil
+end
 -- the Loot Bag's defaults: all the loot (other loot, plain and rare gear) goes into it
 hero.storage[ST.lootRules] = -1
 local junk2, rare2, plain2 = item(2401), item(2402, {cat = "equipment", rarity = 9}), item(2403, {cat = "equipment"})

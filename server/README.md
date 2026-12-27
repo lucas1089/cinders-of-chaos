@@ -7775,6 +7775,12 @@ autoloot list is needed.
     prices). "Find my item" (`stash.lua` `S.find`, `itemsearch_core.lua`) walks any container to `maxDepth`, so a rune inside the
     bag, in the backpack or the purse, is found and the way to it opened. The loadouts' parked runes (storage 7112000-7127999) are
     untouched.
+  - **Organize** (O1196, owner 2026-12-27: who buys a pouch late had to drag every orb). Opcode 226 `tidy` (`PO.tidy`): every item of
+    the backpack and of the plain bags in it goes to the carried pouch of its kind, as `P.plan` routes a drop (gems to the Gem Pouch,
+    else the Orbs Pouch). The Loot Bag stays one-way and gets nothing. One chat line: how many stacks went where, a full pouch, or which
+    pouches are missing. Client: the button Organize beside Sort in the Inventory, and "Organize into the pouches" on the right-click
+    menu of the worn backpack and of a pouch. An item dragged onto a pouch icon of the Inventory goes into that pouch: the server always
+    took it, the icon refused the drop. Tests: `tests/pouches_test.lua`, client `pouchesview_test.lua`, `panels_test.lua`.
   - **Using a rune from the bag** (O509, owner 2026-11-11: "The rune bag stays in the purse."; engine src-patch 0092; read in the
     engine, `chain/src`). The rule: **a magic rune in the Rune Bag in the purse is used by a hotkey (use on target, on yourself, with
     crosshair), the action bar and the helper exactly as if it were in the backpack.** Before O509 it was not: the server finds an
