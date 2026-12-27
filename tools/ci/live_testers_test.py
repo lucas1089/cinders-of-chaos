@@ -430,7 +430,9 @@ class Report(unittest.TestCase):
         with open(os.path.join(state, 'run.json'), 'w') as f:
             json.dump({'logins': 1, 'worldwalk': {'world': 'w', 'planned': 4, 'deaths': 0, 'split': {}, 'rows': [],
                                                   'story': {'Tester Aka': clean, 'Tester Bel': fled}}}, f)
-        self.assertEqual(LR.main(['build', '--state', state, '--mode', 'worldwalk', '--secrets-file', self.secrets, '--out', job, '--xp-rate', '3']), 0)
+        p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'live_testers_report.py'), 'build', '--state', state, '--mode', 'worldwalk',
+                            '--secrets-file', self.secrets, '--out', job, '--xp-rate', '3'], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stderr)
         md = read(os.path.join(job, 'live-testers-report.md'))
         self.assertIn('Experience rate of this test server: x3 (**faster than the game**).', md)
         self.assertIn('Story walkers: 2 of 2 through every target, 1 of them only after a flee.', md)
