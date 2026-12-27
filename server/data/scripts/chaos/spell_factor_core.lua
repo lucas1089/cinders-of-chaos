@@ -69,12 +69,19 @@ F.curveAt = curveAt
 -- server/tools/rotation_sim.py --spells reads the same table: it lifts the attack spells that no rotation could be built on.
 function F.spellFor(spellId, vocId, level, cfg)
 	cfg = cfg or ChaosSpellFactorConfig
-	local row = spellId and cfg and cfg.bySpell and cfg.bySpell[tonumber(spellId) or -1]
+	local id = tonumber(spellId) or -1
+	-- O1198: a spell whose cooldown became an even number of seconds deals x new / old, for every class
+	local c = cfg and cfg.cooldown and cfg.cooldown[id] or 1
+	local own = cfg and cfg.cooldownClass and cfg.cooldownClass[tonumber(vocId) or -1]
+	if own then -- and the class's own curve, which keeps its best rotation where it was
+		c = c * curveAt(own, level)
+	end
+	local row = cfg and cfg.bySpell and cfg.bySpell[id]
 	local pts = row and row[tonumber(vocId) or -1]
 	if not pts then
-		return 1
+		return c
 	end
-	return curveAt(pts, level)
+	return c * curveAt(pts, level)
 end
 
 -- the spell factor of one damage value: the scope of F.factor (ORIGIN_SPELL damage, not healing, not a proc, not guarded) and

@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 95
+HELPER_VERSION = 96
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -7654,7 +7654,7 @@ function T.o749Run(player, mode, done)
 			end
 		end
 		player:setStorageValue(pcfg.storage.lootRules, -1) -- the defaults: everything
-		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes (defaults are coins-only)
+		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes
 	else
 		-- O869: the Rare row to Autoloot (free for everyone, the old Rarity Autoloot)
 		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({rare = "loot"}))
@@ -8348,6 +8348,8 @@ function commands.campaign(player, arg)
 	end
 	if want.what == "seal" or want.what == "open" then
 		player:setStorageValue(st.base + st.finished, want.what == "open" and 1 or 0)
+		-- O1201: the act bits too. Live run 52102122908: with `finished` alone the server sent the bots back out of the Confins 2 to 5
+		player:setStorageValue(st.base + st.acts, want.what == "open" and H.campaignAllActs(X.idx) or 0)
 		-- the account cache holds the answer (the saved rows of the account may still say finished until the next save)
 		if X.accounts then
 			X.accounts[player:getAccountId()] = {done = want.what == "open", at = os.time()}

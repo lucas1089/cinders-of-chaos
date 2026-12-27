@@ -5244,7 +5244,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 37% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 3% to 33% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
@@ -7775,6 +7775,12 @@ autoloot list is needed.
     prices). "Find my item" (`stash.lua` `S.find`, `itemsearch_core.lua`) walks any container to `maxDepth`, so a rune inside the
     bag, in the backpack or the purse, is found and the way to it opened. The loadouts' parked runes (storage 7112000-7127999) are
     untouched.
+  - **Organize** (O1196, owner 2026-12-27: who buys a pouch late had to drag every orb). Opcode 226 `tidy` (`PO.tidy`): every item of
+    the backpack and of the plain bags in it goes to the carried pouch of its kind, as `P.plan` routes a drop (gems to the Gem Pouch,
+    else the Orbs Pouch). The Loot Bag stays one-way and gets nothing. One chat line: how many stacks went where, a full pouch, or which
+    pouches are missing. Client: the button Organize beside Sort in the Inventory, and "Organize into the pouches" on the right-click
+    menu of the worn backpack and of a pouch. An item dragged onto a pouch icon of the Inventory goes into that pouch: the server always
+    took it, the icon refused the drop. Tests: `tests/pouches_test.lua`, client `pouchesview_test.lua`, `panels_test.lua`.
   - **Using a rune from the bag** (O509, owner 2026-11-11: "The rune bag stays in the purse."; engine src-patch 0092; read in the
     engine, `chain/src`). The rule: **a magic rune in the Rune Bag in the purse is used by a hotkey (use on target, on yourself, with
     crosshair), the action bar and the helper exactly as if it were in the backpack.** Before O509 it was not: the server finds an
@@ -12641,6 +12647,9 @@ Every walk is on foot by `tester_explore.walk_watch` (refused steps, stuck spots
 findings), the last tiles by `path pos`. The only teleports are `!tester campaign go` to a region's start and past a target the walk
 did not reach (counted in the report). Helper v68 (v79: `act N`): `!tester campaign [state | seal | open | go X Y Z | act N]`;
 seal, open, go and act are TEST ONLY and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s;
+since O1201 (v96) open also writes every act bit and seal clears them. The "finished" mark alone opens only the first chapter of the
+post-campaign: in live run 52102122908 the server sent the bots back out of Confins 2 to 5, and 48 targets failed in those chapters and
+at their portals. Run the walk with `levels` 2500: the last chapters go up to that level, and bots of 1000 to 1800 fled or died there;
 `act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
 so a story bot starts at act N.
 
@@ -24982,15 +24991,17 @@ The chain of a kill (onDropLoot callbacks by index):
 4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
 5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
 
-Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
-keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
-Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults since O1195 (owner 2026-12-27, a player's
+feedback: a new player does not know that orbs must be looted): orbs and crafting materials (gems, keys, Omen pieces, profession
+materials, essences, socket runes, tree jewels, vault keys): Autoloot, into a carried pouch, else the backpack, free for everyone;
+supplies, other loot and gear up to Rare: Show (2026-12-18). Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
 (`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
 Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
 the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
 `loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
 
-Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509), plus 2^24 since
+O1195. A value without that mark and with Show on every row was written by a save of the display settings: it reads as the defaults.
 
 Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
 Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),
@@ -47544,6 +47555,23 @@ A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles we
 - **Bridges.** The same player saw bridges of a single plank. Neither the published world nor a build of 2026-12-27 has a plank bridge, and
   `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
 - The map changes: a World release and an install of the world are needed.
+
+## One obvious waypoint, and a text over every teleport (O1197) (`tools/world_campaign.py` `place_waypoints`, `campaign_core.lua` `K.placeLabels`)
+
+Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypoint. Use um sprite bem óbvio de waypoint".
+
+- **One teleport on the plaza.** The planner's exit portal of a city led to the temple a few steps away: `drop_city_exits` takes it off.
+- **The waypoint is the 3 x 3 waypoint seal** (item 36985, our art), laid on the free place nearest to the middle of the plaza. The city
+  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the nine tiles, so any of them opens the
+  travel window; a step within the seal does not open it again. A map built before has no `waypoint` and keeps the forcefield near the temple.
+- **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
+  serão com ele". Walking onto any seal opens the world map window with the list; an arrival by teleport does not.
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint, each portal of the portal rooms (its hunt), each way
+  back to the city (`exits` of the campaign data).
+- **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
+  decoration kits hold no lever.
+- Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
+  are needed, and a server update.
 
 ## Clear NPC talk (O1193) (`data/npc/*.xml`, `chaos_faction_npc.lua`, `campaign_core.lua` `K.brief`, `i18n_core.lua` `NPC_WORDS`)
 
