@@ -509,12 +509,12 @@
 								["Town Portal", "ash domh", "1", "0", "1 s", "whole line"],
 								["Chain Haul", "kah thral brak", "12", "10", "4 s", "whole line"],
 								["Reaping Gyre", "kah spir", "14", "20", "6 s", "whole line"],
-								["Earthbreaker", "kah grund krak", "20", "30", "7 s", "whole line"],
+								["Earthbreaker", "kah grund krak", "20", "30", "8 s", "whole line"],
 								["Field Dressing", "saen brak ael", "20", "30", "12 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Shieldwall Charge", "ash ghar brak", "35", "20", "7 s", "whole line"],
+								["Shieldwall Charge", "ash ghar brak", "35", "20", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Forge Rhythm", "vyr brak ira", "45", "60", "45 s", "whole line"],
 								["Ironhold", "tor brak", "55", "120", "30 s", "Warrior, Juggernaut"],
@@ -522,7 +522,7 @@
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Sunder Cry", "vok frak rhov", "60", "70", "20 s", "whole line"],
-								["Siege Ram", "drai krak ul", "75", "30", "9 s", "whole line"],
+								["Siege Ram", "drai krak ul", "75", "30", "10 s", "whole line"],
 								["Banner of the Iron Band", "vyr kin vant brak", "90", "120", "1 min", "whole line"],
 								["Red Frenzy", "vyr ira cruor", "100", "180", "40 s", "Warrior, Berserker"],
 								["Anvil Toss", "kah rek tyr", "110", "15", "4 s", "Juggernaut"],
@@ -532,28 +532,28 @@
 								["Gorehook", "kah sang hrak", "130", "45", "12 s", "whole line"],
 								["Aura of the Wall", "tor kin mur", "130", "150", "1 min", "Juggernaut"],
 								["War Drums", "vyr kin khar", "130", "150", "1 min", "Berserker"],
-								["Warbrand Cleave", "kah hrun xir", "150", "24", "11 s", "whole line"],
+								["Warbrand Cleave", "kah hrun xir", "150", "24", "12 s", "whole line"],
 								["Steel Recovery", "saen tor brak", "150", "90", "15 s", "Juggernaut"],
 								["Bloodfeast", "saen sang cruor", "150", "90", "15 s", "Berserker"],
-								["Vaulting Cleave", "kah brak skai", "170", "60", "7 s", "Warrior"],
-								["Rampart Shove", "drai ghar ul", "170", "15", "7 s", "Juggernaut"],
-								["Blood Arc", "drai sang ul", "170", "16", "7 s", "Berserker"],
+								["Vaulting Cleave", "kah brak skai", "170", "60", "8 s", "Warrior"],
+								["Rampart Shove", "drai ghar ul", "170", "15", "8 s", "Juggernaut"],
+								["Blood Arc", "drai sang ul", "170", "16", "8 s", "Berserker"],
 								["Skyfall Cleave", "drai skai hrun", "190", "25", "8 s", "Berserker"],
-								["Rift Cleaver", "kah rhim brak", "220", "55", "11 s", "Warrior, Juggernaut"],
+								["Rift Cleaver", "kah rhim brak", "220", "55", "12 s", "Warrior, Juggernaut"],
 								["Anvilheart", "tor gal tyr", "220", "140", "40 s", "Juggernaut"],
 								["Blood Oath", "vyr cruor sang", "220", "140", "45 s", "Berserker"],
 								["Colossus Fall", "kah gal vas tyr", "260", "95", "10 s", "whole line"],
-								["Quake Stride", "drai grund ash", "260", "33", "9 s", "Juggernaut"],
-								["Ravager Leap", "ash skai hrun", "260", "95", "9 s", "Berserker"],
+								["Quake Stride", "drai grund ash", "260", "33", "10 s", "Juggernaut"],
+								["Ravager Leap", "ash skai hrun", "260", "95", "10 s", "Berserker"],
 								["Challenging Roar", "vok vas khar", "320", "140", "20 s", "Juggernaut"],
 								["Terrifying Howl", "vok skre vas", "320", "140", "20 s", "Berserker"],
-								["Bastion Cry", "vok gal rhov kor", "340", "80", "13 s", "whole line"],
-								["Anvil Fall", "kah gal brak thun", "380", "110", "9 s", "Juggernaut"],
+								["Bastion Cry", "vok gal rhov kor", "340", "80", "14 s", "whole line"],
+								["Anvil Fall", "kah gal brak thun", "380", "110", "10 s", "Juggernaut"],
 								["Rampage Leap", "drai skai hrun vas", "380", "95", "10 s", "Berserker"],
-								["Colossus Rebound", "kah zarn ghar", "380", "99", "11 s", "Juggernaut"],
-								["Red Maelstrom", "drai cruor spir", "380", "25", "11 s", "Berserker"],
+								["Colossus Rebound", "kah zarn ghar", "380", "99", "12 s", "Juggernaut"],
+								["Red Maelstrom", "drai cruor spir", "380", "25", "12 s", "Berserker"],
 								["Fall of the Iron Keep", "drai zar tyr krak", "450", "285", "45 s", "whole line"],
-								["Keepfall", "vok aeg thun brak", "500", "30", "13 s", "whole line"],
+								["Keepfall", "vok aeg thun brak", "500", "30", "14 s", "whole line"],
 								["Unbreakable Siege", "drai zar ghar tyr", "700", "285", "45 s", "Juggernaut"],
 								["Last Rampage", "kah zar khar ira", "700", "285", "45 s", "Berserker"],
 								["Ironbound Oath", "vok brak ael ruun", "800", "150", "90 s", "whole line"],
@@ -719,7 +719,7 @@
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Dawn Ricochet", "kah aurr zarn", "35", "27", "7 s", "whole line"],
+								["Dawn Ricochet", "kah aurr zarn", "35", "27", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Quiver of Dawn", "vyr aurr sag", "45", "40", "45 s", "whole line"],
 								["Seeker Mine", "kah snar", "60", "65", "6 s", "whole line"],
@@ -730,10 +730,10 @@
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Pinning Shot", "shak sag", "60", "70", "20 s", "whole line"],
-								["Sunflare Trap", "rhut sol orr", "75", "95", "9 s", "whole line"],
+								["Sunflare Trap", "rhut sol orr", "75", "95", "10 s", "whole line"],
 								["Soulward", "tor anh", "80", "90", "40 s", "whole line"],
 								["Hunter's Vigil", "vyr kin sag", "90", "200", "1 min", "whole line"],
-								["Blessed Earth", "drai vas sol hal", "100", "210", "9 s", "whole line"],
+								["Blessed Earth", "drai vas sol hal", "100", "210", "10 s", "whole line"],
 								["Wild Bond", "vael ferh", "100", "180", "10 s", "Beastmaster"],
 								["Feral Command", "kah ferh", "110", "120", "4 s", "Beastmaster"],
 								["Bolt Through", "kah lanc brak", "110", "30", "4 s", "Deadeye"],
@@ -742,30 +742,30 @@
 								["Pack Bond", "vyr kin ferh", "130", "300", "1 min", "Beastmaster"],
 								["Packhunter's Dart", "kah ferh sag", "140", "50", "12 s", "Beastmaster"],
 								["Lightward", "tor sol ghar", "140", "180", "30 s", "whole line"],
-								["Lance of Morning", "kah lyss lanc", "150", "109", "11 s", "whole line"],
+								["Lance of Morning", "kah lyss lanc", "150", "109", "12 s", "whole line"],
 								["Field Tourniquet", "reth sang", "150", "120", "15 s", "Deadeye"],
 								["Den Rest", "saen ferh reth", "150", "120", "15 s", "Beastmaster"],
 								["Sunspear", "kah aur lanc", "160", "115", "10 s", "whole line"],
-								["Mark Detonation", "kah judh orr", "170", "189", "7 s", "Deadeye"],
-								["Thorned Net", "drai brin thral", "170", "189", "7 s", "Beastmaster"],
+								["Mark Detonation", "kah judh orr", "170", "189", "8 s", "Deadeye"],
+								["Thorned Net", "drai brin thral", "170", "189", "8 s", "Beastmaster"],
 								["Final Verdict", "kah gal sol judh", "200", "270", "12 s", "Deadeye"],
 								["Arrowstorm", "drai sag vex", "220", "85", "10 s", "Ranger"],
-								["Pack Howl", "drai ferh ulv", "220", "160", "7 s", "Beastmaster"],
+								["Pack Howl", "drai ferh ulv", "220", "160", "8 s", "Beastmaster"],
 								["Dead Calm", "vyr judh senn", "220", "160", "45 s", "Deadeye"],
 								["Feral Fury", "vyr ferh khar", "220", "160", "45 s", "Beastmaster"],
 								["Rending Pounce", "kah ferh rax", "240", "200", "6 s", "Beastmaster"],
-								["Gale Volley", "ruan vert", "240", "110", "11 s", "Ranger, Deadeye"],
-								["Heartseeker", "kah sekh judh", "260", "297", "9 s", "Deadeye"],
-								["Alpha's Call", "drai ferh rhov", "260", "160", "9 s", "Beastmaster"],
-								["Hail of Dawn", "drai gal vas sol volv", "280", "480", "13 s", "Ranger, Deadeye"],
+								["Gale Volley", "ruan vert", "240", "110", "12 s", "Ranger, Deadeye"],
+								["Heartseeker", "kah sekh judh", "260", "297", "10 s", "Deadeye"],
+								["Alpha's Call", "drai ferh rhov", "260", "160", "10 s", "Beastmaster"],
+								["Hail of Dawn", "drai gal vas sol volv", "280", "480", "14 s", "Ranger, Deadeye"],
 								["Pack Frenzy", "kah ferh vas", "320", "270", "8 s", "Beastmaster"],
 								["Expose Weakness", "hesh gro frak", "320", "150", "20 s", "Deadeye"],
 								["Hunter's Scent", "hesh sekh ferh", "320", "150", "20 s", "Beastmaster"],
-								["Crossfire", "drai xir zhul", "380", "486", "11 s", "Deadeye"],
-								["Hawk Dive", "kah ferh zarn", "380", "104", "11 s", "Beastmaster"],
-								["Twin Verdict", "kah gal sol judh vael", "400", "540", "13 s", "Deadeye"],
+								["Crossfire", "drai xir zhul", "380", "486", "12 s", "Deadeye"],
+								["Hawk Dive", "kah ferh zarn", "380", "104", "12 s", "Beastmaster"],
+								["Twin Verdict", "kah gal sol judh vael", "400", "540", "14 s", "Deadeye"],
 								["Dawnfall Barrage", "drai zar aurr volv", "450", "960", "45 s", "whole line"],
-								["Moonshard Rain", "drai lun sag vex", "500", "576", "13 s", "whole line"],
+								["Moonshard Rain", "drai lun sag vex", "500", "576", "14 s", "whole line"],
 								["Execution Bolt", "kah zar judh brak", "700", "1620", "45 s", "Deadeye"],
 								["Wild Hunt", "drai zar ferh luth", "700", "1728", "45 s", "Beastmaster"],
 								["Unblinking Gaze", "vyr oth sag ael", "800", "300", "90 s", "whole line"],
@@ -935,18 +935,18 @@
 								["Town Portal", "ash domh", "1", "0", "1 s", "whole line"],
 								["Ember Darts", "kah pyr rek", "12", "6", "4 s", "whole line"],
 								["Rime Bloom", "drai hyr rhim", "14", "70", "4 s", "Mystic, Elementalist"],
-								["Witchfire Bolt", "kah pyr vesh", "20", "40", "7 s", "Mystic, Elementalist"],
+								["Witchfire Bolt", "kah pyr vesh", "20", "40", "8 s", "Mystic, Elementalist"],
 								["Purifying Wellspring", "saen vas aquen", "20", "95", "6 s", "Mystic, Illusionist"],
 								["Weave Mend", "saen aeth", "20", "40", "12 s", "whole line"],
 								["Blightswarm", "drai vex kriv", "25", "90", "6 s", "Mystic"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Frost Lattice", "drai hyr xir", "35", "70", "7 s", "whole line"],
+								["Frost Lattice", "drai hyr xir", "35", "70", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Hall of Mirrors", "drai spek", "40", "150", "30 s", "Illusionist"],
 								["Arcane Surge", "vyr aeth", "45", "120", "45 s", "whole line"],
-								["Forked Storm", "kah zhul zarn", "50", "120", "7 s", "Elementalist"],
+								["Forked Storm", "kah zhul zarn", "50", "120", "8 s", "Elementalist"],
 								["Mirror Mend", "saen spek", "60", "110", "2 s", "Illusionist"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
 								["Ironbark Hide", "tor ael skar", "60", "85", "25 s", "Mystic"],
@@ -955,44 +955,44 @@
 								["Elemental Unravel", "hesh aeth frak", "60", "150", "20 s", "whole line"],
 								["Briar Prison", "drai thral brin", "70", "200", "8 s", "Mystic"],
 								["Umbral Stride", "ruan nyx umh", "70", "70", "10 s", "Mystic"],
-								["Static Orb", "drai zhul rek", "75", "150", "9 s", "whole line"],
+								["Static Orb", "drai zhul rek", "75", "150", "10 s", "whole line"],
 								["Soulward", "tor anh", "80", "90", "40 s", "whole line"],
 								["Arcane Resonance", "vael aeth kin", "90", "300", "1 min", "whole line"],
-								["Shattered Psyche", "kah mynd frak", "110", "120", "9 s", "Mystic, Illusionist"],
+								["Shattered Psyche", "kah mynd frak", "110", "120", "10 s", "Mystic, Illusionist"],
 								["Magma Spout", "drai pyr gor orr", "110", "70", "4 s", "Elementalist"],
 								["Mirror Needle", "kah spek sag", "110", "275", "4 s", "Illusionist"],
 								["Lucid Reverie", "reth vas spek", "120", "180", "20 s", "Illusionist"],
 								["Moonfang Pack", "vael luth wyrd", "120", "270", "30 s", "Illusionist"],
-								["Phantom Needles", "kah mynd sag", "130", "275", "11 s", "Illusionist"],
+								["Phantom Needles", "kah mynd sag", "130", "275", "12 s", "Illusionist"],
 								["Elemental Attunement", "vael kin pyr hyr", "130", "400", "1 min", "Elementalist"],
 								["Lucid Haven", "vael spek ael", "130", "400", "1 min", "Illusionist"],
 								["Falling Pyre", "drai gal vas infr", "150", "700", "10 s", "Mystic, Elementalist"],
 								["Wraithshroud", "fen wrai", "150", "210", "35 s", "Illusionist"],
-								["Weave Rupture", "drai riv orr", "150", "630", "11 s", "whole line"],
+								["Weave Rupture", "drai riv orr", "150", "630", "12 s", "whole line"],
 								["Cinder Cocoon", "reth pyr ghar", "150", "250", "15 s", "Elementalist"],
 								["Prismatic Renewal", "saen vas spek", "150", "300", "8 s", "Illusionist"],
 								["Mirror Shards", "drai umh krak", "170", "345", "12 s", "Illusionist"],
-								["Hailstorm Spiral", "drai hyr spir", "170", "77", "7 s", "Elementalist"],
-								["Phantasm Swirl", "drai wrai spir", "170", "540", "7 s", "Illusionist"],
+								["Hailstorm Spiral", "drai hyr spir", "170", "77", "8 s", "Elementalist"],
+								["Phantasm Swirl", "drai wrai spir", "170", "540", "8 s", "Illusionist"],
 								["Verdant Sanctuary", "saen gal vas vert", "180", "360", "30 s", "Illusionist"],
 								["Crimson Covenant", "tor nyx cruor", "200", "450", "10 s", "whole line"],
 								["Nightburst", "drai gal vas umh", "210", "540", "8 s", "Illusionist"],
 								["Frozen Crypt", "drai gal vas hyr krypt", "220", "650", "12 s", "Elementalist"],
 								["Overflow", "vyr gal aeth", "220", "300", "45 s", "Elementalist"],
 								["Muse's Grace", "vyr kin nir", "220", "350", "45 s", "Illusionist"],
-								["Dreamrot", "kah mynd putr", "230", "470", "13 s", "Illusionist"],
-								["Primordial Squall", "drai gal vas stoma", "250", "720", "7 s", "Illusionist"],
-								["Thunder Cage", "drai zhul mur", "260", "120", "9 s", "Elementalist"],
-								["False Floor", "drai nir grund", "260", "624", "9 s", "Illusionist"],
-								["Tear in the Weave", "drai zhul riv", "280", "780", "13 s", "Illusionist"],
-								["Doomtide", "drai zhul infr doma", "300", "1150", "13 s", "Elementalist"],
+								["Dreamrot", "kah mynd putr", "230", "470", "14 s", "Illusionist"],
+								["Primordial Squall", "drai gal vas stoma", "250", "720", "8 s", "Illusionist"],
+								["Thunder Cage", "drai zhul mur", "260", "120", "10 s", "Elementalist"],
+								["False Floor", "drai nir grund", "260", "624", "10 s", "Illusionist"],
+								["Tear in the Weave", "drai zhul riv", "280", "780", "14 s", "Illusionist"],
+								["Doomtide", "drai zhul infr doma", "300", "1150", "14 s", "Elementalist"],
 								["Brittle Frost", "hesh hyr frak", "320", "300", "20 s", "Elementalist"],
 								["Mind Fog", "hesh mynd nebh", "320", "300", "20 s", "Illusionist"],
-								["Elemental Convergence", "drai pyr hyr zhul", "380", "100", "11 s", "Elementalist"],
-								["Kaleidoscope Ray", "drai spek lyss", "380", "345", "11 s", "Illusionist"],
-								["Glacial Doom", "drai hyr infr doma", "420", "1650", "13 s", "Elementalist"],
+								["Elemental Convergence", "drai pyr hyr zhul", "380", "100", "12 s", "Elementalist"],
+								["Kaleidoscope Ray", "drai spek lyss", "380", "345", "12 s", "Illusionist"],
+								["Glacial Doom", "drai hyr infr doma", "420", "1650", "14 s", "Elementalist"],
 								["Four Winds of the Weave", "drai zar ul aeth", "450", "2100", "45 s", "whole line"],
-								["Prismatic Rupture", "drai zhul prys vael", "500", "840", "13 s", "whole line"],
+								["Prismatic Rupture", "drai zhul prys vael", "500", "840", "14 s", "whole line"],
 								["Cataclysm Rain", "drai zar pyr doma", "700", "4950", "45 s", "Elementalist"],
 								[
 									"Hall of Endless Reflections",
@@ -1189,13 +1189,13 @@
 								["Shuriken Toss", "kah shur", "8", "16", "2 s", "whole line"],
 								["Venom Dart", "kah vex rek", "12", "16", "4 s", "whole line"],
 								["Snare Trap", "drai snar", "14", "55", "4 s", "whole line"],
-								["Blade Flurry", "drai vas kaen", "20", "70", "9 s", "whole line"],
+								["Blade Flurry", "drai vas kaen", "20", "70", "10 s", "whole line"],
 								["Bandit's Tonic", "saen puir vex", "20", "40", "12 s", "whole line"],
 								["Shadow Mend", "saen umh", "25", "25", "1.5 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Backstab Rush", "ash umh kaen", "35", "60", "7 s", "whole line"],
+								["Backstab Rush", "ash umh kaen", "35", "60", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Shadow Veil", "fen umh", "40", "70", "20 s", "whole line"],
 								["Quickhand", "vyr ruan thyss", "45", "60", "45 s", "whole line"],
@@ -1206,41 +1206,41 @@
 								["Poison Blades", "vyr vex thyss", "60", "90", "30 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Blinding Powder", "hesh lyss gro", "60", "50", "20 s", "whole line"],
-								["Caltrop Scatter", "drai shur grund", "75", "68", "9 s", "whole line"],
+								["Caltrop Scatter", "drai shur grund", "75", "68", "10 s", "whole line"],
 								["Fan of Knives", "drai vas nyx shur", "80", "90", "10 s", "Thief"],
 								["Cloak of the Guild", "tor umh kin", "90", "120", "1 min", "whole line"],
-								["Gutting Slash", "kah vorn kaen", "100", "60", "7 s", "whole line"],
-								["Shadow Step", "ash umh", "100", "90", "13 s", "Ninja"],
+								["Gutting Slash", "kah vorn kaen", "100", "60", "8 s", "whole line"],
+								["Shadow Step", "ash umh", "100", "90", "14 s", "Ninja"],
 								["Counter Stance", "tor ryx", "100", "60", "8 s", "Samurai"],
 								["Kunai Fan", "drai rek shur", "110", "240", "4 s", "Ninja"],
 								["Rising Draw", "kah kaen skai", "110", "105", "4 s", "Samurai"],
-								["Iaijutsu", "kah gal kaen", "120", "210", "13 s", "Samurai"],
+								["Iaijutsu", "kah gal kaen", "120", "210", "14 s", "Samurai"],
 								["Razor Rain", "drai shur vex", "130", "75", "8 s", "whole line"],
 								["Silent Step", "ruan ves umh", "130", "160", "1 min", "Ninja"],
 								["Code of the Blade", "tor thyss judh", "130", "160", "1 min", "Samurai"],
 								["Venom Spiral", "kah shur putr", "150", "85", "10 s", "Thief, Ninja"],
 								["Bushido Focus", "vyr mynd", "150", "120", "30 s", "Samurai"],
-								["Shadow Cut Cross", "drai umh xir", "150", "70", "11 s", "whole line"],
+								["Shadow Cut Cross", "drai umh xir", "150", "70", "12 s", "whole line"],
 								["Shadow Recovery", "reth umh qhal", "150", "90", "15 s", "Ninja"],
 								["Breath of Steel", "saen qhal thyss", "150", "90", "15 s", "Samurai"],
-								["Crescent Cut", "drai kaen sol", "170", "85", "9 s", "Thief, Samurai"],
-								["Shadow Clone Strike", "kah nir umh", "170", "81", "7 s", "Ninja"],
-								["Crescent Moon Wave", "drai kaen ondr", "170", "270", "7 s", "Samurai"],
-								["Shuriken Barrage", "drai vas shur", "180", "240", "7 s", "Ninja"],
+								["Crescent Cut", "drai kaen sol", "170", "85", "10 s", "Thief, Samurai"],
+								["Shadow Clone Strike", "kah nir umh", "170", "81", "8 s", "Ninja"],
+								["Crescent Moon Wave", "drai kaen ondr", "170", "270", "8 s", "Samurai"],
+								["Shuriken Barrage", "drai vas shur", "180", "240", "8 s", "Ninja"],
 								["Iaido Sweep", "drai gal kaen", "200", "270", "10 s", "Samurai"],
 								["Smoke Bomb", "drai nebh", "200", "150", "12 s", "whole line"],
 								["Killing Intent", "vyr nyx senn", "220", "150", "45 s", "Ninja"],
 								["Unwavering Focus", "vyr mynd ghar", "220", "150", "45 s", "Samurai"],
-								["Last Breath", "kah nyx kaen", "230", "150", "13 s", "Thief, Samurai"],
-								["Smoke Serpent", "drai nebh vex", "260", "85", "9 s", "Ninja"],
-								["Wind Path Blade", "ash ul kaen", "260", "85", "9 s", "Samurai"],
-								["Shuriken Tempest", "kah sai vas hyr", "270", "360", "13 s", "Ninja"],
+								["Last Breath", "kah nyx kaen", "230", "150", "14 s", "Thief, Samurai"],
+								["Smoke Serpent", "drai nebh vex", "260", "85", "10 s", "Ninja"],
+								["Wind Path Blade", "ash ul kaen", "260", "85", "10 s", "Samurai"],
+								["Shuriken Tempest", "kah sai vas hyr", "270", "360", "14 s", "Ninja"],
 								["Shadow Bind", "hesh umh thral", "320", "120", "20 s", "Ninja"],
 								["Challenge of Honor", "vok kaen judh", "320", "120", "20 s", "Samurai"],
-								["Moonless Drop", "kah skai nyx", "380", "324", "11 s", "Ninja"],
-								["Falling Petal Counter", "tor ryx rhim", "380", "189", "11 s", "Samurai"],
+								["Moonless Drop", "kah skai nyx", "380", "324", "12 s", "Ninja"],
+								["Falling Petal Counter", "tor ryx rhim", "380", "189", "12 s", "Samurai"],
 								["Thousand Cuts", "drai zar kaen flik", "450", "450", "45 s", "whole line"],
-								["Eclipse Edge", "kah ecl nyx kaen", "500", "180", "13 s", "whole line"],
+								["Eclipse Edge", "kah ecl nyx kaen", "500", "180", "14 s", "whole line"],
 								["Hundred Shadows", "drai zar vas umh", "700", "540", "45 s", "Ninja"],
 								["Final Bow", "kah zar kaen ylth", "700", "630", "45 s", "Samurai"],
 								["Shroud of Knives", "fen nyx kaen umh", "800", "200", "90 s", "whole line"],
@@ -1412,26 +1412,26 @@
 								["Town Portal", "ash domh", "1", "0", "1 s", "whole line"],
 								["Ashen Fist", "kah dhun", "8", "15", "2 s", "whole line"],
 								["Ember Palm Strike", "kah pyr dhun", "12", "15", "4 s", "whole line"],
-								["Sundering Palm", "kah gal dhun", "14", "30", "11 s", "whole line"],
+								["Sundering Palm", "kah gal dhun", "14", "30", "12 s", "whole line"],
 								["Palm Shockwave", "drai gal dhun", "20", "40", "4 s", "whole line"],
 								["Breath of the Mountain", "saen grund qhal", "20", "60", "12 s", "whole line"],
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Rising Dragon Kick", "kah skai dhun", "35", "40", "7 s", "whole line"],
+								["Rising Dragon Kick", "kah skai dhun", "35", "40", "8 s", "whole line"],
 								["Kindled Breath", "saen qhal", "40", "60", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Inner Fire", "vyr pyr qhal", "45", "120", "45 s", "whole line"],
-								["Whirling Heel", "drai spir dhun", "50", "50", "9 s", "whole line"],
+								["Whirling Heel", "drai spir dhun", "50", "50", "10 s", "whole line"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Nerve Strike", "shak mynd dhun", "60", "80", "20 s", "whole line"],
 								["Hollow Knuckle", "kah hol dhun", "70", "45", "6 s", "whole line"],
-								["Mist Ring", "drai nebh dhun", "75", "50", "9 s", "whole line"],
-								["Quaking Stomp", "drai krak dhun", "90", "60", "7 s", "Monk, Iron Sage"],
+								["Mist Ring", "drai nebh dhun", "75", "50", "10 s", "whole line"],
+								["Quaking Stomp", "drai krak dhun", "90", "60", "8 s", "Monk, Iron Sage"],
 								["Still Mind", "tor mynd qhal", "90", "200", "1 min", "whole line"],
-								["Pressure Points", "kah mynd dhun", "100", "70", "7 s", "Shadowfist"],
+								["Pressure Points", "kah mynd dhun", "100", "70", "8 s", "Shadowfist"],
 								["Chi Ward", "tor qhal", "100", "120", "12 s", "Iron Sage"],
 								["Shadow Jab", "kah nyx dhun", "110", "17", "4 s", "Shadowfist"],
 								["Tempered Palm", "kah brak saen", "110", "15", "4 s", "Iron Sage"],
@@ -1439,29 +1439,29 @@
 								["Chi Lance", "kah lanc dhun", "120", "145", "10 s", "Monk, Shadowfist"],
 								["Shade Discipline", "tor umh qhal", "130", "200", "1 min", "Shadowfist"],
 								["Mantra of Flowing Chi", "reth vas qhal", "130", "200", "1 min", "Iron Sage"],
-								["Shadowfist Flurry", "kah gal umh dhun", "150", "180", "13 s", "Shadowfist"],
+								["Shadowfist Flurry", "kah gal umh dhun", "150", "180", "14 s", "Shadowfist"],
 								["Mantra of Stone", "tor vas qhal", "150", "240", "30 s", "Iron Sage"],
 								["Cleaving Heel", "kah rhim dhun", "150", "60", "8 s", "Monk, Iron Sage"],
 								["Shadow Ricochet", "kah umh dhun", "150", "180", "6 s", "Shadowfist"],
 								["Iron Chain", "kah brak vinc", "150", "180", "6 s", "Iron Sage"],
-								["Seven Point Strike", "kah shur dhun", "150", "30", "11 s", "whole line"],
+								["Seven Point Strike", "kah shur dhun", "150", "30", "12 s", "whole line"],
 								["Shadow Breath", "saen umh qhal", "150", "60", "12 s", "Shadowfist"],
 								["Harmony of Breath", "saen vas qhal", "150", "140", "8 s", "Iron Sage"],
-								["Vanishing Kick", "ash umh dhun", "170", "180", "7 s", "Shadowfist"],
-								["Chi Wave", "drai gor qhal", "170", "75", "7 s", "Iron Sage"],
+								["Vanishing Kick", "ash umh dhun", "170", "180", "8 s", "Shadowfist"],
+								["Chi Wave", "drai gor qhal", "170", "75", "8 s", "Iron Sage"],
 								["Mistborne Strike", "ash qhal", "190", "150", "12 s", "whole line"],
-								["Tidal Palm", "drai hyr dhun", "190", "75", "9 s", "Monk, Iron Sage"],
+								["Tidal Palm", "drai hyr dhun", "190", "75", "10 s", "Monk, Iron Sage"],
 								["Hollow Momentum", "vyr umh qhal", "220", "120", "45 s", "Shadowfist"],
 								["Iron Body", "tor brak qhal", "220", "120", "45 s", "Iron Sage"],
-								["Skysplitter Fist", "kah gal sol dhun", "250", "220", "13 s", "Monk, Shadowfist"],
-								["Dark Meridian", "hesh umh mynd", "260", "63", "9 s", "Shadowfist"],
-								["Mountain Stomp", "drai grund krak", "260", "60", "9 s", "Iron Sage"],
+								["Skysplitter Fist", "kah gal sol dhun", "250", "220", "14 s", "Monk, Shadowfist"],
+								["Dark Meridian", "hesh umh mynd", "260", "63", "10 s", "Shadowfist"],
+								["Mountain Stomp", "drai grund krak", "260", "60", "10 s", "Iron Sage"],
 								["Pressure Lock", "shak umh dhun", "320", "80", "20 s", "Shadowfist"],
 								["Sealing Palm", "shak brak dhun", "320", "80", "20 s", "Iron Sage"],
-								["Eclipse Fists", "drai umh dhun", "380", "162", "11 s", "Shadowfist"],
-								["Five Element Chain", "kah zarn dhun", "380", "180", "11 s", "Iron Sage"],
+								["Eclipse Fists", "drai umh dhun", "380", "162", "12 s", "Shadowfist"],
+								["Five Element Chain", "kah zarn dhun", "380", "180", "12 s", "Iron Sage"],
 								["Ascending Ash Lotus", "kah zar pyr dhun", "450", "660", "45 s", "whole line"],
-								["Thousand-Echo Palm", "kah mil ech dhun", "500", "264", "13 s", "whole line"],
+								["Thousand-Echo Palm", "kah mil ech dhun", "500", "264", "14 s", "whole line"],
 								["Void Palm", "kah zar umh dhun", "700", "660", "45 s", "Shadowfist"],
 								["Gate of the Iron Heaven", "kah zar brak sol", "700", "792", "45 s", "Iron Sage"],
 								["Lotus Stance", "saen qhal mil dhun", "800", "200", "90 s", "whole line"],
@@ -1633,9 +1633,9 @@
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Bone Chain", "kah oss zarn", "35", "60", "7 s", "whole line"],
+								["Bone Chain", "kah oss zarn", "35", "60", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
-								["Withering Curse", "kah nyx maled", "40", "70", "7 s", "whole line"],
+								["Withering Curse", "kah nyx maled", "40", "70", "8 s", "whole line"],
 								["Dark Pact", "vyr cruor nyx", "45", "40", "45 s", "whole line"],
 								["Grave Nova", "drai nyx oss", "50", "80", "6 s", "Necromancer"],
 								["Vigil of Wrath", "vigh vyr", "60", "0", "2 s", "whole line"],
@@ -1643,12 +1643,12 @@
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Enfeeble", "hesh tin gro", "60", "70", "20 s", "whole line"],
-								["Marrow Bolt", "kah oss sag", "70", "135", "7 s", "whole line"],
-								["Plague Pit", "drai putr mur", "75", "80", "9 s", "whole line"],
+								["Marrow Bolt", "kah oss sag", "70", "135", "8 s", "whole line"],
+								["Plague Pit", "drai putr mur", "75", "80", "10 s", "whole line"],
 								["Soulward", "tor anh", "80", "90", "40 s", "whole line"],
 								["Wraithwind", "drai nyx vael", "90", "180", "8 s", "whole line"],
 								["Graveyard Chill", "vyr kin nyx", "90", "200", "1 min", "whole line"],
-								["Soul Rot", "kah nyx putr", "100", "130", "11 s", "Lich"],
+								["Soul Rot", "kah nyx putr", "100", "130", "12 s", "Lich"],
 								["Bone Golem", "vael gal oss", "100", "300", "30 s", "Bone Lord"],
 								["Gravewail", "drai oss ul", "110", "200", "8 s", "whole line"],
 								["Frost Wraith Bolt", "kah wrai hyr", "110", "135", "4 s", "Lich"],
@@ -1659,26 +1659,26 @@
 								["Marrow Ward", "tor kin oss", "130", "300", "1 min", "Bone Lord"],
 								["Blightbrand", "kah putr brak", "135", "310", "12 s", "whole line"],
 								["Bone Offering", "drai sang oss", "150", "150", "10 s", "Bone Lord"],
-								["Soul Lance", "kah anh lanc", "150", "270", "11 s", "whole line"],
+								["Soul Lance", "kah anh lanc", "150", "270", "12 s", "whole line"],
 								["Grave Restoration", "saen krypt hyr", "150", "120", "15 s", "Lich"],
 								["Bone Mending", "saen oss kal", "150", "120", "15 s", "Bone Lord"],
 								["Corpse Explosion", "drai kadh krak", "160", "240", "4 s", "Lich"],
-								["Soulrend Beam", "kah nyx lanc", "170", "270", "9 s", "whole line"],
-								["Soul Tether", "kah anh thral", "170", "105", "7 s", "Lich"],
-								["Ossuary Wall", "drai oss mur", "170", "330", "7 s", "Bone Lord"],
-								["Crypt Collapse", "drai gal oss", "210", "415", "13 s", "Necromancer, Bone Lord"],
+								["Soulrend Beam", "kah nyx lanc", "170", "270", "10 s", "whole line"],
+								["Soul Tether", "kah anh thral", "170", "105", "8 s", "Lich"],
+								["Ossuary Wall", "drai oss mur", "170", "330", "8 s", "Bone Lord"],
+								["Crypt Collapse", "drai gal oss", "210", "415", "14 s", "Necromancer, Bone Lord"],
 								["Soul Harvest", "vyr anh kal", "220", "160", "45 s", "Lich"],
 								["Calcify", "vyr kal oss", "220", "160", "45 s", "Bone Lord"],
-								["Ossuary Surge", "drai oss vael", "250", "365", "11 s", "Bone Lord"],
-								["Withering Field", "drai putr grund", "260", "180", "9 s", "Lich"],
-								["Marrow Quake", "drai oss grund", "260", "150", "9 s", "Bone Lord"],
-								["Splinter Volley", "vael oss sag", "270", "400", "13 s", "whole line"],
+								["Ossuary Surge", "drai oss vael", "250", "365", "12 s", "Bone Lord"],
+								["Withering Field", "drai putr grund", "260", "180", "10 s", "Lich"],
+								["Marrow Quake", "drai oss grund", "260", "150", "10 s", "Bone Lord"],
+								["Splinter Volley", "vael oss sag", "270", "400", "14 s", "whole line"],
 								["Curse of Frailty", "hesh vas maled gro", "320", "150", "20 s", "Lich"],
 								["Bone Cage", "hesh oss shak", "320", "150", "20 s", "Bone Lord"],
-								["Phylactery Burst", "drai anh orr", "380", "310", "11 s", "Lich"],
-								["Legion March", "drai kal oss ash", "380", "375", "11 s", "Bone Lord"],
+								["Phylactery Burst", "drai anh orr", "380", "310", "12 s", "Lich"],
+								["Legion March", "drai kal oss ash", "380", "375", "12 s", "Bone Lord"],
 								["Requiem of the Hollow", "drai zar nyx anh", "450", "1245", "45 s", "whole line"],
-								["Soulflay Wave", "drai oss flay vael", "500", "498", "13 s", "whole line"],
+								["Soulflay Wave", "drai oss flay vael", "500", "498", "14 s", "whole line"],
 								["Eternal Winter of the Grave", "drai zar hyr krypt", "700", "1494", "45 s", "Lich"],
 								["Throne of Bones", "drai zar oss tyr", "700", "1494", "45 s", "Bone Lord"],
 								["Dirge of the Legion", "tor oss vael kyng", "800", "300", "90 s", "whole line"],
@@ -1866,7 +1866,7 @@
 								["Hunter's Instinct", "ash senn", "25", "25", "10 s", "whole line"],
 								["Flickerdash", "ash flik", "30", "50", "6 s", "whole line"],
 								["Vigil of Clarity", "vigh lum", "35", "0", "2 s", "whole line"],
-								["Censer Flare", "drai pyr sol hrak", "35", "70", "7 s", "whole line"],
+								["Censer Flare", "drai pyr sol hrak", "35", "70", "8 s", "whole line"],
 								["Vigil of Haste", "vigh ruan", "40", "0", "2 s", "whole line"],
 								["Oath of the Pyre", "vyr sol pyr", "45", "60", "45 s", "whole line"],
 								["Sanctified Ground", "drai sol sanct", "60", "50", "4 s", "Templar"],
@@ -1874,10 +1874,10 @@
 								["Banner Call", "tor vas vant", "60", "150", "35 s", "whole line"],
 								["Vigil of Iron", "vigh tor", "60", "0", "2 s", "whole line"],
 								["Brand of Penance", "hesh sol maled", "60", "55", "20 s", "whole line"],
-								["Hallowed Spear", "kah sol lanc hal", "75", "81", "9 s", "whole line"],
-								["Hallowed Cut", "kah sol brak", "80", "60", "7 s", "whole line"],
+								["Hallowed Spear", "kah sol lanc hal", "75", "81", "10 s", "whole line"],
+								["Hallowed Cut", "kah sol brak", "80", "60", "8 s", "whole line"],
 								["Soulward", "tor anh", "80", "90", "40 s", "whole line"],
-								["Heretic's Brand", "kah sol putr", "90", "90", "13 s", "Inquisitor"],
+								["Heretic's Brand", "kah sol putr", "90", "90", "14 s", "Inquisitor"],
 								["Aura of Kindled Faith", "vyr sol pyr ael", "90", "120", "1 min", "whole line"],
 								["Censer Swing", "drai sol hrak", "100", "70", "6 s", "Templar, Sentinel"],
 								["Judgement", "kah sol vehm", "100", "75", "4 s", "Inquisitor"],
@@ -1893,27 +1893,27 @@
 								["Martyr's Pyre", "kah sol pyr", "140", "70", "10 s", "Templar, Sentinel"],
 								["Shield Wave", "drai sol aeg", "150", "75", "4 s", "Sentinel"],
 								["Lay on Hands", "saen gal manh", "150", "240", "1 min", "Sentinel"],
-								["Dawn Seal", "drai sol hal judh", "150", "50", "11 s", "whole line"],
+								["Dawn Seal", "drai sol hal judh", "150", "50", "12 s", "whole line"],
 								["Purifying Light", "saen puir sol lyss", "150", "110", "15 s", "Inquisitor"],
 								["Guardian's Embrace", "saen gal sol ghar", "150", "160", "15 s", "Sentinel"],
-								["Bell of Reckoning", "drai sol krak", "160", "80", "9 s", "whole line"],
-								["Wheel of Judgement", "kah sol spir judh", "170", "70", "7 s", "Inquisitor"],
-								["Bastion Ring", "drai sol ghar kal", "170", "75", "7 s", "Sentinel"],
-								["Lance of Vigil", "kah sol sag lanc", "190", "90", "11 s", "Templar, Inquisitor"],
+								["Bell of Reckoning", "drai sol krak", "160", "80", "10 s", "whole line"],
+								["Wheel of Judgement", "kah sol spir judh", "170", "70", "8 s", "Inquisitor"],
+								["Bastion Ring", "drai sol ghar kal", "170", "75", "8 s", "Sentinel"],
+								["Lance of Vigil", "kah sol sag lanc", "190", "90", "12 s", "Templar, Inquisitor"],
 								["Zealot's Wrath", "drai sol vael", "200", "85", "10 s", "Inquisitor"],
 								["Rampart Quake", "drai sol aeg krak", "210", "90", "10 s", "Sentinel"],
 								["Righteous Fury", "vyr sol khar", "220", "90", "45 s", "Inquisitor"],
 								["Sentinel's Oath", "tor sol ryx", "220", "90", "45 s", "Sentinel"],
-								["Sanctum Verdict", "kah sol judh brak", "230", "145", "13 s", "Templar, Sentinel"],
-								["Crusader's Sweep", "vyr sol zel", "250", "115", "13 s", "whole line"],
-								["Pillars of Wrath", "drai xir sol khar", "260", "85", "9 s", "Inquisitor"],
-								["Guardian's Lance", "kah sol aeg lanc", "260", "90", "9 s", "Sentinel"],
+								["Sanctum Verdict", "kah sol judh brak", "230", "145", "14 s", "Templar, Sentinel"],
+								["Crusader's Sweep", "vyr sol zel", "250", "115", "14 s", "whole line"],
+								["Pillars of Wrath", "drai xir sol khar", "260", "85", "10 s", "Inquisitor"],
+								["Guardian's Lance", "kah sol aeg lanc", "260", "90", "10 s", "Sentinel"],
 								["Heretic's Doubt", "hesh sol shak", "320", "85", "20 s", "Inquisitor"],
 								["Judgment Chains", "hesh sol thral", "320", "85", "20 s", "Sentinel"],
-								["Inquest Fire", "drai gal pyr judh", "380", "115", "11 s", "Inquisitor"],
-								["Sanctuary Quake", "drai sol hal krak", "380", "90", "11 s", "Sentinel"],
+								["Inquest Fire", "drai gal pyr judh", "380", "115", "12 s", "Inquisitor"],
+								["Sanctuary Quake", "drai sol hal krak", "380", "90", "12 s", "Sentinel"],
 								["Ember Dawn Judgment", "kah zar sol emb judh", "450", "435", "45 s", "whole line"],
-								["Pyre of Absolution", "kah sol pyr absl", "500", "174", "13 s", "whole line"],
+								["Pyre of Absolution", "kah sol pyr absl", "500", "174", "14 s", "whole line"],
 								["Last Rite", "kah zar sol absl", "700", "522", "45 s", "Inquisitor"],
 								["Wall of Dawn", "drai zar sol mur", "700", "435", "45 s", "Sentinel"],
 								["Mantle of Dawn", "tor sol aur emb", "800", "250", "90 s", "whole line"],
@@ -2484,7 +2484,7 @@
 				{
 					"id": "spell:64",
 					"name": "Sundering Palm",
-					"sub": "\"kah gal dhun\", level 14, 30 mana, cooldown 11 s",
+					"sub": "\"kah gal dhun\", level 14, 30 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -2501,7 +2501,7 @@
 								["Words", "kah gal dhun"],
 								["Level", "14"],
 								["Mana", "30"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -2647,7 +2647,7 @@
 				{
 					"id": "spell:73",
 					"name": "Blade Flurry",
-					"sub": "\"drai vas kaen\", level 20, 70 mana, cooldown 9 s",
+					"sub": "\"drai vas kaen\", level 20, 70 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -2664,7 +2664,7 @@
 								["Words", "drai vas kaen"],
 								["Level", "20"],
 								["Mana", "70"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -2759,7 +2759,7 @@
 				{
 					"id": "spell:201",
 					"name": "Witchfire Bolt",
-					"sub": "\"kah pyr vesh\", level 20, 40 mana, cooldown 7 s",
+					"sub": "\"kah pyr vesh\", level 20, 40 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -2776,7 +2776,7 @@
 								["Words", "kah pyr vesh"],
 								["Level", "20"],
 								["Mana", "40"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Elementalist"]
 							]
@@ -2815,7 +2815,7 @@
 				{
 					"id": "spell:221",
 					"name": "Earthbreaker",
-					"sub": "\"kah grund krak\", level 20, 30 mana, cooldown 7 s",
+					"sub": "\"kah grund krak\", level 20, 30 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -2830,7 +2830,7 @@
 								["Words", "kah grund krak"],
 								["Level", "20"],
 								["Mana", "30"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -3186,7 +3186,7 @@
 				{
 					"id": "spell:257",
 					"name": "Shieldwall Charge",
-					"sub": "\"ash ghar brak\", level 35, 20 mana, cooldown 7 s",
+					"sub": "\"ash ghar brak\", level 35, 20 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3203,7 +3203,7 @@
 								["Words", "ash ghar brak"],
 								["Level", "35"],
 								["Mana", "20"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -3214,7 +3214,7 @@
 				{
 					"id": "spell:284",
 					"name": "Dawn Ricochet",
-					"sub": "\"kah aurr zarn\", level 35, 27 mana, cooldown 7 s",
+					"sub": "\"kah aurr zarn\", level 35, 27 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3231,7 +3231,7 @@
 								["Words", "kah aurr zarn"],
 								["Level", "35"],
 								["Mana", "27"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye, Beastmaster"]
 							]
@@ -3242,7 +3242,7 @@
 				{
 					"id": "spell:311",
 					"name": "Frost Lattice",
-					"sub": "\"drai hyr xir\", level 35, 70 mana, cooldown 7 s",
+					"sub": "\"drai hyr xir\", level 35, 70 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3259,7 +3259,7 @@
 								["Words", "drai hyr xir"],
 								["Level", "35"],
 								["Mana", "70"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Elementalist, Illusionist"]
 							]
@@ -3270,7 +3270,7 @@
 				{
 					"id": "spell:338",
 					"name": "Backstab Rush",
-					"sub": "\"ash umh kaen\", level 35, 60 mana, cooldown 7 s",
+					"sub": "\"ash umh kaen\", level 35, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3287,7 +3287,7 @@
 								["Words", "ash umh kaen"],
 								["Level", "35"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -3298,7 +3298,7 @@
 				{
 					"id": "spell:365",
 					"name": "Bone Chain",
-					"sub": "\"kah oss zarn\", level 35, 60 mana, cooldown 7 s",
+					"sub": "\"kah oss zarn\", level 35, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3315,7 +3315,7 @@
 								["Words", "kah oss zarn"],
 								["Level", "35"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -3326,7 +3326,7 @@
 				{
 					"id": "spell:392",
 					"name": "Rising Dragon Kick",
-					"sub": "\"kah skai dhun\", level 35, 40 mana, cooldown 7 s",
+					"sub": "\"kah skai dhun\", level 35, 40 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3343,7 +3343,7 @@
 								["Words", "kah skai dhun"],
 								["Level", "35"],
 								["Mana", "40"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -3354,7 +3354,7 @@
 				{
 					"id": "spell:419",
 					"name": "Censer Flare",
-					"sub": "\"drai pyr sol hrak\", level 35, 70 mana, cooldown 7 s",
+					"sub": "\"drai pyr sol hrak\", level 35, 70 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3371,7 +3371,7 @@
 								["Words", "drai pyr sol hrak"],
 								["Level", "35"],
 								["Mana", "70"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -3441,7 +3441,7 @@
 				{
 					"id": "spell:182",
 					"name": "Withering Curse",
-					"sub": "\"kah nyx maled\", level 40, 70 mana, cooldown 7 s",
+					"sub": "\"kah nyx maled\", level 40, 70 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3458,7 +3458,7 @@
 								["Words", "kah nyx maled"],
 								["Level", "40"],
 								["Mana", "70"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -3749,7 +3749,7 @@
 				{
 					"id": "spell:65",
 					"name": "Whirling Heel",
-					"sub": "\"drai spir dhun\", level 50, 50 mana, cooldown 9 s",
+					"sub": "\"drai spir dhun\", level 50, 50 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3766,7 +3766,7 @@
 								["Words", "drai spir dhun"],
 								["Level", "50"],
 								["Mana", "50"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -3777,7 +3777,7 @@
 				{
 					"id": "spell:202",
 					"name": "Forked Storm",
-					"sub": "\"kah zhul zarn\", level 50, 120 mana, cooldown 7 s",
+					"sub": "\"kah zhul zarn\", level 50, 120 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -3794,7 +3794,7 @@
 								["Words", "kah zhul zarn"],
 								["Level", "50"],
 								["Mana", "120"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -4397,7 +4397,7 @@
 				{
 					"id": "spell:106",
 					"name": "Marrow Bolt",
-					"sub": "\"kah oss sag\", level 70, 135 mana, cooldown 7 s",
+					"sub": "\"kah oss sag\", level 70, 135 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4414,7 +4414,7 @@
 								["Words", "kah oss sag"],
 								["Level", "70"],
 								["Mana", "135"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -4477,7 +4477,7 @@
 				{
 					"id": "spell:258",
 					"name": "Siege Ram",
-					"sub": "\"drai krak ul\", level 75, 30 mana, cooldown 9 s",
+					"sub": "\"drai krak ul\", level 75, 30 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4494,7 +4494,7 @@
 								["Words", "drai krak ul"],
 								["Level", "75"],
 								["Mana", "30"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -4505,7 +4505,7 @@
 				{
 					"id": "spell:285",
 					"name": "Sunflare Trap",
-					"sub": "\"rhut sol orr\", level 75, 95 mana, cooldown 9 s",
+					"sub": "\"rhut sol orr\", level 75, 95 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4522,7 +4522,7 @@
 								["Words", "rhut sol orr"],
 								["Level", "75"],
 								["Mana", "95"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye, Beastmaster"]
 							]
@@ -4533,7 +4533,7 @@
 				{
 					"id": "spell:312",
 					"name": "Static Orb",
-					"sub": "\"drai zhul rek\", level 75, 150 mana, cooldown 9 s",
+					"sub": "\"drai zhul rek\", level 75, 150 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4550,7 +4550,7 @@
 								["Words", "drai zhul rek"],
 								["Level", "75"],
 								["Mana", "150"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Elementalist, Illusionist"]
 							]
@@ -4561,7 +4561,7 @@
 				{
 					"id": "spell:339",
 					"name": "Caltrop Scatter",
-					"sub": "\"drai shur grund\", level 75, 68 mana, cooldown 9 s",
+					"sub": "\"drai shur grund\", level 75, 68 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4578,7 +4578,7 @@
 								["Words", "drai shur grund"],
 								["Level", "75"],
 								["Mana", "68"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -4589,7 +4589,7 @@
 				{
 					"id": "spell:366",
 					"name": "Plague Pit",
-					"sub": "\"drai putr mur\", level 75, 80 mana, cooldown 9 s",
+					"sub": "\"drai putr mur\", level 75, 80 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4606,7 +4606,7 @@
 								["Words", "drai putr mur"],
 								["Level", "75"],
 								["Mana", "80"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -4617,7 +4617,7 @@
 				{
 					"id": "spell:393",
 					"name": "Mist Ring",
-					"sub": "\"drai nebh dhun\", level 75, 50 mana, cooldown 9 s",
+					"sub": "\"drai nebh dhun\", level 75, 50 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4634,7 +4634,7 @@
 								["Words", "drai nebh dhun"],
 								["Level", "75"],
 								["Mana", "50"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -4645,7 +4645,7 @@
 				{
 					"id": "spell:420",
 					"name": "Hallowed Spear",
-					"sub": "\"kah sol lanc hal\", level 75, 81 mana, cooldown 9 s",
+					"sub": "\"kah sol lanc hal\", level 75, 81 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4662,7 +4662,7 @@
 								["Words", "kah sol lanc hal"],
 								["Level", "75"],
 								["Mana", "81"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -4673,7 +4673,7 @@
 				{
 					"id": "spell:121",
 					"name": "Hallowed Cut",
-					"sub": "\"kah sol brak\", level 80, 60 mana, cooldown 7 s",
+					"sub": "\"kah sol brak\", level 80, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4690,7 +4690,7 @@
 								["Words", "kah sol brak"],
 								["Level", "80"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -4760,7 +4760,7 @@
 				{
 					"id": "spell:84",
 					"name": "Quaking Stomp",
-					"sub": "\"drai krak dhun\", level 90, 60 mana, cooldown 7 s",
+					"sub": "\"drai krak dhun\", level 90, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4777,7 +4777,7 @@
 								["Words", "drai krak dhun"],
 								["Level", "90"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Iron Sage"]
 							]
@@ -4816,7 +4816,7 @@
 				{
 					"id": "spell:138",
 					"name": "Heretic's Brand",
-					"sub": "\"kah sol putr\", level 90, 90 mana, cooldown 13 s",
+					"sub": "\"kah sol putr\", level 90, 90 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -4833,7 +4833,7 @@
 								["Words", "kah sol putr"],
 								["Level", "90"],
 								["Mana", "90"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Inquisitor"]
 							]
@@ -5040,7 +5040,7 @@
 				{
 					"id": "spell:45",
 					"name": "Gutting Slash",
-					"sub": "\"kah vorn kaen\", level 100, 60 mana, cooldown 7 s",
+					"sub": "\"kah vorn kaen\", level 100, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5057,7 +5057,7 @@
 								["Words", "kah vorn kaen"],
 								["Level", "100"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -5068,7 +5068,7 @@
 				{
 					"id": "spell:68",
 					"name": "Pressure Points",
-					"sub": "\"kah mynd dhun\", level 100, 70 mana, cooldown 7 s",
+					"sub": "\"kah mynd dhun\", level 100, 70 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5085,7 +5085,7 @@
 								["Words", "kah mynd dhun"],
 								["Level", "100"],
 								["Mana", "70"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Shadowfist"]
 							]
@@ -5152,7 +5152,7 @@
 				{
 					"id": "spell:183",
 					"name": "Soul Rot",
-					"sub": "\"kah nyx putr\", level 100, 130 mana, cooldown 11 s",
+					"sub": "\"kah nyx putr\", level 100, 130 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5169,7 +5169,7 @@
 								["Words", "kah nyx putr"],
 								["Level", "100"],
 								["Mana", "130"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Lich"]
 							]
@@ -5236,7 +5236,7 @@
 				{
 					"id": "spell:216",
 					"name": "Blessed Earth",
-					"sub": "\"drai vas sol hal\", level 100, 210 mana, cooldown 9 s",
+					"sub": "\"drai vas sol hal\", level 100, 210 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5253,7 +5253,7 @@
 								["Words", "drai vas sol hal"],
 								["Level", "100"],
 								["Mana", "210"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye, Beastmaster"]
 							]
@@ -5290,7 +5290,7 @@
 				{
 					"id": "spell:240",
 					"name": "Shadow Step",
-					"sub": "\"ash umh\", level 100, 90 mana, cooldown 13 s",
+					"sub": "\"ash umh\", level 100, 90 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5307,7 +5307,7 @@
 								["Words", "ash umh"],
 								["Level", "100"],
 								["Mana", "90"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -5458,7 +5458,7 @@
 				{
 					"id": "spell:228",
 					"name": "Shattered Psyche",
-					"sub": "\"kah mynd frak\", level 110, 120 mana, cooldown 9 s",
+					"sub": "\"kah mynd frak\", level 110, 120 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -5475,7 +5475,7 @@
 								["Words", "kah mynd frak"],
 								["Level", "110"],
 								["Mana", "120"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Illusionist"]
 							]
@@ -6130,7 +6130,7 @@
 				{
 					"id": "spell:244",
 					"name": "Iaijutsu",
-					"sub": "\"kah gal kaen\", level 120, 210 mana, cooldown 13 s",
+					"sub": "\"kah gal kaen\", level 120, 210 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -6147,7 +6147,7 @@
 								["Words", "kah gal kaen"],
 								["Level", "120"],
 								["Mana", "210"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Samurai"]
 							]
@@ -6242,7 +6242,7 @@
 				{
 					"id": "spell:24",
 					"name": "Phantom Needles",
-					"sub": "\"kah mynd sag\", level 130, 275 mana, cooldown 11 s",
+					"sub": "\"kah mynd sag\", level 130, 275 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -6259,7 +6259,7 @@
 								["Words", "kah mynd sag"],
 								["Level", "130"],
 								["Mana", "275"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -6853,7 +6853,7 @@
 				{
 					"id": "spell:69",
 					"name": "Shadowfist Flurry",
-					"sub": "\"kah gal umh dhun\", level 150, 180 mana, cooldown 13 s",
+					"sub": "\"kah gal umh dhun\", level 150, 180 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -6870,7 +6870,7 @@
 								["Words", "kah gal umh dhun"],
 								["Level", "150"],
 								["Mana", "180"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Shadowfist"]
 							]
@@ -7156,7 +7156,7 @@
 				{
 					"id": "spell:259",
 					"name": "Warbrand Cleave",
-					"sub": "\"kah hrun xir\", level 150, 24 mana, cooldown 11 s",
+					"sub": "\"kah hrun xir\", level 150, 24 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7173,7 +7173,7 @@
 								["Words", "kah hrun xir"],
 								["Level", "150"],
 								["Mana", "24"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -7240,7 +7240,7 @@
 				{
 					"id": "spell:286",
 					"name": "Lance of Morning",
-					"sub": "\"kah lyss lanc\", level 150, 109 mana, cooldown 11 s",
+					"sub": "\"kah lyss lanc\", level 150, 109 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7257,7 +7257,7 @@
 								["Words", "kah lyss lanc"],
 								["Level", "150"],
 								["Mana", "109"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye, Beastmaster"]
 							]
@@ -7324,7 +7324,7 @@
 				{
 					"id": "spell:313",
 					"name": "Weave Rupture",
-					"sub": "\"drai riv orr\", level 150, 630 mana, cooldown 11 s",
+					"sub": "\"drai riv orr\", level 150, 630 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7341,7 +7341,7 @@
 								["Words", "drai riv orr"],
 								["Level", "150"],
 								["Mana", "630"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Elementalist, Illusionist"]
 							]
@@ -7408,7 +7408,7 @@
 				{
 					"id": "spell:340",
 					"name": "Shadow Cut Cross",
-					"sub": "\"drai umh xir\", level 150, 70 mana, cooldown 11 s",
+					"sub": "\"drai umh xir\", level 150, 70 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7425,7 +7425,7 @@
 								["Words", "drai umh xir"],
 								["Level", "150"],
 								["Mana", "70"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -7492,7 +7492,7 @@
 				{
 					"id": "spell:367",
 					"name": "Soul Lance",
-					"sub": "\"kah anh lanc\", level 150, 270 mana, cooldown 11 s",
+					"sub": "\"kah anh lanc\", level 150, 270 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7509,7 +7509,7 @@
 								["Words", "kah anh lanc"],
 								["Level", "150"],
 								["Mana", "270"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -7576,7 +7576,7 @@
 				{
 					"id": "spell:394",
 					"name": "Seven Point Strike",
-					"sub": "\"kah shur dhun\", level 150, 30 mana, cooldown 11 s",
+					"sub": "\"kah shur dhun\", level 150, 30 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7593,7 +7593,7 @@
 								["Words", "kah shur dhun"],
 								["Level", "150"],
 								["Mana", "30"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -7660,7 +7660,7 @@
 				{
 					"id": "spell:421",
 					"name": "Dawn Seal",
-					"sub": "\"drai sol hal judh\", level 150, 50 mana, cooldown 11 s",
+					"sub": "\"drai sol hal judh\", level 150, 50 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7677,7 +7677,7 @@
 								["Words", "drai sol hal judh"],
 								["Level", "150"],
 								["Mana", "50"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -7772,7 +7772,7 @@
 				{
 					"id": "spell:128",
 					"name": "Bell of Reckoning",
-					"sub": "\"drai sol krak\", level 160, 80 mana, cooldown 9 s",
+					"sub": "\"drai sol krak\", level 160, 80 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7789,7 +7789,7 @@
 								["Words", "drai sol krak"],
 								["Level", "160"],
 								["Mana", "80"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -7856,7 +7856,7 @@
 				{
 					"id": "spell:62",
 					"name": "Crescent Cut",
-					"sub": "\"drai kaen sol\", level 170, 85 mana, cooldown 9 s",
+					"sub": "\"drai kaen sol\", level 170, 85 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7873,7 +7873,7 @@
 								["Words", "drai kaen sol"],
 								["Level", "170"],
 								["Mana", "85"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Samurai"]
 							]
@@ -7884,7 +7884,7 @@
 				{
 					"id": "spell:118",
 					"name": "Soulrend Beam",
-					"sub": "\"kah nyx lanc\", level 170, 270 mana, cooldown 9 s",
+					"sub": "\"kah nyx lanc\", level 170, 270 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7901,7 +7901,7 @@
 								["Words", "kah nyx lanc"],
 								["Level", "170"],
 								["Mana", "270"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -7912,7 +7912,7 @@
 				{
 					"id": "spell:224",
 					"name": "Vaulting Cleave",
-					"sub": "\"kah brak skai\", level 170, 60 mana, cooldown 7 s",
+					"sub": "\"kah brak skai\", level 170, 60 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7927,7 +7927,7 @@
 								["Words", "kah brak skai"],
 								["Level", "170"],
 								["Mana", "60"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior"]
 							]
@@ -7938,7 +7938,7 @@
 				{
 					"id": "spell:266",
 					"name": "Rampart Shove",
-					"sub": "\"drai ghar ul\", level 170, 15 mana, cooldown 7 s",
+					"sub": "\"drai ghar ul\", level 170, 15 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7955,7 +7955,7 @@
 								["Words", "drai ghar ul"],
 								["Level", "170"],
 								["Mana", "15"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Juggernaut"]
 							]
@@ -7966,7 +7966,7 @@
 				{
 					"id": "spell:275",
 					"name": "Blood Arc",
-					"sub": "\"drai sang ul\", level 170, 16 mana, cooldown 7 s",
+					"sub": "\"drai sang ul\", level 170, 16 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -7983,7 +7983,7 @@
 								["Words", "drai sang ul"],
 								["Level", "170"],
 								["Mana", "16"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Berserker"]
 							]
@@ -7994,7 +7994,7 @@
 				{
 					"id": "spell:293",
 					"name": "Mark Detonation",
-					"sub": "\"kah judh orr\", level 170, 189 mana, cooldown 7 s",
+					"sub": "\"kah judh orr\", level 170, 189 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8011,7 +8011,7 @@
 								["Words", "kah judh orr"],
 								["Level", "170"],
 								["Mana", "189"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Deadeye"]
 							]
@@ -8022,7 +8022,7 @@
 				{
 					"id": "spell:302",
 					"name": "Thorned Net",
-					"sub": "\"drai brin thral\", level 170, 189 mana, cooldown 7 s",
+					"sub": "\"drai brin thral\", level 170, 189 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8039,7 +8039,7 @@
 								["Words", "drai brin thral"],
 								["Level", "170"],
 								["Mana", "189"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Beastmaster"]
 							]
@@ -8050,7 +8050,7 @@
 				{
 					"id": "spell:320",
 					"name": "Hailstorm Spiral",
-					"sub": "\"drai hyr spir\", level 170, 77 mana, cooldown 7 s",
+					"sub": "\"drai hyr spir\", level 170, 77 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8067,7 +8067,7 @@
 								["Words", "drai hyr spir"],
 								["Level", "170"],
 								["Mana", "77"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -8078,7 +8078,7 @@
 				{
 					"id": "spell:329",
 					"name": "Phantasm Swirl",
-					"sub": "\"drai wrai spir\", level 170, 540 mana, cooldown 7 s",
+					"sub": "\"drai wrai spir\", level 170, 540 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8095,7 +8095,7 @@
 								["Words", "drai wrai spir"],
 								["Level", "170"],
 								["Mana", "540"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -8106,7 +8106,7 @@
 				{
 					"id": "spell:347",
 					"name": "Shadow Clone Strike",
-					"sub": "\"kah nir umh\", level 170, 81 mana, cooldown 7 s",
+					"sub": "\"kah nir umh\", level 170, 81 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8123,7 +8123,7 @@
 								["Words", "kah nir umh"],
 								["Level", "170"],
 								["Mana", "81"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -8134,7 +8134,7 @@
 				{
 					"id": "spell:356",
 					"name": "Crescent Moon Wave",
-					"sub": "\"drai kaen ondr\", level 170, 270 mana, cooldown 7 s",
+					"sub": "\"drai kaen ondr\", level 170, 270 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8151,7 +8151,7 @@
 								["Words", "drai kaen ondr"],
 								["Level", "170"],
 								["Mana", "270"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Samurai"]
 							]
@@ -8162,7 +8162,7 @@
 				{
 					"id": "spell:374",
 					"name": "Soul Tether",
-					"sub": "\"kah anh thral\", level 170, 105 mana, cooldown 7 s",
+					"sub": "\"kah anh thral\", level 170, 105 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8179,7 +8179,7 @@
 								["Words", "kah anh thral"],
 								["Level", "170"],
 								["Mana", "105"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Lich"]
 							]
@@ -8190,7 +8190,7 @@
 				{
 					"id": "spell:383",
 					"name": "Ossuary Wall",
-					"sub": "\"drai oss mur\", level 170, 330 mana, cooldown 7 s",
+					"sub": "\"drai oss mur\", level 170, 330 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8207,7 +8207,7 @@
 								["Words", "drai oss mur"],
 								["Level", "170"],
 								["Mana", "330"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Bone Lord"]
 							]
@@ -8218,7 +8218,7 @@
 				{
 					"id": "spell:401",
 					"name": "Vanishing Kick",
-					"sub": "\"ash umh dhun\", level 170, 180 mana, cooldown 7 s",
+					"sub": "\"ash umh dhun\", level 170, 180 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8235,7 +8235,7 @@
 								["Words", "ash umh dhun"],
 								["Level", "170"],
 								["Mana", "180"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Shadowfist"]
 							]
@@ -8246,7 +8246,7 @@
 				{
 					"id": "spell:410",
 					"name": "Chi Wave",
-					"sub": "\"drai gor qhal\", level 170, 75 mana, cooldown 7 s",
+					"sub": "\"drai gor qhal\", level 170, 75 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8263,7 +8263,7 @@
 								["Words", "drai gor qhal"],
 								["Level", "170"],
 								["Mana", "75"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Iron Sage"]
 							]
@@ -8274,7 +8274,7 @@
 				{
 					"id": "spell:428",
 					"name": "Wheel of Judgement",
-					"sub": "\"kah sol spir judh\", level 170, 70 mana, cooldown 7 s",
+					"sub": "\"kah sol spir judh\", level 170, 70 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8291,7 +8291,7 @@
 								["Words", "kah sol spir judh"],
 								["Level", "170"],
 								["Mana", "70"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Inquisitor"]
 							]
@@ -8302,7 +8302,7 @@
 				{
 					"id": "spell:437",
 					"name": "Bastion Ring",
-					"sub": "\"drai sol ghar kal\", level 170, 75 mana, cooldown 7 s",
+					"sub": "\"drai sol ghar kal\", level 170, 75 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8319,7 +8319,7 @@
 								["Words", "drai sol ghar kal"],
 								["Level", "170"],
 								["Mana", "75"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Sentinel"]
 							]
@@ -8358,7 +8358,7 @@
 				{
 					"id": "spell:242",
 					"name": "Shuriken Barrage",
-					"sub": "\"drai vas shur\", level 180, 240 mana, cooldown 7 s",
+					"sub": "\"drai vas shur\", level 180, 240 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8375,7 +8375,7 @@
 								["Words", "drai vas shur"],
 								["Level", "180"],
 								["Mana", "240"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -8414,7 +8414,7 @@
 				{
 					"id": "spell:89",
 					"name": "Tidal Palm",
-					"sub": "\"drai hyr dhun\", level 190, 75 mana, cooldown 9 s",
+					"sub": "\"drai hyr dhun\", level 190, 75 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8431,7 +8431,7 @@
 								["Words", "drai hyr dhun"],
 								["Level", "190"],
 								["Mana", "75"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Iron Sage"]
 							]
@@ -8442,7 +8442,7 @@
 				{
 					"id": "spell:129",
 					"name": "Lance of Vigil",
-					"sub": "\"kah sol sag lanc\", level 190, 90 mana, cooldown 11 s",
+					"sub": "\"kah sol sag lanc\", level 190, 90 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8459,7 +8459,7 @@
 								["Words", "kah sol sag lanc"],
 								["Level", "190"],
 								["Mana", "90"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor"]
 							]
@@ -8633,7 +8633,7 @@
 				{
 					"id": "spell:119",
 					"name": "Crypt Collapse",
-					"sub": "\"drai gal oss\", level 210, 415 mana, cooldown 13 s",
+					"sub": "\"drai gal oss\", level 210, 415 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8650,7 +8650,7 @@
 								["Words", "drai gal oss"],
 								["Level", "210"],
 								["Mana", "415"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Bone Lord"]
 							]
@@ -8715,7 +8715,7 @@
 				{
 					"id": "spell:9",
 					"name": "Rift Cleaver",
-					"sub": "\"kah rhim brak\", level 220, 55 mana, cooldown 11 s",
+					"sub": "\"kah rhim brak\", level 220, 55 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8732,7 +8732,7 @@
 								["Words", "kah rhim brak"],
 								["Level", "220"],
 								["Mana", "55"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut"]
 							]
@@ -8771,7 +8771,7 @@
 				{
 					"id": "spell:35",
 					"name": "Pack Howl",
-					"sub": "\"drai ferh ulv\", level 220, 160 mana, cooldown 7 s",
+					"sub": "\"drai ferh ulv\", level 220, 160 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -8788,7 +8788,7 @@
 								["Words", "drai ferh ulv"],
 								["Level", "220"],
 								["Mana", "160"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Beastmaster"]
 							]
@@ -9219,7 +9219,7 @@
 				{
 					"id": "spell:43",
 					"name": "Dreamrot",
-					"sub": "\"kah mynd putr\", level 230, 470 mana, cooldown 13 s",
+					"sub": "\"kah mynd putr\", level 230, 470 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9236,7 +9236,7 @@
 								["Words", "kah mynd putr"],
 								["Level", "230"],
 								["Mana", "470"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -9247,7 +9247,7 @@
 				{
 					"id": "spell:80",
 					"name": "Last Breath",
-					"sub": "\"kah nyx kaen\", level 230, 150 mana, cooldown 13 s",
+					"sub": "\"kah nyx kaen\", level 230, 150 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9264,7 +9264,7 @@
 								["Words", "kah nyx kaen"],
 								["Level", "230"],
 								["Mana", "150"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Samurai"]
 							]
@@ -9275,7 +9275,7 @@
 				{
 					"id": "spell:131",
 					"name": "Sanctum Verdict",
-					"sub": "\"kah sol judh brak\", level 230, 145 mana, cooldown 13 s",
+					"sub": "\"kah sol judh brak\", level 230, 145 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9292,7 +9292,7 @@
 								["Words", "kah sol judh brak"],
 								["Level", "230"],
 								["Mana", "145"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Sentinel"]
 							]
@@ -9331,7 +9331,7 @@
 				{
 					"id": "spell:134",
 					"name": "Gale Volley",
-					"sub": "\"ruan vert\", level 240, 110 mana, cooldown 11 s",
+					"sub": "\"ruan vert\", level 240, 110 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9348,7 +9348,7 @@
 								["Words", "ruan vert"],
 								["Level", "240"],
 								["Mana", "110"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye"]
 							]
@@ -9359,7 +9359,7 @@
 				{
 					"id": "spell:90",
 					"name": "Skysplitter Fist",
-					"sub": "\"kah gal sol dhun\", level 250, 220 mana, cooldown 13 s",
+					"sub": "\"kah gal sol dhun\", level 250, 220 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9376,7 +9376,7 @@
 								["Words", "kah gal sol dhun"],
 								["Level", "250"],
 								["Mana", "220"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist"]
 							]
@@ -9387,7 +9387,7 @@
 				{
 					"id": "spell:120",
 					"name": "Ossuary Surge",
-					"sub": "\"drai oss vael\", level 250, 365 mana, cooldown 11 s",
+					"sub": "\"drai oss vael\", level 250, 365 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9404,7 +9404,7 @@
 								["Words", "drai oss vael"],
 								["Level", "250"],
 								["Mana", "365"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Bone Lord"]
 							]
@@ -9415,7 +9415,7 @@
 				{
 					"id": "spell:213",
 					"name": "Primordial Squall",
-					"sub": "\"drai gal vas stoma\", level 250, 720 mana, cooldown 7 s",
+					"sub": "\"drai gal vas stoma\", level 250, 720 mana, cooldown 8 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9432,7 +9432,7 @@
 								["Words", "drai gal vas stoma"],
 								["Level", "250"],
 								["Mana", "720"],
-								["Cooldown", "7 s"],
+								["Cooldown", "8 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -9443,7 +9443,7 @@
 				{
 					"id": "spell:250",
 					"name": "Crusader's Sweep",
-					"sub": "\"vyr sol zel\", level 250, 115 mana, cooldown 13 s",
+					"sub": "\"vyr sol zel\", level 250, 115 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9460,7 +9460,7 @@
 								["Words", "vyr sol zel"],
 								["Level", "250"],
 								["Mana", "115"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -9499,7 +9499,7 @@
 				{
 					"id": "spell:267",
 					"name": "Quake Stride",
-					"sub": "\"drai grund ash\", level 260, 33 mana, cooldown 9 s",
+					"sub": "\"drai grund ash\", level 260, 33 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9516,7 +9516,7 @@
 								["Words", "drai grund ash"],
 								["Level", "260"],
 								["Mana", "33"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Juggernaut"]
 							]
@@ -9527,7 +9527,7 @@
 				{
 					"id": "spell:276",
 					"name": "Ravager Leap",
-					"sub": "\"ash skai hrun\", level 260, 95 mana, cooldown 9 s",
+					"sub": "\"ash skai hrun\", level 260, 95 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9544,7 +9544,7 @@
 								["Words", "ash skai hrun"],
 								["Level", "260"],
 								["Mana", "95"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Berserker"]
 							]
@@ -9555,7 +9555,7 @@
 				{
 					"id": "spell:294",
 					"name": "Heartseeker",
-					"sub": "\"kah sekh judh\", level 260, 297 mana, cooldown 9 s",
+					"sub": "\"kah sekh judh\", level 260, 297 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9572,7 +9572,7 @@
 								["Words", "kah sekh judh"],
 								["Level", "260"],
 								["Mana", "297"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Deadeye"]
 							]
@@ -9583,7 +9583,7 @@
 				{
 					"id": "spell:303",
 					"name": "Alpha's Call",
-					"sub": "\"drai ferh rhov\", level 260, 160 mana, cooldown 9 s",
+					"sub": "\"drai ferh rhov\", level 260, 160 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9600,7 +9600,7 @@
 								["Words", "drai ferh rhov"],
 								["Level", "260"],
 								["Mana", "160"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Beastmaster"]
 							]
@@ -9611,7 +9611,7 @@
 				{
 					"id": "spell:321",
 					"name": "Thunder Cage",
-					"sub": "\"drai zhul mur\", level 260, 120 mana, cooldown 9 s",
+					"sub": "\"drai zhul mur\", level 260, 120 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9628,7 +9628,7 @@
 								["Words", "drai zhul mur"],
 								["Level", "260"],
 								["Mana", "120"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -9639,7 +9639,7 @@
 				{
 					"id": "spell:330",
 					"name": "False Floor",
-					"sub": "\"drai nir grund\", level 260, 624 mana, cooldown 9 s",
+					"sub": "\"drai nir grund\", level 260, 624 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9656,7 +9656,7 @@
 								["Words", "drai nir grund"],
 								["Level", "260"],
 								["Mana", "624"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -9667,7 +9667,7 @@
 				{
 					"id": "spell:348",
 					"name": "Smoke Serpent",
-					"sub": "\"drai nebh vex\", level 260, 85 mana, cooldown 9 s",
+					"sub": "\"drai nebh vex\", level 260, 85 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9684,7 +9684,7 @@
 								["Words", "drai nebh vex"],
 								["Level", "260"],
 								["Mana", "85"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -9695,7 +9695,7 @@
 				{
 					"id": "spell:357",
 					"name": "Wind Path Blade",
-					"sub": "\"ash ul kaen\", level 260, 85 mana, cooldown 9 s",
+					"sub": "\"ash ul kaen\", level 260, 85 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9712,7 +9712,7 @@
 								["Words", "ash ul kaen"],
 								["Level", "260"],
 								["Mana", "85"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Samurai"]
 							]
@@ -9723,7 +9723,7 @@
 				{
 					"id": "spell:375",
 					"name": "Withering Field",
-					"sub": "\"drai putr grund\", level 260, 180 mana, cooldown 9 s",
+					"sub": "\"drai putr grund\", level 260, 180 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9740,7 +9740,7 @@
 								["Words", "drai putr grund"],
 								["Level", "260"],
 								["Mana", "180"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Lich"]
 							]
@@ -9751,7 +9751,7 @@
 				{
 					"id": "spell:384",
 					"name": "Marrow Quake",
-					"sub": "\"drai oss grund\", level 260, 150 mana, cooldown 9 s",
+					"sub": "\"drai oss grund\", level 260, 150 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9768,7 +9768,7 @@
 								["Words", "drai oss grund"],
 								["Level", "260"],
 								["Mana", "150"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Bone Lord"]
 							]
@@ -9779,7 +9779,7 @@
 				{
 					"id": "spell:402",
 					"name": "Dark Meridian",
-					"sub": "\"hesh umh mynd\", level 260, 63 mana, cooldown 9 s",
+					"sub": "\"hesh umh mynd\", level 260, 63 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9796,7 +9796,7 @@
 								["Words", "hesh umh mynd"],
 								["Level", "260"],
 								["Mana", "63"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Shadowfist"]
 							]
@@ -9807,7 +9807,7 @@
 				{
 					"id": "spell:411",
 					"name": "Mountain Stomp",
-					"sub": "\"drai grund krak\", level 260, 60 mana, cooldown 9 s",
+					"sub": "\"drai grund krak\", level 260, 60 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9824,7 +9824,7 @@
 								["Words", "drai grund krak"],
 								["Level", "260"],
 								["Mana", "60"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Iron Sage"]
 							]
@@ -9835,7 +9835,7 @@
 				{
 					"id": "spell:429",
 					"name": "Pillars of Wrath",
-					"sub": "\"drai xir sol khar\", level 260, 85 mana, cooldown 9 s",
+					"sub": "\"drai xir sol khar\", level 260, 85 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9852,7 +9852,7 @@
 								["Words", "drai xir sol khar"],
 								["Level", "260"],
 								["Mana", "85"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Inquisitor"]
 							]
@@ -9863,7 +9863,7 @@
 				{
 					"id": "spell:438",
 					"name": "Guardian's Lance",
-					"sub": "\"kah sol aeg lanc\", level 260, 90 mana, cooldown 9 s",
+					"sub": "\"kah sol aeg lanc\", level 260, 90 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9880,7 +9880,7 @@
 								["Words", "kah sol aeg lanc"],
 								["Level", "260"],
 								["Mana", "90"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Sentinel"]
 							]
@@ -9891,7 +9891,7 @@
 				{
 					"id": "spell:164",
 					"name": "Shuriken Tempest",
-					"sub": "\"kah sai vas hyr\", level 270, 360 mana, cooldown 13 s",
+					"sub": "\"kah sai vas hyr\", level 270, 360 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9908,7 +9908,7 @@
 								["Words", "kah sai vas hyr"],
 								["Level", "270"],
 								["Mana", "360"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -9919,7 +9919,7 @@
 				{
 					"id": "spell:193",
 					"name": "Splinter Volley",
-					"sub": "\"vael oss sag\", level 270, 400 mana, cooldown 13 s",
+					"sub": "\"vael oss sag\", level 270, 400 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9936,7 +9936,7 @@
 								["Words", "vael oss sag"],
 								["Level", "270"],
 								["Mana", "400"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -9947,7 +9947,7 @@
 				{
 					"id": "spell:219",
 					"name": "Hail of Dawn",
-					"sub": "\"drai gal vas sol volv\", level 280, 480 mana, cooldown 13 s",
+					"sub": "\"drai gal vas sol volv\", level 280, 480 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9964,7 +9964,7 @@
 								["Words", "drai gal vas sol volv"],
 								["Level", "280"],
 								["Mana", "480"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye"]
 							]
@@ -9975,7 +9975,7 @@
 				{
 					"id": "spell:231",
 					"name": "Tear in the Weave",
-					"sub": "\"drai zhul riv\", level 280, 780 mana, cooldown 13 s",
+					"sub": "\"drai zhul riv\", level 280, 780 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -9992,7 +9992,7 @@
 								["Words", "drai zhul riv"],
 								["Level", "280"],
 								["Mana", "780"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -10003,7 +10003,7 @@
 				{
 					"id": "spell:206",
 					"name": "Doomtide",
-					"sub": "\"drai zhul infr doma\", level 300, 1150 mana, cooldown 13 s",
+					"sub": "\"drai zhul infr doma\", level 300, 1150 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10020,7 +10020,7 @@
 								["Words", "drai zhul infr doma"],
 								["Level", "300"],
 								["Mana", "1150"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -10451,7 +10451,7 @@
 				{
 					"id": "spell:29",
 					"name": "Bastion Cry",
-					"sub": "\"vok gal rhov kor\", level 340, 80 mana, cooldown 13 s",
+					"sub": "\"vok gal rhov kor\", level 340, 80 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10468,7 +10468,7 @@
 								["Words", "vok gal rhov kor"],
 								["Level", "340"],
 								["Mana", "80"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -10479,7 +10479,7 @@
 				{
 					"id": "spell:58",
 					"name": "Anvil Fall",
-					"sub": "\"kah gal brak thun\", level 380, 110 mana, cooldown 9 s",
+					"sub": "\"kah gal brak thun\", level 380, 110 mana, cooldown 10 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10496,7 +10496,7 @@
 								["Words", "kah gal brak thun"],
 								["Level", "380"],
 								["Mana", "110"],
-								["Cooldown", "9 s"],
+								["Cooldown", "10 s"],
 								["Kind", "Attack"],
 								["Classes", "Juggernaut"]
 							]
@@ -10535,7 +10535,7 @@
 				{
 					"id": "spell:268",
 					"name": "Colossus Rebound",
-					"sub": "\"kah zarn ghar\", level 380, 99 mana, cooldown 11 s",
+					"sub": "\"kah zarn ghar\", level 380, 99 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10552,7 +10552,7 @@
 								["Words", "kah zarn ghar"],
 								["Level", "380"],
 								["Mana", "99"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Juggernaut"]
 							]
@@ -10563,7 +10563,7 @@
 				{
 					"id": "spell:277",
 					"name": "Red Maelstrom",
-					"sub": "\"drai cruor spir\", level 380, 25 mana, cooldown 11 s",
+					"sub": "\"drai cruor spir\", level 380, 25 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10580,7 +10580,7 @@
 								["Words", "drai cruor spir"],
 								["Level", "380"],
 								["Mana", "25"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Berserker"]
 							]
@@ -10591,7 +10591,7 @@
 				{
 					"id": "spell:295",
 					"name": "Crossfire",
-					"sub": "\"drai xir zhul\", level 380, 486 mana, cooldown 11 s",
+					"sub": "\"drai xir zhul\", level 380, 486 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10608,7 +10608,7 @@
 								["Words", "drai xir zhul"],
 								["Level", "380"],
 								["Mana", "486"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Deadeye"]
 							]
@@ -10619,7 +10619,7 @@
 				{
 					"id": "spell:304",
 					"name": "Hawk Dive",
-					"sub": "\"kah ferh zarn\", level 380, 104 mana, cooldown 11 s",
+					"sub": "\"kah ferh zarn\", level 380, 104 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10636,7 +10636,7 @@
 								["Words", "kah ferh zarn"],
 								["Level", "380"],
 								["Mana", "104"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Beastmaster"]
 							]
@@ -10647,7 +10647,7 @@
 				{
 					"id": "spell:322",
 					"name": "Elemental Convergence",
-					"sub": "\"drai pyr hyr zhul\", level 380, 100 mana, cooldown 11 s",
+					"sub": "\"drai pyr hyr zhul\", level 380, 100 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10664,7 +10664,7 @@
 								["Words", "drai pyr hyr zhul"],
 								["Level", "380"],
 								["Mana", "100"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -10675,7 +10675,7 @@
 				{
 					"id": "spell:331",
 					"name": "Kaleidoscope Ray",
-					"sub": "\"drai spek lyss\", level 380, 345 mana, cooldown 11 s",
+					"sub": "\"drai spek lyss\", level 380, 345 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10692,7 +10692,7 @@
 								["Words", "drai spek lyss"],
 								["Level", "380"],
 								["Mana", "345"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Illusionist"]
 							]
@@ -10703,7 +10703,7 @@
 				{
 					"id": "spell:349",
 					"name": "Moonless Drop",
-					"sub": "\"kah skai nyx\", level 380, 324 mana, cooldown 11 s",
+					"sub": "\"kah skai nyx\", level 380, 324 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10720,7 +10720,7 @@
 								["Words", "kah skai nyx"],
 								["Level", "380"],
 								["Mana", "324"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Ninja"]
 							]
@@ -10731,7 +10731,7 @@
 				{
 					"id": "spell:358",
 					"name": "Falling Petal Counter",
-					"sub": "\"tor ryx rhim\", level 380, 189 mana, cooldown 11 s",
+					"sub": "\"tor ryx rhim\", level 380, 189 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10748,7 +10748,7 @@
 								["Words", "tor ryx rhim"],
 								["Level", "380"],
 								["Mana", "189"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Samurai"]
 							]
@@ -10759,7 +10759,7 @@
 				{
 					"id": "spell:376",
 					"name": "Phylactery Burst",
-					"sub": "\"drai anh orr\", level 380, 310 mana, cooldown 11 s",
+					"sub": "\"drai anh orr\", level 380, 310 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10776,7 +10776,7 @@
 								["Words", "drai anh orr"],
 								["Level", "380"],
 								["Mana", "310"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Lich"]
 							]
@@ -10787,7 +10787,7 @@
 				{
 					"id": "spell:385",
 					"name": "Legion March",
-					"sub": "\"drai kal oss ash\", level 380, 375 mana, cooldown 11 s",
+					"sub": "\"drai kal oss ash\", level 380, 375 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10804,7 +10804,7 @@
 								["Words", "drai kal oss ash"],
 								["Level", "380"],
 								["Mana", "375"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Bone Lord"]
 							]
@@ -10815,7 +10815,7 @@
 				{
 					"id": "spell:403",
 					"name": "Eclipse Fists",
-					"sub": "\"drai umh dhun\", level 380, 162 mana, cooldown 11 s",
+					"sub": "\"drai umh dhun\", level 380, 162 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10832,7 +10832,7 @@
 								["Words", "drai umh dhun"],
 								["Level", "380"],
 								["Mana", "162"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Shadowfist"]
 							]
@@ -10843,7 +10843,7 @@
 				{
 					"id": "spell:412",
 					"name": "Five Element Chain",
-					"sub": "\"kah zarn dhun\", level 380, 180 mana, cooldown 11 s",
+					"sub": "\"kah zarn dhun\", level 380, 180 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10860,7 +10860,7 @@
 								["Words", "kah zarn dhun"],
 								["Level", "380"],
 								["Mana", "180"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Iron Sage"]
 							]
@@ -10871,7 +10871,7 @@
 				{
 					"id": "spell:430",
 					"name": "Inquest Fire",
-					"sub": "\"drai gal pyr judh\", level 380, 115 mana, cooldown 11 s",
+					"sub": "\"drai gal pyr judh\", level 380, 115 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10888,7 +10888,7 @@
 								["Words", "drai gal pyr judh"],
 								["Level", "380"],
 								["Mana", "115"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Inquisitor"]
 							]
@@ -10899,7 +10899,7 @@
 				{
 					"id": "spell:439",
 					"name": "Sanctuary Quake",
-					"sub": "\"drai sol hal krak\", level 380, 90 mana, cooldown 11 s",
+					"sub": "\"drai sol hal krak\", level 380, 90 mana, cooldown 12 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10916,7 +10916,7 @@
 								["Words", "drai sol hal krak"],
 								["Level", "380"],
 								["Mana", "90"],
-								["Cooldown", "11 s"],
+								["Cooldown", "12 s"],
 								["Kind", "Attack"],
 								["Classes", "Sentinel"]
 							]
@@ -10927,7 +10927,7 @@
 				{
 					"id": "spell:144",
 					"name": "Twin Verdict",
-					"sub": "\"kah gal sol judh vael\", level 400, 540 mana, cooldown 13 s",
+					"sub": "\"kah gal sol judh vael\", level 400, 540 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10944,7 +10944,7 @@
 								["Words", "kah gal sol judh vael"],
 								["Level", "400"],
 								["Mana", "540"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Deadeye"]
 							]
@@ -10955,7 +10955,7 @@
 				{
 					"id": "spell:146",
 					"name": "Glacial Doom",
-					"sub": "\"drai hyr infr doma\", level 420, 1650 mana, cooldown 13 s",
+					"sub": "\"drai hyr infr doma\", level 420, 1650 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -10972,7 +10972,7 @@
 								["Words", "drai hyr infr doma"],
 								["Level", "420"],
 								["Mana", "1650"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Elementalist"]
 							]
@@ -11179,7 +11179,7 @@
 				{
 					"id": "spell:142",
 					"name": "Keepfall",
-					"sub": "\"vok aeg thun brak\", level 500, 30 mana, cooldown 13 s",
+					"sub": "\"vok aeg thun brak\", level 500, 30 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11196,7 +11196,7 @@
 								["Words", "vok aeg thun brak"],
 								["Level", "500"],
 								["Mana", "30"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Warrior, Juggernaut, Berserker"]
 							]
@@ -11207,7 +11207,7 @@
 				{
 					"id": "spell:149",
 					"name": "Moonshard Rain",
-					"sub": "\"drai lun sag vex\", level 500, 576 mana, cooldown 13 s",
+					"sub": "\"drai lun sag vex\", level 500, 576 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11224,7 +11224,7 @@
 								["Words", "drai lun sag vex"],
 								["Level", "500"],
 								["Mana", "576"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Ranger, Deadeye, Beastmaster"]
 							]
@@ -11235,7 +11235,7 @@
 				{
 					"id": "spell:152",
 					"name": "Prismatic Rupture",
-					"sub": "\"drai zhul prys vael\", level 500, 840 mana, cooldown 13 s",
+					"sub": "\"drai zhul prys vael\", level 500, 840 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11252,7 +11252,7 @@
 								["Words", "drai zhul prys vael"],
 								["Level", "500"],
 								["Mana", "840"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Mystic, Elementalist, Illusionist"]
 							]
@@ -11263,7 +11263,7 @@
 				{
 					"id": "spell:155",
 					"name": "Eclipse Edge",
-					"sub": "\"kah ecl nyx kaen\", level 500, 180 mana, cooldown 13 s",
+					"sub": "\"kah ecl nyx kaen\", level 500, 180 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11280,7 +11280,7 @@
 								["Words", "kah ecl nyx kaen"],
 								["Level", "500"],
 								["Mana", "180"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Thief, Ninja, Samurai"]
 							]
@@ -11291,7 +11291,7 @@
 				{
 					"id": "spell:158",
 					"name": "Soulflay Wave",
-					"sub": "\"drai oss flay vael\", level 500, 498 mana, cooldown 13 s",
+					"sub": "\"drai oss flay vael\", level 500, 498 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11308,7 +11308,7 @@
 								["Words", "drai oss flay vael"],
 								["Level", "500"],
 								["Mana", "498"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Necromancer, Lich, Bone Lord"]
 							]
@@ -11319,7 +11319,7 @@
 				{
 					"id": "spell:172",
 					"name": "Thousand-Echo Palm",
-					"sub": "\"kah mil ech dhun\", level 500, 264 mana, cooldown 13 s",
+					"sub": "\"kah mil ech dhun\", level 500, 264 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11336,7 +11336,7 @@
 								["Words", "kah mil ech dhun"],
 								["Level", "500"],
 								["Mana", "264"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Monk, Shadowfist, Iron Sage"]
 							]
@@ -11347,7 +11347,7 @@
 				{
 					"id": "spell:177",
 					"name": "Pyre of Absolution",
-					"sub": "\"kah sol pyr absl\", level 500, 174 mana, cooldown 13 s",
+					"sub": "\"kah sol pyr absl\", level 500, 174 mana, cooldown 14 s",
 					"color": "#9fdc7f",
 					"sections": [
 						{
@@ -11364,7 +11364,7 @@
 								["Words", "kah sol pyr absl"],
 								["Level", "500"],
 								["Mana", "174"],
-								["Cooldown", "13 s"],
+								["Cooldown", "14 s"],
 								["Kind", "Attack"],
 								["Classes", "Templar, Inquisitor, Sentinel"]
 							]
@@ -12847,7 +12847,7 @@
 						{
 							"h": "Effect",
 							"p": [
-								"Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 0% to 37% less, by class."
+								"Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 3% to 33% less, by class."
 							]
 						},
 						{"h": "Who", "p": ["Classes: every class."]}
