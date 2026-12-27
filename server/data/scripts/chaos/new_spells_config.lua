@@ -24,7 +24,7 @@ C.SLOTS = {"A1", "A2", "A3", "A4", "A5", "aura", "buff", "debuff", "heal"}
 
 -- the attacks' fixed cooldown rungs (ms): the new spells are not ranked by rotation_sim.py --ladder; the old ones keep their rungs.
 -- A5 (the phased ultimate) is out of the rotation of 5 and out of the ladder, like the line quests' ultimates.
-C.RUNGS = {A1 = 4000, A2 = 7000, A3 = 9000, A4 = 11000, A5 = 45000}
+C.RUNGS = {A1 = 4000, A2 = 8000, A3 = 10000, A4 = 12000, A5 = 45000}
 C.GROUP_COOLDOWN = 2000
 
 -- the level of each slot: a starting class / an advanced class

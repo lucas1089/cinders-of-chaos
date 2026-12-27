@@ -355,7 +355,7 @@ def check_facts(t, levels, pins):
 
 
 # the most the spells of the two melee lines deal from reach 3+ (weakness_config.lua pins; O982: 0.45 for both before the new spells)
-FAR_SPELLS = {'Warrior': 0.50, 'Templar': 0.66}
+FAR_SPELLS = {'Warrior': 0.52, 'Templar': 0.73}
 
 
 def intended(t, levels, conf):

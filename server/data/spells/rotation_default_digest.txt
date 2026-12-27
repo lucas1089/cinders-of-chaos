@@ -1,1 +1,1 @@
-b6fbefe4118bd083a2ebe94cc32b8ab1c0c8823c505a64970ef359877f147143  default block of client/overlay/modules/game_helperrotation/autorotation_data.lua (rotation_sim.py --write-digest)
+9974affe37f0ef3305173c89e32a21331ccac1abc28a88eedf49748451962505  default block of client/overlay/modules/game_helperrotation/autorotation_data.lua (rotation_sim.py --write-digest)
