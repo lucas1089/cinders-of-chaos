@@ -2310,6 +2310,12 @@ return {
 		["%s has ended. This character is now a standard character: it keeps its level, skills, items and passive tree and can trade with everyone."] =
 			"%s acabou. Este personagem agora é um personagem padrão: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
 		["The season"] = "A temporada",
+		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
+			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
+		["Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."] =
+			"Não foi possível salvar a entrada na temporada agora. Entre de novo no jogo em instantes: ela é concluída, ou desfeita com tudo o que você tinha.",
+		["Joining the season was interrupted and undone: this character keeps everything it had."] =
+			"A entrada na temporada foi interrompida e desfeita: este personagem continua com tudo o que tinha.",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
 			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",
 		["%s %s: %s left. Adventure > Season shows your milestones."] =
@@ -4671,6 +4677,10 @@ return {
 			"Sua denúncia sobre %s foi enviada à equipe.",
 		["You cannot transfer gold to that character."] =
 			"Você não pode transferir ouro para esse personagem.",
+		["That character is still joining the season. Nothing was sent: try again after its next login."] =
+			"Esse personagem ainda está entrando na temporada. Nada foi enviado: tente de novo depois do próximo login dele.",
+		["That character could not be checked right now. Nothing was sent: try again in a moment."] =
+			"Não foi possível verificar esse personagem agora. Nada foi enviado: tente de novo em instantes.",
 		["Season characters can only transfer gold to characters of the same season."] =
 			"Personagens de temporada só podem transferir ouro para personagens da mesma temporada.",
 		["Self-Found characters cannot send or receive gold."] =

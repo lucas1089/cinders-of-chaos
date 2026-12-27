@@ -100,8 +100,10 @@ com o provedor. A latência ainda precisa ser medida.
       Testar login, troca de mapa e reconexão pelo túnel. A ponte na porta 8099 deve permanecer local.
 - [ ] Conferir o acesso administrativo por uma segunda sessão e o console de recuperação do provedor.
       Se o túnel falhar, manter a última rota funcional até corrigir a causa.
-- [ ] Deixar desligados, para o endereço do jogo, o modo "Under Attack" e o "Bot Fight Mode". O cliente do jogo não
-      consegue responder a essas telas, e o login falharia.
+- [ ] Deixar o "Bot Fight Mode" desligado no domínio todo (ele não tem exceção por regra, segundo
+      developers.cloudflare.com/bots/get-started/bot-fight-mode). Só o modo "Under Attack" pode ser definido por
+      endereço, com uma Configuration Rule que mantenha o endereço do jogo fora dele. O cliente do jogo não consegue
+      responder a essas telas, e o login falharia.
 - [ ] Jogar alguns dias com os dois caminhos abertos. Só depois tocar em Fechar portas.
 
 Depois da mudança, conferir as regras efetivas para IPv4 e IPv6. No modo túnel, as portas 7171 e 7172 deixam de

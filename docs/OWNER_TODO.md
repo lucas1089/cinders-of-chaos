@@ -99,7 +99,7 @@ each is under "Decided" with its reason. Left here: what needs the owner's own a
 Claude does not change these. Each names the two places that disagree.
 
 1. **maxPlayers.** 400 at launch in docs/LAUNCH.md (lines 97, 113, 575), docs/BETA.md section 2 and the "Decided" note
-   below. docs/BETA_READINESS.md B6 and L5 say 400 failed the load test with packs on a 4 vCPU 2.1 GHz box and the cap is
+   below. docs/BETA_READINESS.md B5 and L7 say 400 failed the load test with packs on a 4 vCPU 2.1 GHz box and the cap is
    the owner's call. A run at 300 and 400 bots on the real host settles it.
 2. **Creator share.** The Donation Terms section 7 (docs/legal/donations.en.md and donations.pt-BR.md) say 10 % and name no
    launch bonus. `creator_codes_config.lua` pays 15 % for 30 days from the launch (`launchBonusPct`). Section 8 of the same

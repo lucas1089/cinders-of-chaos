@@ -1059,6 +1059,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102700 - 7102719 | Ember Cache (`embercache_config.lua` `storage`): +0 week, +1 week points, +2 milestones given, +3 Sparks this week, +4 day, +5 day points, +6 day points before the bonus, +7 Spark lit, +8 kills toward the next point, +9..+12 points today of the capped sources (kill, elite, craft, offering); +13..19 free |
 | 7102720 - 7102739 | day book (`embercache_config.lua` `daybook`): +0 day, +1/+2 experience (hi x 1e9 + lo), +3 kills, +4/+5 loot gold, +6/+7 supplies gold, +8 orbs, +9 uniques, +10 rarity items, +11 deaths, +12 level at the day's start, +13 seconds played, +14 Ember points; +15..19 free |
 | 7102750 - 7102779 | tutorial reset (`Chaos.storage.tutorialSnapshot`, `newplayer_core.lua` `NP.SNAP`): +0 saved, +1 level, +2/+3 experience (hi x 1e9 + lo), +4 magic level, +5 mana spent, +6 max health, +7 max mana, +8 capacity, +9 leather armors, +10 orbs, +11..+17 skill levels, +18..+24 skill tries; +25..29 free |
+| 7102745 - 7102749 | seasons (`Chaos.storage.seasonJoin`, season.lua, O1186): +0 the season whose join this save of the character holds, until the join is settled; +1..4 free |
 | 7102740 - 7102744 | gentle deaths (`gentledeath_config.lua` `storage`): +0 day of the last first-death-of-the-day discount, +1 Eternal Blessing owned; +2..4 free |
 | 7102500 - 7102509 | Paragon exchange (`Chaos.storage.paragonConverted`, "Soft caps, Paragon Mastery and totals (O146)"): +0 free passive tree points exchanged for Paragon points (subtracted from the tree's points, added to Paragon's); +1 `paragonLegacy`: the Paragon points the O135 track change took, given back once at the first login after the fix (-1 = not yet, O174); +2 `treeCapMigrated`: the O899 tree cap migration ran (version); +3 `treeCapLegacy`: tree points the O899 bands and cap took, now Paragon points; +4..9 free |
 | 7102400 - 7102409 | time-friendly progression (`catchup_config.lua` `storage`): +0 rested pool (centi-minutes), +1 day of the last low stamina notice, +2 the returning boost this character was welcomed for; +3 bounty rerolls held (`bounty_config.lua` `rerollStorage`), +4 kill task board rerolls held, +5 the task day of +6, +6 the board rerolls used that day (`bestiary_config.lua` `rerollStorage`); +7..9 free |
@@ -17352,7 +17353,7 @@ resistance, the player lives.
 | Ascended Morvane | Dirge of the Empty Throne (channel + totem) | 9.0 s | Kill the Hollow Totem before the cast ends. |
 |  | Crown of Night (line of sight) | 3.5 s | Hide behind a pillar. |
 | Ascended Thalcyra | Skyfall (line of sight) | 3.5 s | Hide behind a pillar. |
-|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 60% of your health, a party splits it; nobody in it: 45% to all. |
+|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 35% of your health, a party splits it; nobody in it: 45% to all. |
 | Ysgrath the Cinderheart | The Last Light (channel + totem) | 9.0 s | Kill the Ember Totem before the cast ends. |
 |  | Cinder Wardstone (adds: immune) | 60% health | At 60% it is immune until the 3 Cinder Wardstones die. |
 |  | Cinderburn (stacks) | on its hits | Its hits stack Cinderburn (+4% damage taken): let it fall off between pulls. |
@@ -17376,7 +17377,7 @@ resistance, the player lives.
 |  | Furnace Heart (channel + totem) | 9.0 s | Kill the Bellows Totem (about 5 s alone) before the cast ends. |
 | Vaelith the Fallen Seraph | Fallen Cross (cross) | 2.7 s | Beams of light through her: stand on a diagonal. |
 |  | Judgement (follow) | 2.7 s + 1.5 s follow | It follows you, then stops: walk out. |
-|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 60% of your health; nobody in it: 45% to all. |
+|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 35% of your health; nobody in it: 45% to all. |
 |  | Gilded Ward (adds: shield) | 50% health | At 50% she takes 70% less damage until the 2 Gilded Wards die. |
 | Azhkarrath the Chained Wyrm | Pyre Breath (line) | 2.6 s | A three-wide beam towards you: sidestep. |
 |  | Chain Lash (ring) | 2.6 s | Her chains sweep a ring: hug her or run out. |
@@ -21448,6 +21449,22 @@ carried item, empties the bank balance, the Chaos bank stars and the supply stas
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a
 row in `chaos_season_players`; the look text says "He is a Season of Ash character [S1]." (after the season: "a veteran
 of ...").
+
+**A join is all or nothing (O1186).** The database and the character are saved apart, so `doJoin` works in steps:
+1. one transaction writes the row with `joined_at` = 0 and the mode: started. Nobody reads such a row as a season character;
+2. the character is wiped, gets its kit and a mark (`Chaos.storage.seasonJoin`), all in one save of the character;
+3. one transaction empties the stash and the bank stars, removes the choice of the creation and sets `joined_at`: joined.
+
+When step 1 fails, nothing was touched and the player is told to try again. When the save or step 3 fails, the character is
+taken out of the game at once, and a login is refused until step 3 can be done: a wiped character that has not joined is never
+in the game, where it could take things from others or hand over its kit. The next login settles
+it, also after a crash (`S.settleJoin`), by the mark: without it the save never happened, so the row goes and the character has
+everything it had (a choice of the creation is then joined again by itself); with it, step 3 is done. Asking again never gives
+a second kit. While such a character is offline its realm is `S.PENDING` (nobody's): bank transfers of gold and stars, mail, the
+market, the Orb Exchange and store gifts are refused before they leave the sender, also when its row
+or its name cannot be read, and when the season ended meanwhile (its next login then makes it a standard character). Update the
+engine (src-patch 0117) and the Lua together: without 0117 a connection lost inside a join could write half of it.
+`tests/season_join_atomic_test.lua` fails, or ends the server at, every database call and save of a join.
 
 **Joining at creation (the client's Create character).** The client's character creation (website/README.md "Client
 API") can pick the running season and a mode. The website then writes a row in `chaos_season_requests` (player,
@@ -41529,7 +41546,8 @@ never a guess.
 | `payments` | `pay-status`: providers, mock flag, Mercado Pago token kind | a mock provider; no payments status | no live provider; a Mercado Pago TEST token |
 | `test_files` | `zz_*` and `ztest*` under `data/scripts`, `ztest*` in the server folder | any (5 listed) | |
 | `timezone` | `chaos_timezone.py` (see Timezone guard) | not on the expected zone and offset | |
-| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value | without the flag, always: "owner decision: 300 or 400" |
+| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value; with `--beta` and no `--max-players`: anything other than 300 (B4) | without `--beta` or `--max-players`, always: "owner decision: 300 or 400" |
+| `wide_spell_ids` | `config.lua` `chaosWideSpellIds` | `false`, missing or unreadable (new spells need 16-bit ids; after `widespellids-on`, re-run `register_spells.py` / Atualizar servidor so commented spells are enabled, then restart) | |
 | `launch_date` | `launch_config.lua` `launch` (O463) | unreadable, not a date, off the hour, or different from `--launch` | `"open"`: "no launch date is set" |
 | `dates_season` | `season_config.lua` Season 1 (follows the launch, or its own date) | its own date that is not the launch, or any own date while the launch is open | |
 | `dates_pvp` | `battleground_config.lua` `season.epoch`, `weeks` | cannot read | the epoch is not the launch, or its own while open |
