@@ -378,6 +378,13 @@ I.NPC_WORDS = {
 	["sim"] = "yes", ["troca"] = "trade", ["trocar"] = "trade", ["comércio"] = "trade", ["comercio"] = "trade",
 	["comprar"] = "buy", ["vender"] = "sell", ["abrir"] = "open", ["melhorar"] = "upgrade", ["melhoria"] = "upgrade",
 	["lista"] = "list", ["vida"] = "health",
+	-- O1193: the words of the greetings in pt-BR
+	["contratos"] = "contracts", ["contrato"] = "contract", ["loja"] = "trade", ["história"] = "lore", ["historia"] = "lore",
+	["ascensão"] = "ascension", ["ascensao"] = "ascension", ["fichas"] = "tokens", ["sorte"] = "luck",
+	["provas"] = "trials", ["prova"] = "trial", ["fragmentos"] = "fragments", ["pináculo"] = "pinnacle", ["pinaculo"] = "pinnacle",
+	["avaliar"] = "appraise", ["demanda"] = "demand", ["apostar"] = "gamble", ["chances"] = "odds", ["caixas"] = "crates",
+	["serviços"] = "services", ["servicos"] = "services", ["baú"] = "stash", ["bau"] = "stash", ["chefes"] = "bosses",
+	["cargas"] = "charges",
 }
 function I.npcWords(msg)
 	if type(msg) ~= "string" then

@@ -47528,6 +47528,22 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
+## Clear NPC talk (O1193) (`data/npc/*.xml`, `chaos_faction_npc.lua`, `campaign_core.lua` `K.brief`, `i18n_core.lua` `NPC_WORDS`)
+
+A player on Discord found the talk unclear (owner 2026-12-27 "Pode fazer"): the greetings were mood lines, and pt-BR ones offered English
+words ("Pergunte sobre nossos {contracts}").
+
+- **Every NPC of ours greets with its job**, then the words it hears and what each one does. In pt-BR the words are pt-BR ("Diga
+  {contratos} para caçadas pagas, {loja} ..."); `ChaosI18n.NPC_WORDS` turns them into the words the scripts know. A NPC of the Forge hears the
+  player's own words first, so its tree is not touched.
+- **Warden Ysolde greets with the quest** on a campaign map: the act, where to go with its levels, what to do there with the count, what
+  the act pays, then her other words. "quest" says the same, how to be led there, and the picture of the act last. Below the level of the
+  zone she names the hunt to do first. `CampaignBrief` in her own Lua state reads the same campaign file as `campaign.lua`; the rules are
+  `K.brief`, the sentences `campaign_config.lua` `quests.brief`.
+- The chips of the talk window put these words in their group (`game_npctalk/npctalk_logic.lua`).
+- Tests: `tests/npc_review_test.lua` says every word of both greetings to the script; `tests/campaign_npc_test.lua` holds Ysolde's sentences.
+  Not run in a client.
+
 ## Quest audit fixes (O1038) (`campaign_core.lua`, `campaign.lua`, `campaign_config.lua`, `mainquest.lua`, `data/lib/chaos_mqgate.lua`)
 
 The quest audit of 2026-12-16 found the campaign map without the main quest's rewards, gates, tracker and pacing. The fixes:
