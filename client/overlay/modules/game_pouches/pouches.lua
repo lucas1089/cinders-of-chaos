@@ -1,5 +1,5 @@
 -- Store pouches (server data/scripts/chaos/pouches.lua, extended opcode 226, JSON {action, data}).
---   client -> server  open | sync | set {rules} | runebag (every `poll` seconds: what the purse's Rune Bag holds)
+--   client -> server  open | sync | set {rules} | tidy (Organize, O1196: the backpack's items into the pouches) | runebag (every `poll` seconds: what the purse's Rune Bag holds)
 --                     Auto Seller window (server autosell.lua): as_open | as_sync | sell | asrar {tier, on} |
 --                     aslist {op = add|remove|clear, item} | aspause {on} | asevery {minutes = 0|5|10|15|30|60}
 --   server -> client  settings {rules, ids = {loot, orbs, keys} (client ids), titles, owned (on open), rarities, open}
@@ -395,6 +395,11 @@ function toggleSettings()
   if window and window:isVisible() then hideSettings() else showSettings() end
 end
 
+-- O1196: the items of the backpack go to the pouches of their kind; the server moves them and answers with a chat line
+function organize()
+  send('tidy')
+end
+
 -- the Auto Seller sells everything in the Loot Bag (server autosell.lua, every 30 s); the server checks the unlock
 -- and the cooldown and answers with the window state
 function sellAll()
@@ -442,6 +447,12 @@ local function hookMenu()
       local thing = useThing or lookThing
       if not thing or not thing.isItem or not thing:isItem() then return false end
       return V.isLootPouch(thing:getId(), lockFlag(thing), ids)
+    end))
+  gi.addMenuHook('chaosPouch', tr('Organize into the pouches'), safe('organize', function() organize() end),
+    safe('organizeCondition', function(_, lookThing, useThing)
+      local thing = useThing or lookThing
+      if not thing or not thing.isItem or not thing:isItem() then return false end
+      return V.canOrganize(thing:getId(), thing:isContainer(), thing:getPosition(), lockFlag(thing), ids)
     end))
 end
 

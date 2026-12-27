@@ -2218,6 +2218,12 @@ return {
 		["%s is full"] = "%s está cheio",
 		["%d to your %s"] = "%d para seu %s",
 		["%d to your backpack"] = "%d para sua mochila",
+		["%s: %d"] = "%s: %d",
+		["Backpack organized. %s."] = "Mochila organizada. %s.",
+		["Nothing to organize: your backpack holds nothing for your pouches."] =
+			"Nada para organizar: sua mochila não tem nada para suas bolsas.",
+		["Organize needs an Orbs Pouch, a Gem Pouch, a Rift Key Pouch or a Rune Bag. The Store sells them."] =
+			"Para organizar, você precisa de uma Orbs Pouch, Gem Pouch, Rift Key Pouch ou Rune Bag. Elas são vendidas na Loja.",
 		["%d left in the corpse, no room"] = "%d ficou no corpo, sem espaço",
 		[" and %d more"] = " e mais %d",
 		["Step in to go back to your temple. Characters who stand idle in town are moved to this hall."] =

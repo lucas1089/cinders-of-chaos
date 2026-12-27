@@ -461,6 +461,32 @@ function P.summary(cfg, looted, backpack, left, full, overflow, t)
 	return text .. "."
 end
 
+-- Organize (O1196): the line after the backpack was tidied into the pouches. moved = {[kind] = stacks that went in},
+-- full = {[kind] = true} (a pouch without room), any = the character carries a specialist pouch
+P.NO_POUCH = "Organize needs an Orbs Pouch, a Gem Pouch, a Rift Key Pouch or a Rune Bag. The Store sells them."
+P.NOTHING_TO_ORGANIZE = "Nothing to organize: your backpack holds nothing for your pouches."
+function P.tidyText(cfg, moved, full, any, t)
+	t = t or P.english
+	if not any then
+		return t(P.NO_POUCH)
+	end
+	local parts = {}
+	for _, kind in ipairs(cfg.priority) do
+		if (moved[kind] or 0) > 0 then
+			parts[#parts + 1] = t("%s: %d", cfg.kinds[kind].title, moved[kind])
+		end
+	end
+	for _, kind in ipairs(cfg.priority) do
+		if full[kind] then
+			parts[#parts + 1] = t("%s is full", cfg.kinds[kind].title)
+		end
+	end
+	if #parts == 0 then
+		return t(P.NOTHING_TO_ORGANIZE)
+	end
+	return t("Backpack organized. %s.", table.concat(parts, ", "))
+end
+
 -- the chaos_locked value a pouch carries (cfg.bindLock: locked, drawn in its colours), and whether an item's current
 -- value must change to it (a pouch given before 2026-10-22 carries 1, the grey player lock)
 function P.bindLock(cfg)
