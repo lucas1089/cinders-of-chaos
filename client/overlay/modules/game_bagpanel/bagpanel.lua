@@ -1300,6 +1300,7 @@ function sort() M.sort() end
 function openPurse() M.openPurse() end
 function getPurseButton() return M.purseButton() end
 function selectPage(key) M.selectPage(key) end
+function dropOnPage(key, dropped) return M.dropOnPage(key, dropped) end
 -- Find my item (O412): show the found slot of a container the panel shows (game_chaoslayout containers.lua openPath)
 function showSlot(c, at) return M.showSlot(c, at) end
 function toggleLoot() M.toggleLoot() end

@@ -592,6 +592,53 @@ function PO.stow(player, item)
 	return where == "pouch"
 end
 
+-- Organize (O1196, owner 2026-12-27: "organizar" sends the items of the normal bag to their pouches; who bought a pouch late had to
+-- drag every orb): every item of the backpack and of the plain bags in it goes to the carried pouch of its kind. The Loot Bag takes
+-- nothing (it is one-way), and what lies in a pouch stays there. Returns the line for the player.
+local function tidy(player)
+	local c, s = cfg(), sets()
+	local pouches, any = PO.carried(player), false
+	pouches.loot = nil
+	any = next(pouches) ~= nil
+	local moved, full = {}, {}
+	local bp = player:getSlotItem(CONST_SLOT_BACKPACK)
+	if any and bp and bp:isContainer() then
+		local rules = PO.rulesOf(player)
+		local jobs, queue, i = {}, {bp}, 1
+		while queue[i] and i <= c.scanLimit do -- the list first: a move changes the bag that is read
+			local bag = queue[i]
+			i = i + 1
+			for _, item in ipairs(bag:getItems() or {}) do
+				if item:isContainer() then
+					if not PO.kindOfId(item:getId()) then
+						queue[#queue + 1] = item
+					end
+				else
+					local kind = P.plan(infoOf(item, {}), rules, s, c, pouches)[1]
+					if kind then
+						jobs[#jobs + 1] = {item = item, kind = kind, bag = bag}
+					end
+				end
+			end
+		end
+		for _, job in ipairs(jobs) do
+			if stowInto(pouches, {job.kind}, job.item, job.bag, {full = full}) then
+				moved[job.kind] = (moved[job.kind] or 0) + 1
+			end
+		end
+	end
+	return P.tidyText(c, moved, full, any, function(key, ...) return Chaos.t(player, key, ...) end)
+end
+
+function PO.tidy(player)
+	local text
+	Chaos.containerBurst(player, function() text = tidy(player) end) -- one update of each open bag, not one a move
+	if text then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, text)
+	end
+	return text
+end
+
 -- ---------------------------------------------------------------- onDropLoot (index cfg().dropIndex)
 local lastFull = {} -- [guid .. kind] = os.time of the last "is full" note
 
@@ -1125,6 +1172,10 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	elseif msg.action == "runebag" then
 		if not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.runebag", 400) then
 			PO.sendRuneBag(player)
+		end
+	elseif msg.action == "tidy" then
+		if not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.tidy", 1500) then
+			PO.tidy(player)
 		end
 	elseif msg.action == "set" then
 		if ChaosRateLimit and not ChaosRateLimit.allow(player, "pouches.set", 200) then
