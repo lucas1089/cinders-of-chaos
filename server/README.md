@@ -36978,6 +36978,25 @@ The numbers are computed, not measured: attacks of the monster file, level bonus
 2.6 times the median monster of their level. The tales `lost_souls` and `pit_outcasts` of `tales_campaign_config.lua` ask for the new monsters.
 `survival_model.py --check` starts at hunting level 670, so no check reads the damage of these zones yet.
 
+### Two monsters of Hell swapped and clear stair landings (O1187)
+
+**The swap.** As in O1141, two zones name their monsters in `campaign_world.json`, and `retired` keeps the one that left out of every later zone.
+The new monster takes the old one's place in the list, so its share of the packs stays. Naming the monsters also draws a new floor plan of the zone.
+
+| Zone | Out | In | Damage a second out > in | Against the median of its level out > in |
+|---|---|---|---|---|
+| A Ferida (300-320) | Bonecrusher (level 350) | Gorthak (317) | 1078 > 405 | 2.4 > 1.09 |
+| Lago de Fogo (365-380) | Fire Man (level 419) | Cloak Of Terror (379) | 942 > 430 | 1.6 > 0.98 |
+
+The numbers are computed from the attacks of the monster files (one monster, before armour and level bonus), not measured. In matrix 5 the
+Bonecrusher dealt 72% of the damage in the deaths of Act V and the Fire Man 51% in those of Act VI. No tale names either in these zones.
+
+**The landings.** The stairs between the floors of a zone set a player down in a hunt room, and packs stood on that spot: 7 of 8 deaths at the
+Catedral de Ostenvale in 4 live runs were within 5 tiles of two landings. `world_campaign.clear_landings` moves every pack with a monster
+within `LANDING_CLEAR` = 7 tiles (half the client's screen, either axis) of a landing to the open ground of the same floor farthest from the other packs. The
+zone keeps its monsters. It holds for every zone with stairs, up and down, and `ground_spawns` puts no moved pack back there. The boss keeps its room.
+`campaign_audit.py` fails on `landing: ...` when a monster stands there, in the zone or in a copy. Monsters still walk in from the next room.
+
 ### Tales on the campaign map (O1119)
 
 The tales were written for the base map: on the generated world 13 of them asked for monsters that have no hunt there (a rat
