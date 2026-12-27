@@ -489,7 +489,7 @@ local CFG = {
 					text = "%s rings the Last Watch! Destroy the Watch Bell!",
 					tip = "A Watch Bell rises while he rings: kill it (about 5 s alone) before the cast ends."}
 			},
-			ref = {health = 975000, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 973000, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["sister morvane of cinders"] = {
 			label = "Sister Morvane", size = 2, element = "fire", difficulty = 0.25, every = 9500,
@@ -505,7 +505,7 @@ local CFG = {
 					healthPerExtra = 0, text = "%s kneels between 2 Votive Pyres: put them out!", doneText = "The pyres go out!",
 					tip = "At 50% she takes 60% less damage until the 2 Votive Pyres die (about 8 s each alone)."}
 			},
-			ref = {health = 1560000, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 1557000, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["the hollow colossus"] = {
 			label = "The Colossus", size = 2, element = "physical", difficulty = 0.3, every = 9500,
@@ -521,7 +521,7 @@ local CFG = {
 					healthPerExtra = 0, text = "%s draws on 3 Hollow Keystones: break them!", doneText = "The keystones crack!",
 					tip = "At 50% it hits 12% harder for each living Hollow Keystone (about 5 s each alone)."}
 			},
-			ref = {health = 2132000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 2128000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["vharkul the embered tyrant"] = {
 			label = "Vharkul", size = 2, element = "fire", difficulty = 0.33, every = 9000,
@@ -546,7 +546,7 @@ local CFG = {
 					tip = "Below 50% an Embered Decree rises while he speaks: kill it (about 5 s alone) before the cast ends."}
 			},
 			softEnrage = {at = 300, perMin = 0.1, maxMult = 1.6, text = "%s loses patience: every minute he hits harder!"},
-			ref = {health = 2436000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 2432000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		-- the realm bosses (realmwar_config.lua boss): open ground, many players; the reference is five of level 2000
 		["fallen seraph"] = {
