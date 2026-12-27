@@ -215,6 +215,9 @@ function repositionNotifications()
     local miniRect = nil
     if mini and isWidgetValid(mini) and mini:isVisible() then miniRect = mini:getRect() end
     local right, top = ChaosNotifyView.toastPlace(root:getRect(), miniRect, bottom)
+    local side = modules.game_sidepanel
+    local fixed = side and side.rect and side.rect()
+    if fixed then right, top = ChaosNotifyView.toastBeside(root:getRect(), fixed) end
     entry.widget:setMarginRight(right)
     entry.widget:setMarginTop(top)
     entry.widget:raise()
