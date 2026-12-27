@@ -692,6 +692,36 @@ class ClosedPageTests(unittest.TestCase):
         self.assertIn("RuntimeError: broken", self._save_and_leave(RuntimeError("broken")))
 
 
+class BaseMonsterPicturesTests(unittest.TestCase):
+    """monsters of the base and their colours (owner 2026-12-27: empty squares and white monsters in the list)"""
+
+    XML = '<monsters>\n<!-- <monster name="Abyssal Crab" file="monsters/old.xml"/> -->\n<monster name="Abyssal Crab" file="monsters/crab.xml"/>\n<monster name="Akhenoc" file="monsters/akh.xml"/>\n</monsters>'
+
+    def test_looks_come_from_the_games_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "base" / "monster"
+            (mdir / "monsters").mkdir(parents=True)
+            (mdir / "lua").mkdir()
+            (mdir / "monsters.xml").write_text(self.XML, encoding="utf-8")
+            (mdir / "monsters" / "crab.xml").write_text('<monster name="Abyssal Crab" race="blood" experience="55" speed="200"><level min="10" max="20"/><health now="90" max="95"/><!-- <look type="1"/> --><look type="112" head="79" body="3" legs="4" feet="5" addons="1"/></monster>', encoding="utf-8")
+            (mdir / "monsters" / "akh.xml").write_text('<monster name="Akhenoc" experience="1"><health max="7"/><look typeex="1551"/></monster>', encoding="utf-8")
+            (mdir / "lua" / "a.lua").write_text('local t = Game.createMonsterType("Aethergrim")\nmonster.outfit = {\n\t-- lookType = 9,\n\tlookType = 1031,\n\tlookHead = 12,\n\tlookFeet = 94\n}\nmonster.maxHealth = 24000\nmonster.race = "undead"\n', encoding="utf-8")
+            (mdir / "lua" / "b.lua").write_text('local t = Game.createMonsterType("Seldrith\'s Greed")\nlookType = 40\nmonster.health = 12\nmonster.maxHealth = monster.health\n', encoding="utf-8")
+            items = ItemsIndex(REPO_DIR, None)
+            store = MonsterStore(ForgeConfig(repo_dir=str(REPO_DIR), base_dir=str(Path(tmp) / "base")), items, OwnershipMap(REPO_DIR), cl.load_closed_lists(REPO_DIR))
+        crab = store.entries["base:abyssal_crab"]
+        self.assertEqual([crab[k] for k in ("look_type", "health", "experience", "speed", "race", "level")], [112, 95, 55, 200, "blood", 15])
+        self.assertEqual(store.picture_of("abyssal crab"), {"type": 112, "head": 79, "body": 3, "legs": 4, "feet": 5, "addons": 1, "item": 0})
+        self.assertEqual((store.picture_of("Akhenoc")["type"], store.picture_of("Akhenoc")["item"]), (0, 1551))
+        grim = store.picture_of("base:aethergrim")
+        self.assertEqual((grim["type"], grim["head"], grim["feet"], store.entries["base:aethergrim"]["health"]), (1031, 12, 94, 24000))
+        self.assertEqual(store.detail("base:abyssal_crab")["model"]["look"]["head"], "79")
+        self.assertEqual((store.picture_of("Seldrith's Greed")["type"], store.entries["base:seldrith_s_greed"]["health"]), (40, 12))
+        egg = store.picture_of("Ancestral Egg")  # one of ours, with colours in its file
+        self.assertTrue(egg["type"] and egg["legs"])
+        self.assertIsNone(store.picture_of("nobody"))
+
+
 class UndoTests(unittest.TestCase):
     """a file that changed after the save stays as it is"""
 

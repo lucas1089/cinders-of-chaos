@@ -914,6 +914,17 @@ def _make_handler(app: ForgeApp):
                         return
                     self._send_bytes(png, "image/png", 200)
                     return
+                if path == "/api/sprite/monster":  # a monster with its colours, by id or name; `look` draws one the list does not have
+                    lk = app.monsters.picture_of(q("m", "")) or {"type": int(q("look", "0") or "0")}
+                    if lk["type"]:
+                        png = app.sprites.render_outfit_png(lk["type"], direction=q("dir", "s"), phase=int(q("phase", "0") or "0"), **{k: lk[k] for k in ("head", "body", "legs", "feet", "addons") if k in lk})
+                    else:
+                        png = app.sprites.render_item_png(lk.get("item", 0))
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
                 if path == "/api/looks/overview":
                     self._send_json(app.looks.overview())
                     return
