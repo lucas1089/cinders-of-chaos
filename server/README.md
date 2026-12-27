@@ -793,6 +793,7 @@ collision check") and be added here.
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
 | 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
@@ -10679,6 +10680,19 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51846282345 (level 150).** The Mystic spent 60 mana potions on the detour and bought 171 at the counter.
+The shield shopper now budgets the weight and gold of the remaining mandatory stacks before choosing stronger tiers.
+The local replay takes 45 doses to 300 with 47,084 gold, or to 299 with 12,749 gold. Each purchase still needs a fresh count.
+When a retreat crosses the pack wait deadline, the walker checks for a stop and reads the actual waypoint distance before
+reporting a timeout. Only a server quest read can confirm story credit.
+
+**Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
+47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
+the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
+Two missing delivery reads leave stock unknown and stop the reserve order. To test progression from the prologue use
+`mode=worldwalk world=campaign only=story:Mystic bots=1 levels=8 minutes=300` in Live testers.
+
+
 Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
 unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
@@ -12457,9 +12471,42 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The story walker checks for a supply stop or flee after the tile reply, before sending a step.
+A retreat does not replay its return steps after such a stop or when shield upkeep has lapsed
+and the bot has recovered health out of combat. Numbered info replies older than a newer info
+request cannot overwrite potion ids. Older coordinates do not rewind a more recent step.
+The hunt takes its use counters before refreshing missing ids. Invalid or duplicate item counts
+leave the last confirmed bag read unchanged. Sent uses are estimates until the next count.
+Before the prologue boss, a shield user with room for at least 100 extra mana potions
+can visit the apothecary for the return journey when the planned reserve is short by that
+much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
+checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
-threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
-doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
+threshold. A deficit of 20 or more prompts a refill only when the trip pays (`trip_mana`, `trip_gain`). The way to the
+shop is estimated at 0.53 doses a tile in a straight line (`MANA_PER_TILE`, the worst of the walks measured). The bot must hold that many, and the doses it can pay
+and carry, less the way back, must leave at least 20 more than it holds. Run 51884270865 left Minas Rachadas with 460 doses for 40
+more and reached the counter with 86. Run 51870899490 left with 253 and arrived with 8.
+An unsuccessful previous trip keeps its normal retry rules. An unknown position makes no optional trip.
+To set out, the bot needs 10 more than the way costs (`TRIP_MARGIN`, `trip_need`; beside the town at most double the cost).
+In an Act I hunt or level gate the shield bot leaves for the shop while its mana still pays for the way (`far_trip`): within 60 doses
+(`TRIP_LEAD`) of that point, and only when it comes back with at least 20 more than it holds. `GRIND_RESTOCK` alone came too late over
+about 170 tiles from the shop. The watch of a leg breaks off at the same count. Each such trip in a hunt needs a new credited kill (a new level
+in the gate) and there are 3 at most (`TRIP_MAX`). The row lists them in `far_trips`, and `trip_refused` says when the limit stopped one.
+Under the cost of the way there is no refill or Gambler trip: the bot hunts on, the step ends under `POTION_RESERVE`, and the row says
+`return_blocked` with the doses held, the cost and the need.
+The walk to an Act I hunt has the same watch (`approach`, `approach_watch`): the bag read at the departure less the potions sent since. In run
+52009605195 all 30 kills of Campos de Varn came on the way there. The bot went from 800 doses to 55 in 40 minutes with no watch armed. When the watch
+fires, the bot reads the server's step and the bag once. A step the server already counted makes no trip. The trips of the walk (`supplies.approach`) and of
+the hunt share one count. A bot whose doses reach neither the shop nor the next hunt stops at the departure (`stranded`), and the reason gives
+the three numbers. In matrix 51931697047 the bots that set out for the shop with 108 and 109 doses from there, and with 51 from the Minas, all ran dry.
+With 800 doses this gives about 120 doses of hunting a trip at Campos de Varn (cost 303) and about 30 at Minas Rachadas (370 to 377).
+From Vilas Dizimadas (471) and the Fortaleza (605) no round trip pays, so those hunts end on the doses the bot arrived with.
+The stop before the Act I boss (`BOSS_SUPPLIES`) asks the same (`boss_stop`): enough to get there, and a gain or health under `BOSS_FLOOR`.
+Without it the bot goes on with what it holds. Under `BOSS_FLOOR` the step fails and the reason names the distance. The row has `stop_skipped`.
+A straight line does not see detours, floors or crowded roads. The rate was measured in Act I only, so other acts keep the old thresholds.
+In Act I the shield reserve of 800 comes before stronger tiers and the 30,000 gold kept for gear. Its doses are held back at
+the plain price. From 500 doses on, 2,000 gold (`GEAR_KEEP`) stays in the purse for a next refill. The Gambler still shops before the
+apothecary and keeps the gold of the 500 target only.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with
@@ -15776,6 +15823,56 @@ Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova ca
 - **Rewards** stay within 1.25x of what the Archivist's tales pay at the level (`curve`).
 - **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
   the storages), `tools/forge/hunt_test.py`.
+
+## Slaughtering Grounds (O1177) (`data/scripts/chaos/slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua`, `sql/chaos_slaughter.sql`)
+
+The owner's idea of 2026-12-26: waves from four sides, a boss every ten waves, a stop or a curse every five, locked loot, ladders for waves
+and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), opcode 135. Pt-BR name: Campos do Massacre.
+
+- **Entry.** Level 100, solo or the party leader with up to 3 members within 12 tiles. Free and without a limit. Refused in a fight, in
+  another instance and to a second client. 16 arenas, built at runtime (x 2000 to 2679, y 2100 to 2179), with a waiting line.
+- **Waves.** A wave is a floor of the Infinity Tower without its five floor climb: the floor whose level is the group's highest level x
+  (0.70 + 0.03 n + 0.0006 n^2), n = wave - 1. Wave 10 is about the character's own level, wave 30 twice it. Health and damage also climb
+  1.5% and 1% a wave, so no wave is easier than the one before. `ChaosTowerRun.dress` makes the monsters, so every rule that reads a tower
+  monster (damage, defence, level, loot level) holds here too. Two minutes a wave, five for a boss wave.
+- **The gates.** One in the middle of each wall. Every wave comes through all four and walks to the nearest player.
+- **The rest.** Every 5 waves everyone is healed and has 40 s. Each player may stop alone and keeps 100% of the locked loot. The leader takes
+  one of three curses and those who stay go on. No answer is a stop. When the leader stops, the next member leads.
+- **The curses.** Nine kinds: Vigor, Fury, Swiftness, Horde, Elites and Tyrant make the monsters stronger; Frailty, Withering and Weakness
+  weaken the players. Common, Uncommon, Rare or Legendary: a rarer one is heavier and pays more. Later rests offer rarer ones. They last the
+  whole run and add up, to at most +50% experience and +80% loot. Gold grows by 35% of the loot bonus only.
+- **The item of a curse** (owner 2026-12-26, `slaughter_config.lua` `gift`). Every card holds an item, another one for each player of the run,
+  made for the player's class and level. It is identified and shown with its whole tooltip; taking the curse puts it into the locked bag.
+  What it is goes by the rarity of the curse, in percent (no fitting piece: the next lower kind):
+
+  | Curse | Rare | Legendary | Set piece | Unique |
+  |---|---|---|---|---|
+  | Common | 90 | 9 | 1 | 0 |
+  | Uncommon | 72 | 23 | 4 | 1 |
+  | Rare | 35 | 52 | 10 | 3 |
+  | Legendary | 0 | 66 | 24 | 10 |
+
+  Rolled pieces come from the Gambler's pools at the item level of the wave. Set pieces are those monsters drop and the equipment sets; raid
+  and Descent sets stay where they are. Computed: a unique lies on one of the three cards in about 2% of the first rests and 8% from the fourth.
+- **The grounds' own uniques.** Half of the uniques on the cards are one of eight that nothing else drops (`chaos_unique_items.lua`
+  `grounds = true`; `X.giftPool` is the only reader): Butcher's Tally (120), Fourgate Treads (250), Collar of the Locked Haul (400), Tenth Wave
+  Signet (650), Slaughterfloor Striders (900), Cursebearer's Choker (1300), Ring of the Third Choice (1800), Last to Leave (2300). Every class
+  can wear them. The Conquest vendor sells one a character has seen, as every boss unique.
+- **The loot.** The sweep (onDropLoot at 1.95, after the loot layer and the tower drops, before anything that takes or shows loot) puts each
+  corpse into the locked bag of one player after the other. Gear under Magic and plain things an NPC buys become gold. Bags hold 200 lines;
+  uniques, set pieces and Legendary drops always fit.
+- **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
+  half of the single pieces drawn at random. A death is a real death, as in the Tower.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
+  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
+- **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
+  curses. It is paid at once and is never locked.
+- **The ladders** follow the Tower's 30 day season. Solo and group each have two: the highest wave (ties by time) and the shortest time to
+  clear wave 20. A group is one line with its names. Testers and staff are on none. The ladders pay no prize.
+- **Balance.** `tools/gold_faucets_model.lua --check` holds 25 waves with the most loot at 1.08 to 1.47 x hunting. The fights stand on
+  `tower_model.py`. Not measured with players yet: watch how deep each class gets in the beta.
+- **Tests:** `tests/slaughter_test.lua` (rules, then the engine file on a mocked game), client `slaughterlogic_test.lua`.
+- **Switch:** `slaughter_config.lua` `enabled`.
 
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
@@ -21311,7 +21408,17 @@ players). The window follows level ups, so an open confirmation closes by itself
 Allowed while a season runs for a character up to 4 levels above the start level (`join.maxLevel` =
 `start_stats.lua` `startLevel` + 4 = 12; O1181) that never joined a season, has an empty depot, stash, inbox and store
 inbox, holds no offer, order or delivery in the market or the Orb Exchange (the market opens at level 8, and what it holds
-would come back after the join), is not in a party and owns no house. When one of these database checks fails, the join is
+would come back after the join), is not in a party and owns no house. An empty bag or pouch counts as an item (O1185).
+
+**No head start (O1185).** The join is also refused, with nothing removed, to a character that trained past
+`join.maxSkill` (60: fist, club, sword, axe, distance, shielding) or past its magic level limit (`join.maxMagicLevel` 8
+for the Warrior, Thief and Monk lines; `join.magicLevelByVocation`: Ranger line 20, Mystic, Necromancer and Templar lines
+60), or that bought itself something season characters cannot have (`chaos_shop_purchases`, by character, read by the
+rule of `store` below, bundles opened into their parts; index `chaos_shop_purchases_player`). Gifts received do not
+count, since anyone can send one. So a training weapon bought by another character (gifted or handed over) is caught
+only by the skill limits. Offline training counts towards the skill limits. These reasons are told before the ones the
+player can fix (depot, market, party, house). The same check runs for the season chosen at
+creation. When one of these database checks fails, the join is
 refused for now with a message of its own (`info.unchecked`), never taken as "nothing there". Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a

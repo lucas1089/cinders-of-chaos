@@ -107,11 +107,17 @@ local function drawHud()
   hud:getChildById('rewards'):setText(L.rewardLine(hudData.b))
 end
 
+-- the map panel starts above the window: under the character plate and the buffs
+local function placeHud()
+  if ChaosHudMove then ChaosHudMove.under(hud, { 'chaosHud', 'buffBar' }) end
+end
+
 local function tick()
   tickEvent = nil
   if not hudData then return end
   hudData.left = math.max(0, (tonumber(hudData.left) or 0) - 1)
   drawHud()
+  placeHud()
   tickEvent = scheduleEvent(tick, 1000)
 end
 
@@ -119,6 +125,7 @@ local function showHud(data)
   hudData = data
   fillMods(hud:getChildById('mods'), data)
   hud:show()
+  placeHud()
   drawHud()
   tickEvent = stop(tickEvent)
   tickEvent = scheduleEvent(tick, 1000)

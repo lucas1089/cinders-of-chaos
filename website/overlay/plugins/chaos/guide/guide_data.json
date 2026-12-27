@@ -34,7 +34,7 @@
 		{"level": 30, "cards": ["invasion", "minievents", "hideout", "transmog"]},
 		{"level": 40, "cards": ["factions", "gamble"]},
 		{"level": 50, "cards": ["arena", "dungeons", "nemesis", "conquest", "guildwar"]},
-		{"level": 100, "cards": ["tower", "rift", "battleground", "descent", "siege"]},
+		{"level": 100, "cards": ["tower", "rift", "battleground", "slaughter", "descent", "siege"]},
 		{"level": 150, "cards": ["pvpzone"]},
 		{"level": 300, "cards": ["bosses"]},
 		{"level": 800, "cards": ["raid"]}
@@ -111,6 +111,18 @@
 				{"id": "drops", "text": {"en": "World boss: its loot, and a reward by how much damage you did. Pocket boss: a smaller reward than the real fight.", "pt-BR": "Chefe mundial: o saque dele e uma recompensa pelo dano que você causou. Chefe de bolso: recompensa menor que a da luta de verdade."}},
 				{"id": "death", "text": {"en": "World boss: A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half. Pocket boss: a deadly hit sends you back safe. You lose nothing, but the try is spent.", "pt-BR": "Chefe mundial: Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade. Chefe de bolso: um golpe mortal manda você de volta em segurança. Você não perde nada, mas a tentativa é gasta."}},
 				{"id": "often", "text": {"en": "World boss every 6 hours: 03:00, 09:00, 15:00, 21:00. The portals stay open 30 minutes. The boss leaves after 45 minutes. Pocket boss: 3 free tries per boss each day; more from the online-time shop (up to 6 saved).", "pt-BR": "Chefe mundial a cada 6 horas: 03:00, 09:00, 15:00, 21:00. Os portais ficam abertos 30 minutos. O chefe vai embora após 45 minutos. Chefe de bolso: 3 tentativas grátis por chefe por dia; mais na loja de tempo online (até 6 guardadas)."}}
+			]
+		},
+		"slaughter": {
+			"title": {"en": "Slaughtering Grounds", "pt-BR": "Campos do Massacre"},
+			"level": 100,
+			"menu": "Adventure > Slaughtering Grounds",
+			"rows": [
+				{"id": "who", "text": {"en": "Level 100+. Alone or in a group of up to 4.", "pt-BR": "Nível 100+. Sozinho ou em grupo de até 4."}},
+				{"id": "levels", "text": {"en": "Waves from four sides, each harder than the last, and a boss every 10 waves. The first wave is easy for your level.", "pt-BR": "Ondas dos quatro lados, cada uma mais difícil que a anterior, e um chefe a cada 10 ondas. A primeira onda é fácil para o seu nível."}},
+				{"id": "drops", "text": {"en": "The loot stays locked. Every 5 waves you may stop and take all of it, or go on under one of three curses that raise experience and loot.", "pt-BR": "O saque fica travado. A cada 5 ondas você pode parar e levar tudo, ou continuar com uma de três maldições que aumentam a experiência e o saque."}},
+				{"id": "death", "text": {"en": "A real death. You keep 50% of the locked loot.", "pt-BR": "É uma morte de verdade. Você fica com 50% do saque travado."}},
+				{"id": "often", "text": {"en": "As often as you like. The ladders of the season count the highest wave and the shortest time to wave 20, solo and in a group.", "pt-BR": "Quantas vezes quiser. As classificações da temporada contam a onda mais alta e o menor tempo até a onda 20, solo e em grupo."}}
 			]
 		},
 		"descent": {
@@ -220,7 +232,7 @@
 			"level": null,
 			"menu": "Adventure > Season",
 			"rows": [
-				{"id": "who", "text": {"en": "Only a new character of level 12 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones.", "pt-BR": "Só um personagem novo de nível 12 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais."}},
+				{"id": "who", "text": {"en": "Only a new character of level 12 or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones. A character that trained too much or bought an advantage in the store cannot join; nothing is removed.", "pt-BR": "Só um personagem novo de nível 12 ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais. Quem treinou demais ou comprou vantagem na loja não entra; nada é apagado."}},
 				{"id": "drops", "text": {"en": "A reward track, rankings and season titles. Season of Ash: +10% experience from monsters.", "pt-BR": "Uma trilha de recompensas, rankings e títulos da temporada. Season of Ash: +10% de experiência dos monstros."}},
 				{"id": "death", "text": {"en": "Normal season characters follow the normal death rules. In Hardcore mode you have one life.", "pt-BR": "Personagens de temporada normais seguem as regras normais de morte. No modo Hardcore você tem uma vida."}},
 				{"id": "often", "text": {"en": "Season of Ash is coming soon. Only one season runs at a time.", "pt-BR": "Season of Ash chega em breve. Só uma temporada roda por vez."}}

@@ -143,7 +143,11 @@ local function inArena(pos)
 	return pos.z == b.z and pos.y >= b.y and pos.y <= b.y + cfg.inner + 1
 		and pos.x >= b.x and pos.x <= b.x + cfg.maxSlots * cfg.slotSpacing
 end
-ChaosTowerRun.inArena = inArena
+-- monster_tiers.lua and the other scripts ask for the tower's arenas and those of the Slaughtering Grounds, whose waves are
+-- tower monsters (slaughter.lua, O1177)
+function ChaosTowerRun.inArena(pos)
+	return inArena(pos) or ChaosSlaughter ~= nil and ChaosSlaughter.inArena ~= nil and ChaosSlaughter.inArena(pos)
+end
 
 local function arenaPos(slot, dx, dy) -- dx, dy are 0 .. inner+1 (0 and inner+1 are walls)
 	local o = slotOrigin(slot)
@@ -646,6 +650,33 @@ local function dropNaturalRoll(monster)
 	end
 end
 
+-- makes a fresh monster a monster of `floor`: its damage, level and loot (the functions at the end of this file read
+-- monsterInfo), no natural tier roll, the health and the tier of the plan's spawn `s`
+local function dressMonster(monster, s, floor, dropMult)
+	monsterInfo[monster:getId()] = {floor = floor, tier = s.tier, boss = s.boss, damage = s.damage or 1, level = s.level,
+		dropMult = dropMult, guest = s.guest}
+	dropNaturalRoll(monster)
+	-- the floor's health (infinitytower_balance_config.lua); a tier multiplies on top, by the tower's own
+	-- tierHealth (the stock tier would multiply by its x2 / x3.5 / x6 after it)
+	-- O686 phase 3: x H of the spell ranks at the floor's monster level (1 while off)
+	local floorHealth = s.health and Chaos.scaleHealth(s.health, s.level)
+	if floorHealth and monster.setMaxHealth then
+		local stock = ChaosTiers and s.tier and ChaosTiers[s.tier] and ChaosTiers[s.tier].hp
+		setHealth(monster, (s.tier and ChaosApplyTier and stock) and B.preTierHealth(BC, floorHealth, s.tier, stock) or floorHealth)
+	end
+	if s.tier and ChaosApplyTier then
+		local applied = ChaosApplyTier(monster, s.tier)
+		if not applied and floorHealth and monster.setMaxHealth then
+			setHealth(monster, B.tierMaxHealth(BC, floorHealth, s.tier))
+		end
+	end
+end
+-- the Slaughtering Grounds make their waves of tower monsters; release: the monster is dead and its corpse filled
+ChaosTowerRun.dress = dressMonster
+function ChaosTowerRun.release(monsterId)
+	monsterInfo[monsterId] = nil
+end
+
 local function spawnPlan(run, plan, rng)
 	local spawned = 0
 	for _, s in ipairs(plan.spawns) do
@@ -669,25 +700,8 @@ local function spawnPlan(run, plan, rng)
 		end
 		if monster then
 			monster:registerEvent("ChaosTowerMonsterDeath")
-			local id = monster:getId()
-			monsterRun[id] = run
-			monsterInfo[id] = {floor = plan.floor, tier = s.tier, boss = s.boss, damage = s.damage or 1, level = s.level,
-				dropMult = run.atlas and run.atlas.dropMult or nil}
-			dropNaturalRoll(monster)
-			-- the floor's health (infinitytower_balance_config.lua); a tier multiplies on top, by the tower's own
-			-- tierHealth (the stock tier would multiply by its x2 / x3.5 / x6 after it)
-			-- O686 phase 3: x H of the spell ranks at the floor's monster level (1 while off)
-			local floorHealth = s.health and Chaos.scaleHealth(s.health, s.level)
-			if floorHealth and monster.setMaxHealth then
-				local stock = ChaosTiers and s.tier and ChaosTiers[s.tier] and ChaosTiers[s.tier].hp
-				setHealth(monster, (s.tier and ChaosApplyTier and stock) and B.preTierHealth(BC, floorHealth, s.tier, stock) or floorHealth)
-			end
-			if s.tier and ChaosApplyTier then
-				local applied = ChaosApplyTier(monster, s.tier)
-				if not applied and floorHealth and monster.setMaxHealth then
-					setHealth(monster, B.tierMaxHealth(BC, floorHealth, s.tier))
-				end
-			end
+			monsterRun[monster:getId()] = run
+			dressMonster(monster, s, plan.floor, run.atlas and run.atlas.dropMult or nil)
 			spawned = spawned + 1
 		end
 	end
@@ -966,12 +980,16 @@ function ChaosTowerRun.start(player)
 	return true
 end
 
-function ChaosTowerRun.isInside(player)
+local function inTower(player)
 	return runOf[player:getId()] ~= nil
+end
+-- every system that refuses a player of the tower refuses one of the Slaughtering Grounds too (O1177)
+function ChaosTowerRun.isInside(player)
+	return inTower(player) or ChaosSlaughter ~= nil and ChaosSlaughter.isInside ~= nil and ChaosSlaughter.isInside(player)
 end
 
 if Chaos.registerInstance then -- chaos_constants.lua (a test may stub Chaos)
-	Chaos.registerInstance("tower", {label = "the Infinity Tower", inside = ChaosTowerRun.isInside, at = inArena,
+	Chaos.registerInstance("tower", {label = "the Infinity Tower", inside = inTower, at = inArena,
 		runs = function() -- /instances (instance_limits.lua)
 			local out = {}
 			for slot, run in pairs(runs) do
@@ -1162,7 +1180,7 @@ function ChaosTowerRun.damageMultOf(attacker)
 		local master = attacker.getMaster and attacker:getMaster()
 		info = master and master.getId and monsterInfo[master:getId()]
 	end
-	return info and not info.boss and info.damage or 1
+	return info and (not info.boss or info.guest) and info.damage or 1
 end
 
 -- the level the floor is meant for (infinitytower_balance_config.lua `level`) of a tower monster or its summon, nil for

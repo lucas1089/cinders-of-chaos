@@ -3127,6 +3127,8 @@ jobs:
           sh -n server/tools/chaos_crashlog.sh
           # off-site retention keeps the newest dump and data archive on the target (fake rsync, ssh and rclone)
           python3 -I server/tools/backup_offsite_test.py
+          # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
+          python3 -I server/tools/kit_crash_alert_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'

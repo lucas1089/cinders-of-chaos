@@ -66,7 +66,9 @@ db.query([[CREATE TABLE IF NOT EXISTS `chaos_shop_purchases` (
   `category` varchar(64) NOT NULL DEFAULT '', `title` varchar(100) NOT NULL, `price` int(11) NOT NULL,
   `list_price` int(11) NOT NULL, `gift_account` int(11) NOT NULL DEFAULT 0, `gift_player` int(11) NOT NULL DEFAULT 0,
   `created` int(10) unsigned NOT NULL, PRIMARY KEY (`id`), KEY `chaos_shop_purchases_account` (`account_id`, `offer_key`),
-  KEY `chaos_shop_purchases_created` (`created`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]])
+  KEY `chaos_shop_purchases_created` (`created`), KEY `chaos_shop_purchases_player` (`player_id`)) ENGINE=InnoDB DEFAULT CHARSET=utf8]])
+-- O1185: the season join reads a character's own purchases; a table made before has no index on player_id
+db.query("ALTER TABLE `chaos_shop_purchases` ADD INDEX IF NOT EXISTS `chaos_shop_purchases_player` (`player_id`)")
 db.query([[CREATE TABLE IF NOT EXISTS `chaos_shop_gifts` (
   `id` int(11) NOT NULL AUTO_INCREMENT, `target_player` int(11) NOT NULL, `offer_key` varchar(64) NOT NULL,
   `title` varchar(100) NOT NULL, `price` int(11) NOT NULL, `from_account` int(11) NOT NULL,

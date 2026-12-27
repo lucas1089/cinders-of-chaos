@@ -60,6 +60,7 @@ import client_pair  # noqa: E402
 import weapon_growth as WG  # noqa: E402  (O472)
 from install_pack_items import read_manifest, patch_otb, verify_otb  # noqa: E402
 from install_dark_tiles import xml_escape  # noqa: E402
+import install_unique_equip as UE  # noqa: E402
 
 REPO_DATA = os.path.join(os.path.dirname(HERE), 'data')
 DEFAULT_MANIFESTS = [os.path.join(REPO_DATA, 'items', 'fist_items.csv'), os.path.join(REPO_DATA, 'items', 'fist_claws.csv')]
@@ -129,6 +130,11 @@ def replace_block(text, begin, end, block, root, ids, what):
         outside = text[:s] + text[e + len(end):]
     else:
         outside = text
+    # the step uniqueequip runs after the gear steps and takes the Equip entry of a unique's base into its own block; on the next
+    # run the gear step writes the entry again and uniqueequip takes it in again, so a changed row reaches its recorded rule
+    us, ue = outside.find(UE.BEGIN), outside.find(UE.END)
+    if 0 <= us < ue:
+        outside = outside[:us] + outside[ue + len(UE.END):]
     taken = {int(x) for x in re.findall(r'(?:\bid|itemid)="(\d+)"', outside)}
     ranges = [(int(a), int(b)) for a, b in re.findall(r'fromid="(\d+)"\s+toid="(\d+)"', outside)]
     for sid in ids:

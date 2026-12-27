@@ -67,6 +67,7 @@ C.CARDS = {
   ['Ember Atlas'] = { 'tree', 'One tree for every endgame region' },
   -- Adventure > Trials
   ['Infinity Tower'] = { 'tower', 'Climb floor after floor' },
+  ['Slaughtering Grounds'] = { 'swords', 'Waves, curses and locked loot' },
   ['Ember Descent'] = { 'bolt', 'Room after room, ever harder' },
   ['Raid: Ashen Sepulchre'] = { 'horns', 'Weekly boss raid for a group' },
   ['Boss Spawns'] = { 'stopwatch', 'Where and when bosses appear' },

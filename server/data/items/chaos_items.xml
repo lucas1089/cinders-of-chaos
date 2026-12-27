@@ -3472,4 +3472,120 @@
 		<attribute key="equipLevel" value="1000" />
 		<attribute key="showattributes" value="1" />
 	</item>
+	<!-- BEGIN uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift) -->
+	<!-- 49979: pack item Jewel Bug Ring (pair 100) -->
+	<item id="49979" name="Butcher's Tally">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="2" />
+		<attribute key="absorbPercentPhysical" value="2" />
+		<attribute key="skillShield" value="5" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="equipLevel" value="120" />
+		<attribute key="description" value="Every notch is a gate that opened. (Requires level 120.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 51886: pack item Bone Plate Boot (pair 113) -->
+	<item id="51886" article="the" name="Fourgate Treads">
+		<attribute key="weight" value="1500" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="4" />
+		<attribute key="speed" value="20" />
+		<attribute key="skillDist" value="2" />
+		<attribute key="absorbPercentEarth" value="4" />
+		<attribute key="equipLevel" value="250" />
+		<attribute key="description" value="They have walked in from every side, and out of none. (Requires level 250.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49954: pack item Spark Coil Amulet (pair 100) -->
+	<item id="49954" article="the" name="Collar of the Locked Haul">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="4" />
+		<attribute key="absorbPercentEnergy" value="6" />
+		<attribute key="absorbPercentHoly" value="6" />
+		<attribute key="absorbPercentDeath" value="4" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="equipLevel" value="400" />
+		<attribute key="description" value="The chain opens only for those who know when to stop. (Requires level 400.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49970: pack item Crest Ring (pair 100) -->
+	<item id="49970" article="the" name="Tenth Wave Signet">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="3" />
+		<attribute key="absorbPercentPhysical" value="3" />
+		<attribute key="absorbPercentDeath" value="6" />
+		<attribute key="magicPoints" value="2" />
+		<attribute key="criticalHitChance" value="3" />
+		<attribute key="criticalHitAmount" value="14" />
+		<attribute key="equipLevel" value="650" />
+		<attribute key="description" value="Nine waves teach you to run. The tenth teaches you to stay. (Requires level 650.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49872: pack item Knight Sabatons (pair 100) -->
+	<item id="49872" article="the" name="Slaughterfloor Striders">
+		<attribute key="weight" value="1500" />
+		<attribute key="slotType" value="feet" />
+		<attribute key="armor" value="6" />
+		<attribute key="speed" value="35" />
+		<attribute key="mods" value="movespeed:14,dodge:5,lifeonkill:220,hunterrush:20" />
+		<attribute key="equipLevel" value="900" />
+		<attribute key="description" value="The floor drinks, and so do they. (Requires level 900.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49936: pack item Dragonfly Necklace (pair 100) -->
+	<item id="49936" article="the" name="Cursebearer's Choker">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="5" />
+		<attribute key="absorbPercentFire" value="11" />
+		<attribute key="absorbPercentEnergy" value="12" />
+		<attribute key="magicPoints" value="4" />
+		<attribute key="skillDist" value="5" />
+		<attribute key="criticalHitChance" value="4" />
+		<attribute key="criticalHitAmount" value="15" />
+		<attribute key="mods" value="dot:20,elepen:14,experience:6,manacost:8" />
+		<attribute key="equipLevel" value="1300" />
+		<attribute key="description" value="It grows lighter with every curse you accept. (Requires level 1300.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49971: pack item Crown Ring (pair 100) -->
+	<item id="49971" article="the" name="Ring of the Third Choice">
+		<attribute key="weight" value="100" />
+		<attribute key="slotType" value="ring" />
+		<attribute key="armor" value="5" />
+		<attribute key="absorbPercentPhysical" value="5" />
+		<attribute key="criticalHitChance" value="6" />
+		<attribute key="criticalHitAmount" value="30" />
+		<attribute key="skillSword" value="4" />
+		<attribute key="skillAxe" value="4" />
+		<attribute key="skillClub" value="4" />
+		<attribute key="skillDist" value="4" />
+		<attribute key="skillFist" value="4" />
+		<attribute key="magicPoints" value="4" />
+		<attribute key="mods" value="bossdamage:18,execute:7,itemfind:15,deathblast:18" />
+		<attribute key="equipLevel" value="1800" />
+		<attribute key="description" value="The first two choices were kinder. (Requires level 1800.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- 49960: pack item Witch Eye Necklace (pair 100) -->
+	<item id="49960" name="Last to Leave">
+		<attribute key="weight" value="500" />
+		<attribute key="slotType" value="necklace" />
+		<attribute key="armor" value="6" />
+		<attribute key="absorbPercentDeath" value="9" />
+		<attribute key="magicPoints" value="6" />
+		<attribute key="skillSword" value="5" />
+		<attribute key="skillAxe" value="5" />
+		<attribute key="skillClub" value="5" />
+		<attribute key="skillDist" value="5" />
+		<attribute key="skillFist" value="5" />
+		<attribute key="mods" value="dot:24,elepen:12,healing:8,lastbreath:40" />
+		<attribute key="equipLevel" value="2300" />
+		<attribute key="description" value="The gates closed behind everyone else. (Requires level 2300.)" />
+		<attribute key="showattributes" value="1" />
+	</item>
+	<!-- END uniques of the Slaughtering Grounds (O1177): only its curses bring them (slaughter_config.lua gift) -->
 </items>
