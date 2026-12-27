@@ -542,7 +542,7 @@ return {
 		themes = {
 			-- a bog (biomes swamp_bog, swamp_bog_cave): bog ground round black water, moss with roots, sandy mud, shallow
 			-- bog water and slime in patches, green and deep water as pools; marsh bushes and stones on the floor, the
-			-- hanging vine and rocks in the way, braziers and flames for light, banners as props, the boardwalk in the rooms
+			-- hanging vine and rocks in the way, braziers and flames for light, dead wood as props, the boardwalk in the rooms
 			swamp_bog = {
 				floor = "nat_bog", rock = "nat_blackwater", rimWidth = 2, wall = "darkstone",
 				roomFloors = {"nat_bog", "nat_moss", "nat_boardwalk"}, bossFloor = "nat_moss",
@@ -563,11 +563,12 @@ return {
 				},
 				obstacles = {share = 0.01, items = {{50134, 3}, {1356, 1}, {1357, 1}, {1358, 1}}},
 				lights = {per100 = 1.5, spacing = 7, items = {{50213, 2}, {50214, 1}, {50218, 2}, {50215, 1}}},
-				props = {per100 = 1, spacing = 6, items = {{50219, 1}, {50220, 1}, {50221, 1}, {50222, 1}, {50223, 1}, {50224, 1}}}
+				props = {per100 = 1, spacing = 6, items = {{36182, 2}, {36238, 2}, {36190, 1}, {36166, 1}}}
 			},
 			-- a lava field (biomes lava_field, lava_field_cave): the ember crust round a lava sea, magma crust, ash and ember
 			-- rock in patches, cooled lava in the rooms, red lava as pools; stones on the floor, lava falls, crust slabs and
-			-- rocks in the way, braziers, flames and the fire pit for light, banners as props
+			-- rocks in the way, braziers, flames and the fire pit for light, ash rocks as props (O1194: never the banners
+			-- nat_banner_*, wall pieces that lay on the floor like towels and blocked the way)
 			lava_field = {
 				floor = "nat_crust", rock = "nat_redlava", rimWidth = 2, wall = "darkstone",
 				roomFloors = {"nat_crust", "nat_cooled", "nat_ash"}, bossFloor = "nat_cooled",
@@ -588,8 +589,7 @@ return {
 				obstacles = {share = 0.012, items = {{50199, 1}, {50200, 1}, {50201, 1}, {50202, 1}, {50203, 1}, {50204, 1},
 					{50205, 1}, {50206, 1}, {50207, 1}, {50208, 2}, {50209, 2}, {50210, 2}, {1356, 1}, {1358, 1}}},
 				lights = {per100 = 2.5, spacing = 6, items = {{50211, 2}, {50212, 2}, {50216, 2}, {50217, 2}, {50215, 1}}},
-				props = {per100 = 1, spacing = 6, items = {{50225, 1}, {50226, 1}, {50227, 1}, {50228, 1}, {50229, 1}, {50230, 1},
-					{50231, 1}}}
+				props = {per100 = 1, spacing = 6, items = {{9419, 3}, {9420, 3}, {1358, 1}}}
 			}
 		}
 	},

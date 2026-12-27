@@ -332,6 +332,15 @@ SHOP_NPCS = (
 )
 SHOP_PATHWARDEN = ('Pathwarden', 'wandering_paths', 'lore', 5334, 'Guia das Sendas Errantes', 'Wandering Paths Guide',
                    'wandering_paths_config.lua')
+# O1194 (a player on Discord, owner 2026-12-27: "tons of NPC names", "thrown to the right"): the first city shows a new character only
+# what it needs. MENU_NPCS: the menu opens the same window (Bank, Boss Spawns, Supply Stash, House, Services), or it is
+# talk only (Dorrin): they stand from the second city on. FIRST_PLAZA: the stalls of the first levels stand on the first city's
+# plaza beside the temple, the rest (content from level 15 to the second city) in its market
+# npc -> (the menu's entry, the first city that may hold it: 1 the second, where the houses are; 2 the third, so the second city's
+# market does not take the whole crowd)
+MENU_NPCS = {'Halvard Deedkeeper': ('House', 1), 'Cassian Auric': ('Bank', 1), 'Vessa Hollowmark': ('Boss Spawns', 2),
+             'Tavish Coldhand': ('Supply Stash', 2), 'Pell Ashmere': ('Services', 2), 'Dorrin Alewright': ('', 2)}
+FIRST_PLAZA = ('Veyra the Apothecary', 'Loot Buyer', 'Archivist Maelis', 'Warden Ysolde')
 STALL_SIZE = [6, 6]           # stall_*.json: a 4 x 4 room (back row, keeper, counter, the customers' row)
 STALL_DOOR = 's'              # the door and its sign on the south wall: the south and east walls show under the roof
 # NPCs that stand on an open post of the market square, not in a stall: npc -> reason. A stall's 1-tile door funnels a
@@ -376,6 +385,12 @@ def npc_home(levels, start):
     return home
 
 
+def shop_home(levels, npc, start):
+    """the city of a "level" NPC: npc_home, an NPC of MENU_NPCS never in the first city (O1194)"""
+    home = npc_home(levels, start)
+    return max(home, min(MENU_NPCS[npc][1], len(levels) - 1)) if npc in MENU_NPCS else home
+
+
 def stall_id(npc):
     return 'stall_' + re.sub(r'[^a-z0-9]+', '_', npc.lower()).strip('_')
 
@@ -386,7 +401,7 @@ def city_shop_rows(levels, ci, wandering_paths=False):
     rows = [SHOP_PATHWARDEN] if wandering_paths else []
     lv = npc_levels()
     return rows + [r for r in SHOP_NPCS if r[1] == 'all' or
-                   (r[1] == 'level' and npc_home(levels, lv.get(r[0], (1, ''))[0]) == ci)]
+                   (r[1] == 'level' and shop_home(levels, r[0], lv.get(r[0], (1, ''))[0]) == ci)]
 
 
 def sign_text(row):
@@ -394,9 +409,16 @@ def sign_text(row):
     return '%s\n%s' % (row[4], row[5])
 
 
-def add_market(plan, rows, big):
+def add_market(plan, rows, big, first=False):
     """the market zone of a city plan and a stall per row (O1030). A large city's market lies north of its teleport
-    room (big_city_plan keeps that slot free of quarters), a small one's beside its plaza on a side no quarter takes"""
+    room (big_city_plan keeps that slot free of quarters), a small one's beside its plaza on a side no quarter takes.
+    first: the first city, whose FIRST_PLAZA stalls stand on the plaza (O1194)"""
+    if first and not big:
+        for r in rows:
+            if r[0] in FIRST_PLAZA and r[0] not in OPEN_POSTS:
+                plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='plaza',
+                                              size=list(STALL_SIZE), door=STALL_DOOR))
+        rows = market_rows(rows, True)
     if not rows:
         return plan
     byid = {z['id']: z for z in plan['zones']}
@@ -433,6 +455,11 @@ def add_market(plan, rows, big):
         plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='market',
                                       size=list(STALL_SIZE), door=STALL_DOOR))
     return plan
+
+
+def market_rows(rows, first):
+    """the rows that take a place in a city's market: in the first city not the FIRST_PLAZA ones (O1194)"""
+    return [r for r in rows if not (first and r[0] in FIRST_PLAZA)]
 
 
 def clear_market(res, client_pair):
@@ -689,7 +716,7 @@ def fit_markets(spec):
             ci += 1
             if city.get('houses', 4) > SMALL_CITY_HOUSES:
                 continue
-            parts = market_parts(city_shop_rows(levels, ci, bool(city.get('wandering_paths'))))
+            parts = market_parts(market_rows(city_shop_rows(levels, ci, bool(city.get('wandering_paths'))), ci == 0))
             mw, mh = market_size(max(len(p) for p in parts))
             pw, ph = city.get('plaza', [40, 40])
             w, h = city['size']
@@ -1399,7 +1426,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 plan = big_city_plan(city, '%s_city' % city['id'], boxes[city['id']], z0, cb,
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
             add_market(plan, city_shop_rows(clevels, town - 1, bool(city.get('wandering_paths'))),
-                       houses > SMALL_CITY_HOUSES)
+                       houses > SMALL_CITY_HOUSES, first=town == 1)
             bx = boxes[city['id']]
             w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
             cspecs.append(dict(act=act, city=city, cb=cb, town=town))
@@ -3160,7 +3187,7 @@ def post_ring(at, ring=POST_RING):
     return [(at[0] + dx, at[1] + dy, at[2]) for dy in range(-ring, ring + 1) for dx in range(-ring, ring + 1) if dx or dy]
 
 
-def open_post(cres, tiles, walk, used):
+def open_post(cres, tiles, walk, used, plaza=False):
     """the spot of an OPEN_POSTS NPC: a tile of a market zone (else of the plaza) whose POST_RING ring is walkable, empty
     and off every building, NPC_GAP from every NPC spot; the one nearest the zone's middle -> the tile or None"""
     foot = set()
@@ -3169,6 +3196,8 @@ def open_post(cres, tiles, walk, used):
         foot.update(tuple(k) for k in b.get('outside') or ())
     zr = cres['zrect']
     zones = sorted(z for z in zr if z == 'market' or z.startswith('market_')) + ['plaza']
+    if plaza:
+        zones = ['plaza'] + zones[:-1]       # O1194: the first city's quest giver stands where a new character comes out
     for zid in zones:
         if zid not in zr:
             continue
@@ -3247,7 +3276,7 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
             for row in city_shop_rows(city_levels(spec), crec['town'] - 1, crec['wandering_paths']):
                 npc = row[0]
                 if npc in OPEN_POSTS:
-                    at = open_post(cres, tiles, walk, used)
+                    at = open_post(cres, tiles, walk, used, plaza=crec['town'] == 1)
                     if at is None:
                         E('%s: no open post on the market or the plaza for the NPC %s' % (crec['area'], npc))
                         continue
@@ -3688,6 +3717,9 @@ def npc_level_faults(world, levels=None):
     cam = world['campaign']
     levels = npc_levels() if levels is None else levels
     lv_of = {c['id']: city_level_of(cam, c) for c in cam.get('cities') or ()}
+    order = sorted(set(lv_of.values()))       # O1194: an NPC the menu covers stands in a later city
+    levels = {n: (max(s, order[min(MENU_NPCS[n][1], len(order) - 1)]) if order and n in MENU_NPCS else s, src)
+              for n, (s, src) in levels.items()}
     where = {}
     for c in cam.get('cities') or ():
         for sh in c.get('shops') or ():
