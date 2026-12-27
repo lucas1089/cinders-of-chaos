@@ -518,6 +518,15 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     st.update({(x, 1, 5): dict(ground=WC_.STAIR_TOP if x == 2 else 919, items=[], flags=0) for x in range(3)})
     f1 = WC_.world_faults(st, {(2, 1, 5)}, WG.Surface(st, {(2, 1, 5)}, [], 116, stock=True), {5})
     ok(f1['void_edge'][0] == 0, 'the top of a stair at a hill edge is no fault, the floor below shows there')
+    # O1197: the waypoint seal beside a start under leaves covers the least of them, never a tile with an id
+    lt = {(x, y, 7): dict(ground=351, items=[(3611, {})], flags=0) for x in range(9) for y in range(9)}
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) == (4, 2, 7), 'a start under loose decoration still gets its seal, the nearest place')
+    for x_ in range(3):
+        for y_ in range(4, 7):
+            lt[(x_, y_, 7)]['items'] = []
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) == (1, 5, 7), 'a free 3 x 3 goes first')
+    lt = {p_: dict(v_, items=[(1387, {'aid': 9})]) for p_, v_ in lt.items()}
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) is None, 'never over a tile with an id')
     new_ = WC_.seal_world(ft, fw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)))],
                           [types.SimpleNamespace(ridge_ground=WC_.ROCK_FILL)], {7})
     painted_ = WC_.unify_floors(fs, ft, fw, {7}, set())

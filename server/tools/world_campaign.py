@@ -2308,22 +2308,33 @@ def place_waypoints(conts, by_id, tiles, walk, world_npcs, E):
     return out
 
 
+def zone_seal_spot(start, tiles, walk):
+    """the middle of the seal beside a start: the nearest free 3 x 3, else (a start under leaves and pebbles) the walkable one with the
+    least loose decoration, which the seal covers; never a tile with an id, a floor change or a portal. None without one"""
+    ring = sorted(((dx, dy) for dx in range(-SEAL_START, SEAL_START + 1) for dy in range(-SEAL_START, SEAL_START + 1)
+                   if max(abs(dx), abs(dy)) >= 2), key=lambda d: (max(abs(d[0]), abs(d[1])), abs(d[0]) + abs(d[1]), d[1], d[0]))
+    best = None
+    for dx, dy in ring:
+        c = (start[0] + dx, start[1] + dy, start[2])
+        nine = seal_tiles(dict(waypoint=c))
+        if not all(t in walk and WG.free(tiles, t) and not any(a for _i, a in tiles[t]['items']) for t in nine):
+            continue
+        loose = sum(len(tiles[t]['items']) for t in nine)
+        if best is None or loose < best[0]:
+            best = (loose, c)
+        if not loose:
+            break
+    return best and best[1]
+
+
 def place_zone_waypoints(zones, tiles, walk, E):
     """O1197 (owner 2026-12-27: "Todos os waypoints serão com ele"): the same seal at the start of every copy of every hunt, the free
     3 x 3 nearest to the start and beside it (an arrival does not land on it), inside the start area that unlocks the
     waypoint. The middle goes to the copy's record -> the object rows"""
     out = []
-    ring = sorted(((dx, dy) for dx in range(-SEAL_START, SEAL_START + 1) for dy in range(-SEAL_START, SEAL_START + 1)
-                   if max(abs(dx), abs(dy)) >= 2), key=lambda d: (max(abs(d[0]), abs(d[1])), abs(d[0]) + abs(d[1]), d[1], d[0]))
     for z in zones:
         for cp in z['copies']:
-            s = cp['start']
-            got = None
-            for dx, dy in ring:
-                c = (s[0] + dx, s[1] + dy, s[2])
-                if all(t in walk and WG.plain(tiles, t) for t in seal_tiles(dict(waypoint=c))):
-                    got = c
-                    break
+            got = zone_seal_spot(cp['start'], tiles, walk)
             if got is None:
                 E('%s: no free 3 x 3 beside the start for the waypoint' % cp['area'])
                 continue
