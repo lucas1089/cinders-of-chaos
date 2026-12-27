@@ -15521,6 +15521,7 @@
     "set",
     "runebag",
     "open",
+    "tidy",
     "sync"
    ],
    "client": [
