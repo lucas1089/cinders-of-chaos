@@ -62,7 +62,7 @@ class Mult(unittest.TestCase):
     def test_marked(self):
         n = CB.numbers()['profiles']
         self.assertEqual(max(CB.marked_shares(n['caelith'])), 0.55)
-        self.assertEqual(max(CB.marked_shares(n['velkara'])), 0.5)  # the soak alone: its total
+        self.assertEqual(max(CB.marked_shares(n['velkara'])), 0.4)  # the soak: missShare, above the lone player's total (O1188)
 
 
 class Check(unittest.TestCase):
