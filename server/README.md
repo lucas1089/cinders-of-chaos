@@ -47536,6 +47536,23 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
 
+## The first city, simple (O1194) (`tools/world_campaign.py` `FIRST_PLAZA`, `MENU_NPCS`; `areagen_config.lua` `nature`)
+
+A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles west of the temple (owner 2026-12-27 "Pode fazer").
+
+- **On the plaza, beside the temple:** Warden Ysolde (open post), Veyra, the Loot Buyer and Archivist Maelis, with the priest, the banker
+  and the shop. All a character needs until level 15.
+- **In the one market:** what opens before the second city (level 80): Mordecai, the Material Broker, Osric, the Wandering Merchant, Iselde
+  and the three other faction NPCs (their tales start at 8, 15 and 50).
+- **In later cities:** the NPCs whose window the menu opens (`MENU_NPCS`): Halvard and Cassian from the second city, Vessa, Tavish and Pell
+  from the third; Dorrin, who only talks, too. `npc_level_faults` knows the rule; the test holds the menu's entries and that no NPC of
+  `topbarlogic.lua` `NPC_ONLY` leaves.
+- **No banner on the floor.** The themes `swamp_bog` and `lava_field` laid the wall banners `nat_banner_*` as blocking props ("towels" in the
+  way). Dead wood and rocks stand there now; `tests/areagen_nature_test.lua` refuses a banner in any list.
+- **Bridges.** The same player saw bridges of a single plank. Neither the published world nor a build of 2026-12-27 has a plank bridge, and
+  `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
+- The map changes: a World release and an install of the world are needed.
+
 ## Clear NPC talk (O1193) (`data/npc/*.xml`, `chaos_faction_npc.lua`, `campaign_core.lua` `K.brief`, `i18n_core.lua` `NPC_WORDS`)
 
 A player on Discord found the talk unclear (owner 2026-12-27 "Pode fazer"): the greetings were mood lines, and pt-BR ones offered English
