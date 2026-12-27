@@ -8865,6 +8865,11 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Cursed Chest"] = "Baú Amaldiçoado",
   ["%s opened!"] = "%s aberto!",
   ["Your reward is in your backpack."] = "Sua recompensa está na sua mochila.",
+  -- the fixed side panel (game_sidepanel, O1199) and its option (base patch 0274)
+  ["Fixed side panel (equipment, backpack and skills)"] = "Painel lateral fixo (equipamento, mochila e skills)",
+  ["Your equipment, your backpack and your skills always on the screen, under the minimap.\nOn a computer with a game screen of at least 1080 x 600."] = "Seu equipamento, sua mochila e suas skills sempre na tela, embaixo do minimapa.\nNo computador, com uma tela de jogo de pelo menos 1080 x 600.",
+  ["Click: the whole inventory, with the pouches and the purse"] = "Clique: o inventário inteiro, com as bolsas e a carteira",
+  ["%s%% to the next level"] = "Faltam %s%% para o próximo nível",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",

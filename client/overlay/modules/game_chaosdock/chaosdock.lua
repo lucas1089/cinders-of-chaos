@@ -221,7 +221,10 @@ local function placeLifted()
   local top = map and (map.y + map.height + 2) or col.y
   local bottom = rr.y + rr.height - L.LIFT_GAP
   local dockOpen = alive(panel) and panel:isVisible()
-  local right = L.entryRight(rr.x + rr.width, dockOpen, dockOpen and panel:getX() or nil)
+  -- the fixed side panel (game_sidepanel, O1199) stands under the minimap too: the entry windows go left of it
+  local side = modules.game_sidepanel
+  local fixed = not dockOpen and side and side.rect and side.rect() or nil
+  local right = L.entryRight(rr.x + rr.width, dockOpen or fixed ~= nil, dockOpen and panel:getX() or fixed and fixed.x or nil)
   local function put(list, places)
     for i, w in ipairs(list) do
       w:breakAnchors()
