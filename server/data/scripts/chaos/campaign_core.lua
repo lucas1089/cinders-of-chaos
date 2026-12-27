@@ -1066,6 +1066,40 @@ function K.actReward(qcfg, act, isLast, goldOf)
 	return out
 end
 
+-- O1193: what the quest giver says about the step a character is on. state = {mask, step, kills, level}. The talk step is done by
+-- asking her, so it tells the one after it. -> {act, key = a line of quests.brief, args (after the act's name), pay = {gold, items}} or nil
+-- once every act is done
+function K.brief(idx, qcfg, state, goldOf)
+	local act = K.currentAct(idx, state.mask or 0)
+	if not act then
+		return nil
+	end
+	local steps = K.questSteps(idx, act, qcfg)
+	local i = math.max(1, math.floor(tonumber(state.step) or 1))
+	local s = steps[i]
+	local kills = tonumber(state.kills) or 0
+	if s and s.kind == "talk" then
+		s, kills = steps[i + 1], 0
+	end
+	if not s then
+		return nil
+	end
+	local out = {act = act, pay = K.actReward(qcfg, act, act == idx.lastAct, goldOf)}
+	local hold = K.levelHold(idx, s, state.level)
+	if hold then
+		out.key, out.args = hold.zone and "hold" or "holdNo", {hold.need, hold.zone and hold.zone.name or nil}
+	elseif s.kind == "boss" then
+		out.key, out.args = "boss", {s.name}
+	else
+		local lo, hi = K.band(s.zone)
+		out.key, out.args = s.kind, {s.zone.name, lo or s.level or 0, hi or s.level or 0}
+		if s.kind == "kill" then
+			out.args[4], out.args[5] = s.count, math.min(kills, s.count)
+		end
+	end
+	return out
+end
+
 -- O1038: the party credit of a kill step. killer = the player of the kill event; members = its party (leader included, or
 -- nil); api: posOf, idOf, dealt(id) -> it damaged the monster, shared -> the party shares experience. The rule of
 -- mainquest_core.lua M.credited (the bounty board's and the spell quests'): a member counts on the killer's floor within

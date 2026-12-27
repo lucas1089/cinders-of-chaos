@@ -104,7 +104,19 @@ return {
 			"The Lake of Fire, the inverted cathedral and the Faceless Throne. This is the last of the Oath. Go, and come back sworn.",
 		},
 		talkDone = "You carried the Oath through every act. What waits beyond it is in your quest log: the Oath goes on past level 500.",
-		talkHint = "Your next step is in the quest tracker (and the wisp shows the way).",
+		talkHint = "The quest tracker on your screen shows this step. Turn on \"Quest guide\" in the options and a light leads you there.",
+		-- O1193 (a player on Discord, owner 2026-12-27): her greeting says where to go, what to do there and what the act pays, by
+		-- the step the character is on (campaign_core.lua K.brief)
+		brief = {
+			kill = "%s: go to %s (level %d to %d) and slay %d monsters there. You have %d.",
+			reach = "%s: go to %s (level %d to %d) and find its last room.",
+			boss = "%s: defeat %s, the boss at the end of the act.",
+			hold = "%s: reach level %d first. Hunt in %s.",
+			holdNo = "%s: reach level %d first.",
+			pay = "When the act is done you win %s gold and %s.",
+			hello = "Hello, |PLAYERNAME|. ",
+			menu = "Say {quest} for this again, {contracts} for paid hunts, {quartermaster} for the shop, or {lore} to hear who we are.",
+		},
 		-- O1038: after the last act the main quest's Chapter 8 "Beyond the Oath" (levels 525-2000, the endgame systems,
 		-- no base map place) runs on the campaign map from this step (mainquest_config.lua campaign.resumeAt)
 	},

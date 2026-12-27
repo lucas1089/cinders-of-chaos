@@ -5,7 +5,7 @@
 	<health now="100" max="100" />
 	<look type="917" head="95" body="112" legs="131" feet="114" addons="3" />
 	<parameters>
-		<parameter key="message_greet" value="Root and thorn, |PLAYERNAME|. The Thornbound Circle needs hands that do not flinch. Ask about {contracts}, the {quartermaster} or the {lore}." />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. I speak for The Thornbound Circle. Say {contracts} for paid hunts, {quartermaster} for the shop you open with our tokens, or {lore} to hear who we are." />
 		<parameter key="message_farewell" value="Walk lightly, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="The leaves close." />
 	</parameters>
