@@ -103,7 +103,9 @@ return {
 			mail = "Season characters can only send mail to characters of the same season.",
 			house = "This house belongs to a character of another realm (season / Eternal).",
 			party = "Season characters can only be in a party with characters of the same season.",
-			bank = "Season characters can only transfer gold to characters of the same season."
+			bank = "Season characters can only transfer gold to characters of the same season.",
+			pending = "That character is still joining the season. Nothing was sent: try again after its next login.",
+			unread = "That character could not be checked right now. Nothing was sent: try again in a moment."
 		}
 	},
 

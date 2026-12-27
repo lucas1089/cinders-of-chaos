@@ -657,6 +657,12 @@ Chaos.tables.marriage = "chaos_marriage"
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139
+-- Slaughtering Grounds (O1177, waves from four gates; client game_slaughter; slaughter.lua, slaughter_core.lua,
+-- slaughter_config.lua, sql/chaos_slaughter.sql): opcode 135 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/slaughter_test.lua checks it). No storage
+ChaosOpcodes.slaughter = 135
+Chaos.tables.slaughter = "chaos_slaughter"
+Chaos.tables.slaughterPending = "chaos_slaughter_pending"
 -- Ember Easter (O924, the Easter event; client game_easter; easter_event.lua, easter_event_core.lua, easter_event_config.lua;
 -- docs/PASCOA.md): opcode 143 was free in the reference server list, the base client's ExtendedIds (140 is 0x8C),
 -- every ChaosOpcodes value and every client module, two above the next free number 141 so a parallel event can take it
@@ -1359,6 +1365,9 @@ Chaos.storage.gentleDeath = 7102740
 -- Tutorial reset (newplayer_core.lua NP.takeSnapshot / NP.tutorialReset): the character as it was when the tutorial
 -- island began, put back when it leaves. Storages 7102750 - 7102779 (NP.SNAP)
 Chaos.storage.tutorialSnapshot = 7102750
+-- Seasons (season.lua S.settleJoin, O1186): the season whose join this save of the character holds (wiped, kit given), until the
+-- join is settled. Storages 7102745 - 7102749
+Chaos.storage.seasonJoin = 7102745
 
 -- Classes (docs/CLASSES.md). Logic in classes.lua (ChaosClasses), the ascension in ascension.lua, the migration of the
 -- old vocations in class_migration.lua, the combat mechanics in thief_combat.lua (Thief line), berserker_combat.lua (Rage,

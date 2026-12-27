@@ -153,6 +153,20 @@ P.features = {
 		often = {"World boss every {every} hours: {hours}. The portals stay open {portal} minutes. The boss leaves after {fight} minutes. Pocket boss: {daily} free tries per boss each day; more from the online-time shop (up to {bonusMax} saved).",
 			"Chefe mundial a cada {every} horas: {hours}. Os portais ficam abertos {portal} minutos. O chefe vai embora após {fight} minutos. Chefe de bolso: {daily} tentativas grátis por chefe por dia; mais na loja de tempo online (até {bonusMax} guardadas)."}},
 
+	{key = "slaughter", title = {"Slaughtering Grounds", "Campos do Massacre"}, window = "game_slaughter", unlocks = {"slaughter"},
+		values = function(C, H)
+			local S = C.slaughter
+			return {min = S.minLevel, max = S.maxPlayers, boss = S.bossEvery, rest = S.restEvery, fall = S.keepFall * 100, mark = S.markWave}
+		end,
+		who = {"Level {min}+. Alone or in a group of up to {max}.", "Nível {min}+. Sozinho ou em grupo de até {max}."},
+		levels = {"Waves from four sides, each harder than the last, and a boss every {boss} waves. The first wave is easy for your level.",
+			"Ondas dos quatro lados, cada uma mais difícil que a anterior, e um chefe a cada {boss} ondas. A primeira onda é fácil para o seu nível."},
+		drops = {"The loot stays locked. Every {rest} waves you may stop and take all of it, or go on under one of three curses that raise experience and loot.",
+			"O saque fica travado. A cada {rest} ondas você pode parar e levar tudo, ou continuar com uma de três maldições que aumentam a experiência e o saque."},
+		death = {"A real death. You keep {fall}% of the locked loot.", "É uma morte de verdade. Você fica com {fall}% do saque travado."},
+		often = {"As often as you like. The ladders of the season count the highest wave and the shortest time to wave {mark}, solo and in a group.",
+			"Quantas vezes quiser. As classificações da temporada contam a onda mais alta e o menor tempo até a onda {mark}, solo e em grupo."}},
+
 	{key = "descent", title = {"Ember Descent", "Ember Descent"}, window = "game_descent", unlocks = {"descent"},
 		goals = {"descent1", "descentclear"},
 		values = function(C, H)

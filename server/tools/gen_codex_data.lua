@@ -1392,6 +1392,19 @@ function Gen.levelSteps(levels, steps)
 	return out
 end
 
+-- the chance of a unique on the card of a curse, by the curse's rarity (slaughter_config.lua gift)
+function Gen.groundsText(D)
+	local cfg = dofile("data/scripts/chaos/slaughter_config.lua")
+	local parts = {}
+	for i, name in ipairs(cfg.rarities) do
+		if cfg.gift.odds[i].unique > 0 then
+			parts[#parts + 1] = string.format("%s %d%%", name, cfg.gift.odds[i].unique)
+		end
+	end
+	return string.format("On the card of a curse, at a rest every %d waves. A card holds a unique by the rarity of its curse: %s. %d%% of them are the uniques only the grounds have.",
+		cfg.restEvery, table.concat(parts, ", "), cfg.gift.own)
+end
+
 function Gen.uniqueEntries(D)
 	local lu = D.loot.unique
 	local worldBosses = {}
@@ -1425,9 +1438,14 @@ function Gen.uniqueEntries(D)
 			end
 		end
 		local sources = {}
+		if u.grounds then -- only the curses of the Slaughtering Grounds bring it (slaughter_config.lua gift)
+			monsters = {}
+			sources[#sources + 1] = {"Slaughtering Grounds", Gen.groundsText(D)}
+		else
 		sources[#sources + 1] = {"Monster drops", string.format("%s monsters%s: per kill %s (x item find).",
 			u.bossOnly and "Boss" or ("Only " .. TIER_NAME[u.minTier]:lower() .. " or stronger"),
 			u.bossOnly and "" or "", table.concat(chances, ", "))}
+		end
 		if #monsters > 0 then
 			sources[#sources + 1] = {u.bossOnly and "Bosses" or "Monsters", table.concat(monsters, ", ") .. "."}
 		end
@@ -1494,7 +1512,7 @@ function Gen.uniqueEntries(D)
 			end
 			itemRows[#itemRows + 1] = {"Power works for", powerAll and "Every class" or table.concat(names, ", ")}
 		end
-		itemRows[#itemRows + 1] = {"Drops from", TIER_NAME[u.minTier] .. (u.bossOnly and " (bosses only)" or " monsters and stronger")}
+		itemRows[#itemRows + 1] = {"Drops from", u.grounds and "the curses of the Slaughtering Grounds" or TIER_NAME[u.minTier] .. (u.bossOnly and " (bosses only)" or " monsters and stronger")}
 		local p = {}
 		if spec then
 			p[#p + 1] = spec.description

@@ -156,10 +156,24 @@ local function registerHardcore(player)
 	player:registerEvent("ChaosSeasonModesPrepare")
 end
 
+-- the mode's row, inside the transactions of the join (season.lua S.settleJoin): written with its start, removed when it is undone
+function S.modesWrite(guid, season, mode)
+	if not db.query(string.format("REPLACE INTO `%s` (`player_id`, `season`, `ssf`, `hc`, `chosen_at`) VALUES (%d, %d, %d, %d, %d)",
+			T, guid, season.id, mode.ssf and 1 or 0, mode.hc and 1 or 0, now())) then
+		return false
+	end
+	S.modeMap[guid] = {ssf = mode.ssf and 1 or 0, hc = mode.hc and 1 or 0, fallen = 0} -- read only for S.members
+	return true
+end
+
+function S.modesDrop(guid)
+	S.modeMap[guid] = nil
+	return db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T, guid))
+end
+
+-- the join is done: the mode is told and its protections start
 function S.modesJoined(player, season, mode)
 	local guid = player:getGuid()
-	db.query(string.format("REPLACE INTO `%s` (`player_id`, `season`, `ssf`, `hc`, `chosen_at`) VALUES (%d, %d, %d, %d, %d)",
-		T, guid, season.id, mode.ssf and 1 or 0, mode.hc and 1 or 0, now()))
 	S.modeMap[guid] = {ssf = mode.ssf and 1 or 0, hc = mode.hc and 1 or 0, fallen = 0}
 	db.asyncQuery(string.format("INSERT INTO `%s` (`at`, `season`, `player_id`, `event`, `detail`) VALUES (%d, %d, %d, 'mode', %s)",
 		cfg.tables.log, now(), season.id, guid, db.escapeString(mode.key)))

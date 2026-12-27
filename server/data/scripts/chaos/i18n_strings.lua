@@ -2310,6 +2310,12 @@ return {
 		["%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with other Eternal characters."] =
 			"%s acabou. Este personagem agora é um personagem Eterno: ele mantém nível, skills, itens e árvore passiva e pode negociar com outros personagens Eternos.",
 		["The season"] = "A temporada",
+		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
+			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
+		["Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."] =
+			"Não foi possível salvar a entrada na temporada agora. Entre de novo no jogo em instantes: ela é concluída, ou desfeita com tudo o que você tinha.",
+		["Joining the season was interrupted and undone: this character keeps everything it had."] =
+			"A entrada na temporada foi interrompida e desfeita: este personagem continua com tudo o que tinha.",
 		["Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones."] =
 			"Bem-vindo a %s! %s agora é um personagem de temporada %s. A temporada acaba em %s. Aventura > Temporada mostra seus marcos.",
 		["%s %s: %s left. Adventure > Season shows your milestones."] =
@@ -4671,6 +4677,10 @@ return {
 			"Sua denúncia sobre %s foi enviada à equipe.",
 		["You cannot transfer gold to that character."] =
 			"Você não pode transferir ouro para esse personagem.",
+		["That character is still joining the season. Nothing was sent: try again after its next login."] =
+			"Esse personagem ainda está entrando na temporada. Nada foi enviado: tente de novo depois do próximo login dele.",
+		["That character could not be checked right now. Nothing was sent: try again in a moment."] =
+			"Não foi possível verificar esse personagem agora. Nada foi enviado: tente de novo em instantes.",
 		["Season characters can only transfer gold to characters of the same season."] =
 			"Personagens de temporada só podem transferir ouro para personagens da mesma temporada.",
 		["Self-Found characters cannot send or receive gold."] =
@@ -10671,5 +10681,19 @@ return {
 		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",
 		["One flame still burns here. Carry it to the three frozen hearths before it goes out."] = "Uma chama ainda arde aqui. Leve-a às três lareiras congeladas antes que ela se apague.",
+		-- the Slaughtering Grounds (slaughter.lua, O1177)
+		["%s joins your locked loot."] = "%s entra no seu saque travado.",
+		["Slaughtering Grounds, wave %d: %s gold in your bank and %d item(s)."] = "Campos do Massacre, onda %d: %s de ouro no seu banco e %d item(ns).",
+		["You need level %d to enter the Slaughtering Grounds."] = "Você precisa do nível %d para entrar nos Campos do Massacre.",
+		["The Slaughtering Grounds are closed."] = "Os Campos do Massacre estão fechados.",
+		["Only the party leader can start the slaughter."] = "Só o líder do grupo pode começar o massacre.",
+		["All slaughter arenas are busy. Try again in a moment."] = "Todas as arenas do massacre estão ocupadas. Tente de novo daqui a pouco.",
+		["The arena is not ready. Tell a game master."] = "A arena não está pronta. Avise um game master.",
+		["The gates open in %d seconds. The loot stays locked until you stop or fall: a fall keeps %d%% of it."] = "Os portões abrem em %d segundos. O saque fica travado até você parar ou cair: quem cai fica com %d%% dele.",
+		["The leader of the run chooses the curse."] = "Quem escolhe a maldição é o líder da corrida.",
+		["Wave %d cleared. Stop with all the loot, or go on under a curse."] = "Onda %d vencida. Pare com todo o saque ou continue com uma maldição.",
+		["Wave %d: a boss walks in!"] = "Onda %d: um chefe entrou!",
+		["Time is up: the wave was not cleared."] = "O tempo acabou: a onda não foi vencida.",
+		["The grounds close for you: you keep all the loot."] = "O seu tempo nos campos acabou: você fica com todo o saque.",
 	},
 }

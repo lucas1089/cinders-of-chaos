@@ -134,16 +134,32 @@ try:
     ok(status(r) == 'FAIL' and 'Etc/UTC' in r[2] and 'UTC+00:00' in r[2] and 'chaos-ctl.sh timezone set' in r[2],
        'timezone: UTC is FAIL with the zone, the offset and the fix: ' + r[2])
 
-    # --------------------------------------------------------------- maxPlayers
-    cfg_lua = 'worldName = "x"\nworldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400 -- the launch cap\nclientGuardMode = "enforce"\n'
+    # --------------------------------------------------------------- maxPlayers and chaosWideSpellIds
+    cfg_lua = 'worldName = "x"\nworldType = "pvp"\nprotectionLevel = 50\nmaxPlayers = 400 -- the launch cap\nchaosWideSpellIds = true\nclientGuardMode = "enforce"\n'
     r = L.check_max_players(cfg_lua, None)
     ok(status(r) == 'WARN' and '400' in r[2] and 'owner decision: 300 or 400' in r[2], 'maxPlayers: always WARN without the flag')
     ok(status(L.check_max_players(cfg_lua, 400)) == 'OK', 'maxPlayers equal to the flag is OK')
     r = L.check_max_players(cfg_lua, 300)
     ok(status(r) == 'FAIL' and '400' in r[2] and '300' in r[2], 'maxPlayers different from the flag is FAIL')
+    r = L.check_max_players(cfg_lua, None, beta=True)
+    ok(status(r) == 'FAIL' and '400' in r[2] and '300' in r[2], 'maxPlayers: --beta without --max-players expects 300, FAIL on 400')
+    ok(status(L.check_max_players(cfg_lua.replace('400', '300'), None, beta=True)) == 'OK',
+       'maxPlayers: --beta without --max-players is OK on 300')
+    ok(status(L.check_max_players(cfg_lua, 400, beta=True)) == 'OK', 'maxPlayers: explicit --max-players overrides --beta default')
     ok(status(L.check_max_players('x = 1', None)) == 'FAIL' and status(L.check_max_players(None, None)) == 'FAIL',
        'maxPlayers unreadable is FAIL')
     ok(status(L.check_max_players('maxPlayers = os.getenv("N")', None)) == 'FAIL', 'maxPlayers as an expression: cannot read')
+
+    # wide_spell_ids (B4: new spells require chaosWideSpellIds = true)
+    ok(status(L.check_wide_spell_ids(cfg_lua)) == 'OK', 'wide_spell_ids true is OK')
+    r = L.check_wide_spell_ids('chaosWideSpellIds = false\n')
+    ok(status(r) == 'FAIL' and 'widespellids-on' in r[2] and 'register_spells.py' in r[2],
+       'wide_spell_ids false is FAIL with widespellids-on + register_spells.py: ' + r[2])
+    r = L.check_wide_spell_ids('maxPlayers = 300\n')
+    ok(status(r) == 'FAIL' and 'not set' in r[2] and 'register_spells.py' in r[2],
+       'wide_spell_ids missing is FAIL: ' + r[2])
+    ok(status(L.check_wide_spell_ids('-- chaosWideSpellIds = true\n')) == 'FAIL', 'wide_spell_ids commented true is FAIL')
+    ok(status(L.check_wide_spell_ids(None)) == 'FAIL', 'wide_spell_ids unreadable file is FAIL')
 
     # --------------------------------------------------------------- worldType and PvP by choice (F4, owner 2026-12-15)
     OPTIN_ON, OPTIN_OFF = 'return {\n\tenabled = true,\n\topcode = 105\n}\n', 'return {enabled = false}\n'
@@ -543,12 +559,12 @@ try:
 
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 21, 'a good installation with a launch date: 21 checks, all OK, exit 0: ' + out)
-    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 21 OK', 'the summary line: ' + out.splitlines()[-1])
+    ok(rc == 0 and set(st.values()) == {'OK'} and len(st) == 22, 'a good installation with a launch date: 22 checks, all OK, exit 0: ' + out)
+    ok(out.splitlines()[-1] == 'launch check: 0 FAIL, 0 WARN, 22 OK', 'the summary line: ' + out.splitlines()[-1])
     ok(FAKE_KEY not in out, 'the client key is never printed')
     rc, out = go(['--json'])
     js = json.loads(out)
-    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 21 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
+    ok(rc == 0 and js['ok'] and js['launch'] == '2031-03-14 18:00' and len(js['checks']) == 22 and [c['name'] for c in js['checks']][:3] == ['beta_config', 'beta_mode', 'beta_cron']
        and FAKE_KEY not in out, 'json run')
     rc, out = go(['--launch', '2031-04-04 18:00'])
     st = by_name(out)
@@ -559,9 +575,9 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_OPEN)
     rc, out = go()
     st = by_name(out)
-    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 21 and sorted(set(st.values())) == ['OK', 'WARN']
+    ok(rc == 0 and st['launch_date'] == 'WARN' and len(st) == 22 and sorted(set(st.values())) == ['OK', 'WARN']
        and [n for n, v in st.items() if v == 'WARN'] == ['launch_date'], 'open: only launch_date is WARN, exit 0: ' + out)
-    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 20 OK', 'open: the sentence and the summary: ' + out)
+    ok('no launch date is set' in out and out.splitlines()[-1] == 'launch check: 0 FAIL, 1 WARN, 21 OK', 'open: the sentence and the summary: ' + out)
     ok(all(st[n] == 'OK' for n in ('dates_season', 'dates_pvp', 'dates_founder', 'dates_creator', 'patch_notes')), 'open: the date checks are OK, they wait')
     rc, out = go(['--json'])
     js = json.loads(out)
@@ -585,12 +601,20 @@ try:
     write(os.path.join(cfg, 'launch_config.lua'), LCFG_SET)
     rc, out = go(['--max-players', '300'])
     ok(rc == 1 and by_name(out)['max_players'] == 'FAIL', '--max-players 300 against 400 is FAIL')
-    # without --max-players the owner decision is a WARN, not a FAIL
+    # without --max-players the owner decision is a WARN, not a FAIL; with --beta it defaults to 300 (FAIL on 400)
     buf = io.StringIO()
     with contextlib.redirect_stdout(buf):
         rc = L.main(ARGS[:-2], stdin_text=FACTS, now=NOW, zone_info=ZONE, runner=fake_git())
     ok(rc == 0 and by_name(buf.getvalue())['max_players'] == 'WARN' and 'owner decision: 300 or 400' in buf.getvalue(),
        'no --max-players: WARN, exit 0')
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        rc = L.main(ARGS[:-2] + ['--beta'], stdin_text=FACTS, now=NOW, zone_info=ZONE, runner=fake_git())
+    ok(rc == 1 and by_name(buf.getvalue())['max_players'] == 'FAIL', 'no --max-players with --beta against 400: FAIL')
+    write(os.path.join(server, 'config.lua'), cfg_lua.replace('chaosWideSpellIds = true', 'chaosWideSpellIds = false'))
+    rc, out = go()
+    ok(rc == 1 and by_name(out)['wide_spell_ids'] == 'FAIL', 'chaosWideSpellIds = false: FAIL')
+    write(os.path.join(server, 'config.lua'), cfg_lua)
 
     # break one thing at a time
     write(os.path.join(cfg, 'beta_config.lua'), 'return {enabled = true}\n')
@@ -658,8 +682,8 @@ try:
     os.remove(os.path.join(server, 'config.lua'))
     rc, out = go()
     st = by_name(out)
-    ok(rc == 1 and st['max_players'] == 'FAIL' and st['client_guard'] == 'FAIL' and st['world_pvp'] == 'FAIL',
-       'no config.lua: the three FAIL, no crash')
+    ok(rc == 1 and st['max_players'] == 'FAIL' and st['wide_spell_ids'] == 'FAIL' and st['client_guard'] == 'FAIL' and st['world_pvp'] == 'FAIL',
+       'no config.lua: the four FAIL, no crash')
 
     # the command line: a bad --launch is refused, the script runs under python3 -I
     p = subprocess.run([sys.executable, '-I', os.path.join(HERE, 'launch_check.py'), '--server', server, '--launch', 'soon'],
@@ -670,7 +694,7 @@ try:
                         '--backup-dir', bdir, '--cron-file', cron, '--max-players', '400'],
                        input=FACTS, capture_output=True, text=True, env={'PATH': os.environ.get('PATH', ''), 'TZ': 'UTC'})
     outl = p.stdout.splitlines()
-    ok(p.returncode in (0, 1) and len(outl) == 22 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
+    ok(p.returncode in (0, 1) and len(outl) == 23 and all(l.split()[0] in ('OK', 'WARN', 'FAIL') for l in outl[:-1])
        and outl[-1].startswith('launch check: '), 'the script runs under -I: ' + p.stdout + p.stderr)
     ok((p.returncode == 1) == any(l.startswith('FAIL') for l in outl), 'the exit code follows the FAIL lines')
     ok(FAKE_KEY not in p.stdout + p.stderr, 'the client key is not in the output of a real run')

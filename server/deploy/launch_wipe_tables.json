@@ -853,6 +853,14 @@
    "action": "wipe",
    "reason": "guild siege results and sign-ups of the beta"
   },
+  "chaos_slaughter": {
+   "action": "wipe",
+   "reason": "Slaughtering Grounds ladders of beta characters"
+  },
+  "chaos_slaughter_pending": {
+   "action": "wipe",
+   "reason": "Slaughtering Grounds loot on its way to beta characters"
+  },
   "chaos_soul_album": {
    "action": "wipe",
    "reason": "Soul Album souls held by beta characters"
