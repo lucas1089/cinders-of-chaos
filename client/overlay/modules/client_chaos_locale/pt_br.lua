@@ -2568,6 +2568,7 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_passivetree/paragon.otui
   ["Paragon"] = "Paragon",
   ["Small, capped bonuses on top of the passive tree. Points come from every level above 1000. Shift-click: 5 points."] = "Bônus pequenos e limitados por cima da árvore passiva. Os pontos vêm de cada nível acima de 1000. Shift+clique: 5 pontos.",
+  ["Unlocks when your story reaches %s"] = "Abre quando a sua história chega: %s",
   ["Unlocks at level 1000"] = "Desbloqueia no nível 1000",
   -- game_passivetree/passivetree.lua
   ["%s points"] = "%s pontos",

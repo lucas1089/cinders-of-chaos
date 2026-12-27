@@ -30,7 +30,8 @@ function L.apply(state, data)
   state.entries, state.byMenu, state.unlocked, state.seen = {}, {}, {}, {}
   for _, e in ipairs(data.entries or {}) do
     if type(e) == 'table' and e.key and e.menu then
-      local entry = { key = e.key, level = tonumber(e.level) or 0, menu = e.menu, off = e.off == true }
+      local entry = { key = e.key, level = tonumber(e.level) or 0, menu = e.menu, off = e.off == true,
+        act = e.act and tostring(e.act) or nil } -- O1192: the act of the story that opens it ("Act II")
       state.entries[e.key] = entry
       state.byMenu[e.menu] = entry
     end
@@ -72,11 +73,11 @@ function L.status(state, menu)
   if e and e.off then return 'hidden', e.level end
   if not state.loaded or state.all or state.showAll then return 'open' end
   if not e or state.unlocked[e.key] then return 'open' end
-  if state.next and state.next.key == e.key then return 'locked', e.level end
-  return 'hidden', e.level
+  if state.next and state.next.key == e.key then return 'locked', e.act or e.level end
+  return 'hidden', e.act or e.level
 end
 
--- the level an entry needs while the player cannot use it from the menu yet (a hotkey says "Unlocks at level N"), else nil.
+-- the level (or the act, a text) an entry needs while the player cannot use it from the menu yet (a hotkey says "Unlocks at level N"), else nil.
 -- A hotkey is blocked for 'locked' and 'hidden' alike.
 function L.blockedLevel(state, menu)
   local s, level = L.status(state, menu)
@@ -92,10 +93,12 @@ end
 
 -- texts (tr is the client's translation function; every key is in client_chaos_locale/pt_br.lua)
 function L.levelLabel(level, tr)
+  if type(level) == 'string' then return level end
   return string.format(tr('Level %d'), level)
 end
 
 function L.unlocksAt(level, tr)
+  if type(level) == 'string' then return string.format(tr('Unlocks when your story reaches %s'), level) end
   return string.format(tr('Unlocks at level %d'), level)
 end
 

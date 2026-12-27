@@ -59,12 +59,33 @@ function M.index(key)
 	return nil
 end
 
+-- O1192: the level entry i asks of a character. `reached(actId)` says whether its story came to an act (nil: a map without
+-- the campaign, the level alone decides). An entry it already has keeps its plain level.
+function M.levelFor(i, mask, reached)
+	local e = M.cfg().entries[i]
+	if not e.act or not reached or M.has(mask, i) or reached(e.act) then
+		return e.level
+	end
+	return math.max(e.level, e.late or e.level)
+end
+
+-- O1192: the task of an entry just done? value = the floors, rooms, waves or rifts of one run; missions = the bits done
+-- -> the new bits, or nil
+function M.missionDone(key, value, missions)
+	local i = M.index(key)
+	local m = i and M.cfg().entries[i].mission
+	if not m or (tonumber(value) or 0) < m.need or M.has(missions, m.bit) then
+		return nil
+	end
+	return M.set(missions, m.bit)
+end
+
 -- the entries a character at `level` has reached and not unlocked yet: indexes, lowest level first (ties by index)
-function M.due(mask, level)
+function M.due(mask, level, reached)
 	local out = {}
 	local entries = M.cfg().entries
 	for i, e in ipairs(entries) do
-		if e.level <= (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
+		if M.levelFor(i, mask, reached) <= (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
 			out[#out + 1] = i
 		end
 	end
@@ -79,20 +100,21 @@ end
 
 -- the next entry to unlock: the lowest level above the character's that is not unlocked yet -> {key, level} or nil.
 -- (An entry at or below the level that waits for its announcement is not "next": it is about to appear.)
-function M.nextLocked(mask, level)
-	local best
+function M.nextLocked(mask, level, reached)
+	local best, bestLevel
 	local entries = M.cfg().entries
 	for i, e in ipairs(entries) do
-		if e.level > (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
-			if not best or e.level < entries[best].level then
-				best = i
+		local need = M.levelFor(i, mask, reached)
+		if need > (tonumber(level) or 0) and not M.has(mask, i) and not M.off(e) then
+			if not best or need < bestLevel then
+				best, bestLevel = i, need
 			end
 		end
 	end
 	if not best then
 		return nil
 	end
-	return {key = entries[best].key, level = entries[best].level}
+	return {key = entries[best].key, level = bestLevel, index = best}
 end
 
 -- entries added after the character's masks were made (index known+1 .. count) at a level it already passed: set in the
@@ -133,15 +155,18 @@ end
 -- and that still wait for their "New" callout (V34: the quiet first login of O761 holds the callouts until level 11 or a
 -- main quest step, then one every 75 s; the menu kept them hidden all that time, so the Season Pass a level 8 character saw
 -- grey "Unlocks at level 10" vanished at level 10). A waiting one is never seen yet, so it shows its "New" badge.
-function M.state(unlockedMask, seenMask, level, all)
+-- O1192: actName(actId) gives the shown name of an act: an entry the story still holds back carries it as `act`
+function M.state(unlockedMask, seenMask, level, all, reached, actName)
 	local c = M.cfg()
 	local entries, unlocked, seen = {}, {}, {}
 	level = tonumber(level) or 0
 	for i, e in ipairs(c.entries) do
-		entries[i] = {key = e.key, level = e.level, menu = e.menu}
+		local need = M.levelFor(i, unlockedMask, reached)
+		entries[i] = {key = e.key, level = need, menu = e.menu,
+			act = need > e.level and level < need and actName and actName(e.act) or nil}
 		if M.off(e) then -- O984: switched off: listed, never unlocked (the client has no card for it)
 			entries[i].off = true
-		elseif not M.has(unlockedMask, i) and e.level <= level then
+		elseif not M.has(unlockedMask, i) and need <= level then
 			unlocked[#unlocked + 1] = e.key
 		elseif M.has(unlockedMask, i) then
 			unlocked[#unlocked + 1] = e.key
@@ -151,14 +176,18 @@ function M.state(unlockedMask, seenMask, level, all)
 		end
 	end
 	local data = {entries = entries, unlocked = unlocked, seen = seen}
-	local nxt = M.nextLocked(unlockedMask, level)
+	local nxt = M.nextLocked(unlockedMask, level, reached)
 	if nxt then
-		data.next = nxt
+		data.next = {key = nxt.key, level = nxt.level, act = entries[nxt.index].act}
 	end
 	if all then
 		data.all = true
 	end
 	return data
+end
+
+function M.title(e, lang)
+	return pick(e.title, lang)
 end
 
 -- the `new` message of entry i: the screen text and the small window

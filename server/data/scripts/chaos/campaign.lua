@@ -353,6 +353,18 @@ function X.payAct(player, act)
 	return rw
 end
 
+-- O1192: has the story of this character come to an act (the act before it done, or the account finished the campaign)?
+-- An act this map does not have holds nothing back. Walking there early does not count.
+function X.reachedAct(player, actId)
+	local act = X.idx and X.idx.actById[actId]
+	local prev = act and X.idx.acts[act.index - 1]
+	return prev == nil or K.actDone(X.idx, actMask(player), prev.id) or X.accountDone(player)
+end
+
+function X.actName(player, actId)
+	return K.actLabel(X.idx.actById[actId], Chaos.lang and tostring(Chaos.lang(player)):sub(1, 2) == "pt")
+end
+
 -- the act done: its bit (the gate after it), its reward (O1038, with quests on), the campaign finished after the last act
 function X.completeAct(player, act)
 	local mask = actMask(player)
@@ -361,6 +373,9 @@ function X.completeAct(player, act)
 		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
 		if X.questsOn() and not act.post then
 			try("reward", X.payAct, player, act)
+		end
+		if ChaosUnlocks and ChaosUnlocks.run then -- O1192: the content of the next act opens
+			try("unlocks", ChaosUnlocks.run, player)
 		end
 	end
 	if act == X.idx.lastAct and storage(player, ST.finished) < 1 then
