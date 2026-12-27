@@ -38,7 +38,8 @@ return {
 
 	-- the waypoint stone made at startup beside each city temple (a city record may name `waypoint` = {x, y, z})
 	items = {waypoint = 1387}, -- magic forcefield, without destination (the step is handled here)
-	stone = {minRange = 2, maxRange = 5},
+	-- on a map built since O1197 the city record names the middle of a 3 x 3 waypoint seal on the plaza instead
+	stone = {minRange = 2, maxRange = 5, sealRange = 1},
 
 	startRadius = 5, -- tiles round the start of a copy that unlock its zone's waypoint (same floor)
 	useRange = 1, -- a "go" from the window is taken within this many tiles of a waypoint stone

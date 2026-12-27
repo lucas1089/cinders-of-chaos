@@ -88,7 +88,7 @@ function K.index(data, cfg, skip)
 	end
 	local idx = {world = data.world, name = data.name, acts = {}, actById = {}, zones = {}, zoneById = {}, areaToCopy = {},
 		gates = {}, gateByAid = {}, cities = {}, cityById = {}, actBoss = {}, bossNames = {}, firstZoneOfAct = {},
-		entries = {}, open = not (cfg and cfg.sealed)}
+		entries = {}, exits = {}, open = not (cfg and cfg.sealed)}
 	local bitsMax = cfg and cfg.storage and (cfg.storage.waypointKeys * cfg.storage.bitsPerKey) or 90
 	if #data.acts > 30 then
 		return nil, "more than 30 acts (one storage bit each)"
@@ -131,7 +131,7 @@ function K.index(data, cfg, skip)
 			end
 			local cp = {copy = tonumber(c.copy) or #zone.copies, area = c.area, dx = tonumber(c.dx) or 0, dy = tonumber(c.dy) or 0,
 				box = {tonumber(box[1]), tonumber(box[2]), tonumber(box[3]), tonumber(box[4])}, start = start,
-				cap = math.max(1, tonumber(c.cap) or 50), zone = zone}
+				cap = math.max(1, tonumber(c.cap) or 50), zone = zone, waypoint = K.pos(c.waypoint)} -- its seal (O1197)
 			zone.copies[#zone.copies + 1] = cp
 			zone.byCopy[cp.copy] = cp
 			if type(c.area) == "string" then
@@ -191,6 +191,10 @@ function K.index(data, cfg, skip)
 			en.sign, en.signId, en.text = K.pos(e.sign), tonumber(e.sign_id), e.text
 		end
 		idx.entries[#idx.entries + 1] = en
+	end
+	-- O1197: the exit portals of the zones and districts (they lead to the city), for the text over them
+	for _, e in ipairs(type(data.exits) == "table" and data.exits or {}) do
+		idx.exits[#idx.exits + 1] = K.pos(e)
 	end
 	-- an act without a gate after it (the last act): the boss of its last zone with a boss
 	for _, act in ipairs(idx.acts) do
@@ -667,6 +671,19 @@ function K.stoneSpots(temple, minRange, maxRange)
 	return out
 end
 
+-- is a position on the stone itself (a seal has nine tiles, O1197)?
+function K.onStone(s, p)
+	p = K.pos(p)
+	local r = s.range or 0
+	return p ~= nil and s.pos.z == p.z and math.abs(s.pos.x - p.x) <= r and math.abs(s.pos.y - p.y) <= r
+end
+
+-- one step apart, on the same floor?
+function K.beside(a, b)
+	a, b = K.pos(a), K.pos(b)
+	return a ~= nil and b ~= nil and a.z == b.z and math.abs(a.x - b.x) <= 1 and math.abs(a.y - b.y) <= 1
+end
+
 -- is a position within `range` of one of the stones (same floor)?
 function K.nearStone(stones, p, range)
 	p = K.pos(p)
@@ -674,7 +691,8 @@ function K.nearStone(stones, p, range)
 		return nil
 	end
 	for _, s in ipairs(stones or {}) do
-		if s.pos.z == p.z and math.abs(s.pos.x - p.x) <= range and math.abs(s.pos.y - p.y) <= range then
+		local r = range + (s.range or 0)
+		if s.pos.z == p.z and math.abs(s.pos.x - p.x) <= r and math.abs(s.pos.y - p.y) <= r then
 			return s
 		end
 	end
@@ -1454,6 +1472,35 @@ function K.actLabel(act, pt)
 	end
 	local roman = name:match("^Ato (%u+)$")
 	return roman and ("Act " .. roman) or name
+end
+
+-- the texts over the teleports of the campaign map (O1197, drawn by the client: place_marks.lua) -> {{pos, en, pt}, ...}
+-- stones = {{pos, city}}, portals = {{at, zone}}: a waypoint stone, a portal to a hunt, a way back to the city
+K.LABELS = {
+	stone = {en = "Waypoint: travel to the hunts", pt = "Pedra de viagem: ir para as caçadas"},
+	exit = {en = "Back to the city", pt = "Voltar à cidade"}
+}
+function K.placeLabels(idx, stones, portals)
+	local out = {}
+	local I18n = rawget(_G, "ChaosI18n")
+	local function add(pos, en, pt)
+		if pos then
+			out[#out + 1] = {pos = {x = pos.x, y = pos.y, z = pos.z}, en = en, pt = pt}
+		end
+	end
+	for _, s in ipairs(stones or {}) do
+		add(s.pos, K.LABELS.stone.en, K.LABELS.stone.pt)
+	end
+	for _, p in ipairs(portals or {}) do
+		local name = p.zone and p.zone.name
+		if name then
+			add(p.at, I18n and I18n.placeName and I18n.placeName("en", name) or name, name)
+		end
+	end
+	for _, e in ipairs(idx and idx.exits or {}) do
+		add(e, K.LABELS.exit.en, K.LABELS.exit.pt)
+	end
+	return out
 end
 
 -- a name inside a sentence: its leading article in lower case ("The Well Ghoul" -> "the Well Ghoul", "O Carniçal do Poço"

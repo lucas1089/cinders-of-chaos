@@ -261,6 +261,21 @@ for c in cities:
     spots = [tuple(n['at']) for n in c['npcs']] + [tuple(n['at']) for n in npcs if n['city'] == c['id']]
     ok(len(spots) == len(set(spots)), '%s: one NPC a spot' % c['id'])
     ok(all(s in world['walk'] for s in spots), '%s: every NPC on walkable ground' % c['id'])
+    # O1197: one waypoint seal on the plaza, its nine tiles free, and no exit portal that only leads to the temple
+    seal = WC.seal_tiles(c)
+    ok(len(seal) == 9 and all(t in world['walk'] for t in seal) and not set(seal) & set(spots), '%s: a free 3 x 3 seal' % c['id'])
+    ok(sum(len(world['tiles'][t]['items']) for t in seal) == 1 and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']),
+       '%s: the seal and nothing else on its tiles' % c['id'])
+    res_c = next(a['res'] for a in world['areas'] if a['id'] == c['area'])
+    ok(not res_c.get('exit') and not any(a.get('aid') == 47951 for t in res_c['tiles'] for _i, a in world['tiles'].get(t, {'items': ()})['items']),
+       '%s: no exit portal in the city' % c['id'])
+for z in cam['zones']:   # O1197: a seal beside the start of every copy, never under an arrival
+    for cp in z['copies']:
+        seal = WC.seal_tiles(cp)
+        ok(len(seal) == 9 and all(t in world['walk'] for t in seal) and tuple(cp['start']) not in seal
+           and max(abs(cp['waypoint'][0] - cp['start'][0]), abs(cp['waypoint'][1] - cp['start'][1])) <= WC.SEAL_START
+           and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']), '%s: the seal at the start' % cp['area'])
+ok(cam['exits'] and all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
 # run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
 _mov = WG.house_movables()
 ok(world['house_of'] and not [t for t in world['house_of'] if any(i in _mov for i, _a in world['tiles'][t]['items'])],

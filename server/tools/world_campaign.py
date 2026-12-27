@@ -2043,6 +2043,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         left = surf.sweep(client_pair, everywhere=True)
         if left:
             W('%d orphan border piece(s) left in the copies' % left)
+    drop_city_exits(conts, by_id, tiles)
     # ================================================================================== the portal rooms
     for ci, rec in enumerate(conts):
         for crec in rec['cities']:
@@ -2070,8 +2071,10 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
             crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
     world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
+    seals = place_waypoints(conts, by_id, tiles, walk, world_npcs, E)
     bfoot.update(tuple(p) for rec in conts for crec in rec['cities'] for p in crec.get('post_floor') or ())
     world_objects, object_places = place_city_objects(conts, by_id, tiles, walk, world_npcs, E)
+    world_objects = seals + world_objects
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
             if not any(i == HOLE for i, _a in tiles[hole]['items']):
@@ -2194,6 +2197,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         for crec in rec['cities']:
             cities_out.append(dict(id=crec['id'], name=crec['name'], cont=rec['id'], act=crec['act'], town=crec['town'],
                                    temple=list(crec['temple']), landing=list(crec['landing']), area=crec['area'],
+                                   waypoint=list(crec['waypoint']) if crec.get('waypoint') else None,
                                    districts=crec['districts'], serves=crec['serves'], houses=crec['houses'],
                                    tp_portals=crec['tp_portals'], npcs=crec['npcs'], shops=crec.get('shops', [])))
     post_acts = {a['id'] for c in camp['continents'] for a in c['acts'] if a.get('post')}
@@ -2214,11 +2218,13 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                       land_density=knobs['land_density'], land_tiles=land, land_walkable=walk_land, land_spawns=land_spawns,
                       caves=len(caves), on_foot=on_foot, sealed=False,
                       roads=sum(r['tiles'] for rec in conts for r in rec['roads']))
+    world_objects = world_objects + place_zone_waypoints(zones_out, tiles, walk, E)
     campaign = dict(acts=acts, zones=zones_out, gates=[],
                     entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
                     cities=cities_out, waypoints=waypoints, npcs=npcs_out, shops=shops_out, hunt_teleport_room=False,
                     places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects)),
                                 **object_places), objects=world_objects, stairs=stairs_out, continuous=continuous,
+                    exits=exit_rows(areas, tiles),
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     for m in object_faults(dict(campaign=campaign, tiles=tiles, walk=walk, areas=areas)):
         E('city objects: %s' % m)
@@ -2227,6 +2233,123 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
                 client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids,
                 faults={k: v[0] for k, v in faults.items()})
+
+
+def drop_city_exits(conts, by_id, tiles):
+    """O1197: the exit portal of a city's own area led to the town's temple a few steps away and said nothing: it goes. The
+    waypoint stone (campaign.lua) is the one teleport of the square. A district's exit stays, it leads back to the city."""
+    n = 0
+    for rec in conts:
+        for crec in rec['cities']:
+            res = by_id[crec['area']]['res']
+            ex = res.get('exit')
+            if not ex:
+                continue
+            at = tuple(ex['at'])
+            for t in {id(q): q for q in (tiles.get(at), res['tiles'].get(at)) if q}.values():
+                keep = [it for it in t['items'] if it[1].get('aid') != ex['aid']]
+                n += len(keep) != len(t['items'])
+                t['items'] = keep
+            res['exit'] = None
+    return n
+
+
+WAYPOINT_SEAL = 36985   # our waypoint seal (owner_decor.csv): 3 x 3, walkable, drawn up and left of its tile
+SEAL_DOOR = 2           # tiles a seal keeps off a door
+SEAL_NPC = 4            # tiles between the middle of a seal and an NPC at least
+SEAL_START = 5          # tiles between a hunt's start and its seal at most (campaign_config.lua startRadius)
+
+
+def seal_tiles(crec):
+    """the 3 x 3 tiles of a city's waypoint seal, [] without one"""
+    w = crec.get('waypoint')
+    return [(w[0] + dx, w[1] + dy, w[2]) for dy in (-1, 0, 1) for dx in (-1, 0, 1)] if w else []
+
+
+def place_waypoints(conts, by_id, tiles, walk, world_npcs, E):
+    """O1197 (owner 2026-12-27: "Deixe um waypoint. Use um sprite bem óbvio"): one waypoint seal on the plaza of every city, the
+    free 3 x 3 nearest to the plaza's middle, off the doors, off the talk ring of every NPC and off the tiles the servers' placers use round the temple. The
+    middle goes to crec['waypoint'] (campaign.lua makes the nine tiles open the travel window) -> the city object rows"""
+    out = []
+    for rec in conts:
+        for crec in rec['cities']:
+            cres = by_id[crec['area']]['res']
+            pz = cres['zrect']['plaza']
+            z = pz[4]
+            mx, my = (pz[0] + pz[2]) / 2, (pz[1] + pz[3]) / 2
+            temple = crec['temple']
+            doors = [d for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ()) if d[2] == z]
+
+            npcs = [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
+
+            def fits(c):
+                if any(_cheb(c, n) < SEAL_NPC for n in npcs):
+                    return False
+                for t in seal_tiles(dict(waypoint=c)):
+                    tile = tiles.get(t)
+                    if t not in walk or not tile or tile['items'] or not tile.get('flags', 0) & PC.FLAG_PZ:
+                        return False
+                    if max(abs(t[0] - temple[0]), abs(t[1] - temple[1])) < TEMPLE_CLEAR:
+                        return False
+                    if any(max(abs(t[0] - d[0]), abs(t[1] - d[1])) < SEAL_DOOR for d in doors):
+                        return False
+                return True
+            spots = [(x, y, z) for y in range(pz[1] + 2, pz[3] - 1) for x in range(pz[0] + 2, pz[2] - 1)]
+            spots.sort(key=lambda c: (abs(c[0] - mx) + abs(c[1] - my), c[1], c[0]))
+            got = next((c for c in spots if fits(c)), None)
+            if got is None:
+                E('%s: no free 3 x 3 on the plaza for the waypoint' % crec['area'])
+                continue
+            crec['waypoint'] = got
+            at = (got[0] + 1, got[1] + 1, z)
+            tiles[at]['items'].append((WAYPOINT_SEAL, {}))
+            out.append(dict(city=crec['id'], kind='waypoint', item=WAYPOINT_SEAL, aid=0, at=list(at),
+                            strip=[list(t) for t in seal_tiles(crec)]))
+    return out
+
+
+def zone_seal_spot(start, tiles, walk):
+    """the middle of the seal beside a start: the nearest free 3 x 3, else (a start under leaves and pebbles) the walkable one with the
+    least loose decoration, which the seal covers; never a tile with an id, a floor change or a portal. None without one"""
+    ring = sorted(((dx, dy) for dx in range(-SEAL_START, SEAL_START + 1) for dy in range(-SEAL_START, SEAL_START + 1)
+                   if max(abs(dx), abs(dy)) >= 2), key=lambda d: (max(abs(d[0]), abs(d[1])), abs(d[0]) + abs(d[1]), d[1], d[0]))
+    best = None
+    for dx, dy in ring:
+        c = (start[0] + dx, start[1] + dy, start[2])
+        nine = seal_tiles(dict(waypoint=c))
+        if not all(t in walk and WG.free(tiles, t) and not any(a for _i, a in tiles[t]['items']) for t in nine):
+            continue
+        loose = sum(len(tiles[t]['items']) for t in nine)
+        if best is None or loose < best[0]:
+            best = (loose, c)
+        if not loose:
+            break
+    return best and best[1]
+
+
+def place_zone_waypoints(zones, tiles, walk, E):
+    """O1197 (owner 2026-12-27: "Todos os waypoints serão com ele"): the same seal at the start of every copy of every hunt, the free
+    3 x 3 nearest to the start and beside it (an arrival does not land on it), inside the start area that unlocks the
+    waypoint. The middle goes to the copy's record -> the object rows"""
+    out = []
+    for z in zones:
+        for cp in z['copies']:
+            got = zone_seal_spot(cp['start'], tiles, walk)
+            if got is None:
+                E('%s: no free 3 x 3 beside the start for the waypoint' % cp['area'])
+                continue
+            cp['waypoint'] = list(got)
+            at = (got[0] + 1, got[1] + 1, got[2])
+            tiles[at]['items'].append((WAYPOINT_SEAL, {}))
+            out.append(dict(city=None, zone=z['id'], copy=cp['copy'], kind='waypoint', item=WAYPOINT_SEAL, aid=0, at=list(at),
+                            strip=[list(t) for t in seal_tiles(dict(waypoint=got))]))
+    return out
+
+
+def exit_rows(areas, tiles):
+    """O1197: the exit portals left in the world, for the text over them (campaign.lua placeLabels)"""
+    return sorted(list(e['at']) for e in (a['res'].get('exit') for a in areas)
+                  if e and any(a.get('aid') == e['aid'] for _i, a in (tiles.get(tuple(e['at'])) or {'items': ()})['items']))
 
 
 # ================================================================================================= NPCs
@@ -3398,7 +3521,7 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
             busy = [tuple(p['at']) for p in crec['tp_portals']] + [tuple(crec['landing']), tuple(crec['temple'])] \
                 + [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
             doors = [tuple(d) for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ())]
-            busy = [b for b in busy if b[2] == z]
+            busy = [b for b in busy + seal_tiles(crec) if b[2] == z]
             placed = []
 
             def free_tile(t):
