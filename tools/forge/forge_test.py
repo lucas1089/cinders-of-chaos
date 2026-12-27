@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import csv
 import glob
 import http.client
@@ -645,6 +646,80 @@ class ConnectionTests(HttpApiTests):
         con.request("POST", "/api/sound/upload", body)
         self.assertIn("64 MB", json.loads(con.getresponse().read())["error"])
         con.close()
+
+
+class ClosedPageTests(unittest.TestCase):
+    """a page closed before its answer (owner 2026-12-27, WinError 10053): the setting is saved, no traceback, the Forge goes on"""
+
+    def _save_and_leave(self, fault: BaseException) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "forge.json"
+            server, app = forge_srv.create_server(port=0, config_path=path, cfg=ForgeConfig(repo_dir=str(REPO_DIR)))
+            app.rebuild_state = lambda: None
+            handler, done = server.RequestHandlerClass, threading.Event()
+            plain, stop = handler._send_bytes, server.shutdown_request
+
+            def gone(*_a, **_k):
+                raise fault
+
+            def finished(request):
+                stop(request)
+                done.set()
+
+            handler._send_bytes, server.shutdown_request = gone, finished
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            port, err = server.server_address[1], io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err):
+                    body = b'{"lang": "en"}'
+                    with socket.create_connection(("127.0.0.1", port), timeout=20) as s:
+                        s.sendall(b"POST /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body))
+                        self.assertTrue(done.wait(20))
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["lang"], "en")
+                handler._send_bytes = plain
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/sync/boot", timeout=20) as r:
+                    self.assertEqual(r.status, 200)
+            finally:
+                server.shutdown()
+                server.server_close()
+            return err.getvalue()
+
+    def test_closed_page_is_no_error(self) -> None:
+        for fault in (ConnectionAbortedError(10053, "aborted"), ConnectionResetError(10054, "reset"), BrokenPipeError(32, "pipe")):
+            self.assertEqual(self._save_and_leave(fault), "")
+
+    def test_a_real_fault_is_still_shown(self) -> None:
+        self.assertIn("RuntimeError: broken", self._save_and_leave(RuntimeError("broken")))
+
+
+class BaseMonsterPicturesTests(unittest.TestCase):
+    """monsters of the base and their colours (owner 2026-12-27: empty squares and white monsters in the list)"""
+
+    XML = '<monsters>\n<!-- <monster name="Abyssal Crab" file="monsters/old.xml"/> -->\n<monster name="Abyssal Crab" file="monsters/crab.xml"/>\n<monster name="Akhenoc" file="monsters/akh.xml"/>\n</monsters>'
+
+    def test_looks_come_from_the_games_files(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / "base" / "monster"
+            (mdir / "monsters").mkdir(parents=True)
+            (mdir / "lua").mkdir()
+            (mdir / "monsters.xml").write_text(self.XML, encoding="utf-8")
+            (mdir / "monsters" / "crab.xml").write_text('<monster name="Abyssal Crab" race="blood" experience="55" speed="200"><level min="10" max="20"/><health now="90" max="95"/><!-- <look type="1"/> --><look type="112" head="79" body="3" legs="4" feet="5" addons="1"/></monster>', encoding="utf-8")
+            (mdir / "monsters" / "akh.xml").write_text('<monster name="Akhenoc" experience="1"><health max="7"/><look typeex="1551"/></monster>', encoding="utf-8")
+            (mdir / "lua" / "a.lua").write_text('local t = Game.createMonsterType("Aethergrim")\nmonster.outfit = {\n\t-- lookType = 9,\n\tlookType = 1031,\n\tlookHead = 12,\n\tlookFeet = 94\n}\nmonster.maxHealth = 24000\nmonster.race = "undead"\n', encoding="utf-8")
+            (mdir / "lua" / "b.lua").write_text('local t = Game.createMonsterType("Seldrith\'s Greed")\nlookType = 40\nmonster.health = 12\nmonster.maxHealth = monster.health\n', encoding="utf-8")
+            items = ItemsIndex(REPO_DIR, None)
+            store = MonsterStore(ForgeConfig(repo_dir=str(REPO_DIR), base_dir=str(Path(tmp) / "base")), items, OwnershipMap(REPO_DIR), cl.load_closed_lists(REPO_DIR))
+        crab = store.entries["base:abyssal_crab"]
+        self.assertEqual([crab[k] for k in ("look_type", "health", "experience", "speed", "race", "level")], [112, 95, 55, 200, "blood", 15])
+        self.assertEqual(store.picture_of("abyssal crab"), {"type": 112, "head": 79, "body": 3, "legs": 4, "feet": 5, "addons": 1, "item": 0})
+        self.assertEqual((store.picture_of("Akhenoc")["type"], store.picture_of("Akhenoc")["item"]), (0, 1551))
+        grim = store.picture_of("base:aethergrim")
+        self.assertEqual((grim["type"], grim["head"], grim["feet"], store.entries["base:aethergrim"]["health"]), (1031, 12, 94, 24000))
+        self.assertEqual(store.detail("base:abyssal_crab")["model"]["look"]["head"], "79")
+        self.assertEqual((store.picture_of("Seldrith's Greed")["type"], store.entries["base:seldrith_s_greed"]["health"]), (40, 12))
+        egg = store.picture_of("Ancestral Egg")  # one of ours, with colours in its file
+        self.assertTrue(egg["type"] and egg["legs"])
+        self.assertIsNone(store.picture_of("nobody"))
 
 
 class UndoTests(unittest.TestCase):
