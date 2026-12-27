@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import base64
+import contextlib
 import csv
 import glob
 import http.client
@@ -645,6 +646,50 @@ class ConnectionTests(HttpApiTests):
         con.request("POST", "/api/sound/upload", body)
         self.assertIn("64 MB", json.loads(con.getresponse().read())["error"])
         con.close()
+
+
+class ClosedPageTests(unittest.TestCase):
+    """a page closed before its answer (owner 2026-12-27, WinError 10053): the setting is saved, no traceback, the Forge goes on"""
+
+    def _save_and_leave(self, fault: BaseException) -> str:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "forge.json"
+            server, app = forge_srv.create_server(port=0, config_path=path, cfg=ForgeConfig(repo_dir=str(REPO_DIR)))
+            app.rebuild_state = lambda: None
+            handler, done = server.RequestHandlerClass, threading.Event()
+            plain, stop = handler._send_bytes, server.shutdown_request
+
+            def gone(*_a, **_k):
+                raise fault
+
+            def finished(request):
+                stop(request)
+                done.set()
+
+            handler._send_bytes, server.shutdown_request = gone, finished
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            port, err = server.server_address[1], io.StringIO()
+            try:
+                with contextlib.redirect_stderr(err):
+                    body = b'{"lang": "en"}'
+                    with socket.create_connection(("127.0.0.1", port), timeout=20) as s:
+                        s.sendall(b"POST /api/config HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Type: application/json\r\nContent-Length: %d\r\n\r\n%s" % (len(body), body))
+                        self.assertTrue(done.wait(20))
+                self.assertEqual(json.loads(path.read_text(encoding="utf-8"))["lang"], "en")
+                handler._send_bytes = plain
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/sync/boot", timeout=20) as r:
+                    self.assertEqual(r.status, 200)
+            finally:
+                server.shutdown()
+                server.server_close()
+            return err.getvalue()
+
+    def test_closed_page_is_no_error(self) -> None:
+        for fault in (ConnectionAbortedError(10053, "aborted"), ConnectionResetError(10054, "reset"), BrokenPipeError(32, "pipe")):
+            self.assertEqual(self._save_and_leave(fault), "")
+
+    def test_a_real_fault_is_still_shown(self) -> None:
+        self.assertIn("RuntimeError: broken", self._save_and_leave(RuntimeError("broken")))
 
 
 class UndoTests(unittest.TestCase):

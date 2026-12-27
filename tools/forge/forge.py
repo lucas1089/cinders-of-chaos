@@ -1629,10 +1629,18 @@ def _make_handler(app: ForgeApp):
     return ForgeHandler
 
 
+class ForgeServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """a page that was closed or loaded again before its answer is no fault: the work was done, nobody waits for the words"""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def create_server(port: int = 8765, config_path: Optional[Path] = None, cfg: Optional[ForgeConfig] = None) -> Tuple[ThreadingHTTPServer, ForgeApp]:
     app = ForgeApp(cfg=cfg, config_path=config_path)
-    server = ThreadingHTTPServer(("127.0.0.1", int(port)), _make_handler(app))
-    server.daemon_threads = True
+    server = ForgeServer(("127.0.0.1", int(port)), _make_handler(app))
     return server, app
 
 
