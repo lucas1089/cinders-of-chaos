@@ -750,6 +750,34 @@ do
 	Creature, tester.getGuid = realCreature, realGuid
 	ChaosPets, ChaosPetsConfig = nil, nil
 end
+do -- O1190: "!tester xp": the bonuses of the day and what the bot's own kills gave, before and after every bonus
+	local realGuid, realCap, realEvents, realWeekend = tester.getGuid, ChaosXpCap, ChaosEvents, ChaosWeekend
+	tester.getGuid = function() return 77 end
+	local mon, pvp = {isMonster = function() return true end}, {isMonster = function() return false end}
+	ChaosXpCap = {baseOf = function(_, _, raw, entered) return raw and raw * 2 or entered end}
+	ChaosEvents = {active = function() return {{id = "bloodmoon", name = "Blood Moon", bonus = {xp = 1.5}}, {name = "Loot Frenzy", bonus = {loot = 1.5}}} end}
+	ChaosWeekend = {window = function() return {active = true} end, mults = function() return {xp = 1.25} end}
+	Game.getExperienceStage = function() return 180 end
+	T.xpGain = {}
+	eq(T.xpGot(tester, mon, 300, 100), 300, "xp: the read changes no experience")
+	T.xpEnter(tester, mon, 50)
+	eq(T.xpGot(tester, mon, 100, nil), 100, "xp: without the raw value the experience as it entered")
+	T.xpGot(tester, pvp, 999, 10)
+	T.xpGot(tester, mon, 0, 10)
+	talks["!tester"].onSay(tester, "!tester", "xp")
+	local a = last(tester)
+	check(a:find('"kills":2', 1, true) and a:find('"base":250', 1, true) and a:find('"got":400', 1, true), "xp: only its monster kills: " .. a)
+	check(a:find('"stage":180', 1, true) and a:find('"name":"Blood Moon","xp":1.5', 1, true) and a:find('"name":"Loot Frenzy","xp":1', 1, true)
+		and a:find('"name":"Weekend Ritual","xp":1.25', 1, true), "xp: the stage and the events: " .. a)
+	local stranger = creature(990, "Somebody", {})
+	stranger.getGuid = function() return 5 end
+	T.xpGot(stranger, mon, 300, 100)
+	eq(T.xpGain[5], nil, "xp: a player's kills are never counted")
+	ChaosEvents, ChaosWeekend, ChaosXpCap = nil, nil, nil
+	talks["!tester"].onSay(tester, "!tester", "xp")
+	check(last(tester):find('"events":', 1, true) ~= nil, "xp: a server without those systems still answers")
+	tester.getGuid, ChaosXpCap, ChaosEvents, ChaosWeekend, Game.getExperienceStage = realGuid, realCap, realEvents, realWeekend, nil
+end
 talks["!tester"].onSay(tester, "!tester", "enter rift 4")
 eq(#keys, 1, "a rift key")
 check(last(tester):find('"held":true', 1, true) ~= nil and keyRemoved == 1, "the key is read back and taken again")

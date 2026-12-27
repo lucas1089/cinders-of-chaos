@@ -1926,7 +1926,27 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
     return 'foot'
 
 
-STORY_RECOVERIES = 2   # per walk, at most one per target
+STORY_RECOVERIES = 2   # deaths a walk comes back from, at most one per target
+# O1190: matrices 51802867597, 51836471752 and 51931697047 brought no bot of 45 through Act I; 31 walks ended in the temple, alive and with
+# 50,000 to 60,000 gold, because one last-resort flee failed the target and with it the walk
+STORY_FLEES = 2         # last-resort flees a walk comes back from in one target
+STORY_WALK_FLEES = 6    # ... and in the whole walk
+FLED = 'last-resort flee'   # how the reason of such a row begins
+
+
+def fled_row(r):
+    """True for a row (or a kept attempt of one) that ended in the counted last-resort flee"""
+    return r.get('result') == 'fail' and str(r.get('reason') or '').startswith(FLED)
+
+
+def attempts_of(r):
+    """every attempt at a row's target in order, the row itself last"""
+    return [*(r.get('attempts') or []), r]
+
+
+def flees_of(rows):
+    """the last-resort flees of the rows, the attempts a retry took the place of included"""
+    return sum(1 for r in rows for a in attempts_of(r) if fled_row(a))
 
 
 def retry_story(state, region, bot):
@@ -1935,12 +1955,45 @@ def retry_story(state, region, bot):
         return False
     last = state['rows'][-1]
     return (last['result'] == 'fail' and last['reason'].startswith('died in combat')
-            and last.get('deaths') == 1 and getattr(bot, 'died', False)
-            and not last.get('attempts') and state.get('recoveries', 0) < STORY_RECOVERIES)
+            and last.get('deaths') == 1 and getattr(bot, 'died', False)   # the sum of its attempts: a second death in the target ends it
+            and state.get('recoveries', 0) < STORY_RECOVERIES)
+
+
+def retry_flee(state, region, bot):
+    """O1190: a last-resort flee is a lost fight, not a lost walk: the bot stands in its temple alive, so it buys at the apothecary and
+    walks back to the same target on foot. No teleport back, no quest reset; STORY_FLEES a target and STORY_WALK_FLEES a walk"""
+    if region['id'] != 'story' or not state['rows'] or state['teleports'] or getattr(bot, 'died', False):
+        return False
+    last = state['rows'][-1]
+    return fled_row(last) and flees_of([last]) <= STORY_FLEES and state.get('flee_retries', 0) < STORY_WALK_FLEES
+
+
+def flee_shop(region, t):
+    """the apothecary of a target's act: its own, else the one another target of that act names"""
+    own = t.get('restock') or t.get('shop')
+    return own or next((x.get('restock') or x.get('shop') for x in region['targets']
+                        if x.get('act_index') == t.get('act_index') and (x.get('restock') or x.get('shop'))), None)
+
+
+async def flee_rest(io):
+    """after a last-resort flee: the walk state of the lost fight goes (the trail leads nowhere from the temple), then the bot rests there
+    as a person does, FLEE_WAIT to FLEE_REST_MAX seconds, until its pools are back"""
+    bot = bot_of(io)
+    bot.last_resort = None
+    if hasattr(io, 'forget_fight'):
+        io.forget_fight()
+    began = io.now()
+    while io.alive() and not run_ended(io) and io.now() - began < FLEE_REST_MAX:
+        await io.sleep(1.0)
+        health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
+        if (io.now() - began >= FLEE_WAIT and (health is None or health >= REST_HEALTH)
+                and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top)):
+            break
 
 
 async def walk_foot(io, ex, state, region):
-    """Resume only after a confirmed death and normal login. Never reset the quest or jump to the target."""
+    """Resume only after a confirmed death and normal login, or after a last-resort flee from the temple it led to. Never reset the
+    quest or jump to the target."""
     if hasattr(io, 'chase'):
         await io.chase(False)
     expected = tuple(region['start'])
@@ -1958,7 +2011,14 @@ async def walk_foot(io, ex, state, region):
         if region['id'] == 'story':
             # A timer or a cancelled task can end the walk before row() runs.
             state['pending_supplies'] = supplies
+        after_flee = bool(prior) and fled_row(prior)
+        if after_flee:
+            await flee_rest(io)
+        if region['id'] == 'story':
+            await xp_note(io, state)
         start = await where(io)
+        if after_flee and start:
+            bot_of(io).last_pos = start   # the walks plan from the temple, not from the tile it fled
         goal = (t['x'], t['y'], t['z'])
         how = 'unexpected start'
         if region['id'] == 'story':
@@ -1975,7 +2035,7 @@ async def walk_foot(io, ex, state, region):
         if start is not None and (start == expected or ((prior or not state['rows']) and start[2] == expected[2] and cheb(start, expected) <= 3)):
             how = 'foot'
             if prior:
-                shop = t.get('restock') or t.get('shop')
+                shop = flee_shop(region, t) if after_flee else t.get('restock') or t.get('shop')
                 if shop:
                     how = await camp_supplies(io, ex, state, dict(shop, enough=None), supplies.setdefault('recovery', {}))
             gate = {}
@@ -2064,12 +2124,71 @@ async def walk_foot(io, ex, state, region):
         if not ok and region['id'] == 'story' and ex.name in state.get('route_end', {}):
             result['last_route_obstacle'] = state['route_end'][ex.name]
         state.pop('pending_supplies', None)
+        if region['id'] == 'story' and io.alive():
+            await xp_note(io, state)
         if prior:
             finish_retry(state, result)
         fold_walk(state, io, t)
         if not ok:
             break
         expected = end
+
+
+async def xp_note(io, state):
+    """O1190: a read of `!tester xp` (helper v95) into state['xp']: the level, the experience stage, the day's bonuses, and the kills with
+    their experience before and after every bonus since the server started. The first read stays, the later ones take the last place"""
+    r = await io.helper('xp', 'xp', ANSWER)
+    if not isinstance(r, dict) or r.get('err') or not isinstance(r.get('level'), int):
+        return
+    reads = state.setdefault('xp', {'reads': [], 'events': {}})
+    for e in r.get('events') or ():
+        if isinstance(e, dict) and e.get('name'):
+            reads['events'][str(e['name'])] = e.get('xp') or 1   # a run over midnight has both days
+    reads['reads'][1:] = [{'at': io.now(), **{k: r.get(k) for k in ('level', 'stage', 'kills', 'base', 'got')}}]
+
+
+def xp_fold(xp, rows):
+    """the experience of one story walk for the report: 'events' {name: multiplier}, 'stage' the engine's rate at the first and last level,
+    'mult' the experience a kill really gave over the same kill with no bonus, 'kills_hour', 'per_kill' (base experience of a kill),
+    'levels_hour' of the whole walk, 'gates' [[target, from, to, levels an hour]] of each level wait. None with no read"""
+    gates = []
+    for r in rows:
+        for part in attempts_of(r):
+            g = (part.get('supplies') or {}).get('level_gate') or {}
+            if g.get('secs') and isinstance(g.get('to'), int) and g['to'] > g.get('from', g['to']):
+                gates.append([r['key'], g['from'], g['to'], round((g['to'] - g['from']) * 3600.0 / g['secs'], 1)])
+    reads = (xp or {}).get('reads') or []
+    if not reads:
+        return {'events': {}, 'gates': gates} if gates else None
+    first, last = reads[0], reads[-1]
+    secs = last['at'] - first['at']
+    kills, base, got = (max(0, (last.get(k) or 0) - (first.get(k) or 0)) for k in ('kills', 'base', 'got'))
+    return {'events': dict(xp.get('events') or {}), 'stage': [first.get('stage'), last.get('stage')], 'gates': gates,
+            'from': first['level'], 'to': last['level'], 'secs': round(secs), 'kills': kills,
+            'mult': round(got / base, 2) if base else None, 'per_kill': round(base / kills) if kills else None,
+            'kills_hour': round(kills * 3600.0 / secs) if secs > 0 else None,
+            'levels_hour': round((last['level'] - first['level']) * 3600.0 / secs, 1) if secs > 0 else None}
+
+
+def xp_text(xp):
+    """an xp_fold as the reports print it"""
+    if not isinstance(xp, dict):
+        return 'not read'
+    said = ['%s x%g' % (n, m) if m != 1 else '%s (no experience)' % n for n, m in sorted((xp.get('events') or {}).items())]
+    out = 'bonuses of the day: %s' % (', '.join(said) or 'none')
+    if xp.get('levels_hour') is not None:
+        out += '; engine rate x%s to x%s; level %s to %s, %s levels an hour; %s kills an hour, %s base experience a kill, x%s after every bonus' % (
+            *('?' if s is None else '%g' % s for s in xp['stage']), xp['from'], xp['to'], xp['levels_hour'], xp['kills_hour'],
+            *('?' if xp.get(k) is None else xp[k] for k in ('per_kill', 'mult')))
+    return out
+
+
+def flee_text(v):
+    """the flees and the attempts of a story_fold entry; a story that came through with a flee says so"""
+    n = v.get('flees') or 0
+    return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)' % (
+        'THROUGH ONLY AFTER A FLEE: ' if v.get('done') and n else '', n, v.get('flee_retries') or 0, v.get('death_retries') or 0,
+        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0))
 
 
 def fold_walk(state, io, t):
@@ -2136,26 +2255,50 @@ async def story_open(io, state, act):
 
 
 def finish_retry(state, result):
+    """the row of the attempt that went before becomes result['attempts'][-1], each attempt with its own numbers; the row has the sums"""
     prior = state.pop('retry_row')
-    result['attempts'] = [prior]
-    for key in ('deaths', 'secs', 'tries'):
-        result[key] = result.get(key, 0) + prior[key]
+    before = prior.pop('attempts', [])
+    keys = ('deaths', 'secs', 'tries')
+    for key in keys:
+        prior[key] = prior.get(key, 0) - sum(a.get(key, 0) for a in before)
+    result['attempts'] = [*before, prior]
+    for key in keys:
+        result[key] = result.get(key, 0) + sum(a.get(key, 0) for a in result['attempts'])
 
 
 async def story_walk(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
+    """story_try until the walk ends or waits for a login: after a last-resort flee (retry_flee) the same bot goes on at once"""
+    while True:
+        outcome = await story_try(io, ex, state, region, stuck, poll)
+        if outcome != 'fled':
+            return outcome
+        log = getattr(getattr(bot_of(io), 'results', None), 'log', None)
+        if callable(log):
+            log(bot_of(io), 'do', 'story: fled to the temple, buys and walks back to %s (flee %d of the walk)' % (
+                state['rows'][-1]['key'], state.get('flee_retries', 0) + 1))
+
+
+async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
     """walk_foot of one bot with a stuck watch: no target done, no new kill credit or level and under STUCK_TILES walked in `stuck` seconds ends the
-    walk; the target it was on gets a 'fail' row "stuck" and state['stuck'] the spot. Returns 'stuck' or 'done'"""
+    walk; the target it was on gets a 'fail' row "stuck" and state['stuck'] the spot. Returns story_outcome's word, 'stuck', 'recovering'
+    (a death: the next login goes on) or 'fled' (a last-resort flee: story_walk goes on)"""
     if state.pop('retry_pending', False):
         prior = state['retry_row'] = state['rows'].pop()
         del state['done'][prior['key']]
-        state['recoveries'] = state.get('recoveries', 0) + 1
-        state['foot_retries'] = state.get('foot_retries', 0) + 1
+        if fled_row(prior):   # its own count: neither a death nor a leg walked again
+            state['flee_retries'] = state.get('flee_retries', 0) + 1
+        else:
+            state['recoveries'] = state.get('recoveries', 0) + 1
+            state['foot_retries'] = state.get('foot_retries', 0) + 1
     task = asyncio.ensure_future(walk_foot(io, ex, state, region))
     try:
         outcome = await _story_watch(io, ex, state, region, task, stuck, poll)
         if outcome == 'failed' and retry_story(state, region, bot_of(io)) and not run_ended(io):
             state['retry_pending'] = True
             return 'recovering'
+        if outcome == 'failed' and retry_flee(state, region, bot_of(io)) and io.alive() and not run_ended(io):
+            state['retry_pending'] = True
+            return 'fled'
         return outcome
     finally:
         if not task.done():
@@ -2243,7 +2386,7 @@ def potion_flow(rows):
     potions the shops delivered (each stop's read after less its read at the counter), the last read and the net use (first + bought
     - last). open: the walk's last target has no arrival read (a death, a cut run), so the use is a lower bound. None: no read"""
     reads, bought = [], [0, 0]
-    for r in (part for target_row in rows for part in [*target_row.get('attempts', []), target_row]):
+    for r in (part for target_row in rows for part in attempts_of(target_row)):
         s = r.get('supplies') or {}
         credit = s.get('credit') or {}
         gate = s.get('level_gate') or {}
@@ -2320,6 +2463,9 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         'last': {'key': last['key'], 'result': last['result'], 'reason': last['reason']} if last else None,
         'done': bool(t['planned']) and t['ok'] == t['planned'], 'potions': potion_flow(measured),
         'weapon': weapon_tally(sub.get('weapons')),   # the weapon it bought itself, or why none
+        'flees': flees_of(sub['rows']), 'flee_retries': sub.get('flee_retries', 0), 'death_retries': sub.get('recoveries', 0),
+        'attempts': sum(len(attempts_of(r)) for r in sub['rows'] if r['result'] != 'skip'),   # every try at a target, the failed ones too
+        'xp': xp_fold(sub.get('xp'), sub['rows']),
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)
     if extra:
         run['story'][name].update(extra)
@@ -3523,7 +3669,9 @@ def verdict(state, server_errors=0):
         return 'FAIL', why
     if t['not reached']:
         return 'INCOMPLETE', ['%d of %d target(s) not reached before the run ended' % (t['not reached'], t['planned'])]
-    return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean' % t['planned']]
+    flees = flees_of(state.get('rows') or [])
+    return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean%s' % (
+        t['planned'], '; %d last-resort flee(s) on the way' % flees if flees else '')]
 
 
 def movement_summary(state):
@@ -3556,6 +3704,10 @@ def report_lines(state, server_errors=0):
     out.append('movement: %d step refused signal(s), %d observed blockage location(s), %d walking retreat(s), %d boxed in (stuck)' %
                (movement['step_refused'], len(movement['blocked_spots']), len(movement['retreats']), len(movement['boxed'])))
     for b, v in sorted((state.get('story') or {}).items()):
+        if 'flees' in v:
+            out.append('attempts of %s: %s' % (b, flee_text(v)))
+        if v.get('xp'):
+            out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
         if v.get('test_gold'):
             out.append('test gold of %s, given and not earned: %s' % (b, gold_text(v['test_gold'])))
     for e in state.get('death_log') or []:

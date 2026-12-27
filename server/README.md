@@ -12439,11 +12439,35 @@ with 100 plain and 25 strong health potions, 7,500 gold buys the remaining 75 st
 also stays on the retreat trail. A rejected step or an uncertain landing adds nothing.
 
 **CI.** Actions > Campaign matrix > Run workflow (manual only): `gh workflow run campaign-matrix.yml --ref BRANCH -f acts=0,1,2,3,4,5,6
--f bots=15 -f minutes=240` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
+-f bots=15 -f minutes=240 -f xp_rate=1` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
 upload; an act listed twice is refused). One job per act (`LT_STORY_ACT` = `LT_STORY_END` = the act, 15 Mystic bots, campaign world, 360 minutes a
 job); the job `report` merges the act artifacts with `tools/ci/live_testers_report.py merge`: `campaign-matrix-report.md` / `.json`
 (every planned act a row, a job that left no artifact "no report"; completion by act and by bot, deaths, stuck) and `server-errors.txt` (each error group once, its count over all jobs, the jobs that saw
 it). The artifact `campaign-matrix`, one `act-N` a job.
+
+**A flee is a new attempt (O1190).** In the matrices 51802867597, 51836471752 and 51931697047 one last-resort flee (O1047) failed the target
+and ended the walk, with the bot alive in its temple and 50,000 to 60,000 gold in the bank. Now the bot rests in the temple (10 to 40 s), buys at the
+apothecary of its act and walks back to the same target on foot (`retry_flee`, `flee_rest`, `flee_shop`). No teleport back, no quest reset, no
+gift. At most `STORY_FLEES` = 2 a target and `STORY_WALK_FLEES` = 6 a walk; the next flee ends the walk as before. Deaths keep their own limit
+(`STORY_RECOVERIES` = 2 a walk, one a target). Each attempt stays in the row's `attempts` with its own seconds, tries and deaths, and the row has the sums.
+The report counts flees, walks back after a flee, walks back after a death and attempts apart. A story that came through with a flee reads
+"THROUGH ONLY AFTER A FLEE", and the merged table has a column for it: do not read it as a clean completion.
+
+**Smaller packs (O1190).** In ten matrices 38 of the 51 Act I deaths had five or more monsters aiming at the bot and fewer than five beside
+it (median 12 and 1): Chitterkins hit from afar, and the retreat rule counted only the tiles beside the bot. `story_retreat_due` now counts what
+aims at the bot too: it steps back at `STORY_SWARM` = 8, or at 3 with its pool at 70 % or less. The bot asks for the monsters on the road, not only once it
+is hit, and takes no step on with three or more on it, except after `STORY_HOLDS` = 3 fights in a row that made them no fewer.
+Not covered: a stair that ends inside a nest, since the trail of a new floor is empty.
+
+**Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
+for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
+The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".
+
+**Experience in the report (O1190).** `!tester xp` (helper v95, TEST ONLY, reads and changes nothing) gives the level, the stage, the events
+of the day with their experience multiplier, the Weekend Ritual, and the bot's monster kills with their experience before and after every bonus. The story
+report has a table a bot: bonuses, engine rate, levels an hour (whole walk and each level wait), kills an hour, base experience a kill and the real multiplier.
+The matrices 51802867597 and 51963559989 ran one commit at about 49 and 31 levels an hour; the slower had the Blood Moon (+50 % experience), so
+the events do not explain it. The cause is open: compare these columns in the next two runs.
 
 **Long local walk.** On WSL, a Linux box or a self-hosted runner with what `tools/ci/unity_live_check.sh` needs (MariaDB, luajit, lua5.3,
 python3-numpy, `gh` or `UL_ENGINE_TAR`) and a checkout of the branch `windows-assets`:
@@ -13078,7 +13102,7 @@ The report also said "0 walking retreat(s)" against 22 retreats in the activity 
 - The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. The gate ends under `POTION_RESERVE` (O1065, `grind health potions out`).
 - A bag read sums every health potion tier the level drinks (`POTION_TIERS`, #815). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
 - Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
-- The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple.
+- The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple. The story bot then walks back to the target (O1190, "Campaign matrix by act").
 - Every walking retreat goes into the state's `retreats` (`fold_walk` after each story target). The movement line counts them and the boxed-in spots.
 
 ### Campaign zones wait for their level (O1046)
