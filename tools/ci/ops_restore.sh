@@ -437,7 +437,7 @@ check "os gatilhos funcionam na máquina nova" triggers_work
 title "10. Kit Linux (/opt/chaos-trial): MariaDB portátil real, dono chaos, restore como root"
 KIT=/opt/chaos-trial
 KIT_BACKUPS=$WORK/kit-backups
-sudo install -d -m 755 "$KIT" "$KIT/mariadb/bin" "$KIT/mariadb/scripts" "$KIT/mariadb/lib" \
+sudo install -d -m 755 "$KIT" "$KIT/mariadb/bin" "$KIT/mariadb/sbin" "$KIT/mariadb/scripts" "$KIT/mariadb/lib" \
 	"$KIT/server/sql-setup" "$KIT/logs" "$KIT_BACKUPS"
 MDB_PLUGIN=$(mariadbd --verbose --help 2>/dev/null | awk '$1 == "plugin-dir" {print $2; exit}')
 [ -n "$MDB_PLUGIN" ] && [ -d "$MDB_PLUGIN" ] || MDB_PLUGIN=/usr/lib/x86_64-linux-gnu/mariadb19/plugin
@@ -447,6 +447,7 @@ for d in /usr/share/mariadb /usr/share/mysql; do
 done
 [ -n "$MDB_SHARE" ] || MDB_SHARE=$(mariadbd --verbose --help 2>/dev/null | awk '$1 == "lc-messages-dir" {print $2; exit}')
 sudo ln -s "$(command -v mariadbd)" "$KIT/mariadb/bin/mariadbd"
+sudo ln -s "$(command -v mariadbd)" "$KIT/mariadb/sbin/mariadbd"
 sudo ln -s "$(command -v mariadb)" "$KIT/mariadb/bin/mariadb"
 sudo ln -s "$(command -v mariadb-admin)" "$KIT/mariadb/bin/mariadb-admin"
 sudo ln -s "$(command -v mariadb-install-db)" "$KIT/mariadb/scripts/mariadb-install-db"
