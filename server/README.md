@@ -41522,7 +41522,8 @@ never a guess.
 | `payments` | `pay-status`: providers, mock flag, Mercado Pago token kind | a mock provider; no payments status | no live provider; a Mercado Pago TEST token |
 | `test_files` | `zz_*` and `ztest*` under `data/scripts`, `ztest*` in the server folder | any (5 listed) | |
 | `timezone` | `chaos_timezone.py` (see Timezone guard) | not on the expected zone and offset | |
-| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value | without the flag, always: "owner decision: 300 or 400" |
+| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value; with `--beta` and no `--max-players`: anything other than 300 (B4) | without `--beta` or `--max-players`, always: "owner decision: 300 or 400" |
+| `wide_spell_ids` | `config.lua` `chaosWideSpellIds` | `false`, missing or unreadable (new spells need 16-bit ids; after `widespellids-on`, re-run `register_spells.py` / Atualizar servidor so commented spells are enabled, then restart) | |
 | `launch_date` | `launch_config.lua` `launch` (O463) | unreadable, not a date, off the hour, or different from `--launch` | `"open"`: "no launch date is set" |
 | `dates_season` | `season_config.lua` Season 1 (follows the launch, or its own date) | its own date that is not the launch, or any own date while the launch is open | |
 | `dates_pvp` | `battleground_config.lua` `season.epoch`, `weeks` | cannot read | the epoch is not the launch, or its own while open |
