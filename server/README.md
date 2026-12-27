@@ -24982,15 +24982,17 @@ The chain of a kill (onDropLoot callbacks by index):
 4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
 5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
 
-Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
-keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
-Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults since O1195 (owner 2026-12-27, a player's
+feedback: a new player does not know that orbs must be looted): orbs and crafting materials (gems, keys, Omen pieces, profession
+materials, essences, socket runes, tree jewels, vault keys): Autoloot, into a carried pouch, else the backpack, free for everyone;
+supplies, other loot and gear up to Rare: Show (2026-12-18). Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
 (`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
 Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
 the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
 `loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
 
-Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509), plus 2^24 since
+O1195. A value without that mark and with Show on every row was written by a save of the display settings: it reads as the defaults.
 
 Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
 Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),
