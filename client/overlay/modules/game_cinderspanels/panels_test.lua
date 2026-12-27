@@ -94,6 +94,15 @@ for i, kind in ipairs({'orbs','keys','gems','runes','loot'}) do
   assert(w.onMouseRelease(w, nil, MouseLeftButton) and selected == 'pbag' .. i)
   assert(windows[2].dead == nil and isOpen('I'))
 end
+-- O1196: a drop on a pouch icon goes to that pouch, Organize asks the server
+do
+  local dropKey, dropped, asked
+  b.dropOnPage = function(k, w) dropKey, dropped = k, w return true end
+  modules.game_pouches = {organize=function() asked = true end}
+  assert(widgets.inventoryTab_orbs:onDrop('orb', nil) == true and dropKey == 'pbag1' and dropped == 'orb')
+  widgets.inventoryOrganize.onClick()
+  assert(asked)
+end
 tabs.gems.key = 'pbag8'
 widgets.inventoryTab_gems:onMouseRelease(nil, MouseLeftButton)
 assert(selected == 'pbag8')

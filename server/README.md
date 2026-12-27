@@ -7775,6 +7775,12 @@ autoloot list is needed.
     prices). "Find my item" (`stash.lua` `S.find`, `itemsearch_core.lua`) walks any container to `maxDepth`, so a rune inside the
     bag, in the backpack or the purse, is found and the way to it opened. The loadouts' parked runes (storage 7112000-7127999) are
     untouched.
+  - **Organize** (O1196, owner 2026-12-27: who buys a pouch late had to drag every orb). Opcode 226 `tidy` (`PO.tidy`): every item of
+    the backpack and of the plain bags in it goes to the carried pouch of its kind, as `P.plan` routes a drop (gems to the Gem Pouch,
+    else the Orbs Pouch). The Loot Bag stays one-way and gets nothing. One chat line: how many stacks went where, a full pouch, or which
+    pouches are missing. Client: the button Organize beside Sort in the Inventory, and "Organize into the pouches" on the right-click
+    menu of the worn backpack and of a pouch. An item dragged onto a pouch icon of the Inventory goes into that pouch: the server always
+    took it, the icon refused the drop. Tests: `tests/pouches_test.lua`, client `pouchesview_test.lua`, `panels_test.lua`.
   - **Using a rune from the bag** (O509, owner 2026-11-11: "The rune bag stays in the purse."; engine src-patch 0092; read in the
     engine, `chain/src`). The rule: **a magic rune in the Rune Bag in the purse is used by a hotkey (use on target, on yourself, with
     crosshair), the action bar and the helper exactly as if it were in the backpack.** Before O509 it was not: the server finds an
@@ -24982,15 +24988,17 @@ The chain of a kill (onDropLoot callbacks by index):
 4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
 5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
 
-Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
-keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
-Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults since O1195 (owner 2026-12-27, a player's
+feedback: a new player does not know that orbs must be looted): orbs and crafting materials (gems, keys, Omen pieces, profession
+materials, essences, socket runes, tree jewels, vault keys): Autoloot, into a carried pouch, else the backpack, free for everyone;
+supplies, other loot and gear up to Rare: Show (2026-12-18). Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
 (`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
 Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
 the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
 `loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
 
-Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509), plus 2^24 since
+O1195. A value without that mark and with Show on every row was written by a save of the display settings: it reads as the defaults.
 
 Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
 Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),

@@ -7654,7 +7654,7 @@ function T.o749Run(player, mode, done)
 			end
 		end
 		player:setStorageValue(pcfg.storage.lootRules, -1) -- the defaults: everything
-		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes (defaults are coins-only)
+		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes
 	else
 		-- O869: the Rare row to Autoloot (free for everyone, the old Rarity Autoloot)
 		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({rare = "loot"}))
