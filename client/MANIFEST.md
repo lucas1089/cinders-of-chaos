@@ -6794,6 +6794,8 @@ on every level change, and `new {key, level, menu, title, why}` one entry at a t
   (The Gambler, Factions, Professions, Loadouts, Charms, Orb Exchange, Conquest Vendor, Guild Wars, Nemesis, Rift Atlas,
   Waystone Atlas, Ember Descent, Battleground, Scorched Marches, Raid: Ashen Sepulchre): the status is by menu text, so they hide
   and lock like the built-in ones. No new tr() key. Not run in a client.
+- O1192: an entry the story still holds carries `act` ("Act II", "Ato II"): the lock says it in place of the level ("Unlocks when your story
+  reaches Act II"). An older client shows the level. Not run in a client.
 
 Seen in a client (2026-11-26, V26, pair 88): a new character at level 8 sees the early entries and the next one grey with its lock level. A locked hotkey says "Unlocks at level N". From level 12 to 30 the entries came one at a time with their New callout (Passive Tree, Loadouts, Bounty Board, Crafting Bench, Salvage, Pets, Hideout, Season Pass, Events, ...), after the quiet-login introductions. At level 30, 13 entries stay hidden (all above level 30).
 

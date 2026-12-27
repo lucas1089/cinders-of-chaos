@@ -779,7 +779,7 @@ collision check") and be added here.
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
-| 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
+| 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
 | 117 | `weeklyChest` | `weeklychest.lua`, `weeklychest_core.lua` | `game_weeklychest` | client -> server `open` / `close` / `get`, server -> client `state {shown?, endsIn, acts = [{k, done, open, lv}], got, need, bonusNeed, open, chest = {given, gold, it}, bonus = {given, lo, hi}, chests}` (see "The Weekly Chest (O261)") |
 | 118 | `templarAura` | `templar_combat.lua`, `templar_aura_core.lua` | `game_chestaura` | server -> client `sync {t = [{i = creature id, l = 1 Templar / 2 Inquisitor / 3 Sentinel, r = radius, p = 1 when the viewer is that Templar or shares its party and the Templar is in one, else 0}]}`, only when the list a player sees changed, at most once a second, only to players within 16 sqm of a Templar-line player; an empty `t` clears the list (see "Templar aura on the client (O315)"); also `pyre {p = [{i = creature id, r = radius}]}` (the Pyre Oath rings a viewer sees, only on change, O518) and `burn {b = [monster id]}` (the monsters one Pyre Oath tick struck, once a second, O518) |
@@ -1072,7 +1072,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut), kept in the `server_config` row `chaos_event_harvest` |
 | 7102820 | Infinity Tower first-clear floors (`infinitytower_balance_config.lua` `rewards.storage`): the tower season x 1000 + the highest milestone floor paid that season; 7102821 - 7102829 free |
 | 7102830 - 7102835 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
-| 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368); 7103010 and up are for O260 and O261 |
+| 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368), +5 1 once the entries of before the acts were kept, +6 the short quests done (bits, O1192); 7103010 and up are for O260 and O261 |
 | 7103010 - 7103011 | early spike and pity (`retention_loot_config.lua`): 7103010 the first unique (-1 / 0 unset, 1..149 kills counted, 1000000 given), 7103011 the pity counter (kills without a Rare or better drop) |
 | 7103020 - 7103029 | the Weekly Chest (`weeklychest_config.lua` `storage`, `Chaos.storage.weeklyChest`): +0 the week (YYYYMMDD of its Monday), +1 activities done (bit mask), +2 the chest was given, +3 the bonus roll was given, +4 chests given in all; +5..9 free |
 | 7103040 - 7103049 | the Weekend Ritual's GLOBAL storages (`Game.setStorageValue`, `weekend_config.lua` `globalStorage`, O321): +0 the staff switch (1 = off), +1 / +2 / +3 the weekend (YYYYMMDD of its first day) whose start, end warning and highlight were done, all four kept in `server_config` rows `chaos_event_weekend*`; +4..9 free; no player storage |
@@ -39639,7 +39639,31 @@ and (O368, below) Loadouts 15, Orb Exchange 20, Charms 15, Season Pass 10, Profe
 Factions 40, Conquest Vendor 50, Guild Wars 50, Nemesis 50, Rift Atlas 100, Ember Descent 100, Battleground 100, Scorched Marches 150,
 Raid: Ashen Sepulchre 800, Waystone Atlas 1100.
 
-**The level is the system's own.** Nothing here gates a system; each keeps its own check, and this table only says when the menu
+**Content by act (O1192).** On a campaign map five entries wait for the story (a player's suggestion on Discord, approved by the owner
+2026-12-27): so much opened at level 100 at once that it was forgotten.
+
+| When the story reaches | Opens | Without the story, at level |
+|---|---|---|
+| Act II | Infinity Tower | 180 |
+| Act III | Ember Descent | 240 |
+| Act IV | Rifts, Rift Atlas | 300 |
+| Act V | Slaughtering Grounds | 365 |
+
+- Fields `act` and `late` of an entry. The system's own level still holds: Act II starts at 80, the Tower opens from 100. An act is
+  reached when the act before it is done (`ChaosCampaign.reachedAct`, or the account finished the campaign); walking there early does not
+  count. Finishing an act runs the announcement (`X.completeAct` calls `ChaosUnlocks.run`).
+- Each system asks `ChaosUnlocks.refusal(player, key)` before it starts: `infinitytower_run.lua`, `descent.lua`, `rift.lua`, `atlas.lua`,
+  `slaughter.lua`. Only the one who opens the run needs the entry; the party needs the level, so friends can bring a new player along. Rift
+  keys do not drop before the rifts are open, the Weekly Chest leaves the held activities out (`ChaosWeeklyChest.closed`), and Next
+  Goals names the act's level (`ChaosUnlocks.nextEntry`).
+- **A short quest.** `mission = {bit, need}`: 3 tower floors, 3 Descent rooms, 1 rift, 5 waves in one run (`ChaosUnlocks.tried`), told in the second
+  line of the callout, paid once a character with `missionReward` (3 of item 29856, 1 of 29851, about 6 minutes of hunting).
+- **Nobody loses anything.** At its first login after the update a character keeps every entry of its level (storage +5). Staff,
+  tester bots and a map without the campaign are not held. Battleground and Guild Siege stay at level 100.
+- `tests/unlocks_test.lua` holds `late` to the last level of the act in `campaign_world.json` and reads the five files for the question.
+  Not played in the game yet.
+
+**The level is the system's own.** For the other entries nothing here gates a system; each keeps its own check, and this table only says when the menu
 shows it. `tests/unlocks_test.lua` has a reader per entry and fails when a level differs from the one the system enforces:
 
 | Entry | Level from |

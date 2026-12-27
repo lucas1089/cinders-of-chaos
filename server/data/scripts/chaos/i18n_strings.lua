@@ -2335,6 +2335,9 @@ return {
 			"A Tower Season %d acaba em %s. Última temporada paga: %s.",
 		["Coming soon"] = "Em breve",
 		["You are already inside the tower."] = "Você já está dentro da torre.",
+		-- O1192: the content of the acts
+		["%s opens when your story reaches %s, or at level %d."] = "%s: abre quando a sua história chega ao ponto certo (%s) ou no nível %d.",
+		["Mission complete: %s. You received crafting orbs."] = "Quest completa: %s. Você recebeu orbes de criação.",
 		["You need level %d to enter the Infinity Tower."] = "Você precisa do nível %d para entrar na Infinity Tower.",
 		["Only the party leader can start the tower."] = "Só o líder do grupo pode começar a torre.",
 		["All tower arenas are busy. Try again in a moment."] =

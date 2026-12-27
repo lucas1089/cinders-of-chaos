@@ -7,7 +7,9 @@
 -- first hour's pace) when several unlock at once. The client sends `seen {key}` when the player opens an entry (the "New"
 -- badge goes). A character above cfg.quietAbove at its first login gets the entries of its level silently; entries added to
 -- the config later at a level it already passed are marked silently too. Staff (cfg.staffGroup) get `all = true`.
--- The server does not gate anything: every system keeps its own level check; this only decides what the menu shows.
+-- Every system keeps its own level check; this decides what the menu shows, and (O1192) holds the entries with an `act`
+-- until the story of the campaign reaches it: the systems ask U.refusal before a leader starts. U.tried(player, key, n) is
+-- told what a run reached, for the short mission of a new entry.
 -- Assumed engine API (TFS 1.4): CreatureEvent login/advance/extendedopcode, Player storage. Lua 5.1 / LuaJIT and 5.3.
 
 if not Chaos then
@@ -78,9 +80,75 @@ local function wholeMenu(player)
 	return not C().enabled or isStaff(player)
 end
 
+-- ---------------------------------------------------------------- the acts (O1192)
+local function campaign()
+	local X = rawget(_G, "ChaosCampaign")
+	return X and X.reachedAct and X.active and X.active() and X or nil
+end
+
+-- reached(actId) of a character, nil where the story holds nothing back: no campaign on this map, staff, a tester bot
+local function reachedOf(player)
+	local X = campaign()
+	if not X or wholeMenu(player) or (Chaos.isTester and Chaos.isTester(player)) then
+		return nil
+	end
+	return function(actId)
+		local ok, yes = pcall(X.reachedAct, player, actId)
+		return not ok or yes ~= false
+	end
+end
+
+local function actNameOf(player)
+	local X = campaign()
+	return X and function(actId)
+		local ok, name = pcall(X.actName, player, actId)
+		return ok and name or nil
+	end or nil
+end
+
+-- why the story still holds a system back from this character: a sentence in its language, or nil (the level of the
+-- system itself is the system's own check)
+function U.refusal(player, name)
+	local i = C() and C().enabled and M.index(name)
+	local e = i and C().entries[i]
+	if not e or not e.act then
+		return nil
+	end
+	local need = M.levelFor(i, U.getMask(player, "unlocked"), reachedOf(player))
+	if need <= e.level or player:getLevel() >= need then
+		return nil
+	end
+	local act = actNameOf(player)
+	return Chaos.t(player, "%s opens when your story reaches %s, or at level %d.", M.title(e, U.langOf(player)),
+		act and act(e.act) or e.act, need)
+end
+
+-- what a run reached (tower floors, Descent rooms, waves, a sealed rift): the short mission of the entry, paid once
+function U.tried(player, name, value)
+	if not C() or not C().enabled then
+		return
+	end
+	local missions = M.missionDone(name, value, player:getStorageValue(key("missions")))
+	if not missions then
+		return
+	end
+	player:setStorageValue(key("missions"), missions) -- first: a failed gift is never given twice
+	for _, r in ipairs(C().missionReward or {}) do
+		Chaos.giveOrInbox(player, r[1], r[2])
+	end
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Mission complete: %s. You received crafting orbs.",
+		M.title(C().entries[M.index(name)], U.langOf(player))))
+end
+
+-- the next entry of a character: {level, title = {en, pt}} or nil (goalboard.lua)
+function U.nextEntry(player)
+	local n = M.nextLocked(U.getMask(player, "unlocked"), player:getLevel(), reachedOf(player))
+	return n and {level = n.level, title = C().entries[n.index].title} or nil
+end
+
 function U.sendState(player)
 	local data = M.state(U.getMask(player, "unlocked"), U.getMask(player, "seen"), player:getLevel(),
-		wholeMenu(player))
+		wholeMenu(player), reachedOf(player), actNameOf(player))
 	return Chaos.send(player, OPCODE, "state", data)
 end
 
@@ -112,7 +180,7 @@ function U.run(player)
 	local mask = U.getMask(player, "unlocked")
 	local perRun = M.pace()
 	local lang = U.langOf(player)
-	for n, i in ipairs(M.due(mask, player:getLevel())) do
+	for n, i in ipairs(M.due(mask, player:getLevel(), reachedOf(player))) do
 		if n > perRun then
 			U.later(player)
 			break
@@ -155,7 +223,18 @@ function login.onLogin(player)
 		player:setStorageValue(key("known"), #C().entries)
 	else
 		U.sync(player)
+		-- O1192: a character of before the acts keeps every entry of its level, silently
+		if player:getStorageValue(key("kept")) < 1 then
+			local mask = U.getMask(player, "unlocked")
+			for i, e in ipairs(C().entries) do
+				if e.act and e.level <= player:getLevel() then
+					mask = M.set(mask, i)
+				end
+			end
+			U.setMask(player, "unlocked", mask)
+		end
 	end
+	player:setStorageValue(key("kept"), 1)
 	local pid = player:getId()
 	-- the client may not listen yet: it also asks with `hello` once its module is up
 	addEvent(function()
@@ -202,7 +281,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		local data = type(msg.data) == "table" and msg.data or msg
 		local i = type(data.key) == "string" and M.index(data.key) or nil
 		local mask = U.getMask(player, "unlocked")
-		if i and not M.has(mask, i) and C().entries[i].level <= player:getLevel() then
+		if i and not M.has(mask, i) and M.levelFor(i, mask, reachedOf(player)) <= player:getLevel() then
 			-- reached and opened from the menu before its "New" callout came (V34): no callout for it any more
 			mask = M.set(mask, i)
 			U.setMask(player, "unlocked", mask)

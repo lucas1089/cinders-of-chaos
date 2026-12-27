@@ -83,6 +83,17 @@ eq(L.rowText('Arena', 'locked', 50, false, tr), 'Arena  Level 50')
 eq(L.rowText('Arena', 'open', 50, true, tr), 'Arena  New'); eq(L.rowText('Arena', 'open', 50, true, pt), 'Arena  Novo')
 eq(L.rowText('Arena', 'open', 50, false, tr), 'Arena')
 
+-- O1192: an entry the story holds shows its act in place of the level
+do
+  local h = L.new and L.new() or {}
+  L.apply(h, { entries = { { key = 'tower', menu = 'Infinity Tower', level = 180, act = 'Act II' }, { key = 'descent', menu = 'Ember Descent', level = 240, act = 'Act III' } },
+    unlocked = {}, seen = {}, next = { key = 'tower', level = 180, act = 'Act II' } })
+  local st, need = L.status(h, 'Infinity Tower')
+  eq(st, 'locked'); eq(need, 'Act II'); eq(L.blockedLevel(h, 'Infinity Tower'), 'Act II'); eq(L.blockedLevel(h, 'Ember Descent'), 'Act III')
+  eq(L.unlocksAt('Act II', tr), 'Unlocks when your story reaches Act II'); eq(L.levelLabel('Act II', tr), 'Act II')
+  eq(L.rowText('Infinity Tower', 'locked', 'Act II', false, tr), 'Infinity Tower  Act II')
+end
+
 -- the announcement
 local a = L.announcement({ key = 'rifts', menu = 'Rifts', title = 'Fendas', level = 100, why = { 'one', 'two' } })
 eq(a.title, 'Fendas'); eq(a.line1, 'one'); eq(a.line2, 'two'); eq(a.level, 100); eq(a.menu, 'Rifts')

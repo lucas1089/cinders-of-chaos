@@ -894,6 +894,9 @@ local function roomCleared(run)
 	for pid, pe in pairs(run.players) do
 		pe.depth = run.depth
 		pe.st.embers = pe.st.embers + embersOf(pe, C().embers.perRoom)
+		if Player(pid) and ChaosUnlocks and ChaosUnlocks.tried then
+			pcall(ChaosUnlocks.tried, Player(pid), "descent", run.depth)
+		end
 	end
 	if ChaosCharms and ChaosCharms.onSource then -- a charm drop per player (charms.lua)
 		for pid in pairs(run.players) do
@@ -1424,6 +1427,10 @@ function X.start(player, weekly)
 	local why = memberProblem(player)
 	if why then
 		return false, ChaosI18n.msg("You %s.", ChaosI18n.you(why))
+	end
+	local held = ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "descent") -- O1192: the story's act
+	if held then
+		return false, held
 	end
 	local pay, payWhy = paymentOf(player, weekly)
 	if not pay then

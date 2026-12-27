@@ -585,6 +585,9 @@ local function floorCleared(run)
 	for _, p in pairs(run.players) do
 		local player = Player(p.id)
 		if player then
+			if ChaosUnlocks and ChaosUnlocks.tried then
+				pcall(ChaosUnlocks.tried, player, "tower", run.floor)
+			end
 			local ea = p.ea -- the Ember Atlas (nil while it is off): floor rewards and gold
 			if cfg.floorGold > 0 then
 				local gold = cfg.floorGold * math.min(run.floor, BC.maxFloor) -- the gold of a floor above maxFloor is that of maxFloor (O328)
@@ -884,6 +887,11 @@ function ChaosTowerRun.start(player)
 	end
 	if player:getLevel() < cfg.minLevel then
 		player:sendCancelMessage(Chaos.t(player, "You need level %d to enter the Infinity Tower.", cfg.minLevel))
+		return false
+	end
+	local held = ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "tower") -- O1192: the story's act
+	if held then
+		player:sendCancelMessage(held)
 		return false
 	end
 	if player:getParty() and player:getParty():getLeader():getId() ~= player:getId() then
