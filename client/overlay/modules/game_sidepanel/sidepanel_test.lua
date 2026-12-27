@@ -116,4 +116,21 @@ mobile = true
 handlers.onGameStart() run()
 eq(#game.kids, 3, 'a phone makes no panel')
 terminate()
+
+-- the styles stand on what exists when the module loads: an engine class or a style of client_chaos_theme. A base of another
+-- module's window is only read when that window is built, and the import fails (seen in the real client: no panel at all)
+local known, bases = { UIItem = true, UIWidget = true, UILabel = true, UIButton = true }, 0
+for line in io.lines(dir .. '../client_chaos_theme/chaos_kit.otui') do
+  local name = line:match('^(%w+) < %w+')
+  if name then known[name] = true end
+end
+for line in io.lines(dir .. 'sidepanel.otui') do
+  local name, base = line:match('^(%w+) < (%w+)')
+  if name then
+    bases = bases + 1
+    eq(known[base], true, name .. ' stands on ' .. base)
+    known[name] = true
+  end
+end
+eq(bases, 2, 'the styles of the module')
 print('sidepanel: ' .. n .. ' checks')

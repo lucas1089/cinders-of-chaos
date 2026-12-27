@@ -6,6 +6,22 @@ FixedSidePanel < ChaosKitPanel
   padding: 9
   focusable: false
 
-FixedSideCell < BagPanelCell
+// the slot cell of the inventory panel (game_bagpanel BagPanelCell), written out: that style only exists after the inventory
+// window was built, long after this file is read
+FixedSideCell < UIItem
   size: 32 32
   padding: 1
+  image-source: /images/chaos/kit/slot
+  image-clip: 0 0 36 36
+  image-border: 3
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  text-align: center
+  text-wrap: true
+
+  $hover:
+    image-clip: 0 36 36 36
+  $!hover:
+    image-clip: 0 0 36 36
+  $disabled:
+    color: #5e5348
