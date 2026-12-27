@@ -36944,8 +36944,8 @@ The new monster takes the old one's place in the list, so its share of the packs
 
 | Zone | Out | In | Damage a second out > in | Against the median of its level out > in |
 |---|---|---|---|---|
-| A Ferida (300-320) | Bonecrusher (level 350) | Oroniel (308) | 1078 > 377 | 2.4 > 1.0 |
-| Lago de Fogo (365-380) | Fire Man (level 419) | Cloak Of Terror (379) | 942 > 430 | 1.6 > 0.8 |
+| A Ferida (300-320) | Bonecrusher (level 350) | Gorthak (317) | 1078 > 405 | 2.4 > 1.09 |
+| Lago de Fogo (365-380) | Fire Man (level 419) | Cloak Of Terror (379) | 942 > 430 | 1.6 > 0.98 |
 
 The numbers are computed from the attacks of the monster files (one monster, before armour and level bonus), not measured. In matrix 5 the
 Bonecrusher dealt 72% of the damage in the deaths of Act V and the Fire Man 51% in those of Act VI. No tale names either in these zones.
