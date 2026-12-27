@@ -832,7 +832,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
            '%s: the depot lockers carry the town id %d' % (crec['id'], crec['town']))
         ok(all(tuple(o['at']) not in wc['walk'] and
                any((o['at'][0] + dx, o['at'][1] + dy, o['at'][2]) in wc['walk']
-                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine),
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine if o['kind'] != 'waypoint'),   # O1197: the seal is walked on
            '%s: every object blocks its own tile and has a walkable tile beside it' % crec['id'])
     roul = [o for o in objs if o['kind'] == 'roulette']
     ok(len(roul) == len(WC.ROULETTE_ITEMS) and len({o['city'] for o in roul}) == 1,

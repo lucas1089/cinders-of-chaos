@@ -87,7 +87,11 @@ function X.build()
 		end
 		return out
 	end)
-	local labels = K.labels(cfg, {hunts, portals, tiles})
+	local campaign = sourceList("campaign", function()
+		return ChaosCampaign and ChaosCampaign.placeLabels and ChaosCampaign.placeLabels() or {}
+	end)
+	local found = sourceList("found", function() return K.foundLabels(cfg, X.found()) end)
+	local labels = K.labels(cfg, {hunts, portals, tiles, campaign, found})
 	local ids = K.objectIds(cfg, readConfig("data/scripts/chaos/depot_config.lua"),
 		readConfig("data/scripts/chaos/season_config.lua"))
 	local objects = K.clientObjects(ids, function(id)
