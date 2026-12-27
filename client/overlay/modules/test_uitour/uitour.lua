@@ -797,6 +797,41 @@ end
 
 local language
 
+-- O1189: demonstration data in the real client, on the disposable UI tour server.
+local function eternalTour(view, done)
+  local function feed(opcode, action, data)
+    ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), opcode, json.encode({action = action, data = data}))
+  end
+  local plan = {
+    {'season_eternal', modules.game_season.show, function()
+      feed(246, 'state', {
+        season = {id = 1, name = 'Season of Ash', tag = '[S1]', status = 'ended'},
+        mine = {level = me():getLevel(), realm = 0, veteran = true},
+      })
+    end, 'sample migrated character'},
+    {'market_long_balance', modules.game_market.show, function()
+      feed(221, 'wallet', {gold = 999999999999, coins = 999999})
+      local wallet = rootWidget:recursiveGetChildById('chaosMarketWindow'):recursiveGetChildById('walletLabel')
+      log('wallet sample: ' .. wallet:getText())
+    end, 'sample 12-digit bank balance, six-digit Chaos Coins'},
+    {'orb_exchange_eternal', modules.game_orbexchange.show, nil, 'live realm name'},
+    {'help_eternal', function() modules.game_howitworks.show('season') end, nil, 'season help card'},
+  }
+  local i = 0
+  local function step()
+    closeStrayWindows()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then return done() end
+    shot[2]()
+    later(1800, function()
+      if shot[3] then shot[3]() end
+      holdStill(view, shot[1], shot[4], step)
+    end)
+  end
+  step()
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -809,6 +844,7 @@ local function tourView(view, done)
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
   end
+  if cfg.only and cfg.only.eternal_preview then return eternalTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
@@ -893,7 +929,7 @@ local function start()
           log('in the game without a character list')
           return T.finish('no character list')
         end
-        screenStills(L.SCREENS.charlist, 'character list', function()
+        local function afterCharList()
           enter(function()
             if not topBar() or not topBar().runRaw then
               log('fail no ChaosTopBar.runRaw')
@@ -910,7 +946,18 @@ local function start()
             end
             eachView(tourView, function() T.finish('ok') end)
           end)
-        end)
+        end
+        if cfg.only and cfg.only.eternal_preview then
+          local create = modules.client_chaos_charselect.CharCreate
+          create.open()
+          return eachView(function(view, done)
+            holdStill(view, 'create_character_eternal', 'creation before login', done)
+          end, function()
+            create.close()
+            afterCharList()
+          end)
+        end
+        screenStills(L.SCREENS.charlist, 'character list', afterCharList)
       end)
     end)
   end, function()
