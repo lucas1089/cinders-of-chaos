@@ -289,8 +289,21 @@ for i, c in enumerate(cities):
 by_city = {c['id']: {sh['npc'] for sh in c['shops']} for c in cities}
 ok({'Veyra the Apothecary', 'Mordecai Ashwager', 'Wandering Merchant', 'Keeper of Trials', 'Cantor Velith',
     'Ascendant Oracle', 'Pathwarden'} <= by_city['ostenvale'], 'Ostenvale (level 15) holds the NPCs whose content starts there')
-ok({'Archivist Maelis', 'Elder Bramwyn', 'Tavish Coldhand'} <= by_city['brenmoor'] and
-   'Keeper of Trials' not in by_city['brenmoor'], 'the first city holds the tales (level 8) and the services, not the Trials')
+ok({'Archivist Maelis', 'Elder Bramwyn'} <= by_city['brenmoor'] and
+   'Keeper of Trials' not in by_city['brenmoor'], 'the first city holds the tales (level 8), not the Trials')
+# O1194: the first city keeps to what a new character needs; an NPC the menu covers stands from the second city on
+ok(not set(WC.MENU_NPCS) & by_city['brenmoor'] and set(WC.MENU_NPCS) <= by_city['ostenvale'] | by_city['bastiao'],
+   'the NPCs of MENU_NPCS stand from the second city on: %s' % sorted(set(WC.MENU_NPCS) & by_city['brenmoor']))
+_bren = [c for c in cities if c['id'] == 'brenmoor'][0]
+_pz = areas[_bren['area']]['res']['zrect']['plaza']
+for sh in _bren['shops']:
+    on = _pz[0] <= sh['at'][0] <= _pz[2] and _pz[1] <= sh['at'][1] <= _pz[3]
+    ok(on == (sh['npc'] in WC.FIRST_PLAZA), '%s stands %s the plaza of the first city' % (sh['npc'], 'on' if on else 'off'))
+_menu = open(os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_topbar', 'topbar_tree.lua'), encoding='utf-8').read()
+ok(all("'%s'" % m in _menu for m, _at in WC.MENU_NPCS.values() if m), 'the menu has the window of every NPC of MENU_NPCS')
+_only = open(os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_topbar', 'topbarlogic.lua'), encoding='utf-8').read()
+_only = _only[_only.index('T.NPC_ONLY'):].split('}')[0]
+ok(not [m for m, _at in WC.MENU_NPCS.values() if m and "'%s'" % m in _only], 'no NPC the menu cannot stand for leaves the first city')
 ok({'Keeper of the Pinnacle', 'Archivist Odrenna'} <= by_city['bastiao'], 'the deepest city holds the level 500+ NPCs')
 ost = [c for c in cities if c['id'] == 'ostenvale'][0]
 # O1030: every NPC a config names stands on the world, in a city at most its start level
