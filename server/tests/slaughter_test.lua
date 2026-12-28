@@ -600,7 +600,7 @@ local waiting = 0
 for _, r in ipairs(pending) do if r.player_id == 1 then waiting = waiting + r.gold end end
 eq(waiting, 777, "all of it waits")
 
--- O1252: the server falls at any point of the pay. What the database holds then (the character's last save, the waiting rows) is what the
+-- O1253: the server falls at any point of the pay. What the database holds then (the character's last save, the waiting rows) is what the
 -- next login finds: the pay is there once, whole, never lost and never twice
 do
 	local realQuery, realDecode = db.query, ChaosItemCodec.decode

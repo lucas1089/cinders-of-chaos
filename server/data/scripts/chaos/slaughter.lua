@@ -287,7 +287,7 @@ local function giveStack(player, id, count)
 	end
 end
 
--- O1252: a row is dropped only once its items are saved with the character. The row's id and time go into two storages, saved in one
+-- O1253: a row is dropped only once its items are saved with the character. The row's id and time go into two storages, saved in one
 -- transaction with the items and the gold (player:save(), as market.lua does). A crash before the save leaves the row and a character without
 -- the items: they come at the next login. A crash after it leaves the row and a character who carries its mark: only the row goes.
 local MARK_ID, MARK_AT = Chaos.storage.slaughterPay, Chaos.storage.slaughterPay + 1
