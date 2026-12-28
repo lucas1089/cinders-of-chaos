@@ -612,7 +612,11 @@ P.features = {
 
 	{key = "identify", title = {"Unidentified items", "Itens não identificados"},
 		values = function(C, H)
-			return {price = 500}
+			for _, b in ipairs(C.apothecary.basics) do
+				if b.id == C.identify.items.scroll.id then
+					return {price = b.price}
+				end
+			end
 		end,
 		what = {"Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.",
 			"Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},

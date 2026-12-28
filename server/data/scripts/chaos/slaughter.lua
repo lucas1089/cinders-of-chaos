@@ -312,6 +312,7 @@ function X.deliver(player)
 				else
 					local item, why = ChaosItemCodec.decode(e.id, e.n, e.c, e.d)
 					if item then
+						if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(player, item) end -- O1204: the first one is explained
 						giveItem(player, item)
 						given = given + 1
 					else

@@ -53,7 +53,7 @@ C.basics = {
 	{id = 2554, name = "shovel", price = 50},
 	{id = 2050, name = "torch", price = 2},
 	{id = 1988, name = "backpack", price = 20},
-	{id = 60421, name = "scroll of identify", price = 500} -- O1176: one Legendary or better item each
+	{id = 60421, name = "scroll of identify", price = 50} -- O1176: one Legendary or better item each
 }
 
 -- O570: the three decks are no longer sold (the Deck of Cards, bound by her quest, replaced them: README "Deck of Cards (O570)",

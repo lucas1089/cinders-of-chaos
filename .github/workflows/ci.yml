@@ -2627,6 +2627,10 @@ jobs:
           python3 -I server/tools/tester_queue_patch_test.py
           python3 -I server/tools/forced_logout_patch_test.py
 
+      - name: A shop item is found by its look among the goods of the shop (server src-patch 0118, O1204)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/shop_item_look_patch_test.py
+
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/missile_art_patch_test.py
@@ -4468,6 +4472,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/tester_queue_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/shop_item_look_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py

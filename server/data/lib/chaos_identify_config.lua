@@ -9,11 +9,12 @@ return {
 	-- scroll: used up, sold by Veyra (apothecary_config.lua has the price). infinite: the store's, never used up, bound.
 	-- sourceId: the stock item whose node (look, flags) the new item copies
 	items = {
-		scroll = {id = 60421, sourceId = 12466, weight = 50, article = "a", name = "scroll of identify", plural = "scrolls of identify", description = "Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."},
+		scroll = {id = 60421, sourceId = 12466, weight = 50, article = "a", name = "scroll of identify", plural = "scrolls of identify", description = "Use it to identify the items in your backpack, the best first: one scroll an item."},
 		infinite = {id = 60422, sourceId = 50722, weight = 50, article = "an", name = "infinite scroll of identify", plural = "infinite scrolls of identify", description = "Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."}
 	},
-	-- the first unidentified drop of a character comes with this many scrolls and one line of help
+	-- the first unidentified drop of a character comes with this many scrolls and a window (modalId) that explains them
 	firstScrolls = 3,
+	modalId = 7155,
 	-- player storage (store services range 7100100 - 7100159): infinite = 1 the character bought the infinite scroll,
 	-- first = 1 the first drop was explained
 	storage = {infinite = 7100153, first = 7100154},

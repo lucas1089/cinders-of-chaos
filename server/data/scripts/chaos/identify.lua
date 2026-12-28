@@ -1,7 +1,7 @@
 -- The Scroll of Identify and the store's Infinite Scroll of Identify (O1176; rules data/lib/chaos_identify.lua, numbers
 -- chaos_identify_config.lua, items tools/install_identify.py; server/README.md "Unidentified items (O1176)").
--- Used on an unidentified item: that item. Used any other way: every unidentified item the character carries, the best
--- first, one scroll an item (the infinite one takes all). Store offer: {kind = "service", service = "identify"}; the
+-- A plain use, no target: the looks have no "use with" in the client. It takes every unidentified item the character
+-- carries, the best first, one scroll an item (the infinite one takes all). Store offer: {kind = "service", service = "identify"}; the
 -- purchase is a storage value, so a scroll that is lost comes back at the next login. Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -84,20 +84,13 @@ function I.identify(player, items, max)
 end
 
 local use = Action()
-function use.onUse(player, item, fromPosition, target, toPosition, isHotkey)
+function use.onUse(player, item)
 	local infinite = item:getId() == INFINITE
 	if infinite and tonumber(item:getCustomAttribute(CFG.attr.owner)) ~= player:getGuid() then
 		say(player, "This scroll belongs to another character.")
 		return true
 	end
-	local list
-	if type(target) == "userdata" or type(target) == "table" then
-		local okI, isItem = pcall(function() return target:isItem() end)
-		if okI and isItem and target ~= item and I.is(target) then
-			list = {target}
-		end
-	end
-	list = list or I.find(carried(player))
+	local list = I.find(carried(player))
 	if #list == 0 then
 		say(player, "You carry nothing to identify.")
 		return true
@@ -118,6 +111,17 @@ if installed(SCROLL) or installed(INFINITE) then
 end
 
 -- ---------------------------------------------------------------- the first one
+local TITLE = "Unidentified item"
+local HOW = "This item came unidentified: its modifiers are rolled when you identify it. Right-click a Scroll of Identify in your backpack and choose Use: it identifies the items you carry, the best first, one scroll each."
+local WHERE = "Veyra the Apothecary sells it in the city for %d gold."
+local function price()
+	for _, b in ipairs(dofile("data/scripts/chaos/apothecary_config.lua").basics) do
+		if b.id == SCROLL then
+			return b.price
+		end
+	end
+end
+
 -- loot.lua: a drop of this owner came unidentified
 function I.dropped(owner)
 	if owner:getStorageValue(CFG.storage.first) == 1 then
@@ -125,8 +129,28 @@ function I.dropped(owner)
 	end
 	owner:setStorageValue(CFG.storage.first, 1)
 	local given = installed(SCROLL) and owner:addItem(SCROLL, CFG.firstScrolls)
-	say(owner, given and "This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."
-		or "This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify.", CFG.firstScrolls)
+	local text = Chaos.t(owner, HOW) .. "\n\n" .. (given and Chaos.t(owner, "You got %d scrolls.", CFG.firstScrolls) .. " " or "")
+		.. Chaos.t(owner, WHERE, price())
+	owner:sendTextMessage(MESSAGE_EVENT_ADVANCE, (text:gsub("%s+", " "))) -- it stays in the chat
+	if ModalWindow then
+		local w = ModalWindow(CFG.modalId, Chaos.t(owner, TITLE), text)
+		w:addButton(1, Chaos.t(owner, "Ok"))
+		w:setDefaultEnterButton(1)
+		w:setDefaultEscapeButton(1)
+		w:sendToPlayer(owner)
+	end
+end
+
+-- a chest or a boss reward hands `item` to the player: the same first-time help
+function I.given(player, item)
+	local ok, err = pcall(function()
+		if I.is(item) then
+			I.dropped(player)
+		end
+	end)
+	if not ok then
+		print("[Chaos identify] " .. tostring(err))
+	end
 end
 
 -- ---------------------------------------------------------------- the store

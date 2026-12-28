@@ -40,7 +40,9 @@ def read_config(path=CONFIG):
 
 
 def node(source, sid):
-    flags = source[5] | FLAG_PICKUPABLE | FLAG_MOVEABLE | FLAG_USEABLE
+    # FLAG_USEABLE is "use with": the engine refuses a plain use of such an item. The client asks for a target only when its
+    # own look says so (multiuse), and neither scroll look does, so the flag would leave the scroll dead (O1204)
+    flags = (source[5] | FLAG_PICKUPABLE | FLAG_MOVEABLE) & ~FLAG_USEABLE
     body = struct.pack('<I', flags)
     for k, v in source[6]:
         body += attr(k, struct.pack('<H', sid) if k == A_SERVERID else v)

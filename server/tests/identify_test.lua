@@ -1,7 +1,7 @@
 -- Run from the server/ folder: luajit tests/identify_test.lua (and lua5.3; CI runs both)
 -- Unidentified items (O1176) on a mocked engine: which rarities drop unidentified, that nothing is rolled before the
 -- identification, that no orb, forge or fusion takes such an item, the roll and the unique's numbers at the identification,
--- the scroll (one item, the best first, the count), the infinite one (owner, all, store, back after a loss), the first drop's help.
+-- the scroll (the best first, the count), the infinite one (owner, all, store, back after a loss), the first drop's help.
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -68,7 +68,7 @@ check(I.is(sword), "a Legendary drop is unidentified")
 eq(#C.readMods(sword), 0, "nothing is rolled yet")
 eq(C.levelOf(sword), 80, "it has its item level") eq(C.rarityOf(sword), 5, "and its rarity")
 eq(type(sword.custom.rarity), "string", "shielded from the engine's own roll")
-check(sword.attrs[1]:find("Unidentified: use a Scroll of Identify on it", 1, true), "the look says so: " .. sword.attrs[1])
+check(sword.attrs[1]:find("Unidentified: use a Scroll of Identify", 1, true), "the look says so: " .. sword.attrs[1])
 eq(sword:getName(), "magic sword", "the name gives nothing away")
 C.unshield(sword)
 for _, orb in ipairs(C.config.orbs) do
@@ -152,14 +152,10 @@ local scroll = newItem(60421, 2)
 action.onUse(A, scroll, nil, nil)
 check(not I.is(uni) and not I.is(div) and I.is(leg), "two scrolls: the unique in the inner bag and the Divine first")
 check(scroll.removed, "two scrolls used up") check(A.said[1]:find("Identified: [Unique] " .. spec.name, 1, true), "told: " .. A.said[1])
-local leg2 = C.dropItem(2400, 5, 90)
-put(A, leg2)
 scroll = newItem(60421, 5)
-action.onUse(A, scroll, nil, leg2)
-check(not I.is(leg2) and I.is(leg), "used on one item: that item") eq(scroll.count, 4, "one scroll")
 action.onUse(A, scroll, nil, nil)
-eq(scroll.count, 3, "one item left, one scroll") action.onUse(A, scroll, nil, nil)
-eq(scroll.count, 3, "nothing to identify costs nothing") eq(A.said[#A.said], "You carry nothing to identify.", "and says so")
+check(not I.is(leg), "the last one") eq(scroll.count, 4, "one item left, one scroll") action.onUse(A, scroll, nil, nil)
+eq(scroll.count, 4, "nothing to identify costs nothing") eq(A.said[#A.said], "You carry nothing to identify.", "and says so")
 
 -- the store's scroll
 eq(I.storeCheck(A), nil, "for sale") eq(I.storeGive(A), true, "bought")
@@ -177,7 +173,26 @@ loginEvent.onLogin(A) eq(#delivered, 1, "still there: nothing new") A.purse.item
 loginEvent.onLogin(A) eq(#delivered, 2, "lost: back at the login") loginEvent.onLogin(B) eq(#delivered, 2, "only for who bought it")
 
 -- the first drop
-I.dropped(B) eq(B.given, 3, "three scrolls with the first one") I.dropped(B) eq(B.given, 3, "once a character")
+local windows = {}
+function ModalWindow(id, title, text)
+	local w = {id = id, title = title, text = text, buttons = 0}
+	return {addButton = function() w.buttons = w.buttons + 1 end, setDefaultEnterButton = function() end,
+		setDefaultEscapeButton = function() end, sendToPlayer = function(_, p) w.player = p windows[#windows + 1] = w end}
+end
+I.given(B, C.dropItem(2400, 4, 90)) eq(#windows + B.given, 0, "a Rare piece explains nothing")
+I.given(B, C.dropItem(2400, 5, 90)) eq(B.given, 3, "three scrolls with the first one, out of a chest too")
+local w = windows[1]
+check(w and w.player == B and w.buttons == 1 and w.id == I.config.modalId, "a window that waits for an Ok")
+for _, part in ipairs({"rolled when you identify it", "choose Use", "You got 3 scrolls.", "Veyra the Apothecary", "for 50 gold"}) do
+	check(w.text:find(part, 1, true) and B.said[#B.said]:find(part, 1, true), "the window and the chat say: " .. part)
+end
+I.dropped(B) eq(B.given + #windows, 4, "once a character")
+-- every script that hands out such a drop asks for the explanation
+for _, f in ipairs({"loot", "retention_loot", "treasure_goblin", "content_rewards", "slaughter", "pocketboss", "areagen", "pinnacle", "uber",
+	"raid", "invasion", "worldboss", "descent", "rift", "cursedchest"}) do
+	local h = assert(io.open("data/scripts/chaos/" .. f .. ".lua")) local text = h:read("*a") h:close()
+	check(text:find("ChaosIdentify.given(", 1, true), f .. ".lua explains the first one")
+end
 
 print(string.format("identify_test: %d checks, %d failures", count, failures))
 os.exit(failures == 0 and 0 or 1)

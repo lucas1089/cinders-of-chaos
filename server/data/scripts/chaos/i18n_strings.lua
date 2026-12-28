@@ -8901,10 +8901,12 @@ return {
 		["Ruined"] =
 			"Arruinado",
 		-- unidentified items (O1176)
-		["Unidentified: use a Scroll of Identify on it."] =
-			"Não identificado: use um Pergaminho de Identificação nele.",
-		["Unidentified: use a Scroll of Identify on it"] =
-			"Não identificado: use um Pergaminho de Identificação nele",
+		["Unidentified: use a Scroll of Identify."] =
+			"Não identificado: use um Pergaminho de Identificação.",
+		["Unidentified: use a Scroll of Identify"] =
+			"Não identificado: use um Pergaminho de Identificação",
+		["Unidentified: use a Scroll of Identify on it."] = -- the text on items that dropped before O1204
+			"Não identificado: use um Pergaminho de Identificação.",
 		["This item is unidentified. Use a Scroll of Identify on it first."] =
 			"Este item não foi identificado. Use um Pergaminho de Identificação nele primeiro.",
 		["This scroll belongs to another character."] =
@@ -8913,10 +8915,12 @@ return {
 			"Você não carrega nada para identificar.",
 		["Identified: %s."] =
 			"Identificado: %s.",
-		["This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."] =
-			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Aqui estão %d Pergaminhos de Identificação; Veyra the Apothecary vende mais.",
-		["This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify."] =
-			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Veyra the Apothecary vende Pergaminhos de Identificação.",
+		["Unidentified item"] = "Item não identificado",
+		["This item came unidentified: its modifiers are rolled when you identify it. Right-click a Scroll of Identify in your backpack and choose Use: it identifies the items you carry, the best first, one scroll each."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Clique com o botão direito em um Pergaminho de Identificação da mochila e escolha Usar: ele identifica os itens que você carrega, o melhor primeiro, um pergaminho por item.",
+		["You got %d scrolls."] = "Você ganhou %d pergaminhos.",
+		["Veyra the Apothecary sells it in the city for %d gold."] =
+			"Veyra the Apothecary vende na cidade por %d de ouro.",
 		["Infinite Scroll of Identify"] =
 			"Pergaminho Infinito de Identificação",
 		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
@@ -8924,8 +8928,8 @@ return {
 		["Identifies every item you carry at once, as often as you like."] =
 			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
 		["Never used up."] = "Nunca acaba.",
-		["Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."] =
-			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item. Usado sobre um item, identifica aquele item.",
+		["Use it to identify the items in your backpack, the best first: one scroll an item."] =
+			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item.",
 		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
 			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
 		["Corrupted"] =

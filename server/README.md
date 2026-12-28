@@ -326,6 +326,8 @@ server/
                                       events after it (see "No logout in a fight"; tools/forced_logout_patch_test.py)
   src-patches/0117-lost-transaction.patch   engine: a transaction that lost its database connection writes nothing more (see
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
+  src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
+                                      "Shop items that share a look"; tools/shop_item_look_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -15911,7 +15913,7 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
 Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
-500 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+50 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
 
 - **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
   modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
@@ -15922,13 +15924,25 @@ Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine an
   player makes or buys (orbs, the Gambler, Conquest, quests, the store, crafting) stays identified.
 - **What refuses it:** the orbs (`unidentified`), the Recipe Cube and item fusion (`hasFixedValues`), the Rarity Forge. It can be worn
   with its base numbers only, traded, sold and salvaged.
-- **The scroll:** used on an item it takes that item; used any other way it takes everything the character carries, the best rarity
-  first, one scroll an item. The first unidentified drop of a character brings three scrolls and one line of help.
+- **The scroll:** a plain use (right click, Use) takes everything the character carries, the best rarity first, one scroll an item.
+  It cannot be aimed at one item: neither look has "use with" in the client. For the same reason the item nodes must not have the
+  engine's useable flag, because the engine refuses a plain use of such an item (O1204; the install step takes it off).
+- **The first one:** the first unidentified item of a character, from a corpse, a chest or a boss reward, brings three scrolls and a
+  window with an Ok button that says what it is, how to use the scroll and where to buy more at what price. The chat keeps the
+  same text. A script that hands out such an item calls `ChaosIdentify.given(player, item)`; the test lists them.
 - **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
   back at the next login; 7100154 marks the first drop.
 - `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
 - Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
 - Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.
+
+### Shop items that share a look (`src-patches/0118-shop-item-by-look.patch`, O1204)
+
+The client buys, sells and looks at a shop item by its look (client id). The engine turned that into the first server id of the
+look, so an item of ours that copies a stock look came out as the stock one: the shop does not sell it, and the click did nothing
+and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
+it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
+Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
