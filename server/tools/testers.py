@@ -378,11 +378,13 @@ def pbkdf2_hash(password, iterations):
 LEVELS = (30, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000)
 
 
-def plan_bots(count, classes, levels):
+def plan_bots(count, classes, levels, story=False):
     """[(class, level)] of the testers: the levels in turn, so every band gets count / len(levels) of them whatever
     the number of classes, and the classes shifted by one each round, so a band does not get the same classes (the
     load test's assign() fills the bands class by class: 100 testers over 15 classes never reached the last bands)"""
     wheel = [name for name, w in classes for _ in range(w)]
+    if story:   # O1266: every story bot starts at the level of its act: the classes in turn (six bots over three classes got one Warrior)
+        return [(wheel[i % len(wheel)], levels[i % len(levels)]) for i in range(count)]
     plan = [(wheel[(i + i // len(levels)) % len(wheel)], levels[i % len(levels)]) for i in range(count)]
     # the shift skips classes (21 testers over 21 classes left 3 out): with at least one tester a class, a class seen
     # twice gives its later place to a class not seen yet, in the same band
@@ -496,7 +498,7 @@ def setup(a):
         if not temples:
             sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
         spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
-    plan = plan_bots(a.count, classes, levels)
+    plan = plan_bots(a.count, classes, levels, getattr(a, 'story_act', -1) >= 0)
     index = LT.spawn_index(LT.read_text(spawns[0])) if spawns else None
     centres = None
     pool = os.path.join(data, 'scripts', 'chaos', 'bounty_pool.lua')
@@ -2024,7 +2026,8 @@ class ExploreIO(JourneyIO):
         trail, so a retreat still knows the way back. The Warrior of the local run of 2026-12-28 stood 34 min among archers it never reached"""
         bot = self.bot
         if on:
-            if self.story() and not getattr(self, 'retreating', False) and self.alive() and bot.mana_role() == 'melee' and getattr(bot, 'last_pos', None):
+            if self.story() and not getattr(self, 'retreating', False) and self.alive() and getattr(bot, 'last_pos', None) and (
+                    hasattr(bot, 'mana_role') and bot.mana_role() == 'melee'):
                 self.fight_home = bot.last_pos
                 await self.chase(True)
         elif self.fight_home is not None:
@@ -4062,8 +4065,9 @@ class TesterBot(LT.Bot):
             self.ready[self.heal['group']] = now + self.heal['groupcooldown'] / 1000.0 + 0.1
             self.results.behaviour('heal_spell', 'tried')
             self.pend('heal_spell', now)
-        self.aim_story(foes)
-        if self.health < max(heal_at[1], self.rest_potion) and self.ready.get('potion', 0) <= now and self.cid:
+        if continuous and getattr(self.args, 'only', None) == 'story':
+            self.aim_story(foes)
+        if self.health < max(heal_at[1], getattr(self, 'rest_potion', 0)) and self.ready.get('potion', 0) <= now and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
@@ -4226,8 +4230,7 @@ class TesterBot(LT.Bot):
 
     def aim_story(self, view):
         """O1266: the story bot clicks the monster it can hit (TC.melee_aim, TC.ranged_aim), once a look"""
-        args = getattr(self, 'args', None)
-        if view is None or self.foes_at == self.aimed_at or getattr(args, 'only', None) != 'story' or not self.conn:
+        if view is None or self.foes_at == self.aimed_at or not self.conn:
             return
         self.aimed_at = self.foes_at
         want = (TC.melee_aim if self.mana_role() == 'melee' else TC.ranged_aim)([f for f in view.get('foes') or () if isinstance(f, dict)], view.get('aim'))

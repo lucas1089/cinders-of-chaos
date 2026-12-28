@@ -1122,6 +1122,9 @@ for lv in T.LEVELS:
     ok(len(set(band)) == 10, 'band %d: 10 different classes' % lv)
 eq(len({c for c, _ in plan}), 15, 'every class plays')
 eq(T.plan_bots(3, [('A', 1)], [30, 100]), [('A', 30), ('A', 100), ('A', 30)], 'one class: the bands in turn')
+for _n in (3, 5, 6, 9, 15):   # O1266: the story's bots
+    _got = [c for c, _ in T.plan_bots(_n, [('M', 1), ('W', 1), ('R', 1)], [150, 500, 1000, 1800], True)]
+    ok(max(map(_got.count, 'MWR')) - min(map(_got.count, 'MWR')) <= 1, 'the story bots share the classes out evenly: %s' % _got)
 cls21 = [('K%d' % k, 1) for k in range(21)]
 plan = T.plan_bots(21, cls21, [250, 500, 1000, 1500, 2000])
 eq(sorted(c for c, _ in plan), sorted(c for c, _ in cls21), '21 testers over 21 classes: every class once')
@@ -3482,6 +3485,9 @@ try:
     _holds.mana = 1
     eq(T.asyncio.run(_holds.retreat_if_due()), True, 'critical shield can still escape after consecutive holds')
     _holds.clock += TC.FOOT_RETREAT_SPAN
+    _holds.hit_at, _holds.trail = _holds.clock, [(1, 0)] * 2
+    eq(T.asyncio.run(_holds.retreat_if_due()), False, 'O1266: healthy after three retreats on one spot, their number alone sends it back no more')
+    _holds.clock += TC.PRESS_SPAN
     _holds.hit_at, _holds.trail = _holds.clock, [(1, 0)] * 2
     eq(T.asyncio.run(_holds.retreat_if_due()), True, 'ordinary retreats resume after the window')
 
