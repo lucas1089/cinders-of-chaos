@@ -1210,7 +1210,7 @@ function L.reqChips(req, ctx)
   return chips
 end
 
--- the classes that can wear the item, one chip each, in the head of the card under its name (O1206, owner 2026-12-28: at the
+-- the classes that can wear the item, one chip each, in the head of the card under its name (O1251, owner 2026-12-28: at the
 -- bottom, grey, beside the level, nobody saw them): [{text, color, hero}]. "all classes" and "no class" are plain chips
 function L.classChips(req)
   local C = L.COLORS

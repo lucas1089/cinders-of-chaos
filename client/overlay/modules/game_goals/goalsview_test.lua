@@ -372,7 +372,7 @@ do
   eq(src:find("addOption(tr('Skip main quest'), function() send('welcomeSkip') end)", 1, true) ~= nil, true, 'the menu skips')
 end
 
--- O1206, owner 2026-12-28: the side quests (the Archivist's tales in progress) have a section of the tracker
+-- O1251, owner 2026-12-28: the side quests (the Archivist's tales in progress) have a section of the tracker
 do
   local s = V.new()
   eq(#s.side, 0, 'no side quest at the start')

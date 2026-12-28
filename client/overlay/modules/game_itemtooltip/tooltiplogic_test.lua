@@ -542,7 +542,7 @@ eq(card.mods[1].rows[2].color, L.COLORS.power, 'power colour kept')
 eq(card.mods[2].rows[1].parts[3], ' [bound]', 'bound marker')
 eq(card.extras, nil, 'no extra groups')
 eq(#card.chips, 1, 'the level at the bottom')
--- O1206, owner 2026-12-28: the classes stand in the head of the card, highlighted
+-- O1251, owner 2026-12-28: the classes stand in the head of the card, highlighted
 eq(#card.classChips, 2, 'two classes under the name')
 eq(card.classChips[1].hero, true, 'a class is highlighted')
 eq(card.classChips[1].color, L.COLORS.gold, 'in gold')

@@ -53,7 +53,7 @@ do
 		end
 	end
 	ok(gcfg.lifetimeMs >= 10000 and gcfg.lifetimeMs <= 30000, "a globe lasts 10-30 s")
-	ok(gcfg.healthPct >= 15 and gcfg.healthPct <= 20 and gcfg.manaPct >= 15 and gcfg.manaPct <= 20, "15-20% restored")
+	ok(gcfg.healthPct == 25 and gcfg.manaPct == 25, "25% restored, each (owner 2026-12-28)")
 end
 
 -- ------------------------------------------------------------------ the take rule
@@ -126,9 +126,9 @@ end
 
 -- ------------------------------------------------------------------ amounts, level gap, cooldown
 do
-	eq(G.amount(gcfg, "health", 1000, 0), 180, "18% of 1000 health")
-	eq(G.amount(gcfg, "mana", 500, 0), 90, "18% of 500 mana")
-	eq(G.amount(gcfg, "mana", 500, 20), 108, "the tree's Healing +20% on mana")
+	eq(G.amount(gcfg, "health", 1000, 0), 250, "25% of 1000 health")
+	eq(G.amount(gcfg, "mana", 500, 0), 125, "25% of 500 mana")
+	eq(G.amount(gcfg, "mana", 500, 20), 150, "the tree's Healing +20% on mana")
 	eq(G.amount(gcfg, "health", 1, 0), 1, "at least 1")
 	ok(G.levelOk(gcfg, 100, 95), "close monsters count")
 	ok(G.levelOk(gcfg, 100, 60), "share 0.6 counts")
@@ -344,12 +344,12 @@ local refreshedBefore = tiles["100:100:7"]._refreshed
 step(hero, globe)
 ok(globe._removed, "the owner takes it")
 eq(tiles["100:100:7"]._refreshed, refreshedBefore + 1, "the tile goes whole to the viewers after the take (O349)")
-eq(hero._hp, before + 180, "restores 18% of the maximum health")
+eq(hero._hp, before + 250, "restores 25% of the maximum health")
 eq(heals[#heals].ctype, COMBAT_HEALING, "through the healing combat (the heal event applies the tree's Healing)")
-ok(hero._msgs[#hero._msgs]:find("restores 180 health"), "the message")
+ok(hero._msgs[#hero._msgs]:find("restores 250 health"), "the message")
 eq(P.countOf(1, "health_globe"), 1, "out of the record")
 step(hero, globe) -- the item is gone from the tile; a second step event on it cannot heal again
-eq(hero._hp, before + 180, "no second heal from the same globe")
+eq(hero._hp, before + 250, "no second heal from the same globe")
 
 -- ---- an item with no record (a restart left it) grants nothing and is removed
 local orphan = Game.createItem(32088, 1, Pos(95, 95, 7))
@@ -382,7 +382,7 @@ dropped = kill(mkMonster(520), 10, 98, 98)
 eq(dropped[1], "health", "a low party member near the killer counts")
 local pg = itemsOn(98, 98)[1]
 step(mate, pg)
-ok(pg._removed and mate._hp == 200 + 180, "the party member takes it and is healed")
+ok(pg._removed and mate._hp == 200 + 250, "the party member takes it and is healed")
 -- a low member too far away does not count
 mate._hp = 1000
 far._hp = 100
@@ -408,7 +408,7 @@ local mg = itemsOn(92, 92)[1]
 eq(mg._id, 32089, "the mana globe item")
 mage._storage[gcfg.healingStorage] = 20
 step(mage, mg)
-eq(mage._mp, 100 + 108, "18% of the maximum mana x1.2 (the tree's Healing)")
+eq(mage._mp, 100 + 150, "25% of the maximum mana x1.2 (the tree's Healing)")
 eq(heals[#heals].ctype, COMBAT_MANADRAIN, "mana restored")
 
 -- ---- the lifetime: after 15 s the globe goes out with the fade effect and grants nothing

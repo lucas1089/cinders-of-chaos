@@ -170,7 +170,7 @@ do
 	events.ChaosPoiLogout.onLogout(ben)
 end
 
--- the quest monsters (O1206, owner 2026-12-28): the whole list when it changes, with the marks' own switch
+-- the quest monsters (O1251, owner 2026-12-28): the whole list when it changes, with the marks' own switch
 do
 	local function mobsSent()
 		local out = {}

@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/tales_tracker_test.lua (CI runs luajit and lua5.3)
--- The side quests in the quest tracker (O1206, owner 2026-12-28): the rows (tales_tracker_core.lua) and the engine file
+-- The side quests in the quest tracker (O1251, owner 2026-12-28): the rows (tales_tracker_core.lua) and the engine file
 -- (tales_tracker.lua) on a mocked engine, and the quest monsters of the tales (tales_core.lua questMobs).
 local n = 0
 setmetatable(_G, {__index = function(t, k)

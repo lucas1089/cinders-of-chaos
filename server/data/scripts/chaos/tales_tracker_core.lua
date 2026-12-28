@@ -1,4 +1,4 @@
--- The tales in the quest tracker (O1206, owner 2026-12-28: "as side quests não estão aparecendo no feed"): the pure rules, tested
+-- The tales in the quest tracker (O1251, owner 2026-12-28: "as side quests não estão aparecendo no feed"): the pure rules, tested
 -- by tests/tales_tracker_test.lua. Engine side tales_tracker.lua; the tales are tales_core.lua's. server/README.md "Side
 -- quests in the quest tracker".
 if not ChaosTalesCore then

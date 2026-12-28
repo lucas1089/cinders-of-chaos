@@ -536,7 +536,7 @@ do
 		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
 		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
 		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
-		-- the gold "!" over the monsters of a step (O1206, owner 2026-12-28)
+		-- the gold "!" over the monsters of a step (O1251, owner 2026-12-28)
 		local kill
 		for _, s in ipairs(st) do kill = kill or (s.kind == "kill" and s) end
 		eq(#K.questMobs(qi, nil, "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: no step, none")

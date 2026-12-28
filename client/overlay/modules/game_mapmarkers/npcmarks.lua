@@ -6,7 +6,7 @@
 -- dialogue's bubble), so it follows the NPC and the camera while either walks, is hidden on another floor and when the
 -- NPC leaves the screen, and costs nothing while no marked NPC is in view. Switched by the setting `npcmarks` of the map
 -- marker settings (mapmarkers.lua setNpcMarks). O1031: a grey "?" for a quest in progress and a soft bob of the marks
--- (M.bob: 1.5 art pixels, once a second). Quest monsters (O1206, owner 2026-12-28): the gold "!" also over the monsters an open
+-- (M.bob: 1.5 art pixels, once a second). Quest monsters (O1251, owner 2026-12-28): the gold "!" also over the monsters an open
 -- quest step asks for (action mobmarks, M.mobMarked), never over a player's summon.
 NpcMarks = {}
 local N = NpcMarks

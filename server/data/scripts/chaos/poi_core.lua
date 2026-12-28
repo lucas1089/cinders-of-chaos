@@ -377,7 +377,7 @@ function P.mergeMarks(entries, cfg)
 	return out
 end
 
--- ---------------------------------------------------------------- marks over quest monsters (O1206, owner 2026-12-28)
+-- ---------------------------------------------------------------- marks over quest monsters (O1251, owner 2026-12-28)
 -- The quest systems name the monsters the open steps of a character ask for (poi.lua asks them through
 -- ChaosPoi.mobSources): lists of names, "*" for a step that counts every monster round the character. -> the sorted
 -- list without doubles (names compared without case), at most cfg.marks.mobs names; "*" alone when any source says it

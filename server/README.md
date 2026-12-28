@@ -798,7 +798,7 @@ collision check") and be added here.
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
-| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads) and `mobmarks` (O1206: the quest monsters); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
+| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads) and `mobmarks` (O1251: the quest monsters); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
 | 155 | `itemFinder` | `itemfinder.lua` | `game_itemfinder` | answers through `Chaos.sendChunked` |
 | 154 | `deathRecap` | `deathrecap.lua` (fed by `combatlog.lua`) | `game_deathrecap` | history and recaps through `Chaos.sendChunked` |
 | 156 | `tileBars` | `tilebars.lua` (bars set by `battleground.lua`, `professions.lua`, `invasion.lua`) | `game_tileoverlays` | server -> client bars over map positions, client -> server `hello` |
@@ -818,7 +818,7 @@ collision check") and be added here.
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
 | 174 | `emberCache` | `embercache.lua` | `game_embercache` | client -> server `open` / `close` / `get`, server -> client `state` (see "Ember Cache, Daily Spark and the day book") |
 | 176 | `candlemarks` | `candlemarks.lua`, Osric the Chandler's NPC script | `game_candlemarks` | client -> server `open` / `buy {k}`; server -> client `hud` (every minute), `state` through `Chaos.sendChunked`, `result`, `npc` (see "Candlemarks") |
-| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals"); `tales` from `tales_tracker.lua` (O1206) |
+| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals"); `tales` from `tales_tracker.lua` (O1251) |
 | 163 | `nemesis` | `nemesis.lua` | `game_nemesis` | client -> server `get`, server -> client `state` (see "Nemesis") |
 | 164 | `fxOwner` | `fxowner.lua` (the client's wish), `data/lib/chaos_fx_owner.lua` (the marks; wrappers installed by `data/spells/chaos/_supports.lua`) | `game_effectopacity` | client -> server `hello {need}`, server -> client `marks {b, m}` only to a client that asked (O567, README "Effect owner marks") |
 | 123 | `questGuide` | `questguide.lua` (rules `questguide_core.lua`, numbers `questguide_config.lua`) | `game_questguide` | client -> server `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` or `target {}` only while on (O890, README "Quest guide wisp (O890)") |
@@ -27032,7 +27032,7 @@ Choose your ascended class (0/1). The quest's stages and storages (7101000 block
 - Seen in a client (2026-11-26, V16): a level 1500 Mystic sees the four steps; "ascension" at the Ascendant Oracle marks
   the Calling Done.
 
-## Side quests in the quest tracker (`tales_tracker.lua`, `tales_tracker_core.lua`, client `game_goals`, O1206)
+## Side quests in the quest tracker (`tales_tracker.lua`, `tales_tracker_core.lua`, client `game_goals`, O1251)
 
 Owner 2026-12-28 (pt-BR): "as side quests não estão aparecendo no feed". The tracker had the main quest, the goals, the ascension
 and the spell quest; nothing ever sent it the tales of the Archivist, so a tale in progress was only in the Quest Log.
@@ -33614,7 +33614,7 @@ O415 (above) stay the system; this adds what the usual convention has and they l
   `tests/campaign_test.lua` (`K.npcMarks`), client `game_mapmarkers/npcmarkmath_test.lua` (`progress`, the bob). Not run
   on a live server or in a client.
 
-### Quest monsters: the gold "!" over what a quest asks for (O1206)
+### Quest monsters: the gold "!" over what a quest asks for (O1251)
 
 Owner 2026-12-28 (pt-BR): "coloque exclamações amarelas em monstros de quest". The marks above stood over NPCs only.
 
@@ -35469,7 +35469,7 @@ the heal number is the game's own (green for health, blue for mana). A pickup so
   the same floor. The curve: 0% at 60% of max or more, 35% at 30%, 50% at 10% (linear between, flat below); plus a flat 3% for
   rare, 5% legendary, 10% boss monsters (`flat`), whatever the bars; at most 60% (`maxChance`). A character with under 30
   maximum mana gets no mana globe (and no flat chance for it).
-- **The pickup.** 18% of the maximum health or mana (`healthPct`, `manaPct`). Health goes through `doTargetCombat` with
+- **The pickup.** 25% of the maximum health or mana (`healthPct`, `manaPct`; 18% before O1218, owner 2026-12-28). Health goes through `doTargetCombat` with
   `COMBAT_HEALING`, as the Everfull potions do, so the passive tree's Healing and the PvP healing rule apply to it; mana adds
   the stored tree Healing percent (`potions_config.lua storage.healingPct`, 7102481). 15 s on the ground (`lifetimeMs`).
 - **Anti-abuse.** Per killer and kind: no new globe for 5 s (`cooldownMs`), at most 2 of a kind on the ground (`maxAlive`).
@@ -35506,7 +35506,7 @@ Not run live: the glue's engine calls (`Tile`, `Game.createItem`, `MoveEvent`, `
 ones other scripts here use, but this has only run against the mock.
 
 **To check live.** Run the install step and restart. Take a character to 25% health, kill monsters (raise the chance with
-`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 18%; a second character outside the party
+`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 25%; a second character outside the party
 cannot take it; wait 15 s and it fades; a character in the arena gets none. Force an ember with `/blessing roll` (simulation
 only) or many kills of rare monsters: the ember shows the blessing's name when looked at.
 

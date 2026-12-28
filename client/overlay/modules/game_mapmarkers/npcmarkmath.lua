@@ -147,7 +147,7 @@ function M.phase(id)
   return ((tonumber(id) or 0) % 7) / 7
 end
 
--- ---------------------------------------------------------------- the quest monsters (O1206, owner 2026-12-28)
+-- ---------------------------------------------------------------- the quest monsters (O1251, owner 2026-12-28)
 -- server message mobmarks {list = [name]} -> {any = bool, names = {[lower case name] = true}}: the monsters the open quest
 -- steps ask for, the whole list each time; "*" means every monster in view (a kill step that counts any monster of the
 -- hunt the character stands in)

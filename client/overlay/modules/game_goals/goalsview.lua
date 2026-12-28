@@ -79,7 +79,7 @@ function V.onSpellQuest(st, data)
 end
 
 -- tales {rows = [{key, title, hint, progress, target, state, where}]}: the side quests, the Archivist's tales in progress
--- (server tales_tracker.lua, O1206, owner 2026-12-28); no rows hides the section
+-- (server tales_tracker.lua, O1251, owner 2026-12-28); no rows hides the section
 function V.onSide(st, data)
   st.side = list(type(data) == 'table' and data.rows or nil)
   return st

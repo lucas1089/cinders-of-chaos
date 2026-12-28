@@ -117,7 +117,7 @@ eq(M.place(rect, 1, 32, { x = 500, y = 10 }, 8, 0, 2), nil, 'above the map: hidd
 ok(M.place(rect, 1, 32, { x = 108, y = 400 }, 8, 0, 2), 'at the edge: still drawn')
 ok(M.TICK_MS <= 50, 'follows every few frames')
 
--- O1206, owner 2026-12-28: the gold "!" over the monsters the open quest steps ask for
+-- O1251, owner 2026-12-28: the gold "!" over the monsters the open quest steps ask for
 do
   local mobs = M.parseMobs({ list = { 'Ghoul', 'Vael Ashmourn', 7, '' } })
   ok(M.mobMarked(mobs, 'Ghoul') and M.mobMarked(mobs, 'ghoul'), 'a quest monster, without case')

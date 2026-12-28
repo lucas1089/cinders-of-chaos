@@ -24,7 +24,7 @@ assert(L.summary(nil, true) == 'no HD minimap atlas found, the flat map stays', 
 assert(L.summary(16921, true) == 'HD minimap: 16921 swatches, on', 'on')
 assert(L.summary(16921, false) == 'HD minimap: 16921 swatches, off', 'off')
 
--- O1206, owner 2026-12-28 "opacidade do map overlay não funciona": the engine draws the minimap with the widget's opacity in
+-- O1251, owner 2026-12-28 "opacidade do map overlay não funciona": the engine draws the minimap with the widget's opacity in
 -- u_Color.a; the shader has to use it, else the map overlay (and the minimap) stays solid at any opacity
 do
   local f = assert(io.open('client/overlay/data/shaders/chaos_minimap_hd.frag'))

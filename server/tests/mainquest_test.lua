@@ -1336,7 +1336,7 @@ do
 	eq(#W.npcMarks(mp), 0, "done: none")
 end
 
--- O1206, owner 2026-12-28: the gold "!" over the monsters the open step asks for
+-- O1251, owner 2026-12-28: the gold "!" over the monsters the open step asks for
 do
 	local mp = newPlayer(66, 3000)
 	eq(#W.questMobs(mp), 0, "not started: none")
