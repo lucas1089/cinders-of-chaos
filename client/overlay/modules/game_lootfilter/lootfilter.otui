@@ -33,6 +33,11 @@ LootFilterFieldLabel < ChaosKitLabelSecondary
 LootFilterCombo < ChaosKitComboBox
   size: 168 24
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
+LootFilterComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+LootFilterComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 LootFilterPreset < ChaosKitButton
   size: 104 24
   margin-right: 6
@@ -396,7 +401,7 @@ ChaosKitMainWindow
         LootSectionHeading
           id: routesHeading
           !text: tr('What happens to each drop (free)')
-          !tooltip: tr('Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards always explode.')
+          !tooltip: tr('Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards explode. A Loot Bag you carry takes what you tick in its settings, except from a row set to Hide, Explode or Sell.')
 
         // one LootFilterRouteRow per route row (lootfilterlogic.lua L.ROUTE_ROWS), made in lootfilter.lua
         UIWidget
