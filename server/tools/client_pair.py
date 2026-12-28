@@ -19,8 +19,16 @@ SERVER_DIR is the folder with config.lua; the install tools take the data folder
        python3 -I client_pair.py assets
               prints PAIR_ASSETS, the pair on the private branch windows-assets (the Windows package's client ships it;
               tools/windows/prepare_server.sh records it in the package's own config.lua)
+       python3 -I client_pair.py assets-md5 | assets-commit
+              the md5 of that pair's Tibia.dat, and the commit of windows-assets that holds it
+       python3 -I client_pair.py assets-ref EVENT
+              what the CI job "Live sprite pair" checks out for a GitHub event: the commit above on a pull request, so a pair
+              published for one pull request does not turn the others red; the tip of windows-assets on every other event
+       python3 -I client_pair.py assets-check TIBIA.DAT
+              fails when the file is not the declared pair (client/MANIFEST.md "Publishing a new pair")
 Also: chaos-ctl.sh client-pair [show | set N] on the VPS (README "Client pair guard").
 """
+import hashlib
 import os
 import re
 import sys
@@ -312,6 +320,8 @@ PAIR_GROUND_FIX = 127  # pair 126 plus the redrawn Plague Pit pool (effect 10443
                        # Built 2026-12-28.
 PAIR_ASSETS = 127
 PAIR_ASSETS_DAT_MD5 = 'e2ecf4c34bb5268bab2094e8317a7a4b'
+PAIR_ASSETS_COMMIT = '686ba14c9bbbb0181abba76cb9e80003ca98108d'   # the commit of windows-assets with this pair; the three change together
+ASSETS_BRANCH = 'windows-assets'
 
 
 def parse(text):
@@ -363,6 +373,24 @@ def patch(text, n):
     return text[:m.start()] + new + text[m.end():], m.group('value').strip()
 
 
+def assets_ref(event):
+    """what CI checks out: the declared commit on a pull request, the published tip on any other event (main must see a difference)"""
+    return PAIR_ASSETS_COMMIT if event == 'pull_request' else ASSETS_BRANCH
+
+
+def assets_check(path):
+    """(ok, message): is this Tibia.dat the pair the repository declares?"""
+    h = hashlib.md5()
+    with open(path, 'rb') as f:
+        for block in iter(lambda: f.read(1 << 20), b''):
+            h.update(block)
+    if h.hexdigest() == PAIR_ASSETS_DAT_MD5:
+        return True, 'Tibia.dat is pair %d, the declared one' % PAIR_ASSETS
+    return False, ('Tibia.dat md5 %s is not the declared pair %d (%s). A pair was published and its pull request is not merged, or '
+                   'PAIR_ASSETS, PAIR_ASSETS_DAT_MD5 and PAIR_ASSETS_COMMIT of server/tools/client_pair.py do not belong together: '
+                   'client/MANIFEST.md "Publishing a new pair"' % (h.hexdigest(), PAIR_ASSETS, PAIR_ASSETS_DAT_MD5))
+
+
 def main(argv):
     args = list(argv)
     dry = '--dry-run' in args
@@ -374,6 +402,16 @@ def main(argv):
     if args == ['assets-md5']:
         print(PAIR_ASSETS_DAT_MD5)
         return 0
+    if args == ['assets-commit']:
+        print(PAIR_ASSETS_COMMIT)
+        return 0
+    if len(args) == 2 and args[0] == 'assets-ref':
+        print(assets_ref(args[1]))
+        return 0
+    if len(args) == 2 and args[0] == 'assets-check':
+        ok, message = assets_check(args[1])
+        print(message if ok else '::error::' + message)
+        return 0 if ok else 1
     if len(args) < 2 or args[0] not in ('show', 'set') or (args[0] == 'show') != (len(args) == 2):
         print(__doc__)
         return 1

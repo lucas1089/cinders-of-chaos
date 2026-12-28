@@ -34,6 +34,11 @@ AdminParamCombo < ChaosKitComboBox
   margin-top: 2
   margin-right: 14
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
+AdminParamComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+AdminParamComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 AdminParamCheck < ChaosKitCheckBox
   margin-top: 6
 
