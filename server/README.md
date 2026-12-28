@@ -1108,6 +1108,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
 | 7103390 - 7103399 | Tree jewels (`Chaos.storage.treeJewels`, `tree_jewels_config.lua` `storage`, O949): +0 boss kills since the last jewel (pity), +1 jewels found, +2 jewels set, +3..8 the sockets (seven a key, four bits each), +9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
+| 7104380 - 7104389 | Slaughtering Grounds (`Chaos.storage.slaughterPay`, O1252): +0 the id and +1 the time of the last pay given (`chaos_slaughter_pending`), +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -15897,7 +15898,9 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
   uniques, set pieces and Legendary drops always fit.
 - **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
   half of the single pieces drawn at random. A death is a real death, as in the Tower.
-- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed once its items are
+  saved with the character (O1252): the row's id and time go into storages 7104380 / 7104381, in one transaction with the items and the gold
+  (`player:save()`), then the row is deleted. A crash in between neither loses the pay nor gives it twice; a failed save keeps the row.
   A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
 - **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
   curses. It is paid at once and is never locked.
