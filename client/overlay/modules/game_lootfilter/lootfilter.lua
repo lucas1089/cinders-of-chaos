@@ -1,4 +1,5 @@
--- Loot filter (Hunt -> Loot Filter), corpse highlights and the loot feed (monster and item icons over the Loot tab).
+-- Loot filter (Hunt -> Loot Filter), corpse highlights and the loot feed (monster and item icons over the Loot tab, or in
+-- a small window of its own: setFeedDetached, O1217).
 -- Server: server/data/scripts/chaos/lootfilter.lua, extended opcode 238 (JSON {action, data}).
 --   server -> client  settings {s, unlocked, presets, samples, open}   (O869: s.routes = one action per drop row; free)
 --                     code {code}   the shareable filter code of the settings (answer to export)
@@ -47,6 +48,10 @@ local lootPanel       -- LootChannelPanel inside the console content panel
 local rows = {}       -- [kill id] = {widget, icons = {[n] = {w, info}}}
 local rowOrder = {}
 local flashLabel, flashEvent
+local feedWin         -- LootFeedWindow: holds lootPanel while the feed is out of the chat (O1217)
+local feed = L.feedSettings(nil, nil)
+local feedCharacter
+local feedDrag        -- { kind = 'move' | 'resize', mx, my, x, y, width, height }
 
 -- every handler the engine or another module calls runs through this: an error here is logged once per kind
 -- and never reaches the caller (game_containers, the console, the protocol)
@@ -254,6 +259,11 @@ end
 
 local function updatePanelVisibility()
   if not lootPanel or lootPanel:isDestroyed() then return end
+  if feedWin and not feedWin:isDestroyed() and lootPanel:getParent() == feedWin.body then
+    lootPanel:setVisible(true) -- out of the chat: whatever tab is selected there
+    feedWin:setVisible(settings.icons == true and g_game.isOnline())
+    return
+  end
   local chat = getChat()
   local current = chat and chat.getCurrentTabName and chat:getCurrentTabName() or ''
   lootPanel:setVisible(settings.icons and current == 'Loot')
@@ -275,12 +285,153 @@ local function ensureLootPanel()
   if not ok or not panel then return nil end
   lootPanel = panel
   lootPanel:hide()
+  lootPanel.detach.onClick = safe('detach', function() setFeedDetached(true) end)
+  lootPanel.detach:setVisible(not g_app.isMobile())
   if chat.tabBar then
     connect(chat.tabBar, { onTabChange = handlers.tab or updatePanelVisibility })
   end
   updatePanelVisibility()
   return lootPanel
 end
+
+-- ---------------------------------------------------------------- the feed in its own window (O1217, owner 2026-12-28)
+-- The same panel moves between the chat's Loot tab and LootFeedWindow, so its rows, clicks and tooltips stay as they
+-- are. While it is out, the Loot tab of the chat shows its text lines. Place, size and state are kept per character.
+local function saveFeed()
+  if not feedCharacter then return end
+  local ok, node = pcall(g_settings.getNode, L.FEED_NODE)
+  pcall(g_settings.setNode, L.FEED_NODE, L.feedStore(ok and node or nil, feedCharacter, feed))
+  pcall(g_settings.save)
+end
+
+local function placeFeed()
+  if feedDrag or not feedWin or feedWin:isDestroyed() then return end
+  local parent = feedWin:getParent()
+  local r = L.feedRect(feed, parent:getWidth(), parent:getHeight())
+  feedWin:setSize({ width = r.width, height = r.height })
+  feedWin:setMarginLeft(r.x)
+  feedWin:setMarginTop(r.y)
+end
+
+local function endFeedDrag(w)
+  if not feedDrag then return false end
+  feedDrag = nil
+  if w then w:ungrabMouse() end
+  saveFeed()
+  return true
+end
+
+-- safe() for a mouse handler: the engine needs its answer (true: the press is taken)
+local function answers(name, fn)
+  return function(self, pos, button)
+    local taken = false
+    safe(name, function() taken = fn(self, pos, button) == true end)()
+    return taken
+  end
+end
+
+local function wireFeed(w, kind)
+  w.onMousePress = answers('feedpress', function(self, pos, button)
+    if button ~= MouseLeftButton then return false end
+    local guard = rawget(_G, 'ChaosDragGuard')
+    if guard and guard.onChild(self, pos) then return false end
+    local parent = feedWin:getParent()
+    local r = L.feedRect(feed, parent:getWidth(), parent:getHeight())
+    feedDrag = { kind = kind, mx = pos.x, my = pos.y, x = r.x, y = r.y, width = r.width, height = r.height }
+    self:grabMouse()
+    return true
+  end)
+  w.onMouseMove = answers('feedmove', function(self, pos)
+    local d = feedDrag
+    if not d then return false end
+    local guard = rawget(_G, 'ChaosDragGuard')
+    if guard and guard.stale() then return endFeedDrag(self) end
+    local dx, dy = pos.x - d.mx, pos.y - d.my
+    local want = { x = d.x, y = d.y, width = d.width, height = d.height }
+    if d.kind == 'move' then want.x, want.y = d.x + dx, d.y + dy
+    else want.width, want.height = d.width + dx, d.height + dy end
+    local parent = feedWin:getParent()
+    local r = L.feedRect(want, parent:getWidth(), parent:getHeight())
+    feed.x, feed.y, feed.width, feed.height = r.x, r.y, r.width, r.height
+    feedWin:setSize({ width = r.width, height = r.height })
+    feedWin:setMarginLeft(r.x)
+    feedWin:setMarginTop(r.y)
+    return true
+  end)
+  w.onMouseRelease = answers('feedrelease', function(self) return endFeedDrag(self) end)
+end
+
+local function ensureFeedWindow()
+  if feedWin and not feedWin:isDestroyed() then return feedWin end
+  local gi = modules.game_interface
+  local root = gi and gi.getRootPanel and gi.getRootPanel()
+  if not root then return nil end
+  g_ui.importStyle('lootfeed')
+  feedWin = g_ui.createWidget('LootFeedWindow', root)
+  feedWin:setId('lootFeedWindow')
+  feedWin:addAnchor(AnchorTop, 'parent', AnchorTop)
+  feedWin:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+  local header = feedWin.header
+  wireFeed(header, 'move')
+  wireFeed(feedWin.grip, 'resize')
+  header.onDoubleClick = answers('feedplace', function(self)
+    endFeedDrag(self)
+    feed.x, feed.y, feed.width, feed.height = nil, nil, L.FEED_W, L.FEED_H
+    placeFeed()
+    saveFeed()
+    return true
+  end)
+  header.dock.onClick = safe('dock', function() setFeedDetached(false) end)
+  return feedWin
+end
+
+-- the panel into the window or back into the chat
+local function applyFeed()
+  local panel = lootPanel
+  if not panel or panel:isDestroyed() then return end
+  local chat = getChat()
+  local out = feed.detached and not g_app.isMobile()
+  local target
+  if out then
+    local win = ensureFeedWindow()
+    target = win and win.body
+  else
+    target = chat and chat.contentPanel
+  end
+  if target and panel:getParent() ~= target then
+    panel:breakAnchors()
+    panel:setParent(target)
+    panel:fill('parent')
+  end
+  panel.detach:setVisible(not out and not g_app.isMobile())
+  panel.list:setMarginRight(out and 12 or 32) -- the column of the detach button, only in the chat
+  if out then placeFeed()
+  elseif feedWin and not feedWin:isDestroyed() then feedWin:hide() end
+  updatePanelVisibility()
+end
+
+function isFeedDetached() return feed.detached == true end
+
+-- puts the feed in its own window (true) or back in the chat (false); the icons of the feed are switched on with it
+function setFeedDetached(on)
+  if g_app.isMobile() or not ensureLootPanel() then return end
+  feed.detached = on == true
+  feedDrag = nil
+  if feed.detached and not settings.icons then
+    settings.icons = true
+    if ui.icons then
+      updatingUi = true
+      ui.icons:setChecked(true)
+      updatingUi = false
+    end
+    send('set', { s = settings })
+  end
+  applyFeed()
+  if feed.detached and feedWin then feedWin:raise() end
+  saveFeed()
+end
+
+function toggleFeed() setFeedDetached(not feed.detached) end
 
 local function setIconState(icon)
   local info = icon.info
@@ -763,7 +914,7 @@ local function onSettings(data)
   redrawRows()
   ensureLootPanel()
   ensureLootTab()
-  updatePanelVisibility()
+  applyFeed()
   if window and (window:isVisible() or data.open) then
     refreshWindow()
   end
@@ -1028,7 +1179,12 @@ local function onGameStart()
   preloadSounds()
   peekData = {}
   clearRows()
+  local player = g_game.getLocalPlayer()
+  feedCharacter = player and player:getName() or nil
+  local ok, node = pcall(g_settings.getNode, L.FEED_NODE)
+  feed = L.feedSettings(ok and node or nil, feedCharacter)
   ensureLootPanel()
+  applyFeed()
   -- ask for the settings (the server also pushes them after login; an older server simply never answers)
   if syncEvent then removeEvent(syncEvent) end
   syncEvent = scheduleEvent(function()
@@ -1039,6 +1195,9 @@ end
 
 local function onGameEnd()
   hide()
+  feedDrag = nil
+  if feedWin and not feedWin:isDestroyed() then feedWin:hide() end
+  feedCharacter = nil
   if syncEvent then removeEvent(syncEvent) syncEvent = nil end
   for _, e in pairs(peekEvents) do removeEvent(e) end
   peekEvents = {}
@@ -1103,6 +1262,10 @@ function init()
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)
   connect(Container, handlers.container)
   connect(g_game, handlers.game)
+  handlers.root = safe('root', placeFeed) -- the client window changed size: the feed stays on screen
+  local gi = modules.game_interface
+  local root = gi and gi.getRootPanel and gi.getRootPanel()
+  if root then connect(root, { onGeometryChange = handlers.root }) end
   if g_game.isOnline() then handlers.game.onGameStart() end
 end
 
@@ -1122,6 +1285,11 @@ function terminate()
   clearRows()
   if lootPanel and not lootPanel:isDestroyed() then lootPanel:destroy() end
   lootPanel = nil
+  local gi = modules.game_interface
+  local root = gi and gi.getRootPanel and gi.getRootPanel()
+  if root and handlers.root then pcall(disconnect, root, { onGeometryChange = handlers.root }) end
+  if feedWin and not feedWin:isDestroyed() then feedWin:destroy() end
+  feedWin, feedDrag = nil, nil
   if flashLabel and not flashLabel:isDestroyed() then flashLabel:destroy() end
   flashLabel = nil
   if window then window:destroy() window = nil end
