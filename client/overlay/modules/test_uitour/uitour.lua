@@ -530,6 +530,38 @@ local function campaignTour(view, done)
   later(1200, step)
 end
 
+-- Test-only bot HUD (O1215, only=bothud_preview): the helper's HUD with every section on, in both languages and in the
+-- narrow size. The helper's config is replaced in memory for the pictures and put back; nothing is saved or cast.
+local function botHudTour(view, done)
+  local helper = modules.game_helper._Helper
+  local real = helper.getHelperConfig
+  local cfgHud = {enabled = true, size = 'Normal', showTargeting = true, showHealing = true, showHaste = true, showPlayer = true}
+  local fake = {botHud = cfgHud, autoTargetEnabled = true, magicShooterEnabled = true, haste = {{enabled = true, id = 6}},
+    training = {{enabled = false}}, spells = {{id = 1}, {id = 2}}, potions = {{id = 266}, {id = 268}}}
+  local plan = {
+    {'bothud_pt', 'pt-BR', 'Normal'}, {'bothud_en', 'en', 'Normal'}, {'bothud_compact', 'pt-BR', 'Compact'},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      helper.getHelperConfig = real
+      ChaosBotHud.refreshBotHud()
+      return done()
+    end
+    helper.getHelperConfig = function() return fake end
+    cfgHud.size = shot[3]
+    if ChaosLocale then ChaosLocale.set(shot[2], true) end
+    local ok, err = pcall(ChaosBotHud.refreshBotHud)
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(err))) end
+    later(900, function() holdStill(view, shot[1], ok and shot[3] or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  later(1200, step)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -812,6 +844,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
+  if cfg.only and cfg.only.bothud_preview then return botHudTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end

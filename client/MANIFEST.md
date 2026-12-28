@@ -6732,7 +6732,8 @@ straight distance in the 7 x 5 window and kept the lock on it, even behind a wal
 Bot HUD" did nothing. `ChaosBotHud` draws it again at the top centre of the map: Combat, Equip, Timers, Support,
 Player and Auto rows (dimmed when off), Compact / Normal / Wide. The helper refreshes it every 250 ms while online;
 on/off and the sections are in the helper's character save (`botHud`), so it comes back after a relog.
-`helperhud_logic.lua`, `helperhud_test.lua`.
+`helperhud_logic.lua`, `helperhud_test.lua`. The text is the client's body font `verdana-11px-rounded` in rows of 18 px (O1215;
+the 8 px font could not be read). Pictures: UI tour with `only=bothud_preview`.
 
 ### Other fixes
 - Liquid orbs (`game_shaderfx`): size option Orb size (small 76 px, medium 150 px by default, large 190 px; Options >

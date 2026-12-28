@@ -186,7 +186,7 @@ function M.refreshBotHud()
 
   -- re-anchoring and resizing relayout the whole HUD: only when the shape changes
   local header = left and (left:getY() - widget:getY()) or 0
-  if header <= 0 then header = 25 end
+  if header <= 0 then header = 27 end
   local key = string.format('%d|%s|%d|%d', shape.width, tostring(shape.twoColumns), shape.rowsPerColumn, header)
   if key ~= lastLayoutKey then
     lastLayoutKey = key
