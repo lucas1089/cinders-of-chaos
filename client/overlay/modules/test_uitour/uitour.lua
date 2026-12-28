@@ -826,7 +826,7 @@ local function eternalTour(view, done)
   }
   local i = 0
   if cfg.only.eternal_retake then
-    plan = {ChaosLocale.lang == 'en' and plan[3] or plan[1]}
+    plan = {plan[1]}
   end
   local function step()
     closeStrayWindows()
