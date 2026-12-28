@@ -166,6 +166,38 @@ do -- the names on the map never meet and the chosen one always wins
   end
   eq(bad, 0, 'no name over a name or a pin')
   ok(#shown > 5, 'and several show')
+  -- a continent's name keeps its place: a place name goes to another side of its pin, or away
+  local one = { { x = 200, y = 100, r = 14, w = 90, h = 24, p = 3 } }
+  eq(V.labels(one, 640, 320)[1].y, 114, 'a free name stands under its pin')
+  local moved = V.labels(one, 640, 320, { { 150, 114, 250, 140 } })[1]
+  eq(moved.y, 62, 'over the pin when a continent name is under it')
+  eq(V.labels(one, 640, 320, { { 0, 0, 640, 320 } })[1], false, 'no room: no name')
+end
+
+do -- no widget of the window waits for itself: the engine drops the whole layout then (the list stood empty)
+  local f = assert(io.open(here .. 'campaign.otui'))
+  local needs, id, inWindow = {}, nil, false
+  for line in f:lines() do
+    if line:find('^UIWindow') then inWindow = true elseif line:find('^%S') and not line:find('^//') then inWindow = false end
+    if inWindow then
+      local own = line:match('^    id: (%w+)')
+      if own then id = own needs[id] = {} elseif line:find('^  %S') then id = nil end
+      local to = line:match('^    anchors%.%w+: (%w+)')
+      if id and to and to ~= 'parent' then needs[id][to] = true end
+    end
+  end
+  f:close()
+  local state, loop, n = {}, nil, 0
+  local function walk(w)
+    if state[w] == 1 then loop = loop or w return end
+    if state[w] then return end
+    state[w] = 1
+    for to in pairs(needs[w] or {}) do walk(to) end
+    state[w] = 2
+  end
+  for w in pairs(needs) do n = n + 1 walk(w) end
+  ok(n > 20 and needs.zoneList and needs.listScroll, 'the widgets of the window are read')
+  eq(loop, nil, 'no anchors in a circle')
 end
 
 do -- the drawn places (gen_waymap_art.py): on the picture, an icon, a named continent

@@ -123,17 +123,23 @@ local function layoutMap()
       shown[#shown + 1] = p
     end
   end
-  for i, at in ipairs(V.labels(items, canvas:getWidth(), canvas:getHeight())) do
+  -- the continent names stand first: no place name is written over them
+  local titles = {}
+  for i, c in ipairs(continents) do
+    local s = c.w:getSize()
+    local x = math.floor(c.x * zoomNow - s.width / 2)
+    local y = math.max(0, math.floor(c.y * zoomNow - s.height / 2))
+    c.w:setMarginLeft(x)
+    c.w:setMarginTop(y)
+    titles[i] = { x, y, x + s.width, y + s.height }
+  end
+  for i, at in ipairs(V.labels(items, canvas:getWidth(), canvas:getHeight(), titles)) do
     if at then
       local label = shown[i].label
       label:setMarginLeft(at.x)
       label:setMarginTop(at.y)
       label:setVisible(true)
     end
-  end
-  for _, c in ipairs(continents) do
-    c.w:setMarginLeft(math.floor(c.x * zoomNow - c.w:getWidth() / 2))
-    c.w:setMarginTop(math.max(0, math.floor(c.y * zoomNow - c.w:getHeight() / 2)))
   end
   local spot = model and model.here and world.places[model.here]
   marker:setVisible(spot ~= nil)
@@ -312,7 +318,7 @@ local function renderPins()
     if name then lines[#lines + 1] = name end
     if level then lines[#lines + 1] = level end
     label:setText(table.concat(lines, '\n'))
-    if e and not e.open then label:setColor(V.COLOR_LOCKED) elseif spot.city then label:setColor(V.COLOR_CITY) end
+    if e and not e.open then label:setColor(V.COLOR_LOCKED_MAP) elseif spot.city then label:setColor(V.COLOR_CITY) end
     local tip = e and nameOf(e) or name or ''
     w:setTooltip(level and tip .. '\n' .. level or tip)
     w.onHoverChange = function(_, hovered) drawPlate(p, hovered) end

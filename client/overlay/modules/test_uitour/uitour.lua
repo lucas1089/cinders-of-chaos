@@ -501,6 +501,16 @@ local function campaignTour(view, done)
       assert(go and not go:isVisible(), 'Go still shown')
       return 'campaign page, no Go and no Skip chapter'
     end},
+    {'campaign_hint_waits', function()
+      -- the server's own toasts of the login out of the queue, so the one that waits is this hint
+      modules.game_chaosnotify.hideAllNotifications()
+      hint('Fortaleza do Dízimo: nível recomendado 55 a 80')
+      return 'a level hint under the open Journal: it waits'
+    end},
+    {'campaign_hint_after_close', function()
+      goals.hide()
+      return 'the Journal closed: the waiting hint shows'
+    end},
     -- the waypoint map (O1210) with a character half way through Terra: the whole world, a hunt chosen close by, the
     -- filters, a hunt not discovered
     {'waypoint_map', function()
@@ -530,18 +540,8 @@ local function campaignTour(view, done)
       return 'the place of the character'
     end},
     {'waypoint_map_locked', function()
-      modules.game_campaign.choose('jardins_do_firmamento', true)
+      modules.game_campaign.choose('jardins_do_firmamento')
       return 'a hunt not discovered'
-    end},
-    {'campaign_hint_waits', function()
-      -- the server's own toasts of the login out of the queue, so the one that waits is this hint
-      modules.game_chaosnotify.hideAllNotifications()
-      hint('Fortaleza do Dízimo: nível recomendado 55 a 80')
-      return 'a level hint under the open Journal: it waits'
-    end},
-    {'campaign_hint_after_close', function()
-      goals.hide()
-      return 'the Journal closed: the waiting hint shows'
     end},
   }
   local i = 0

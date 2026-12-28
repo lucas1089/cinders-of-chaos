@@ -12,6 +12,7 @@ local V = CampaignView
 V.MAX_TEXT = 48
 V.MAX_ROWS = 120
 V.COLOR_LOCKED = kit('text.muted', '#9b8c77')
+V.COLOR_LOCKED_MAP = kit('text.secondary', '#b5a68e')   -- on the picture, over snow too
 V.COLOR_HERE = kit('bar.xp', '#3fb8a8')
 V.COLOR_BOSS = kit('danger.text', '#f07a66')
 V.COLOR_CITY = kit('warning', '#e3c04f')
@@ -234,12 +235,13 @@ end
 
 -- names that do not meet: items = {{x, y, r (pin radius), w, h, p = priority (smaller first)}} -> [i] = {x, y} or false.
 -- Under the pin, else over it, right, left; a name over another pin or name is left out (its tooltip has it)
-function V.labels(items, w, h)
+function V.labels(items, w, h, taken)
   local boxes, out, order = {}, {}, {}
   for i, it in ipairs(items) do
     boxes[i] = { it.x - it.r, it.y - it.r, it.x + it.r, it.y + it.r, own = i }
     order[i] = i
   end
+  for _, b in ipairs(taken or {}) do boxes[#boxes + 1] = b end
   table.sort(order, function(a, b)
     if items[a].p ~= items[b].p then return items[a].p < items[b].p end
     return a < b

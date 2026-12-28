@@ -200,11 +200,11 @@ UIWindow
     id: zoneList
     anchors.top: actCombo.bottom
     anchors.left: side.left
-    anchors.right: listScroll.left
+    anchors.right: side.right
     anchors.bottom: skipLabel.top
     margin-top: 6
     margin-left: 10
-    margin-right: 4
+    margin-right: 22
     margin-bottom: 6
     layout:
       type: verticalBox
@@ -213,9 +213,11 @@ UIWindow
 
   ChaosKitScrollBar
     id: listScroll
-    anchors.top: zoneList.top
+    anchors.top: actCombo.bottom
     anchors.right: side.right
-    anchors.bottom: zoneList.bottom
+    anchors.bottom: skipLabel.top
+    margin-top: 6
+    margin-bottom: 6
     margin-right: 6
     step: 41
     pixels-scroll: true
@@ -252,7 +254,7 @@ UIWindow
     clipping: true
     focusable: false
     draggable: true
-    background-color: #0c0a08
+    image-source: /images/waymap/sea
 
     UIWidget
       id: canvas
