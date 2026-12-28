@@ -428,13 +428,13 @@ eq(stuckBag.moved, true, "the bag holding it is put on the tile")
 
 -- O1218: a bag whose loot flew out has no label (the item still in flight lies in it and was counted twice); the item on the
 -- ground keeps its own, and a bag nothing flew out of keeps its label
-local flewBag = item({cid = 4240, container = true, corpseType = true, owner = 50, items = {item({cid = 3006, name = "flying ring", rarity = 4, cat = "equipment"})}})
-local fullBag = item({cid = 4240, container = true, corpseType = true, owner = 50, items = {item({cid = 3007, name = "kept ring", rarity = 4, cat = "equipment"})}})
+local flewBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3006, name = "flying ring", rarity = 4, cat = "equipment"})}})
+local fullBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3007, name = "kept ring", rarity = 4, cat = "equipment"})}})
 placeTile(1001, 1002, 7, {flewBag, item({cid = 3008, name = "landed ring", rarity = 4, cat = "equipment"})})
 placeTile(1002, 1002, 7, {fullBag})
 ChaosLootExplosion = {isExploded = function(it) return it == flewBag end}
 sent = {}
-ext.onExtendedOpcode(newPlayer(50, 1000, 1000, 7), 230, msg({action = "look", data = {t = {{1001, 1002, 7}, {1002, 1002, 7}}}}))
+ext.onExtendedOpcode(newPlayer(96, 1000, 1000, 7), 230, msg({action = "look", data = {t = {{1001, 1002, 7}, {1002, 1002, 7}}}}))
 local flown = lastTiles()
 eq(flown:find("flying ring", 1, true), nil, "a bag whose loot flew out has no row")
 eq(flown:find("landed ring", 1, true) ~= nil, true, "the item that landed keeps its label")
