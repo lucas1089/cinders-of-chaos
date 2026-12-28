@@ -5182,6 +5182,114 @@ eq([W.story_end_note(o) for o in ('done', 'failed', 'ended', 'stuck', 'cut', 're
    'only a bot that did every target is through its story')
 
 
+# O1266: the record of a retreat: the pools, the pack, the damage both ways, and why the rest did not end well
+_foe = lambda i, d, me=True: {'id': i, 'name': 'Orc Spearman', 'lvl': 10, 'hp': 100, 'dist': d, 'onMe': me}   # noqa: E731
+_log = None
+for _t, _dealt, _aim, _foes in ((0, 100, 1, [_foe(1, 4)]), (2, 100, 1, [_foe(1, 4), _foe(2, 1)]), (4, 180, 2, [_foe(2, 1)]), (6, 180, 9, [_foe(2, 1, False)])):
+    _log = _TC.fight_push(_log, float(_t), {'foes': _foes, 'aim': _aim, 'dealt': _dealt})
+eq(_log['looks'], {'far': 1, 'far, one beside': 1, 'beside': 1}, 'where its target stood, only while something aims at it')
+eq(_TC.aim_shares(_log), {'beside': 33, 'far': 33, 'far, one beside': 33, 'looks': 3}, 'the shares of the looks')
+eq((_TC.aim_shares(None), _TC.fight_push(None, 0.0, {'foes': []})['looks']), (None, {}), 'an old helper: nothing recorded')
+_bot = SimpleNamespace(health=60, mana=10, mana_max=100, level=17, hits=[(1.0, 30, 'Bear'), (5.0, 20, 'Bear')], fight_log=_log)
+_note = _TC.retreat_note('pack', (1, 2, 7), _bot, [_foe(1, 4)], 6.0)
+eq((_note['health'], _note['mana'], _note['taken'], _note['dealt'], _note['pack']), (60, 10, 5.0, 13.3, [['Orc Spearman', 10, 100, 4, True]]), 'a retreat as it begins')
+_TC.retreat_rest(_note, 'pack', _bot, [], 66.0, 6.0, False, False, True)
+eq((_note['end']['secs'], _note['end']['rest']), (60, 'under attack, health 60, mana 10'), 'every cause a rest did not end well')
+eq(_TC.retreat_line(_note, _log), 'retreat record (pack): health 60, mana 10, took 5.0/s, dealt 13.3/s, on it: 1 Orc Spearman L10; after 60 s under attack, '
+   'health 60, mana 10: health 60, mana 10, took 0.0/s, dealt ?/s, on it: none; aim beside 33, far 33, far, one beside 33, looks 3', 'the line of the log')
+_bot.health, _bot.mana = 90, 80
+_TC.retreat_rest(_note, 'pack', _bot, [], 30.0, 6.0, True, False, False)
+eq(_note['end']['rest'], 'rested', 'a rest that ended well')
+
+
+# O1266: the Warrior's fight: whom it hits, when it steps back, what its rest waits for, and its chase
+_near = lambda *rows: [dict(_foe(i, d, me), hp=hp) for i, d, hp, me in rows]   # noqa: E731
+for _rows, _aim, _want, _what in (
+        (((1, 4, 100, True), (2, 1, 90, True), (3, 1, 40, False)), 1, 3, 'an archer held as the target gives way to the weakest beside it'),
+        (((2, 1, 90, True), (3, 1, 40, True)), 2, 2, 'a target beside it is kept'),
+        (((1, 5, 100, True), (4, 3, 100, True)), 1, 4, 'nobody beside: the nearest that aims at it'),
+        (((1, 3, 100, True), (4, 3, 100, True)), 1, 1, '... its own target when no other is nearer'),
+        (((1, 3, 100, False),), None, None, 'one that leaves it alone is not pulled'), ((), 1, None, 'nothing in view')):
+    eq(_TC.melee_aim(_near(*_rows), _aim), _want, _what)
+eq((_TC.king_steps((0, 0, 7), (3, -1, 7)), _TC.king_steps((0, 0, 7), (9, 0, 7)), _TC.king_steps((0, 0, 7), (1, 0, 6))),
+   ([(1, -1), (1, 0), (1, 0)], [], []), 'the steps of a chase, none for a jump or a stair')
+_dozen = [_foe(i, 4) for i in range(12)]
+eq([_TC.story_retreat_due('melee', h, 10, 100, _dozen, True) for h in (100, 71, 70, 50)], [None, None, 'pack', 'pack'],
+   'a Warrior steps back on its health, not on their number')
+eq(_TC.story_retreat_due('shield', 100, 100, 100, _dozen, True), 'pack', 'a shield bot still does on their number')
+eq((_TC.foot_rested('pack', 80, 5, 100, 'melee'), _TC.foot_rested('pack', 79, 100, 100, 'melee'), _TC.foot_rested('pack', 80, 5, 100, 'shield')),
+   (True, False, False), 'a Warrior rests for its health only')
+
+
+class _Chaser(_WorldwalkRetreatProbe):
+    role, pulls, foes = 'melee', [], 3
+    in_fight = lambda self, now: True   # noqa: E731
+
+    def mana_role(self):
+        return self.role
+
+    def foes_now(self):
+        return [_foe(i, 4) for i in range(self.foes)]
+
+    async def chase(self, on):
+        self.switches = getattr(self, 'switches', []) + [(on, self.server_pos)]
+        self.chasing = on
+
+    async def sleep(self, seconds):
+        await super().sleep(seconds)
+        self.hit_at = self.clock if self.foes else None
+        if getattr(self, 'chasing', False) and self.pulls:
+            self.server_pos = tuple(a + b for a, b in zip(self.server_pos, (*self.pulls.pop(0), 0)))
+        elif not self.pulls:
+            self.foes = 0
+
+
+for _role, _pulls, _on, _off, _trail in (
+        ('melee', [(1, 0), (1, 1), (0, 0)], (103, 100, 7), (105, 101, 7), [(1, 1), (1, 0)]),
+        ('melee', [(1, 0)] * 12, (103, 100, 7), (111, 100, 7), [(1, 0)] * 8),
+        ('shield', [], None, None, [])):
+    _c = _Chaser()
+    _c.role, _c.pulls, _c.trail, _c.hit_at = _role, list(_pulls), [], _c.clock
+    asyncio.run(_c.finish_skirmish())
+    if _on is None:
+        ok(not hasattr(_c, 'switches'), 'a class that fights from afar never turns the chase on')
+        continue
+    eq((_c.switches[0], _c.switches[-1][0], _c.last_pos, _c.fight_home), ((True, _on), False, _off, None), 'the chase of %d steps' % len(_pulls))
+    eq(_c.trail, _trail, 'its steps are the way back')
+
+# three retreats round one spot: no fourth from their number alone, and it walks on between two fights
+_here, _spots = (100, 100, 7), [(0.0, (90, 100, 7)), (60.0, (100, 110, 7)), (120.0, (110, 95, 7))]
+eq([_TC.press_on(*a) for a in ((_spots, _here, 130), (_spots[:2], _here, 130), (_spots, (130, 100, 7), 130), (_spots, (100, 100, 6), 130),
+                               (_spots, _here, 601), (_spots, None, 130), (None, _here, 0))], [True] + [False] * 6, 'round here, lately, on this floor')
+for _mana, _spots_n, _did in ((90, 3, False), (90, 2, True), (55, 3, True)):
+    _p = _WorldwalkRetreatProbe(regen=50)
+    _p.trail, _p.mana, _p.hit_at = [(1, 0)] * 3, _mana, _p.clock
+    _p.foes_now = lambda: [_foe(i, 4) for i in range(9)]
+    _p.retreat_spots = [(_p.clock - 10, _p.server_pos)] * _spots_n
+    eq((asyncio.run(_p.retreat_if_due()), len(_p.retreat_spots)), (_did, _spots_n + _did), '%d retreats before, %d %% mana' % (_spots_n, _mana))
+for _n, _waits in ((3, False), (2, True)):
+    _c = _Chaser()
+    _c.role, _c.foes, _c.hit_at, _c.skirmish_waited, _c.skirmish_left = 'shield', 9, _c.clock, True, 3
+    _c.retreat_spots, _c.trail = [(_c.clock, _c.server_pos)] * _n, []
+    _t0 = _c.clock
+    asyncio.run(_c.finish_skirmish())
+    eq(_c.clock > _t0, _waits, '%d retreats: %s' % (_n, 'it stands and fights' if _waits else 'it walks on with them behind it'))
+eq([_TC.ranged_aim(_near(*r), a) for r, a in ((((1, 6, 100, True), (2, 3, 100, True), (3, 1, 100, False)), None), (((1, 6, 100, True),), 1), ((), 1),
+                                              (((3, 1, 100, False),), None))], [2, None, None, None], 'a target only for a bot that has none in view')
+
+# a bot that stays on one spot without a credit is stuck, whatever its level
+_w = {}
+eq([W.held_due(_w, (1, 15 + n, (100 + 10 * (n % 2), 100, 7), 0), n * 300, stuck=900) for n in range(4)], [False, False, False, True],
+   'levels and steps to and fro are no way made')
+for _what, _marks, _gated in (('a credit', (1, 18, (100, 100, 7), 1), False), ('a target done', (2, 18, (100, 100, 7), 0), False),
+                              ('25 tiles', (1, 18, (125, 100, 7), 0), False), ('a stair', (1, 18, (100, 100, 6), 0), False),
+                              ('the hunt of a level gate', (1, 18, (100, 100, 7), 0), True)):
+    _w = {}
+    W.held_due(_w, (1, 15, (100, 100, 7), 0), 0, stuck=900)
+    eq((W.held_due(_w, _marks, 900, _gated, 900), W.held_due(_w, _marks, 1799, False, 900)), (False, False), _what + ' starts the clock again')
+eq(W.held_due(_w, (1, 18, None, 0), 1800, False, 900), True, 'a lost reading is no way made')
+
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))

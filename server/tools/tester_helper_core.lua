@@ -4198,7 +4198,19 @@ end
 function H.foeRow(f, here, me)
 	local d = math.max(math.abs(f.x - here.x), math.abs(f.y - here.y))
 	return {name = f.name, id = f.id, hp = f.max > 0 and math.floor(100 * f.hp / f.max + 0.5) or 0, dist = d,
-		x = f.x, y = f.y, z = f.z, res = H.foeResists(f.elements), onMe = f.target == me or nil}
+		x = f.x, y = f.y, z = f.z, res = H.foeResists(f.elements), onMe = f.target == me or nil, lvl = f.level}
+end
+
+-- O1266: what a bot holds, from countOf(id) over the potion ids: {hp, mp, gold}
+function H.stockRow(countOf, health, mana, gold)
+	local function sum(ids)
+		local n = 0
+		for _, id in ipairs(ids) do
+			n = n + (countOf(id) or 0)
+		end
+		return n
+	end
+	return {hp = sum(health), mp = sum(mana), gold = gold}
 end
 
 return H

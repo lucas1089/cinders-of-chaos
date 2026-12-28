@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 96
+HELPER_VERSION = 97
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -442,7 +442,8 @@ function T.foeRows(player)
 			local mt = c:getType()
 			local tgt = c:getTarget()
 			return H.foeRow({name = c:getName(), id = c:getId(), hp = c:getHealth(), max = c:getMaxHealth(), x = cp.x, y = cp.y, z = cp.z,
-				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil}, here, player:getId())
+				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil,
+				level = Chaos and Chaos.monsterHuntingLevel and Chaos.monsterHuntingLevel(c, 0) or nil}, here, player:getId())
 		end)
 		if ok and row then
 			rows[#rows + 1] = row
@@ -451,6 +452,9 @@ function T.foeRows(player)
 	table.sort(rows, function(a, b) return a.dist < b.dist or (a.dist == b.dist and a.id < b.id) end)
 	return rows
 end
+
+-- the potion tiers a story bot buys (tester_worldwalk.py POTION_TIERS)
+T.storyPotions = {health = {7618, 7588, 7591, 8473, 26031}, mana = {7620, 7589, 7590, 26029}}
 
 -- O1053: "!tester foes": those monsters and its own conditions
 function commands.foes(player)
@@ -463,7 +467,21 @@ function commands.foes(player)
 			conds[#conds + 1] = name
 		end
 	end
-	tell(player, "foes", {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION})
+	local out = {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION}
+	if H.storyWalk() then -- O1266 (v97): what it aims at, the damage it dealt so far and what it holds, for the record of each retreat
+		local aim = player:getTarget()
+		out.aim = aim and aim:getId() or nil
+		for _, r in ipairs(rows) do
+			local m = Monster(r.id)
+			if m then
+				m:registerEvent("TesterHelperDealt") -- an area spell hits more than the target the loop aimed at
+			end
+		end
+		local row = T.dealt and T.dealt[player:getId()]
+		out.dealt = row and row.other + row.boss or 0
+		out.stock = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
+	end
+	tell(player, "foes", out)
 end
 
 -- O1190 (v95): "!tester xp": the experience bonuses the bot plays under, read and never changed: the stage of its level, the events of

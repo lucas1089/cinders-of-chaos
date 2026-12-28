@@ -660,9 +660,11 @@ def foot_retreat_emergency(role, health, mana, mana_max):
     return False
 
 
-def foot_rested(why, health, mana, mana_max):
+def foot_rested(why, health, mana, mana_max, role=None):
     """O1047: True when a bot that stepped back on `why` may walk on: a 'mana' retreat at BACK_MANA percent mana, a 'health' one at
     FOOT_BACK_HEALTH percent health (unknown: True)"""
+    if why == 'pack' and role == 'melee':
+        why = 'health'   # O1266: its mana takes no hit; a Warrior at 24 % mana rested 60 s after every retreat and never was "rested"
     if why == 'pack':   # the campaign's step back before it is surrounded (story_retreat_due): both pools
         return foot_rested('mana', health, mana, mana_max) and foot_rested('health', health, mana, mana_max)
     if why == 'mana':
@@ -700,11 +702,73 @@ def story_retreat_due(role, health, mana, mana_max, foes, fight):
     shield = role == 'shield'
     pool = (100.0 * mana / mana_max if mana is not None and mana_max else None) if shield else health
     on = sum(1 for f in foes if f.get('onMe'))
+    if role == 'melee' and pool is not None and pool > STORY_PACK_POOL:
+        return None   # O1266: it fights beside them and its armour holds: a Warrior stepped back from 12 monsters that took 1 to 3 health a second
     if near >= STORY_PACK_BIG or on >= STORY_SWARM or (max(near, on) >= STORY_PACK and pool is not None and pool <= STORY_PACK_POOL):
         return 'pack'
     if pool is not None and pool <= STORY_POOL and on >= STORY_FEW:
         return 'mana' if shield else 'health'
     return None
+
+
+PRESS_AFTER = 3       # retreats on one spot (PRESS_TILES) within PRESS_SPAN seconds after which it no longer steps back from their number alone
+PRESS_TILES = 24
+PRESS_SPAN = 600.0
+
+
+def press_on(spots, here, now):
+    """O1266: True when the story bot has stepped back PRESS_AFTER times round this tile: more retreats only bring the same monsters, or new ones,
+    back. `spots`: [(time, tile)]. The Mystic of the local run of 2026-12-28 stepped back 12 times in 17 min round one tile of the Minas
+    Rachadas at full health and mana, and killed there about as fast as they came again"""
+    if here is None:
+        return False
+    return sum(1 for t, p in spots or () if now - t <= PRESS_SPAN and p and p[2] == here[2]
+               and max(abs(p[0] - here[0]), abs(p[1] - here[1])) <= PRESS_TILES) >= PRESS_AFTER
+
+
+def story_pool(role, health, mana, mana_max):
+    """percent of what takes the hits: the mana of a shield bot, the health of any other; None unknown"""
+    if role != 'shield':
+        return health
+    return 100.0 * mana / mana_max if mana is not None and mana_max else None
+
+
+def ranged_aim(foes, aim):
+    """O1266: a class that fights from afar without a target in view takes the nearest monster that aims at it; None: no change"""
+    foes = [f for f in foes or () if f.get('id') and f.get('dist') is not None]
+    on = [f for f in foes if f.get('onMe')]
+    if not on or any(f['id'] == aim for f in foes):
+        return None
+    return min(on, key=lambda f: (f['dist'], f['id']))['id']
+
+
+def melee_aim(foes, aim):
+    """O1266: the monster a melee class of the story hits: one beside it (its target as long as that one is beside it, else the weakest), else
+    the nearest that aims at it (its target when no nearer one does); None: no change of its own. The helper gives a target only to a bot
+    that has none, so a Warrior kept an Orc Spearman four tiles off as its target and hit nothing while a wolf bit it"""
+    foes = [f for f in foes or () if f.get('id') and f.get('dist') is not None]
+    beside = [f for f in foes if f['dist'] <= 1]
+    pick = beside or [f for f in foes if f.get('onMe')]
+    if not pick:
+        return None
+    cur = next((f for f in pick if f['id'] == aim), None)
+    if beside:
+        return (cur or min(beside, key=lambda f: (f.get('hp', 100), f['id'])))['id']
+    near = min(pick, key=lambda f: (f['dist'], f['id']))
+    return (cur if cur and cur['dist'] <= near['dist'] else near)['id']
+
+
+def king_steps(a, b, most=8):
+    """the unit steps from tile a to tile b, the diagonal ones first; [] on another floor, farther than `most`, or for none"""
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    if a[2] != b[2] or max(abs(dx), abs(dy)) > most:
+        return []
+    out = []
+    while dx or dy:
+        s = ((dx > 0) - (dx < 0), (dy > 0) - (dy < 0))
+        out.append(s)
+        dx, dy = dx - s[0], dy - s[1]
+    return out
 
 
 def death_entry(rec, view):
@@ -832,6 +896,85 @@ def hit_push(hits, now, text, keep=HIT_WINDOW * 3):
     while hits and now - hits[0][0] > keep:
         hits.pop(0)
     return hits
+
+
+# ------------------------------------------------------------------------------------------------ what a retreat was like (O1266)
+def fight_push(log, now, view):
+    """an `!tester foes` answer of the story bot (helper v97) into its fight log: {'recent': [(time, damage dealt so far)], 'looks':
+    {where its target stood while something aimed at it: looks}}"""
+    log = log if log is not None else {'recent': [], 'looks': {}}
+    if view.get('err') or 'dealt' not in view:
+        return log
+    log['recent'] = [r for r in log['recent'] if now - r[0] <= HIT_WINDOW * 3] + [(now, int(view['dealt'] or 0))]
+    foes = [f for f in view.get('foes') or () if isinstance(f, dict)]
+    if any(f.get('onMe') for f in foes):
+        aim = next((f for f in foes if f.get('id') == view.get('aim')), None)
+        beside = any((f.get('dist') or 99) <= 1 for f in foes)
+        key = 'none' if aim is None else 'beside' if aim.get('dist', 99) <= 1 else 'far, one beside' if beside else 'far'
+        log['looks'][key] = log['looks'].get(key, 0) + 1
+    return log
+
+
+def aim_shares(log):
+    """percent of the looks in a fight by where the bot's target stood ('beside', 'far', 'far, one beside', 'none'), with their number"""
+    looks = (log or {}).get('looks') or {}
+    n = sum(looks.values())
+    return dict({k: round(100.0 * v / n) for k, v in sorted(looks.items())}, looks=n) if n else None
+
+
+def fight_rates(bot, now, window=HIT_WINDOW):
+    """(damage taken a second, damage dealt a second) of the last `window` seconds; None for the dealt one without two looks"""
+    taken = sum(n for t, n, _ in getattr(bot, 'hits', None) or () if now - t <= window)
+    seen = [r for r in (getattr(bot, 'fight_log', None) or {}).get('recent') or () if now - r[0] <= window]
+    dealt = round((seen[-1][1] - seen[0][1]) / (seen[-1][0] - seen[0][0]), 1) if len(seen) > 1 and seen[-1][0] > seen[0][0] else None
+    return round(taken / window, 1), dealt
+
+
+def pack_rows(foes):
+    """the monsters of a look as the record keeps them: [name, level, health percent, distance, aims at the bot]"""
+    return [[f.get('name'), f.get('lvl'), f.get('hp'), f.get('dist'), bool(f.get('onMe'))] for f in foes or ()]
+
+
+def pools(bot):
+    mana, top = getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
+    return {'health': getattr(bot, 'health', None), 'mana': round(100.0 * mana / top) if mana is not None and top else None}
+
+
+def retreat_note(why, at, bot, foes, now):
+    """the record of a retreat as it begins"""
+    taken, dealt = fight_rates(bot, now)
+    return dict(pools(bot), why=why, at=list(at or ()), level=getattr(bot, 'level', None), pack=pack_rows(foes), taken=taken, dealt=dealt)
+
+
+def retreat_rest(note, why, bot, foes, now, started, rested, interrupted, attacked):
+    """its end: how long the rest took, the pools then, and `rest`: 'rested', or every cause it was not"""
+    end = pools(bot)
+    causes = ['cut short'] if interrupted else []
+    if attacked:
+        causes.append('under attack')
+    if why in ('pack', 'health') and end['health'] is not None and end['health'] < FOOT_BACK_HEALTH:
+        causes.append('health %d' % end['health'])
+    if why in ('pack', 'mana') and end['mana'] is not None and end['mana'] < BACK_MANA:
+        causes.append('mana %d' % end['mana'])
+    taken, dealt = fight_rates(bot, now, max(HIT_WINDOW, min(HIT_WINDOW * 3, now - started)))
+    note['end'] = dict(end, secs=round(now - started), rest='rested' if rested else ', '.join(causes) or 'unknown', pack=pack_rows(foes),
+                       taken=taken, dealt=dealt)
+
+
+def retreat_line(note, log=None):
+    """a retreat's record as one line of the activity log"""
+    def side(n):
+        near = {}
+        for name, level, _, _, on in n.get('pack') or ():
+            if on:
+                near[(name, level)] = near.get((name, level), 0) + 1
+        return 'health %s, mana %s, took %s/s, dealt %s/s, on it: %s' % (
+            *('?' if n.get(k) is None else n[k] for k in ('health', 'mana', 'taken', 'dealt')),
+            ', '.join('%d %s L%s' % (c, k[0], k[1]) for k, c in sorted(near.items(), key=str)) or 'none')
+    end = note.get('end')
+    aim = aim_shares(log)
+    return 'retreat record (%s): %s%s%s' % (note.get('why'), side(note), '' if end is None else '; after %d s %s: %s' % (end['secs'], end['rest'], side(end)),
+                                           '' if not aim else '; aim %s' % ', '.join('%s %s' % kv for kv in aim.items()))
 
 
 def hit_summary(hits, now, window=HIT_WINDOW):

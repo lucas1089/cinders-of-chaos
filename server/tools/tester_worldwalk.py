@@ -1317,9 +1317,11 @@ def crowd_budget(budget, crowd):
 async def level_gate(io, ex, state, t, record):
     name, key = bot_name(io), t['key'] + ':gate'
     crowd_join(key, name)
+    state['gating'] = True   # held_due
     try:
         return await _level_gate(io, ex, state, t, record, name, key)
     finally:
+        state['gating'] = False
         crowd_leave(key, name)
 
 
@@ -2206,7 +2208,7 @@ def fold_walk(state, io, t):
     if refused:
         state['step_refused'] = state.get('step_refused', 0) + refused
         io.walk_refusals = 0
-    for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck')):
+    for key, attr in (('retreats', 'walk_retreats'), ('boxed', 'walk_stuck'), ('retreat_notes', 'retreat_notes')):
         got = getattr(io, attr, None)
         if got:
             state.setdefault(key, []).extend(dict(r, key=t['key']) for r in got)
@@ -2222,6 +2224,23 @@ def story_marks(state, io):
     at = getattr(bot, 'last_pos', None) or getattr(bot, 'pos', None)
     credit = state.get('credit', {}).get(state.get('current')) or {}
     return len(state['rows']), getattr(bot, 'level', None), tuple(at) if at else None, credit.get('kills') or 0
+
+
+HELD_TILES = 24   # O1266: a story bot that stays within these tiles for STORY_STUCK seconds with no kill credit and no target done is stuck
+
+
+def held_due(watch, marks, now, gated=False, stuck=STORY_STUCK):
+    """O1266: True for a bot that fights on one spot and gets no further: levels and steps to and fro are no progress on the way to its target
+    (local run of 2026-12-28: a Warrior 34 min and a Mystic 17 min in a loop of retreats, "0 s since progress" all along). `gated`: it hunts
+    for a level the target asks for (level_gate)"""
+    target, _, pos = marks[:3]
+    mark = target, marks[3] if len(marks) > 3 else 0
+    held = watch.get('held')
+    if gated or held is None or held[0] != mark or (pos is not None and (
+            held[1] is None or pos[2] != held[1][2] or cheb(pos, held[1]) > HELD_TILES)):
+        watch['held'] = mark, pos if pos is not None else held and held[1], now
+        return False
+    return now - held[2] >= stuck
 
 
 def stuck_due(watch, marks, now, stuck=STORY_STUCK):
@@ -2332,7 +2351,9 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
     watch = {}
     while not task.done():
         marks = story_marks(state, io)
-        timed_out = stuck_due(watch, marks, io.now(), stuck)
+        still = stuck_due(watch, marks, io.now(), stuck)
+        held = held_due(watch, marks, io.now(), bool(state.get('gating')), stuck) and not still
+        timed_out = still or held
         # run.json's live view (testers.py worldwalk_setup links it as run['story_progress'][bot]): small, saved every few seconds
         state.setdefault('progress', {}).update(rows=marks[0], ok=sum(1 for r in state['rows'] if r['result'] == 'ok'),
                                                 planned=state.get('planned'), current=state.get('current'), level=marks[1],
@@ -2352,8 +2373,8 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
                 extra = {'end': list(at) if at else None, 'step_events': dict(getattr(io, 'step_events', {})),
                          'supplies': state.pop('pending_supplies', {})}
                 extra.update(route_report(state, name))
-                row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
-                    name, io.now() - watch['at'], extra=extra)
+                row(state, t, 'fail', 'stuck: %s in %d min at %s' % ('no way made' if held else 'no progress', stuck // 60, ','.join(map(str, at)) if at else '?'),
+                    name, io.now() - (watch['held'][2] if held else watch['at']), extra=extra)
             state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
             return 'stuck'
         t0 = io.now()
@@ -2457,7 +2478,7 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
     run['deaths'] = run.get('deaths', 0) + deaths
     run['not_reached'] = run.get('not_reached', 0) + sub.get('not_reached', 0)
     run['step_refused'] = int(run.get('step_refused') or 0) + int(sub.get('step_refused') or 0)
-    for k in ('retreats', 'boxed', 'stuck', 'errors', 'death_targets', 'death_log'):
+    for k in ('retreats', 'retreat_notes', 'boxed', 'stuck', 'errors', 'death_targets', 'death_log'):
         if sub.get(k):
             run.setdefault(k, []).extend(dict(v, bot=name) if isinstance(v, dict) else '%s: %s' % (name, v) for v in sub[k])
     for k, v in (sub.get('blocked_spawns') or {}).items():
