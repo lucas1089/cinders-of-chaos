@@ -37,7 +37,7 @@ mudou.
   Modo beta, Recarregar uma tabela, Conferir lançamento), **Jogadores** (Aviso para todos, Expulsar, Assistir jogador,
   Contas), **Testers e bots** (Testers, Bots de jornada, Mapa dos bots, Detecção de bots), **Mapa e conteúdo** (Mapas
   pedidos, Casas do mapa, Itens das casas, Mundo gerado, Dados de spawn), **Cliente e site** (Par do cliente, Site e update do client, Serviços da tela
-  de login), **Discord e pagamentos** (Discord, Bot do Discord, Pagamentos) e **Sistema (VPS)** (Saúde e espaço, VPS,
+  de login), **Discord e pagamentos** (Discord, Bot do Discord, Ember, Pagamentos) e **Sistema (VPS)** (Saúde e espaço, VPS,
   Serviços, Servidor como usuário chaos, Ids largos de magia). A fileira de botões no topo (Todas, Servidor, Jogadores...) mostra só uma seção.
 - **Busca.** O campo "Buscar ação" acha um cartão pelo título ou pelo texto dos botões, em todas as seções, sem ligar
   para acento ou maiúscula ("deteccao" acha Detecção de bots, "testers" acha Testers). O X limpa a busca.
@@ -350,6 +350,11 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   fica só em `/etc/chaos/discord.env` (modo 600, dono www-data); o app confere o formato antes de enviar e não mostra a URL
   de volta (só o final do id). Ativar instala as unidades `chaos-discord.service/.timer` e o logrotate do repositório e liga
   o timer. Passo a passo: docs/LAUNCH.md "Discord announcements". O app precisa ser recompilado para ter o cartão.
+- **Ember, a IA do canal Help** (O1216; `help-ai status | on | off | set-key | logs [N]`; aba Comandos > Ações rápidas >
+  Discord e pagamentos; no desktop, Discord): responde os jogadores no canal Help do jogo, uma pergunta a cada 30 segundos
+  por jogador. Ligar usa a chave salva em Salvar chave (em Mais) ou, se não houver, copia a do bot do Discord; sem nenhuma,
+  para com `no-key`. Não reinicia o jogo. Estado mostra se ela está no ar e as perguntas e os dólares do mês (teto de
+  US$ 20). A chave vai pela entrada do comando, fica em `/etc/chaos/helpai.env` (modo 600) e não aparece em lugar nenhum.
 - **Bot do Discord** (`discord-bot status | install | set NOME | start | stop | restart | logs [N] | patchnotes`; aba Comandos >
   Ações rápidas > Discord e pagamentos > cartão Bot do Discord (bugs e patch notes); no desktop, Discord > Bot do Discord): lê o canal de
   bugs com o Claude, avisa por DM os bugs críticos e ajuda a escrever os patch notes. Instalar cria o usuário `chaosbot`, o
@@ -605,6 +610,7 @@ acima).
 | `account-create`, `account-password`, `gm-set`, `vocations` | AR > Jogadores > Contas (Direitos de staff e Classes (ids) em Mais) |
 | `minievent-status` | AR > Jogadores > Mini-eventos > Estado (O829) |
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
+| `help-ai status / on / off / logs`, `help-ai set-key` (chave no stdin) | AR > Discord e pagamentos > Ember, a IA do canal Help > Estado / Ligar / Desligar / Logs (Salvar chave em Mais; O1216, precisa do APK novo; desktop: Discord > Ember, a IA do canal Help) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
 | `pay-find [BUSCA]` (busca no stdin) | AR > Discord e pagamentos > Pagamentos (doações) > Buscar doação (O918; desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação) |
 | `pay-refund PEDIDO [CENTAVOS] [--already CENTAVOS] --yes` | AR > Discord e pagamentos > Pagamentos (doações) > Reembolsar, com confirmação que mostra a linha do pedido (O918; desktop: Reembolsar tudo / Reembolsar parte) |

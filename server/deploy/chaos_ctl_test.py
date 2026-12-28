@@ -174,7 +174,7 @@ def check(cond, label):
 # the test functions main() runs beside its own checks, the slowest first (test_journey ~37 s, test_testers ~18 s,
 # test_auto_update ~14 s of ~140 s in all, 2026-12-18): each is a process of its own, the output printed in this order
 TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build', 'test_admin_commands', 'test_launch_check',
-         'test_discord_bot', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel', 'test_site_cloudflare', 'test_r2',
+         'test_discord_bot', 'test_help_ai', 'test_server_user', 'test_discord', 'test_pay', 'test_health_balance', 'test_cf_tunnel', 'test_site_cloudflare', 'test_r2',
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
@@ -3966,6 +3966,153 @@ answer(404)
         # never in an output, never on a command line
         check(not any(token in t or token[11:] in t for t in seen), 'no output holds the token')
         check(token[11:] not in calls() and 'Bearer' not in calls(), 'the token is never on a command line')
+
+
+def test_help_ai():
+    """help-ai status | on | off | set-key | logs: Ember, the AI of the Help channel (server/tools/helpai.py)"""
+    key = 'sk-ant-api03-' + 'Q' * 40
+    key2 = 'sk-ant-api03-' + 'W' * 40
+    sysctl = '''#!/usr/bin/env bash
+echo "systemctl $*" >> "$STUB/calls"
+case "$*" in
+  is-active*) [ -e "$STUB/active" ] && echo active || { echo inactive; exit 3; } ;;
+  is-enabled*) [ -e "$STUB/enabled" ] && echo enabled || { echo disabled; exit 1; } ;;
+  reenable*) touch "$STUB/enabled" ;;
+  restart*) [ -n "${STUB_DIES:-}" ] || touch "$STUB/active" ;;
+  disable*) rm -f "$STUB/active" "$STUB/enabled" ;;
+  "show chaos-server -p User --value") echo "$STUB_USER" ;;
+esac
+exit 0
+'''
+    py = '''#!/usr/bin/env bash
+echo "python $*" >> "$STUB/calls"
+if [ "$1" = "-m" ] && [ "$2" = "venv" ]; then
+  mkdir -p "$3/bin"
+  printf '#!/usr/bin/env bash\\necho "pip $*" >> "$STUB/calls"\\n[ -z "${STUB_PIP_FAIL:-}" ]\\n' > "$3/bin/pip"
+  printf '#!/usr/bin/env bash\\nexit 0\\n' > "$3/bin/python3"
+  chmod +x "$3/bin/pip" "$3/bin/python3"
+fi
+exit 0
+'''
+    with tempfile.TemporaryDirectory() as tmp:
+        stub, repo = os.path.join(tmp, 'stub'), os.path.join(tmp, 'repo')
+        sysd, server = os.path.join(tmp, 'systemd'), os.path.join(tmp, 'server')
+        for d in (stub, sysd, server, os.path.join(repo, 'server', 'deploy', 'discord_bot'),
+                  os.path.join(repo, 'server', 'tools'), os.path.join(tmp, 'etc')):
+            os.makedirs(d)
+        shutil.copy(os.path.join(HERE, 'chaos-helpai.service'), os.path.join(repo, 'server', 'deploy'))
+        shutil.copy(os.path.join(HERE, 'discord_bot', 'requirements.txt'), os.path.join(repo, 'server', 'deploy', 'discord_bot'))
+        shutil.copy(os.path.join(os.path.dirname(HERE), 'tools', 'helpai.py'), os.path.join(repo, 'server', 'tools'))
+        for name, body in (('systemctl', sysctl), ('fakepython', py)):
+            p = os.path.join(stub, name)
+            with open(p, 'w') as f:
+                f.write(body)
+            os.chmod(p, 0o755)
+        me = subprocess.run(['id', '-un'], capture_output=True, text=True).stdout.strip()
+        envf, botenv = os.path.join(tmp, 'etc', 'helpai.env'), os.path.join(tmp, 'etc', 'discord-bot.env')
+        venv, hlog = os.path.join(tmp, 'helpai-venv'), os.path.join(tmp, 'log', 'helpai.log')
+        unitf = os.path.join(sysd, 'chaos-helpai.service')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, STUB_USER=me, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_SERVER_DIR=server, CHAOS_REPO=repo, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'),
+                   CHAOS_HELPAI_ENV=envf, CHAOS_HELPAI_VENV=venv, CHAOS_HELPAI_LOG=hlog, CHAOS_HELPAI_WAIT='0',
+                   CHAOS_BOT_ENV=botenv, CHAOS_BOT_PYTHON=os.path.join(stub, 'fakepython'), CHAOS_SYSTEMD_DIR=sysd,
+                   CHAOS_LOGROTATE_FILE=os.path.join(tmp, 'logrotate-chaos'))
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+        seen = []
+
+        def run(*args, stdin='', extra=None):
+            r = subprocess.run(['bash', SCRIPT, 'help-ai'] + list(args), env=dict(env, **(extra or {})), input=stdin,
+                               capture_output=True, text=True)
+            seen.append(r.stdout + r.stderr)
+            return r
+
+        def calls():
+            p = os.path.join(stub, 'calls')
+            return open(p).read() if os.path.exists(p) else ''
+
+        def kvs(r):
+            return dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l and not l.startswith(('(', '@')))
+
+        r = run()
+        k = kvs(r)
+        check(r.returncode == 0 and k.get('runs') == 'no' and k.get('key_set') == 'no' and k.get('state') == 'silent'
+              and k.get('usd') == '', 'help-ai status before the setup: %s' % (r.stdout + r.stderr))
+        r = run('on')
+        check(r.returncode != 0 and 'no-key' in r.stderr and not os.path.exists(unitf) and not os.path.exists(venv),
+              'help-ai on without a key changes nothing: %s' % (r.stdout + r.stderr))
+        r = run('off')
+        check(r.returncode == 0 and 'not installed' in r.stdout, 'help-ai off before the setup: %s' % (r.stdout + r.stderr))
+
+        # the Discord bot's key is reused
+        with open(botenv, 'w') as f:
+            f.write('DISCORD_TOKEN=abc\nANTHROPIC_API_KEY=%s\n' % key)
+        check(kvs(run()).get('bot_key') == 'yes', 'help-ai status sees the key of the Discord bot')
+        r = run('on')
+        check(r.returncode == 0 and 'copied from the Discord bot' in r.stdout and 'help-ai on: ok' in r.stdout,
+              'help-ai on: %s' % (r.stdout + r.stderr))
+        check(open(envf).read() == 'CHAOS_ANTHROPIC_API_KEY=%s\n' % key and os.stat(envf).st_mode & 0o777 == 0o600,
+              'help-ai on writes the key file with mode 600')
+        unit = open(unitf).read()
+        for want in ('User=%s\n' % me, 'EnvironmentFile=-%s\n' % envf, 'ReadWritePaths=%s\n' % server,
+                     'ExecStart=%s/bin/python3 -I %s/server/tools/helpai.py %s\n' % (venv, repo, server),
+                     'append:%s\n' % hlog, 'PartOf=chaos-server.service\n', 'WantedBy=chaos-server.service\n'):
+            check(want in unit, 'the unit of help-ai has %r:\n%s' % (want, unit))
+        body = ''.join(l for l in unit.splitlines(True) if not l.startswith('#'))
+        check('/opt/chaos' not in body and '/etc/chaos' not in body, 'no default path is left in the unit:\n%s' % body)
+        c = calls()
+        check(re.search(r'pip install .*-c \S*requirements\.txt anthropic', c) and 'systemctl reenable chaos-helpai' in c
+              and 'systemctl restart chaos-helpai' in c, 'help-ai on installs the pinned library and starts: %s' % c)
+
+        # again: nothing installed twice; the kit's own copy of the tool wins, the game unit's name is followed
+        os.remove(os.path.join(stub, 'calls'))
+        os.makedirs(os.path.join(server, 'tools'))
+        shutil.copy(os.path.join(repo, 'server', 'tools', 'helpai.py'), os.path.join(server, 'tools'))
+        r = run('on')
+        check(r.returncode == 0 and 'key: already saved' in r.stdout and 'library: already installed' in r.stdout
+              and 'pip ' not in calls() and '%s/tools/helpai.py %s\n' % (server, server) in open(unitf).read(),
+              'help-ai on again: %s' % (r.stdout + r.stderr))
+
+        with open(os.path.join(server, 'helpai.alive'), 'w') as f:
+            f.write('{"t": %d, "state": "on"}' % time.time())
+        with open(os.path.join(server, 'helpai.usage.json'), 'w') as f:
+            f.write('{"month": "2026-12", "usd": 0.4321, "input": 9, "output": 3, "cache_write": 0, "cache_read": 0, "questions": 57}')
+        with open(hlog, 'w') as f:
+            f.write('Ember is on\nodd line with %s\n' % key)
+        r = run('status')
+        k = kvs(r)
+        check((k.get('runs'), k.get('key_set'), k.get('unit_active'), k.get('unit_enabled'), k.get('state'), k.get('month'),
+               k.get('questions'), k.get('usd')) == ('unit', 'yes', 'active', 'enabled', 'on', '2026-12', '57', '0.4321')
+              and 'Ember is on' in r.stdout, 'help-ai status when it runs: %s' % (r.stdout + r.stderr))
+        with open(os.path.join(server, 'helpai.alive'), 'w') as f:
+            f.write('{"t": %d, "state": "on"}' % (time.time() - 100))
+        check(kvs(run()).get('state') == 'silent', 'an old heartbeat is not "on"')
+        r = run('logs', '1')
+        check(r.returncode == 0 and 'odd line' in r.stdout and 'Ember is on' not in r.stdout, 'help-ai logs 1: %s' % r.stdout)
+        check(run('logs', 'x').returncode != 0, 'help-ai logs wants a number')
+
+        # the key by hand
+        for bad in ('hello\n', key2 + '\nsecond line\n', 'sk-ant-short\n'):
+            check(run('set-key', stdin=bad).returncode != 0 and key in open(envf).read(), 'help-ai set-key refuses %r' % bad[:12])
+        with open(envf, 'a') as f:
+            f.write('CHAOS_HELPAI_MONTHLY_USD=5\n')
+        r = run('set-key', stdin='  %s \r\n' % key2)
+        check(r.returncode == 0 and 'saved' in r.stdout and 'restarted' in r.stdout
+              and sorted(open(envf).read().split()) == ['CHAOS_ANTHROPIC_API_KEY=' + key2, 'CHAOS_HELPAI_MONTHLY_USD=5']
+              and os.stat(envf).st_mode & 0o777 == 0o600, 'help-ai set-key: %s' % (r.stdout + r.stderr))
+        r = run('off')
+        check(r.returncode == 0 and not os.path.exists(os.path.join(stub, 'enabled')) and key2 in open(envf).read(),
+              'help-ai off keeps the key: %s' % (r.stdout + r.stderr))
+        r = run('on', extra={'STUB_DIES': '1'})
+        check(r.returncode != 0 and 'stopped right after the start' in r.stderr, 'a start that dies is an error: %s' % r.stderr)
+        r = run('set-key', stdin='\n')
+        check(r.returncode == 0 and 'removed' in r.stdout and open(envf).read() == 'CHAOS_HELPAI_MONTHLY_USD=5\n',
+              'help-ai set-key with an empty line removes the key: %s' % (r.stdout + r.stderr))
+        check(run('nope').returncode != 0, 'help-ai refuses an unknown word')
+        everything = ''.join(seen) + calls()
+        check(key not in everything and key2 not in everything, 'the key is in no output and on no command line')
+        left = [f for f in os.listdir(os.path.join(tmp, 'etc')) if f not in ('helpai.env', 'discord-bot.env')]
+        check(not left, 'no temporary key file is left: %r' % left)
 
 
 def test_discord_bot():

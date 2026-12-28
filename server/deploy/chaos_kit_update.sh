@@ -329,6 +329,7 @@ sync_sidecars() {
     "server/tools/rsa_key.py:$SERVER/tools/rsa_key.py:0644" \
     "server/tools/chaos_crashlog.sh:$SERVER/tools/chaos_crashlog.sh:0755" \
     "website/overlay/plugins/chaos/wiki/wiki_data.json:$SERVER/tools/wiki_data.json:0644" \
+    "website/overlay/plugins/chaos/guide/guide_data.json:$SERVER/tools/guide_data.json:0644" \
     "tools/linux/server/start-server.sh:$KIT/start-server.sh:0755" \
     "tools/linux/server/stop-server.sh:$KIT/stop-server.sh:0755" \
     "tools/linux/server/add-account.sh:$KIT/add-account.sh:0755"; do

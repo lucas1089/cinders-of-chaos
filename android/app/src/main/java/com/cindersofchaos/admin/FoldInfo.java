@@ -67,6 +67,7 @@ final class FoldInfo {
             {"Serviços da tela de login (Rust)", "cliente"},
             {"Discord (anúncios do jogo)", "integracoes"},
             {"Bot do Discord (bugs e patch notes)", "integracoes"},
+            {"Ember, a IA do canal Help", "integracoes"},
             {"Pagamentos (doações)", "integracoes"},
             {"Login com Google e Discord", "integracoes"},
             {"Saúde e espaço", "sistema"},
