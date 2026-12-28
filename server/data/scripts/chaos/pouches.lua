@@ -472,7 +472,7 @@ local function infoOf(item, list)
 	if ChaosLootFilter and ChaosLootFilter.itemInfo then
 		local ok, li = pcall(ChaosLootFilter.itemInfo, item)
 		if ok and li then
-			info.category, info.rarity, info.unique = li.category, li.rarity, li.unique
+			info.category, info.rarity, info.unique, info.card = li.category, li.rarity, li.unique, li.card
 		end
 	end
 	if not info.category then
@@ -555,6 +555,26 @@ end
 local function isFull(pouch)
 	local ok, full = pcall(function() return pouch:getSize() >= pouch:getCapacity() end)
 	return ok and full
+end
+
+-- O1214: what the loot filter needs to ask PO.claims for the items of one corpse, read once per step; nil when the owner carries no
+-- Loot Bag or never saved its rules
+function PO.claimCtx(player, pouches)
+	local saved = P.rulesSaved(player:getStorageValue(cfg().storage.lootRules))
+	local pouch = saved and (pouches or PO.carried(player)).loot or nil
+	if not pouch then
+		return nil
+	end
+	return {pouch = pouch, saved = true, rules = PO.rulesOf(player), list = autolootSet(player)}
+end
+
+-- true when the owner's saved Loot Bag rules take this item and the bag has a free slot (pouches_core.lua claims)
+function PO.claims(item, ctx)
+	if not ctx then
+		return false
+	end
+	ctx.full = isFull(ctx.pouch)
+	return P.claims(infoOf(item, ctx.list), ctx, sets(), cfg())
 end
 
 -- puts one corpse item into the first pouch of the plan (pouches_core.lua plan) that has room. Returns "pouch", kind | nil
@@ -675,6 +695,7 @@ local function collect(monster, corpse)
 	end
 	local c = cfg()
 	local rules, list, s = PO.rulesOf(owner), autolootSet(owner), sets()
+	local claim = PO.claimCtx(owner, pouches) -- O1214
 	local looted, backpack, left, overflow = {}, 0, 0, 0
 	local notes = {full = {}, sortLater = {}}
 	-- the stow and the sort of one kill are one container update for the client (Chaos.containerBatch, engine patch
@@ -683,11 +704,11 @@ local function collect(monster, corpse)
 	Chaos.containerBurst(owner, function()
 		for _, item in ipairs(corpse:getItems() or {}) do
 			if not (ChaosLootFilter and ChaosLootFilter.allowsAutoLoot)
-					or ChaosLootFilter.allowsAutoLoot(owner, item, corpse) then
+					or ChaosLootFilter.allowsAutoLoot(owner, item, corpse, claim) then
 				local info = infoOf(item, list)
-				-- O749: the best drops always fly (loot_explosion.lua at 98); the pouches take only the basics
+				-- O749: the best drops fly (loot_explosion.lua at 98), unless the player's saved Loot Bag rules take them (O1214)
 				info.explode = ChaosLootExplosion ~= nil and ChaosLootExplosion.mustExplodeItem ~= nil
-					and ChaosLootExplosion.mustExplodeItem(item, corpse) or nil
+					and ChaosLootExplosion.mustExplodeItem(item, corpse) and not PO.claims(item, claim) or nil
 				local kinds, spilled = P.plan(info, rules, s, c, pouches)
 				if #kinds > 0 then
 					-- rolled now: the engine's rarity pass only reaches items still in the corpse (loot.lua finalizeRarity)
@@ -1102,7 +1123,8 @@ local function sendSettings(player, open)
 		titles[kind] = k.title
 	end
 	local rarities = ChaosRarity.storedNames()
-	Chaos.send(player, OPCODE, "settings", {rules = PO.rulesOf(player), ids = ids, titles = titles,
+	Chaos.send(player, OPCODE, "settings", {rules = PO.rulesOf(player),
+		saved = P.rulesSaved(player:getStorageValue(c.storage.lootRules)), ids = ids, titles = titles,
 		owned = open and PO.owned(player) or nil, rarities = rarities, rarityIds = ChaosRarity.storedIds(),
 		open = open and true or false})
 end
