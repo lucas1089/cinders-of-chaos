@@ -3,7 +3,7 @@
 (install_pickups.py needs pair 55, install_fist_weapons.py pair 56 for its repoint and new4 rows, install_weapons800.py
 pair 56, install_relic_sets.py pair 58): the key read / written in config.lua, set refusing a lower value, a missing or low record skipping with a
 message and writing nothing, a high enough record installing, a second run changing nothing. No base server needed."""
-import os, struct, subprocess, sys, tempfile
+import hashlib, os, re, struct, subprocess, sys, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -244,6 +244,32 @@ rc, out = run(os.path.join(HERE, 'client_pair.py'), 'assets')
 check(rc == 0 and out.strip() == str(C.PAIR_ASSETS), 'assets prints PAIR_ASSETS (%s)' % out.strip())
 rc, out = run(os.path.join(HERE, 'client_pair.py'), 'assets-md5')
 check(rc == 0 and out.strip() == C.PAIR_ASSETS_DAT_MD5, 'assets-md5 prints the dat md5')
+
+# the pair CI checks (O1265): a pull request takes the commit it declares, main the published tip; another pair fails
+TOOL = os.path.join(HERE, 'client_pair.py')
+check(re.fullmatch(r'[0-9a-f]{40}', C.PAIR_ASSETS_COMMIT) is not None, 'PAIR_ASSETS_COMMIT is a full commit id')
+rc, out = run(TOOL, 'assets-commit')
+check(rc == 0 and out.strip() == C.PAIR_ASSETS_COMMIT, 'assets-commit prints the commit')
+rc, out = run(TOOL, 'assets-ref', 'pull_request')
+check(rc == 0 and out.strip() == C.PAIR_ASSETS_COMMIT, 'a pull request checks the pair it declares')
+for event in ('push', 'workflow_dispatch', 'schedule', ''):
+    rc, out = run(TOOL, 'assets-ref', event)
+    check(rc == 0 and out.strip() == 'windows-assets', 'event %r checks the published tip' % event)
+with tempfile.TemporaryDirectory() as d:
+    dat = os.path.join(d, 'Tibia.dat')
+    with open(dat, 'wb') as f:
+        f.write(b'another pair')
+    rc, out = run(TOOL, 'assets-check', dat)
+    check(rc == 1 and '::error::' in out and 'Publishing a new pair' in out, 'a published pair that is not the declared one fails: %s' % out)
+    declared, C.PAIR_ASSETS_DAT_MD5 = C.PAIR_ASSETS_DAT_MD5, hashlib.md5(b'another pair').hexdigest()
+    check(C.assets_check(dat)[0], 'the declared pair passes')
+    C.PAIR_ASSETS_DAT_MD5 = declared
+with open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'ci.yml'), encoding='utf-8') as f:
+    job = re.split(r'\n  (?=[a-z][a-z-]*:\n)', f.read().split('\n  live-pair:\n', 1)[1])[0]
+order = [job.find(x) for x in ('client_pair.py assets-ref "$GITHUB_EVENT_NAME"', 'ref: ${{ steps.pairref.outputs.ref }}', 'cat assets-pair/things/',
+                              'client_pair.py assets-check "$RUNNER_TEMP/pair/Tibia.dat"', 'run_parallel.py --name live-pair')]
+check(-1 not in order and order == sorted(order), 'the live-pair job takes the pair of the event and checks it before the rest: %s' % order)
+check('continue-on-error' not in job and 'cat assets/things' not in job, 'no way round that check')
 
 print('client_pair_test: %s' % ('ok' if not failed else '%d failed' % failed))
 sys.exit(1 if failed else 0)
