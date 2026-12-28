@@ -874,6 +874,12 @@ def _executor():
     return _pool[0]
 
 
+def close_executor():
+    """the compile workers end (O1216: they kept about 1 GB while the campaign world was joined); the next compile starts new ones"""
+    while _pool:
+        _pool.pop().shutdown()
+
+
 def _compile_or_fail(plan, client_pair, log, tries=()):
     """the compile itself: -> (plan as compiled, result at COMPILE_AT). The candidates (the plan, each change of tries,
     the other seeds) are tried in their order; with more than one job a window of them compiles at once and the first

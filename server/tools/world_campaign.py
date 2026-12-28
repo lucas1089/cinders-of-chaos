@@ -1558,6 +1558,8 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         zone_specs[ci] = zspecs
 
     res2 = _run_batch(ex, batch2, step)
+    ex = None
+    WG.close_executor()
 
     # ---- assemble areas, cities, zones and QA messages in exact continent / act / zone order (deterministic)
     for ci, cont in enumerate(camp['continents']):
@@ -1999,8 +2001,10 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 areas.append(dict(id=cid, key=None, kind=sa['kind'], cont=ci, act=act_id, res=res,
                                   plan=dict(sa['plan'], id=cid), copy_of=sa['id'], copy=i, offset=(dx, dy)))
                 amap[src_i] = len(areas) - 1
+            laid = {}       # O1216: the copy's areas name the world's own keys (a second key a tile took gigabytes)
             for k in src:
                 nk = (k[0] + dx, k[1] + dy, k[2])
+                laid[nk] = nk
                 if nk in tiles:
                     E('copy %s_c%d: tile %s taken twice' % (act_id, i, nk))
                     continue
@@ -2030,8 +2034,10 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
             for src_i, nai in amap.items():
                 res = areas[nai]['res']
                 if areas[src_i]['kind'] != 'land':
-                    res['tiles'] = {k: tiles[k] for k in res['tiles'] if k in tiles}
-                    res['frame'] = {k: tiles[k] for k in res['frame'] if k in tiles}
+                    res['tiles'] = {laid.get(k, k): tiles[k] for k in res['tiles'] if k in tiles}
+                    res['frame'] = {laid.get(k, k): tiles[k] for k in res['frame'] if k in tiles}
+                for key in ('walk', 'pz', 'footprint'):
+                    res[key] = {laid.get(k, k) for k in res[key]}
                 outside = [t for t in list(res['tiles']) + list(res['frame']) + list(res['walk'])
                            if not (block[0] <= t[0] <= block[2] and block[1] <= t[1] <= block[3])]
                 if outside:
@@ -2141,12 +2147,11 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         if n:
             E('map fault %s: %d tile(s), first at %s' % (kind, n, ', '.join('%d,%d,%d' % tuple(p) for p in at[:3])))
     edges_all = WG.map_edges(tiles, walk, ids)
-    cont_of = {k: areas[ai]['cont'] for k, ai in owner.items()}
     foot = [e for e in edges_all if e[0] not in world_portals]
     # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
-    dist_all = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
-    for t in sorted(firsts.values()):   # O1216: a block of copies is entered by the waypoint, at the entry of its first hunt
-        dist_all = C.tile_reach(walk, t, (), edges_all, seen=dist_all)
+    # O1216: a block of copies is entered by the waypoint, at the entry of its first hunt
+    joined = C.Parts(walk)
+    dist_all = joined.reach([tuple(conts[0]['temple'])] + sorted(firsts.values()), edges_all)
     moved, gone, off = ground_spawns(areas, tiles, walk, dist_all, ways)
     if moved or gone:
         W('%d pack(s) moved off tiles the last passes closed, %d dropped' % (moved, gone))
@@ -2167,14 +2172,15 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         for fwd, bwd in reversed(parts):
             if e in fwd and e in bwd:
                 return fwd
-        fwd = C.tile_reach(walk, e, (), foot)
-        parts.append((fwd, C.tile_reach_back(walk, e, foot)))
+        fwd = joined.reach((e,), foot)
+        parts.append((fwd, joined.back(e, foot)))
         return fwd
     leaks = {}
     for ci, rec in enumerate(conts):
-        mine = {k for k in walk if cont_of.get(k) == ci}
-        miss = {k for k in mine if k not in dist_all}
-        rec['reach'] = dict(walkable=len(mine), reached=len(mine) - len(miss), unreached=len(miss), foreign=0)
+        here = {i for i, a in enumerate(areas) if a['cont'] == ci}
+        mine = sum(1 for k in walk if owner.get(k) in here)
+        miss = {k for k in walk if owner.get(k) in here and k not in dist_all}
+        rec['reach'] = dict(walkable=mine, reached=mine - len(miss), unreached=len(miss), foreign=0)
         if miss:
             E('%s: %d walkable tile(s) not reached on foot from the first temple (first %s)' % (
                 rec['id'], len(miss), sorted(miss)[0]))
@@ -2950,7 +2956,7 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
     import numpy as np
     vx, vy = view
     def coords(ks, n):      # O1083: one array straight from the keys (lists of millions of tuples took 20 s a call)
-        a = np.fromiter(itertools.chain.from_iterable(ks), dtype=np.int64, count=3 * n).reshape(n, 3)
+        a = np.fromiter(itertools.chain.from_iterable(ks), dtype=np.int32, count=3 * n).reshape(n, 3)
         return {int(z): a[a[:, 2] == z] for z in np.unique(a[:, 2])}
     by_z = coords(tiles, len(tiles))
     on = [k for k in walk if k[2] in floors and k in tiles]
