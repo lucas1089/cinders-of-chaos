@@ -17711,7 +17711,7 @@ may be scaled by the server's own monster level system.
 ## Bounty board (`bounty.lua`, `bounty_core.lua`, `bounty_config.lua`, `bounty_pool.lua`, `tools/gen_bounty_pool.py`)
 
 Daily rotating "kill X" contracts that pay gold and orbs (roadmap item 10). Client: `client/overlay/modules/game_bounty`
-(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309),
+(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309, +1 the last bought reroll given back),
 table `chaos_bounty` (`sql/chaos.sql`). It is separate from the base server's task system (`scripts/customs/tasks`,
 opcode 92, storages 187613+): no shared storage, opcode or event; its kills count for both.
 
@@ -17740,7 +17740,7 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   on a generated world. A band with no boss of the pool on the map gets a hunt in its place. A spawn file that is missing, empty, unreadable or
   without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
   the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
-  reroll comes back. The board does not look at what the character has opened: Acts I to VI are open on foot, but the Confins are sealed by a
+  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. The board does not look at what the character has opened: Acts I to VI are open on foot, but the Confins are sealed by a
   boss each, and most contracts of level 500 and more name a monster of the Confins. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
 - **Accepting and progress.** Up to 3 contracts at once (`maxActive`); finished ones free the slot but cannot be taken
   again that day; Abandon drops one (progress lost). A kill counts for the players who made it (last hit and most damage,

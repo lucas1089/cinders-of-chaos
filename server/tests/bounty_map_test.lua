@@ -22,7 +22,7 @@ local function obj() return setmetatable({}, {__index = function() return functi
 EventCallback = setmetatable({}, {__index = function(_, k) if k == "register" then return function() end end end})
 CreatureEvent, GlobalEvent, TalkAction, MoveEvent, Action = obj, obj, obj, obj, obj
 local queries = {}
-db = {query = function() return true end, asyncQuery = function(q) queries[#queries + 1] = q return true end,
+db = {query = function(q) queries[#queries + 1] = q return true end, asyncQuery = function(q) queries[#queries + 1] = q return true end,
 	escapeString = function(v) return "'" .. tostring(v) .. "'" end,
 	storeQuery = function(q) if q:find("`mc` FROM") and #ROWS > 0 then return {i = 1} end return false end}
 result = {free = function() end, next = function(r) r.i = r.i + 1 return ROWS[r.i] ~= nil end,
@@ -83,6 +83,7 @@ local function load(world, text)
 end
 
 local pool = dofile("data/scripts/chaos/bounty_pool.lua")
+ChaosPaceConfig = dofile("data/scripts/chaos/pace_config.lua") -- as on the server; without it every contract reads the file again
 local today = os.time()
 local realTime = os.time
 local function boards(B, visit)
@@ -173,15 +174,22 @@ eq(#B.board().bands[1].contracts, 4, "no map name: a full board")
 
 -- ---------------------------------------------------------------- contracts accepted before the update
 local store, messages = {}, {}
+local saves, saveWorks = 0, true
 local function playerOf(guid)
 	store, messages = {}, {}
 	return setmetatable({getStorageValue = function(_, k) return store[k] or -1 end, setStorageValue = function(_, k, v) store[k] = v end,
 		getGuid = function() return guid end, getId = function() return guid end, getLevel = function() return 30 end,
-		sendTextMessage = function(_, _, text) messages[#messages + 1] = text end}, {__index = function() return function() return nil end end})
+		sendTextMessage = function(_, _, text) messages[#messages + 1] = text end,
+		save = function() saves = saves + 1 return saveWorks end}, {__index = function() return function() return nil end end})
 end
+local loaded, whole
 local function accepted(world, row)
-	B, cfg = load(world, CAMPAIGN)
-	ROWS[1] = row(B, B.roll(B.day(os.time(), cfg), cfg, pool).byKey)
+	if loaded ~= world then -- the scripts once a map, not once a contract
+		B, cfg = load(world, CAMPAIGN)
+		loaded, whole = world, B.roll(B.day(os.time(), cfg), cfg, pool).byKey
+	end
+	B.players = {}
+	ROWS[1] = row(B, whole)
 	queries = {}
 	B.loadPlayer(playerOf(5))
 	local update
@@ -229,6 +237,34 @@ eq(e.monster, onMap["rat"] and "Rat" or c.name, "a contract that can be hunted s
 e, update = accepted(false, oldContract(3, 0, absent))
 eq(e.monster, absent, "the base map: no contract is replaced")
 eq(update, nil, "the base map: no row written")
+-- the reroll that comes back: kept and given once, wherever the server falls (the character is saved first, the row changes after)
+local bought
+for _, h in ipairs(pool.hunt) do
+	if not onMap[h.name:lower()] and h.name:lower() ~= was:lower() then bought = h.name end
+end
+saves = 0
+e, update = accepted(true, oldContract(3, 0, bought))
+eq(saves, 1, "the character is saved with the reroll")
+eq(store[cfg.rerollStorage], 1, "one reroll back")
+yes(update, "then the row changes")
+local kept = store -- the server fell after the save and before the row changed: the old row, the saved character
+local again = playerOf(5)
+store = kept
+B.players[5], queries = nil, {}
+ROWS[1] = {contract = "1-1", monster = bought, progress = 3, required = 100, status = 0, mc = 0}
+B.loadPlayer(again)
+eq(store[cfg.rerollStorage], 1, "after a crash between the two: no second reroll")
+eq(B.players[5].entries["1-1"].monster, B.board().byKey["1-1"].name, "and the contract is replaced")
+ROWS[1] = {contract = "1-2", monster = bought, progress = 0, required = 100, status = 0, mc = 0}
+B.loadPlayer(again)
+eq(store[cfg.rerollStorage], 2, "another contract of the day gives its own reroll back")
+saveWorks = false
+e, update = accepted(true, oldContract(3, 0, bought))
+eq(store[cfg.rerollStorage], 0, "a character that is not saved gets nothing yet")
+eq(e.monster, bought, "and keeps the contract for the next login")
+eq(update, nil, "its row is not touched")
+eq(#messages, 0, "and nothing is said")
+saveWorks = true
 -- every contract of the whole pool's board, in the six bands, ends as one that can be hunted
 for band = 1, 6 do
 	for slot = 1, 4 do

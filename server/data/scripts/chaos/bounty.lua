@@ -227,10 +227,23 @@ local function replaceImpossible(player, e, c, day)
 	end
 	local was = B.wholeBoard.byKey[e.key]
 	if was and was.name:lower() ~= old:lower() then
-		player:setStorageValue(cfg.rerollStorage, rerollsOf(player) + 1)
+		-- the reroll and its mark (day and contract) are saved with the character before the row changes: a crash in between finds the old row
+		-- and the mark at the next login, so the reroll is neither lost nor given twice
+		local mark = day * 100 + c.band * 10 + (tonumber(e.key:match("%-(%d+)$")) or 0)
+		if player:getStorageValue(Chaos.storage.bountyRefund) ~= mark then
+			local before = player:getStorageValue(Chaos.storage.bountyRefund)
+			player:setStorageValue(cfg.rerollStorage, rerollsOf(player) + 1)
+			player:setStorageValue(Chaos.storage.bountyRefund, mark)
+			if not Chaos.saveCharacter(player) then
+				player:setStorageValue(cfg.rerollStorage, rerollsOf(player) - 1)
+				player:setStorageValue(Chaos.storage.bountyRefund, before)
+				print(string.format("[ChaosBounty] %s was not saved: the contract %s waits for the next login", player:getName(), e.key))
+				return
+			end
+		end
 	end
 	e.monster, e.required, e.progress = c.name, c.count, math.min(e.progress, c.count - 1)
-	db.asyncQuery(string.format("UPDATE `%s` SET `monster` = %s, `required` = %d, `progress` = %d WHERE `player_id` = %d AND " ..
+	db.query(string.format("UPDATE `%s` SET `monster` = %s, `required` = %d, `progress` = %d WHERE `player_id` = %d AND " ..
 		"`day` = %d AND `contract` = %s AND `status` = 0", TABLE, db.escapeString(e.monster), e.required, e.progress, player:getGuid(), day,
 		db.escapeString(e.key)))
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
