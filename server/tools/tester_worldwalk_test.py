@@ -5154,6 +5154,29 @@ for _end in ('clock', 'cut'):
     eq((_r['result'], _r['route_blocks'], _r['last_route_obstacle'], _r['route_legs']['done']),
        ('skip' if _end == 'clock' else 'fail', _blocks, [[5, 5, 7], [12, 5, 7], 'no path'], 1), _end + ': the row keeps the route')
     ok('route_blocks' not in _next, _end + ': a target the bot never set out for has none')
+# the clock ends the new attempt after a flee or a death: the row has the first attempt's route and, beside it, the cut one's
+_first = [[1, 5, 7], [9, 5, 7], 'no path']
+for _why, _walks in (('last-resort flee (boxed)', True), ('died on the way', True), ('last-resort flee (boxed)', False)):
+    _st = W.new_state([_two], {})
+    _st.update(current='act:x:0', route_blocks={'R': [dict(_blocks[0], why='too long')]}, route_end={'R': _first})
+    W.row(_st, _two['targets'][0], 'fail', _why, 'R', extra=W.route_report(_st, 'R'))
+    _st['retry_pending'] = True
+
+    async def _clock(io, ex, state, region, task, stuck, poll):
+        if _walks:
+            state.setdefault('route_blocks', {})['R'] = _blocks
+            state.setdefault('route_end', {})['R'] = [[5, 5, 7], [12, 5, 7], 'no path']
+        return 'ended'
+    _watch, W._story_watch = W._story_watch, _clock
+    try:
+        eq(asyncio.run(W.story_try(SimpleNamespace(), SimpleNamespace(name='R'), _st, _two)), 'ended', 'the clock ends the new attempt')
+    finally:
+        W._story_watch = _watch
+    W.story_fold(W.new_state([], {}), {'state': _st, 'region': _two, 'outcome': 'ended'}, 'R')
+    _r = _st['rows'][0]
+    eq((_r['reason'], _r['route_blocks'][0]['why'], _r['last_route_obstacle']), (_why, 'too long', _first), 'the attempt before keeps its own route')
+    eq([(a['route_blocks'], a['last_route_obstacle']) for a in _r['cut_attempts']],
+       [(_blocks, [[5, 5, 7], [12, 5, 7], 'no path']) if _walks else ([], None)], 'the cut attempt has its own, never a copy of the one before')
 eq([W.story_end_note(o) for o in ('done', 'failed', 'ended', 'stuck', 'cut', 'refused', None)],
    ['its story is through'] + ['its story ended (%s)' % o for o in ('failed', 'ended', 'stuck', 'cut', 'refused', 'no outcome')],
    'only a bot that did every target is through its story')

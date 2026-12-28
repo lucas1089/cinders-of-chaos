@@ -12955,7 +12955,8 @@ is unchanged and no teleport is used. A story row has `route_legs` (`done`, and 
 (empty when no leg ended so;
 `from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
 the kind of a creature, not its name). `last_route_obstacle` is the last leg that gave out, or null. All three are in the row whatever ended
-the target: the clock (a skip row) and a cut walk too. A bot in the temple says "its story is through" only when every target is ok, else
+the target: the clock (a skip row) and a cut walk too. When the clock ends the new attempt after a flee or a death, the row stays the earlier
+attempt's and `cut_attempts` has the three of the new one. A bot in the temple says "its story is through" only when every target is ok, else
 "its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
 three long legs for the test.
 

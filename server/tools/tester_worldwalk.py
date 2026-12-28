@@ -2028,7 +2028,7 @@ async def walk_foot(io, ex, state, region):
         how = 'unexpected start'
         if region['id'] == 'story':
             io.step_events = {}
-            for kept in ('route_end', 'route_legs', 'route_blocks'):
+            for kept in ROUTE_KEPT:
                 state.get(kept, {}).pop(ex.name, None)
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
@@ -2260,6 +2260,9 @@ async def story_open(io, state, act):
     return False
 
 
+ROUTE_KEPT = ('route_end', 'route_legs', 'route_blocks')   # per bot, of the target it is on (route_report)
+
+
 def finish_retry(state, result):
     """the row of the attempt that went before becomes result['attempts'][-1], each attempt with its own numbers; the row has the sums"""
     prior = state.pop('retry_row')
@@ -2291,6 +2294,8 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
     if state.pop('retry_pending', False):
         prior = state['retry_row'] = state['rows'].pop()
         del state['done'][prior['key']]
+        for kept in ROUTE_KEPT:   # on the prior row already: what is kept from here on is the new attempt's
+            state.get(kept, {}).pop(getattr(ex, 'name', ''), None)
         if fled_row(prior):   # its own count: neither a death nor a leg walked again
             state['flee_retries'] = state.get('flee_retries', 0) + 1
         else:
@@ -2314,6 +2319,8 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
             if prior['key'] in state['done']:
                 finish_retry(state, state['rows'][-1])
             else:   # a timeout or disconnect during recovery cannot erase the death
+                # O1261: nor does the death hide where the cut attempt gave out (QA review of #1047)
+                prior.setdefault('cut_attempts', []).append(route_report(state, getattr(ex, 'name', '')))
                 state['rows'].append(state.pop('retry_row'))
                 state['done'][prior['key']] = 'fail'
         t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
