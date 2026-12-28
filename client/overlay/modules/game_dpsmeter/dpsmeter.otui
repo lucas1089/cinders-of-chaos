@@ -31,7 +31,16 @@ DpsHeadClose < ChaosKitCloseButton
 
 DpsSegCombo < ChaosKitComboBox
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+DpsSegComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+DpsSegComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 DpsDetailCombo < ChaosKitComboBox
+
+DpsDetailComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+DpsDetailComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
 
 // the kind tabs of the HUD meter (Dmg / Heal / Taken / Recv): kit tabs 20 px high (32 on a phone)
 DpsTabButton < ChaosKitTab

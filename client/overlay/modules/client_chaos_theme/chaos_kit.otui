@@ -520,6 +520,8 @@ ChaosKitMultilineTextEdit < ChaosKitTextEdit
 // ---------------------------------------------------------------- combo box (UI revamp batch 2)
 // the input well with a chevron at the right; the list is a tooltip plate with kit rows. UIComboBox creates
 // "<style>PopupMenu" / "PopupScrollMenu" and UIPopupMenu "<that style>Button", so the four styles below must exist.
+// A style made from ChaosKitComboBox needs its own "PopupMenu" and "PopupMenuButton" (or the Scroll two): without them a
+// click opens nothing (O1213; chaos_theme_test.lua holds every combo style of the client to it).
 ChaosKitComboBox < UIComboBox
   opacity: 1
   font: verdana-11px-rounded

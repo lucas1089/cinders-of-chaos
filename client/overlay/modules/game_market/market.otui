@@ -134,6 +134,11 @@ MarketPick < UIItem
 MarketCombo < ChaosKitComboBox
   height: 22
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+MarketComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+MarketComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 MarketNumber < ChaosKitTextEdit
   height: 22
   max-length: 14

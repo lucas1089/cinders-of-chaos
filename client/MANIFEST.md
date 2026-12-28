@@ -12215,6 +12215,13 @@ the map panel's margins come back and the client tells the server `done`. Rules 
 message read safely, the due steps, the glide on whole tiles, the fade, the shake, the facing
 (`cutscenelogic_test.lua` in the client loop, which also reads every scene of the server config).
 
+## Lists of the combo boxes (O1213)
+
+The base `UIComboBox` opens its list by name: `<style>PopupMenu` with rows `<style>PopupMenuButton`, or `PopupScrollMenu` and
+`PopupScrollMenuButton` with `menu-scroll: true`. A style made from `ChaosKitComboBox` does not inherit those names, so it declares
+its own two, each made from the kit's. Without them a click opens nothing and the log says "is not a defined style".
+`client_chaos_theme/chaos_theme_test.lua` reads every `.otui` and fails on a combo style without its list.
+
 ## Fixed side panel (O1199, `game_sidepanel`)
 
 Owner 2026-12-27, on a player's request: the equipment, the backpack and the skills always on the screen, "mas coloque a opção do

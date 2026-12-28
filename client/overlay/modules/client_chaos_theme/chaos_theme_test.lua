@@ -182,4 +182,73 @@ do
   end
 end
 
+-- every combo box style has the list a click opens (O1213, owner 2026-12-28: a click on "Glow on gear from" did nothing).
+-- UIComboBox.onMousePress creates "<style name>PopupMenu" ("PopupScrollMenu" with menu-scroll) and the list
+-- "<that style>Button". A style made from ChaosKitComboBox does not inherit those names: without its own two the click
+-- fails with "is not a defined style" and no list opens.
+if package.config:sub(1, 1) == '\\' then
+  dofile(here .. '../../../../tools/ci/testskip.lua').part('chaos_theme_test.lua', 'find', 'the combo box styles, no POSIX shell here')
+else
+  local base = { UIComboBox = '', ComboBox = 'UIComboBox', ComboBoxRounded = 'ComboBox' } -- the base client's combos
+  local parent, scroll, usedScroll, files = {}, {}, {}, 0
+  for k, v in pairs(base) do parent[k] = v end
+  for _, k in ipairs({ 'ComboBox', 'ComboBoxRounded' }) do
+    for _, e in ipairs({ 'PopupMenu', 'PopupMenuButton', 'PopupScrollMenu', 'PopupScrollMenuButton' }) do parent[k .. e] = '' end
+  end
+  local list = assert(io.popen('find "' .. here .. '.." -name "*.otui"'))
+  local uses = {}
+  for path in list:lines() do
+    files = files + 1
+    local stack = {} -- the open style or widget of each indentation
+    for line in io.lines(path) do
+      local code = line:gsub('\r$', '')
+      local indent, name, from = code:match('^(%s*)([%w_]+) < ([%w_]+)%s*$')
+      if not name then indent, name = code:match('^(%s*)([%w_]+)%s*$') end
+      if name then
+        for i in pairs(stack) do if i >= #indent then stack[i] = nil end end
+        stack[#indent] = name
+        if from then parent[name] = from else uses[name] = true end
+      elseif code:match('^%s*menu%-scroll: true%s*$') then
+        local at = #code:match('^%s*')
+        for i = at - 1, 0, -1 do
+          if stack[i] then
+            if i == 0 then scroll[stack[i]] = true else usedScroll[stack[i]] = true end
+            break
+          end
+        end
+      end
+    end
+  end
+  list:close()
+  eq(files > 50, true, 'the otui files of the client were read')
+  local function isCombo(name)
+    for _ = 1, 20 do
+      if name == 'UIComboBox' then return true end
+      name = parent[name]
+      if not name then return false end
+    end
+  end
+  local function scrolls(name)
+    while name do
+      if scroll[name] then return true end
+      name = parent[name]
+    end
+    return false
+  end
+  local checked = 0
+  eq(uses.UIComboBox, nil, 'a bare UIComboBox has no list style')
+  for name in pairs(parent) do
+    if name ~= 'UIComboBox' and isCombo(name) then
+      checked = checked + 1
+      local need = scrolls(name) and { 'PopupScrollMenu' } or { 'PopupMenu' }
+      if usedScroll[name] and need[1] ~= 'PopupScrollMenu' then need[2] = 'PopupScrollMenu' end
+      for _, e in ipairs(need) do
+        eq(parent[name .. e] ~= nil, true, name .. e .. ' is a style (the list of the combo box)')
+        eq(parent[name .. e .. 'Button'] ~= nil, true, name .. e .. 'Button is a style (a row of the list)')
+      end
+    end
+  end
+  eq(checked >= 12, true, 'the combo box styles were found')
+end
+
 print('chaos_theme_test: ' .. n .. ' checks ok')

@@ -191,6 +191,11 @@ PartyFinderWantCombo < ChaosKitComboBox
   $mobile:
     width: 56
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+PartyFinderWantComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+PartyFinderWantComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 PartyFinderBadge < ChaosKitBadgeDanger
 
 // a new application or a group nudge, top right of the screen; a click opens the window on its tab

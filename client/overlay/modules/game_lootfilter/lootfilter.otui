@@ -33,6 +33,11 @@ LootFilterFieldLabel < ChaosKitLabelSecondary
 LootFilterCombo < ChaosKitComboBox
   size: 168 24
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+LootFilterComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+LootFilterComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 LootFilterPreset < ChaosKitButton
   size: 104 24
   margin-right: 6
