@@ -22,8 +22,9 @@ return {
 
 	-- the heal: percent of the maximum health (mana). The tree's Healing applies as it does to potions: health through
 	-- the heal event (Player healing events), mana through the stored percent
-	healthPct = 18,
-	manaPct = 18,
+	-- (25 each since O1218, owner 2026-12-28; 18 before)
+	healthPct = 25,
+	manaPct = 25,
 	-- the storage the tree's Healing percent is read from for mana (potions_config.lua storage.healingPct); the
 	-- potions' own config is read first when it is loaded
 	healingStorage = 7102481,
