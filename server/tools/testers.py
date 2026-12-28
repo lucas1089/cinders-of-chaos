@@ -2119,7 +2119,7 @@ class ExploreIO(JourneyIO):
                                        self.foes_now(), fight)
         if why == 'pack' and self.pressing():
             pool = TC.story_pool(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))
-            if pool is not None and pool > TC.STORY_POOL:
+            if pool is not None and pool > (TC.PRESS_POOL if role == 'shield' else TC.STORY_POOL):
                 return False   # O1266
         trail = self.__dict__.setdefault('trail', [])
         recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
@@ -2203,14 +2203,14 @@ class ExploreIO(JourneyIO):
                             interrupted = True
                             break
                         if TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                        getattr(bot, 'mana_max', None), role, self.under_attack()):
+                                        getattr(bot, 'mana_max', None), role, self.under_attack(), self.foes_on() if self.story() else 0):
                             break
                         await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
                 bot.rest_potion = 0
                 rested = TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                      getattr(bot, 'mana_max', None), role, self.under_attack())
+                                      getattr(bot, 'mana_max', None), role, self.under_attack(), self.foes_on() if self.story() else 0)
                 if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
                 rested = rested and not interrupted and not TWW.fled_since(self, started)

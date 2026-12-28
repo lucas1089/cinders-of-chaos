@@ -12976,12 +12976,13 @@ What the bot does now:
   afar takes the nearest that aims at it when its target is out of view (`ranged_aim`).
 - **Chase.** A melee class chases only during the fight wait, at most `STORY_KITE_LEASH` 8 tiles from where the fight began. The steps join the trail.
 - **Retreat and rest of a melee class.** It does not step back above `STORY_PACK_POOL` health. Its rest ends at
-  `FOOT_BACK_HEALTH` whatever is at it (`rest_over`).
+  `FOOT_BACK_HEALTH` whatever is at it (`rest_over`). Any other class ends its rest with full pools and at most 3 monsters on it.
 - **Health potions.** A melee class that rests drinks them up to 80 % health. In the story it drinks at 75 % and casts its heal spell at 50 %
   (`STORY_MELEE_HEAL`): with the usual marks (70, 50) the heal spell took all of its mana and left none for its attack spells.
 - **The same spot.** After `PRESS_AFTER` 3 retreats within `PRESS_TILES` 24 tiles and `PRESS_SPAN` 600 s it no longer steps back from their
   number alone, and walks on between two fights. `PRESS_FIGHT` 150 s of fight waits round there do the same. A melee class above 70 %
-  health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back.
+  health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back:
+  `PRESS_POOL` 40 % mana for a shield bot, `STORY_POOL` 55 % health for any other.
 - **Stuck.** `held_due`: `STORY_STUCK` 900 s within `HELD_TILES` 24 tiles with no kill credit and no target done ends the row with
   "stuck: no way made", whatever its level. The hunt for a level the target asks for (`level_gate`) is left out.
 - **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).

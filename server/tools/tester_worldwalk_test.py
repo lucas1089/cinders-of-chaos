@@ -5261,7 +5261,7 @@ for _role, _pulls, _on, _off, _trail in (
 _here, _spots = (100, 100, 7), [(0.0, (90, 100, 7)), (60.0, (100, 110, 7)), (120.0, (110, 95, 7))]
 eq([_TC.press_on(*a) for a in ((_spots, _here, 130), (_spots[:2], _here, 130), (_spots, (130, 100, 7), 130), (_spots, (100, 100, 6), 130),
                                (_spots, _here, 601), (_spots, None, 130), (None, _here, 0))], [True] + [False] * 6, 'round here, lately, on this floor')
-for _mana, _spots_n, _did in ((90, 3, False), (90, 2, True), (55, 3, True)):
+for _mana, _spots_n, _did in ((90, 3, False), (90, 2, True), (50, 3, False), (40, 3, True)):
     _p = _WorldwalkRetreatProbe(regen=50)
     _p.trail, _p.mana, _p.hit_at = [(1, 0)] * 3, _mana, _p.clock
     _p.foes_now = lambda: [_foe(i, 4) for i in range(9)]
@@ -5280,6 +5280,8 @@ eq([_TC.ranged_aim(_near(*r), a) for r, a in ((((1, 6, 100, True), (2, 3, 100, T
 # the second live look (27 archers round one tile): the rest of a Warrior ends on its health, long fights press on too, and short fights then
 eq([_TC.rest_over('pack', h, 5, 100, r, at) for h, r, at in ((92, 'melee', True), (79, 'melee', False), (100, 'shield', True), (100, 'shield', False))],
    [True, False, False, False], 'a Warrior fights on once its health is up, whatever is at it')
+eq([_TC.rest_over('pack', 100, m, 100, 'shield', True, n) for m, n in ((100, 3), (100, 4), (100, 0), (60, 1))], [True, False, False, False],
+   'a full shield bot goes on with a few on it, not with a pack, an unknown number or a low shield')
 _fights = [(0.0, (95, 100, 7), 45.0), (60.0, (100, 104, 7), 45.0), (120.0, (100, 100, 7), 60.0)]
 eq([_TC.press_on(None, _here, _n, _f) for _n, _f in ((130, _fights), (130, _fights[:2]), (601, _fights))], [True, False, False], '150 s of fights round here press on')
 for _role, _hp, _spots_n, _secs in (('melee', 90, 3, _TC.PRESS_SKIRMISH), ('melee', 90, 2, _TC.STORY_SKIRMISH), ('melee', 60, 3, _TC.STORY_SKIRMISH), ('shield', 90, 3, _TC.STORY_SKIRMISH)):

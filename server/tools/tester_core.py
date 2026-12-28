@@ -711,15 +711,18 @@ def story_retreat_due(role, health, mana, mana_max, foes, fight):
     return None
 
 
-def rest_over(why, health, mana, mana_max, role, attacked):
+def rest_over(why, health, mana, mana_max, role, attacked, on=0):
     """O1266: True when a rest after a retreat may end: foot_rested, and nothing at it; a melee class goes back into the fight once its health is up,
-    whatever is at it (a Warrior at 92 % health stood 60 s among archers that took 4 health a second)"""
-    return foot_rested(why, health, mana, mana_max, role) and (role == 'melee' or not attacked)
+    whatever is at it (a Warrior at 92 % health stood 60 s among archers that took 4 health a second), and any other with at most STORY_PACK
+    monsters on it (`on`, 0 unknown): a Mystic at 100 % mana waited 60 s for one Chitterkin and three Trolls to leave it"""
+    return foot_rested(why, health, mana, mana_max, role) and (role == 'melee' or not attacked or 0 < on <= STORY_PACK)
 
 
 STORY_MELEE_HEAL = (50, 75)   # O1266: the story's heal marks (spell, potion) of a melee class with health potions: the potion first, its mana goes into
 #                               its attack spells. With HEAL_AT the heal spell took all of it: 0 to 16 % mana and 150 potions left over
 PRESS_FIGHT = 150.0   # seconds of fight waits on one spot (PRESS_TILES, PRESS_SPAN) that count as PRESS_AFTER retreats do
+PRESS_POOL = 40       # percent mana down to which a shield bot that presses on stands its ground against a pack (any other: STORY_POOL): the
+#                       Mystic of the Minas went 10 tiles on and 10 back at 50 to 55 % for 13 min, its potions filling the shield each time
 PRESS_SKIRMISH = 20   # a melee class that presses on fights this many seconds where it stands (else STORY_SKIRMISH) ...
 PRESS_TOW = 12        # ... and walks this many steps before the next such fight (else STORY_TOW), while its health is over STORY_PACK_POOL
 PRESS_AFTER = 3       # retreats on one spot (PRESS_TILES) within PRESS_SPAN seconds after which it no longer steps back from their number alone
