@@ -10285,7 +10285,7 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
-## Pair 126: twenty rings and necklaces drawn again (O1241; not built)
+## Pair 126: twenty rings and necklaces drawn again (O1241; built 2026-12-28; `PAIR_ASSETS` 126; windows-assets d21d9524 (owner 2026-12-28, card "Aprovar as 19 e publicar"))
 
 Owner 2026-12-28, on a capture of the Foxtail amulet: "arte do amuleto muito ruim", then "Aprovar e refazer as 19" for the others of the same set.
 
@@ -10293,7 +10293,14 @@ Owner 2026-12-28, on a capture of the Foxtail amulet: "arte do amuleto muito rui
   an apple, a butterfly, a crescent moon, a dragon's eye, a cobra. Ids, flags and names stay, so the server needs no gate.
 - **Art.** `client/tools/sprites/jewelry_code_art.py` draws them, 32 x 32, alpha 0 or 255, light from the top left, a dark outline round each part.
   No picture is read. All twenty pass `craft_check.py check --kind item`.
-- **Build.** `gen_jewelry_art.py pair P125/Tibia.dat P125/Tibia.spr OUT`, then `gen_jewelry_art.py live`. The next Forge lot is pair 127.
+- **Build.** `gen_jewelry_art.py pair P125/Tibia.dat P125/Tibia.spr OUT`, then `gen_jewelry_art.py live`. The next Forge lot is pair 127. md5: dat
+  bc70351edee4f2ae9ae0bbc3e1d060dc (17,324,981 bytes), spr eba8ffdf2821f9935bc0d415eafce377 (1,791,367,127 bytes, 20 sprites appended).
+- **Archive**: the pair 125 recipe with `--mtime='2026-12-28 00:00:00Z'`: 218,866,800 bytes, sha256
+  8d84c6a417d7ad215a2f5a2e167672657b4f78858d9569f8ff2ac35bec90d0f2; read back to the md5s above.
+- **Checks run here**: the 86 run lines of the live-pair job. The five pair tables of the client carry the new md5, and the minimap swatches of
+  the jewels are made again.
+- **Left.** Not seen in a client yet. Owner steps: a client package, then admin app Comandos > "Par do cliente" > Gravar 126, then the server
+  update.
 - **Tests**: `gen_jewelry_art_test.py` (the drawings, the atlas, the live check on a fake pair; CI uses the fx venv).
 
 ## Pair 125 (O1172; built 2026-12-26; `PAIR_ASSETS` 125; windows-assets 7d5ed44b (owner 2026-12-26 "pode montar e publicar o par 125"))
