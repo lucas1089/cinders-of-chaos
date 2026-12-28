@@ -205,6 +205,7 @@ function V:clearCards()
   if alive(self.ui.list) then self.ui.list:destroyChildren() end
 end
 
+-- the plain text of a card: shown until the item's tooltip is here, and with a server that does not send one (O1242)
 local function cardTooltip(card, unit, exact)
   return card.name .. '\n' .. tr('Price %s', exact(card.price)) .. (card.weight > 0 and (', ' .. weightText(card.weight, unit)) or '')
 end
@@ -224,7 +225,10 @@ function V:setCards(all)
     w:getChildById('nameLabel'):setText(clip(card.name, V.CARD_NAME_MAX))
     w:getChildById('priceLabel'):setText(V.fmt.short(card.price))
     setCoin(w:getChildById('coin'), self.state.currencyItem or (self.state.gold and GOLD_ITEM) or nil)
-    w:setTooltip(cardTooltip(card, self.unit, V.fmt.exact))
+    -- not setTooltip: the item's own tooltip takes its place (tradewindow.lua onCardHover), two plates would overlap
+    w.plainTip = cardTooltip(card, self.unit, V.fmt.exact)
+    w.priceTip = tr('Price %s', V.fmt.exact(card.price))
+    w.onHoverChange = function(widget, hovered) self:fire('hover', widget, card, hovered) end
     w.onClick = function() self:fire('select', card.key) end
     w.onMouseRelease = function(_, pos, button)
       if button == MouseRightButton then return self:fire('itemMenu', card, pos, button) end

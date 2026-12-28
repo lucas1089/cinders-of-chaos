@@ -496,7 +496,7 @@ local hooks = {
 	{"battleground.lua", 'ChaosDisplayScale.apply("battleground", player, data)', "Chaos.sendChunked(player, OPCODE, json.encode({action = action, data = data or {}}))"},
 	{"guildwar.lua", 'ChaosDisplayScale.apply("guildState", player, data)', 'Chaos.sendChunked(player, OPCODE, json.encode({action = "state", data = data}))'},
 	{"bestiary.lua", 'ChaosDisplayScale.apply("bestiaryEntry", player, data)', 'Chaos.send(player, OPCODE, "entry", data)'},
-	{"item_tooltip.lua", "ChaosDisplayScale.itemTip(tip)", 'Chaos.send(player, OPCODE, "tips", {items = out})'},
+	{"item_tooltip.lua", "ChaosDisplayScale.itemTip(tip)", "return true"}, -- tipInto: both answers (tips, the shop's tip) take their row from it
 	{"inspect.lua", "ChaosDisplayScale.itemTip(tip)", "return rows"}, -- the rows go to I.equipPackets (equip packets)
 	{"itemlink.lua", "ChaosDisplayScale.itemTip(tip)", 'reply(player, "link", {id = entry.id, tip = '},
 	{"groundloot.lua", "ChaosDisplayScale.itemTip(tip)", 'Chaos.send(player, OPCODE, "tip", reply)'},

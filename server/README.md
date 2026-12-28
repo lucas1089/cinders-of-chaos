@@ -777,7 +777,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
+| 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -16697,6 +16697,21 @@ copy of the stock lines with made-up names and says every listed name four ways.
 same checks on a real installed server's scripts and task lists. On the beta base copy all 15 normal and 11 daily
 names register and every normal task counts its first monster. Left as they are: two normal tasks share one name (the
 first one starts), and one listed monster of the base lists does not exist on the server.
+
+## Item tooltips in the NPC shop (O1242) (`item_tooltip.lua`, `data/lib/chaos_item_uses.lua`, `tests/item_uses_test.lua`, client `game_npctradewindow`)
+
+Owner 2026-12-28, on a picture of an NPC shop: hovering a rune showed its name, price and weight, not what it does.
+
+- **The request.** The client asks on opcode 113, `tip` `{cid, name}`: a shop packet holds the look (client id) and the name
+  of an item, never its server id. `T.shopItemId` (`item_tooltip_core.lua`) finds the item: by the name when its look is the
+  same, else among the items of that look by name, else the only item of that look. Several items and no name that fits: `tip`
+  is false and the card keeps its plain text. The answer is the tooltip of a plain copy of the item, built by the same code as
+  the backpack's, so class, level and pt-BR text come with it. A request costs one token of the player's tooltip budget.
+- **What a plain item is for.** `chaos_item_uses.lua` has one sentence for each rune, potion, tool, food and other stock item
+  that has no description, and says how much a container holds. The tooltip uses it only when the item type has no description.
+  The rune's magic level and the potion's level come from the same file when the engine reports 0. Every sentence has its pt-BR
+  text in `i18n_strings.lua`; the test fails when one is missing or a rune of the rune supply has no sentence.
+- **A new shop item with no description** needs its row in `chaos_item_uses.lua` and the pt-BR text.
 
 ## NPC currencies (`tools/patch_npc_currency.py`, `data/lib/chaos_npc_currency.lua`, `tests/npc_currency_test.lua`, client `game_npctradewindow`)
 

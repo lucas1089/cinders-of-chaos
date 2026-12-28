@@ -393,6 +393,75 @@ local function panelTour(view, done)
   later(1300, step)
 end
 
+-- the pointer rests on a widget for the picture: the engine reports its middle as the mouse, the widget gets its hover event
+-- (O1242). Gives back the function that ends it
+local function hoverOver(w)
+  local real = g_window.getMousePosition
+  local r = w:getRect()
+  local x, y = r.x + math.floor(r.width / 2), r.y + math.floor(r.height / 2)
+  g_window.getMousePosition = function() return {x = x, y = y} end
+  signalcall(w.onHoverChange, w, true)
+  return function()
+    if not w:isDestroyed() then signalcall(w.onHoverChange, w, false) end
+    g_window.getMousePosition = real
+  end
+end
+
+-- the first visible widget under `root` that `test` takes
+local function findWidget(root, test)
+  for _, w in ipairs(root:recursiveGetChildren()) do
+    if w:isVisible() and test(w) then return w end
+  end
+end
+
+-- pictures of the hover on the cards of the open NPC shop: a rune, a tool, an armour (the server answers with the tooltip)
+local function tradeHovers(view, done)
+  local names = {{'cinders_trade_hover_rune', 'Dispel Rune'}, {'cinders_trade_hover_tool', 'Rope'},
+    {'cinders_trade_hover_armor', 'Chain Armor'}}
+  local i = 0
+  local function step()
+    i = i + 1
+    local n = names[i]
+    if not n then return done() end
+    local card = findWidget(modules.game_npctradewindow.getWindow(), function(w)
+      return type(w.plainTip) == 'string' and w.plainTip:sub(1, #n[2]) == n[2]
+    end)
+    if not card then
+      log('fail no card ' .. n[2])
+      return step()
+    end
+    local leave = hoverOver(card)
+    later(1500, function()
+      holdStill(view, n[1], 'hover ' .. n[2], function()
+        leave()
+        later(400, step)
+      end)
+    end)
+  end
+  step()
+end
+
+-- the store with the pointer on its first card
+local function storeHover(view, done)
+  if not topBar() or not topBar().runRaw then return done() end
+  topBar().runRaw('Store')
+  later(3500, function()
+    local card = findWidget(rootWidget, function(w) return w.sel ~= nil and w.offerData ~= nil end)
+    if not card then
+      log('store hover: no card')
+      return done()
+    end
+    local leave = hoverOver(card)
+    later(900, function()
+      holdStill(view, 'cinders_store_hover', (tostring(card:getTooltip()):gsub('%s+', ' ')), function()
+        leave()
+        closeStrayWindows()
+        done()
+      end)
+    end)
+  end)
+end
+
 -- Test-only conversation and stock, using the in-game renderer. No messages
 -- or purchase requests are sent to an NPC, and no character data is changed.
 local function npcTour(view, done)
@@ -423,16 +492,18 @@ local function npcTour(view, done)
     holdStill(view, 'cinders_npc', 'sample dialogue', function()
       local rows = {}
       for _, item in ipairs({{266, 'Health Potion', 50}, {268, 'Mana Potion', 50}, {2854, 'Backpack', 20},
-          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}}) do
+          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}, {3148, 'Dispel Rune', 30}}) do
         rows[#rows + 1] = {Item.create(item[1]), item[2], 250, item[3], 0}
       end
       signalcall(g_game.onOpenNpcTrade, rows)
       signalcall(g_game.onPlayerGoods, 1200, {})
       later(900, function()
         holdStill(view, 'cinders_trade', 'sample stock', function()
-          signalcall(g_game.onCloseNpcTrade)
-          w:destroy()
-          done()
+          tradeHovers(view, function()
+            signalcall(g_game.onCloseNpcTrade)
+            w:destroy()
+            storeHover(view, done)
+          end)
         end)
       end)
     end)
