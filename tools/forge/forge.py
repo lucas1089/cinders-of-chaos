@@ -914,6 +914,17 @@ def _make_handler(app: ForgeApp):
                         return
                     self._send_bytes(png, "image/png", 200)
                     return
+                if path == "/api/sprite/monster":  # a monster with its colours, by id or name; `look` draws one the list does not have
+                    lk = app.monsters.picture_of(q("m", "")) or {"type": int(q("look", "0") or "0")}
+                    if lk["type"]:
+                        png = app.sprites.render_outfit_png(lk["type"], direction=q("dir", "s"), phase=int(q("phase", "0") or "0"), **{k: lk[k] for k in ("head", "body", "legs", "feet", "addons") if k in lk})
+                    else:
+                        png = app.sprites.render_item_png(lk.get("item", 0))
+                    if png is None:
+                        self._send_empty(HTTPStatus.NO_CONTENT)
+                        return
+                    self._send_bytes(png, "image/png", 200)
+                    return
                 if path == "/api/looks/overview":
                     self._send_json(app.looks.overview())
                     return
@@ -1629,10 +1640,18 @@ def _make_handler(app: ForgeApp):
     return ForgeHandler
 
 
+class ForgeServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request: Any, client_address: Any) -> None:
+        """a page that was closed or loaded again before its answer is no fault: the work was done, nobody waits for the words"""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            super().handle_error(request, client_address)
+
+
 def create_server(port: int = 8765, config_path: Optional[Path] = None, cfg: Optional[ForgeConfig] = None) -> Tuple[ThreadingHTTPServer, ForgeApp]:
     app = ForgeApp(cfg=cfg, config_path=config_path)
-    server = ThreadingHTTPServer(("127.0.0.1", int(port)), _make_handler(app))
-    server.daemon_threads = True
+    server = ForgeServer(("127.0.0.1", int(port)), _make_handler(app))
     return server, app
 
 

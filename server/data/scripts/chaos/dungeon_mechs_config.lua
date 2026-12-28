@@ -9,6 +9,9 @@
 --   bearers  a pack leader with more health carries each part of the key
 --   totems   a totem heals the monsters round it until it is broken
 --   carry    take the flame at the source and bring it to each hearth before it goes out
+--   echo     four skulls in one room play a tune; use them in the same order. One more note each time
+--   race     egg nests in rooms apart: all of them open within `lasts` seconds of the first, or they close again
+--   feast    a basin drinks `feed` deaths within `radius`; using it calls `count` monsters, `calls` times at most
 --   altars   optional: each one broken takes `boss` percent of the boss's health. Never holds the gate
 -- seconds: what the mechanism adds to a run (dungeons_difficulty.lua D.runSeconds `mech`)
 return {
@@ -24,7 +27,7 @@ return {
 	sting = 0.10, -- of the full health: a wrong lever
 	most = 0.4, -- of the health that is left: nothing here kills by itself
 	wave = {health = 0.7}, -- a called monster against one of the dungeon's packs; no loot
-	effects = {place = 11, done = 40, wrong = 12, wave = 11, bearer = 13, carry = 37},
+	effects = {place = 11, done = 40, wrong = 12, wave = 11, bearer = 13, carry = 37, feast = 1},
 
 	areas = {
 		cellars = {kind = "light", need = 3, seconds = 30, id = 25531, gone = 25532, count = 3,
@@ -52,6 +55,16 @@ return {
 			name = "Keybearer",
 			title = "Take the halves of the key",
 			start = "Two Keybearers carry the halves of the sanctum key. Find them."},
+		gaol = {kind = "echo", need = 3, seconds = 45, id = 7058, gone = 7059, first = 2, radius = 7, noteMs = 700, every = 6, idle = 8,
+			notes = {19, 20, 22, 24}, -- CONST_ME_SOUND_GREEN, _RED, _YELLOW, _BLUE
+			title = "Answer the song of the skulls",
+			start = "Four skulls in one room sing a short tune. Listen, then use them in the same order. Three tunes, each one longer."},
+		barrow = {kind = "race", need = 3, seconds = 60, id = 14776, gone = 14782, lasts = 90, count = 2,
+			title = "Break the nests before they close",
+			start = "Three nests feed the brood. Break all of them within 90 seconds, or they close again."},
+		masquerade = {kind = "feast", need = 3, seconds = 60, id = 9441, gone = 9440, feed = 6, radius = 5, count = 3, calls = 3,
+			title = "Fill the blood basins",
+			start = "Three basins drink whatever dies beside them. Fight next to each one. Use a basin to call guests to it."},
 		throne = {kind = "altars", need = 3, optional = true, seconds = 0, id = 24165, gone = 24156, boss = 10, count = 4,
 			title = "Break the altars that feed the wyrm",
 			start = "Three altars feed the chained wyrm. Each one you break takes a tenth of its life."}
@@ -68,6 +81,13 @@ return {
 		valve = "The fire dies here. %d of %d.",
 		bearer = "A piece of the key is yours. %d of %d.",
 		totem = "A totem falls. %d of %d.",
+		tune = "The skulls accept the tune. %d of %d.",
+		sour = "Wrong skull. Listen to the tune again.",
+		nest = "A nest breaks. %d of %d.",
+		nestTime = "The nests close again in %d seconds.",
+		knit = "The nests closed again. %d of %d.",
+		basin = "The basin is full and burns. %d of %d.",
+		thirst = "The basin wants %d more deaths beside it.",
 		altar = "The altar breaks. The boss loses %d%% of its life.",
 		altarGuard = "Something guards the altar. Kill it, then break the altar.",
 		altarLate = "The boss is already awake. The altar is cold.",

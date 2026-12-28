@@ -47,10 +47,12 @@ O resumo das 09:00 mostra quantas sugestões esperam a sua decisão.
 O bot publica sozinho os posts de `announcements.json` no canal de anúncios, na hora de São Paulo de cada um. Os textos são só
 os que você aprovou: um texto novo entra pelo repositório, depois da sua aprovação.
 
+- Cada post leva o card do dia: o campo `card` é o nome de uma imagem da pasta `cards/`. Sem conseguir ler o card, o bot não
+  publica só o texto: ele avisa você por DM e tenta de novo.
 - Cada post sai uma vez só, mesmo que o bot reinicie. Você recebe uma DM quando ele sai.
 - Se o bot estava desligado e passou mais de 60 minutos da hora, o post não sai e você recebe uma DM.
 - Se o bot parou no meio do envio, ele pede que você confira no canal e não publica de novo.
-- O bot precisa de **Ver canal** e **Enviar mensagens** no canal. Ele confere isso ao iniciar e avisa por DM se falta algo.
+- O bot precisa de **Ver canal**, **Enviar mensagens** e **Anexar arquivos** no canal. Ele confere isso ao iniciar e avisa por DM se falta algo.
 
 `/anuncios lista` mostra os posts, `/anuncios mudar id quando` troca a hora (por exemplo `28/12/2026 20:00`) e
 `/anuncios cancelar id` impede um post de sair.

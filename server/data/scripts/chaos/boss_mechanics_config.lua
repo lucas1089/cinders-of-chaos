@@ -400,6 +400,54 @@ local CFG = {
 			},
 			ref = {health = 163000, dps = 1100, uptime = 1, players = 1, limit = 900, solo = true}
 		},
+		-- the dungeons 14-16 (O1203)
+		["gaoler karrow the keyless"] = {
+			label = "Karrow", size = 2, element = "death", difficulty = 0.2, every = 9500,
+			fair = {refLevel = 400},
+			telegraphs = {
+				{key = "gaol_charge", label = "Gaol Charge", kind = "line", halfWidth = 1, length = 9, share = 0.35, hit = "shadow_eruption",
+					fallback = "CONST_ME_MORTAREA", tip = "He lowers his lance along a line: sidestep."},
+				{key = "crow_storm", label = "Crow Storm", kind = "circle", radius = 3, share = 0.35, hit = "shadow_hit",
+					fallback = "CONST_ME_MORTAREA", tip = "Crows circle him: get 3 tiles away."}
+			},
+			debuff = {key = "shackles", label = "Shackles", perStack = 0.03, max = 6, everyMs = 2500, decayMs = 6000,
+				tip = "His blows stack Shackles (+3% damage taken each): step away now and then."},
+			ref = {health = 230000, dps = 1535, uptime = 1, players = 1, limit = 900, solo = true}
+		},
+		["ysmera the shroudmother"] = {
+			label = "Ysmera", size = 2, element = "earth", difficulty = 0.2, every = 9500,
+			fair = {refLevel = 700},
+			telegraphs = {
+				{key = "web_spray", label = "Web Spray", kind = "cone", length = 6, spread = 3, share = 0.35, hit = "venom_splash",
+					fallback = "CONST_ME_GREEN_RINGS", tip = "She spits a cone of web: step to her side."},
+				{key = "falling_eggs", label = "Falling Eggs", kind = "puddles", count = 3, onPlayers = 1, radius = 1, share = 0.3,
+					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "Eggs fall on you and beside you: step off."}
+			},
+			adds = {
+				{at = 0.5, mode = "immune", type = WARD, name = "Silk Anchor", count = 2, health = 44000,
+					healthPerExtra = 0, text = "%s hides in her silk: break the 2 Silk Anchors!",
+					doneText = "The anchors snap: %s can be hurt again!",
+					tip = "At 50% she takes no damage until the 2 Silk Anchors die (about 15 s each alone)."}
+			},
+			ref = {health = 445000, dps = 2966, uptime = 1, players = 1, limit = 900, solo = true}
+		},
+		["cerevane the waxen host"] = {
+			label = "Cerevane", size = 2, element = "fire", difficulty = 0.2, every = 9500,
+			fair = {refLevel = 1150},
+			telegraphs = {
+				{key = "candle_cross", label = "Candle Cross", kind = "cross", halfWidth = 1, share = 0.4, hit = "fire_explosion",
+					fallback = "CONST_ME_FIREAREA", tip = "Fire runs through him in a cross: stand on a diagonal."},
+				{key = "dripping_wax", label = "Dripping Wax", kind = "follow", radius = 2, followMs = 1500, share = 0.35, hit = "meteor_strike",
+					fallback = "CONST_ME_FIREAREA", tip = "It follows you, then stops: walk out."}
+			},
+			timed = {
+				{key = "last_toast", label = "Last Toast", kind = "soak", radius = 2, total = 0.3, min = 1, missShare = 0.4,
+					every = 45000, below = 0.8, hit = "fire_explosion", fallback = "CONST_ME_FIREAREA",
+					text = "%s raises the Last Toast! Stand in the circle!",
+					tip = "Stand in the circle: alone you take 30% of your health; nobody in it: 40% to all."}
+			},
+			ref = {health = 904000, dps = 6024, uptime = 1, players = 1, limit = 900, solo = true}
+		},
 		["vaelith the fallen seraph"] = {
 			label = "Vaelith", size = 2, element = "holy", difficulty = 0.2, every = 9500,
 			fair = {refLevel = 1600},
@@ -489,7 +537,7 @@ local CFG = {
 					text = "%s rings the Last Watch! Destroy the Watch Bell!",
 					tip = "A Watch Bell rises while he rings: kill it (about 5 s alone) before the cast ends."}
 			},
-			ref = {health = 975000, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 973000, heal = 0, dps = 7601, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["sister morvane of cinders"] = {
 			label = "Sister Morvane", size = 2, element = "fire", difficulty = 0.25, every = 9500,
@@ -505,7 +553,7 @@ local CFG = {
 					healthPerExtra = 0, text = "%s kneels between 2 Votive Pyres: put them out!", doneText = "The pyres go out!",
 					tip = "At 50% she takes 60% less damage until the 2 Votive Pyres die (about 8 s each alone)."}
 			},
-			ref = {health = 1560000, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 1557000, heal = 0, dps = 10908, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["the hollow colossus"] = {
 			label = "The Colossus", size = 2, element = "physical", difficulty = 0.3, every = 9500,
@@ -521,7 +569,7 @@ local CFG = {
 					healthPerExtra = 0, text = "%s draws on 3 Hollow Keystones: break them!", doneText = "The keystones crack!",
 					tip = "At 50% it hits 12% harder for each living Hollow Keystone (about 5 s each alone)."}
 			},
-			ref = {health = 2132000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 2128000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		["vharkul the embered tyrant"] = {
 			label = "Vharkul", size = 2, element = "fire", difficulty = 0.33, every = 9000,
@@ -546,7 +594,7 @@ local CFG = {
 					tip = "Below 50% an Embered Decree rises while he speaks: kill it (about 5 s alone) before the cast ends."}
 			},
 			softEnrage = {at = 300, perMin = 0.1, maxMult = 1.6, text = "%s loses patience: every minute he hits harder!"},
-			ref = {health = 2436000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
+			ref = {health = 2432000, heal = 0, dps = 13536, uptime = 0.85, players = 1, limit = 600, solo = true}
 		},
 		-- the realm bosses (realmwar_config.lua boss): open ground, many players; the reference is five of level 2000
 		["fallen seraph"] = {

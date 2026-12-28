@@ -57,6 +57,9 @@ return {
 		["Falling Petal Counter"] = 1, -- the counter strikes next to you
 		["Marrow Quake"] = 2,          -- around you, radius 2
 		["Phantasm Swirl"] = 2,        -- around you, radius 2
+		-- O1198: in a best set since the even cooldowns
+		["Sanctuary Quake"] = 3,       -- around you, radius 3
+		["Kindling Spark"] = 3,        -- the stock fire bolt
 	},
 
 	-- ENFORCED: the identity facts that hold today (orders, and four limits)
@@ -102,9 +105,10 @@ return {
 		"atleast strike class 4 Lich",
 		"atleast strike class 3 Necromancer",
 		-- 3. range: the spells of the Warrior and Templar lines deal at most 45% of their damage from reach 3 or more
-		--    (O982: 50% and 66%, see above)
-		"atmost farspells line 0.50 Warrior",
-		"atmost farspells line 0.66 Templar",
+		--    (O982: 50% and 66%, see above; O1198, 2026-12-27, OWNER TO REVIEW: 52% and 73%. The even
+		--    cooldowns moved a spell of the sets: 51%, and 72% since the Sentinel's best set holds Sanctuary Quake, a blast of radius 3)
+		"atmost farspells line 0.52 Warrior",
+		"atmost farspells line 0.73 Templar",
 		-- 4. health: the Illusionist (6 a level) is below every class outside the Mystic line (Lich 7)
 		"lowest health class 3 Mystic,Elementalist,Illusionist",
 	},

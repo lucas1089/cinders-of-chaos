@@ -4008,6 +4008,7 @@ exit 0
         for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'announce_core.py', 'announcements.json', 'claude_client.py', 'changes_export.py', 'requirements.txt',
                   '.env.example'):
             shutil.copy(os.path.join(HERE, 'discord_bot', f), bsrc)
+        shutil.copytree(os.path.join(HERE, 'discord_bot', 'cards'), os.path.join(bsrc, 'cards'))
         for f in ('chaos-discordbot.service', 'chaos-discordbot-sync.service', 'chaos-discordbot-sync.timer',
                   'chaos.logrotate'):
             shutil.copy(os.path.join(HERE, f), os.path.join(repo, 'server', 'deploy', f))
@@ -4095,6 +4096,8 @@ exit 0
         check('installing python3-venv' in r.stdout, 'the install put python3-venv in first')
         for f in ('bot.py', 'bot_core.py', 'suggest_core.py', 'announce_core.py', 'announcements.json', 'claude_client.py'):
             check(os.path.exists(os.path.join(botdir, 'app', f)), 'install copies ' + f)
+        check(sorted(os.listdir(os.path.join(botdir, 'app', 'cards'))) == sorted(os.listdir(os.path.join(HERE, 'discord_bot', 'cards'))),
+              'install copies the cards of the scheduled posts')
         check(stat.S_IMODE(os.stat(envf).st_mode) == 0o600, 'the settings file is mode 600')
         check('DISCORD_TOKEN=' in open(envf).read(), 'the settings file starts from .env.example')
         unit = open(os.path.join(sysd, 'chaos-discordbot.service')).read()

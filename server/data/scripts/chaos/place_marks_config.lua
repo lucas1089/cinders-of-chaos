@@ -10,7 +10,9 @@ return {
 	-- where the labels come from: the hunt teleports of the hall, their ways back, the floor and quest labels
 	-- (hunt_teleports.lua), the city portals (cityportals.lua) and the fixed tile labels (tile_labels.lua). A player
 	-- whose client draws the labels gets none of the old orange server texts of these sources.
-	sources = {hunts = true, portals = true, tiles = true},
+	sources = {hunts = true, portals = true, tiles = true, campaign = true, found = true},
+	-- `campaign`: the waypoint stones, the portals and the ways back of the campaign map (campaign.lua, O1197); `found`: the
+	-- name over an object of `find` (`foundLabels`)
 	-- at most this many labels in one list (the hall has about 150 teleports; the list goes out once per login)
 	maxLabels = 800,
 	-- the list is built again at most this often (ms): a hideout or guild hall portal placed later is in the next one
@@ -60,6 +62,14 @@ return {
 	find = {
 		roulette = {18562, 18563, 18564, 18565, 18566},
 		forge = {38820, 38821, 38822, 38823, 38824, 38825, 38826},
+	},
+	-- the text over an object of `find`, by action id (O1197: a bare lever read as decoration)
+	foundLabels = {
+		[18562] = {en = "Boss Roulette", pt = "Roleta dos Chefes"},
+		[18563] = {en = "Exercise Roulette", pt = "Roleta de Treino"},
+		[18564] = {en = "Premium Roulette", pt = "Roleta Premium"},
+		[18565] = {en = "Crystal Roulette", pt = "Roleta de Cristal"},
+		[18566] = {en = "Crystal Roulette", pt = "Roleta de Cristal"},
 	},
 	-- at most this many marks of one action id (a roulette copied into a second town keeps both; the campaign world
 	-- has seven cities, each with its crafting tables, O987)

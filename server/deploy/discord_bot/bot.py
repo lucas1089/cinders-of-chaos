@@ -500,13 +500,15 @@ class BugBot(discord.Client):
                                 '`/anuncios mudar` com outra hora.' % (p['id'], ac.label_at(ac.at_of(self.store, p))))
         for p in send:
             try:
+                card = ac.read_card(p)  # never the text alone when the post has a card
                 ch = self.get_channel(self.announce_channel_id) or await self.fetch_channel(self.announce_channel_id)
             except Exception as e:  # nothing was sent: tried again until the post is late
                 await self.announce_failed(p, e)
                 continue
             ac.set_state(self.store, p['id'], 'sending')
             try:
-                await ch.send(p['text'], allowed_mentions=NO_PINGS)
+                kw = {'file': discord.File(io.BytesIO(card), filename=p['card'])} if card else {}
+                await ch.send(p['text'], allowed_mentions=NO_PINGS, **kw)
             except (discord.Forbidden, discord.NotFound) as e:  # refused, so not in the channel
                 ac.set_state(self.store, p['id'], '')
                 await self.announce_failed(p, e)
@@ -524,9 +526,10 @@ class BugBot(discord.Client):
         log.error('announcement %s not sent: %s', p['id'], type(e).__name__)
         if p['id'] not in self.announce_told:
             self.announce_told.add(p['id'])
-            await self.dm_owner('Não consegui publicar o anúncio `%s` em <#%d> (%s). O bot precisa de Ver canal e Enviar '
-                                'mensagens nesse canal. Tento de novo até %d minutos depois da hora.'
-                                % (p['id'], self.announce_channel_id, type(e).__name__, ac.LATE_MINUTES))
+            await self.dm_owner('Não consegui publicar o anúncio `%s` em <#%d> (%s). O bot precisa de Ver canal, Enviar '
+                                'mensagens e Anexar arquivos nesse canal. Tento de novo até %d minutos depois da hora.'
+                                % (p['id'], self.announce_channel_id,
+                                   e if isinstance(e, ac.AnnounceError) else type(e).__name__, ac.LATE_MINUTES))
 
     async def retry_loop(self):
         """Messages whose classification failed (the Claude API down) are read again every 10 minutes (audit

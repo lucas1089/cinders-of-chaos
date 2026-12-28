@@ -552,7 +552,7 @@ async def find_channel():
 async def announcements():
     """O1120: a post goes out once, a refused one is tried again, a doubtful or late one never goes out by itself."""
     import datetime
-    texts, sent, fault = [], [], []
+    texts, sent, fault, files = [], [], [], []
 
     async def dm(t):
         texts.append(t)
@@ -564,13 +564,14 @@ async def announcements():
             if fault:
                 raise fault[0]
             sent.append(text)
+            files.append(kw.get('file'))
 
     b = bot.BugBot.__new__(bot.BugBot)
     b.dm_owner, b.get_channel = dm, lambda cid: Channel()
     at = datetime.datetime(2026, 12, 27, 18, 0)
 
     def fresh():
-        texts.clear(), sent.clear(), fault.clear()
+        texts.clear(), sent.clear(), fault.clear(), files.clear()
         b.store = core.Store()
         b.announce_channel_id, b.announce_told = 7, set()
         b.announcements = [{'id': 'a', 'at': at, 'text': 'oi'}]
@@ -597,6 +598,17 @@ async def announcements():
     await b.announce_tick(at + datetime.timedelta(hours=5))
     await b.announce_tick(at + datetime.timedelta(hours=5))
     check(not sent and len(texts) == 1 and '/anuncios mudar' in texts[0], 'late: not sent, one DM')
+    # owner 2026-12-27: the day's card goes out with the text; without its card the post waits and the owner hears of it
+    fresh()
+    b.announcements[0]['card'] = 'beta.pt-BR.jpg'
+    await b.announce_tick(at)
+    check(sent == ['oi'] and files[0] is not None, 'the card is attached')
+    fresh()
+    b.announcements[0]['card'] = 'missing.jpg'
+    await b.announce_tick(at)
+    await b.announce_tick(at)
+    check(not sent and len(texts) == 1 and 'missing.jpg' in texts[0] and not b.store.meta_get('announce:a'),
+          'no card: no text alone, one DM, tried again')
 
 
 asyncio.run(scenario())

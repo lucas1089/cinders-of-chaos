@@ -1707,7 +1707,7 @@ do
 			end
 		end
 	end
-	check(found == 4, "the solo soaks were found (" .. found .. ")")
+	check(found == 5, "the solo soaks were found (" .. found .. ")")
 end
 
 print(string.format("boss_mechanics_test: %d checks, %d failures", count, failures))

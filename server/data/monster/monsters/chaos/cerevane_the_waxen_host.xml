@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Boss of The Waxen Masquerade (generated dungeon 16, level 1150): the candles on his crown burn down with his guests. Spawned by areagen.lua at the unlock of each run, health x its healthMult and damage x1.4 there; mechanics in boss_mechanics_config.lua. server/README.md "Dungeons of the levels between (O1203)". -->
+<monster name="Cerevane the Waxen Host" nameDescription="Cerevane the Waxen Host" race="undead" experience="82000" speed="60" manacost="0">
+	<health now="15200" max="15200"/>
+	<look type="1424" corpse="6068"/>
+	<level min="1240" max="1260"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-950" max="-1420"/>
+		<attack name="fire" interval="2000" chance="25" range="7" radius="2" target="1" min="-850" max="-1270">
+			<attribute key="shootEffect" value="fire"/>
+			<attribute key="areaEffect" value="firearea"/>
+		</attack>
+		<attack name="death" interval="2000" chance="25" radius="4" target="0" min="-850" max="-1250">
+			<attribute key="areaEffect" value="mortarea"/>
+		</attack>
+	</attacks>
+	<defenses armor="101" defense="101"/>
+	<elements>
+		<element physicalPercent="25"/>
+		<element deathPercent="55"/>
+		<element firePercent="40"/>
+		<element earthPercent="20"/>
+		<element energyPercent="15"/>
+		<element icePercent="-15"/>
+		<element holyPercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Dance until the wax runs out."/>
+		<voice sentence="No guest leaves before the last toast."/>
+		<voice sentence="Take off your face."/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="70" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="9" chance="100000"/><!-- crystal coin -->
+		<item id="3983" chance="4440"/>
+		<item id="2495" chance="4440"/>
+		<item id="2469" chance="4440"/>
+		<item id="7894" chance="4440"/>
+		<item id="8888" chance="4440"/>
+		<item id="2500" chance="4440"/>
+		<item id="2472" chance="4440"/>
+		<item id="8885" chance="4440"/>
+		<item id="8884" chance="4440"/>
+		<item id="5462" chance="4290"/>
+		<item id="2644" chance="4290"/>
+		<item id="11118" chance="4290"/>
+		<item id="11240" chance="4290"/>
+		<item id="2537" chance="4290"/>
+		<item id="2514" chance="4290"/>
+		<item id="2499" chance="4290"/>
+	</loot>
+</monster>

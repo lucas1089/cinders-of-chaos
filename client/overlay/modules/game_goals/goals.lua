@@ -715,7 +715,10 @@ local function anchorTracker()
   if map0 and mini and not mini:isDestroyed() and not dockOpen then
     local m0 = map0:getRect()
     local others = dock and dock.liftedRects and dock.liftedRects() or nil
-    local dx, dy = V.trackerDock(m0, mini:getRect(), tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120,
+    -- left of the fixed side panel (game_sidepanel, O1199), which stands under the minimap
+    local side = modules.game_sidepanel
+    local at = side and side.dockRect and side.dockRect(mini:getRect()) or mini:getRect()
+    local dx, dy = V.trackerDock(m0, at, tracker:getWidth(), tracker:getHeight(), 8, m0.y + m0.height - 120,
       others)
     if dx then
       tracker:breakAnchors()

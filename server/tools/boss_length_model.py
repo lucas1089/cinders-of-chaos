@@ -122,8 +122,8 @@ POCKET_HEAL_MAX = 0.12        # no pocket boss heals more than this share of it,
 POCKET_TOL = 0.03             # the kill time of every size, with the mechanics' factor, within 3% of the plan (the factor's floor and rounding)
 POCKET_WEAK = 0.75            # the weakest class deals this share of the median (class_dps_model.py keeps every class within 25%)
 POCKET_WEAK_SHARE = 0.6       # and finishes alone within this share of the pocket's limit (pocketboss_config.lua minutes x 60)
-# the five generated dungeons: id, player level (dungeon level + 25), boss level, file health (the monster file's, README "Solo kill times")
-DUNGEON_BOSSES = (('cellars', 75, 150, 3100), ('cloister', 125, 200, 4500), ('priory', 325, 400, 8200), ('vault', 825, 900, 14800), ('marrow', 1025, 1100, 15000), ('crucible', 1325, 1400, 15500),
+# the eleven generated dungeons: id, player level (dungeon level + 25), boss level, file health (the monster file's, README "Solo kill times")
+DUNGEON_BOSSES = (('cellars', 75, 150, 3100), ('cloister', 125, 200, 4500), ('priory', 325, 400, 8200), ('gaol', 425, 500, 9800), ('barrow', 725, 800, 13200), ('vault', 825, 900, 14800), ('marrow', 1025, 1100, 15000), ('masquerade', 1175, 1250, 15200), ('crucible', 1325, 1400, 15500),
                   ('sanctum', 1625, 1700, 16000), ('throne', 2025, 2100, 16000))
 
 

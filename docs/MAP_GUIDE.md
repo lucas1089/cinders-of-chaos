@@ -780,8 +780,11 @@ the rift slots use 20480-21503 and every other runtime area 2000-15359. Cells of
 | The Dim Cellars (11, level 50; O1174) | 25344, 24576, 9 | 104 x 84, 1 |
 | The Sporebound Cloister (12, level 100; O1174) | 25088, 24832, 9 | 104 x 84, 1 |
 | The Unlit Priory (13, level 300; O1174) | 25344, 24832, 9 | 104 x 84, 1 |
+| The Crowfoot Gaol (14, level 400; O1203) | 24576, 25088, 9 | 104 x 84, 1 |
+| The Silkbound Barrow (15, level 700; O1203) | 24832, 25088, 9 | 104 x 84, 1 |
+| The Waxen Masquerade (16, level 1150; O1203) | 25088, 25088, 9 | 104 x 84, 1 |
 
-The block has room for eight more cells (rows y 25088 and 25344; 25088, 24576 holds the
+The block has room for five more cells (25344, 25088 and the row y 25344; 25088, 24576 holds the
 Weekly Challenge, built at startup with the week's seed, not one of `areagen_config.lua` areas). `tests/areagen_test.lua`
 holds every area to one of the two blocks and apart from the others.
 

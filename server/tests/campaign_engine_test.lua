@@ -342,6 +342,15 @@ eq(#created, 1, "one waypoint stone")
 local stone = created[1]
 check(stone.id == 1387 and stone.item.aid == 47131 and not (stone.x == 48 and stone.y == 48), "the stone: forcefield, aid 47131, on a free tile")
 check(math.max(math.abs(stone.x - 50), math.abs(stone.y - 50)) == 2, "the stone stands 2 tiles from the temple")
+-- O1197: every teleport of the map says where it leads
+do
+	local at = {}
+	for _, l in ipairs(X.placeLabels()) do
+		at[key(l.pos.x, l.pos.y, l.pos.z)] = l
+	end
+	check(at[key(stone.x, stone.y, 7)] and at[key(stone.x, stone.y, 7)].pt == "Pedra de viagem: ir para as caçadas", "a text over the waypoint stone")
+	check(at[key(52, 52, 7)] and at[key(52, 52, 7)].pt == X.portals[key(52, 52, 7)].name, "a room portal names its zone")
+end
 globals.ChaosCampaignStartup.onStartup()
 eq(#created, 1, "a second startup reuses the stone")
 -- the city NPCs: one timer a startup with NPCs (the first startup of another map set none), our own NPCs of the known
@@ -1057,6 +1066,42 @@ do
 	r.pos = Position(stone.x + 1, stone.y, 7)
 	registry.ChaosCampaignExtended.onExtendedOpcode(r, 131, {action = "go", data = {z = "z1"}})
 	check(sent[#sent].data.ok == true and r.pos.x == 100, "after a reload: travel from the stone (" .. tostring(sent[#sent].data.text) .. ")")
+end
+-- ---------------------------------------------------------------- O1197: the 3 x 3 waypoint seal of the map
+do
+	local city = X.idx.cities[1]
+	city.waypoint = {x = 300, y = 300, z = 7}
+	for x = 299, 301 do
+		for y = 299, 301 do
+			tiles[key(x, y, 7)] = {ground = mkItem(351), items = {}, flags = {}}
+		end
+	end
+	local made = #created
+	X.setup()
+	eq(#created, made, "the seal lies on the map: no forcefield is made")
+	for x = 299, 301 do
+		for y = 299, 301 do
+			eq(tiles[key(x, y, 7)].ground.aid, 47131, "every tile of the seal opens the window")
+		end
+	end
+	local w = mkPlayer("Seal", 93, {x = 299, y = 300, z = 7})
+	local before = #sent
+	stepOn(w, {x = 299, y = 300, z = 7}, {x = 298, y = 300, z = 7}, 47131)
+	eq(#sent, before + 1, "stepping on opens the window")
+	stepOn(w, {x = 300, y = 300, z = 7}, {x = 299, y = 300, z = 7}, 47131)
+	eq(#sent, before + 1, "a step within the seal does not open it again")
+	stepOn(w, {x = 300, y = 300, z = 7}, {x = 100, y = 100, z = 7}, 47131)
+	eq(#sent, before + 1, "an arrival by teleport does not open it")
+	-- the start of a hunt has one too
+	local cp = X.idx.zones[1].copies[1]
+	cp.waypoint = {x = cp.start.x + 2, y = cp.start.y, z = cp.start.z}
+	X.setup()
+	eq(tiles[key(cp.waypoint.x + 1, cp.waypoint.y + 1, cp.waypoint.z)].ground.aid, 47131, "the seal of a hunt")
+	w.pos = Position(cp.waypoint.x, cp.waypoint.y, cp.waypoint.z)
+	stepOn(w, cp.waypoint, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
+	eq(#sent, before + 1, "two tiles away is no step")
+	stepOn(w, {x = cp.waypoint.x + 1, y = cp.waypoint.y, z = cp.waypoint.z}, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
+	check(#sent == before + 2 and sent[#sent].action == "list", "walking onto it opens the window")
 end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

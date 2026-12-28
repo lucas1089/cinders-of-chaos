@@ -4,7 +4,7 @@
      are written by tools/waystone_endgame_model.py (write-bosses: the median class kills it in 210 s and lives 36 s under its
      hits at the tier's level); the loot of its drop table is in content_rewards.lua (branch band), so this file lists a coin only. -->
 <monster name="The Hollow Colossus" nameDescription="The Hollow Colossus" race="undead" experience="83000" speed="260" manacost="0">
-	<health now="2132000" max="2132000" />
+	<health now="2128000" max="2128000" />
 	<look type="204" corpse="6068" />
 	<targetchange interval="8000" chance="5" />
 	<flags>

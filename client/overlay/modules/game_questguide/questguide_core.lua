@@ -2,7 +2,7 @@
 -- client/MANIFEST.md "game_questguide"). No engine calls.
 --
 -- The wisp: a small ember spirit drawn by client/tools/gen_questguide_art.py (8 phases of 100 ms, light from the top left,
--- alpha 0 / 144 / 255). It floats a few tiles ahead of the character on the way to the target:
+-- alpha 0 / 144 / 255). It floats beside the character, one tile ahead on the way to the target:
 --   * the target: the server's (main quest step or the first quest goal, opcode 123), or a map marker the player picked
 --     (game_mapmarkers: Ctrl+click on the minimap), which wins until it is reached or cleared;
 --   * the way: the client's own path search on the map it knows (g_map.findPath); the wisp sits LEAD tiles along it;
@@ -16,8 +16,9 @@ QuestGuideCore = QuestGuideCore or {}
 local C = QuestGuideCore
 
 C.OPCODE = 123
-C.LEAD = 3              -- tiles ahead along the path
-C.STRAIGHT = 3          -- tiles toward the target when there is no path (past the arrow, C.NEAR)
+C.LEAD = 1              -- tiles ahead along the path: beside the character (owner 2026-12-28, O1206; 3 before)
+C.STRAIGHT = 1          -- tiles toward the target when there is no path (between the character and the arrow, C.NEAR)
+C.LIFT = 0.28           -- share of a tile the wisp floats over its tile: under the arrow two tiles north, clear of the body
 C.NEAR = 2              -- tiles from the character to the arrow
 C.FRAMES = 8            -- phases of the wisp strip
 C.FRAME_MS = 100        -- ms per phase (docs/SPRITE_STYLE.md: 100 ms phases)
@@ -107,6 +108,23 @@ function C.goalTile(me, t, dirs, lead, straight)
   if d == 0 then return { x = me.x, y = me.y, z = me.z }, 'here' end
   local k = math.min(straight, d) / d
   return { x = me.x + math.floor(dx * k + 0.5), y = me.y + math.floor(dy * k + 0.5), z = me.z }, 'line'
+end
+
+-- the wisp's square on a tile of `tile` px, and its goal point in screen px: the goal tile (dx, dy from the character), lifted;
+-- a diagonal step is drawn as far as a straight one (the arrow's ring is round too, C.indicator).
+-- Measured from the character as drawn (the middle of the view), so the wisp walks along and never falls a step ahead or behind
+function C.wispSize(tile)
+  return math.floor(math.max(18, math.min(48, tile * 0.75)) + 0.5)
+end
+
+function C.wispPoint(rect, vd, keepAspect, dx, dy)
+  if dx ~= 0 and dy ~= 0 then
+    local k = math.max(math.abs(dx), math.abs(dy)) / math.sqrt(dx * dx + dy * dy)
+    dx, dy = dx * k, dy * k
+  end
+  local x, y = C.tilePoint(rect, vd, keepAspect, dx, dy)
+  local _, th = C.tileSize(rect, vd, keepAspect)
+  return x, y - th * C.LIFT
 end
 
 -- the eight compass names of a direction (dx, dy): 'n', 'ne', 'e', ... ; nil for (0, 0)
