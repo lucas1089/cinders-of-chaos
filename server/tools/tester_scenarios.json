@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 105,
   "out": 27,
-  "passive": 149,
+  "passive": 150,
   "place": 15,
   "staff": 24
  },
@@ -14780,7 +14780,9 @@
     "game_itemtooltip"
    ],
    "dataKeys": [
-    "items"
+    "cid",
+    "items",
+    "name"
    ],
    "files": [
     "item_tooltip.lua"
