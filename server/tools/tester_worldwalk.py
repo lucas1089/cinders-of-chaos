@@ -100,6 +100,7 @@ LEG_FIXES = 30         # O1261: legs of one walk mended after "no path": planned
 LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for now (the route on the map is open)
 LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
 LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
+GUARD_CLEARS = 120     # O1240: monster packs taken off the way in one guarded walk (`campaign clear`), at most
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
@@ -2859,6 +2860,19 @@ def story_end_note(outcome):
     return 'its story is through' if outcome == 'done' else 'its story ended (%s)' % (outcome or 'no outcome')
 
 
+async def guard_clear(io, state):
+    """O1240: a guarded walk (O1240) takes the monsters round the bot off the way (`!tester campaign clear`, TEST ONLY) and goes on.
+    Live run 52334227548: 21 places failed "no path" with the bot boxed in where it could not kill the pack in time, though the map had a
+    route to each. The monsters come back by their spawns; a boss stays. -> how many went: 0 means no monster closes the way"""
+    if not getattr(bot_of(io), 'world_guard', False):
+        return 0
+    r = await io.helper('campaign clear', 'campaign', ANSWER)
+    n = r.get('cleared') if isinstance(r, dict) and not r.get('err') else 0
+    n = n if isinstance(n, int) else 0
+    state['guard_cleared'] = state.get('guard_cleared', 0) + n
+    return n
+
+
 async def wait_pack(io, state, router, wp=None):
     """O1011: the bot stays where it stands while monsters are beside it (it fights them: the rotation, the helper's aim; chase stays
     off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'progress' through a gap, 'still' or 'fled'"""
@@ -2923,6 +2937,7 @@ async def walk_route(io, ex, state, t, near):
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
     fixes, spots = 0, {}   # O1261
+    clears = 0   # O1240
     pack_at = None
     best_distance = None
     while k < plans:
@@ -3013,6 +3028,10 @@ async def walk_route(io, ex, state, t, near):
                         if hasattr(io, 'retreat_if_due'):
                             await io.retreat_if_due()
                         break
+                if how in PACK_HOW and clears < GUARD_CLEARS and await guard_clear(io, state):
+                    clears += 1
+                    plans += 1   # its own bound (GUARD_CLEARS), not one of REPLANS
+                    break
                 # Replanning can clear one group and reach a different one without wait_pack seeing the gap.
                 # Bound repeated waits at the same spot separately from the route-wide PACK_MAX.
                 if packs and at is not None and (at[2] != pack_at[2] or cheb(at, pack_at) >= STUCK_TILES):
@@ -3068,6 +3087,10 @@ async def walk_route(io, ex, state, t, near):
                 # A waypoint may end one tile outside the boss radius.
                 # The final direct approach can be blocked by a fresh pack too.
                 how = await finish(io, goal, near)
+                if how in PACK_HOW and io.alive() and clears < GUARD_CLEARS and await guard_clear(io, state):
+                    clears += 1
+                    plans += 1
+                    continue
                 if how not in PACK_HOW or not io.alive() or packs >= PACK_WAITS or plans - REPLANS >= PACK_MAX:
                     return how
                 at = await where(io)
@@ -3954,6 +3977,7 @@ def report_lines(state, server_errors=0):
         rc = recheck_totals(state)
         out.append('skipped targets walked again (O1240, TEST ONLY no damage): %d confirmed, %d failed, %d not confirmed%s' % (
             rc['ok'], rc['fail'], rc['left'], '; guard refused: %s' % state['guard_refused'] if state.get('guard_refused') else ''))
+        out.append('  monsters taken off the way of those walks (O1240, TEST ONLY): %d' % int(state.get('guard_cleared') or 0))
         for key, rec in sorted(book.items()):
             if rec['result'] != 'ok':
                 out.append('  %s %s after %d walk(s): %s' % ((rec['result'] or 'not walked').upper(), key, rec['walks'], rec.get('reason') or '-'))

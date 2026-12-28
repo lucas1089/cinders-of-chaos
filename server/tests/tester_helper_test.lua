@@ -6338,6 +6338,22 @@ do
 	h0, m0 = hit()
 	check(h0 == 0 and m0 == 0, "campaign guard on: no health and no mana lost")
 	eq((hp.onHealthChange(tp, nil, 70, COMBAT_HEALING, 0, PHYS, 1)), 70, "campaign guard on: a heal still heals")
+	-- O1240 (v98): `campaign clear`: the monsters round a guarded tester leave the map, a boss, a summon and a real player's hunt stay
+	check(HELPER_VERSION >= 98 and H.parseCampaign("clear").what == "clear" and H.campaignTestOnly("clear"), "campaign clear: the word")
+	local savedSeen, gone = Game.getSpectators, {}
+	local function mob(name, master)
+		return {isPlayer = function() return false end, isMonster = function() return true end, getMaster = function() return master end,
+			getType = function() return {isBoss = function() return name == "The Boss" end} end, remove = function() gone[#gone + 1] = name return true end}
+	end
+	local round = {tp, mob("Vyrm"), mob("The Boss"), mob("Wolf", tp), mob("Vyrm"),
+		{isPlayer = function() return false end, isMonster = function() return false end}}
+	Game.getSpectators = function() return round end
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #99")
+	check(last(tp):find('"cleared":2', 1, true) and table.concat(gone, ",") == "Vyrm,Vyrm", "campaign clear: " .. last(tp))
+	round[#round + 1] = {isPlayer = function() return true end, getName = function() return "Someone" end,
+		getId = function() return 991 end, getAccountId = function() return 991 end, getGroup = function() return nil end}
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #100")
+	check(last(tp):find('"cleared":0', 1, true) and #gone == 2, "campaign clear: nothing with a real player on the screen: " .. last(tp))
 	closed = false
 	h0 = hit()
 	eq(h0, -50, "campaign guard: nothing outside the closed test mode")
@@ -6345,6 +6361,9 @@ do
 	talks["!tester"].onSay(tp, "!tester", "campaign guard off #95")
 	h0, m0 = hit()
 	check(h0 == -50 and m0 == -40, "campaign guard off: the hit lands again")
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #101")
+	check(last(tp):find('"err":"guard is off"', 1, true) and #gone == 2, "campaign clear: only with the guard on: " .. last(tp))
+	Game.getSpectators = savedSeen
 	closed = wasClosed
 	active = false
 	talks["!tester"].onSay(tp, "!tester", "campaign open #97")

@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 97
+HELPER_VERSION = 98
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -5696,6 +5696,23 @@ logout:register()
 function T.guarded(creature, primaryType)
 	return T.guard[creature:getId()] == true and primaryType ~= COMBAT_HEALING and eligible(creature) and closedOn()
 end
+-- O1240: `!tester campaign clear`, for a guarded tester only: the monsters on its floor within 9 x 7 tiles leave the map without a kill
+-- (no loot, no experience; their spawns bring them back). A boss, a summon and a hunt of a real player on the screen stay as they are
+function T.clearRound(player)
+	local seen, gone = Game.getSpectators(player:getPosition(), false, false, 9, 9, 7, 7) or {}, 0
+	for _, c in ipairs(seen) do
+		if c:isPlayer() and not eligible(c) then
+			return 0
+		end
+	end
+	for _, c in ipairs(seen) do
+		local mt = c:isMonster() and not c:getMaster() and c:getType()
+		if mt and not mt:isBoss() and c:remove() then
+			gone = gone + 1
+		end
+	end
+	return gone
+end
 do -- the file is at the 200 locals a Lua chunk may have
 	local guardMana = CreatureEvent("TesterHelperGuardMana")
 	function guardMana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
@@ -8329,12 +8346,12 @@ for _, p in ipairs(Game.getPlayers and Game.getPlayers() or {}) do
 	end
 end
 
--- O985 (v68, v79): `!tester campaign [state | seal | open | go X Y Z | act N | guard on|off]`, the campaign world of the whole-world walk (tester_worldwalk.py).
+-- O985 (v68, v79): `!tester campaign [state | seal | open | go X Y Z | act N | guard on|off | clear]`, the campaign world of the whole-world walk (tester_worldwalk.py).
 -- state: the map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
 -- (campaign_config.lua storage +4, the account cache of campaign.lua dropped), so the walk sees an act gate refuse and then let through;
 -- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback; act N (N = 0..6:
 -- Prologue..Act VI): marks every campaign act before N done (acts/bosses bits, prior act waypoints, finished/step/kills cleared) so a story bot
--- starts at act N; guard (v97): see T.guarded. seal, open, go, act and guard only in the closed test mode; nothing is answered as live content while the map has no campaign
+-- starts at act N; guard (v97): see T.guarded; clear (v98): see T.clearRound. seal, open, go, act, guard and clear only in the closed test mode; nothing is answered as live content while the map has no campaign
 function commands.campaign(player, arg)
 	local want, usage = H.parseCampaign(arg)
 	if not want then
@@ -8394,6 +8411,14 @@ function commands.campaign(player, arg)
 		end
 		print(string.format("[tester-helper] campaign guard %s for %s (TEST ONLY)", want.on and "on" or "off", player:getName()))
 		tell(player, "campaign", state({did = "guard", guard = want.on}))
+		return
+	end
+	if want.what == "clear" then
+		if not T.guard[player:getId()] then
+			tell(player, "campaign", state({err = "guard is off"}))
+			return
+		end
+		tell(player, "campaign", state({did = "clear", cleared = T.clearRound(player)}))
 		return
 	end
 	if want.what == "reach" then

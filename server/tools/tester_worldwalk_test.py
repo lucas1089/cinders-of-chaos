@@ -164,6 +164,7 @@ class Map:
         if 'reach' in self.broken:
             self.walls.add((1120, 1040, 7))   # the boss room: no way in
         self.errors = 0
+        self.pack = 0   # monsters boxing the bot in until `campaign clear`
 
 
 class Bot:
@@ -204,6 +205,9 @@ class Bot:
                     return {'err': 'closed test mode is off'}
                 self.guarded = w[2] == 'on'
                 return {'pos': list(self.pos), 'active': True, 'did': 'guard', 'guard': self.guarded}
+            if w[1] == 'clear':
+                n, self.m.pack = self.m.pack, 0
+                return {'pos': list(self.pos), 'did': 'clear', 'cleared': n}
             if w[1] in ('seal', 'open'):
                 self.sealed = w[1] == 'seal'
             return {'pos': list(self.pos), 'active': True}
@@ -214,7 +218,7 @@ class Bot:
         if w[0] == 'path':
             self.stair = False
             goal = (int(w[2]), int(w[3]), int(w[4]))
-            if goal in self.m.walls:
+            if goal in self.m.walls or self.m.pack:
                 return {'pos': list(self.pos), 'err': 'no path'}
             if goal[2] != z:
                 # one floor change: the ladder of the cave (use) going up, a stair (step) between other floors
@@ -978,6 +982,28 @@ class NoDiagBot(WallBot):
             return True
         return await WallBot.step(self, dx, dy)
 
+
+# O1240: a pack that boxes a guarded bot in is taken off the way; without the guard nothing is, and a closed way stays closed
+def boxed(guard, wall=False):
+    m = Map()
+    m.pack = 7
+    if wall:
+        m.walls = {(x, 1003, 7) for x in range(990, 1021)} | {(1005, 1005, 7)}
+    b, st = Bot(m, 'A'), W.new_state([], {})
+    b.world_guard = guard
+    W.ROUTES['router'] = WR.Router.from_grid({(x, y, 7) for x in range(995, 1010) for y in range(1000, 1015)})
+    try:
+        return asyncio.run(W.walk_route(b, Ex('A'), st, dict(x=1005, y=1005, z=7, kind='spot', key='s', n='spot'), 1)), st, b
+    finally:
+        W.ROUTES['router'] = None
+
+
+how, st, b = boxed(True)
+eq((how, st.get('guard_cleared')), ('foot', 7), 'boxed in with the guard on: the pack goes, the walk goes on')
+how, st, b = boxed(False)
+ok(how != 'foot' and 'campaign clear' not in b.cmds, 'no monster is touched outside a guarded walk')
+how, st, b = boxed(True, wall=True)
+ok(how != 'foot' and st.get('guard_cleared') == 7, 'a way no monster closes stays a failure (%s)' % how)
 
 W.ROUTES['router'] = WR.Router.from_grid({(x, y, 7) for x in range(995, 1010) for y in range(1000, 1015)} - m.walls)
 try:
