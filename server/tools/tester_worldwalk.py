@@ -264,6 +264,7 @@ WEAPON_REROLLS = 2     # fresh stocks of the Gambler a trip pays for while the h
 WEAPON_SLOTS = 2       # free backpack slots a weapon needs: its crate, and the old weapon it takes the place of
 STORY_GEAR_GOLD = 30000   # gold an act a bot set at a later act holds for the Gambler's pieces (story_gold)
 STORY_STUCK = 900.0    # seconds a story bot may go without progress (a target done, a level, 8 tiles walked) before it is stuck
+GEAR_FAR = 300         # tiles in line from the shop past which act I's first Gambler visit waits for the next refill (gear_far)
 GEAR_EVERY = 5         # levels between two visits to the Gambler while the level gate hunts
 BACK_TRIES = 3         # O1001: TEST ONLY steps back to a spot before the walk goes on without it (a step that did not land: a full ring)
 BACK_LANDED = 4        # O1001: tiles from the spot a step back counts as landed (the helper puts the bot on a free tile within 3)
@@ -738,6 +739,13 @@ def shield_first(shop, bot):
     return bool(shop.get('shield_reserve')) and not shop.get('prologue') and shield_bot(bot)
 
 
+def gear_far(t, here, shop):
+    """O1266: True in MANA_TRIP_ACT when the first Gambler visit is left to the next refill: the shop is over GEAR_FAR tiles away in line. The
+    Ranger of the local run of 2026-12-28 left the Vilas Dizimadas at level 49 with about 700 mana potions and was an hour on the road for it"""
+    return bool(t.get('act_index') == MANA_TRIP_ACT and here and isinstance(shop.get('x'), int) and isinstance(shop.get('y'), int)
+                and math.hypot(here[0] - shop['x'], here[1] - shop['y']) > GEAR_FAR)
+
+
 def trip_gain(held, bag, shop, cost):
     """the mana potions a shield bot would hold back at the hunt after a trip to the shop, over what it holds now: what is left at the
     counter plus the plain ones its gold (GEAR_KEEP and the basic health refill apart), capacity and slots take, less the way back"""
@@ -886,6 +894,31 @@ async def boss_stop(io, t, record):
     return False
 
 
+async def gear_before_boss(io, state, t, record):
+    """O1266: the shop of the stop before a boss, with the Gambler, for a bot whose first visit was put off (gear_far) and that needed no refill
+    since: no act boss is fought in the first gear. The bag is filled to the act's target on the way. None when no visit is owed, or when a
+    shield bot's mana does not pay for the way (record['gear_blocked'], and the log)"""
+    bot, gambler = bot_of(io), state.get('gear_put_off')
+    if t['kind'] != 'boss' or not gambler or not t.get('shop') or state.get('gear_at') or not gear_due({'gambler': gambler}, state, bot):
+        return None
+    held, why = await hunt_stock(io, {}, 'gear'), {}
+    if held is None or trip_blocked(t, bot, await where(io), t['shop'], held, why):
+        record['gear_blocked'] = why.get('return_blocked') or 'stock unavailable'
+        trip_said(bot, 'goes to the boss in its first gear: too little mana for the way to the Gambler')
+        return None
+    trip_said(bot, 'walks to the shop for gear before the boss: holds %d health, %d mana potions' % tuple(held[:2]))
+    shop = dict(t['shop'], gambler=gambler)
+    shop.pop('enough', None)
+    return shop
+
+
+def trip_said(bot, text):
+    """O1266: why the bot leaves for the shop, in the activity log"""
+    results = getattr(bot, 'results', None)
+    if hasattr(results, 'log'):
+        results.log(bot, 'do', text)
+
+
 async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, here=None):
     """the review of #832: a kill step hunts up to CREDIT_CAP, so it reads the bag between spawns as the level gate does and walks to the
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
@@ -906,8 +939,12 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     missing = shop.get('mana_target', 0) - held[1]
     ask = departure and t.get('act_index') == MANA_TRIP_ACT and not dry and shield_bot(bot) and missing >= RESTOCK_POTIONS
     first_gear = not dry and not state.get('gear_at') and gear_due(shop, state, bot)
-    if t.get('act_index') == MANA_TRIP_ACT and shield_bot(bot):
+    if t.get('act_index') == MANA_TRIP_ACT and (shield_bot(bot) or first_gear):
         here = here or await where(io)
+    if first_gear and gear_far(t, here, shop):
+        first_gear = False
+        state['gear_put_off'] = shop['gambler']   # gear_before_boss
+        record['gear_put_off'] = {'at': list(here), 'level': getattr(bot, 'level', None)}
     state['trip_floor'] = None
     if move == 'hunt' and not departure and not dry:
         kills = (state.get('credit', {}).get(t['key']) or {}).get('kills')
@@ -927,7 +964,8 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         dry = dry if restock_low(held) else None
         state['dry'] = dry
         return 'foot', dry, held
-    trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held)}
+    trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held), 'why': 'potions' if move != 'hunt' else 'gear'}
+    trip_said(bot, 'walks to the shop for %s: holds %d health, %d mana potions' % (trip['why'], held[0], held[1]))
     record.setdefault('restocks', []).append(trip)
     trip_shop = hunt_shop(shop, state, bot)
     how = await camp_supplies(io, ex, state, trip_shop, trip)
@@ -2058,13 +2096,14 @@ async def walk_foot(io, ex, state, region):
                     how, dry, _ = await credit_supplies(io, ex, state, t, supplies.setdefault('preparation', {}), state.get('dry'), departure=True)
                     if how != 'foot' or not dry or not 0 < dry.get('failed', 0) < RESTOCK_TRIES or not io.alive():
                         break
-            if how == 'foot' and t.get('shop') and not (prior and 'recovery' in supplies and not gate) and await boss_stop(io, t, supplies):
+            geared = await gear_before_boss(io, state, t, supplies) if how == 'foot' else None
+            if how == 'foot' and t.get('shop') and (geared or not (prior and 'recovery' in supplies and not gate) and await boss_stop(io, t, supplies)):
                 for i in range(RESTOCK_TRIES):
                     trip = supplies
                     if i:
                         trip = {}
                         supplies.setdefault('shop_retries', []).append(trip)
-                    how = await camp_supplies(io, ex, state, dict(t['shop'], gambler=None) if i else t['shop'], trip)
+                    how = await camp_supplies(io, ex, state, dict(geared or t['shop'], gambler=None) if i else geared or t['shop'], trip)
                     if how != 'foot' or not restock_failed(trip) or not io.alive():
                         break
             if region['id'] == 'story' and how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:

@@ -4371,11 +4371,31 @@ try:
     # the first Gambler visit is no reason to walk home dry either
     _miner.mana_role, _miner.level = (lambda: 'shield'), 40
     _miner.pos = _miner.last_pos = _vilas
-    for _mana, _want in [(150, 0), (500, 1)]:
-        _visits = len(visits)
-        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}),
-                                      dict(_mine, restock=dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})), {}, None))
-        eq(len(visits) - _visits, _want, 'the Gambler from Vilas with %d doses' % _mana)
+    # ... nor to leave act I's far hunts for (O1266: an hour on the road from Vilas): it waits for the next refill, near the town it does not
+    _with = dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})
+    _near_town = (_town[0] + 200, _town[1], 7)
+    for _at, _act, _mana, _want in [(_vilas, 1, 150, 0), (_vilas, 1, 700, 0), (_near_town, 1, 150, 1), (_near_town, 1, 100, 0), (_vilas, 2, 700, 1)]:
+        _visits, _st, _prep = len(visits), W.new_state([], {}), {}
+        _miner.pos = _miner.last_pos = _at
+        asyncio.run(W.credit_supplies(_miner, _miner, _st, dict(_mine, act_index=_act, restock=_with), _prep, None))
+        eq(len(visits) - _visits, _want, 'the Gambler from %s in act %d with %d doses' % (_at, _act, _mana))
+        eq(('gear_put_off' in _st, 'gear_put_off' in _prep), (_at == _vilas and _act == 1,) * 2, 'put off and said so')
+        if _want:
+            eq(_prep['restocks'][0]['why'], 'gear', 'the record names the reason of the trip')
+    eq('gambler' in W.hunt_shop(_with, W.new_state([], {}), _miner), True, 'the next refill goes by the Gambler')
+    # a bot that never needs a refill: the visit comes before the act's boss, once, and only when the mana pays for the way
+    _boss = dict(kind='boss', act_index=1, key='act:a1:boss', shop=dict(_mine['restock'], enough=W.BOSS_SUPPLIES))
+    _miner.pos = _miner.last_pos = _vilas
+    for _role, _mana, _st, _want in [('shield', 1000, {'gear_put_off': {'n': 'G'}}, True), ('shield', 100, {'gear_put_off': {'n': 'G'}}, False),
+                                     ('melee', 20, {'gear_put_off': {'n': 'G'}}, True), ('shield', 1000, {}, False),
+                                     ('shield', 1000, {'gear_put_off': {'n': 'G'}, 'gear_at': 45}, False)]:
+        _miner.mana_role, _prep = (lambda role=_role: role), {}
+        _shop = asyncio.run(W.gear_before_boss(_miner, _st, _boss, _prep))
+        eq((_shop is not None, 'gear_blocked' in _prep), (_want, _role == 'shield' and _mana == 100), 'gear before the boss: %s, %d doses, %s' % (_role, _mana, _st))
+        if _want:
+            eq((_shop['gambler'], 'enough' in _shop), ({'n': 'G'}, False), 'the Gambler, and a full bag')
+    eq(asyncio.run(W.gear_before_boss(_miner, {'gear_put_off': {'n': 'G'}}, dict(_boss, kind='zone'), {})), None, 'no such stop before a hunt')
+    _miner.mana_role = lambda: 'shield'
 
     # the level gate: the same rule. Out of reach of the shop it hunts on, with no trip and no loop
     _reads = [(200, 91), (200, 40), (200, 14)]
@@ -4495,6 +4515,46 @@ text = '\n'.join(W.report_lines(run3))
 ok('test gold of X, given and not earned: 81725 (61725 setup, 19990 helper, 10 kit)' in text, 'the report names the test gold')
 ok('death of X (level 37, act:ato1:kill): at 1,2,7; health 0/300, mana 2/900; wore nothing; potions none; 4 monsters near, 3 on it, '
    '5 in view; hit by Ghoul 3x 210 (server)' in text, 'the report names every death: ' + text)
+
+
+async def gear_story(put_off):
+    """the way to an act's boss (walk_foot) of a bot that never needed a refill -> [(where, Gambler)] of its shop trips, the legs"""
+    b = Bot(Map(), 'Rich')
+    b.args, b.level, b.died, b.deaths_total = SimpleNamespace(foot_campaign=True), 60, False, 0
+    b.mana_role = lambda: 'melee'
+    shop = dict(n='V', x=1000, y=1000, z=7, mana_target=500, enough=W.BOSS_SUPPLIES)
+    targets = [W.target('act:ato1:%s' % k, k, 'act:ato1', (1000 + i, 1000, 7), k, act_index=1, step=i + 1, shop=shop) for i, k in enumerate(('boss', 'spot'))]
+    region = dict(id='story', kind='story', name='test', acts=[1, 1], start=b.pos, targets=targets)
+    sub = W.new_state([region], {})
+    if put_off:
+        sub['gear_put_off'] = {'n': 'G'}
+    trips, old = [], (W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock)
+
+    async def leg(io, ex, state, t, near):
+        trips.append(t['kind'])
+        io.pos = t['x'], t['y'], t['z']
+        return 'foot'
+
+    async def camp(io, ex, state, shop, record):
+        trips.append(('shop', (shop.get('gambler') or {}).get('n'), 'enough' in shop))
+        if shop.get('gambler'):
+            state['gear_at'] = io.level
+        return 'foot'
+
+    async def stock(*args):
+        return (100, 500)
+
+    async def earned(*args):
+        return 'foot'
+    try:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = leg, earned, camp, stock
+        await W.walk_foot(b, b, sub, region)
+    finally:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = old
+    return trips
+_way = asyncio.run(gear_story(True))
+eq((_way[0], sum(1 for w in _way if w[:2] == ('shop', 'G'))), (('shop', 'G', False), 1), 'the Gambler once, before the way to the boss: %s' % _way)
+eq([w for w in asyncio.run(gear_story(False)) if w[:2] == ('shop', 'G')], [], 'no visit owed: none')
 
 
 async def relog_story(deaths, wrong_temple=False):

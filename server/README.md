@@ -12985,6 +12985,10 @@ What the bot does now:
   number alone, and walks on between two fights. `PRESS_FIGHT` 150 s of fight waits round there do the same. A melee class above 70 %
   health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back:
   `PRESS_POOL` 40 % mana for a shield bot, `STORY_POOL` 55 % health for any other.
+- **The first Gambler visit in act I.** A bot that reaches level 40 over `GEAR_FAR` 300 tiles from the shop leaves it to its next potion refill
+  (`gear_far`): the Ranger of that day left the Vilas Dizimadas with about 700 mana potions and was an hour on the road. A bot that needs no refill
+  goes there before the act's boss (`gear_before_boss`), so no boss is fought in the first gear, unless the mana does not pay for the way
+  (`gear_blocked`). The log and `restocks` (`why`) name the reason of each trip: `gear` or `potions`.
 - **Stuck.** `held_due`: `STORY_STUCK` 900 s within `HELD_TILES` 24 tiles with no kill credit and no target done ends the row with
   "stuck: no way made", whatever its level. The hunt for a level the target asks for (`level_gate`) is left out.
 - **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
