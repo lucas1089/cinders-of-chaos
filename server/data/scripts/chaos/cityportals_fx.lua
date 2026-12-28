@@ -15,6 +15,8 @@ end
 local X = ChaosCityPortals
 local C = ChaosCityPortalsCore
 
+X.registerFixed()
+
 local pulse = GlobalEvent("ChaosCityPortalsPulse")
 function pulse.onThink(interval)
 	local cfg = C.cfg()

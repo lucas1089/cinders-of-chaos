@@ -65,3 +65,4 @@ server/tools/tester_checks_test.py	chaos_equip_rules.lua	written by install step
 server/tools/testers_counted_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/wide_missile_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 tools/ci/engine_consts_test.py	ENGINE_SRC	the engine source tree is not in the repository; the committed constants are still held
+client/tools/flat_items_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
