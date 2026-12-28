@@ -287,8 +287,8 @@ return {
 			"As sendas estão fechadas por enquanto.",
 		["You are already walking a path."] =
 			"Você já está andando por uma senda.",
-		["The hunts shift, |PLAYERNAME|. Ask me for a {path} and I will show you where they lead today."] =
-			"As caçadas mudam, |PLAYERNAME|. Peça uma {senda} e eu mostro aonde elas levam hoje.",
+		["Hello, |PLAYERNAME|. For gold I make a hunt of your level harder and richer for a while. Say {path} to see today's hunts."] =
+			"Olá, |PLAYERNAME|. Por ouro eu deixo uma caçada do seu nível mais difícil e mais rica por um tempo. Diga {senda} para ver as caçadas de hoje.",
 		["Walk it well, |PLAYERNAME|."] =
 			"Ande bem, |PLAYERNAME|.",
 		["The paths will wait. Not for long."] =
@@ -468,8 +468,8 @@ return {
 			"longe demais",
 		["the arena is full"] =
 			"a arena está cheia",
-		["Welcome, |PLAYERNAME|. Four Ascended bosses wait on the {pinnacle}. Bring me a whole set of {fragments} and I will open the way."] =
-			"Bem-vindo, |PLAYERNAME|. Quatro chefes Ascended aguardam no {pinnacle}. Traga-me um conjunto completo de {fragments} e abrirei o caminho.",
+		["Hello, |PLAYERNAME|. I open the fights against the four strongest bosses. Each one takes a set of four {fragments}. Say {pinnacle} to see what you have and open one."] =
+			"Olá, |PLAYERNAME|. Eu abro as lutas contra os quatro chefes mais fortes. Cada uma pede um conjunto de quatro {fragmentos}. Diga {pináculo} para ver o que você tem e abrir uma.",
 		["The pinnacle will wait, |PLAYERNAME|."] =
 			"O pináculo esperará, |PLAYERNAME|.",
 		["The pinnacle waits without you."] =
@@ -545,8 +545,8 @@ return {
 			"Depois a prova. Pergunte sobre sua {quest} quando quiser.",
 		["The hunt is done. %s Step through when you are ready."] =
 			"A caçada terminou. %s Entre quando estiver pronto.",
-		["Welcome, |PLAYERNAME|. The archive keeps what the great classes once knew. Ask me about a {spell} or a {quest}."] =
-			"Bem-vindo, |PLAYERNAME|. O arquivo guarda o que as grandes classes já souberam. Pergunte-me sobre uma {spell} ou uma {quest}.",
+		["Hello, |PLAYERNAME|. I teach the three secret spells of your class, each for a hunt and a trial. Say {quest} to start one or to see how far you are."] =
+			"Olá, |PLAYERNAME|. Eu ensino as três magias secretas da sua classe, cada uma por uma caçada e uma prova. Diga {quest} para começar uma ou ver quanto falta.",
 		["May your pages never burn, |PLAYERNAME|."] =
 			"Que suas páginas nunca queimem, |PLAYERNAME|.",
 		["The archive is patient."] =
@@ -1346,8 +1346,8 @@ return {
 			"%s está protegido: lute ao lado do pilar dele para causar dano total.",
 
 		-- The ascension quest and the Ascendant Oracle (ascension_quest.lua, ascension_quest_core.lua, ascension_quest_config.lua, npc/scripts/ascendant_oracle.lua)
-		["The veil parts for you, |PLAYERNAME|. I keep the road of {ascension}. Few walk it to the end."] =
-			"O véu se abre para você, |PLAYERNAME|. Eu guardo a estrada da {ascension}. Poucos a percorrem até o fim.",
+		["Hello, |PLAYERNAME|. I turn your class into its stronger form at level 100. Say {ascension} to begin or to hear your next step."] =
+			"Olá, |PLAYERNAME|. Eu levo a sua classe à forma mais forte no nível 100. Diga {ascensão} para começar ou ouvir o próximo passo.",
 		["Walk carefully, |PLAYERNAME|. The road remembers."] = "Ande com cuidado, |PLAYERNAME|. A estrada se lembra.",
 		["The veil closes."] = "O véu se fecha.",
 		["The old rites of promotion are broken; no king or guild can grant what must be earned. At level %d, walk the road of {ascension} with me."] =
@@ -1500,8 +1500,8 @@ return {
 		[" You may try again in %s."] = " Você pode tentar de novo em %s.",
 
 		-- NPCs: XML greet / farewell / walk away / trade lines and dialogue (data/npc/*.xml, data/npc/scripts/*.lua; {keywords} stay English)
-		["Back from the hunt, |PLAYERNAME|? I buy what you carry: ask for a {trade}. Gear with a rarity or a high item level pays more. I can {appraise} your bags. Uniques I leave to you."] =
-			"De volta da caçada, |PLAYERNAME|? Eu compro o que você carrega: peça uma {troca}. Equipamento com raridade ou nível do item alto vale mais. Posso fazer um {appraise} das suas bolsas. Únicos eu deixo com você.",
+		["Hello, |PLAYERNAME|. I buy almost everything you bring from a hunt. Say {trade} to sell, or {appraise} to hear what your bags are worth. I do not buy uniques."] =
+			"Olá, |PLAYERNAME|. Eu compro quase tudo que você traz da caçada. Diga {troca} para vender, ou {avaliar} para saber quanto valem suas bolsas. Itens únicos eu não compro.",
 		["Bring me more, |PLAYERNAME|."] = "Traga mais, |PLAYERNAME|.",
 		["Your loss."] = "Azar o seu.",
 		["Only what you carry is listed. A rare copy pays its own price, whatever the list says."] =
@@ -1527,8 +1527,8 @@ return {
 			"O Material Broker paga melhor pelo que você coleta; deixo isso com ele.",
 		["A plain piece pays the listed price. Uncommon pays half again, magic three times, rare six, legendary twelve, divine twenty-four; each item level adds half a percent."] =
 			"Uma peça comum paga o preço da lista. Incomum paga uma vez e meia, mágica três vezes, rara seis, lendária doze, divina vinte e quatro; cada nível do item soma meio por cento.",
-		["Ore, herbs, hides and fish, |PLAYERNAME|: I pay for all of it. Ask me to {sell}, about this week's {demand}, or {trade} for tools."] =
-			"Minério, ervas, couros e peixes, |PLAYERNAME|: eu pago por tudo. Peça para {vender}, pergunte a {demand} desta semana, ou peça uma {troca} por ferramentas.",
+		["Hello, |PLAYERNAME|. I buy ore, herbs, hides and fish, and sell the tools to gather them. Say {sell} to sell, {demand} for this week's best prices, or {trade} for the tools."] =
+			"Olá, |PLAYERNAME|. Eu compro minério, ervas, couros e peixes, e vendo as ferramentas para coletar. Diga {vender} para vender, {demanda} para os melhores preços da semana, ou {troca} para as ferramentas.",
 		["Come back with full bags, |PLAYERNAME|."] = "Volte com as bolsas cheias, |PLAYERNAME|.",
 		["Hm. Another time."] = "Hm. Outra hora.",
 		["Picks, sickles, knives and rods. Sell me what you gather with them: ask to {sell}."] =
@@ -1537,8 +1537,8 @@ return {
 			"Mostre o que você tem. Meus preços mudam toda semana, e eu só aceito certa quantidade de cada coisa por dia: veja o registro (Comércio > Profissões).",
 		["A pick for the veins, a sickle for the herbs, an obsidian knife for hides and a rod for the water. Ask me to {trade}."] =
 			"Uma picareta para os veios, uma foice para as ervas, uma faca de obsidiana para os couros e uma vara para a água. Peça uma {troca}.",
-		["Sealed crates, |PLAYERNAME|. Made for your hands, opened by your gold. Care to {gamble}? Ask about the {odds}, or when the {crates} change."] =
-			"Caixas lacradas, |PLAYERNAME|. Feitas para as suas mãos, abertas pelo seu ouro. Quer {gamble}? Pergunte sobre as {odds}, ou quando as {crates} mudam.",
+		["Hello, |PLAYERNAME|. I sell sealed gear for gold: you pick the kind, luck picks the rarity. Say {gamble} to buy, {odds} for the chances, or {crates} to hear when new ones come."] =
+			"Olá, |PLAYERNAME|. Eu vendo equipamento lacrado por ouro: você escolhe o tipo, a sorte escolhe a raridade. Diga {apostar} para comprar, {chances} para ver as chances, ou {caixas} para saber quando chegam novas.",
 		["Luck is a fickle ember, |PLAYERNAME|."] = "A sorte é uma brasa inconstante, |PLAYERNAME|.",
 		["The crates will wait. They always do."] = "As caixas vão esperar. Sempre esperam.",
 		["Pick a crate. You see the make and the craft, never the luck inside. That you pay to learn."] =
@@ -1549,20 +1549,20 @@ return {
 			"Caixas novas a cada %d horas, na hora cheia: meia-noite, quatro, oito e assim por diante, pelo sino do templo. Por um preço eu trago novas antes.",
 		["Mordecai Ashwager. I sell what the Chaos left sealed. Ask me to {gamble}."] =
 			"Mordecai Ashwager. Eu vendo o que o Chaos deixou lacrado. Peça para {gamble}.",
-		["Hush, |PLAYERNAME|. Listen: the rifts are singing. The Veiled Choir hears all who come. Ask about {contracts}, the {quartermaster} or the {lore}."] =
-			"Silêncio, |PLAYERNAME|. Escute: os rifts estão cantando. The Veiled Choir ouve todos que chegam. Pergunte sobre {contracts}, o {quartermaster} ou a {lore}.",
+		["Hello, |PLAYERNAME|. I speak for The Veiled Choir. Say {contracts} for paid hunts, {quartermaster} for the shop you open with our tokens, or {lore} to hear who we are."] =
+			"Olá, |PLAYERNAME|. Eu falo por The Veiled Choir. Diga {contratos} para caçadas pagas, {loja} para comprar com as nossas fichas, ou {história} para saber quem somos.",
 		["The song goes with you, |PLAYERNAME|."] = "A canção vai com você, |PLAYERNAME|.",
 		["The veil falls."] = "O véu cai.",
-		["Root and thorn, |PLAYERNAME|. The Thornbound Circle needs hands that do not flinch. Ask about {contracts}, the {quartermaster} or the {lore}."] =
-			"Raiz e espinho, |PLAYERNAME|. The Thornbound Circle precisa de mãos que não tremem. Pergunte sobre {contracts}, o {quartermaster} ou a {lore}.",
+		["Hello, |PLAYERNAME|. I speak for The Thornbound Circle. Say {contracts} for paid hunts, {quartermaster} for the shop you open with our tokens, or {lore} to hear who we are."] =
+			"Olá, |PLAYERNAME|. Eu falo por The Thornbound Circle. Diga {contratos} para caçadas pagas, {loja} para comprar com as nossas fichas, ou {história} para saber quem somos.",
 		["Walk lightly, |PLAYERNAME|."] = "Pise leve, |PLAYERNAME|.",
 		["The leaves close."] = "As folhas se fecham.",
-		["Mind the sparks, |PLAYERNAME|. The Cinderforge Compact pays for good work. Ask about {contracts}, the {quartermaster} or the {lore}."] =
-			"Cuidado com as faíscas, |PLAYERNAME|. The Cinderforge Compact paga por trabalho bem feito. Pergunte sobre {contracts}, o {quartermaster} ou a {lore}.",
+		["Hello, |PLAYERNAME|. I speak for The Cinderforge Compact. Say {contracts} for paid hunts, {quartermaster} for the shop you open with our tokens, or {lore} to hear who we are."] =
+			"Olá, |PLAYERNAME|. Eu falo por The Cinderforge Compact. Diga {contratos} para caçadas pagas, {loja} para comprar com as nossas fichas, ou {história} para saber quem somos.",
 		["Steel holds, |PLAYERNAME|."] = "O aço aguenta, |PLAYERNAME|.",
 		["Back to the anvil, then."] = "De volta à bigorna, então.",
-		["Ashes to ashes, |PLAYERNAME|. The Ashen Vigil keeps the pyres. Ask me about our {contracts}, the {quartermaster} or the {lore} of the Vigil."] =
-			"Cinzas às cinzas, |PLAYERNAME|. The Ashen Vigil guarda as piras. Pergunte sobre nossos {contracts}, o {quartermaster} ou a {lore} da Vigil.",
+		["Hello, |PLAYERNAME|. I give the quests of the main story. Say {quest} to hear yours, {contracts} for paid hunts, {quartermaster} for the shop you open with our tokens, or {lore} to hear who we are."] =
+			"Olá, |PLAYERNAME|. Eu dou as quests da história principal. Diga {quest} para ouvir a sua, {contratos} para caçadas pagas, {loja} para comprar com as nossas fichas, ou {história} para saber quem somos.",
 		["Keep your torch lit, |PLAYERNAME|."] = "Mantenha sua tocha acesa, |PLAYERNAME|.",
 		["The bell tolls on."] = "O sino continua a tocar.",
 		["Here is what %s asks, and what it gives. Your contracts, your standing and my stores are in the ledger. Bring %s and deliveries to me."] =
@@ -1577,8 +1577,8 @@ return {
 			"Videntes que escutam os rifts e cantam de volta. Com o que responde, eles negociam. A Vigil chama isso de heresia; o Choir chama de conhecimento.",
 		["Wardens of root and rot. They cut the blight out of the Forsaken Sanctum before it reaches the fields, and they hate the furnaces that eat their forests."] =
 			"Guardiões da raiz e da podridão. Cortam a praga do Forsaken Sanctum antes que ela chegue aos campos, e odeiam as fornalhas que devoram suas florestas.",
-		["Welcome, |PLAYERNAME|. Every road of power asks a price. I keep the doors of the {trials}."] =
-			"Bem-vindo, |PLAYERNAME|. Toda estrada de poder cobra um preço. Eu guardo as portas dos {trials}.",
+		["Hello, |PLAYERNAME|. I keep the trials of your class: each one you win gives special points of the passive tree. Say {trials} to pick a difficulty."] =
+			"Olá, |PLAYERNAME|. Eu guardo as provas da sua classe: cada uma que você vence dá pontos especiais da árvore passiva. Diga {provas} para escolher a dificuldade.",
 		["May the trials find you ready, |PLAYERNAME|."] = "Que os trials te encontrem pronto, |PLAYERNAME|.",
 		["The doors close."] = "As portas se fecham.",
 		["The doors are closed to you for now."] = "As portas estão fechadas para você por enquanto.",
@@ -1589,8 +1589,8 @@ return {
 		["%s\n\n%s\n\nYou go alone. A fall costs a life, not your experience or items; nothing is lost if you fail. The first clear of each difficulty opens a pair of special nodes for your vocation (choose them in the passive tree window, Trials).\n\n%s"] =
 			"%s\n\n%s\n\nVocê vai sozinho. Uma queda custa uma vida, não sua experiência nem seus itens; nada é perdido se você falhar. A primeira vitória em cada dificuldade abre um par de nós especiais para a sua vocação (escolha na janela da árvore passiva, Trials).\n\n%s",
 		["Trial of the %s"] = "Trial do %s",
-		["Ah, |PLAYERNAME|! Fresh from the broken roads. Ask for a {trade}, I do not stay long."] =
-			"Ah, |PLAYERNAME|! Recém-chegado das estradas quebradas. Peça uma {troca}, eu não fico muito tempo.",
+		["Hello, |PLAYERNAME|. I sell rare goods, one of each per person, and leave in a few minutes. Say {trade} to see them."] =
+			"Olá, |PLAYERNAME|. Eu vendo coisas raras, uma de cada por pessoa, e vou embora em poucos minutos. Diga {troca} para ver.",
 		["May the shards spare you, |PLAYERNAME|."] = "Que os fragmentos te poupem, |PLAYERNAME|.",
 		["Your loss, wanderer."] = "Azar o seu, andarilho.",
 		["Orbs and oddities, found where the world bleeds. One of each per customer, and be quick."] =
@@ -1861,6 +1861,12 @@ return {
 		["The boss chest of %s stays closed for you in this run: it opens for heroes who enter up to level %d."] = "O baú do chefe de %s fica fechado para você nesta corrida: ele abre para heróis que entram até o nível %d.",
 		["The boss chest of %s opens for heroes up to level %d."] = "O baú do chefe de %s abre para heróis até o nível %d.",
 		["%s puts out the Last Hearth! Stand in the circle!"] = "%s apaga a última lareira! Fique no círculo!",
+		["Clear The Crowfoot Gaol."] = "Limpe The Crowfoot Gaol.",
+		["Clear The Silkbound Barrow."] = "Limpe The Silkbound Barrow.",
+		["Clear The Waxen Masquerade."] = "Limpe The Waxen Masquerade.",
+		["%s hides in her silk: break the 2 Silk Anchors!"] = "%s se esconde na seda: quebre as 2 Âncoras de Seda!",
+		["The anchors snap: %s can be hurt again!"] = "As âncoras se rompem: %s pode ser ferida de novo!",
+		["%s raises the Last Toast! Stand in the circle!"] = "%s ergue o último brinde! Fique no círculo!",
 		["Clear The Marrow Crypts."] = "Limpe The Marrow Crypts.",
 		["Clear The Iron Crucible."] = "Limpe The Iron Crucible.",
 		["Clear The Fallen Sanctum."] = "Limpe The Fallen Sanctum.",
@@ -2218,6 +2224,12 @@ return {
 		["%s is full"] = "%s está cheio",
 		["%d to your %s"] = "%d para seu %s",
 		["%d to your backpack"] = "%d para sua mochila",
+		["%s: %d"] = "%s: %d",
+		["Backpack organized. %s."] = "Mochila organizada. %s.",
+		["Nothing to organize: your backpack holds nothing for your pouches."] =
+			"Nada para organizar: sua mochila não tem nada para suas bolsas.",
+		["Organize needs an Orbs Pouch, a Gem Pouch, a Rift Key Pouch or a Rune Bag. The Store sells them."] =
+			"Para organizar, você precisa de uma Orbs Pouch, Gem Pouch, Rift Key Pouch ou Rune Bag. Elas são vendidas na Loja.",
 		["%d left in the corpse, no room"] = "%d ficou no corpo, sem espaço",
 		[" and %d more"] = " e mais %d",
 		["Step in to go back to your temple. Characters who stand idle in town are moved to this hall."] =
@@ -2335,6 +2347,9 @@ return {
 			"A Tower Season %d acaba em %s. Última temporada paga: %s.",
 		["Coming soon"] = "Em breve",
 		["You are already inside the tower."] = "Você já está dentro da torre.",
+		-- O1192: the content of the acts
+		["%s opens when your story reaches %s, or at level %d."] = "%s: abre quando a sua história chega ao ponto certo (%s) ou no nível %d.",
+		["Mission complete: %s. You received crafting orbs."] = "Quest completa: %s. Você recebeu orbes de criação.",
 		["You need level %d to enter the Infinity Tower."] = "Você precisa do nível %d para entrar na Infinity Tower.",
 		["Only the party leader can start the tower."] = "Só o líder do grupo pode começar a torre.",
 		["All tower arenas are busy. Try again in a moment."] =
@@ -3378,8 +3393,8 @@ return {
 		["You bought an Omen Key (%s) for %d Conquest Tokens."] = "Você comprou uma Omen Key (%s) por %d Conquest Tokens.",
 		["Your Omen Key now opens the %s guardian's arena (%d Conquest Tokens)."] =
 			"Sua Omen Key agora abre a arena do guardião %s (%d Conquest Tokens).",
-		["Every trophy has a price, |PLAYERNAME|, and you have been paying it in blood. Want to see my {wares}? Ask about {tokens} or {luck}."] =
-			"Todo troféu tem um preço, |PLAYERNAME|, e você vem pagando em sangue. Quer ver minhas {wares}? Pergunte sobre {tokens} ou {luck}.",
+		["Hello, |PLAYERNAME|. I trade the Conquest Tokens you win from bosses, rifts and dungeons for gear. Say {wares} to see it, {tokens} to learn how to win them, or {luck} to see how close your next rare drop is."] =
+			"Olá, |PLAYERNAME|. Eu troco por equipamento as Conquest Tokens que você ganha de chefes, Rifts e dungeons. Diga {loja} para ver, {fichas} para saber como ganhar, ou {sorte} para ver quão perto está o próximo item raro.",
 		["Come back with more conquests, |PLAYERNAME|."] = "Volte com mais conquistas, |PLAYERNAME|.",
 		["The ledger stays open for you."] = "O livro de registros fica aberto para você.",
 		["Pick what you need. Anything you have seen fall, or anything of your level, is on my ledger."] =
@@ -3469,8 +3484,8 @@ return {
 		["Your name in chat in candlelight. For the account."] = "Seu nome no chat à luz de vela. Para a conta.",
 		["Tallow Labels"] = "Rótulos de Sebo",
 		["Loot labels on warm tallow. For the account."] = "Rótulos de loot sobre sebo morno. Para a conta.",
-		["Welcome, |PLAYERNAME|. Every half hour you spend among us burns a mark into my candles. Care to see my {wares}?"] =
-			"Bem-vindo, |PLAYERNAME|. Cada meia hora que você passa entre nós queima uma marca nas minhas velas. Quer ver minhas {wares}?",
+		["Hello, |PLAYERNAME|. Every half hour you are online gives you a Candlemark. Say {wares} to see what they buy."] =
+			"Olá, |PLAYERNAME|. Cada meia hora online dá a você uma Candlemark. Diga {loja} para ver o que elas compram.",
 		["Keep your wick dry, |PLAYERNAME|."] = "Mantenha seu pavio seco, |PLAYERNAME|.",
 		["The candles burn on without you."] = "As velas continuam queimando sem você.",
 		["Here is what your marks can buy. Some of it only once a week, mind you."] =
@@ -4286,8 +4301,8 @@ return {
 			"Não há familiares neste servidor.",
 		["Free houses by town: %s. Ask for the {list} of a town."] =
 			"Casas livres por cidade: %s. Peça a {lista} de uma cidade.",
-		["Good day, |PLAYERNAME|. A roof of your own? Ask for the {list} of free houses, or say {buy} and a name."] =
-			"Bom dia, |PLAYERNAME|. Um teto só seu? Peça a {lista} das casas livres, ou diga {comprar} e um nome.",
+		["Hello, |PLAYERNAME|. I sell houses. Say {list} to see the free ones, or {buy} and the name of a house."] =
+			"Olá, |PLAYERNAME|. Eu vendo casas. Diga {lista} para ver as livres, ou {comprar} e o nome de uma casa.",
 		["Good hunting, |PLAYERNAME|."] =
 			"Boa caçada, |PLAYERNAME|.",
 		["Halvard Deedkeeper. I sell the free houses of the land and take back the ones you leave. Ask for the {list}, or say {buy} and a house name."] =
@@ -4296,8 +4311,8 @@ return {
 			"Aqui está o registro. Um chefe fora de alcance pode ser enfrentado num bolso só dele: o botão Pocket gasta uma carga.",
 		["Houses are not for sale on this server."] =
 			"Casas não estão à venda neste servidor.",
-		["Hunter, |PLAYERNAME|. I keep the ledger of every boss and the hour it returns. Ask for the {bosses}, or about your daily {charges}."] =
-			"Caçador, |PLAYERNAME|. Guardo o registro de cada chefe e da hora em que volta. Peça os {bosses}, ou pergunte das suas {charges} diárias.",
+		["Hello, |PLAYERNAME|. I know where every boss is and when it comes back. Say {bosses} for the list, or {charges} for the private boss fights you have each day."] =
+			"Olá, |PLAYERNAME|. Eu sei onde está cada chefe e quando ele volta. Diga {chefes} para a lista, ou {cargas} para as lutas particulares que você tem por dia.",
 		["I know no house of that name."] =
 			"Não conheço casa com esse nome.",
 		["More than one house fits that name. Say it fully."] =
@@ -4305,8 +4320,8 @@ return {
 		["No house is free at the moment."] =
 			"Nenhuma casa está livre no momento.",
 		-- O394: Dorrin Alewright, the rumourmonger (chaos_service_npc.lua ANSWERS.rumours, his XML)
-		["Pull up a stool, |PLAYERNAME|. Ears open, purse open: want to hear the {rumours}?"] =
-			"Puxe um banquinho, |PLAYERNAME|. Ouvidos abertos, bolsa aberta: quer ouvir os {boatos}?",
+		["Hello, |PLAYERNAME|. For a few coins I tell you when and where the next invasion, world boss or rare monster shows up. Say {rumours} to hear one."] =
+			"Olá, |PLAYERNAME|. Por algumas moedas eu conto quando e onde aparece a próxima invasão, chefe do mundo ou monstro raro. Diga {boatos} para ouvir um.",
 		["Mind the hour, |PLAYERNAME|."] =
 			"Fique de olho na hora, |PLAYERNAME|.",
 		["Some folk never finish their drink."] =
@@ -4357,15 +4372,15 @@ return {
 			"A loja web não existe neste servidor.",
 		["Vessa Hollowmark. I keep the ledger of every boss: where it lives and when it returns. Ask for the {bosses}."] =
 			"Vessa Hollowmark. Guardo o registro de cada chefe: onde vive e quando volta. Peça os {bosses}.",
-		["Welcome, |PLAYERNAME|. A new name, a new class, a familiar or a plate frame? Ask, or say {services}."] =
-			"Bem-vindo, |PLAYERNAME|. Um novo nome, uma nova classe, um familiar ou uma moldura de placa? Pergunte, ou diga {services}.",
-		["Welcome, |PLAYERNAME|. What you cannot carry, I keep. Shall I open your {stash}?"] =
-			"Bem-vindo, |PLAYERNAME|. O que você não consegue carregar, eu guardo. Abro seu {stash}?",
-		["Welcome, |PLAYERNAME|. Your gold is safe with me. Shall I {open} your account?"] =
-			"Bem-vindo, |PLAYERNAME|. Seu ouro está seguro comigo. Devo {abrir} sua conta?",
+		["Hello, |PLAYERNAME|. I change your name, your class, your familiar or your plate frame. Say {services} to see them."] =
+			"Olá, |PLAYERNAME|. Eu mudo o seu nome, a sua classe, o seu familiar ou a moldura da placa. Diga {serviços} para ver tudo.",
+		["Hello, |PLAYERNAME|. I keep your stash, a chest that holds a lot more than your backpack. Say {stash} to open it."] =
+			"Olá, |PLAYERNAME|. Eu guardo o seu baú, que leva muito mais do que a sua mochila. Diga {baú} para abrir.",
+		["Hello, |PLAYERNAME|. I am the banker. Say {open} to deposit, withdraw or send gold."] =
+			"Olá, |PLAYERNAME|. Eu sou o banqueiro. Diga {abrir} para depositar, sacar ou enviar ouro.",
 		-- Veyra the Apothecary (hub supplies; apothecary_config.lua, data/npc/Veyra the Apothecary.xml)
-		["Welcome, |PLAYERNAME|. Draughts for the living, runes for the bold, rope for the deep. Ask for a {trade}, or an {upgrade} for your Everfull flask."] =
-			"Bem-vindo, |PLAYERNAME|. Poções para os vivos, runas para os ousados, corda para as profundezas. Peça uma {troca}, ou para {melhorar} o seu frasco Everfull.",
+		["Hello, |PLAYERNAME|. I sell potions, runes, a rope and a shovel. Say {trade} to buy, or {upgrade} to make your Everfull flask stronger."] =
+			"Olá, |PLAYERNAME|. Eu vendo poções, runas, corda e pá. Diga {troca} para comprar, ou {melhorar} para deixar o seu frasco Everfull mais forte.",
 		["Drink before the dark does, |PLAYERNAME|."] = "Beba antes que a escuridão o faça, |PLAYERNAME|.",
 		["The shelves keep until you return."] = "As prateleiras esperam até você voltar.",
 		["Every potion is sold one at a time. The bulk packs are in the store."] =
@@ -4846,6 +4861,9 @@ return {
 		["Lights On"] = "Luzes Acesas",
 		["Out of Habit"] = "Largou o Hábito",
 		["Out of the Cold"] = "Fora do Frio",
+		["Released Early"] = "Solto Antes da Hora",
+		["Loose Ends"] = "Pontas Soltas",
+		["Last to Leave"] = "O Último a Sair",
 		["Bones in the Dark"] = "Ossos no Escuro",
 		["Out of the Crucible"] = "Fora do Crisol",
 		["The Light Fell Twice"] = "A Luz Caiu Duas Vezes",
@@ -10572,8 +10590,18 @@ return {
 			"O Lago de Fogo, a catedral invertida e o Trono sem Rosto. Este é o fim do Juramento. Vá, e volte jurado.",
 		["You carried the Oath through every act. What waits beyond it is in your quest log: the Oath goes on past level 500."] =
 			"Você levou o Juramento por todos os atos. O que vem depois está no seu registro de quests: o Juramento segue além do nível 500.",
-		["Your next step is in the quest tracker (and the wisp shows the way)."] =
-			"O seu próximo passo está no acompanhamento de quests (e o fogo-fátuo mostra o caminho).",
+		["The quest tracker on your screen shows this step. Turn on \"Quest guide\" in the options and a light leads you there."] =
+			"O acompanhamento de quests na tela mostra este passo. Ligue \"Guia de quest\" nas opções e uma luz leva você até lá.",
+		-- O1193: what Warden Ysolde says about the act quest: where, what, the pay
+		["%s: go to %s (level %d to %d) and slay %d monsters there. You have %d."] = "%s: vá até %s (nível %d a %d) e derrote %d monstros lá. Você já tem %d.",
+		["%s: go to %s (level %d to %d) and find its last room."] = "%s: vá até %s (nível %d a %d) e encontre a última sala.",
+		["%s: defeat %s, the boss at the end of the act."] = "%s: derrote %s, o chefe do fim do ato.",
+		["%s: reach level %d first. Hunt in %s."] = "%s: chegue primeiro ao nível %d. Cace em %s.",
+		["%s: reach level %d first."] = "%s: chegue primeiro ao nível %d.",
+		["When the act is done you win %s gold and %s."] = "Ao terminar o ato você ganha %s de ouro e %s.",
+		["Hello, |PLAYERNAME|. "] = "Olá, |PLAYERNAME|. ",
+		["Say {quest} for this again, {contracts} for paid hunts, {quartermaster} for the shop, or {lore} to hear who we are."] =
+			"Diga {quest} para ouvir de novo, {contratos} para caçadas pagas, {loja} para a loja, ou {história} para saber quem somos.",
 		["You move to instance %d of %s."] = "Você passa para a instância %d de %s.",
 		["You are already in that instance."] = "Você já está nessa instância.",
 		["That instance is full. Pick another."] = "Essa instância está cheia. Escolha outra.",
@@ -10677,6 +10705,19 @@ return {
 		["The gate gives way by itself."] = "O portão cede sozinho.",
 		["Light the cold braziers"] = "Acenda os braseiros frios",
 		["The cellar wakes in the dark. Use the three braziers to light them. Each one calls enemies."] = "O porão acorda no escuro. Use os três braseiros para acendê-los. Cada um atrai inimigos.",
+		["Answer the song of the skulls"] = "Responda ao canto das caveiras",
+		["Four skulls in one room sing a short tune. Listen, then use them in the same order. Three tunes, each one longer."] = "Quatro caveiras numa sala cantam uma melodia curta. Escute e depois use as caveiras na mesma ordem. São três melodias, cada uma mais longa.",
+		["The skulls accept the tune. %d of %d."] = "As caveiras aceitam a melodia. %d de %d.",
+		["Wrong skull. Listen to the tune again."] = "Caveira errada. Escute a melodia de novo.",
+		["Break the nests before they close"] = "Quebre os ninhos antes que se fechem",
+		["Three nests feed the brood. Break all of them within 90 seconds, or they close again."] = "Três ninhos alimentam a ninhada. Quebre todos em 90 segundos, ou eles se fecham de novo.",
+		["A nest breaks. %d of %d."] = "Um ninho se quebra. %d de %d.",
+		["The nests close again in %d seconds."] = "Os ninhos se fecham de novo em %d segundos.",
+		["The nests closed again. %d of %d."] = "Os ninhos se fecharam de novo. %d de %d.",
+		["Fill the blood basins"] = "Encha as bacias de sangue",
+		["Three basins drink whatever dies beside them. Fight next to each one. Use a basin to call guests to it."] = "Três bacias bebem o que morre perto delas. Lute ao lado de cada uma. Use uma bacia para chamar convidados até ela.",
+		["The basin is full and burns. %d of %d."] = "A bacia está cheia e arde. %d de %d.",
+		["The basin wants %d more deaths beside it."] = "A bacia ainda quer %d mortes ao lado dela.",
 		["Break the plague totems"] = "Quebre os totens da praga",
 		["Three totems heal whatever stands near them. Break them."] = "Três totens curam quem está perto deles. Quebre-os.",
 		["Carry the flame to the frozen hearths"] = "Leve a chama às lareiras congeladas",

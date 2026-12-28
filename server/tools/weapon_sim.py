@@ -375,7 +375,7 @@ def reference_dps(cls, level):
     spells, model = _REF['loaded']
     # O982: the reference is the kit before the new spell blocks (as rotation_sim.py quest_gain): the new spells are power
     # neutral by their class factors, so they must not lift every wand or bow through the reference rotation
-    spells = [x for x in spells if not x.get('new')]
+    spells = _REF['R'].before_even([x for x in spells if not x.get('new')])  # O1198: with the cooldowns of before
     if 'held' not in _REF:
         # O474 (2026-11-10): the six spells whose dot grew (rotation_sim.py LADDER_HOLD) count at their damage of before here too:
         # the wand's auto attack follows the reference class's rotation, and the dot rule must not lift every wand by 20 to 25%

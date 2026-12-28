@@ -250,6 +250,13 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		end
 		return
 	end
+	local held = ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "riftatlas") -- O1192: the story's act
+	if held then
+		if msg.action == "open" then
+			player:sendTextMessage(MESSAGE_STATUS_SMALL or MESSAGE_INFO_DESCR, held)
+		end
+		return
+	end
 	local ok, err = pcall(function()
 		if msg.action == "open" then
 			if not S.treeSent[player:getId()] or data.tree then -- tree = true: the client has none (a module reload)

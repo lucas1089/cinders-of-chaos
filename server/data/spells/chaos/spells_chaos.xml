@@ -6,11 +6,11 @@
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="201" name="Witchfire Bolt" words="kah pyr vesh" level="20" mana="40" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/hexfire_bolt.lua">
+	<instant group="attack" spellid="201" name="Witchfire Bolt" words="kah pyr vesh" level="20" mana="40" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/hexfire_bolt.lua">
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="202" name="Forked Storm" words="kah zhul zarn" level="50" mana="120" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/chain_lightning.lua">
+	<instant group="attack" spellid="202" name="Forked Storm" words="kah zhul zarn" level="50" mana="120" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/chain_lightning.lua">
 		<vocation name="Elementalist" />
 	</instant>
 	<instant group="attack" spellid="203" name="Crimson Covenant" words="tor nyx cruor" level="200" mana="450" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/crimson_covenant.lua">
@@ -25,7 +25,7 @@
 	<instant group="attack" spellid="205" name="Frozen Crypt" words="drai gal vas hyr krypt" level="220" mana="650" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/glacial_tomb.lua">
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="206" name="Doomtide" words="drai zhul infr doma" level="300" mana="1150" premium="0" selftarget="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/cataclysm.lua">
+	<instant group="attack" spellid="206" name="Doomtide" words="drai zhul infr doma" level="300" mana="1150" premium="0" selftarget="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/cataclysm.lua">
 		<vocation name="Elementalist" />
 	</instant>
 	<!-- druid kit: the Illusionist (support); the first three also the Mystic -->
@@ -48,7 +48,7 @@
 	<instant group="healing" spellid="212" name="Verdant Sanctuary" words="saen gal vas vert" level="180" mana="360" premium="0" aggressive="0" selftarget="1" cooldown="30000" groupcooldown="2000" needlearn="0" script="chaos/druid/rejuvenating_grove.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="213" name="Primordial Squall" words="drai gal vas stoma" level="250" mana="720" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/druid/ancient_tempest.lua">
+	<instant group="attack" spellid="213" name="Primordial Squall" words="drai gal vas stoma" level="250" mana="720" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/druid/ancient_tempest.lua">
 		<vocation name="Illusionist" />
 	</instant>
 	<!-- paladin kit: Ranger (base), Deadeye and Beastmaster; Final Verdict only the Deadeye, Hail of Dawn not the Beastmaster -->
@@ -60,7 +60,7 @@
 	<instant group="attack" spellid="215" name="Skewering Line" words="kah sag lanc" level="60" mana="90" premium="0" direction="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/paladin/piercing_volley.lua">
 		<vocation name="Ranger" />
 	</instant>
-	<instant group="attack" spellid="216" name="Blessed Earth" words="drai vas sol hal" level="100" mana="210" premium="0" selftarget="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/paladin/consecration.lua">
+	<instant group="attack" spellid="216" name="Blessed Earth" words="drai vas sol hal" level="100" mana="210" premium="0" selftarget="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/paladin/consecration.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
@@ -73,7 +73,7 @@
 	<instant group="attack" spellid="218" name="Final Verdict" words="kah gal sol judh" level="200" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/paladin/judgement.lua">
 		<vocation name="Deadeye" />
 	</instant>
-	<instant group="attack" spellid="219" name="Hail of Dawn" words="drai gal vas sol volv" level="280" mana="480" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/paladin/sanctified_barrage.lua">
+	<instant group="attack" spellid="219" name="Hail of Dawn" words="drai gal vas sol volv" level="280" mana="480" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/paladin/sanctified_barrage.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 	</instant>
@@ -83,7 +83,7 @@
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="221" name="Earthbreaker" words="kah grund krak" level="20" mana="30" premium="0" selftarget="1" needweapon="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/knight/ground_slam.lua">
+	<instant group="attack" spellid="221" name="Earthbreaker" words="kah grund krak" level="20" mana="30" premium="0" selftarget="1" needweapon="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/knight/ground_slam.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
@@ -96,7 +96,7 @@
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 	</instant>
-	<instant group="attack" spellid="224" name="Vaulting Cleave" words="kah brak skai" level="170" mana="60" premium="0" range="5" needweapon="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/knight/leaping_strike.lua">
+	<instant group="attack" spellid="224" name="Vaulting Cleave" words="kah brak skai" level="170" mana="60" premium="0" range="5" needweapon="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/knight/leaping_strike.lua">
 		<vocation name="Warrior" />
 	</instant>
 	<instant group="attack" spellid="225" name="Colossus Fall" words="kah gal vas tyr" level="260" mana="95" premium="0" selftarget="1" needweapon="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/knight/titans_wrath.lua">
@@ -111,7 +111,7 @@
 	<instant group="attack" spellid="227" name="Umbral Stride" words="ruan nyx umh" level="70" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/shadow_step.lua">
 		<vocation name="Mystic" />
 	</instant>
-	<instant group="attack" spellid="228" name="Shattered Psyche" words="kah mynd frak" level="110" mana="120" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mind_fracture.lua">
+	<instant group="attack" spellid="228" name="Shattered Psyche" words="kah mynd frak" level="110" mana="120" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mind_fracture.lua">
 		<vocation name="Mystic" />
 		<vocation name="Illusionist" />
 	</instant>
@@ -121,7 +121,7 @@
 	<instant group="attack" spellid="230" name="Nightburst" words="drai gal vas umh" level="210" mana="540" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/umbral_eruption.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="231" name="Tear in the Weave" words="drai zhul riv" level="280" mana="780" premium="0" selftarget="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/reality_rift.lua">
+	<instant group="attack" spellid="231" name="Tear in the Weave" words="drai zhul riv" level="280" mana="780" premium="0" selftarget="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/reality_rift.lua">
 		<vocation name="Illusionist" />
 	</instant>
 	<!-- shared: every class -->
@@ -254,7 +254,7 @@
 		<vocation name="Samurai" />
 	</instant>
 	<!-- the line's area strike (2026-10-15, pack farming; _blades.lua) -->
-	<instant group="attack" spellid="73" name="Blade Flurry" words="drai vas kaen" level="20" mana="70" premium="0" selftarget="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/thief/blade_flurry.lua">
+	<instant group="attack" spellid="73" name="Blade Flurry" words="drai vas kaen" level="20" mana="70" premium="0" selftarget="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/thief/blade_flurry.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
@@ -263,7 +263,7 @@
 		<vocation name="Thief" />
 	</instant>
 	<!-- ninja -->
-	<instant group="attack" spellid="240" name="Shadow Step" words="ash umh" level="100" mana="90" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_step.lua">
+	<instant group="attack" spellid="240" name="Shadow Step" words="ash umh" level="100" mana="90" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_step.lua">
 		<vocation name="Ninja" />
 	</instant>
 	<instant group="attack" spellid="241" name="Smoke Bomb" words="drai nebh" level="200" mana="150" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/ninja/smoke_bomb.lua">
@@ -271,14 +271,14 @@
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="242" name="Shuriken Barrage" words="drai vas shur" level="180" mana="240" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shuriken_barrage.lua">
+	<instant group="attack" spellid="242" name="Shuriken Barrage" words="drai vas shur" level="180" mana="240" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shuriken_barrage.lua">
 		<vocation name="Ninja" />
 	</instant>
 	<!-- samurai -->
 	<instant group="support" spellid="243" name="Counter Stance" words="tor ryx" level="100" mana="60" premium="0" aggressive="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/samurai/counter_stance.lua">
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="244" name="Iaijutsu" words="kah gal kaen" level="120" mana="210" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/samurai/iaijutsu.lua">
+	<instant group="attack" spellid="244" name="Iaijutsu" words="kah gal kaen" level="120" mana="210" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/samurai/iaijutsu.lua">
 		<vocation name="Samurai" />
 	</instant>
 	<instant group="support" spellid="245" name="Bushido Focus" words="vyr mynd" level="150" mana="120" premium="0" aggressive="0" selftarget="1" cooldown="30000" groupcooldown="2000" needlearn="0" script="chaos/samurai/bushido_focus.lua">
@@ -319,7 +319,7 @@
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="193" name="Splinter Volley" words="vael oss sag" level="270" mana="400" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/splinter_volley.lua">
+	<instant group="attack" spellid="193" name="Splinter Volley" words="vael oss sag" level="270" mana="400" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/splinter_volley.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
@@ -334,7 +334,7 @@
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="182" name="Withering Curse" words="kah nyx maled" level="40" mana="70" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/withering_curse.lua">
+	<instant group="attack" spellid="182" name="Withering Curse" words="kah nyx maled" level="40" mana="70" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/withering_curse.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
@@ -348,7 +348,7 @@
 	<instant group="attack" spellid="197" name="Bone Shrapnel" words="drai oss krak" level="60" mana="60" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/bone_shrapnel.lua">
 		<vocation name="Necromancer" />
 	</instant>
-	<instant group="attack" spellid="183" name="Soul Rot" words="kah nyx putr" level="100" mana="130" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_rot.lua">
+	<instant group="attack" spellid="183" name="Soul Rot" words="kah nyx putr" level="100" mana="130" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_rot.lua">
 		<vocation name="Lich" />
 	</instant>
 	<instant group="attack" spellid="184" name="Life Siphon" words="kah sang nyx" level="130" mana="155" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="6000" groupcooldown="2000" needlearn="0" script="chaos/lich/life_siphon.lua">
@@ -377,12 +377,12 @@
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="64" name="Sundering Palm" words="kah gal dhun" level="14" mana="30" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/monk/sundering_palm.lua">
+	<instant group="attack" spellid="64" name="Sundering Palm" words="kah gal dhun" level="14" mana="30" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/monk/sundering_palm.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="65" name="Whirling Heel" words="drai spir dhun" level="50" mana="50" premium="0" selftarget="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/monk/whirling_heel.lua">
+	<instant group="attack" spellid="65" name="Whirling Heel" words="drai spir dhun" level="50" mana="50" premium="0" selftarget="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/monk/whirling_heel.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
@@ -398,10 +398,10 @@
 		<vocation name="Iron Sage" />
 	</instant>
 	<!-- shadowfist -->
-	<instant group="attack" spellid="68" name="Pressure Points" words="kah mynd dhun" level="100" mana="70" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/pressure_points.lua">
+	<instant group="attack" spellid="68" name="Pressure Points" words="kah mynd dhun" level="100" mana="70" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/pressure_points.lua">
 		<vocation name="Shadowfist" />
 	</instant>
-	<instant group="attack" spellid="69" name="Shadowfist Flurry" words="kah gal umh dhun" level="150" mana="180" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shadowfist_flurry.lua">
+	<instant group="attack" spellid="69" name="Shadowfist Flurry" words="kah gal umh dhun" level="150" mana="180" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shadowfist_flurry.lua">
 		<vocation name="Shadowfist" />
 	</instant>
 	<instant group="attack" spellid="195" name="Shadow Ricochet" words="kah umh dhun" level="150" mana="180" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="6000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shadow_ricochet.lua">
@@ -446,7 +446,7 @@
 	<instant group="attack" spellid="199" name="Purging Nova" words="drai gal sol orr" level="120" mana="105" premium="0" selftarget="1" cooldown="6000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/purging_nova.lua">
 		<vocation name="Inquisitor" />
 	</instant>
-	<instant group="attack" spellid="250" name="Crusader's Sweep" words="vyr sol zel" level="250" mana="115" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/crusaders_sweep.lua">
+	<instant group="attack" spellid="250" name="Crusader's Sweep" words="vyr sol zel" level="250" mana="115" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/crusaders_sweep.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
@@ -591,21 +591,21 @@
 		<vocation name="Sentinel" />
 	</instant>
 	<!-- late spells of the ascended classes (C6, 2026-10-20; ids of the retired cure spells, tools/retire_cure_spells.py) -->
-	<instant group="attack" spellid="29" name="Bastion Cry" words="vok gal rhov kor" level="340" mana="80" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/knight/bastion_cry.lua">
+	<instant group="attack" spellid="29" name="Bastion Cry" words="vok gal rhov kor" level="340" mana="80" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/knight/bastion_cry.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="58" name="Anvil Fall" words="kah gal brak thun" level="380" mana="110" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/knight/anvil_fall.lua">
+	<instant group="attack" spellid="58" name="Anvil Fall" words="kah gal brak thun" level="380" mana="110" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/knight/anvil_fall.lua">
 		<vocation name="Juggernaut" />
 	</instant>
-	<instant group="attack" spellid="144" name="Twin Verdict" words="kah gal sol judh vael" level="400" mana="540" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/paladin/twin_verdict.lua">
+	<instant group="attack" spellid="144" name="Twin Verdict" words="kah gal sol judh vael" level="400" mana="540" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/paladin/twin_verdict.lua">
 		<vocation name="Deadeye" />
 	</instant>
 	<instant group="attack" spellid="145" name="Rampage Leap" words="drai skai hrun vas" level="380" mana="95" premium="0" range="6" needweapon="1" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/berserker/rampage_leap.lua">
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="146" name="Glacial Doom" words="drai hyr infr doma" level="420" mana="1650" premium="0" selftarget="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/glacial_doom.lua">
+	<instant group="attack" spellid="146" name="Glacial Doom" words="drai hyr infr doma" level="420" mana="1650" premium="0" selftarget="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/sorcerer/glacial_doom.lua">
 		<vocation name="Elementalist" />
 	</instant>
 	<instant group="attack" spellid="147" name="Pack Frenzy" words="kah ferh vas" level="320" mana="270" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/pack_frenzy.lua">
@@ -613,13 +613,13 @@
 	</instant>
 	<!-- O332: the Beastmaster's wolf area spells, in place of Arrowstorm and Gale Volley (ids 35 and 39 of the spell id pool,
 	     data/scripts/chaos/spell_id_pool_config.lua spare). Cast: chaos/_wolves.lua; numbers: Chaos.classes.companion.spells. -->
-	<instant group="attack" spellid="35" name="Pack Howl" words="drai ferh ulv" level="220" mana="160" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/pack_howl.lua">
+	<instant group="attack" spellid="35" name="Pack Howl" words="drai ferh ulv" level="220" mana="160" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/pack_howl.lua">
 		<vocation name="Beastmaster" />
 	</instant>
 	<instant group="attack" spellid="39" name="Rending Pounce" words="kah ferh rax" level="240" mana="200" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="6000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/rending_pounce.lua">
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="164" name="Shuriken Tempest" words="kah sai vas hyr" level="270" mana="360" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shuriken_tempest.lua">
+	<instant group="attack" spellid="164" name="Shuriken Tempest" words="kah sai vas hyr" level="270" mana="360" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shuriken_tempest.lua">
 		<vocation name="Ninja" />
 	</instant>
 	<!-- the Ranger line's fight buff in place of the stock Sharpshooter / Hawkeye (owner 2026-10-20: its slow stopped the
@@ -637,7 +637,7 @@
 	</instant>
 	<!-- the Ranger line's run buff in place of the stock Swift Foot / Windrunner (owner 2026-10-20: it pacified the caster
 	     for 10 s; tools/retire_cure_spells.py retires it and frees id 134): a haste of its own for 12 s, nothing else -->
-	<instant group="attack" spellid="134" name="Gale Volley" words="ruan vert" level="240" mana="110" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/paladin/gale_volley.lua">
+	<instant group="attack" spellid="134" name="Gale Volley" words="ruan vert" level="240" mana="110" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/paladin/gale_volley.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 	</instant>
@@ -647,7 +647,7 @@
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="9" name="Rift Cleaver" words="kah rhim brak" level="220" mana="55" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/knight/rift_cleaver.lua">
+	<instant group="attack" spellid="9" name="Rift Cleaver" words="kah rhim brak" level="220" mana="55" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/knight/rift_cleaver.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 	</instant>
@@ -662,16 +662,16 @@
 	<instant group="attack" spellid="23" name="Packhunter's Dart" words="kah ferh sag" level="140" mana="50" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/packhunters_dart.lua">
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="24" name="Phantom Needles" words="kah mynd sag" level="130" mana="275" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/phantom_needles.lua">
+	<instant group="attack" spellid="24" name="Phantom Needles" words="kah mynd sag" level="130" mana="275" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/phantom_needles.lua">
 		<vocation name="Illusionist" />
 	</instant>
 	<instant group="attack" spellid="38" name="Mirror Shards" words="drai umh krak" level="170" mana="345" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mirror_shards.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="43" name="Dreamrot" words="kah mynd putr" level="230" mana="470" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/dreamrot.lua">
+	<instant group="attack" spellid="43" name="Dreamrot" words="kah mynd putr" level="230" mana="470" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/dreamrot.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="45" name="Gutting Slash" words="kah vorn kaen" level="100" mana="60" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/thief/gutting_slash.lua">
+	<instant group="attack" spellid="45" name="Gutting Slash" words="kah vorn kaen" level="100" mana="60" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/thief/gutting_slash.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
@@ -685,11 +685,11 @@
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 	</instant>
-	<instant group="attack" spellid="62" name="Crescent Cut" words="drai kaen sol" level="170" mana="85" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/thief/crescent_cut.lua">
+	<instant group="attack" spellid="62" name="Crescent Cut" words="drai kaen sol" level="170" mana="85" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/thief/crescent_cut.lua">
 		<vocation name="Thief" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="80" name="Last Breath" words="kah nyx kaen" level="230" mana="150" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/thief/last_breath.lua">
+	<instant group="attack" spellid="80" name="Last Breath" words="kah nyx kaen" level="230" mana="150" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/thief/last_breath.lua">
 		<vocation name="Thief" />
 		<vocation name="Samurai" />
 	</instant>
@@ -698,7 +698,7 @@
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="84" name="Quaking Stomp" words="drai krak dhun" level="90" mana="60" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/monk/quaking_stomp.lua">
+	<instant group="attack" spellid="84" name="Quaking Stomp" words="drai krak dhun" level="90" mana="60" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/monk/quaking_stomp.lua">
 		<vocation name="Monk" />
 		<vocation name="Iron Sage" />
 	</instant>
@@ -710,15 +710,15 @@
 		<vocation name="Monk" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="89" name="Tidal Palm" words="drai hyr dhun" level="190" mana="75" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/monk/tidal_palm.lua">
+	<instant group="attack" spellid="89" name="Tidal Palm" words="drai hyr dhun" level="190" mana="75" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/monk/tidal_palm.lua">
 		<vocation name="Monk" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="90" name="Skysplitter Fist" words="kah gal sol dhun" level="250" mana="220" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/monk/skysplitter_fist.lua">
+	<instant group="attack" spellid="90" name="Skysplitter Fist" words="kah gal sol dhun" level="250" mana="220" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/monk/skysplitter_fist.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 	</instant>
-	<instant group="attack" spellid="106" name="Marrow Bolt" words="kah oss sag" level="70" mana="135" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/marrow_bolt.lua">
+	<instant group="attack" spellid="106" name="Marrow Bolt" words="kah oss sag" level="70" mana="135" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/marrow_bolt.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
@@ -738,19 +738,19 @@
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="118" name="Soulrend Beam" words="kah nyx lanc" level="170" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/soulrend_beam.lua">
+	<instant group="attack" spellid="118" name="Soulrend Beam" words="kah nyx lanc" level="170" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/soulrend_beam.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="119" name="Crypt Collapse" words="drai gal oss" level="210" mana="415" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/crypt_collapse.lua">
+	<instant group="attack" spellid="119" name="Crypt Collapse" words="drai gal oss" level="210" mana="415" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/crypt_collapse.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="120" name="Ossuary Surge" words="drai oss vael" level="250" mana="365" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/ossuary_surge.lua">
+	<instant group="attack" spellid="120" name="Ossuary Surge" words="drai oss vael" level="250" mana="365" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/ossuary_surge.lua">
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="121" name="Hallowed Cut" words="kah sol brak" level="80" mana="60" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/templar/hallowed_cut.lua">
+	<instant group="attack" spellid="121" name="Hallowed Cut" words="kah sol brak" level="80" mana="60" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/templar/hallowed_cut.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
@@ -767,20 +767,20 @@
 		<vocation name="Templar" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="128" name="Bell of Reckoning" words="drai sol krak" level="160" mana="80" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/templar/bell_of_reckoning.lua">
+	<instant group="attack" spellid="128" name="Bell of Reckoning" words="drai sol krak" level="160" mana="80" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/templar/bell_of_reckoning.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="129" name="Lance of Vigil" words="kah sol sag lanc" level="190" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/templar/lance_of_vigil.lua">
+	<instant group="attack" spellid="129" name="Lance of Vigil" words="kah sol sag lanc" level="190" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/templar/lance_of_vigil.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 	</instant>
-	<instant group="attack" spellid="131" name="Sanctum Verdict" words="kah sol judh brak" level="230" mana="145" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/templar/sanctum_verdict.lua">
+	<instant group="attack" spellid="131" name="Sanctum Verdict" words="kah sol judh brak" level="230" mana="145" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/templar/sanctum_verdict.lua">
 		<vocation name="Templar" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="138" name="Heretic's Brand" words="kah sol putr" level="90" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/heretics_brand.lua">
+	<instant group="attack" spellid="138" name="Heretic's Brand" words="kah sol putr" level="90" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/heretics_brand.lua">
 		<vocation name="Inquisitor" />
 	</instant>
 	<instant group="attack" spellid="139" name="Zealot's Wrath" words="drai sol vael" level="200" mana="85" premium="0" selftarget="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/zealots_wrath.lua">
@@ -793,37 +793,37 @@
 		<vocation name="Sentinel" />
 	</instant>
 	<!-- Line spell quest spells, level 500 (server/README.md "Line spell quests"): needlearn="1", taught by the quest only -->
-	<instant group="attack" spellid="142" name="Keepfall" words="vok aeg thun brak" level="500" mana="30" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/knight/keepfall.lua">
+	<instant group="attack" spellid="142" name="Keepfall" words="vok aeg thun brak" level="500" mana="30" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/knight/keepfall.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="149" name="Moonshard Rain" words="drai lun sag vex" level="500" mana="576" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/paladin/moonshard_rain.lua">
+	<instant group="attack" spellid="149" name="Moonshard Rain" words="drai lun sag vex" level="500" mana="576" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/paladin/moonshard_rain.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="152" name="Prismatic Rupture" words="drai zhul prys vael" level="500" mana="840" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/sorcerer/prismatic_rupture.lua">
+	<instant group="attack" spellid="152" name="Prismatic Rupture" words="drai zhul prys vael" level="500" mana="840" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/sorcerer/prismatic_rupture.lua">
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="155" name="Eclipse Edge" words="kah ecl nyx kaen" level="500" mana="180" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/thief/eclipse_edge.lua">
+	<instant group="attack" spellid="155" name="Eclipse Edge" words="kah ecl nyx kaen" level="500" mana="180" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/thief/eclipse_edge.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="158" name="Soulflay Wave" words="drai oss flay vael" level="500" mana="498" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/necromancer/soulflay_wave.lua">
+	<instant group="attack" spellid="158" name="Soulflay Wave" words="drai oss flay vael" level="500" mana="498" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/necromancer/soulflay_wave.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="172" name="Thousand-Echo Palm" words="kah mil ech dhun" level="500" mana="264" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/monk/thousand_echo_palm.lua">
+	<instant group="attack" spellid="172" name="Thousand-Echo Palm" words="kah mil ech dhun" level="500" mana="264" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/monk/thousand_echo_palm.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="177" name="Pyre of Absolution" words="kah sol pyr absl" level="500" mana="174" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="13000" groupcooldown="2000" needlearn="1" script="chaos/templar/pyre_of_absolution.lua">
+	<instant group="attack" spellid="177" name="Pyre of Absolution" words="kah sol pyr absl" level="500" mana="174" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="14000" groupcooldown="2000" needlearn="1" script="chaos/templar/pyre_of_absolution.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
@@ -909,17 +909,17 @@
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="257" name="Shieldwall Charge" words="ash ghar brak" level="35" mana="20" premium="0" selftarget="1" needweapon="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/warrior/shieldwall_charge.lua">
+	<instant group="attack" spellid="257" name="Shieldwall Charge" words="ash ghar brak" level="35" mana="20" premium="0" selftarget="1" needweapon="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/warrior/shieldwall_charge.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="258" name="Siege Ram" words="drai krak ul" level="75" mana="30" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/warrior/siege_ram.lua">
+	<instant group="attack" spellid="258" name="Siege Ram" words="drai krak ul" level="75" mana="30" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/warrior/siege_ram.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="259" name="Warbrand Cleave" words="kah hrun xir" level="150" mana="24" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/warrior/warbrand_cleave.lua">
+	<instant group="attack" spellid="259" name="Warbrand Cleave" words="kah hrun xir" level="150" mana="24" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/warrior/warbrand_cleave.lua">
 		<vocation name="Warrior" />
 		<vocation name="Juggernaut" />
 		<vocation name="Berserker" />
@@ -952,13 +952,13 @@
 	<instant group="attack" spellid="265" name="Anvil Toss" words="kah rek tyr" level="110" mana="15" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/anvil_toss.lua">
 		<vocation name="Juggernaut" />
 	</instant>
-	<instant group="attack" spellid="266" name="Rampart Shove" words="drai ghar ul" level="170" mana="15" premium="0" range="2" needweapon="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/rampart_shove.lua">
+	<instant group="attack" spellid="266" name="Rampart Shove" words="drai ghar ul" level="170" mana="15" premium="0" range="2" needweapon="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/rampart_shove.lua">
 		<vocation name="Juggernaut" />
 	</instant>
-	<instant group="attack" spellid="267" name="Quake Stride" words="drai grund ash" level="260" mana="33" premium="0" selftarget="1" needweapon="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/quake_stride.lua">
+	<instant group="attack" spellid="267" name="Quake Stride" words="drai grund ash" level="260" mana="33" premium="0" selftarget="1" needweapon="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/quake_stride.lua">
 		<vocation name="Juggernaut" />
 	</instant>
-	<instant group="attack" spellid="268" name="Colossus Rebound" words="kah zarn ghar" level="380" mana="99" premium="0" range="4" needweapon="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/colossus_rebound.lua">
+	<instant group="attack" spellid="268" name="Colossus Rebound" words="kah zarn ghar" level="380" mana="99" premium="0" range="4" needweapon="1" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/colossus_rebound.lua">
 		<vocation name="Juggernaut" />
 	</instant>
 	<instant group="attack" spellid="269" name="Unbreakable Siege" words="drai zar ghar tyr" level="700" mana="285" premium="0" selftarget="1" needweapon="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/juggernaut/unbreakable_siege.lua">
@@ -979,13 +979,13 @@
 	<instant group="attack" spellid="274" name="Frenzied Whirl" words="kah khar spir" level="110" mana="20" premium="0" selftarget="1" needweapon="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/berserker/frenzied_whirl.lua">
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="275" name="Blood Arc" words="drai sang ul" level="170" mana="16" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/berserker/blood_arc.lua">
+	<instant group="attack" spellid="275" name="Blood Arc" words="drai sang ul" level="170" mana="16" premium="0" range="3" needweapon="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/berserker/blood_arc.lua">
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="276" name="Ravager Leap" words="ash skai hrun" level="260" mana="95" premium="0" range="5" needweapon="1" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/berserker/ravager_leap.lua">
+	<instant group="attack" spellid="276" name="Ravager Leap" words="ash skai hrun" level="260" mana="95" premium="0" range="5" needweapon="1" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/berserker/ravager_leap.lua">
 		<vocation name="Berserker" />
 	</instant>
-	<instant group="attack" spellid="277" name="Red Maelstrom" words="drai cruor spir" level="380" mana="25" premium="0" selftarget="1" needweapon="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/berserker/red_maelstrom.lua">
+	<instant group="attack" spellid="277" name="Red Maelstrom" words="drai cruor spir" level="380" mana="25" premium="0" selftarget="1" needweapon="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/berserker/red_maelstrom.lua">
 		<vocation name="Berserker" />
 	</instant>
 	<instant group="attack" spellid="278" name="Last Rampage" words="kah zar khar ira" level="700" mana="285" premium="0" selftarget="1" needweapon="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/berserker/last_rampage.lua">
@@ -1010,17 +1010,17 @@
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="284" name="Dawn Ricochet" words="kah aurr zarn" level="35" mana="27" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ranger/dawn_ricochet.lua">
+	<instant group="attack" spellid="284" name="Dawn Ricochet" words="kah aurr zarn" level="35" mana="27" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/ranger/dawn_ricochet.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="285" name="Sunflare Trap" words="rhut sol orr" level="75" mana="95" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ranger/sunflare_trap.lua">
+	<instant group="attack" spellid="285" name="Sunflare Trap" words="rhut sol orr" level="75" mana="95" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/ranger/sunflare_trap.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="286" name="Lance of Morning" words="kah lyss lanc" level="150" mana="109" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ranger/lance_of_morning.lua">
+	<instant group="attack" spellid="286" name="Lance of Morning" words="kah lyss lanc" level="150" mana="109" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/ranger/lance_of_morning.lua">
 		<vocation name="Ranger" />
 		<vocation name="Deadeye" />
 		<vocation name="Beastmaster" />
@@ -1053,13 +1053,13 @@
 	<instant group="attack" spellid="292" name="Bolt Through" words="kah lanc brak" level="110" mana="30" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/bolt_through.lua">
 		<vocation name="Deadeye" />
 	</instant>
-	<instant group="attack" spellid="293" name="Mark Detonation" words="kah judh orr" level="170" mana="189" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/mark_detonation.lua">
+	<instant group="attack" spellid="293" name="Mark Detonation" words="kah judh orr" level="170" mana="189" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/mark_detonation.lua">
 		<vocation name="Deadeye" />
 	</instant>
-	<instant group="attack" spellid="294" name="Heartseeker" words="kah sekh judh" level="260" mana="297" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/heartseeker.lua">
+	<instant group="attack" spellid="294" name="Heartseeker" words="kah sekh judh" level="260" mana="297" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/heartseeker.lua">
 		<vocation name="Deadeye" />
 	</instant>
-	<instant group="attack" spellid="295" name="Crossfire" words="drai xir zhul" level="380" mana="486" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/crossfire.lua">
+	<instant group="attack" spellid="295" name="Crossfire" words="drai xir zhul" level="380" mana="486" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/crossfire.lua">
 		<vocation name="Deadeye" />
 	</instant>
 	<instant group="attack" spellid="296" name="Execution Bolt" words="kah zar judh brak" level="700" mana="1620" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/deadeye/execution_bolt.lua">
@@ -1080,13 +1080,13 @@
 	<instant group="attack" spellid="301" name="Wolf Lunge" words="kah luth skai" level="110" mana="200" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/wolf_lunge.lua">
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="302" name="Thorned Net" words="drai brin thral" level="170" mana="189" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/thorned_net.lua">
+	<instant group="attack" spellid="302" name="Thorned Net" words="drai brin thral" level="170" mana="189" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/thorned_net.lua">
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="303" name="Alpha's Call" words="drai ferh rhov" level="260" mana="160" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/alphas_call.lua">
+	<instant group="attack" spellid="303" name="Alpha's Call" words="drai ferh rhov" level="260" mana="160" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/alphas_call.lua">
 		<vocation name="Beastmaster" />
 	</instant>
-	<instant group="attack" spellid="304" name="Hawk Dive" words="kah ferh zarn" level="380" mana="104" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/hawk_dive.lua">
+	<instant group="attack" spellid="304" name="Hawk Dive" words="kah ferh zarn" level="380" mana="104" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/hawk_dive.lua">
 		<vocation name="Beastmaster" />
 	</instant>
 	<instant group="attack" spellid="305" name="Wild Hunt" words="drai zar ferh luth" level="700" mana="1728" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/beastmaster/wild_hunt.lua">
@@ -1113,17 +1113,17 @@
 		<vocation name="Elementalist" />
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="311" name="Frost Lattice" words="drai hyr xir" level="35" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/mystic/frost_lattice.lua">
+	<instant group="attack" spellid="311" name="Frost Lattice" words="drai hyr xir" level="35" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/mystic/frost_lattice.lua">
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="312" name="Static Orb" words="drai zhul rek" level="75" mana="150" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/mystic/static_orb.lua">
+	<instant group="attack" spellid="312" name="Static Orb" words="drai zhul rek" level="75" mana="150" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/mystic/static_orb.lua">
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="313" name="Weave Rupture" words="drai riv orr" level="150" mana="630" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/mystic/weave_rupture.lua">
+	<instant group="attack" spellid="313" name="Weave Rupture" words="drai riv orr" level="150" mana="630" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/mystic/weave_rupture.lua">
 		<vocation name="Mystic" />
 		<vocation name="Elementalist" />
 		<vocation name="Illusionist" />
@@ -1156,13 +1156,13 @@
 	<instant group="attack" spellid="319" name="Magma Spout" words="drai pyr gor orr" level="110" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/magma_spout.lua">
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="320" name="Hailstorm Spiral" words="drai hyr spir" level="170" mana="77" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/hailstorm_spiral.lua">
+	<instant group="attack" spellid="320" name="Hailstorm Spiral" words="drai hyr spir" level="170" mana="77" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/hailstorm_spiral.lua">
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="321" name="Thunder Cage" words="drai zhul mur" level="260" mana="120" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/thunder_cage.lua">
+	<instant group="attack" spellid="321" name="Thunder Cage" words="drai zhul mur" level="260" mana="120" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/thunder_cage.lua">
 		<vocation name="Elementalist" />
 	</instant>
-	<instant group="attack" spellid="322" name="Elemental Convergence" words="drai pyr hyr zhul" level="380" mana="100" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/elemental_convergence.lua">
+	<instant group="attack" spellid="322" name="Elemental Convergence" words="drai pyr hyr zhul" level="380" mana="100" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/elemental_convergence.lua">
 		<vocation name="Elementalist" />
 	</instant>
 	<instant group="attack" spellid="323" name="Cataclysm Rain" words="drai zar pyr doma" level="700" mana="4950" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/elementalist/cataclysm_rain.lua">
@@ -1183,13 +1183,13 @@
 	<instant group="attack" spellid="328" name="Mirror Needle" words="kah spek sag" level="110" mana="275" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/mirror_needle.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="329" name="Phantasm Swirl" words="drai wrai spir" level="170" mana="540" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/phantasm_swirl.lua">
+	<instant group="attack" spellid="329" name="Phantasm Swirl" words="drai wrai spir" level="170" mana="540" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/phantasm_swirl.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="330" name="False Floor" words="drai nir grund" level="260" mana="624" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/false_floor.lua">
+	<instant group="attack" spellid="330" name="False Floor" words="drai nir grund" level="260" mana="624" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/false_floor.lua">
 		<vocation name="Illusionist" />
 	</instant>
-	<instant group="attack" spellid="331" name="Kaleidoscope Ray" words="drai spek lyss" level="380" mana="345" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/kaleidoscope_ray.lua">
+	<instant group="attack" spellid="331" name="Kaleidoscope Ray" words="drai spek lyss" level="380" mana="345" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/kaleidoscope_ray.lua">
 		<vocation name="Illusionist" />
 	</instant>
 	<instant group="attack" spellid="332" name="Hall of Endless Reflections" words="drai zar spek riv" level="700" mana="2340" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/illusionist/hall_of_reflections.lua">
@@ -1214,17 +1214,17 @@
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="338" name="Backstab Rush" words="ash umh kaen" level="35" mana="60" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/thief/backstab_rush.lua">
+	<instant group="attack" spellid="338" name="Backstab Rush" words="ash umh kaen" level="35" mana="60" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/thief/backstab_rush.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="339" name="Caltrop Scatter" words="drai shur grund" level="75" mana="68" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/thief/caltrop_scatter.lua">
+	<instant group="attack" spellid="339" name="Caltrop Scatter" words="drai shur grund" level="75" mana="68" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/thief/caltrop_scatter.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="340" name="Shadow Cut Cross" words="drai umh xir" level="150" mana="70" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/thief/shadow_cut_cross.lua">
+	<instant group="attack" spellid="340" name="Shadow Cut Cross" words="drai umh xir" level="150" mana="70" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/thief/shadow_cut_cross.lua">
 		<vocation name="Thief" />
 		<vocation name="Ninja" />
 		<vocation name="Samurai" />
@@ -1257,13 +1257,13 @@
 	<instant group="attack" spellid="346" name="Kunai Fan" words="drai rek shur" level="110" mana="240" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/ninja/kunai_fan.lua">
 		<vocation name="Ninja" />
 	</instant>
-	<instant group="attack" spellid="347" name="Shadow Clone Strike" words="kah nir umh" level="170" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_clone_strike.lua">
+	<instant group="attack" spellid="347" name="Shadow Clone Strike" words="kah nir umh" level="170" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/ninja/shadow_clone_strike.lua">
 		<vocation name="Ninja" />
 	</instant>
-	<instant group="attack" spellid="348" name="Smoke Serpent" words="drai nebh vex" level="260" mana="85" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ninja/smoke_serpent.lua">
+	<instant group="attack" spellid="348" name="Smoke Serpent" words="drai nebh vex" level="260" mana="85" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/ninja/smoke_serpent.lua">
 		<vocation name="Ninja" />
 	</instant>
-	<instant group="attack" spellid="349" name="Moonless Drop" words="kah skai nyx" level="380" mana="324" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ninja/moonless_drop.lua">
+	<instant group="attack" spellid="349" name="Moonless Drop" words="kah skai nyx" level="380" mana="324" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/ninja/moonless_drop.lua">
 		<vocation name="Ninja" />
 	</instant>
 	<instant group="attack" spellid="350" name="Hundred Shadows" words="drai zar vas umh" level="700" mana="540" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ninja/hundred_shadows.lua">
@@ -1284,13 +1284,13 @@
 	<instant group="attack" spellid="355" name="Rising Draw" words="kah kaen skai" level="110" mana="105" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/samurai/rising_draw.lua">
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="356" name="Crescent Moon Wave" words="drai kaen ondr" level="170" mana="270" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/samurai/crescent_moon_wave.lua">
+	<instant group="attack" spellid="356" name="Crescent Moon Wave" words="drai kaen ondr" level="170" mana="270" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/samurai/crescent_moon_wave.lua">
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="357" name="Wind Path Blade" words="ash ul kaen" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/samurai/wind_path_blade.lua">
+	<instant group="attack" spellid="357" name="Wind Path Blade" words="ash ul kaen" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/samurai/wind_path_blade.lua">
 		<vocation name="Samurai" />
 	</instant>
-	<instant group="attack" spellid="358" name="Falling Petal Counter" words="tor ryx rhim" level="380" mana="189" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/samurai/falling_petal_counter.lua">
+	<instant group="attack" spellid="358" name="Falling Petal Counter" words="tor ryx rhim" level="380" mana="189" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/samurai/falling_petal_counter.lua">
 		<vocation name="Samurai" />
 	</instant>
 	<instant group="attack" spellid="359" name="Final Bow" words="kah zar kaen ylth" level="700" mana="630" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/samurai/final_bow.lua">
@@ -1315,17 +1315,17 @@
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="365" name="Bone Chain" words="kah oss zarn" level="35" mana="60" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/bone_chain.lua">
+	<instant group="attack" spellid="365" name="Bone Chain" words="kah oss zarn" level="35" mana="60" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/bone_chain.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="366" name="Plague Pit" words="drai putr mur" level="75" mana="80" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/plague_pit.lua">
+	<instant group="attack" spellid="366" name="Plague Pit" words="drai putr mur" level="75" mana="80" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/plague_pit.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="367" name="Soul Lance" words="kah anh lanc" level="150" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/soul_lance.lua">
+	<instant group="attack" spellid="367" name="Soul Lance" words="kah anh lanc" level="150" mana="270" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/necromancer/soul_lance.lua">
 		<vocation name="Necromancer" />
 		<vocation name="Lich" />
 		<vocation name="Bone Lord" />
@@ -1358,13 +1358,13 @@
 	<instant group="attack" spellid="373" name="Frost Wraith Bolt" words="kah wrai hyr" level="110" mana="135" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/lich/frost_wraith_bolt.lua">
 		<vocation name="Lich" />
 	</instant>
-	<instant group="attack" spellid="374" name="Soul Tether" words="kah anh thral" level="170" mana="105" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_tether.lua">
+	<instant group="attack" spellid="374" name="Soul Tether" words="kah anh thral" level="170" mana="105" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/lich/soul_tether.lua">
 		<vocation name="Lich" />
 	</instant>
-	<instant group="attack" spellid="375" name="Withering Field" words="drai putr grund" level="260" mana="180" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/lich/withering_field.lua">
+	<instant group="attack" spellid="375" name="Withering Field" words="drai putr grund" level="260" mana="180" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/lich/withering_field.lua">
 		<vocation name="Lich" />
 	</instant>
-	<instant group="attack" spellid="376" name="Phylactery Burst" words="drai anh orr" level="380" mana="310" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/lich/phylactery_burst.lua">
+	<instant group="attack" spellid="376" name="Phylactery Burst" words="drai anh orr" level="380" mana="310" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/lich/phylactery_burst.lua">
 		<vocation name="Lich" />
 	</instant>
 	<instant group="attack" spellid="377" name="Eternal Winter of the Grave" words="drai zar hyr krypt" level="700" mana="1494" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/lich/eternal_winter.lua">
@@ -1385,13 +1385,13 @@
 	<instant group="attack" spellid="382" name="Skeletal Volley" words="kah oss volv" level="110" mana="20" premium="0" range="7" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/skeletal_volley.lua">
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="383" name="Ossuary Wall" words="drai oss mur" level="170" mana="330" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/ossuary_wall.lua">
+	<instant group="attack" spellid="383" name="Ossuary Wall" words="drai oss mur" level="170" mana="330" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/ossuary_wall.lua">
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="384" name="Marrow Quake" words="drai oss grund" level="260" mana="150" premium="0" selftarget="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/marrow_quake.lua">
+	<instant group="attack" spellid="384" name="Marrow Quake" words="drai oss grund" level="260" mana="150" premium="0" selftarget="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/marrow_quake.lua">
 		<vocation name="Bone Lord" />
 	</instant>
-	<instant group="attack" spellid="385" name="Legion March" words="drai kal oss ash" level="380" mana="375" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/legion_march.lua">
+	<instant group="attack" spellid="385" name="Legion March" words="drai kal oss ash" level="380" mana="375" premium="0" range="6" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/legion_march.lua">
 		<vocation name="Bone Lord" />
 	</instant>
 	<instant group="attack" spellid="386" name="Throne of Bones" words="drai zar oss tyr" level="700" mana="1494" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/bonelord/throne_of_bones.lua">
@@ -1416,17 +1416,17 @@
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="392" name="Rising Dragon Kick" words="kah skai dhun" level="35" mana="40" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/monk/rising_dragon_kick.lua">
+	<instant group="attack" spellid="392" name="Rising Dragon Kick" words="kah skai dhun" level="35" mana="40" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/monk/rising_dragon_kick.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="393" name="Mist Ring" words="drai nebh dhun" level="75" mana="50" premium="0" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/monk/mist_ring.lua">
+	<instant group="attack" spellid="393" name="Mist Ring" words="drai nebh dhun" level="75" mana="50" premium="0" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/monk/mist_ring.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="394" name="Seven Point Strike" words="kah shur dhun" level="150" mana="30" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/monk/seven_point_strike.lua">
+	<instant group="attack" spellid="394" name="Seven Point Strike" words="kah shur dhun" level="150" mana="30" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/monk/seven_point_strike.lua">
 		<vocation name="Monk" />
 		<vocation name="Shadowfist" />
 		<vocation name="Iron Sage" />
@@ -1459,13 +1459,13 @@
 	<instant group="attack" spellid="400" name="Shadow Jab" words="kah nyx dhun" level="110" mana="17" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/shadow_jab.lua">
 		<vocation name="Shadowfist" />
 	</instant>
-	<instant group="attack" spellid="401" name="Vanishing Kick" words="ash umh dhun" level="170" mana="180" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/vanishing_kick.lua">
+	<instant group="attack" spellid="401" name="Vanishing Kick" words="ash umh dhun" level="170" mana="180" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/vanishing_kick.lua">
 		<vocation name="Shadowfist" />
 	</instant>
-	<instant group="attack" spellid="402" name="Dark Meridian" words="hesh umh mynd" level="260" mana="63" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/dark_meridian.lua">
+	<instant group="attack" spellid="402" name="Dark Meridian" words="hesh umh mynd" level="260" mana="63" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/dark_meridian.lua">
 		<vocation name="Shadowfist" />
 	</instant>
-	<instant group="attack" spellid="403" name="Eclipse Fists" words="drai umh dhun" level="380" mana="162" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/eclipse_fists.lua">
+	<instant group="attack" spellid="403" name="Eclipse Fists" words="drai umh dhun" level="380" mana="162" premium="0" range="2" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/eclipse_fists.lua">
 		<vocation name="Shadowfist" />
 	</instant>
 	<instant group="attack" spellid="404" name="Void Palm" words="kah zar umh dhun" level="700" mana="660" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/shadowfist/void_palm.lua">
@@ -1486,13 +1486,13 @@
 	<instant group="attack" spellid="409" name="Tempered Palm" words="kah brak saen" level="110" mana="15" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/tempered_palm.lua">
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="410" name="Chi Wave" words="drai gor qhal" level="170" mana="75" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/chi_wave.lua">
+	<instant group="attack" spellid="410" name="Chi Wave" words="drai gor qhal" level="170" mana="75" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/chi_wave.lua">
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="411" name="Mountain Stomp" words="drai grund krak" level="260" mana="60" premium="0" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/mountain_stomp.lua">
+	<instant group="attack" spellid="411" name="Mountain Stomp" words="drai grund krak" level="260" mana="60" premium="0" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/mountain_stomp.lua">
 		<vocation name="Iron Sage" />
 	</instant>
-	<instant group="attack" spellid="412" name="Five Element Chain" words="kah zarn dhun" level="380" mana="180" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/five_element_chain.lua">
+	<instant group="attack" spellid="412" name="Five Element Chain" words="kah zarn dhun" level="380" mana="180" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/five_element_chain.lua">
 		<vocation name="Iron Sage" />
 	</instant>
 	<instant group="attack" spellid="413" name="Gate of the Iron Heaven" words="kah zar brak sol" level="700" mana="792" premium="0" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/ironsage/gate_of_the_iron_heaven.lua">
@@ -1517,17 +1517,17 @@
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="419" name="Censer Flare" words="drai pyr sol hrak" level="35" mana="70" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/templar/censer_flare.lua">
+	<instant group="attack" spellid="419" name="Censer Flare" words="drai pyr sol hrak" level="35" mana="70" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/templar/censer_flare.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="420" name="Hallowed Spear" words="kah sol lanc hal" level="75" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/templar/hallowed_spear.lua">
+	<instant group="attack" spellid="420" name="Hallowed Spear" words="kah sol lanc hal" level="75" mana="81" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/templar/hallowed_spear.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="421" name="Dawn Seal" words="drai sol hal judh" level="150" mana="50" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/templar/dawn_seal.lua">
+	<instant group="attack" spellid="421" name="Dawn Seal" words="drai sol hal judh" level="150" mana="50" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/templar/dawn_seal.lua">
 		<vocation name="Templar" />
 		<vocation name="Inquisitor" />
 		<vocation name="Sentinel" />
@@ -1560,13 +1560,13 @@
 	<instant group="attack" spellid="427" name="Purging Brand" words="hesh sol pyr putr" level="110" mana="17" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/purging_brand.lua">
 		<vocation name="Inquisitor" />
 	</instant>
-	<instant group="attack" spellid="428" name="Wheel of Judgement" words="kah sol spir judh" level="170" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/wheel_of_judgement.lua">
+	<instant group="attack" spellid="428" name="Wheel of Judgement" words="kah sol spir judh" level="170" mana="70" premium="0" range="5" needtarget="1" blockwalls="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/wheel_of_judgement.lua">
 		<vocation name="Inquisitor" />
 	</instant>
-	<instant group="attack" spellid="429" name="Pillars of Wrath" words="drai xir sol khar" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/pillars_of_wrath.lua">
+	<instant group="attack" spellid="429" name="Pillars of Wrath" words="drai xir sol khar" level="260" mana="85" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/pillars_of_wrath.lua">
 		<vocation name="Inquisitor" />
 	</instant>
-	<instant group="attack" spellid="430" name="Inquest Fire" words="drai gal pyr judh" level="380" mana="115" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/inquest_fire.lua">
+	<instant group="attack" spellid="430" name="Inquest Fire" words="drai gal pyr judh" level="380" mana="115" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/inquest_fire.lua">
 		<vocation name="Inquisitor" />
 	</instant>
 	<instant group="attack" spellid="431" name="Last Rite" words="kah zar sol absl" level="700" mana="522" premium="0" range="4" needtarget="1" blockwalls="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/inquisitor/last_rite.lua">
@@ -1587,13 +1587,13 @@
 	<instant group="attack" spellid="436" name="Aegis Slam" words="kah aeg sol brak" level="110" mana="36" premium="0" range="1" needtarget="1" blockwalls="1" cooldown="4000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/aegis_slam.lua">
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="437" name="Bastion Ring" words="drai sol ghar kal" level="170" mana="75" premium="0" selftarget="1" cooldown="7000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/bastion_ring.lua">
+	<instant group="attack" spellid="437" name="Bastion Ring" words="drai sol ghar kal" level="170" mana="75" premium="0" selftarget="1" cooldown="8000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/bastion_ring.lua">
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="438" name="Guardian's Lance" words="kah sol aeg lanc" level="260" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="9000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/guardians_lance.lua">
+	<instant group="attack" spellid="438" name="Guardian's Lance" words="kah sol aeg lanc" level="260" mana="90" premium="0" range="3" needtarget="1" blockwalls="1" cooldown="10000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/guardians_lance.lua">
 		<vocation name="Sentinel" />
 	</instant>
-	<instant group="attack" spellid="439" name="Sanctuary Quake" words="drai sol hal krak" level="380" mana="90" premium="0" selftarget="1" cooldown="11000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/sanctuary_quake.lua">
+	<instant group="attack" spellid="439" name="Sanctuary Quake" words="drai sol hal krak" level="380" mana="90" premium="0" selftarget="1" cooldown="12000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/sanctuary_quake.lua">
 		<vocation name="Sentinel" />
 	</instant>
 	<instant group="attack" spellid="440" name="Wall of Dawn" words="drai zar sol mur" level="700" mana="435" premium="0" selftarget="1" cooldown="45000" groupcooldown="2000" needlearn="0" script="chaos/sentinel/wall_of_dawn.lua">

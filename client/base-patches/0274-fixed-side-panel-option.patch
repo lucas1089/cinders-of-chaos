@@ -1,0 +1,61 @@
+# Chaos: the option "Fixed side panel" (client/BASE.md "0274"; O1199, owner 2026-12-27; mods/client_settings/classes/dataset.lua,
+# mods/client_settings/options/interface.otui; after 0001-0273). Lua and OTUI only: a check box in Options > Interface, on by
+# default, for the overlay module game_sidepanel (the equipment, the backpack and the skills under the minimap).
+# Test: client/tools/fixedpanel_patch_test.py.
+--- a/mods/client_settings/classes/dataset.lua
++++ b/mods/client_settings/classes/dataset.lua
+@@ -2466,6 +2466,16 @@
+     end,
+   },
+ 
++  -- Chaos 0274 (O1199): the fixed side panel under the minimap (overlay module game_sidepanel)
++  fixedPanel = {
++    value = true,
++    apply = function(value)
++      local m = modules.game_sidepanel
++      if m and m.onOption then m.onOption('fixedPanel', value) end
++      return true
++    end,
++  },
++
+   -- Chaos 0247 (O952): the size of the windows (overlay module client_chaos_screenfit): 1 a share of the game screen
+   -- between the designed size and 1.5 times it, 2 the designed size
+   windowSize = {
+--- a/mods/client_settings/options/interface.otui
++++ b/mods/client_settings/options/interface.otui
+@@ -979,6 +979,35 @@
+         image-source: /images/skin/show-gui-help-grey
+         !tooltip: tr('Automatic: the bigger windows (lists, logs, the market, the shop, the help) open as a share of\nthe game screen, never smaller than their normal size and at most half again as big; the lists\nshow more rows. Text and icons keep their size (that is the interface scale). Fixed: every\nwindow opens at its normal size.')
+ 
++    FlatPanel
++      // Chaos (base patch 0274, overlay module game_sidepanel, O1199): the fixed side panel
++      size: 505 22
++      anchors.top: prev.bottom
++      anchors.right: parent.right
++      anchors.left: parent.left
++      margin-top: 5
++      margin-left: 4
++      margin-right: 4
++
++      SettingsCheckBox
++        id: fixedPanel
++        size: 12 12
++        !text: tr('Fixed side panel (equipment, backpack and skills)')
++        font: $var-cip-font
++        text-auto-resize: true
++        color: $var-text-cip-color
++        text-offset: 14 -2
++        anchors.left: parent.left
++        anchors.top: parent.top
++        margin-top: 5
++        margin-left: 4
++        image-source: /images/ui/checkbox
++        image-clip: 0 0 12 12
++        !tooltip: tr('Your equipment, your backpack and your skills always on the screen, under the minimap.\nOn a computer with a game screen of at least 1080 x 600.')
++        @onSetup: |
++          local value = modules.client_settings.getOption('fixedPanel')
++          self:setChecked(value ~= false)
++
+     Button
+       id: resetButton
+       size: 43 20

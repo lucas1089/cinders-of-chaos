@@ -210,71 +210,76 @@ rung, up to 20 s). The first three rungs are unchanged, the top rungs lose 25 to
 it. Damage per second of every class rises by about 19% from level 300 (class spell factor curves keep the classes
 level with each other): server/data/spells/README.md "Shorter cooldowns for the strongest spells (O176)". The ladders
 below are the current ones ("rung n": the class's own rung when a shared spell took another). They are the output of
-`rotation_sim.py --ladder`, copied again on 2026-11-26 (V18: the lines still had the 10 spells of before O455):
-- **Warrior**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Vaulting Cleave 7 s < Earthbreaker 7 s (rung 5) <
-  Butcher's Gyre 9 s < Colossus Fall 10 s < Rift Cleaver 11 s < Gorehook 12 s < Bastion Cry 13 s < Headsman's Hurl 13 s
-  < Keepfall 13 s.
-- **Juggernaut**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Earthbreaker 7 s < Butcher's Gyre 9 s (rung 5)
-  < Anvil Fall 9 s < Colossus Fall 10 s < Rift Cleaver 11 s < Gorehook 12 s < Bastion Cry 13 s < Headsman's Hurl 13 s <
-  Keepfall 13 s.
-- **Berserker**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Earthbreaker 7 s < Skyfall Cleave 8 s <
-  Butcher's Gyre 9 s < Rampage Leap 10 s < Colossus Fall 10 s (rung 8) < Gorehook 12 s < Bastion Cry 13 s < Headsman's
-  Hurl 13 s < Keepfall 13 s.
-- **Ranger**: Phantom Javelin 2 s < Snare Trap 4 s < Dawnpiercer 6 s < Sanctum Burst 7 s < Skewering Line 8 s < Seeker
-  Mine 6 s (rung 6) < Arrowstorm 10 s < Blessed Earth 9 s (rung 8) < Sunspear 10 s (rung 9) < Gale Volley 11 s (rung 10)
-  < Hail of Dawn 13 s < Moonshard Rain 13 s.
-- **Deadeye**: Phantom Javelin 2 s < Snare Trap 4 s < Dawnpiercer 6 s < Sanctum Burst 7 s < Seeker Mine 6 s (rung 5) <
-  Blessed Earth 9 s < Sunspear 10 s < Gale Volley 11 s < Final Verdict 12 s < Twin Verdict 13 s < Hail of Dawn 13 s <
-  Moonshard Rain 13 s.
-- **Beastmaster**: Phantom Javelin 2 s < Feral Command 4 s < Rending Pounce 6 s < Pack Howl 7 s < Pack Frenzy 8 s <
-  Snare Trap 4 s (rung 6) < Dawnpiercer 6 s (rung 7) < Sanctum Burst 7 s (rung 8) < Packhunter's Dart 12 s < Seeker Mine
-  6 s (rung 10) < Blessed Earth 9 s (rung 11) < Sunspear 10 s (rung 12) < Moonshard Rain 13 s (O332: the wolf spells hit
+`rotation_sim.py --ladder`, copied again on 2026-11-26 (V18: the lines still had the 10 spells of before O455).
+
+**Even cooldowns (O1198, 2026-12-27, a player's request, owner: yes)**: an attack locks the others for 2 s, so a cooldown of 7, 9, 11
+or 13 s ended in the middle of a lock. Those are 8, 10, 12 and 14 s now, and the ladder is 2, 4, 6, 8, 8, 10, 10, 12, 12, 14 s. The
+moved spells hit as much harder as they wait longer, for the same mana, and every class keeps its strength:
+server/data/spells/README.md "Even cooldowns (O1198)".
+- **Warrior**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Vaulting Cleave 8 s < Earthbreaker 8 s (rung 5) <
+  Butcher's Gyre 10 s < Colossus Fall 10 s < Rift Cleaver 12 s < Gorehook 12 s < Bastion Cry 14 s < Headsman's Hurl 14 s
+  < Keepfall 14 s.
+- **Juggernaut**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Earthbreaker 8 s < Butcher's Gyre 10 s (rung 5)
+  < Anvil Fall 10 s < Colossus Fall 10 s < Rift Cleaver 12 s < Gorehook 12 s < Bastion Cry 14 s < Headsman's Hurl 14 s <
+  Keepfall 14 s.
+- **Berserker**: Bonebreaker 2 s < Scything Arc 4 s < Reaping Gyre 6 s < Earthbreaker 8 s < Skyfall Cleave 8 s <
+  Butcher's Gyre 10 s < Rampage Leap 10 s < Colossus Fall 10 s (rung 8) < Gorehook 12 s < Bastion Cry 14 s < Headsman's
+  Hurl 14 s < Keepfall 14 s.
+- **Ranger**: Phantom Javelin 2 s < Snare Trap 4 s < Dawnpiercer 6 s < Sanctum Burst 8 s < Skewering Line 8 s < Seeker
+  Mine 6 s (rung 6) < Arrowstorm 10 s < Blessed Earth 10 s (rung 8) < Sunspear 10 s (rung 9) < Gale Volley 12 s (rung 10)
+  < Hail of Dawn 14 s < Moonshard Rain 14 s.
+- **Deadeye**: Phantom Javelin 2 s < Snare Trap 4 s < Dawnpiercer 6 s < Sanctum Burst 8 s < Seeker Mine 6 s (rung 5) <
+  Blessed Earth 10 s < Sunspear 10 s < Gale Volley 12 s < Final Verdict 12 s < Twin Verdict 14 s < Hail of Dawn 14 s <
+  Moonshard Rain 14 s.
+- **Beastmaster**: Phantom Javelin 2 s < Feral Command 4 s < Rending Pounce 6 s < Pack Howl 8 s < Pack Frenzy 8 s <
+  Snare Trap 4 s (rung 6) < Dawnpiercer 6 s (rung 7) < Sanctum Burst 8 s (rung 8) < Packhunter's Dart 12 s < Seeker Mine
+  6 s (rung 10) < Blessed Earth 10 s (rung 11) < Sunspear 10 s (rung 12) < Moonshard Rain 14 s (O332: the wolf spells hit
   for the least per cast, so they take the short rungs; Pack Frenzy was 6 s, Packhunter's Dart 10 s).
-- **Mystic**: Kindling Spark 2 s < Rime Bloom 4 s < Blightswarm 6 s < Witchfire Bolt 7 s < Briar Prison 8 s < Arcane
-  Ripple 4 s (rung 6) < Umbral Stride 10 s < Bewitching Hex 6 s (rung 8) < Shattered Psyche 9 s (rung 9) < Falling Pyre
-  10 s (rung 10) < Crimson Covenant 10 s (rung 11) < Prismatic Rupture 13 s.
-- **Elementalist**: Kindling Spark 2 s < Pyre Torrent 4 s < Rime Bloom 4 s (rung 3) < Forked Storm 7 s < Witchfire Bolt
-  7 s (rung 5) < Tempest Fan 9 s < Falling Pyre 10 s < Crimson Covenant 10 s (rung 8) < Frozen Crypt 12 s < Doomtide 13
-  s < Glacial Doom 13 s < Prismatic Rupture 13 s.
-- **Illusionist**: Kindling Spark 2 s < Arcane Ripple 4 s < Bewitching Hex 6 s < Primordial Squall 7 s < Nightburst 8 s
-  < Shattered Psyche 9 s < Crimson Covenant 10 s < Phantom Needles 11 s < Mirror Shards 12 s < Tear in the Weave 13 s <
-  Dreamrot 13 s < Prismatic Rupture 13 s.
-- **Thief**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Gutting Slash 7 s < Razor Rain 8 s < Blade Flurry 9
-  s < Fan of Knives 10 s < Crescent Cut 9 s (rung 8) < Venom Spiral 10 s (rung 9) < Smoke Bomb 12 s (rung 10) < Last
-  Breath 13 s < Eclipse Edge 13 s.
-- **Ninja**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Shuriken Barrage 7 s < Razor Rain 8 s < Blade Flurry
-  9 s < Venom Spiral 10 s < Gutting Slash 7 s (rung 8) < Smoke Bomb 12 s < Shadow Step 13 s < Shuriken Tempest 13 s <
-  Eclipse Edge 13 s.
-- **Samurai**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Gutting Slash 7 s < Razor Rain 8 s < Crescent Cut
-  9 s < Iaido Sweep 10 s < Blade Flurry 9 s (rung 8) < Smoke Bomb 12 s < Last Breath 13 s < Iaijutsu 13 s < Eclipse Edge
-  13 s.
-- **Necromancer**: Bone Spear 2 s < Bone Shrapnel 4 s < Grave Nova 6 s < Marrow Bolt 7 s < Wraithwind 8 s < Withering
-  Curse 7 s (rung 6) < Gravewail 8 s (rung 7) < Soulrend Beam 9 s (rung 8) < Blightbrand 12 s < Crypt Collapse 13 s <
-  Splinter Volley 13 s < Soulflay Wave 13 s.
-- **Lich**: Bone Spear 2 s < Corpse Explosion 4 s < Life Siphon 6 s < Marrow Bolt 7 s < Wraithwind 8 s < Gravewail 8 s
-  (rung 6) < Soulrend Beam 9 s (rung 7) < Soul Rot 11 s < Withering Curse 7 s (rung 9) < Blightbrand 12 s (rung 10) <
-  Splinter Volley 13 s < Soulflay Wave 13 s.
-- **Bone Lord**: Bone Spear 2 s < Marrow Bolt 7 s (rung 2) < Wraithwind 8 s (rung 3) < Withering Curse 7 s < Gravewail 8
-  s < Soulrend Beam 9 s < Bone Offering 10 s < Ossuary Surge 11 s < Blightbrand 12 s < Crypt Collapse 13 s < Splinter
-  Volley 13 s < Soulflay Wave 13 s.
-- **Monk**: Ashen Fist 2 s < Palm Shockwave 4 s < Hollow Knuckle 6 s < Quaking Stomp 7 s < Cleaving Heel 8 s < Tidal
-  Palm 9 s < Whirling Heel 9 s (rung 7) < Chi Lance 10 s (rung 8) < Sundering Palm 11 s (rung 9) < Mistborne Strike 12 s
-  (rung 10) < Skysplitter Fist 13 s < Thousand-Echo Palm 13 s.
-- **Shadowfist**: Ashen Fist 2 s < Palm Shockwave 4 s < Shadow Ricochet 6 s < Pressure Points 7 s < Hollow Knuckle 6 s
-  (rung 5) < Whirling Heel 9 s < Chi Lance 10 s < Sundering Palm 11 s < Mistborne Strike 12 s < Shadowfist Flurry 13 s <
-  Skysplitter Fist 13 s < Thousand-Echo Palm 13 s.
-- **Iron Sage**: Ashen Fist 2 s < Palm Shockwave 4 s < Iron Chain 6 s < Hollow Knuckle 6 s (rung 4) < Quaking Stomp 7 s
-  (rung 5) < Cleaving Heel 8 s (rung 6) < Tidal Palm 9 s (rung 7) < Whirling Heel 9 s (rung 8) < Iron Palm 12 s <
-  Sundering Palm 11 s (rung 10) < Mistborne Strike 12 s (rung 11) < Thousand-Echo Palm 13 s.
-- **Templar**: Radiant Smite 2 s < Sanctified Ground 4 s < Censer Swing 6 s < Hallowed Cut 7 s < Penitent Lash 8 s <
-  Bell of Reckoning 9 s < Martyr's Pyre 10 s < Lance of Vigil 11 s < Consecration 12 s < Crusader's Sweep 13 s < Sanctum
-  Verdict 13 s < Pyre of Absolution 13 s.
-- **Inquisitor**: Radiant Smite 2 s < Judgement 4 s < Purging Nova 6 s < Hallowed Cut 7 s < Penitent Lash 8 s < Bell of
-  Reckoning 9 s < Zealot's Wrath 10 s < Lance of Vigil 11 s < Consecration 12 s < Heretic's Brand 13 s < Crusader's
-  Sweep 13 s < Pyre of Absolution 13 s.
-- **Sentinel**: Radiant Smite 2 s < Shield Wave 4 s < Censer Swing 6 s < Hallowed Cut 7 s < Bulwark Slam 8 s < Bell of
-  Reckoning 9 s < Rampart Quake 10 s < Martyr's Pyre 10 s (rung 8) < Consecration 12 s < Crusader's Sweep 13 s < Sanctum
-  Verdict 13 s < Pyre of Absolution 13 s.
+- **Mystic**: Kindling Spark 2 s < Rime Bloom 4 s < Blightswarm 6 s < Witchfire Bolt 8 s < Briar Prison 8 s < Arcane
+  Ripple 4 s (rung 6) < Umbral Stride 10 s < Bewitching Hex 6 s (rung 8) < Shattered Psyche 10 s (rung 9) < Falling Pyre
+  10 s (rung 10) < Crimson Covenant 10 s (rung 11) < Prismatic Rupture 14 s.
+- **Elementalist**: Kindling Spark 2 s < Pyre Torrent 4 s < Rime Bloom 4 s (rung 3) < Forked Storm 8 s < Witchfire Bolt
+  8 s (rung 5) < Tempest Fan 10 s < Falling Pyre 10 s < Crimson Covenant 10 s (rung 8) < Frozen Crypt 12 s < Doomtide 14
+  s < Glacial Doom 14 s < Prismatic Rupture 14 s.
+- **Illusionist**: Kindling Spark 2 s < Arcane Ripple 4 s < Bewitching Hex 6 s < Primordial Squall 8 s < Nightburst 8 s
+  < Shattered Psyche 10 s < Crimson Covenant 10 s < Phantom Needles 12 s < Mirror Shards 12 s < Tear in the Weave 14 s <
+  Dreamrot 14 s < Prismatic Rupture 14 s.
+- **Thief**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Gutting Slash 8 s < Razor Rain 8 s < Blade Flurry 10
+  s < Fan of Knives 10 s < Crescent Cut 10 s (rung 8) < Venom Spiral 10 s (rung 9) < Smoke Bomb 12 s (rung 10) < Last
+  Breath 14 s < Eclipse Edge 14 s.
+- **Ninja**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Shuriken Barrage 8 s < Razor Rain 8 s < Blade Flurry
+  10 s < Venom Spiral 10 s < Gutting Slash 8 s (rung 8) < Smoke Bomb 12 s < Shadow Step 14 s < Shuriken Tempest 14 s <
+  Eclipse Edge 14 s.
+- **Samurai**: Shuriken Toss 2 s < Snare Trap 4 s < Seeker Mine 6 s < Gutting Slash 8 s < Razor Rain 8 s < Crescent Cut
+  10 s < Iaido Sweep 10 s < Blade Flurry 10 s (rung 8) < Smoke Bomb 12 s < Last Breath 14 s < Iaijutsu 14 s < Eclipse Edge
+  14 s.
+- **Necromancer**: Bone Spear 2 s < Bone Shrapnel 4 s < Grave Nova 6 s < Marrow Bolt 8 s < Wraithwind 8 s < Withering
+  Curse 8 s (rung 6) < Gravewail 8 s (rung 7) < Soulrend Beam 10 s (rung 8) < Blightbrand 12 s < Crypt Collapse 14 s <
+  Splinter Volley 14 s < Soulflay Wave 14 s.
+- **Lich**: Bone Spear 2 s < Corpse Explosion 4 s < Life Siphon 6 s < Marrow Bolt 8 s < Wraithwind 8 s < Gravewail 8 s
+  (rung 6) < Soulrend Beam 10 s (rung 7) < Soul Rot 12 s < Withering Curse 8 s (rung 9) < Blightbrand 12 s (rung 10) <
+  Splinter Volley 14 s < Soulflay Wave 14 s.
+- **Bone Lord**: Bone Spear 2 s < Marrow Bolt 8 s (rung 2) < Wraithwind 8 s (rung 3) < Withering Curse 8 s < Gravewail 8
+  s < Soulrend Beam 10 s < Bone Offering 10 s < Ossuary Surge 12 s < Blightbrand 12 s < Crypt Collapse 14 s < Splinter
+  Volley 14 s < Soulflay Wave 14 s.
+- **Monk**: Ashen Fist 2 s < Palm Shockwave 4 s < Hollow Knuckle 6 s < Quaking Stomp 8 s < Cleaving Heel 8 s < Tidal
+  Palm 10 s < Whirling Heel 10 s (rung 7) < Chi Lance 10 s (rung 8) < Sundering Palm 12 s (rung 9) < Mistborne Strike 12 s
+  (rung 10) < Skysplitter Fist 14 s < Thousand-Echo Palm 14 s.
+- **Shadowfist**: Ashen Fist 2 s < Palm Shockwave 4 s < Shadow Ricochet 6 s < Pressure Points 8 s < Hollow Knuckle 6 s
+  (rung 5) < Whirling Heel 10 s < Chi Lance 10 s < Sundering Palm 12 s < Mistborne Strike 12 s < Shadowfist Flurry 14 s <
+  Skysplitter Fist 14 s < Thousand-Echo Palm 14 s.
+- **Iron Sage**: Ashen Fist 2 s < Palm Shockwave 4 s < Iron Chain 6 s < Hollow Knuckle 6 s (rung 4) < Quaking Stomp 8 s
+  (rung 5) < Cleaving Heel 8 s (rung 6) < Tidal Palm 10 s (rung 7) < Whirling Heel 10 s (rung 8) < Iron Palm 12 s <
+  Sundering Palm 12 s (rung 10) < Mistborne Strike 12 s (rung 11) < Thousand-Echo Palm 14 s.
+- **Templar**: Radiant Smite 2 s < Sanctified Ground 4 s < Censer Swing 6 s < Hallowed Cut 8 s < Penitent Lash 8 s <
+  Bell of Reckoning 10 s < Martyr's Pyre 10 s < Lance of Vigil 12 s < Consecration 12 s < Crusader's Sweep 14 s < Sanctum
+  Verdict 14 s < Pyre of Absolution 14 s.
+- **Inquisitor**: Radiant Smite 2 s < Judgement 4 s < Purging Nova 6 s < Hallowed Cut 8 s < Penitent Lash 8 s < Bell of
+  Reckoning 10 s < Zealot's Wrath 10 s < Lance of Vigil 12 s < Consecration 12 s < Heretic's Brand 14 s < Crusader's
+  Sweep 14 s < Pyre of Absolution 14 s.
+- **Sentinel**: Radiant Smite 2 s < Shield Wave 4 s < Censer Swing 6 s < Hallowed Cut 8 s < Bulwark Slam 8 s < Bell of
+  Reckoning 10 s < Rampart Quake 10 s < Martyr's Pyre 10 s (rung 8) < Consecration 12 s < Crusader's Sweep 14 s < Sanctum
+  Verdict 14 s < Pyre of Absolution 14 s.
 
 **Class spell factor (2026-10-20, the owner's decision on the ladder's proposals)**: the ladder raised the damage per
 second of the classes built on long-cooldown spells; one factor on all of a class's spell damage brings them back
@@ -377,8 +382,8 @@ ultimates".
 **Line spell quests, phase 2 (2026-10-28)**: the level 500 attack of each line, taught by the quest (`needlearn="1"`, never by the
 level), shared by the base class and both ascensions. Every class and ascension has **12 attack spells** now
 (`ATTACK_SPELLS` 12; 13 with the level 1200 ultimates, below). The cap `MAX_SPELLS` is 24 (the Bone Lord has 20, 22 with its
-three quest spells; 23 since Raise Bone Archer came back, O350). Cooldown 13 s, group cooldown 2 s, mana 1.2 x the reference spell, coefficients 1.25 x it. The quest
-attacks are not ranked by the cooldown ladder: they are the last rung of their classes at 13 s (`rotation_sim.py`
+three quest spells; 23 since Raise Bone Archer came back, O350). Cooldown 14 s, group cooldown 2 s, mana 1.2 x the reference spell, coefficients 1.25 x it. The quest
+attacks are not ranked by the cooldown ladder: they are the last rung of their classes at 14 s (`rotation_sim.py`
 `QUEST_COOLDOWN`).
 
 | Line | Spell (id) | Reference | Shape | Mana |

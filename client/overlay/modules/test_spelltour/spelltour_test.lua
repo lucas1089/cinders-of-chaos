@@ -12,9 +12,9 @@ local env = {CHAOS_SPELLTOUR='1', CHAOS_LIVE_ACCOUNT='film', CHAOS_LIVE_PASSWORD
 local packets = {
   ['vael ferh'] = {164,248,0,16,39,0,0},       -- 10000 ms
   ['kah luth skai'] = {164,45,1,160,15,0,0},   -- 4000 ms
-  ['drai ferh rhov'] = {164,47,1,40,35,0,0},   -- 9000 ms
-  ['drai brin thral'] = {164,46,1,88,27,0,0},
-  ['kah ferh zarn'] = {164,48,1,248,42,0,0},
+  ['drai ferh rhov'] = {164,47,1,16,39,0,0},   -- 9000 ms
+  ['drai brin thral'] = {164,46,1,64,31,0,0},
+  ['kah ferh zarn'] = {164,48,1,224,46,0,0},
   ['drai zar ferh luth'] = {164,49,1,200,175,0,0},
   ['vyr kin ferh'] = {164,50,1,96,234,0,0},
   ['vyr ferh khar'] = {164,51,1,200,175,0,0},

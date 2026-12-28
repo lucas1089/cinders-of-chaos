@@ -1237,6 +1237,9 @@ function RF.deliver(player, run, auto)
 	local r = data.omen and R.omenReward(cfg, player:getLevel()) or R.reward(cfg, data.tier, data.bonus, rand)
 	-- Conquest Tokens (conquest.lua) for a sealed rift, by its tier; the Omen guardian's come with its kill
 	if not data.omen and ChaosConquest and ChaosConquest.reward then
+		if ChaosUnlocks and ChaosUnlocks.tried then
+			pcall(ChaosUnlocks.tried, player, "rifts", 1)
+		end
 		pcall(ChaosConquest.reward, player, "rift_clear", {tier = data.tier}, "rift tier " .. tostring(data.tier))
 	end
 	if not data.omen and ChaosRealmWar and ChaosRealmWar.onSource then -- O864 Realm War (a no-op while it is off)
@@ -2485,6 +2488,11 @@ local function openerOk(player, t)
 			or Chaos.t(player, "You need level %d to open a tier %d rift.", t.minLevel, t.tier))
 		return false
 	end
+	local held = ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "rifts") -- O1192: the story's act
+	if held then
+		player:sendCancelMessage(held)
+		return false
+	end
 	return true
 end
 
@@ -3034,7 +3042,8 @@ end
 function RF.onBountyPaid(player, contract)
 	local cfg = C()
 	local p = cfg.bountyKey[contract and contract.type or "hunt"] or 0
-	if player:getLevel() >= cfg.tiers[1].minLevel and math.random(100) <= p then
+	if player:getLevel() >= cfg.tiers[1].minLevel and math.random(100) <= p
+			and not (ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "rifts")) then
 		RF.giveKey(player, R.rollKey(cfg, 1, rand), "Bounty bonus")
 	end
 end
@@ -3824,7 +3833,9 @@ drop.onDropLoot = function(monster, corpse)
 		local tierName = dead and dead.tier or (ChaosTierOf and ChaosTierOf(monster)) or "normal"
 		local chance = R.monsterKeyChance(C(), Chaos.monsterHuntingLevel(monster, Chaos.huntingLevel(level)),
 			owner:getLevel(), tierName)
-		if chance > 0 and math.random(100000) <= chance then
+		if chance > 0 and math.random(100000) <= chance
+				-- O1192: no key before the story opens the rifts
+				and not (ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(owner, "rifts")) then
 			local key = R.rollKey(C(), 1, rand)
 			local item = corpse:addItem(C().key.itemId, 1)
 			if item then

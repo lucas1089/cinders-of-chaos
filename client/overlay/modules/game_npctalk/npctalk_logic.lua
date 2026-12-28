@@ -362,9 +362,11 @@ end
 L.QUEST_WORDS = { quest = true, quests = true, mission = true, missions = true, task = true, tasks = true, job = true,
   jobs = true, adventure = true, reward = true, rewards = true, trial = true, trials = true, oath = true,
   ascension = true, ascend = true, ascendant = true, bounty = true, errand = true, errands = true, favor = true,
-  favour = true, ritual = true, vow = true, pact = true }
+  favour = true, ritual = true, vow = true, pact = true,
+  provas = true, ['ascens\195\163o'] = true } -- O1193: the pt-BR words of the greetings
 L.TRADE_KEYWORDS = { trade = true, offer = true, offers = true, wares = true, buy = true, sell = true, shop = true,
-  goods = true, prices = true, price = true, barter = true }
+  goods = true, prices = true, price = true, barter = true, loja = true, troca = true, comprar = true,
+  vender = true, apostar = true } -- O1193
 L.LANGUAGE_WORDS = { portugues = true, ['portugu\195\170s'] = true, portuguese = true, english = true, ingles = true,
   ['ingl\195\170s'] = true }
 L.GROUPS = { 'quest', 'trade', 'topics', 'language' }

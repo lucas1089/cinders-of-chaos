@@ -220,8 +220,9 @@ ok(distinct >= 3, "lake: not a box (" .. distinct .. " different row widths)")
 
 -- ====================================================================== many seeds: caves with a river and a lake
 local bad, runs, bridges, fords, water = 0, 0, 0, 0, 0
+local planks, single = 0, 0
 for _, course in ipairs({"west-east", "north-south"}) do
-	for seed = 1, 6 do
+	for seed = 1, 12 do
 		local def = copy(base)
 		def.size, def.floors, def.linksPerFloor, def.seed = {54, 42}, 1, 1, seed * 7919
 		def.spawns.band = nil
@@ -248,8 +249,29 @@ for _, course in ipairs({"west-east", "north-south"}) do
 			end
 		end
 		ok(wk ~= nil, "walk set")
+		-- O1194: a bridge is no single plank: every plank has a second one, or walkable land, beside it across the way
+		local g = {}
+		for _, t in ipairs(mm.tiles) do
+			g[t.x .. "," .. t.y] = t.ground
+		end
+		local function open(x, y)
+			local gr = g[x .. "," .. y]
+			return gr ~= nil and fam[gr] ~= "deep"
+		end
+		for _, t in ipairs(mm.tiles) do
+			if fam[t.ground] == "bridge" then
+				local we = open(t.x - 1, t.y) and open(t.x + 1, t.y)
+				local ns = open(t.x, t.y - 1) and open(t.x, t.y + 1)
+				planks = planks + 1
+				if (we and not open(t.x, t.y - 1) and not open(t.x, t.y + 1)) or (ns and not open(t.x - 1, t.y) and not open(t.x + 1, t.y)) then
+					single = single + 1
+				end
+			end
+		end
 	end
 end
+print(string.format("  %d planks, %d alone", planks, single))
+eq(single, 0, "no bridge of one plank")
 eq(bad, 0, "caves with water over many seeds are valid (" .. runs .. " runs)")
 print(string.format("  %d cave runs: %d water tiles, %d bridges, %d fords", runs, water, bridges, fords))
 

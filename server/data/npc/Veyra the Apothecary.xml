@@ -14,7 +14,7 @@
 	<look type="1216" head="114" body="129" legs="128" feet="114" addons="3" />
 	<parameters>
 		<parameter key="module_shop" value="1" />
-		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Draughts for the living, runes for the bold, rope for the deep. Ask for a {trade}, or an {upgrade} for your Everfull flask." />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. I sell potions, runes, a rope and a shovel. Say {trade} to buy, or {upgrade} to make your Everfull flask stronger." />
 		<parameter key="message_farewell" value="Drink before the dark does, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="The shelves keep until you return." />
 		<parameter key="message_sendtrade" value="Every potion is sold one at a time. The bulk packs are in the store." />

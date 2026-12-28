@@ -1,7 +1,8 @@
 """Scheduled posts of the announcements channel (O1120): the rules, no Discord here (tests: announce_core_test.py).
 
-announcements.json holds the channel and the posts: id, at ("YYYY-MM-DD HH:MM", America/Sao_Paulo) and text (a list of
-lines). The owner approves every text before it goes in: the bot writes nothing of its own here. The state is in the
+announcements.json holds the channel and the posts: id, at ("YYYY-MM-DD HH:MM", America/Sao_Paulo), text (a list of
+lines) and card (a picture of the folder cards/, sent with the text; owner 2026-12-27: the bot posts the day's card, not only
+text). A post whose card cannot be read does not go out without it. The owner approves every text before it goes in: the bot writes nothing of its own here. The state is in the
 meta table of the bugs store, one row a post:
   announce:ID     sending | sent | late | cancelled | unsure
   announce_at:ID  the time /anuncios mudar gave it
@@ -11,10 +12,14 @@ and the owner hears of it.
 """
 import datetime
 import json
+import os
 import re
 
 LATE_MINUTES = 60
 MAX_TEXT = 2000  # one Discord message
+CARDS = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cards')
+MAX_CARD = 8 * 1024 * 1024  # under Discord's limit for one file
+CARD_HEAD = {'jpg': b'\xff\xd8\xff', 'png': b'\x89PNG\r\n\x1a\n'}
 AT_FORMAT = '%Y-%m-%d %H:%M'
 OPEN = (None, '')
 LABEL = {None: 'agendado', '': 'agendado', 'sending': 'saindo agora', 'sent': 'publicado', 'late': 'perdeu a hora, não saiu',
@@ -49,8 +54,11 @@ def parse(raw):
                 raise AnnounceError('id de post inválido ou repetido: %s' % pid[:40])
             if not text or len(text) > MAX_TEXT:
                 raise AnnounceError('o post %s está vazio ou passa de %d letras' % (pid, MAX_TEXT))
+            card = r.get('card')
+            if card is not None and not (isinstance(card, str) and re.fullmatch(r'[a-z0-9][A-Za-z0-9.-]{0,60}\.(jpg|png)', card)):
+                raise AnnounceError('o card do post %s tem um nome inválido' % pid)
             seen.add(pid)
-            posts.append({'id': pid, 'at': parse_at(r['at']), 'text': text})
+            posts.append({'id': pid, 'at': parse_at(r['at']), 'text': text, 'card': card})
     except AnnounceError:
         raise
     except (ValueError, KeyError, TypeError) as e:
@@ -64,6 +72,21 @@ def load(path):
             return parse(f.read())
     except OSError as e:
         raise AnnounceError('announcements.json não abre (%s)' % type(e).__name__)
+
+
+def read_card(post, folder=CARDS):
+    """The picture of a post -> bytes, None for a post without one. Raises AnnounceError when it cannot be sent."""
+    name = post.get('card')
+    if not name:
+        return None
+    try:
+        with open(os.path.join(folder, name), 'rb') as f:
+            data = f.read(MAX_CARD + 1)
+    except OSError:
+        raise AnnounceError('o card %s não está na pasta do bot' % name)
+    if len(data) > MAX_CARD or not data.startswith(CARD_HEAD[name.rsplit('.', 1)[1]]):
+        raise AnnounceError('o card %s não é uma imagem válida ou passa de 8 MB' % name)
+    return data
 
 
 def state(store, pid):
@@ -134,6 +157,7 @@ def list_text(store, posts, channel):
     rows = ['Posts de <#%d>, hora de São Paulo:' % channel]
     for p in posts:
         first = p['text'].split('\n')[0]
-        rows.append('- `%s` %s, %s: %s' % (p['id'], label_at(at_of(store, p)), LABEL.get(state(store, p['id']), '?'),
+        rows.append('- `%s` %s, %s, %s: %s' % (p['id'], label_at(at_of(store, p)), LABEL.get(state(store, p['id']), '?'),
+                                          'com card' if p.get('card') else 'só texto',
                                           first[:70] + ('...' if len(first) > 70 else '')))
     return '\n'.join(rows)

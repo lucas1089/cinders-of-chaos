@@ -1,328 +1,324 @@
 class,level,rotation,kind,element,spells,dps_1t,dps_5t
 Warrior,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,137.6,504.4
-Warrior,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
-Warrior,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
-Warrior,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,611.2
-Warrior,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,162.1,567.1
+Warrior,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.2,669.1
+Warrior,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.2,669.1
+Warrior,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,610.7
+Warrior,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,161.3,560.7
 Warrior,500,before,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,514.3,1617.5
-Warrior,500,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Gorehook,480.5,1669.2
-Warrior,500,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,450.1,1917.5
-Warrior,500,single,,physical,Bastion Cry;Colossus Fall;Siege Ram;Headsman's Hurl;Bonebreaker,501.5,1473.1
-Warrior,500,alt,anchor,physical,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Rift Cleaver,466.1,1759.1
+Warrior,500,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Rift Cleaver,462.5,1733.4
+Warrior,500,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,445.1,1891.5
+Warrior,500,single,,physical,Keepfall;Colossus Fall;Headsman's Hurl;Gorehook;Bonebreaker,491.0,1348.2
+Warrior,500,alt,anchor,physical,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Rift Cleaver,462.5,1733.4
 Warrior,1000,before,,,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,735.0,2292.2
-Warrior,1000,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Gorehook,699.8,2392.5
-Warrior,1000,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Gorehook,665.1,2615.8
-Warrior,1000,single,,physical,Warbrand Cleave;Butcher's Gyre;Reaping Gyre;Gorehook;Rift Cleaver,741.2,1845.8
-Warrior,1000,alt,anchor,physical,Bastion Cry;Colossus Fall;Scything Arc;Gorehook;Rift Cleaver,735.0,2292.2
+Warrior,1000,best,,,Warbrand Cleave;Colossus Fall;Siege Ram;Scything Arc;Rift Cleaver,668.5,2515.1
+Warrior,1000,default,,physical,Keepfall;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,639.4,2722.4
+Warrior,1000,single,,physical,Warbrand Cleave;Colossus Fall;Rift Cleaver;Gorehook;Bonebreaker,685.2,1822.0
+Warrior,1000,alt,anchor,physical,Colossus Fall;Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre,647.0,2615.7
 Juggernaut,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,137.6,504.4
-Juggernaut,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
-Juggernaut,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.3,666.8
-Juggernaut,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,611.2
-Juggernaut,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,162.1,567.1
+Juggernaut,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.2,669.1
+Juggernaut,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,175.2,669.1
+Juggernaut,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,154.7,610.7
+Juggernaut,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,161.3,560.7
 Juggernaut,500,before,,,Bastion Cry;Colossus Fall;Earthbreaker;Scything Arc;Rift Cleaver,477.8,1817.2
-Juggernaut,500,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,487.7,2101.5
-Juggernaut,500,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,487.7,2101.5
-Juggernaut,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,553.8,1490.7
-Juggernaut,500,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Earthbreaker,474.8,2099.9
+Juggernaut,500,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,489.6,2098.0
+Juggernaut,500,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,489.6,2098.0
+Juggernaut,500,single,,physical,Bastion Cry;Colossus Rebound;Scything Arc;Headsman's Hurl;Gorehook,537.0,1278.7
+Juggernaut,500,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Earthbreaker,476.2,2099.3
 Juggernaut,1000,before,,,Colossus Fall;Anvil Fall;Scything Arc;Headsman's Hurl;Rift Cleaver,705.9,2582.7
-Juggernaut,1000,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,712.6,3064.6
-Juggernaut,1000,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Reaping Gyre,706.8,3047.5
-Juggernaut,1000,single,,physical,Colossus Rebound;Butcher's Gyre;Reaping Gyre;Gorehook;Rift Cleaver,790.2,1853.9
-Juggernaut,1000,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Earthbreaker,702.5,3088.8
+Juggernaut,1000,best,,,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Rampart Shove,714.9,3056.9
+Juggernaut,1000,default,,physical,Colossus Fall;Anvil Fall;Siege Ram;Quake Stride;Earthbreaker,697.1,3204.4
+Juggernaut,1000,single,,physical,Colossus Rebound;Butcher's Gyre;Reaping Gyre;Rift Cleaver;Gorehook,766.6,1812.4
+Juggernaut,1000,alt,anchor,physical,Colossus Fall;Anvil Fall;Siege Ram;Butcher's Gyre;Rampart Shove,721.8,2938.2
 Berserker,100,before,,,Butcher's Gyre;Earthbreaker;Scything Arc;Bonebreaker,144.1,528.2
-Berserker,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.6,698.4
-Berserker,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.6,698.4
-Berserker,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,162.0,640.2
-Berserker,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,169.8,594.0
+Berserker,100,best,,,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.5,700.8
+Berserker,100,default,,physical,Siege Ram;Butcher's Gyre;Earthbreaker;Reaping Gyre;Scything Arc,183.5,700.8
+Berserker,100,alt,anchor,physical,Siege Ram;Earthbreaker;Scything Arc;Shieldwall Charge;Bonebreaker,162.0,639.7
+Berserker,100,alt2,anchor,physical,Siege Ram;Butcher's Gyre;Scything Arc;Shieldwall Charge;Chain Haul,168.9,587.2
 Berserker,500,before,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Earthbreaker,460.8,2154.7
-Berserker,500,best,,,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,493.2,2296.1
-Berserker,500,default,,physical,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,493.2,2296.1
-Berserker,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,575.0,1584.4
-Berserker,500,alt,anchor,physical,Colossus Fall;Rampage Leap;Ravager Leap;Butcher's Gyre;Skyfall Cleave,485.6,2246.0
+Berserker,500,best,,,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,494.2,2290.7
+Berserker,500,default,,physical,Colossus Fall;Rampage Leap;Ravager Leap;Siege Ram;Blood Arc,494.2,2290.7
+Berserker,500,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,568.6,1569.2
+Berserker,500,alt,anchor,physical,Colossus Fall;Rampage Leap;Ravager Leap;Butcher's Gyre;Earthbreaker,479.7,2208.1
 Berserker,1000,before,,,Colossus Fall;Rampage Leap;Butcher's Gyre;Skyfall Cleave;Reaping Gyre,658.2,2865.6
-Berserker,1000,best,,,Colossus Fall;Rampage Leap;Siege Ram;Ravager Leap;Blood Arc,668.0,3105.3
-Berserker,1000,default,,physical,Colossus Fall;Rampage Leap;Siege Ram;Blood Arc;Reaping Gyre,653.9,2834.5
-Berserker,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,788.9,2165.8
-Berserker,1000,pack,,physical,Colossus Fall;Rampage Leap;Ravager Leap;Skyfall Cleave;Earthbreaker,620.2,3100.8
-Berserker,1000,alt,anchor,physical,Colossus Fall;Rampage Leap;Siege Ram;Ravager Leap;Butcher's Gyre,698.2,3091.3
+Berserker,1000,best,,,Colossus Fall;Rampage Leap;Siege Ram;Ravager Leap;Blood Arc,669.6,3099.0
+Berserker,1000,default,,physical,Colossus Fall;Rampage Leap;Siege Ram;Blood Arc;Earthbreaker,646.6,2984.0
+Berserker,1000,single,,physical,Keepfall;Bastion Cry;Scything Arc;Headsman's Hurl;Gorehook,779.1,2143.2
+Berserker,1000,alt,anchor,physical,Colossus Fall;Rampage Leap;Siege Ram;Ravager Leap;Butcher's Gyre,698.1,3071.7
 Ranger,100,before,,,Blessed Earth;Sanctum Burst;Skewering Line;Dawnpiercer;Phantom Javelin,116.8,368.7
-Ranger,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawnpiercer,127.9,460.6
-Ranger,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawnpiercer,127.9,460.6
-Ranger,100,pack,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawn Ricochet,121.4,484.1
-Ranger,100,alt,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Split Arrow,106.9,454.9
+Ranger,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawn Ricochet,121.1,487.8
+Ranger,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawn Ricochet,121.1,487.8
+Ranger,100,alt,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawnpiercer;Split Arrow,111.3,433.7
+Ranger,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Skewering Line;Dawnpiercer,124.5,460.1
 Ranger,500,before,,,Arrowstorm;Blessed Earth;Hail of Dawn;Gale Volley;Sunspear,1050.4,1810.2
-Ranger,500,best,,,Arrowstorm;Blessed Earth;Hail of Dawn;Sunspear;Split Arrow,1086.3,1751.5
-Ranger,500,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1079.9,1719.4
-Ranger,500,single,,holy,Hail of Dawn;Gale Volley;Sunspear;Dawnpiercer;Phantom Javelin,1366.5,1514.0
-Ranger,500,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1022.6,1569.8
+Ranger,500,best,,,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1085.3,1755.8
+Ranger,500,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1085.3,1755.8
+Ranger,500,single,,holy,Hail of Dawn;Gale Volley;Sunspear;Dawnpiercer;Phantom Javelin,1362.8,1517.0
+Ranger,500,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1038.8,1597.4
 Ranger,1000,before,,,Blessed Earth;Sanctum Burst;Hail of Dawn;Gale Volley;Sunspear,1762.0,2926.2
-Ranger,1000,best,,,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1804.4,2870.8
-Ranger,1000,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1804.4,2870.8
-Ranger,1000,single,,holy,Hail of Dawn;Lance of Morning;Sunspear;Dawnpiercer;Phantom Javelin,2285.3,2536.6
-Ranger,1000,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1703.9,2606.2
+Ranger,1000,best,,,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1796.0,2903.0
+Ranger,1000,default,,holy,Blessed Earth;Sunflare Trap;Hail of Dawn;Sunspear;Split Arrow,1796.0,2903.0
+Ranger,1000,single,,holy,Hail of Dawn;Lance of Morning;Sunspear;Dawnpiercer;Phantom Javelin,2257.8,2518.0
+Ranger,1000,alt,element,physical,Moonshard Rain;Hail of Dawn;Gale Volley;Skewering Line;Phantom Javelin,1714.3,2626.7
 Deadeye,100,before,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
-Deadeye,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,101.6,383.3
-Deadeye,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,101.6,383.3
-Deadeye,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,100.2,326.6
-Deadeye,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,84.9,352.1
+Deadeye,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,100.6,387.2
+Deadeye,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,100.6,387.2
+Deadeye,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,97.1,327.7
+Deadeye,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,84.3,356.0
 Deadeye,500,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley,1578.6,2104.2
-Deadeye,500,best,,,Crossfire;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,1376.2,1742.1
-Deadeye,500,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Phantom Javelin,1234.6,2123.9
-Deadeye,500,single,,holy,Hail of Dawn;Twin Verdict;Sunspear;Dawnpiercer;Phantom Javelin,1478.6,1478.6
-Deadeye,500,alt,element,physical,Moonshard Rain;Hail of Dawn;Heartseeker;Mark Detonation;Phantom Javelin,1218.0,1778.0
+Deadeye,500,best,,,Crossfire;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,1374.4,1751.9
+Deadeye,500,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Phantom Javelin,1249.5,2159.9
+Deadeye,500,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Heartseeker;Phantom Javelin,1531.7,1531.7
+Deadeye,500,alt,element,physical,Moonshard Rain;Hail of Dawn;Heartseeker;Mark Detonation;Phantom Javelin,1250.3,1820.9
 Deadeye,1000,before,,,Blessed Earth;Hail of Dawn;Twin Verdict;Final Verdict;Gale Volley,2563.4,3434.0
-Deadeye,1000,best,,,Crossfire;Hail of Dawn;Twin Verdict;Final Verdict;Phantom Javelin,2263.9,2873.1
-Deadeye,1000,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Phantom Javelin,2029.3,3493.1
-Deadeye,1000,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Sunspear;Phantom Javelin,2530.7,2530.7
-Deadeye,1000,alt,element,physical,Moonshard Rain;Hail of Dawn;Heartseeker;Mark Detonation;Phantom Javelin,1987.6,2903.2
+Deadeye,1000,best,,,Crossfire;Hail of Dawn;Twin Verdict;Lance of Morning;Phantom Javelin,2205.4,3109.6
+Deadeye,1000,default,,holy,Moonshard Rain;Crossfire;Hail of Dawn;Twin Verdict;Phantom Javelin,2203.6,3811.6
+Deadeye,1000,single,,holy,Hail of Dawn;Twin Verdict;Final Verdict;Heartseeker;Phantom Javelin,2697.5,2697.5
+Deadeye,1000,alt,element,physical,Moonshard Rain;Hail of Dawn;Heartseeker;Mark Detonation;Phantom Javelin,2188.6,3189.4
 Beastmaster,100,before,,,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
-Beastmaster,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,129.0,486.7
-Beastmaster,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,129.0,486.7
-Beastmaster,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,127.3,414.8
-Beastmaster,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,107.8,447.2
+Beastmaster,100,best,,,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,127.7,491.7
+Beastmaster,100,default,,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Dawn Ricochet;Dawnpiercer,127.7,491.7
+Beastmaster,100,alt,anchor,holy,Blessed Earth;Sanctum Burst;Dawnpiercer;Phantom Javelin,123.4,416.2
+Beastmaster,100,alt2,anchor,holy,Blessed Earth;Sunflare Trap;Sanctum Burst;Phantom Javelin,107.1,452.1
 Beastmaster,500,before,,,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,464.5,1589.8
-Beastmaster,500,best,,,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.5,1879.3
-Beastmaster,500,default,,physical,Moonshard Rain;Pack Howl;Sanctum Burst;Thorned Net;Lance of Morning,413.6,1785.8
-Beastmaster,500,single,,holy,Hawk Dive;Rending Pounce;Packhunter's Dart;Lance of Morning;Sunspear,533.4,1071.4
-Beastmaster,500,pack,,holy,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.5,1879.3
-Beastmaster,500,alt,element,holy,Blessed Earth;Alpha's Call;Pack Howl;Sanctum Burst;Sunspear,478.4,1714.6
+Beastmaster,500,best,,,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.2,1879.0
+Beastmaster,500,default,,physical,Moonshard Rain;Pack Howl;Sanctum Burst;Thorned Net;Lance of Morning,411.7,1784.7
+Beastmaster,500,single,,holy,Hawk Dive;Blessed Earth;Rending Pounce;Lance of Morning;Sunspear,494.6,1330.8
+Beastmaster,500,pack,,holy,Blessed Earth;Alpha's Call;Sunflare Trap;Pack Howl;Sanctum Burst,392.2,1879.0
+Beastmaster,500,alt,element,holy,Blessed Earth;Alpha's Call;Pack Howl;Sanctum Burst;Sunspear,462.5,1701.4
 Beastmaster,1000,before,,,Blessed Earth;Pack Howl;Sanctum Burst;Rending Pounce;Sunspear,719.7,2540.8
-Beastmaster,1000,best,,,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sanctum Burst,619.8,2980.1
-Beastmaster,1000,default,,physical,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Rending Pounce,637.2,2847.0
-Beastmaster,1000,single,,holy,Hawk Dive;Blessed Earth;Rending Pounce;Lance of Morning;Sunspear,803.6,2212.6
-Beastmaster,1000,alt,element,holy,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sunspear,738.7,2728.4
+Beastmaster,1000,best,,,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sanctum Burst,619.9,2982.4
+Beastmaster,1000,default,,holy,Blessed Earth;Alpha's Call;Pack Howl;Thorned Net;Sanctum Burst,619.9,2982.4
+Beastmaster,1000,single,,holy,Hawk Dive;Blessed Earth;Rending Pounce;Lance of Morning;Sunspear,751.3,2095.7
+Beastmaster,1000,alt,element,physical,Blessed Earth;Alpha's Call;Pack Howl;Rending Pounce;Sunspear,713.1,2502.3
 Mystic,100,before,,,Blightswarm;Arcane Ripple;Bewitching Hex;Kindling Spark,352.7,829.5
-Mystic,100,best,,,Static Orb;Briar Prison;Frost Lattice;Blightswarm;Bewitching Hex,323.3,1001.2
-Mystic,100,default,,earth,Static Orb;Briar Prison;Frost Lattice;Blightswarm;Bewitching Hex,323.3,1001.2
-Mystic,100,single,,death,Static Orb;Frost Lattice;Umbral Stride;Witchfire Bolt;Bewitching Hex,399.3,758.8
-Mystic,100,alt,element,death,Static Orb;Briar Prison;Frost Lattice;Witchfire Bolt;Bewitching Hex,377.3,905.7
+Mystic,100,best,,,Static Orb;Frost Lattice;Briar Prison;Blightswarm;Bewitching Hex,321.9,1009.7
+Mystic,100,default,,earth,Static Orb;Frost Lattice;Briar Prison;Blightswarm;Bewitching Hex,321.9,1009.7
+Mystic,100,single,,death,Static Orb;Frost Lattice;Umbral Stride;Witchfire Bolt;Bewitching Hex,406.6,791.5
+Mystic,100,alt,element,death,Static Orb;Frost Lattice;Briar Prison;Witchfire Bolt;Bewitching Hex,385.6,931.2
 Mystic,500,before,,,Falling Pyre;Briar Prison;Blightswarm;Crimson Covenant;Shattered Psyche,799.0,2316.8
-Mystic,500,best,,,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,625.1,2879.9
-Mystic,500,default,,fire,Prismatic Rupture;Weave Rupture;Falling Pyre;Arcane Ripple;Rime Bloom,610.5,2936.8
-Mystic,500,single,,death,Falling Pyre;Static Orb;Frost Lattice;Crimson Covenant;Shattered Psyche,848.4,2389.6
-Mystic,500,alt,element,death,Falling Pyre;Static Orb;Briar Prison;Crimson Covenant;Shattered Psyche,842.7,2468.8
+Mystic,500,best,,,Falling Pyre;Static Orb;Frost Lattice;Briar Prison;Blightswarm,628.2,2876.5
+Mystic,500,default,,fire,Falling Pyre;Static Orb;Frost Lattice;Briar Prison;Blightswarm,628.2,2876.5
+Mystic,500,single,,death,Falling Pyre;Static Orb;Shattered Psyche;Crimson Covenant;Bewitching Hex,867.5,2079.9
+Mystic,500,alt,element,death,Falling Pyre;Static Orb;Frost Lattice;Shattered Psyche;Crimson Covenant,862.4,2427.2
 Mystic,1000,before,,,Falling Pyre;Briar Prison;Blightswarm;Arcane Ripple;Crimson Covenant,884.9,3111.2
-Mystic,1000,best,,,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,824.8,3776.0
-Mystic,1000,default,,fire,Falling Pyre;Static Orb;Briar Prison;Frost Lattice;Blightswarm,824.8,3776.0
-Mystic,1000,single,,death,Falling Pyre;Static Orb;Crimson Covenant;Shattered Psyche;Bewitching Hex,1118.9,2708.2
-Mystic,1000,alt,element,death,Falling Pyre;Static Orb;Blightswarm;Crimson Covenant;Shattered Psyche,1089.8,3069.5
+Mystic,1000,best,,,Falling Pyre;Static Orb;Frost Lattice;Briar Prison;Blightswarm,827.5,3764.3
+Mystic,1000,default,,fire,Falling Pyre;Static Orb;Frost Lattice;Briar Prison;Blightswarm,827.5,3764.3
+Mystic,1000,single,,death,Falling Pyre;Static Orb;Briar Prison;Crimson Covenant;Shattered Psyche,1114.6,3181.5
+Mystic,1000,alt,element,energy,Falling Pyre;Static Orb;Frost Lattice;Arcane Ripple;Crimson Covenant,1000.7,3379.1
 Elementalist,100,before,,,Tempest Fan;Forked Storm;Rime Bloom;Pyre Torrent;Witchfire Bolt,114.0,516.2
-Elementalist,100,best,,,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.3,535.4
-Elementalist,100,default,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.3,535.4
-Elementalist,100,pack,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Rime Bloom,143.5,594.0
-Elementalist,100,alt,element,fire,Static Orb;Tempest Fan;Frost Lattice;Rime Bloom;Witchfire Bolt,159.2,534.7
+Elementalist,100,best,,,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.5,534.3
+Elementalist,100,default,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Witchfire Bolt,164.5,534.3
+Elementalist,100,pack,,energy,Static Orb;Tempest Fan;Frost Lattice;Forked Storm;Rime Bloom,140.9,581.1
+Elementalist,100,alt,element,fire,Static Orb;Tempest Fan;Frost Lattice;Rime Bloom;Witchfire Bolt,156.7,521.0
 Elementalist,500,before,,,Glacial Doom;Doomtide;Frozen Crypt;Falling Pyre;Crimson Covenant,736.1,3273.6
-Elementalist,500,best,,,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,639.3,3196.5
-Elementalist,500,default,,ice,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,639.3,3196.5
-Elementalist,500,single,,energy,Falling Pyre;Static Orb;Thunder Cage;Crimson Covenant;Witchfire Bolt,722.8,2084.5
-Elementalist,500,alt,element,fire,Glacial Doom;Doomtide;Weave Rupture;Pyre Torrent;Rime Bloom,632.0,3160.2
+Elementalist,500,best,,,Glacial Doom;Doomtide;Weave Rupture;Pyre Torrent;Rime Bloom,639.5,3197.7
+Elementalist,500,default,,fire,Glacial Doom;Doomtide;Weave Rupture;Pyre Torrent;Rime Bloom,639.5,3197.7
+Elementalist,500,single,,energy,Static Orb;Thunder Cage;Falling Pyre;Crimson Covenant;Witchfire Bolt,735.9,2120.9
+Elementalist,500,alt,element,ice,Glacial Doom;Hailstorm Spiral;Frost Lattice;Forked Storm;Crimson Covenant,729.5,2929.6
 Elementalist,1000,before,,,Glacial Doom;Doomtide;Frozen Crypt;Falling Pyre;Crimson Covenant,976.2,4295.9
-Elementalist,1000,best,,,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,910.6,4553.2
-Elementalist,1000,default,,ice,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,910.6,4553.2
-Elementalist,1000,single,,energy,Falling Pyre;Static Orb;Thunder Cage;Crimson Covenant;Witchfire Bolt,1031.7,2941.6
-Elementalist,1000,alt,element,fire,Glacial Doom;Doomtide;Weave Rupture;Pyre Torrent;Rime Bloom,883.6,4417.8
+Elementalist,1000,best,,,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,910.3,4551.4
+Elementalist,1000,default,,ice,Glacial Doom;Doomtide;Frozen Crypt;Pyre Torrent;Rime Bloom,910.3,4551.4
+Elementalist,1000,single,,energy,Static Orb;Thunder Cage;Falling Pyre;Crimson Covenant;Witchfire Bolt,1055.6,3010.3
+Elementalist,1000,alt,element,fire,Glacial Doom;Doomtide;Weave Rupture;Pyre Torrent;Rime Bloom,899.7,4498.3
 Illusionist,100,before,,,Arcane Ripple;Bewitching Hex;Kindling Spark,191.2,419.9
-Illusionist,100,best,,,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,239.8,686.4
-Illusionist,100,default,,energy,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,239.8,686.4
-Illusionist,100,alt,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex;Kindling Spark,238.0,611.0
-Illusionist,100,alt2,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex,238.0,611.0
+Illusionist,100,best,,,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,238.0,693.1
+Illusionist,100,default,,energy,Static Orb;Frost Lattice;Arcane Ripple;Bewitching Hex;Ember Darts,238.0,693.1
+Illusionist,100,alt,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex;Kindling Spark,232.3,606.0
+Illusionist,100,alt2,anchor,energy,Frost Lattice;Arcane Ripple;Bewitching Hex,232.3,606.0
 Illusionist,500,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,671.0,2234.5
-Illusionist,500,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
-Illusionist,500,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,679.9,2715.4
-Illusionist,500,alt,element,energy,Kaleidoscope Ray;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,586.1,2585.7
-Illusionist,500,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,580.1,2567.7
+Illusionist,500,best,,,Tear in the Weave;Primordial Squall;Nightburst;Phantasm Swirl;Dreamrot,677.6,2711.1
+Illusionist,500,default,,death,Tear in the Weave;Primordial Squall;Nightburst;Phantasm Swirl;Dreamrot,677.6,2711.1
+Illusionist,500,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,658.4,2493.0
+Illusionist,500,alt2,element,earth,Weave Rupture;Primordial Squall;Nightburst;Phantasm Swirl;Frost Lattice,568.8,2756.7
 Illusionist,1000,before,,,Tear in the Weave;Nightburst;Primordial Squall;Dreamrot;Bewitching Hex,864.3,2934.9
-Illusionist,1000,best,,,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,897.9,3552.8
-Illusionist,1000,default,,death,Tear in the Weave;Nightburst;Primordial Squall;Phantasm Swirl;Dreamrot,897.9,3552.8
-Illusionist,1000,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,857.1,3189.7
-Illusionist,1000,alt2,element,ice,Mirror Shards;Nightburst;Primordial Squall;Phantasm Swirl;Frost Lattice,771.2,3399.2
+Illusionist,1000,best,,,Tear in the Weave;Primordial Squall;Nightburst;Phantasm Swirl;Dreamrot,896.8,3556.7
+Illusionist,1000,default,,death,Tear in the Weave;Primordial Squall;Nightburst;Phantasm Swirl;Dreamrot,896.8,3556.7
+Illusionist,1000,alt,element,energy,Prismatic Rupture;Primordial Squall;Phantasm Swirl;Frost Lattice;Dreamrot,878.6,3298.6
+Illusionist,1000,alt2,element,earth,Weave Rupture;Primordial Squall;Nightburst;Phantasm Swirl;Frost Lattice,747.4,3617.8
 Thief,100,before,,,Fan of Knives;Blade Flurry;Gutting Slash;Shuriken Toss,190.5,421.6
-Thief,100,best,,,Fan of Knives;Blade Flurry;Caltrop Scatter;Gutting Slash;Venom Dart,193.2,441.6
-Thief,100,default,,physical,Fan of Knives;Blade Flurry;Caltrop Scatter;Gutting Slash;Venom Dart,193.2,441.6
-Thief,100,single,,earth,Gutting Slash;Venom Dart;Shuriken Toss,229.7,229.7
-Thief,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Backstab Rush;Venom Dart;Shuriken Toss,199.0,345.1
+Thief,100,best,,,Blade Flurry;Fan of Knives;Caltrop Scatter;Gutting Slash;Backstab Rush,186.1,472.8
+Thief,100,default,,physical,Blade Flurry;Fan of Knives;Caltrop Scatter;Gutting Slash;Backstab Rush,186.1,472.8
+Thief,100,single,,physical,Gutting Slash;Venom Dart;Shuriken Toss,224.1,224.1
+Thief,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Backstab Rush;Venom Dart;Shuriken Toss,200.9,353.1
 Thief,500,before,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,410.9,1302.7
-Thief,500,best,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,443.3,1183.7
-Thief,500,default,,physical,Blade Flurry;Razor Rain;Eclipse Edge;Venom Spiral;Venom Dart,570.5,1164.7
-Thief,500,single,,earth,Fan of Knives;Last Breath;Venom Spiral;Venom Dart;Shuriken Toss,632.7,779.5
-Thief,500,alt,element,earth,Smoke Bomb;Eclipse Edge;Venom Spiral;Venom Dart;Shuriken Toss,604.1,904.5
+Thief,500,best,,,Blade Flurry;Fan of Knives;Crescent Cut;Razor Rain;Venom Spiral,440.8,1194.2
+Thief,500,default,,physical,Blade Flurry;Razor Rain;Eclipse Edge;Venom Spiral;Venom Dart,566.2,1174.4
+Thief,500,single,,earth,Smoke Bomb;Last Breath;Venom Spiral;Venom Dart;Shuriken Toss,629.4,775.3
+Thief,500,alt,element,earth,Blade Flurry;Eclipse Edge;Venom Spiral;Venom Dart;Shuriken Toss,583.1,976.5
 Thief,1000,before,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,577.4,1784.8
-Thief,1000,best,,,Fan of Knives;Blade Flurry;Crescent Cut;Razor Rain;Venom Spiral,614.5,1636.9
-Thief,1000,default,,physical,Blade Flurry;Razor Rain;Eclipse Edge;Venom Spiral;Venom Dart,792.7,1614.9
-Thief,1000,single,,earth,Shadow Cut Cross;Last Breath;Venom Spiral;Venom Dart;Shuriken Toss,877.2,1061.8
-Thief,1000,alt,element,earth,Blade Flurry;Last Breath;Venom Spiral;Venom Dart;Shuriken Toss,862.8,1195.8
+Thief,1000,best,,,Blade Flurry;Crescent Cut;Fan of Knives;Razor Rain;Venom Spiral,611.0,1651.7
+Thief,1000,default,,physical,Blade Flurry;Razor Rain;Eclipse Edge;Venom Spiral;Venom Dart,786.6,1628.5
+Thief,1000,single,,physical,Razor Rain;Last Breath;Eclipse Edge;Gutting Slash;Shuriken Toss,865.1,1424.1
+Thief,1000,alt,element,earth,Blade Flurry;Last Breath;Venom Spiral;Venom Dart;Shuriken Toss,857.6,1214.2
 Ninja,100,before,,,Blade Flurry;Shadow Step;Gutting Slash;Shuriken Toss,210.1,354.1
-Ninja,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,197.2,426.0
-Ninja,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,197.2,426.0
-Ninja,100,single,,physical,Gutting Slash;Backstab Rush;Venom Dart;Shuriken Toss,216.0,266.7
-Ninja,100,alt,anchor,physical,Blade Flurry;Shadow Step;Gutting Slash;Backstab Rush;Shuriken Toss,202.5,358.2
+Ninja,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,196.9,427.5
+Ninja,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,196.9,427.5
+Ninja,100,single,,physical,Shadow Step;Gutting Slash;Venom Dart;Shuriken Toss,215.6,215.6
+Ninja,100,alt,anchor,physical,Blade Flurry;Shadow Step;Gutting Slash;Backstab Rush;Shuriken Toss,201.3,358.7
 Ninja,500,before,,,Shuriken Tempest;Smoke Bomb;Blade Flurry;Razor Rain;Shuriken Toss,585.4,2283.9
-Ninja,500,best,,,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Moonless Drop;Shuriken Toss,622.1,2137.2
-Ninja,500,default,,physical,Shuriken Tempest;Smoke Bomb;Kunai Fan;Eclipse Edge;Smoke Serpent,643.1,2144.7
-Ninja,500,single,,earth,Smoke Bomb;Caltrop Scatter;Smoke Serpent;Gutting Slash;Shuriken Toss,716.7,1489.5
-Ninja,500,pack,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Backstab Rush,576.7,2260.5
-Ninja,500,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Moonless Drop;Kunai Fan;Smoke Serpent,706.2,2048.1
+Ninja,500,best,,,Shuriken Tempest;Shadow Cut Cross;Smoke Bomb;Moonless Drop;Shuriken Toss,617.8,2155.9
+Ninja,500,default,,physical,Shuriken Tempest;Shadow Cut Cross;Kunai Fan;Smoke Serpent;Backstab Rush,643.6,2146.3
+Ninja,500,single,,physical,Blade Flurry;Venom Spiral;Gutting Slash;Venom Dart;Shuriken Toss,717.4,1085.2
+Ninja,500,pack,,physical,Shuriken Tempest;Shuriken Barrage;Razor Rain;Eclipse Edge;Backstab Rush,600.9,2329.4
+Ninja,500,alt,element,earth,Shadow Cut Cross;Smoke Bomb;Moonless Drop;Kunai Fan;Smoke Serpent,712.9,2062.3
 Ninja,1000,before,,,Shuriken Tempest;Blade Flurry;Razor Rain;Venom Spiral;Shuriken Toss,813.0,3114.3
-Ninja,1000,best,,,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Moonless Drop;Shuriken Toss,856.6,2942.4
-Ninja,1000,default,,physical,Shuriken Tempest;Smoke Bomb;Kunai Fan;Eclipse Edge;Smoke Serpent,885.3,2952.4
-Ninja,1000,single,,earth,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Venom Spiral;Shuriken Toss,984.9,2661.5
-Ninja,1000,pack,,physical,Shuriken Tempest;Razor Rain;Shuriken Barrage;Eclipse Edge;Backstab Rush,793.9,3111.5
-Ninja,1000,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Moonless Drop;Kunai Fan;Smoke Serpent,972.6,2820.7
+Ninja,1000,best,,,Shuriken Tempest;Smoke Bomb;Kunai Fan;Smoke Serpent;Backstab Rush,868.9,2896.5
+Ninja,1000,default,,physical,Shuriken Tempest;Smoke Bomb;Kunai Fan;Smoke Serpent;Backstab Rush,868.9,2896.5
+Ninja,1000,single,,earth,Smoke Bomb;Shadow Cut Cross;Moonless Drop;Kunai Fan;Smoke Serpent,962.3,2783.4
+Ninja,1000,pack,,physical,Shuriken Tempest;Shuriken Barrage;Razor Rain;Eclipse Edge;Backstab Rush,810.7,3142.3
+Ninja,1000,alt,element,earth,Shuriken Tempest;Smoke Bomb;Shadow Cut Cross;Smoke Serpent;Shuriken Toss,926.8,2817.6
 Samurai,100,before,,,Blade Flurry;Gutting Slash;Shuriken Toss,192.3,348.0
-Samurai,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,181.5,395.7
-Samurai,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,181.5,395.7
-Samurai,100,single,,physical,Gutting Slash;Backstab Rush;Venom Dart;Shuriken Toss,197.7,239.9
-Samurai,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Venom Dart;Shuriken Toss,190.5,300.7
+Samurai,100,best,,,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,181.1,397.1
+Samurai,100,default,,physical,Blade Flurry;Caltrop Scatter;Gutting Slash;Backstab Rush;Venom Dart,181.1,397.1
+Samurai,100,single,,physical,Gutting Slash;Backstab Rush;Venom Dart;Shuriken Toss,193.6,237.2
+Samurai,100,alt,anchor,physical,Blade Flurry;Gutting Slash;Backstab Rush;Shuriken Toss,172.5,318.0
 Samurai,500,before,,,Iaido Sweep;Blade Flurry;Razor Rain;Iaijutsu;Shuriken Toss,550.7,1650.4
-Samurai,500,best,,,Falling Petal Counter;Razor Rain;Crescent Moon Wave;Wind Path Blade;Backstab Rush,532.2,1549.0
-Samurai,500,default,,physical,Falling Petal Counter;Crescent Moon Wave;Eclipse Edge;Backstab Rush;Shuriken Toss,596.6,1350.7
-Samurai,500,single,,physical,Smoke Bomb;Iaijutsu;Wind Path Blade;Venom Dart;Rising Draw,693.3,972.7
-Samurai,500,pack,,physical,Iaido Sweep;Blade Flurry;Razor Rain;Crescent Moon Wave;Backstab Rush,436.4,1580.4
-Samurai,500,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Iaijutsu;Venom Dart;Shuriken Toss,636.8,980.1
+Samurai,500,best,,,Falling Petal Counter;Crescent Moon Wave;Razor Rain;Wind Path Blade;Backstab Rush,534.1,1535.2
+Samurai,500,default,,physical,Blade Flurry;Crescent Moon Wave;Wind Path Blade;Gutting Slash;Backstab Rush,606.7,1369.4
+Samurai,500,single,,physical,Blade Flurry;Crescent Moon Wave;Iaijutsu;Last Breath;Shuriken Toss,704.7,1213.7
+Samurai,500,pack,,physical,Blade Flurry;Iaido Sweep;Crescent Moon Wave;Razor Rain;Backstab Rush,433.7,1546.7
+Samurai,500,alt,element,earth,Shadow Cut Cross;Smoke Bomb;Last Breath;Venom Dart;Shuriken Toss,600.5,926.4
 Samurai,1000,before,,,Smoke Bomb;Iaido Sweep;Blade Flurry;Razor Rain;Shuriken Toss,713.3,2271.3
-Samurai,1000,best,,,Falling Petal Counter;Razor Rain;Crescent Moon Wave;Wind Path Blade;Backstab Rush,694.7,2016.0
-Samurai,1000,default,,physical,Blade Flurry;Crescent Moon Wave;Wind Path Blade;Gutting Slash;Backstab Rush,783.6,1771.3
-Samurai,1000,single,,physical,Razor Rain;Crescent Moon Wave;Iaijutsu;Gutting Slash;Shuriken Toss,880.1,1605.3
-Samurai,1000,pack,,physical,Iaido Sweep;Blade Flurry;Razor Rain;Crescent Moon Wave;Backstab Rush,574.7,2076.3
-Samurai,1000,alt,element,earth,Smoke Bomb;Shadow Cut Cross;Last Breath;Venom Dart;Shuriken Toss,849.9,1307.9
+Samurai,1000,best,,,Falling Petal Counter;Crescent Moon Wave;Razor Rain;Wind Path Blade;Backstab Rush,698.3,2000.8
+Samurai,1000,default,,physical,Blade Flurry;Crescent Moon Wave;Wind Path Blade;Gutting Slash;Backstab Rush,808.3,1820.1
+Samurai,1000,single,,physical,Razor Rain;Last Breath;Gutting Slash;Venom Dart;Shuriken Toss,903.0,1283.0
+Samurai,1000,pack,,physical,Blade Flurry;Iaido Sweep;Crescent Moon Wave;Razor Rain;Backstab Rush,572.3,2036.0
+Samurai,1000,alt,element,earth,Shadow Cut Cross;Smoke Bomb;Last Breath;Venom Dart;Shuriken Toss,803.1,1238.5
 Necromancer,100,before,,,Withering Curse;Wraithwind;Grave Nova;Bone Shrapnel;Bone Spear,129.8,473.5
-Necromancer,100,best,,,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8
-Necromancer,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,176.3,476.8
-Necromancer,100,single,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,187.3,404.9
-Necromancer,100,pack,,physical,Withering Curse;Plague Pit;Bone Shrapnel;Bone Chain;Marrow Bolt,143.7,512.6
-Necromancer,100,alt,element,physical,Withering Curse;Plague Pit;Wraithwind;Bone Shrapnel;Bone Chain,156.6,501.6
+Necromancer,100,best,,,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,177.6,472.5
+Necromancer,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Grave Nova;Bone Chain,177.6,472.5
+Necromancer,100,single,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,192.0,410.2
+Necromancer,100,pack,,physical,Withering Curse;Plague Pit;Bone Shrapnel;Bone Chain;Marrow Bolt,147.5,505.5
+Necromancer,100,alt,element,physical,Withering Curse;Plague Pit;Wraithwind;Bone Shrapnel;Bone Chain,157.6,490.7
 Necromancer,500,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,425.7,1366.0
-Necromancer,500,best,,,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,434.8,1379.5
-Necromancer,500,default,,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,434.8,1379.5
-Necromancer,500,single,,death,Withering Curse;Gravewail;Wraithwind;Blightbrand;Soul Lance,458.0,1037.5
-Necromancer,500,alt,element,physical,Withering Curse;Crypt Collapse;Bone Shrapnel;Soul Lance;Bone Chain,350.5,1244.3
+Necromancer,500,best,,,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,438.4,1366.3
+Necromancer,500,default,,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,438.4,1366.3
+Necromancer,500,single,,death,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Blightbrand,464.6,1140.5
+Necromancer,500,alt,element,physical,Withering Curse;Crypt Collapse;Bone Shrapnel;Blightbrand;Bone Chain,391.3,1198.3
 Necromancer,1000,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
-Necromancer,1000,best,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
-Necromancer,1000,default,,death,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,713.4,2174.7
-Necromancer,1000,alt,element,physical,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Bone Chain,607.6,2163.6
-Necromancer,1000,alt2,anchor,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,722.6,2166.1
+Necromancer,1000,best,,,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,719.3,2153.6
+Necromancer,1000,default,,death,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Blightbrand,719.3,2153.6
+Necromancer,1000,alt,element,physical,Withering Curse;Crypt Collapse;Splinter Volley;Bone Shrapnel;Bone Chain,627.8,2164.0
+Necromancer,1000,alt2,anchor,death,Withering Curse;Crypt Collapse;Gravewail;Wraithwind;Soul Lance,726.6,2132.9
 Lich,100,before,,,Withering Curse;Wraithwind;Soul Rot;Marrow Bolt;Bone Spear,249.3,387.6
-Lich,100,best,,,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,270.9,491.0
-Lich,100,default,,death,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,270.9,491.0
-Lich,100,alt,element,physical,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Bone Spear,254.7,478.5
-Lich,100,alt2,element,physical,Withering Curse;Soul Rot;Bone Chain;Grave Hand,255.6,385.2
+Lich,100,best,,,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,272.1,486.6
+Lich,100,default,,death,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Marrow Bolt,272.1,486.6
+Lich,100,alt,element,physical,Withering Curse;Wraithwind;Soul Rot;Bone Chain;Grave Hand,260.5,475.0
+Lich,100,alt2,anchor,death,Withering Curse;Plague Pit;Soul Rot;Bone Chain;Bone Spear,257.2,466.3
 Lich,500,before,,,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Soul Rot,715.4,1677.9
-Lich,500,best,,,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soul Lance,783.0,1794.4
-Lich,500,default,,death,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soulrend Beam,781.3,1791.0
-Lich,500,single,,death,Withering Curse;Phylactery Burst;Wraithwind;Blightbrand;Soul Rot,846.3,1523.1
-Lich,500,alt,element,physical,Withering Curse;Splinter Volley;Soul Tether;Bone Chain;Frost Wraith Bolt,683.3,1328.9
+Lich,500,best,,,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soulrend Beam,789.4,1769.6
+Lich,500,default,,death,Withering Curse;Phylactery Burst;Gravewail;Soul Rot;Soul Tether,766.8,1772.1
+Lich,500,single,,death,Withering Curse;Phylactery Burst;Wraithwind;Soul Rot;Blightbrand,836.1,1496.8
+Lich,500,alt,element,physical,Withering Curse;Splinter Volley;Soul Tether;Bone Chain;Frost Wraith Bolt,704.3,1368.6
 Lich,1000,before,,,Withering Curse;Splinter Volley;Gravewail;Wraithwind;Soul Rot,1218.6,2655.7
-Lich,1000,best,,,Withering Curse;Phylactery Burst;Withering Field;Soul Rot;Bone Spear,1076.6,1997.8
-Lich,1000,default,,death,Withering Curse;Soulflay Wave;Splinter Volley;Phylactery Burst;Bone Spear,1063.0,2553.0
-Lich,1000,single,,death,Withering Curse;Soul Rot;Marrow Bolt;Soul Tether;Bone Chain,1206.0,1690.7
-Lich,1000,pack,,death,Withering Curse;Soulflay Wave;Phylactery Burst;Gravewail;Bone Spear,1011.8,2734.5
-Lich,1000,alt,element,physical,Withering Curse;Soulflay Wave;Blightbrand;Bone Chain;Bone Spear,1143.0,2165.1
+Lich,1000,best,,,Withering Curse;Phylactery Burst;Soul Rot;Soul Tether;Bone Spear,1086.1,1957.9
+Lich,1000,default,,death,Withering Curse;Soulflay Wave;Splinter Volley;Phylactery Burst;Bone Spear,1033.7,2456.4
+Lich,1000,single,,death,Withering Curse;Soulflay Wave;Blightbrand;Life Siphon;Grave Hand,1167.5,1890.0
+Lich,1000,pack,,death,Withering Curse;Soulflay Wave;Gravewail;Wraithwind;Bone Chain,999.8,2597.1
+Lich,1000,alt,element,physical,Withering Curse;Soulflay Wave;Marrow Bolt;Bone Chain;Bone Spear,1125.0,2096.0
 Bone Lord,100,before,,,Withering Curse;Wraithwind;Marrow Bolt;Bone Spear,101.1,171.5
-Bone Lord,100,best,,,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,132.6,286.6
-Bone Lord,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,132.6,286.6
-Bone Lord,100,alt,element,physical,Withering Curse;Wraithwind;Bone Chain;Grave Hand;Bone Spear,116.8,239.5
-Bone Lord,100,alt2,anchor,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Grave Hand,124.9,279.0
+Bone Lord,100,best,,,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,133.1,284.4
+Bone Lord,100,default,,death,Withering Curse;Plague Pit;Wraithwind;Bone Chain;Marrow Bolt,133.1,284.4
+Bone Lord,100,alt,element,physical,Withering Curse;Wraithwind;Bone Chain;Marrow Bolt;Bone Spear,127.4,245.9
+Bone Lord,100,alt2,element,physical,Withering Curse;Wraithwind;Bone Chain;Grave Hand,114.0,232.5
 Bone Lord,500,before,,,Withering Curse;Crypt Collapse;Splinter Volley;Ossuary Surge;Bone Offering,448.1,1612.0
-Bone Lord,500,best,,,Withering Curse;Bone Offering;Marrow Quake;Gravewail;Ossuary Wall,466.3,1661.6
-Bone Lord,500,default,,physical,Withering Curse;Bone Offering;Marrow Quake;Gravewail;Ossuary Wall,466.3,1661.6
-Bone Lord,500,single,,death,Withering Curse;Ossuary Surge;Gravewail;Blightbrand;Soulrend Beam,536.4,1466.4
-Bone Lord,500,alt,element,death,Withering Curse;Ossuary Surge;Gravewail;Legion March;Soul Lance,520.9,1580.1
+Bone Lord,500,best,,,Withering Curse;Marrow Quake;Bone Offering;Gravewail;Ossuary Wall,472.7,1644.8
+Bone Lord,500,default,,physical,Withering Curse;Marrow Quake;Bone Offering;Gravewail;Ossuary Wall,472.7,1644.8
+Bone Lord,500,single,,death,Withering Curse;Ossuary Surge;Wraithwind;Blightbrand;Legion March,542.4,1235.6
+Bone Lord,500,alt,element,death,Withering Curse;Ossuary Surge;Gravewail;Legion March;Soul Lance,528.9,1575.3
 Bone Lord,1000,before,,,Withering Curse;Ossuary Surge;Bone Offering;Gravewail;Soulrend Beam,747.3,2528.4
-Bone Lord,1000,best,,,Withering Curse;Bone Offering;Marrow Quake;Plague Pit;Gravewail,721.3,2546.0
-Bone Lord,1000,default,,physical,Withering Curse;Bone Offering;Marrow Quake;Plague Pit;Gravewail,721.3,2546.0
-Bone Lord,1000,single,,death,Withering Curse;Ossuary Surge;Gravewail;Blightbrand;Soul Lance,860.0,2121.4
-Bone Lord,1000,alt,element,death,Withering Curse;Soulflay Wave;Gravewail;Wraithwind;Blightbrand,839.9,2244.2
+Bone Lord,1000,best,,,Withering Curse;Bone Offering;Marrow Quake;Plague Pit;Gravewail,729.4,2514.5
+Bone Lord,1000,default,,physical,Withering Curse;Bone Offering;Marrow Quake;Plague Pit;Gravewail,729.4,2514.5
+Bone Lord,1000,single,,death,Withering Curse;Ossuary Surge;Gravewail;Blightbrand;Legion March,866.9,2120.8
+Bone Lord,1000,alt,element,death,Withering Curse;Ossuary Surge;Gravewail;Blightbrand;Soul Lance,860.6,2108.3
 Monk,100,before,,,Whirling Heel;Palm Shockwave;Sundering Palm;Hollow Knuckle;Ashen Fist,198.8,728.9
-Monk,100,best,,,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
-Monk,100,default,,physical,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
-Monk,100,single,,physical,Whirling Heel;Quaking Stomp;Sundering Palm;Rising Dragon Kick;Hollow Knuckle,251.6,491.5
-Monk,100,alt,anchor,physical,Mist Ring;Whirling Heel;Palm Shockwave;Sundering Palm;Rising Dragon Kick,217.6,803.5
+Monk,100,best,,,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,208.6,850.2
+Monk,100,default,,physical,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,208.6,850.2
+Monk,100,single,,physical,Whirling Heel;Quaking Stomp;Sundering Palm;Rising Dragon Kick;Hollow Knuckle,255.6,506.4
+Monk,100,alt,anchor,physical,Mist Ring;Whirling Heel;Palm Shockwave;Sundering Palm;Rising Dragon Kick,219.2,788.1
 Monk,500,before,,,Mistborne Strike;Tidal Palm;Palm Shockwave;Skysplitter Fist;Sundering Palm,499.9,1520.5
-Monk,500,best,,,Mistborne Strike;Mist Ring;Whirling Heel;Palm Shockwave;Skysplitter Fist,476.0,1621.9
-Monk,500,default,,physical,Thousand-Echo Palm;Mistborne Strike;Mist Ring;Palm Shockwave;Skysplitter Fist,488.0,1735.5
-Monk,500,single,,physical,Mistborne Strike;Quaking Stomp;Skysplitter Fist;Cleaving Heel;Rising Dragon Kick,564.0,1087.8
-Monk,500,alt,anchor,physical,Mistborne Strike;Tidal Palm;Whirling Heel;Palm Shockwave;Skysplitter Fist,474.9,1618.6
+Monk,500,best,,,Mistborne Strike;Mist Ring;Whirling Heel;Palm Shockwave;Skysplitter Fist,478.7,1600.6
+Monk,500,default,,physical,Thousand-Echo Palm;Mistborne Strike;Mist Ring;Palm Shockwave;Skysplitter Fist,488.7,1709.5
+Monk,500,single,,physical,Mistborne Strike;Quaking Stomp;Skysplitter Fist;Rising Dragon Kick;Cleaving Heel,571.3,1108.5
+Monk,500,alt,anchor,physical,Mist Ring;Tidal Palm;Whirling Heel;Quaking Stomp;Rising Dragon Kick,525.2,1486.9
 Monk,1000,before,,,Mistborne Strike;Tidal Palm;Palm Shockwave;Skysplitter Fist;Sundering Palm,695.1,2164.3
-Monk,1000,best,,,Mistborne Strike;Whirling Heel;Tidal Palm;Palm Shockwave;Skysplitter Fist,663.2,2291.4
-Monk,1000,default,,physical,Thousand-Echo Palm;Mistborne Strike;Tidal Palm;Palm Shockwave;Skysplitter Fist,679.9,2454.4
-Monk,1000,single,,physical,Thousand-Echo Palm;Mistborne Strike;Quaking Stomp;Cleaving Heel;Rising Dragon Kick,719.2,1834.9
-Monk,1000,alt,anchor,physical,Mistborne Strike;Whirling Heel;Tidal Palm;Mist Ring;Palm Shockwave,628.5,2429.4
+Monk,1000,best,,,Whirling Heel;Tidal Palm;Mist Ring;Quaking Stomp;Palm Shockwave,662.8,2295.4
+Monk,1000,default,,physical,Thousand-Echo Palm;Mistborne Strike;Tidal Palm;Palm Shockwave;Skysplitter Fist,676.9,2403.6
+Monk,1000,single,,physical,Mistborne Strike;Quaking Stomp;Chi Lance;Rising Dragon Kick;Cleaving Heel,712.9,1569.3
+Monk,1000,pack,,physical,Thousand-Echo Palm;Mistborne Strike;Whirling Heel;Tidal Palm;Palm Shockwave,599.6,2527.5
+Monk,1000,alt,anchor,physical,Whirling Heel;Tidal Palm;Mist Ring;Quaking Stomp;Palm Shockwave,662.8,2295.4
 Shadowfist,100,before,,,Pressure Points;Whirling Heel;Palm Shockwave;Sundering Palm;Hollow Knuckle,133.9,495.4
-Shadowfist,100,best,,,Pressure Points;Mist Ring;Whirling Heel;Palm Shockwave;Ashen Fist,146.9,573.6
-Shadowfist,100,default,,physical,Pressure Points;Mist Ring;Whirling Heel;Palm Shockwave;Ashen Fist,146.9,573.6
-Shadowfist,100,single,,physical,Pressure Points;Mist Ring;Sundering Palm;Hollow Knuckle;Ember Palm Strike,177.8,279.9
-Shadowfist,100,alt,anchor,physical,Pressure Points;Mist Ring;Palm Shockwave;Sundering Palm;Rising Dragon Kick,157.2,507.6
+Shadowfist,100,best,,,Pressure Points;Mist Ring;Whirling Heel;Palm Shockwave;Ashen Fist,149.3,565.1
+Shadowfist,100,default,,physical,Pressure Points;Mist Ring;Whirling Heel;Palm Shockwave;Ashen Fist,149.3,565.1
+Shadowfist,100,single,,physical,Pressure Points;Mist Ring;Whirling Heel;Rising Dragon Kick;Hollow Knuckle,182.0,409.5
+Shadowfist,100,alt,anchor,physical,Pressure Points;Mist Ring;Palm Shockwave;Sundering Palm;Rising Dragon Kick,159.4,496.7
 Shadowfist,500,before,,,Pressure Points;Mistborne Strike;Shadow Ricochet;Palm Shockwave;Shadowfist Flurry,367.6,1394.2
-Shadowfist,500,best,,,Pressure Points;Shadow Ricochet;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,411.1,1246.7
-Shadowfist,500,default,,physical,Pressure Points;Mistborne Strike;Eclipse Fists;Whirling Heel;Shadow Ricochet,395.7,1453.3
-Shadowfist,500,single,,physical,Pressure Points;Shadowfist Flurry;Sundering Palm;Vanishing Kick;Rising Dragon Kick,474.7,674.3
-Shadowfist,500,alt,anchor,physical,Pressure Points;Mistborne Strike;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,449.5,1209.1
+Shadowfist,500,best,,,Pressure Points;Shadow Ricochet;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,418.9,1216.0
+Shadowfist,500,default,,physical,Pressure Points;Mistborne Strike;Eclipse Fists;Whirling Heel;Shadow Ricochet,402.4,1446.8
+Shadowfist,500,single,,physical,Pressure Points;Shadow Ricochet;Shadowfist Flurry;Skysplitter Fist;Rising Dragon Kick,483.5,1035.1
+Shadowfist,500,alt,anchor,physical,Pressure Points;Mist Ring;Whirling Heel;Dark Meridian;Shadow Ricochet,406.5,1364.7
 Shadowfist,1000,before,,,Pressure Points;Mistborne Strike;Shadow Ricochet;Palm Shockwave;Shadowfist Flurry,536.1,2029.2
-Shadowfist,1000,best,,,Pressure Points;Eclipse Fists;Palm Shockwave;Shadowfist Flurry;Chi Lance,637.2,1769.0
-Shadowfist,1000,default,,physical,Pressure Points;Mistborne Strike;Eclipse Fists;Whirling Heel;Shadow Ricochet,577.4,2121.2
-Shadowfist,1000,single,,physical,Pressure Points;Mistborne Strike;Shadowfist Flurry;Vanishing Kick;Rising Dragon Kick,689.5,1248.2
-Shadowfist,1000,alt,anchor,physical,Pressure Points;Mistborne Strike;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,646.0,1747.8
+Shadowfist,1000,best,,,Pressure Points;Shadow Ricochet;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,623.5,1825.0
+Shadowfist,1000,default,,physical,Pressure Points;Mistborne Strike;Eclipse Fists;Whirling Heel;Shadow Ricochet,608.3,2187.8
+Shadowfist,1000,single,,physical,Pressure Points;Shadowfist Flurry;Sundering Palm;Vanishing Kick;Rising Dragon Kick,758.0,1086.1
+Shadowfist,1000,alt,anchor,physical,Pressure Points;Eclipse Fists;Palm Shockwave;Shadowfist Flurry;Skysplitter Fist,747.1,1795.2
 Iron Sage,100,before,,,Whirling Heel;Palm Shockwave;Sundering Palm;Hollow Knuckle;Ashen Fist,198.8,728.9
-Iron Sage,100,best,,,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
-Iron Sage,100,default,,physical,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,205.9,860.7
-Iron Sage,100,single,,physical,Whirling Heel;Quaking Stomp;Sundering Palm;Rising Dragon Kick;Hollow Knuckle,251.6,491.5
-Iron Sage,100,alt,anchor,physical,Mist Ring;Whirling Heel;Palm Shockwave;Sundering Palm;Rising Dragon Kick,217.6,803.5
+Iron Sage,100,best,,,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,208.6,850.2
+Iron Sage,100,default,,physical,Mist Ring;Whirling Heel;Quaking Stomp;Palm Shockwave;Ashen Fist,208.6,850.2
+Iron Sage,100,single,,physical,Whirling Heel;Quaking Stomp;Sundering Palm;Rising Dragon Kick;Hollow Knuckle,255.6,506.4
+Iron Sage,100,alt,anchor,physical,Mist Ring;Whirling Heel;Palm Shockwave;Sundering Palm;Rising Dragon Kick,219.2,788.1
 Iron Sage,500,before,,,Mistborne Strike;Iron Chain;Palm Shockwave;Sundering Palm;Ashen Fist,455.4,2020.6
-Iron Sage,500,best,,,Mist Ring;Tidal Palm;Whirling Heel;Mountain Stomp;Chi Wave,597.0,1791.1
-Iron Sage,500,default,,physical,Mist Ring;Tidal Palm;Whirling Heel;Mountain Stomp;Chi Wave,597.0,1791.1
-Iron Sage,500,pack,,physical,Thousand-Echo Palm;Mistborne Strike;Five Element Chain;Palm Shockwave;Hollow Knuckle,476.0,2082.8
-Iron Sage,500,alt,element,earth,Whirling Heel;Mountain Stomp;Chi Wave;Quaking Stomp;Ember Palm Strike,494.2,1375.0
+Iron Sage,500,best,,,Mist Ring;Tidal Palm;Whirling Heel;Mountain Stomp;Chi Wave,595.0,1785.1
+Iron Sage,500,default,,physical,Mist Ring;Tidal Palm;Whirling Heel;Mountain Stomp;Chi Wave,595.0,1785.1
+Iron Sage,500,pack,,physical,Thousand-Echo Palm;Five Element Chain;Mistborne Strike;Palm Shockwave;Rising Dragon Kick,476.1,2051.0
+Iron Sage,500,alt,element,earth,Whirling Heel;Mountain Stomp;Chi Wave;Quaking Stomp;Ember Palm Strike,490.5,1375.3
 Iron Sage,1000,before,,,Mistborne Strike;Iron Chain;Palm Shockwave;Sundering Palm;Ashen Fist,637.9,2899.5
-Iron Sage,1000,best,,,Whirling Heel;Tidal Palm;Mist Ring;Mountain Stomp;Quaking Stomp,834.6,2503.7
-Iron Sage,1000,default,,physical,Whirling Heel;Tidal Palm;Mist Ring;Mountain Stomp;Quaking Stomp,834.6,2503.7
-Iron Sage,1000,pack,,physical,Thousand-Echo Palm;Mistborne Strike;Five Element Chain;Palm Shockwave;Ashen Fist,623.9,2861.5
-Iron Sage,1000,alt,anchor,physical,Mistborne Strike;Five Element Chain;Tidal Palm;Palm Shockwave;Iron Palm,789.9,2774.1
+Iron Sage,1000,best,,,Whirling Heel;Tidal Palm;Mist Ring;Mountain Stomp;Quaking Stomp,834.7,2504.2
+Iron Sage,1000,default,,physical,Whirling Heel;Tidal Palm;Mist Ring;Mountain Stomp;Quaking Stomp,834.7,2504.2
+Iron Sage,1000,pack,,physical,Thousand-Echo Palm;Five Element Chain;Mistborne Strike;Palm Shockwave;Rising Dragon Kick,663.8,2865.1
+Iron Sage,1000,alt,anchor,physical,Five Element Chain;Mistborne Strike;Whirling Heel;Tidal Palm;Palm Shockwave,711.5,2809.5
 Templar,100,before,,,Consecration;Censer Swing;Sanctified Ground;Hallowed Cut;Radiant Smite,173.0,784.5
-Templar,100,best,,,Consecration;Censer Flare;Censer Swing;Sanctified Ground;Hallowed Spear,185.8,813.7
-Templar,100,default,,holy,Consecration;Censer Flare;Censer Swing;Sanctified Ground;Hallowed Spear,185.8,813.7
-Templar,100,single,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,216.2,652.4
-Templar,100,alt,element,physical,Consecration;Sanctified Ground;Hallowed Cut;Radiant Smite,141.6,778.7
+Templar,100,best,,,Consecration;Censer Flare;Sanctified Ground;Hallowed Spear;Hallowed Cut,188.2,804.7
+Templar,100,default,,holy,Consecration;Censer Flare;Sanctified Ground;Hallowed Spear;Hallowed Cut,188.2,804.7
+Templar,100,single,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,220.7,653.0
+Templar,100,alt,element,physical,Consecration;Censer Flare;Sanctified Ground;Radiant Smite,149.0,723.5
 Templar,500,before,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,495.5,1821.0
-Templar,500,best,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,486.5,1852.2
-Templar,500,default,,holy,Pyre of Absolution;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,461.1,1932.0
-Templar,500,single,,holy,Consecration;Dawn Seal;Censer Swing;Lance of Vigil;Martyr's Pyre,511.1,1659.3
-Templar,500,pack,,holy,Consecration;Dawn Seal;Bell of Reckoning;Sanctified Ground;Hallowed Spear,417.9,2190.0
-Templar,500,alt,anchor,holy,Consecration;Dawn Seal;Bell of Reckoning;Sanctified Ground;Martyr's Pyre,431.6,2125.2
+Templar,500,best,,,Crusader's Sweep;Dawn Seal;Sanctified Ground;Sanctum Verdict;Lance of Vigil,493.3,1831.8
+Templar,500,default,,holy,Pyre of Absolution;Dawn Seal;Sanctified Ground;Sanctum Verdict;Lance of Vigil,467.0,1914.4
+Templar,500,single,,holy,Crusader's Sweep;Censer Flare;Penitent Lash;Sanctum Verdict;Hallowed Cut,530.4,1140.6
+Templar,500,pack,,holy,Dawn Seal;Consecration;Bell of Reckoning;Sanctified Ground;Martyr's Pyre,432.0,2128.4
+Templar,500,alt,anchor,holy,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,492.5,1827.5
 Templar,1000,before,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Martyr's Pyre,705.4,2596.7
-Templar,1000,best,,,Crusader's Sweep;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,702.6,2693.8
-Templar,1000,default,,holy,Pyre of Absolution;Consecration;Sanctified Ground;Sanctum Verdict;Lance of Vigil,663.0,2795.5
-Templar,1000,single,,holy,Consecration;Dawn Seal;Censer Swing;Lance of Vigil;Martyr's Pyre,757.2,2436.4
-Templar,1000,pack,,holy,Consecration;Dawn Seal;Bell of Reckoning;Sanctified Ground;Lance of Vigil,637.3,3250.9
-Templar,1000,alt,anchor,holy,Consecration;Dawn Seal;Bell of Reckoning;Sanctified Ground;Martyr's Pyre,642.9,3115.4
+Templar,1000,best,,,Crusader's Sweep;Dawn Seal;Sanctified Ground;Sanctum Verdict;Lance of Vigil,711.6,2659.2
+Templar,1000,default,,holy,Pyre of Absolution;Dawn Seal;Sanctified Ground;Sanctum Verdict;Lance of Vigil,670.5,2764.6
+Templar,1000,single,,holy,Crusader's Sweep;Censer Flare;Penitent Lash;Sanctum Verdict;Hallowed Cut,763.3,1646.8
+Templar,1000,pack,,holy,Dawn Seal;Consecration;Bell of Reckoning;Sanctified Ground;Hallowed Spear,622.4,3220.5
+Templar,1000,alt,anchor,holy,Dawn Seal;Consecration;Bell of Reckoning;Sanctified Ground;Martyr's Pyre,643.3,3121.3
 Inquisitor,100,before,,,Judgement;Consecration;Heretic's Brand;Hallowed Cut;Radiant Smite,207.0,417.4
-Inquisitor,100,best,,,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.9,542.6
-Inquisitor,100,default,,holy,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.9,542.6
-Inquisitor,100,single,,holy,Judgement;Consecration;Heretic's Brand;Hallowed Spear;Hallowed Cut,229.1,473.3
-Inquisitor,100,alt,anchor,holy,Judgement;Consecration;Hallowed Spear;Hallowed Cut;Gleaming Strike,214.4,475.9
+Inquisitor,100,best,,,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.5,540.3
+Inquisitor,100,default,,holy,Judgement;Consecration;Censer Flare;Hallowed Spear;Radiant Smite,211.5,540.3
+Inquisitor,100,single,,holy,Judgement;Consecration;Heretic's Brand;Hallowed Spear;Hallowed Cut,227.7,463.3
+Inquisitor,100,alt,anchor,holy,Judgement;Consecration;Hallowed Spear;Hallowed Cut;Gleaming Strike,214.2,468.1
 Inquisitor,500,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,489.0,1800.7
-Inquisitor,500,best,,,Judgement;Consecration;Dawn Seal;Inquest Fire;Radiant Smite,533.4,1910.0
-Inquisitor,500,default,,holy,Judgement;Consecration;Dawn Seal;Inquest Fire;Radiant Smite,533.4,1910.0
-Inquisitor,500,single,,holy,Judgement;Crusader's Sweep;Heretic's Brand;Lance of Vigil;Hallowed Spear,626.4,1064.4
-Inquisitor,500,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,492.1,1548.6
+Inquisitor,500,best,,,Judgement;Dawn Seal;Consecration;Inquest Fire;Radiant Smite,530.6,1919.4
+Inquisitor,500,default,,holy,Judgement;Dawn Seal;Consecration;Inquest Fire;Radiant Smite,530.6,1919.4
+Inquisitor,500,single,,holy,Judgement;Crusader's Sweep;Heretic's Brand;Lance of Vigil;Hallowed Spear,636.9,1091.7
+Inquisitor,500,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,491.5,1554.5
 Inquisitor,1000,before,,,Judgement;Consecration;Zealot's Wrath;Bell of Reckoning;Radiant Smite,695.0,2570.4
-Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
-Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Consecration;Dawn Seal;Inquest Fire,795.4,2630.6
-Inquisitor,1000,single,,holy,Judgement;Crusader's Sweep;Consecration;Heretic's Brand;Lance of Vigil,881.1,2009.5
-Inquisitor,1000,pack,,holy,Judgement;Consecration;Dawn Seal;Inquest Fire;Hallowed Cut,761.1,2763.6
-Inquisitor,1000,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,722.4,2291.2
+Inquisitor,1000,best,,,Judgement;Crusader's Sweep;Dawn Seal;Consecration;Inquest Fire,792.3,2641.7
+Inquisitor,1000,default,,holy,Judgement;Crusader's Sweep;Dawn Seal;Consecration;Inquest Fire,792.3,2641.7
+Inquisitor,1000,single,,holy,Judgement;Crusader's Sweep;Heretic's Brand;Lance of Vigil;Hallowed Spear,888.6,1542.3
+Inquisitor,1000,alt,element,fire,Judgement;Consecration;Inquest Fire;Censer Flare;Purging Nova,722.3,2299.8
 Sentinel,100,before,,,Consecration;Censer Swing;Hallowed Cut;Radiant Smite,173.0,484.1
-Sentinel,100,best,,,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6
-Sentinel,100,default,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,219.6,641.6
-Sentinel,100,alt,anchor,holy,Consecration;Censer Swing;Hallowed Spear;Gleaming Strike;Radiant Smite,181.6,535.0
-Sentinel,100,alt2,anchor,holy,Consecration;Censer Flare;Censer Swing;Radiant Smite,173.5,553.2
+Sentinel,100,best,,,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,221.1,633.7
+Sentinel,100,default,,holy,Consecration;Censer Flare;Censer Swing;Hallowed Spear;Hallowed Cut,221.1,633.7
 Sentinel,500,before,,,Crusader's Sweep;Consecration;Censer Swing;Shield Wave;Sanctum Verdict,485.5,1688.5
-Sentinel,500,best,,,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Guardian's Lance,433.6,2149.8
-Sentinel,500,default,,holy,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Guardian's Lance,433.6,2149.8
-Sentinel,500,single,,holy,Crusader's Sweep;Consecration;Censer Swing;Sanctum Verdict;Aegis Slam,520.1,1317.3
-Sentinel,500,alt,anchor,holy,Consecration;Dawn Seal;Rampart Quake;Shield Wave;Hallowed Spear,422.1,2098.3
+Sentinel,500,best,,,Dawn Seal;Consecration;Sanctuary Quake;Shield Wave;Guardian's Lance,436.0,2136.2
+Sentinel,500,default,,holy,Dawn Seal;Consecration;Sanctuary Quake;Shield Wave;Guardian's Lance,436.0,2136.2
+Sentinel,500,single,,holy,Crusader's Sweep;Consecration;Censer Swing;Sanctum Verdict;Aegis Slam,511.5,1283.0
+Sentinel,500,alt,anchor,holy,Dawn Seal;Consecration;Bell of Reckoning;Shield Wave;Hallowed Spear,416.9,2047.0
 Sentinel,1000,before,,,Crusader's Sweep;Consecration;Shield Wave;Sanctum Verdict;Martyr's Pyre,716.9,2425.3
-Sentinel,1000,best,,,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Guardian's Lance,633.0,3143.7
-Sentinel,1000,default,,holy,Consecration;Dawn Seal;Sanctuary Quake;Rampart Quake;Radiant Smite,633.0,2835.3
-Sentinel,1000,single,,holy,Consecration;Dawn Seal;Censer Swing;Martyr's Pyre;Guardian's Lance,742.7,2421.4
-Sentinel,1000,pack,,holy,Consecration;Dawn Seal;Bell of Reckoning;Shield Wave;Guardian's Lance,609.6,3026.3
-Sentinel,1000,alt,anchor,holy,Consecration;Dawn Seal;Sanctuary Quake;Shield Wave;Martyr's Pyre,664.8,3058.3
+Sentinel,1000,best,,,Dawn Seal;Consecration;Sanctuary Quake;Shield Wave;Guardian's Lance,636.8,3126.7
+Sentinel,1000,default,,holy,Dawn Seal;Consecration;Sanctuary Quake;Bell of Reckoning;Radiant Smite,624.8,2810.7
+Sentinel,1000,single,,holy,Dawn Seal;Consecration;Censer Swing;Guardian's Lance;Martyr's Pyre,729.7,2385.4
+Sentinel,1000,alt,anchor,holy,Dawn Seal;Consecration;Sanctuary Quake;Shield Wave;Guardian's Lance,636.8,3126.7

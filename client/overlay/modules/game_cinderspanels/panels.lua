@@ -176,7 +176,7 @@ local function inventory(p, h)
   for i = 0, n - 1 do
     cells[i + 1] = place(p, 'BagPanelCell', ox + 1 + (i % 10) * 36, 274 + math.floor(i / 10) * 36, 34, 34)
   end
-  local prev, forward, number, action, lootView
+  local prev, forward, number, action, tidy, lootView
   local backpack = button(p, tr('Backpack'), ox, h - 34, 176, function() bag.selectPage('main') end)
   local purse = button(p, tr('Purse'), ox + 184, h - 34, 176, function() bag.selectPage('purse') end)
   purse:setId('inventoryPurse')
@@ -192,6 +192,11 @@ local function inventory(p, h)
       local tab = bag.desktopTabs()[kind]
       if tab then bag.selectPage(tab.key) end
       return true
+    end
+    -- an item dragged from the backpack onto the pouch goes into it (O1196: the icon took no drop, and the pouch's page hides the backpack)
+    w.onDrop = function(_, dropped)
+      local tab = bag.desktopTabs()[kind]
+      return tab ~= nil and bag.dropOnPage ~= nil and bag.dropOnPage(tab.key, dropped)
     end
     icons[kind] = w
   end
@@ -237,6 +242,8 @@ local function inventory(p, h)
     if loot then page, pages = loot.page, loot.pages end
     action:setEnabled(loot ~= nil or (c ~= nil and key ~= 'purse'))
     action:setText(loot and tr('Pouch settings') or tr('Sort'))
+    action:setWidth(loot and 176 or 84)
+    tidy:setVisible(not loot)
     details:setVisible(h - 100 >= 274 + math.min(rows, math.ceil(cap / 10)) * 36)
     weight:setText(tr('Capacity') .. '   ' .. a:getFreeCapacity())
     money:setText(bag.goldText())
@@ -259,9 +266,15 @@ local function inventory(p, h)
   prev = button(p, '<', ox, h - 68, 36, function() move(-1) end)
   number = label(p, '', ox + 38, h - 65, 74, AlignCenter)
   forward = button(p, '>', ox + 114, h - 68, 36, function() move(1) end)
-  action = button(p, tr('Sort'), ox + 184, h - 68, 176, function()
+  action = button(p, tr('Sort'), ox + 184, h - 68, 84, function()
     if lootView then modules.game_pouches.showSettings() else bag.sort() end
   end)
+  -- O1196: the orbs, gems, keys and runes of the backpack into their pouches (the server moves them)
+  tidy = button(p, tr('Organize'), ox + 276, h - 68, 84, function()
+    if modules.game_pouches and modules.game_pouches.organize then modules.game_pouches.organize() end
+  end)
+  tidy:setId('inventoryOrganize')
+  tidy:setTooltip(tr('Sends the orbs, gems, keys and runes of your backpack to their pouches.'))
   return refresh
 end
 

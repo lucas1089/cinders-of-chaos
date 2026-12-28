@@ -92,7 +92,7 @@ return {
 		ultimate = {minCooldownMs = 35000, scale = 0.35},
 		bands = { -- {max cooldown ms, scale}; a cooldown above the last band takes `default`
 			{8000, 1.0},
-			{13000, 0.8},
+			{14000, 0.8}, -- 13000 before O1198
 		},
 		default = 0.8,
 	},

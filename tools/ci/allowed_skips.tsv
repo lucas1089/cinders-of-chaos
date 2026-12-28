@@ -26,6 +26,7 @@ client/tools/ui_hit_patch_test.py	BASE_TREE	the patched client base tree is not 
 client/tools/update_things_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/wide_missile_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/windowsize_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
+client/tools/fixedpanel_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 mapeditor/tools/menu_groups_patch_test.py	SRC_TREE	the patched editor tree is not in the repository; the patches are read as text here
 server/tools/base_xp_gain_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/botsignals_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here

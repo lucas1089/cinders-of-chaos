@@ -263,7 +263,8 @@ def switch_problems():
     if 'index = nil' not in refresh or 'safeDraw(' not in refresh:
         out.append('helpsearch: stale unlock index after logout')
     require(server, 'goalboard_core', 'w.atlas and cfg.where.waystone')
-    require(server, 'goalboard', 'not ChaosUnlocksCore.off[(]e[)]', 'WA.on[(][)]')
+    require(server, 'goalboard', 'U.nextEntry[(]player[)]', 'WA.on[(][)]')
+    require(server, 'unlocks_core', 'and not M.off[(]e[)]')  # the next entry skips a system that is off (O1192)
     require(server, 'mainquest', 'ChaosWaystoneAtlas.on[(][)]', 'K.presentation')
     require(os.path.join(MOD, 'game_helpsearch'), 'helpsearch', 'isWaystoneOn', 'waystoneatlas')
     require(os.path.join(MOD, 'game_realmwar'), 'realmwar', 'available = function.*?isActive')

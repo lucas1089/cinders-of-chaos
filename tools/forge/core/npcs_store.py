@@ -195,6 +195,7 @@ class NpcStore:
                     "script": e["script"],
                     "script_exists": rec["script_exists"],
                     "look_type": e["look"].get("type", "0"),
+                    "look": {k: e["look"].get(k, "0") for k in ("head", "body", "legs", "feet", "addons")},
                     "shop_count": len(rec["buy"]) + len(rec["sell"]),
                     "keywords_count": len(rec["keywords"]),
                     "spawns_count": len(rec["spawns"]),

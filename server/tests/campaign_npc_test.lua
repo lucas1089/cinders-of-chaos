@@ -86,6 +86,57 @@ local mq = dofile("data/scripts/chaos/mainquest_config.lua")
 check(out[1] ~= q.talk[1], "no campaign progress: the main quest's greeting, not an act line")
 check(out[1] ~= nil and out[1]:find(mq.ysolde.greet.en:sub(1, 12), 1, true) ~= nil, "the main quest greeting: " .. tostring(out[1]))
 
+-- ---------------------------------------------------------------- O1193: the quest first
+do
+	dofile("data/scripts/chaos/campaign_core.lua")
+	local K = ChaosCampaignCore
+	local function zone(id, act, lo, hi, x, boss)
+		return {id = id, name = id, act = act, hub = "brenmoor", level = {lo, hi}, start = {x + 5, 40005, 7},
+			boss = boss and {name = boss, room = {x + 30, 40010, x + 40, 40020, 7}, at = {x + 35, 40015, 7}} or nil,
+			copies = {{copy = 0, area = id, dx = 0, dy = 0, box = {x, 40000, x + 49, 40039}, start = {x + 5, 40005, 7}, cap = 50}}}
+	end
+	local idx, err = K.index({schema = "chaos-campaign/1", world = "w", name = "W", gate_block = {47110, 47129},
+		acts = {{id = "prologo", name = "Prólogo", cont = "terra", city = "brenmoor", zones = {"Campos", "Fundo"}}},
+		zones = {zone("Campos", "prologo", 1, 5, 40000), zone("Fundo", "prologo", 60, 70, 40100, "The Well Ghoul")},
+		gates = {}, cities = {{id = "brenmoor", name = "Brenmoor", act = "prologo", cont = "terra", temple = {40050, 40500, 7}, town = 1,
+			npcs = {{name = "Warden Ysolde", kind = "quest", pos = {40052, 40500, 7}}}}}}, cc)
+	check(idx ~= nil, "the small campaign: " .. tostring(err))
+	ItemType = function(id) return {getName = function() return "item" .. id end} end
+	local p = newPlayer(4, "en")
+	local function brief(step, kills)
+		p.store[st.base + st.step], p.store[st.base + st.kills] = step, kills
+		return CampaignBrief(p, idx)
+	end
+	local steps = K.questSteps(idx, idx.acts[1], q)
+	local shift = steps[1].kind == "talk" and 1 or 0
+	local b = brief(1, 0)
+	check(b[1] == "Prologue: go to Campos (level 1 to 5) and slay 30 monsters there. You have 0.", "a new character hears where and what: " .. tostring(b[1]))
+	check(b[2]:find("^When the act is done you win [%d,]+ gold and 1x item29851, "), "and what it wins: " .. tostring(b[2]))
+	check(brief(1 + shift, 12)[1]:find("You have 12.", 1, true), "the count of the open kill step")
+	check(brief(2 + shift, 0)[1] == "Prologue: reach level 60 first. Hunt in Campos." or brief(2 + shift, 0)[1] == "Prologue: reach level 60 first.",
+		"below the level: hunt first: " .. brief(2 + shift, 0)[1])
+	p.getLevel = function() return 65 end
+	check(brief(2 + shift, 0)[1] == "Prologue: go to Fundo (level 60 to 70) and find its last room.", brief(2 + shift, 0)[1])
+	check(brief(3 + shift, 0)[1] == "Prologue: defeat the Well Ghoul, the boss at the end of the act."
+		or brief(3 + shift, 0)[1] == "Prologue: defeat The Well Ghoul, the boss at the end of the act.", brief(3 + shift, 0)[1])
+	p.store[ChaosI18n.STORAGE] = 1
+	local pb = brief(1 + shift, 3)
+	check(pb[1] == "Prólogo: vá até Campos (nível 1 a 5) e derrote 30 monstros lá. Você já tem 3.", pb[1])
+	check(pb[2]:find("^Ao terminar o ato você ganha"), pb[2])
+	p.store[st.base + st.finished] = 1
+	check(CampaignBrief(p, idx) == nil, "a finished campaign has no step")
+	for name, line in pairs(q.brief) do
+		check(ChaosI18n.text("pt-BR", line) ~= line, "pt-BR of quests.brief." .. name)
+	end
+	-- the greeting carries the step
+	local realBrief, set = CampaignBrief, nil
+	CampaignBrief = function() return {"STEP", "PAY"} end
+	handler.setMessage = function(_, _, text) set = text end
+	handler[CALLBACK_GREET](4)
+	check(set and set:find("STEP PAY", 1, true) and set:find("{contratos}", 1, true) and set:find("|PLAYERNAME|", 1, true), "the greeting: " .. tostring(set))
+	CampaignBrief = realBrief
+end
+
 print(string.format("campaign_npc_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)
