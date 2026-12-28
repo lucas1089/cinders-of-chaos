@@ -1985,7 +1985,7 @@ class ExploreIO(JourneyIO):
             self.skirmish_steps = getattr(self, 'skirmish_steps', 0) + 1
             # O1190: with STORY_PACK or more on it no step at all, but for STORY_HOLDS fights in a row that made them no fewer.
             hold = on >= TC.STORY_PACK and getattr(self, 'skirmish_holds', 0) < TC.STORY_HOLDS
-            if not self.story() or on < TC.STORY_FEW or (self.skirmish_steps < TC.STORY_TOW and (
+            if not self.story() or on < TC.STORY_FEW or (self.skirmish_steps < (TC.PRESS_TOW if self.melee_press() else TC.STORY_TOW) and (
                     self.pressing() or not hold and on <= getattr(self, 'skirmish_left', 0))):
                 return
         self.skirmish_waited = True
@@ -2008,15 +2008,26 @@ class ExploreIO(JourneyIO):
 
     def pressing(self):
         """O1266: it has stepped back often enough round here (TC.press_on): it walks on between two fights, whatever follows it"""
-        return self.story() and TC.press_on(getattr(self, 'retreat_spots', None), getattr(self.bot, 'last_pos', None), self.now())
+        return self.story() and TC.press_on(getattr(self, 'retreat_spots', None), getattr(self.bot, 'last_pos', None), self.now(),
+                                            getattr(self, 'fight_spots', None))
+
+    def melee_press(self):
+        """O1266: a melee class that presses on in good health: short fights and more steps between them, as a person runs through a nest of archers"""
+        bot = self.bot
+        return (hasattr(bot, 'mana_role') and bot.mana_role() == 'melee' and (getattr(bot, 'health', None) or 0) > TC.STORY_PACK_POOL
+                and self.pressing())
 
     async def skirmish(self):
         """the wait of finish_skirmish: until the fight signal clears, at most STORY_SKIRMISH seconds (12 outside the story)"""
+        began, at = self.now(), getattr(self.bot, 'last_pos', None)
         await self.chase_fight(True)
         try:
             await self._skirmish()
         finally:
             await self.chase_fight(False)
+            fights = self.__dict__.setdefault('fight_spots', [])   # O1266 (TC.press_on)
+            fights.append((self.now(), at, self.now() - began))
+            del fights[:-60]
 
     fight_home = None   # the tile chase_fight(True) began at
 
@@ -2051,7 +2062,7 @@ class ExploreIO(JourneyIO):
         self._sync_trail_z(here)
 
     async def _skirmish(self):
-        for i in range(TC.STORY_SKIRMISH if self.story() else 12):
+        for i in range((TC.PRESS_SKIRMISH if self.melee_press() else TC.STORY_SKIRMISH) if self.story() else 12):
             if i >= 12 and (self.foes_on() < TC.STORY_FEW or not self.bot.in_fight(self.now())):
                 return   # few left, or monsters that aim at it and cannot reach it
             await self.sleep(1.0)
@@ -2191,16 +2202,15 @@ class ExploreIO(JourneyIO):
                                 and not self.under_attack() and TC.foot_rested('health', getattr(bot, 'health', None), None, None)):
                             interrupted = True
                             break
-                        if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                          getattr(bot, 'mana_max', None), role) and not self.under_attack():
+                        if TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                        getattr(bot, 'mana_max', None), role, self.under_attack()):
                             break
                         await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
                 bot.rest_potion = 0
-                rested = (TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                         getattr(bot, 'mana_max', None), role)
-                          and not self.under_attack())
+                rested = TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                      getattr(bot, 'mana_max', None), role, self.under_attack())
                 if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
                 rested = rested and not interrupted and not TWW.fled_since(self, started)
@@ -4223,7 +4233,12 @@ class TesterBot(LT.Bot):
             self.ready[cure['words']] = now + int(cure.get('cooldown') or 2000) / 1000.0 + TC.CAST_SLOP
             self.ready[cure.get('group') or 'healing'] = now + int(cure.get('groupcooldown') or 1000) / 1000.0 + TC.CAST_SLOP
             self.results.log(self, 'do', 'cures %s with %s' % ('/'.join(conds), cure.get('name')))
-        return mode, ((101, 101) if mode == 'emergency' else self.heal_at)
+        marks = self.heal_at
+        args = getattr(self, 'args', None)
+        if (marks == TC.HEAL_AT and getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False)
+                and self.mana_role() == 'melee' and (self.helper.get('info') or {}).get('potions', {}).get('health')):
+            marks = TC.STORY_MELEE_HEAL
+        return mode, ((101, 101) if mode == 'emergency' else marks)
 
     rest_potion = 0   # O1266: percent health up to which it drinks while it rests after a retreat (retreat_if_due)
     aimed_at = None   # the look aim_story answered last

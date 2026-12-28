@@ -5277,6 +5277,23 @@ for _n, _waits in ((3, False), (2, True)):
 eq([_TC.ranged_aim(_near(*r), a) for r, a in ((((1, 6, 100, True), (2, 3, 100, True), (3, 1, 100, False)), None), (((1, 6, 100, True),), 1), ((), 1),
                                               (((3, 1, 100, False),), None))], [2, None, None, None], 'a target only for a bot that has none in view')
 
+# the second live look (27 archers round one tile): the rest of a Warrior ends on its health, long fights press on too, and short fights then
+eq([_TC.rest_over('pack', h, 5, 100, r, at) for h, r, at in ((92, 'melee', True), (79, 'melee', False), (100, 'shield', True), (100, 'shield', False))],
+   [True, False, False, False], 'a Warrior fights on once its health is up, whatever is at it')
+_fights = [(0.0, (95, 100, 7), 45.0), (60.0, (100, 104, 7), 45.0), (120.0, (100, 100, 7), 60.0)]
+eq([_TC.press_on(None, _here, _n, _f) for _n, _f in ((130, _fights), (130, _fights[:2]), (601, _fights))], [True, False, False], '150 s of fights round here press on')
+for _role, _hp, _spots_n, _secs in (('melee', 90, 3, _TC.PRESS_SKIRMISH), ('melee', 90, 2, _TC.STORY_SKIRMISH), ('melee', 60, 3, _TC.STORY_SKIRMISH), ('shield', 90, 3, _TC.STORY_SKIRMISH)):
+    _c = _Chaser()
+    _c.role, _c.health, _c.mana, _c.trail, _c.hit_at = _role, _hp, 100, [], _c.clock
+    _c.foes, _c.pulls = 4, [(0, 0)] * 99
+    _c.retreat_spots = [(_c.clock, _c.server_pos)] * _spots_n
+
+    async def _no_retreat():
+        return False
+    _c.retreat_if_due = _no_retreat
+    asyncio.run(_c.skirmish())
+    eq(round(_c.fight_spots[-1][2]), _secs, 'the fight of a %s at %d %% health after %d retreats' % (_role, _hp, _spots_n))
+
 # a bot that stays on one spot without a credit is stuck, whatever its level
 _w = {}
 eq([W.held_due(_w, (1, 15 + n, (100 + 10 * (n % 2), 100, 7), 0), n * 300, stuck=900) for n in range(4)], [False, False, False, True],

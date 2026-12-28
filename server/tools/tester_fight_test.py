@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/tester_fight_test.py : tester_fight.py on synthetic fights; the spell and monster readers on the repo's
 own files (client spelldata.lua, server data/monster)."""
-import os, sys, tempfile
+import os, sys, tempfile, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -175,6 +175,12 @@ def wiring():
     b.health = 30
     mode, marks = b.heal_ladder(now + 2, view)
     check(mode == 'emergency' and marks == (101, 101), 'an emergency heals with both at once')
+    b.health, b.health_hist = 65, []   # O1266: the story's melee class with potions drinks first, its mana goes into its attack spells
+    b.args = types.SimpleNamespace(only='story', foot_campaign=True)
+    for role, pots, want in (('melee', {'health': 7618}, (50, 75)), ('melee', {}, (70, 50)), ('shield', {'health': 7618}, (70, 50))):
+        b.mana_role, b.helper['info'] = (lambda role=role: role), {'potions': pots}
+        check(b.heal_ladder(now + 3, {'conds': []})[1] == want, 'heal marks of the story: %s, potions %s' % (role, bool(pots)))
+    del b.args, b.mana_role, b.helper['info']
     b.health = 80
     T.FIGHT['data'] = {'a_fire': {'element': 'fire', 'shape': 'single', 'size': None},
                        'a_ice': {'element': 'ice', 'shape': 'single', 'size': None}}

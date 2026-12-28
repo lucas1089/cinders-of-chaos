@@ -711,19 +711,34 @@ def story_retreat_due(role, health, mana, mana_max, foes, fight):
     return None
 
 
+def rest_over(why, health, mana, mana_max, role, attacked):
+    """O1266: True when a rest after a retreat may end: foot_rested, and nothing at it; a melee class goes back into the fight once its health is up,
+    whatever is at it (a Warrior at 92 % health stood 60 s among archers that took 4 health a second)"""
+    return foot_rested(why, health, mana, mana_max, role) and (role == 'melee' or not attacked)
+
+
+STORY_MELEE_HEAL = (50, 75)   # O1266: the story's heal marks (spell, potion) of a melee class with health potions: the potion first, its mana goes into
+#                               its attack spells. With HEAL_AT the heal spell took all of it: 0 to 16 % mana and 150 potions left over
+PRESS_FIGHT = 150.0   # seconds of fight waits on one spot (PRESS_TILES, PRESS_SPAN) that count as PRESS_AFTER retreats do
+PRESS_SKIRMISH = 20   # a melee class that presses on fights this many seconds where it stands (else STORY_SKIRMISH) ...
+PRESS_TOW = 12        # ... and walks this many steps before the next such fight (else STORY_TOW), while its health is over STORY_PACK_POOL
 PRESS_AFTER = 3       # retreats on one spot (PRESS_TILES) within PRESS_SPAN seconds after which it no longer steps back from their number alone
 PRESS_TILES = 24
 PRESS_SPAN = 600.0
 
 
-def press_on(spots, here, now):
+def press_on(spots, here, now, fights=None):
     """O1266: True when the story bot has stepped back PRESS_AFTER times round this tile: more retreats only bring the same monsters, or new ones,
     back. `spots`: [(time, tile)]. The Mystic of the local run of 2026-12-28 stepped back 12 times in 17 min round one tile of the Minas
-    Rachadas at full health and mana, and killed there about as fast as they came again"""
+    Rachadas at full health and mana, and killed there about as fast as they came again. `fights`: [(time, tile, seconds)], its fight waits:
+    PRESS_FIGHT seconds of them round here do the same"""
     if here is None:
         return False
-    return sum(1 for t, p in spots or () if now - t <= PRESS_SPAN and p and p[2] == here[2]
-               and max(abs(p[0] - here[0]), abs(p[1] - here[1])) <= PRESS_TILES) >= PRESS_AFTER
+
+    def lately(rows):
+        return [r for r in rows or () if now - r[0] <= PRESS_SPAN and r[1] and r[1][2] == here[2]
+                and max(abs(r[1][0] - here[0]), abs(r[1][1] - here[1])) <= PRESS_TILES]
+    return len(lately(spots)) >= PRESS_AFTER or sum(r[2] for r in lately(fights)) >= PRESS_FIGHT
 
 
 def story_pool(role, health, mana, mana_max):
