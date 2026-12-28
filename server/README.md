@@ -1207,7 +1207,7 @@ names the mood; the numbers are on the client (`grademood_logic.lua`), which eas
   none (same 3 s tick and one `getPosition` per player as before). Leaving a region sends the message without `m`, which eases the
   client back to the plain grade.
 - **Places in the default config:** exact from `areagen_config.lua` (origin and size): Emberdeep Hollows z 9-10 and Cinderfall Wastes z 7
-  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`. The leveling dungeons (O1174): Dim Cellars and Unlit Priory `crypt`, Sporebound Cloister `swamp`.
+  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`. The leveling dungeons (O1174): Dim Cellars and Unlit Priory `crypt`, Sporebound Cloister `swamp`. The dungeons 14 to 16 (O1203): Crowfoot Gaol and Waxen Masquerade `crypt`, Silkbound Barrow `swamp`.
   The Fallen Sanctum has none. **Marked for the owner to fit (guesses; the map is not in the repository):** `swamp town` (swamp,
   32880,32010-33000,32110 z 7), `desert west` (33000,31330-33100,31420 z 7) and `desert east` (33200,31310-33300,31410 z 7),
   `ice settlement` (31950,31310-32040,31400 z 6-7) and `ice field` (32000,31060-32100,31150 z 6-7) are boxes of about 100 x 100 around
@@ -46823,6 +46823,9 @@ in the arrival or the boss room, and everything goes with the run.
 | The Marrow Crypts (6) | seals | stands by three seals for 18 seconds each, through two small waves |
 | The Iron Crucible (7) | valves | shuts three valves in rooms where the floor burns after a mark of 1.4 seconds |
 | The Fallen Sanctum (8) | bearers | finds two Keybearers, pack leaders with three times the health |
+| The Crowfoot Gaol (14) | echo | four skulls in one room sing two, three, then four notes; the player uses them in the same order |
+| The Silkbound Barrow (15) | race | breaks three nests within 90 seconds of the first, or all of them close again |
+| The Waxen Masquerade (16) | feast | six monsters die within 5 tiles of each of three basins; using a basin calls three guests, three times at most |
 | The Pyre Throne (9) | altars | optional: each of three altars broken takes a tenth of the boss's health |
 
 - **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing (the lever order too), one
@@ -46834,6 +46837,10 @@ in the arrival or the boss room, and everything goes with the run.
 - **Damage** of a mechanism takes at most 40% of the health that is left, so it kills nobody by itself. Called monsters have no loot.
 - **Time:** `seconds` of each row goes into `D.runSeconds` (`mech`). The runs stay inside the owner's 15 minutes: 8:06 to 9:26 at
   difficulty 1 and 11:42 to 13:10 at difficulty 6 (computed, not measured).
+- **Singing skulls:** the tune is told by the coloured notes over the skulls (`notes`), and again every 6 seconds while somebody is near and
+  nobody answers. A wrong skull stings, and the same tune is sung again. The skulls stand on the corners of a bare 3 x 3, so they close no way.
+- **Basins:** each second a basin remembers the monsters beside it; one that is gone the next second died there. So the called guests count too,
+  though they die with no death event. A death is a real step.
 - **The Weekly Challenge** has no mechanism (`def.weekly`): its map is new every week.
 - **Action ids** 47142 on the things used, 47143 on the seals and the spent pieces; no player moves either (the hook of `ChaosDepot.onMoveItem`).
   47144 to 47149 are free.
@@ -46841,7 +46848,7 @@ in the arrival or the boss room, and everything goes with the run.
 - **Testers:** `ChaosDungeons.probe` names the next piece (`K.nextPiece`) and the guide turns it into walk, `use`, `stand` or `fight`, so the
   check `closed_dungeon` plays each mechanism; its result says the pieces done and whether the gate gave way (O1182).
 - Tests: `tests/dungeon_mechs_test.lua` (every kind on every map, the wrong order, the slip, the flame that dies, the give-way, the clean-up),
-  `tests/dungeon_mechs_run_test.lua` (whole runs of `dungeons.lua`, and a bot that follows the guide through the eight),
+  `tests/dungeon_mechs_run_test.lua` (whole runs of `dungeons.lua`, and a bot that follows the guide through each of them),
   `tests/areagen_test.lua` (times), client `game_dungeons` tests.
 
 ## Leveling dungeons (O1174)
@@ -46863,6 +46870,25 @@ Three more queue dungeons of `areagen_config.lua`, for the levels that had only 
 - The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
   stand in. Lengths held by `boss_length_model.py`.
+
+## Dungeons of the levels between (O1203)
+
+Owner 2026-12-28: "pode fazer as masmorras de 400, 700 e 1150". Three more queue dungeons of `areagen_config.lua`, in the three gaps that were left.
+
+| Dungeon | Level | Boss | Level, health at difficulty 1 | Look | Chest up to level |
+|---|---|---|---|---|---|
+| The Crowfoot Gaol (14) | 400 | Gaoler Karrow the Keyless | 500, 230k | stock 1255 | 650 |
+| The Silkbound Barrow (15) | 700 | Ysmera the Shroudmother | 800, 445k | stock 2257, own colours | 1000 |
+| The Waxen Masquerade (16) | 1150 | Cerevane the Waxen Host | 1250, 904k | stock 1424 | none |
+
+- Same rules as the others: at least 100 monsters, six difficulties, 15 minutes, a boss of 150 seconds alone at difficulty 1. Computed run times:
+  9:15 to 9:30 at difficulty 1 and 12:45 to 13:01 at difficulty 6. Not measured on a live server.
+- The first two are leveling dungeons: `chest.upTo` and `chest.maxRarity = 4` as in the section above. The third pays like the deep ones.
+- A mechanism of its own each (section "Dungeon mechanisms (O1173)"): singing skulls, nests, basins.
+- Themes `gaol`, `barrow` and `masquerade`, only ids of the checked palettes; no sprite of its own, so no new pair.
+- Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Karrow stacks Shackles, Ysmera hides behind two Silk Anchors at half health,
+  Cerevane raises the Last Toast, a circle to stand in. Lengths held by `boss_length_model.py`.
+- Achievements Released Early, Loose Ends and Last to Leave. Banners by `client/tools/gen_dungeon_banners.py`; an older client shows the general one.
 
 ## Mechanisms of a sent map (O1147) (`map_mechs.lua`, `map_mechs_core.lua`, `map_mechs_config.lua`, `tools/map_mechs.py`)
 

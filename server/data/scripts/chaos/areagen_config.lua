@@ -1266,6 +1266,76 @@ return {
 			}
 		},
 
+		-- ---------------------------------------------------------------- the generated dungeons 14-16 (O1203)
+		-- Only ids of the palettes above. The Crowfoot Gaol (400): cell blocks of slate and worked stone, bones in the corners
+		gaol = {
+			floor = "slate", wall = "darkstone", roomFloors = {"flagstone", "slate", "tiles"}, bossFloor = "tiles",
+			decor = {
+				share = 0.11,
+				scatter = {{3653, 3}, {3654, 3}, {2229, 1}, {2230, 3}, {2231, 2}, {3102, 1}, {3116, 1}},
+				clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{2229, 2}, {2230, 3}, {3653, 2}}}}
+			},
+			obstacles = {share = 0.005, items = {{1356, 1}, {1358, 1}}},
+			lights = {per100 = 4.5, spacing = 5, items = {{1484, 3}}},
+			props = {per100 = 2.5, spacing = 3, items = {{9686, 3}, {2034, 2}, {9419, 1}, {9420, 1}, {1442, 1}, {1443, 1}}},
+			dark = {
+				decor = {
+					share = 0.10,
+					scatter = {{"bone_pile", 3}, {"rubble", 2}, {2230, 2}, {3653, 2}},
+					clusters = {{per1000 = 6, size = {3, 5}, radius = 1, items = {{"bone_pile", 3}, {"rubble", 2}}}}
+				},
+				obstacles = {share = 0.007, items = {{"broken_pillar", 2}, {"ruined_pillar", 1}}},
+				lights = {per100 = 4.5, spacing = 5, items = {{"standing_torch", 3}, {"brazier", 1}}}
+			}
+		},
+		-- The Silkbound Barrow (700): burial rooms under a dead grove, wet earth and mould between old walls
+		barrow = {
+			floor = "cave", wall = "ruin", roomFloors = {"crypt", "slate", "crypt"}, bossFloor = "slate",
+			patches = {{family = "mud", share = 0.12, radius = {2, 4}}},
+			decor = {
+				share = 0.13,
+				scatter = {{3610, 3}, {3612, 3}, {3621, 2}, {2792, 2}, {2793, 2}, {2797, 2}, {2230, 2}, {2231, 1}},
+				clusters = {{per1000 = 9, size = {3, 6}, radius = 2, items = {{2792, 3}, {2793, 2}, {2794, 2}, {2797, 2},
+					{4182, 2}, {4183, 1}}}}
+			},
+			obstacles = {share = 0.008, items = {{1356, 2}, {1357, 1}, {1358, 2}, {1359, 1}}},
+			lights = {per100 = 4, spacing = 5, items = {{17586, 3}, {17750, 2}}},
+			props = {per100 = 1.5, spacing = 3, items = {{9419, 1}, {9420, 1}, {2034, 1}}},
+			dark = {
+				floor = "wetrock",
+				patches = {{family = "darkmoss", share = 0.12, radius = {2, 4}}},
+				decor = {
+					share = 0.12,
+					scatter = {{"glowcap_teal", 2}, {"glowcap_purple", 3}, {"bone_pile", 2}, {3610, 2}, {3612, 2}},
+					clusters = {{per1000 = 9, size = {3, 6}, radius = 2, items = {{"glowcap_purple", 3}, {"glowcap_teal", 2},
+						{2792, 1}}}}
+				},
+				obstacles = {share = 0.01, items = {{"dead_bush", 3}, {"dark_boulder", 2}}},
+				lights = {per100 = 4, spacing = 5, items = {{17586, 2}, {"standing_torch", 1}}}
+			}
+		},
+		-- The Waxen Masquerade (1150): the ballrooms of a house that never ended its last feast
+		masquerade = {
+			floor = "marble", wall = "darkstone", roomFloors = {"gilded", "marble", "tiles", "gilded"}, bossFloor = "gilded",
+			decor = {
+				share = 0.07,
+				scatter = {{3653, 2}, {3654, 2}, {3655, 2}, {3656, 2}, {2230, 1}},
+				clusters = {{per1000 = 4, size = {2, 4}, radius = 1, items = {{3653, 2}, {3655, 2}, {3656, 1}}}}
+			},
+			obstacles = {share = 0.004, items = {{1356, 1}, {1358, 1}}},
+			lights = {per100 = 5.5, spacing = 4, items = {{1484, 3}, {7059, 1}}},
+			props = {per100 = 3.5, spacing = 3, items = {{1442, 3}, {1443, 3}, {22308, 2}, {22309, 2}, {22312, 2}}},
+			dark = {
+				decor = {
+					share = 0.07,
+					scatter = {{3653, 2}, {3654, 2}, {"rubble", 1}, {"bone_pile", 1}},
+					clusters = {{per1000 = 4, size = {2, 4}, radius = 1, items = {{3653, 2}, {"bone_pile", 1}}}}
+				},
+				obstacles = {share = 0.005, items = {{"broken_pillar", 1}, {"ruined_pillar", 1}}},
+				lights = {per100 = 5.5, spacing = 4, items = {{"brazier", 3}, {1484, 1}}}
+			}
+		},
+
 		-- ---------------------------------------------------------------- the rift themes (rift_layout_core.lua)
 		-- One theme per rift theme of rift_config.lua; each serves every layout kind its rift theme rolls (a rock for
 		-- caves, wastes and mixed layouts, walls and room floors for dungeons, room floors for the chambers of a mixed
@@ -1641,6 +1711,74 @@ return {
 			dungeon = {id = 9, level = 2000, party = 1, time = 900, title = "The Pyre Throne",
 				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {72, 78, 84, 89, 95, 101},
 				loot = {{id = 2160, count = 30}},
+				chest = {gold = 15000},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		-- ---------------------------------------------------------------- the dungeons 14-16 (O1203, owner 2026-12-28)
+		-- Levels 400, 700 and 1150: the three gaps left between the others. The first two are leveling dungeons (chest.upTo, chest.maxRarity as
+		-- above); the third pays like the deep ones.
+		{
+			-- a gaol whose keeper rode out for new prisoners and never noticed that he had died
+			id = "gaol", name = "The Crowfoot Gaol", kind = "dungeon", theme = "gaol", enabled = true, seed = 9303,
+			origin = {x = 24576, y = 25088, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, level = {400, 450},
+				monsters = {{"Gallows Raven", 3}, {"Gibbetwing", 3}, {"Barrow Haunt", 2}, {"Hexwhisker Cat", 2}}},
+			boss = {monster = "Gaoler Karrow the Keyless", name = "Gaoler Karrow the Keyless", level = 500, healthMult = 5.0,
+				damageMult = 1.4},
+			dungeon = {id = 14, level = 400, party = 1, time = 900, title = "The Crowfoot Gaol",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {61, 66, 70, 75, 80, 85},
+				loot = {{id = 2160, count = 7}},
+				chest = {gold = 5500, upTo = 650, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a burial mound where something spins shrouds for the living
+			id = "barrow", name = "The Silkbound Barrow", kind = "dungeon", theme = "barrow", enabled = true, seed = 9406,
+			origin = {x = 24832, y = 25088, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, level = {700, 750},
+				monsters = {{"Webbound Crawler", 3}, {"Shroud Brood", 3}, {"Thornveil Wraith", 2}, {"Gallows Oak", 2},
+					{"Elite Spider", 2}}},
+			boss = {monster = "Ysmera the Shroudmother", name = "Ysmera the Shroudmother", level = 800, healthMult = 4.87,
+				damageMult = 1.4},
+			dungeon = {id = 15, level = 700, party = 1, time = 900, title = "The Silkbound Barrow",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {52, 56, 59, 63, 67, 70},
+				loot = {{id = 2160, count = 11}},
+				chest = {gold = 10000, upTo = 1000, maxRarity = 4},
+				challenges = {
+					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
+						maxMs = 6 * 60 * 1000},
+					{key = "flawless", title = "Flawless", points = 10, desc = "Finish without anyone dying."}
+				}}
+		},
+		{
+			-- a ball that must not end while its host still stands, and he is made of wax
+			id = "masquerade", name = "The Waxen Masquerade", kind = "dungeon", theme = "masquerade", enabled = true, seed = 9501,
+			origin = {x = 25088, y = 25088, z = 9}, size = {104, 84}, floors = 1,
+			layout = {rooms = {14, 16}, room = {6, 8}, gap = 3, corridor = 3, loops = {1, 2}, bossRoom = 9},
+			arrival = {8, 8}, exit = {0, -1},
+			spawns = {density = 8.0, minDistance = 7, packChance = 100, packMin = 6, packMax = 7, safeRadius = 8, roomCap = 16,
+				spawntime = 0, level = {1150, 1200},
+				monsters = {{"Masque Dancer", 3}, {"Wax Penitent", 3}, {"Black Vixen", 2}, {"Gildguard Revenant", 2},
+					{"Grave Lantern", 2}}},
+			boss = {monster = "Cerevane the Waxen Host", name = "Cerevane the Waxen Host", level = 1250, healthMult = 5.8,
+				damageMult = 1.4},
+			dungeon = {id = 16, level = 1150, party = 1, time = 900, title = "The Waxen Masquerade",
+				bossHealth = {100, 125, 150, 175, 200, 225}, trashHealth = {59, 63, 68, 72, 76, 80},
+				loot = {{id = 2160, count = 17}},
 				chest = {gold = 15000},
 				challenges = {
 					{key = "speed", title = "Speed Runner", points = 5, desc = "Finish in under 6 minutes.",
