@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Two ground effects redrawn for client pair 126 from the pixels pair 125 already holds (owner 2026-12-26).
+"""Two ground effects redrawn for client pair 127 from the pixels pair 126 already holds (owner 2026-12-26).
 
-    python3 -I gen_ground_fix_fx.py build DAT SPR OUT_DIR [--write]   # pair 125 -> pair with two more effects
-    python3 -I gen_ground_fix_fx.py live DAT SPR                      # the pair holds them (pending below pair 126)
+    python3 -I gen_ground_fix_fx.py build DAT SPR OUT_DIR [--write]   # pair 126 -> pair with two more effects
+    python3 -I gen_ground_fix_fx.py live DAT SPR                      # the pair holds them (pending below pair 127)
     python3 -I gen_ground_fix_fx.py check                             # CI, no pair: table, sums, ids file, tags
     python3 -I gen_ground_fix_fx.py ids [--check]                     # server/data/lib/chaos_ground_fix_fx_ids.lua, the tags
 
@@ -11,7 +11,7 @@
                          kept. Same times.
   Caltrop Scatter (339)  effect 10440 drew 1 px spikes that vanish on a dark floor. A bigger, lighter caltrop with a dark
                          outline, drawn in this file, stands where each spike was. Same times.
-No art is read from outside the pair and none is sent anywhere. The old ids stay in the pair, so a server below 126 sends
+No art is read from outside the pair and none is sent anywhere. The old ids stay in the pair, so a server below 127 sends
 them as before (server/data/lib/chaos_mega5_fx.lua). Needs numpy and Pillow. Deterministic.
 """
 import argparse
@@ -32,10 +32,10 @@ TAGS = os.path.join(ROOT, 'server', 'data', 'spells', 'spell_fx_elements.csv')
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
 
-PAIR = 126
+PAIR = 127
 SIZE = 96                                       # 3 x 3 tiles
 FIELDS = ['id', 'name', 'target', 'source', 'w', 'h', 'phases', 'durs', 'dx', 'dy', 'element']
-# (name, the new spell's effect name, the effect of pair 125 it is made from, element tag, how)
+# (name, the new spell's effect name, the effect of the input pair it is made from, element tag, how)
 PLAN = [
     ('gf_pool_poison_3x3', 'nsf_necromancer_plague_pit', 10438, 'earth', 'pool'),
     ('gf_caltrops_bold', 'nsf_thief_caltrops', 10440, 'physical', 'spikes'),

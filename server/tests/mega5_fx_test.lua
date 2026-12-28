@@ -129,10 +129,10 @@ D.ON = false
 ok(not D.at({x = 100, y = 100, z = 7}, "nsf_thief_caltrops") and D.plan("nsf_thief_caltrops") == nil, "below pair 121 nothing")
 
 
--- owner 2026-12-26: from pair 126 Plague Pit and Caltrop Scatter send the redrawn 3 x 3 effects; below it, the pair 122 ones
+-- owner 2026-12-26: from pair 127 Plague Pit and Caltrop Scatter send the redrawn 3 x 3 effects; below it, the pair 122 ones
 C.ON = true
 C.ON_FIX = false
-eq(C.spell("nsf_necromancer_plague_pit").id, 10438, "below pair 126: the pair 122 pool")
+eq(C.spell("nsf_necromancer_plague_pit").id, 10438, "below pair 127: the pair 122 pool")
 C.ON_FIX = true
 for name, id in pairs({nsf_necromancer_plague_pit = 10443, nsf_thief_caltrops = 10444}) do
 	local r = C.spell(name)

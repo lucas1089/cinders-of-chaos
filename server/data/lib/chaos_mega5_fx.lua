@@ -38,7 +38,7 @@ end
 C.ON = (C.recordedPair() or 0) >= C.PAIR
 
 -- from this pair Plague Pit and Caltrop Scatter send their redrawn effects (owner 2026-12-26, gen_ground_fix_fx.py)
-C.PAIR_FIX = 126
+C.PAIR_FIX = 127
 C.ON_FIX = (C.recordedPair() or 0) >= C.PAIR_FIX
 
 -- the generated table, read once when the gate is on
