@@ -25119,7 +25119,9 @@ itself by the loot filter's rules (`game_lootfilter`, the same settings the serv
   so no message passes 7000 bytes.
 - **What the server reveals and checks.** Only tiles on the player's floor within 8 x 6 squares that the player can see; not
   the tiles of a house the player does not own; a corpse's contents only when the player may loot it (owner, party, or
-  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); only items that can be picked up (furniture gets no
+  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); no row for a loot bag whose loot flew out (O1218,
+  `ChaosLootExplosion.isExploded`: the flying items lie in it until they land, so "Corpse: 1 item" counted the same drop
+  again and stayed; what the kill left in that bag has no label either, the bag opens as ever); only items that can be picked up (furniture gets no
   label). A request budget per player (120 tiles at once, then 60 per second; a tooltip costs 2, a raise 4); a flood is
   dropped, the client asks again.
 - **Picking up** is the engine's: the client sends the normal move to its backpack, so the engine walks there first,
