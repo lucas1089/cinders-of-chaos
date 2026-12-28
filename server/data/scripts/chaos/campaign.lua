@@ -793,19 +793,21 @@ function X.instancesTick()
 	end
 end
 
--- where a player may pick an instance: the start area of a zone (-> zone, copy) or a city waypoint stone (-> nil, nil,
--- true); false when neither
-local function pickerSpot(player)
+-- where a player may pick an instance: the start area of a zone (-> zone, copy) or a waypoint stone or seal (-> nil, nil,
+-- true); false when neither. z: the zone asked for. O1204: a hunt's own seal (O1197) lies in its start area, so there
+-- another zone picked in the waypoint window counts as asked at the stone, not as the zone under the feet
+local function pickerSpot(player, z)
 	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
-	if zone then
+	local stone = K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+	if zone and not (stone and type(z) == "string" and z ~= zone.id and X.idx.zoneById[z:sub(1, 64)]) then
 		return zone, cp
 	end
-	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+	return nil, nil, stone
 end
 
 -- the picker list of the zone the player stands at (or of zone id z at a stone)
 function X.sendInstances(player, z)
-	local zone, cp, stone = pickerSpot(player)
+	local zone, cp, stone = pickerSpot(player, z)
 	if not zone and stone and type(z) == "string" then
 		zone = X.idx.zoneById[z:sub(1, 64)]
 	end
@@ -826,7 +828,7 @@ function X.pickInstance(player, d)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
-	local zone, cp, stone = pickerSpot(player)
+	local zone, cp, stone = pickerSpot(player, d.z)
 	if not zone and stone and type(d.z) == "string" then
 		zone = X.idx.zoneById[d.z:sub(1, 64)]
 		if zone then
@@ -862,6 +864,11 @@ end
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
+	-- the world map first (O1204): a message of its own, so neither grows past one packet; an older client skips it
+	local map, cp = K.mapRows(X.idx), K.copyAt(X.idx, K.pos(player:getPosition()))
+	map.acts, map.cities = Chaos.placeNames(player, map.acts, {n = true}), Chaos.placeNames(player, map.cities, {n = true})
+	map.lv, map.here = levelOf(player), cp and cp.zone.id or city and city.id or nil
+	send(player, "map", map)
 	send(player, "list", {city = Chaos.placeNames(player, city and city.name or ""), skip = done and 1 or nil,
 		rows = Chaos.placeNames(player, K.waypointRows(X.idx, isUnlocked(player), done), {n = true, a = true})})
 end

@@ -466,6 +466,16 @@ local list = sent[#sent]
 check(list and list.opcode == 131 and list.action == "list", "the stone opens the window")
 check(list and list.data.city == "Hold" and #list.data.rows == 1 and list.data.rows[1].z == "z1" and list.data.skip == nil,
 	"the list: the city and the unlocked zone only")
+do -- O1204: the world map comes just before the list
+	local map = sent[#sent - 1]
+	check(map and map.opcode == 131 and map.action == "map", "the world map before the list")
+	eq(#map.data.zones, #X.idx.zones, "every zone of the world on it")
+	eq(map.data.here, X.idx.cities[1].id, "the city of the stone: you are here")
+	W.getLevel = function() return 8 end
+	X.sendList(W, X.idx.cities[1])
+	eq(sent[#sent - 1].data.lv, 8, "the character's level")
+	W.getLevel = nil
+end
 W.pos = Position(30, 30, 7)
 registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z1"}})
 check(sent[#sent].action == "msg" and sent[#sent].data.ok == false and W.pos.x == 30, "go away from a stone: refused")
@@ -1087,11 +1097,11 @@ do
 	local w = mkPlayer("Seal", 93, {x = 299, y = 300, z = 7})
 	local before = #sent
 	stepOn(w, {x = 299, y = 300, z = 7}, {x = 298, y = 300, z = 7}, 47131)
-	eq(#sent, before + 1, "stepping on opens the window")
+	eq(#sent, before + 2, "stepping on opens the window: the map and the list")
 	stepOn(w, {x = 300, y = 300, z = 7}, {x = 299, y = 300, z = 7}, 47131)
-	eq(#sent, before + 1, "a step within the seal does not open it again")
+	eq(#sent, before + 2, "a step within the seal does not open it again")
 	stepOn(w, {x = 300, y = 300, z = 7}, {x = 100, y = 100, z = 7}, 47131)
-	eq(#sent, before + 1, "an arrival by teleport does not open it")
+	eq(#sent, before + 2, "an arrival by teleport does not open it")
 	-- the start of a hunt has one too
 	local cp = X.idx.zones[1].copies[1]
 	cp.waypoint = {x = cp.start.x + 2, y = cp.start.y, z = cp.start.z}
@@ -1099,9 +1109,19 @@ do
 	eq(tiles[key(cp.waypoint.x + 1, cp.waypoint.y + 1, cp.waypoint.z)].ground.aid, 47131, "the seal of a hunt")
 	w.pos = Position(cp.waypoint.x, cp.waypoint.y, cp.waypoint.z)
 	stepOn(w, cp.waypoint, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
-	eq(#sent, before + 1, "two tiles away is no step")
+	eq(#sent, before + 2, "two tiles away is no step")
 	stepOn(w, {x = cp.waypoint.x + 1, y = cp.waypoint.y, z = cp.waypoint.z}, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
-	check(#sent == before + 2 and sent[#sent].action == "list", "walking onto it opens the window")
+	check(#sent == before + 4 and sent[#sent].action == "list", "walking onto it opens the window")
+	-- O1204: on a hunt's own seal the instances of ANOTHER zone of the window can be asked (the zone underfoot answered)
+	local here, other = X.idx.zones[1], X.idx.zones[2]
+	w.pos = Position(here.copies[1].start.x, here.copies[1].start.y, here.copies[1].start.z)
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "inst", data = {z = other.id}})
+	check(sent[#sent].action == "inst" and sent[#sent].data.z == other.id, "the instances of the zone asked for")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "inst", data = {z = here.id}})
+	check(sent[#sent].data.z == here.id, "and of the zone underfoot")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "instgo", data = {z = other.id, m = "fewest"}})
+	check(sent[#sent].action == "msg" and sent[#sent].data.ok == false and w.pos.x == here.copies[1].start.x,
+		"no instance of a zone not discovered")
 end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

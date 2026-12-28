@@ -639,6 +639,24 @@ function K.waypointRows(idx, isUnlocked, accountDone)
 	return rows
 end
 
+-- the world map of the waypoint window (O1204): every act, zone and city in the order of the campaign. A zone carries no
+-- name, so the client cannot show the name of one the character has not found: the names come with waypointRows.
+-- -> {acts = {{n, c = continent, g}}, zones = {{z, k = act number, lo, hi, b = 1 when a boss lives there}}, cities = {{c, n}}}
+function K.mapRows(idx)
+	local out = {acts = {}, zones = {}, cities = {}}
+	for i, act in ipairs(idx.acts) do
+		out.acts[i] = {n = act.name, c = act.cont, g = act.post and 1 or nil}
+	end
+	for i, zone in ipairs(idx.zones) do
+		out.zones[i] = {z = zone.id, k = idx.actById[zone.act].index, lo = zone.level[1], hi = zone.level[2],
+			b = zone.boss and 1 or nil}
+	end
+	for i, city in ipairs(idx.cities) do
+		out.cities[i] = {c = city.id, n = city.name}
+	end
+	return out
+end
+
 -- may the character travel to this zone from a waypoint? -> zone, or nil and the reason ("closed" | "sealed", boss)
 function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
 	local zone = type(zoneId) == "string" and idx.zoneById[zoneId:sub(1, 64)] or nil

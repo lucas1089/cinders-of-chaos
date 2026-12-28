@@ -320,6 +320,17 @@ rows = K.waypointRows(idx, opened({chamas = true}), true)
 check(#rows == 3 and rows[1].z == "chamas" and rows[1].s == nil and rows[2].z == "varn" and rows[2].s == 1 and
 	rows[3].z == "trono" and rows[3].s == 1, "the account skip adds the first zone of every act")
 
+do -- the world map (O1204): every zone, none by name
+	local map = K.mapRows(idx)
+	check(#map.acts == #idx.acts and #map.zones == #idx.zones and #map.cities == #idx.cities, "the whole world on the map")
+	check(map.zones[1].z == "chamas" and map.zones[1].k == 1 and map.zones[1].lo == 1 and map.zones[1].hi == 5, "a zone's row")
+	for i, row in ipairs(map.zones) do
+		check(row.n == nil, "no name of a zone that may be undiscovered: " .. row.z)
+		check(map.acts[row.k].n == idx.actById[idx.zones[i].act].name, "the number of its act: " .. row.z)
+		check((row.b == 1) == (idx.zones[i].boss ~= nil), "the boss mark: " .. row.z)
+	end
+end
+
 check(K.canGo(idx, "poco", opened({poco = true}), false, 0) == poco, "go to an unlocked zone")
 local zz, why = K.canGo(idx, "varn", opened({}), false, 0)
 check(zz == nil and why == "closed", "a zone not unlocked")
