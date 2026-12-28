@@ -7345,14 +7345,14 @@ default since base patch 0269). The table is `shortcuts` in `panels.lua`.
 | P | Passive Tree | G | Rift Atlas |
 | K | Spellbook | B | Store (was M) |
 | J or U | Main Quest | O | Options |
-| Y | Salvage (O1219) | | |
+| Y | Salvage (O1219) | H | Helper (O1219) |
 
 - The same letter closes the window. A letter pressed in one of these windows opens the next one; in a dialog or a text field
   it types, and the settings window answers only to O.
 - The "How it works" card (`howWindow`) lets the letters through, and closes with the window it explains
   (`game_howitworks`): left alone it kept the keyboard, and the character did not walk.
 - A letter the player gave to a spell or an action keeps that use. The window is then on Shift + the letter.
-- Spellbook, Main Quest, Store and Salvage stand beside the inventory. The map closes the open panels first, since it stays hidden
+- Spellbook, Main Quest, Store, Salvage and the Helper stand beside the inventory. The map closes the open panels first, since it stays hidden
   under them.
 - The Spellbook gives up the focus of its search box when a letter opened it. Its card in the menu gives it as before.
 - The cards of the hub menu show the letter that works now (`keyOf`), else the old Alt key.

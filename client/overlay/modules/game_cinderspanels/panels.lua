@@ -475,7 +475,7 @@ end
 -- action keeps that use, and the window is on Shift + the letter.
 local shortcuts = { C = 'Character Info', I = 'Inventory', V = 'Inventory', P = 'Passive Tree', K = 'Spellbook',
   J = 'Main Quest', U = 'Main Quest', L = 'Quest Log', M = 'Map Overlay', G = 'Rift Atlas', B = 'Store', O = 'Options',
-  Y = 'Salvage', Escape = 'Close' }
+  Y = 'Salvage', H = 'Helper', Escape = 'Close' }
 
 -- the letter the menu shows for a window with more than one
 local shown = { Inventory = 'I', ['Main Quest'] = 'J' }
@@ -483,14 +483,15 @@ local shown = { Inventory = 'I', ['Main Quest'] = 'J' }
 -- a letter works while one of these windows has the focus: its own closes it, another opens the next window. howWindow is
 -- the "How it works" card beside a window opened for the first time (game_howitworks), it takes the focus
 local windowKeys = { goalsWindow = true, riftAtlasWindow = true, shopWindow = true, spellbookWindow = true,
-  questLogWindow = true, howWindow = true, craftingWindow = true, settingsWindow = 'O' }
+  questLogWindow = true, howWindow = true, craftingWindow = true, helperWindow = true,
+  settingsWindow = 'O' }
 
 local function lettersPass(id, k)
   return windowKeys[id] == true or windowKeys[id] == k
 end
 
 -- windows of the left side: they stand beside the inventory (client_chaos_screenfit closes what they replace)
-local beside = { Spellbook = true, ['Main Quest'] = true, Store = true, Salvage = true }
+local beside = { Spellbook = true, ['Main Quest'] = true, Store = true, Salvage = true, Helper = true }
 
 local function openByKey(k)
   local entry = shortcuts[k]
