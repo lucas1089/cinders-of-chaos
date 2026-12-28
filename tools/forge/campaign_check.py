@@ -170,7 +170,7 @@ def zones(spec, want, WG, WC, AU):
         if cz.get('boss'):
             b = res.get('boss')
             boss = {'name': cz['boss'], 'at': [b['x'], b['y'], b['z']] if b else None, 'missing': z['boss'] is None, 'room': list(room) if room else None, 'spawn': z['boss'] is not None}
-        rec = dict(id=cz['id'], act=act['id'], cont='c', level=cz['level'], biome=z['biome'], size=cz['size'], floors=plan['floors'], monsters=sorted(set(z['monsters'])), boss=boss, polish=polish, players_per_copy=players,
+        rec = dict(id=cz['id'], act=act['id'], cont='c', level=cz['level'], biome=z['biome'], size=cz['size'], floors=plan['floors'], monsters=sorted(set(z['monsters'])), boss=boss, start=list(res['arrival']), stairs=WC.zone_stairs(res), polish=polish, players_per_copy=players,
                    spawn_target=target, spawns_per_copy=len(res['spawns']), monsters_per_copy=sum(s['count'] for s in res['spawns']), copies=[{'area': cz['id'], 'reached': True}] * copies, capacity=copies * players)
         world = dict(client_pair=spec.get('client_pair'), tiles={**res['frame'], **res['tiles']}, areas=[dict(id=cz['id'], res=res, plan=plan)], conts=[], qa=[],
                      campaign=dict(zones=[rec], acts=[dict(id=a, zones=[z_['id'] for z_ in next(x for x in acts.values() if x['id'] == a)['zones']]) for a in order]))
