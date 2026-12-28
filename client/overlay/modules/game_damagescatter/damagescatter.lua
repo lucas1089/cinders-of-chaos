@@ -71,6 +71,13 @@ function fillPreview(widget, value)
   end
 end
 
+-- the preview of the Settings window (client_chaos_options, O1204): the sample rows of a mode and the line that says
+-- what sets it apart
+function numberFontPreview(value)
+  local mode = L.fontMode(value)
+  return L.previewRows(mode, fontExists), L.FONT_MODE_HINTS[mode]
+end
+
 -- the combo box of the option: takes effect at once (no Apply needed, no relog) and redraws the preview
 function previewNumberFont(value, widget)
   setNumberFont(value)

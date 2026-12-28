@@ -121,6 +121,37 @@ SetComboRow < UIWidget
     anchors.verticalCenter: parent.verticalCenter
     width: 230
 
+// the samples of the number font option (O1204): a number in its font and colour, what it is under it
+SetNumberPreview < UIWidget
+  height: 58
+  margin-top: 4
+  phantom: true
+  layout:
+    type: horizontalBox
+
+SetNumberCell < UIWidget
+  width: 104
+  phantom: true
+
+  UIWidget
+    id: number
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 32
+    text-align: center
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: caption
+    anchors.top: number.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    height: 18
+    text-align: center
+    phantom: true
+
 SetSliderRow < UIWidget
   height: 30
   $mobile:

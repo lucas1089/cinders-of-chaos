@@ -588,6 +588,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Pixel, one font"] = "Pixel, fonte única",
   ["Pixel, large"] = "Pixel, grande",
   ["Classic fonts"] = "Fontes clássicas",
+  ["Critical hit"] = "Golpe crítico",
+  ["Burn"] = "Queimadura",
+  ["Each kind of number has its own font and colours."] = "Cada tipo de número tem fonte e cores próprias.",
+  ["Every number in the small damage font: only the colour tells them apart."] = "Todos os números na fonte pequena do dano: só a cor diferencia um do outro.",
+  ["Every number in the big font of the critical hits."] = "Todos os números na fonte grande dos golpes críticos.",
+  ["The plain fonts from before the pixel numbers."] = "As fontes simples de antes dos números em pixel.",
   ["The font of the damage, healing and mana numbers"] = "A fonte dos números de dano, cura e mana",
   ["Pixel, by type: each kind of number in its own pixel font. Pixel, one font:\nevery number in the damage font, in its own colour. Pixel, large: every\nnumber in the big font. Classic fonts: the fonts of before. Only the font\nchanges, at once. The row below shows a hit, a critical hit, a heal, mana,\na poison tick and a burn tick."] =
     "Pixel, por tipo: cada tipo de número com sua fonte de pixel. Pixel, fonte única:\ntodo número na fonte de dano, na sua própria cor. Pixel, grande: todo\nnúmero na fonte grande. Fontes clássicas: as fontes de antes. Só a fonte\nmuda, na hora. A linha abaixo mostra um golpe, um crítico, uma cura, mana,\num tique de veneno e um de queimadura.",
