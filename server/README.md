@@ -326,6 +326,8 @@ server/
                                       events after it (see "No logout in a fight"; tools/forced_logout_patch_test.py)
   src-patches/0117-lost-transaction.patch   engine: a transaction that lost its database connection writes nothing more (see
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
+  src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
+                                      "Shop items that share a look"; tools/shop_item_look_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -6975,7 +6977,7 @@ and no work in the kill hook. `state` also sends `interval`, `intervals` and `ne
 
 **Storage keys** (all in `chaos_constants.lua`): 7100100 reserved (the retired Bottomless Loot Pouch), 7100101 Auto Seller,
 7100102 auto seller's corpse selling off, 7100152 "sell every X minutes" (5/10/15/30/60; unset = off), 7100103 the rarities it sells (packed, see Rarities), 7100104 name change tokens, 7100105 vocation change tokens, 7100106 Rarity
-Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Infinite Scroll of Identify bought, 7100154 first unidentified drop explained (O1176)
+Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Auto Identify bought, 7100154 first unidentified drop explained (O1176)
 (`store_food_config.lua`; not in `chaos_constants.lua` yet, as the pouches' keys live in `pouches_config.lua`); global
 7100921-7100924 world buffs. Settings: `Chaos.shopServices`.
 
@@ -15914,7 +15916,7 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
 Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
-500 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+50 gold) identifies one item; the store's Auto Identify (200 coins, once per character) identifies them as they are picked up.
 
 - **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
   modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
@@ -15925,13 +15927,29 @@ Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine an
   player makes or buys (orbs, the Gambler, Conquest, quests, the store, crafting) stays identified.
 - **What refuses it:** the orbs (`unidentified`), the Recipe Cube and item fusion (`hasFixedValues`), the Rarity Forge. It can be worn
   with its base numbers only, traded, sold and salvaged.
-- **The scroll:** used on an item it takes that item; used any other way it takes everything the character carries, the best rarity
-  first, one scroll an item. The first unidentified drop of a character brings three scrolls and one line of help.
-- **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
-  back at the next login; 7100154 marks the first drop.
+- **The scroll:** a plain use (right click, Use) takes everything the character carries, the best rarity first, one scroll an item.
+  It cannot be aimed at one item: neither look has "use with" in the client. For the same reason the item nodes must not have the
+  engine's useable flag, because the engine refuses a plain use of such an item (O1204; the install step takes it off).
+- **The first one:** the first unidentified item of a character, from a corpse, a chest or a boss reward, brings three scrolls and a
+  window with an Ok button that says what it is, how to use the scroll and where to buy more at what price. The chat keeps the
+  same text. A script that hands out such an item calls `ChaosIdentify.given(player, item)`; the test lists them.
+- **Auto Identify** (O1204, owner 2026-12-28: "mude ele pra auto identify, que identifica o item automaticamente assim que você pega
+  ele"). It is storage 7100153, no item. `I.auto(player)` identifies everything carried, the Loot Bag too, 100 ms later. It is asked by
+  the item a player moves (`onItemMoved`), every drop and reward (`dropped`, `given`, so autoloot and the pouches are covered), "Loot
+  all", the purchase and the login. An item got in a trade waits for the next of these. An owner gets no first-drop window.
+  Whoever bought the Infinite Scroll (60422) before has the same storage: the scroll goes away at the next login. Storage 7100154
+  marks the first drop.
 - `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
 - Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
 - Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.
+
+### Shop items that share a look (`src-patches/0118-shop-item-by-look.patch`, O1204)
+
+The client buys, sells and looks at a shop item by its look (client id). The engine turned that into the first server id of the
+look, so an item of ours that copies a stock look came out as the stock one: the shop does not sell it, and the click did nothing
+and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
+it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
+Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 

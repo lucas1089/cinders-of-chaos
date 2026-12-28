@@ -150,6 +150,7 @@ local function giveFirstUnique(state, owner, corpse, corpsePos, L, bonus)
 	if ChaosMakeUnique then
 		local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
 		makeUnique(item)
+		if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(owner, item) end -- O1204: the first one is explained
 	end
 	owner:setStorageValue(f.storage, newRaw)
 	bonus[#bonus + 1] = "{" .. entry.name .. "}"

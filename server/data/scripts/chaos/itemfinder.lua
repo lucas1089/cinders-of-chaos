@@ -296,8 +296,7 @@ end
 -- the configs of the store's service offers that put an item in the backpack (S.serviceItem)
 local function storeContext()
 	local base = "data/scripts/chaos/"
-	return {pouches = loadTable(nil, base .. "pouches_config.lua"), storeFood = loadTable(nil, base .. "store_food_config.lua"),
-		identify = loadTable(nil, "data/lib/chaos_identify_config.lua")}
+	return {pouches = loadTable(nil, base .. "pouches_config.lua"), storeFood = loadTable(nil, base .. "store_food_config.lua")}
 end
 
 local function orbId(key)

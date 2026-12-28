@@ -625,6 +625,7 @@ function TG.fillCorpse(corpse, st, owner)
 			local ilvl = ChaosItemMods.sourceLevel({monsterLevel = level, tier = "legendary"})
 			local item = (ChaosCrafting.dropItem or ChaosCrafting.createItem)(id, r, ilvl)
 			if item then
+				if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(owner, item) end -- O1204: the first one is explained
 				ChaosCrafting.shield(item)
 				if corpse:addItemEx(item) == RETURNVALUE_NOERROR then
 					placed = true
@@ -660,6 +661,7 @@ function TG.fillCorpse(corpse, st, owner)
 			if ChaosMakeUnique then
 				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
 				makeUnique(item)
+				if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(owner, item) end -- O1204: the first one is explained
 			end
 			bonus[#bonus + 1] = "{" .. e.name .. "}"
 			kind = "unique"

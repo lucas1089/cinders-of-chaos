@@ -64194,10 +64194,10 @@
 									"Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."
 								],
 								[
-									"Infinite Scroll of Identify",
+									"Auto Identify",
 									"200",
 									"Service",
-									"Identifies every item you carry at once, as often as you like. Never used up. Store-bound."
+									"Permanent: identifies every unidentified item as soon as you pick it up. One per character."
 								],
 								[
 									"Backpack of Holding",
