@@ -825,6 +825,9 @@ local function eternalTour(view, done)
     end, nil, 'visible season help card'},
   }
   local i = 0
+  if cfg.only.eternal_retake then
+    plan = {ChaosLocale.lang == 'en' and plan[3] or plan[1]}
+  end
   local function step()
     closeStrayWindows()
     i = i + 1
@@ -851,7 +854,7 @@ local function tourView(view, done)
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
   end
-  if cfg.only and cfg.only.eternal_preview then return eternalTour(view, done) end
+  if cfg.only and (cfg.only.eternal_preview or cfg.only.eternal_retake) then return eternalTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
@@ -929,6 +932,14 @@ local function start()
   local fs = rawget(_G, 'ChaosFirstStart')
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
     if language then assert(ChaosLocale.set(language, true)) end
+    if cfg.only and cfg.only.eternal_retake then
+      modules.game_howitworks.setAuto(false)
+      local options = modules.client_settings.GameOptions
+      if options and options:getDataSet('autoScreenshot') then options:setOption('autoScreenshot', false) end
+      modules.game_chaosnotify.hideAllNotifications()
+      -- Real test windows should remain visible without unsolicited popups competing for space.
+      modules.game_chaosnotify.addNotification = function() end
+    end
     log('ready')
     screenStills(L.SCREENS.login, 'login screen', function()
       login(function()
