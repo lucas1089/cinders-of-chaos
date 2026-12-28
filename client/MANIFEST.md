@@ -8346,7 +8346,7 @@ Two purchased packs (docs/CREDITS.md) join pair 73 as one step of their own. **N
   blank (`from:N`). What stays is ground art: a pool, broken earth, a heap of bones, vapour, rubble.
 - **`game_statusfx`.** The server names creature and mask (opcode 165, server/README.md "Status layer (O597)"). The module puts one
   widget of sprites on the creature per shown status and steps the phases itself: start, loop, stop. The canvas follows the
-  creature's size: 64 px on a one tile creature, 96 px on two tiles, 128 px on three and more, feet point on the feet. Caps: 2 a
+  creature's size: 64, 96 or 128 px. Where it lies, and the pictures of shield and burn: "Shield and burn (O1212)" below. Caps: 2 a
   creature by priority, 24 on screen, 12 on a phone, nearest first. Option `statusEffects` (Options > Graphics, default on, base
   patch 0205, pt-BR in `client_chaos_locale`); off tells the server to stop sending. Rules: `statusfx_logic.lua`, test
   `statusfx_test.lua` in the client loop.
@@ -8361,6 +8361,24 @@ Two purchased packs (docs/CREDITS.md) join pair 73 as one step of their own. **N
   sources by digest, padding, fixed ids, refusals, the same bytes twice, `live` and a changed pixel, the generated Lua and tags.
 - **Not done.** (Built and pushed since: pair 73, windows-assets f2ac2676, O621.) Pair 73 was not built for release and nothing was pushed at that time. No client was run: the widget
   placement, the option row and the overlays were never seen in a game window. Previews were made offline (never committed).
+
+### Shield and burn (O1212, `tools/gen_status_art.py`, `game_statusfx`)
+
+Owner 2026-12-28, on two captures: "efeito do magic shield não está bom", "efeito de burn não está bom".
+
+- **Cause.** The engine centres a creature widget on the creature's place and never reads the widget's own margins
+  (`creature.cpp` `drawTopWidgets`). The module set the offset as such margins, so it was lost: all 14 statuses hung 12 px or more
+  under the feet and right of the body. Everything was also one flat picture over the character.
+- **Place.** The offset is now a margin of the canvas inside the widget. The feet come from `foot_marks.lua` (`game_cosmeticfx`), the
+  head from `head_centres.lua` (`client_chaos_wingfit`), per look and facing. Shield and burn are centred on the body. Stun and
+  confusion hang over the head. The other ten stand on the feet, over the middle of the body. It follows a turn, a new look
+  and a mount. The canvas size goes by the length of the body.
+- **Art.** Shield and burn are sheets of the module, drawn by code, not effects of the pair: no pair release. Each has a back half
+  under the outfit and a front half over it, so the body stays readable. Shield: a turning sphere of hexagonal cells with a glint; it
+  closes from the feet up and breaks cell by cell. Burn: tongues of fire along the body, low ones before the feet, embers.
+  8 frames of start, 24 of loop, 8 of stop, 66 ms each. The pair's effects 5143-5145 and 5179-5181 are no longer drawn by this module.
+- **Same trap elsewhere.** `game_debufficons` and `game_chestaura` also set margins on creature widgets. Not touched here.
+- **Tests.** `statusfx_test.lua`, `statusfx_engine_test.lua` (client loop), `gen_status_art_test.py`. Not seen in a running client.
 
 ## Pair 73 build (O612, `tools/sprites/build_pair73.py`; rehearsal 2026-11-17)
 One command builds pair 73 from pair 72. **Rehearsal only: nothing shipped, `PAIR_ASSETS` stays 72, no table of the repository changed.**
