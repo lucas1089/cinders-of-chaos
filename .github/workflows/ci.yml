@@ -800,6 +800,7 @@ jobs:
           # the eight Vol. 5 swaps of pair 122 (O1060, not built yet): a synthetic set (a three-sheet sequence, a hold, a loop twice, three missiles) built into a synthetic step 8 output and read back, missiles 2 / 14 / 3 in place, the refusals, the committed table, sums, old sums, ids file, tags and HD rows (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_ground_fix_fx.py check
           # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
@@ -3142,6 +3143,8 @@ jobs:
           python3 -I server/tools/backup_offsite_test.py
           # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
           python3 -I server/tools/kit_crash_alert_test.py
+          # Linux kit restore (--kit DIR starts temporary MariaDB without networking and shuts it down on exit)
+          python3 -I server/tools/restore_kit_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'
@@ -4691,6 +4694,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/forge_objects.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The redrawn Plague Pit and Caltrop Scatter (gen_ground_fix_fx.py live; pending until pair 127)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_ground_fix_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
           python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)

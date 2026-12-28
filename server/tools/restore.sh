@@ -5,8 +5,10 @@
 # usage (root): server/tools/restore.sh --check DUMP          only looks at the file; no database, changes nothing
 #               server/tools/restore.sh --into NAME DUMP      into a NEW database NAME (restore drill); the game's stays
 #               server/tools/restore.sh --replace DUMP        over the game's database (CHAOS_DB_NAME); the game is stopped
-#   --env-file FILE   the settings (default /etc/chaos/chaos.env, read here: it is root's, mode 0600)
+#   --env-file FILE   the settings (default /etc/chaos/chaos.env, or KIT/chaos.env with --kit)
 #   --service UNIT    the game's unit (default chaos-server): --replace refuses while it runs
+#   --kit DIR         Linux kit folder (e.g. /opt/chaos-trial): uses its env file and MariaDB; starts MariaDB on a
+#                     private socket with --skip-networking when stopped and shuts it down on exit
 #
 # DUMP is a plain chaos-db-*.sql.gz. An off-site copy (.age, .gpg) is decrypted first (docs/LAUNCH.md section 7).
 # What --replace does, in order; it stops at the first failure:
@@ -26,7 +28,14 @@ MODE=""
 TARGET=""
 DUMP=""
 ENV_FILE=/etc/chaos/chaos.env
+ENV_SET=0
 SERVICE=chaos-server
+KIT=""
+KIT_DB_PID=""
+KIT_ADMIN=()
+DB_OWNER=""
+KEEP_WORK=0
+SHUTDOWN_WAIT=${CHAOS_RESTORE_SHUTDOWN_WAIT:-180}
 
 die() { echo "restore: $*" >&2; exit 1; }
 log() { echo "[$(date '+%F %T')] restore: $*"; }
@@ -37,9 +46,10 @@ while [ $# -gt 0 ]; do
 		--check) mode check; shift ;;
 		--into) mode into; TARGET=${2:?}; shift 2 ;;
 		--replace) mode replace; shift ;;
-		--env-file) ENV_FILE=${2:?}; shift 2 ;;
+		--env-file) ENV_FILE=${2:?}; ENV_SET=1; shift 2 ;;
 		--service) SERVICE=${2:?}; shift 2 ;;
-		-h|--help) sed -n '2,21p' "$0"; exit 0 ;;
+		--kit) KIT=${2:?}; shift 2 ;;
+		-h|--help) sed -n '2,23p' "$0"; exit 0 ;;
 		-*) die "unknown option $1 (see --help)" ;;
 		*) [ -z "$DUMP" ] || die "one dump at a time"; DUMP=$1; shift ;;
 	esac
@@ -50,9 +60,31 @@ done
 WORK=$(mktemp -d)
 SCRATCH=""          # a database this run made and drops again when it stops early
 SQL=()
+stop_kit_db() {
+	if [ -z "$KIT_DB_PID" ]; then return 0; fi
+	if ! kill -0 "$KIT_DB_PID" 2>/dev/null; then
+		KIT_DB_PID=""
+		return 0
+	fi
+	log "stopping the temporary kit database"
+	"${KIT_ADMIN[@]}" --no-defaults --socket="$SOCKET" -u "$DB_OWNER" shutdown >/dev/null 2>&1 \
+		|| kill -TERM "$KIT_DB_PID" 2>/dev/null || true
+	for _ in $(seq 1 "$SHUTDOWN_WAIT"); do
+		if ! kill -0 "$KIT_DB_PID" 2>/dev/null; then
+			KIT_DB_PID=""
+			return 0
+		fi
+		sleep 1
+	done
+	KEEP_WORK=1
+	echo "restore: ERROR: temporary kit database (pid $KIT_DB_PID) did not stop within ${SHUTDOWN_WAIT}s; keeping $WORK. Do NOT start $SERVICE until pid $KIT_DB_PID has stopped." >&2
+	return 1
+}
+
 cleanup() {
-	rm -rf "$WORK"
 	if [ -n "$SCRATCH" ]; then "${SQL[@]}" -e "DROP DATABASE IF EXISTS \`$SCRATCH\`" || true; fi
+	stop_kit_db || true
+	if [ "$KEEP_WORK" = 0 ]; then rm -rf "$WORK"; fi
 }
 trap cleanup EXIT
 
@@ -73,6 +105,16 @@ log "the file is whole: $TABLES tables, $TRIGGERS triggers ($DUMP)"
 if [ "$MODE" = check ]; then exit 0; fi
 
 # ---------------------------------------------------------------- settings and the database
+if [ -n "$KIT" ]; then
+	[ -d "$KIT" ] || die "no such kit folder: $KIT"
+	KIT=$(readlink -f "$KIT")
+	for f in "$KIT/mariadb/bin/mariadbd" "$KIT/mariadb/bin/mariadb" "$KIT/mariadb/bin/mariadb-admin"; do
+		[ -x "$f" ] || die "not a Linux kit folder ($f missing)"
+	done
+	[ -d "$KIT/database/mysql" ] || die "kit database not initialized ($KIT/database/mysql missing)"
+	if [ "$ENV_SET" = 0 ]; then ENV_FILE="$KIT/chaos.env"; fi
+fi
+
 setting() {   # setting KEY: the environment, else the last KEY= line of the env file
 	local v=${!1:-}
 	if [ -z "$v" ] && [ -r "$ENV_FILE" ]; then
@@ -94,27 +136,97 @@ if [ "$MODE" = into ]; then
 	[ "$TARGET" != "$DB" ] || die "\`$DB\` is the game's database: --into takes a new name"
 fi
 
-CLIENT=mysql
-command -v mysql >/dev/null || CLIENT=mariadb
-command -v "$CLIENT" >/dev/null || die "no mysql (or mariadb) client"
-SQL=("$CLIENT")
-if [ -n "$SOCKET" ]; then SQL+=("--socket=$SOCKET"); fi
+if [ "$MODE" = replace ]; then
+	if command -v systemctl >/dev/null; then
+		case "$(systemctl show -p ActiveState --value "$SERVICE" 2>/dev/null || true)" in
+			active|activating|reloading|deactivating)
+				die "refused: $SERVICE is running and would save over the restored data (systemctl stop $SERVICE)" ;;
+		esac
+	fi
+	if [ -n "$KIT" ]; then
+		for pf in "$KIT/run/start.pid" "$KIT/run/server.pid"; do
+			if [ -f "$pf" ]; then
+				kpid=$(cat "$pf" 2>/dev/null || true)
+				if [[ "$kpid" =~ ^[0-9]+$ ]] && kill -0 "$kpid" 2>/dev/null; then
+					die "refused: kit process in $pf is running and would save over the restored data (stop the server first)"
+				fi
+			fi
+		done
+	fi
+fi
+
+# no backup of a half restored database, and no restore under a running backup
+if [ -d "$BACKUPS" ]; then
+	exec 9>"$BACKUPS/.lock"
+	flock -n 9 || die "a backup is running ($BACKUPS/.lock): try again when it ends"
+fi
+
+if [ -n "$KIT" ]; then
+	DB_OWNER=$(stat -c %U "$KIT/database")
+	AS_OWNER=()
+	if [ "$(id -u)" -eq 0 ] && [ "$DB_OWNER" != root ]; then
+		if command -v runuser >/dev/null; then
+			AS_OWNER=(runuser -u "$DB_OWNER" --)
+		else
+			AS_OWNER=(su -s /bin/sh "$DB_OWNER" -c 'exec "$@"' -- _)
+		fi
+	fi
+	KIT_ADMIN=("${AS_OWNER[@]}" "$KIT/mariadb/bin/mariadb-admin")
+	LIVE_SOCK=""
+	if [ -f "$KIT/run/socket.txt" ]; then
+		LIVE_SOCK=$(tr -d '\r\n' < "$KIT/run/socket.txt" 2>/dev/null || true)
+	elif [ -S "$KIT/run/mariadb.sock" ]; then
+		LIVE_SOCK="$KIT/run/mariadb.sock"
+	fi
+	if [ -n "$LIVE_SOCK" ] && "${KIT_ADMIN[@]}" --no-defaults --socket="$LIVE_SOCK" -u "$DB_OWNER" ping >/dev/null 2>&1; then
+		SOCKET="$LIVE_SOCK"
+	else
+		KIT_RUN="$WORK/run"
+		mkdir -p "$KIT_RUN"
+		chmod 700 "$KIT_RUN"
+		if [ "$(id -u)" -eq 0 ] && [ "$DB_OWNER" != root ]; then
+			chmod 755 "$WORK"
+			chown "$DB_OWNER" "$KIT_RUN"
+		fi
+		SOCKET="$KIT_RUN/mariadb.sock"
+		MARIADBD_USER=()
+		if [ "$(id -u)" -eq 0 ]; then MARIADBD_USER=("--user=$DB_OWNER"); fi
+		log "starting the kit database temporarily (no networking)"
+		"$KIT/mariadb/bin/mariadbd" --no-defaults "${MARIADBD_USER[@]}" \
+			--basedir="$KIT/mariadb" --datadir="$KIT/database" \
+			--plugin-dir="$KIT/mariadb/lib/plugin" --lc-messages-dir="$KIT/mariadb/share" \
+			--socket="$SOCKET" --pid-file="$KIT_RUN/mariadb.pid" \
+			--skip-networking --skip-name-resolve --log-error="$KIT_RUN/mariadb.err" \
+			--innodb-buffer-pool-size=256M --max-allowed-packet=1G </dev/null >/dev/null 2>&1 9>&- &
+		KIT_DB_PID=$!
+		up=0
+		for _ in $(seq 1 60); do
+			if "${KIT_ADMIN[@]}" --no-defaults --socket="$SOCKET" -u "$DB_OWNER" ping >/dev/null 2>&1; then
+				up=1
+				break
+			fi
+			kill -0 "$KIT_DB_PID" 2>/dev/null || break
+			sleep 1
+		done
+		if [ "$up" = 0 ]; then
+			tail -n 20 "$KIT_RUN/mariadb.err" >&2 2>/dev/null || true
+			die "the kit database did not start"
+		fi
+	fi
+	SQL=("${AS_OWNER[@]}" "$KIT/mariadb/bin/mariadb" --no-defaults "--socket=$SOCKET" -u "$DB_OWNER")
+else
+	CLIENT=mysql
+	command -v mysql >/dev/null || CLIENT=mariadb
+	command -v "$CLIENT" >/dev/null || die "no mysql (or mariadb) client"
+	SQL=("$CLIENT")
+	if [ -n "$SOCKET" ]; then SQL+=("--socket=$SOCKET"); fi
+fi
 q() { "${SQL[@]}" --batch --skip-column-names -e "$1" </dev/null; }
 q 'SELECT COUNT(*) FROM mysql.user' >/dev/null || die "cannot reach the database as its administrator: run this with sudo"
 exists() { [ "$(q "SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='$1'")" = 1 ]; }
 
 if [ "$MODE" = into ]; then
 	if exists "$TARGET"; then die "the database \`$TARGET\` exists: --into only fills a new one"; fi
-elif command -v systemctl >/dev/null; then
-	case "$(systemctl show -p ActiveState --value "$SERVICE" 2>/dev/null || true)" in
-		active|activating|reloading|deactivating)
-			die "refused: $SERVICE is running and would save over the restored data (systemctl stop $SERVICE)" ;;
-	esac
-fi
-# no backup of a half restored database, and no restore under a running backup
-if [ -d "$BACKUPS" ]; then
-	exec 9>"$BACKUPS/.lock"
-	flock -n 9 || die "a backup is running ($BACKUPS/.lock): try again when it ends"
 fi
 
 # ---------------------------------------------------------------- 2. the accounts the triggers run as
@@ -192,6 +304,7 @@ if [ "$MODE" = into ]; then
 	counts "$SCRATCH" > "$WORK/b"
 	SCRATCH=""
 	table "$DB" "$TARGET"
+	stop_kit_db || exit 1
 	log "done in ${SECONDS}s: \`$TARGET\` holds the dump, \`$DB\` was not touched"
 	exit 0
 fi
@@ -207,4 +320,5 @@ same "$DB" || keep "\`$DB\` is not what the file says"
 q "DROP DATABASE \`$PROVEN\`"
 counts "$DB" > "$WORK/b"
 table before restored
+stop_kit_db || exit 1
 log "done in ${SECONDS}s: \`$DB\` holds the dump. Start the game: systemctl start $SERVICE"

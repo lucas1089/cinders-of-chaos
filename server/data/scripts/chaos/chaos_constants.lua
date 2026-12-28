@@ -262,6 +262,7 @@ Chaos.storage = {
 	weaponStrike = 7100028, -- 1 while a spell's scripted weapon strike is dealt (ChaosSpell.weaponStrike; weapon_styles.lua leaves it out of the melee skill rule)
 	dungeonQueueLock = 7100030, -- (os.time of the last queue join; anti spam)
 	bountyWeekBonus = 7100300, -- bounty board (bounty.lua): 7100300 - 7100309 reserved; week key of the last weekly bonus
+	bountyRefund = 7100301, -- O1250: day x 100 + band x 10 + slot of the last contract that gave a bought reroll back (bounty.lua)
 	riftRun = 7100400, -- rifts (rift.lua): 7100400 - 7100409 reserved; +0 tier of the key of a run in progress, +1..+3 its modifiers, +4 start, +5 sealed rifts in a row without a stronger key (pity)
 	lootFilter = 7100500, -- loot filter settings of the character, packed in one value (lootfilter_core.lua F.pack); 7100500 - 7100509 reserved
 	newPlayer = 7100250, -- new-player kit, welcome, milestones and tutorial island (newplayer*.lua): 7100250 - 7100269 reserved
@@ -628,6 +629,8 @@ Chaos.tables.emberAtlas = "chaos_ember_atlas"
 -- items 60401 - 60412 (tools/install_tree_jewels.py); no table
 ChaosOpcodes.treeJewels = 187
 Chaos.storage.treeJewels = 7103390
+-- 7104380 - 7104389 reserved (+0 the id and +1 the time of the last chaos_slaughter_pending row given, slaughter.lua X.deliver; +2..+9 free)
+Chaos.storage.slaughterPay = 7104380
 -- PvP by choice (O986, the beta rule: PvP only between two players who both turned it on; client game_pvpswitch;
 -- pvp_optin.lua, pvp_optin_core.lua, pvp_optin_config.lua): opcode 105 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel branches;
