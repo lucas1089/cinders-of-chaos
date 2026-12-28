@@ -48,6 +48,7 @@ COPIES = [(x + jx, y + jy, m) for y, jy, row in ((17, 0, 0), (33, 1, 1), (48, -1
 CALTROP = ('.....ooo.....', '....ohhmo....', '....ohhmo....', '....ohmmo....', '....ohmmo....', '...ohhmmmo...', '..ohhmdmddo..',
            '.ohmmdooddmo.', 'ohmmdo.oddmdo', 'ommoo...oomdo', '.oo.......oo.')
 INK = {'o': (16, 12, 20, 255), 'h': (240, 244, 250, 255), 'm': (166, 176, 194, 255), 'd': (100, 108, 128, 255)}
+FADE_FROM = 45                                  # the first phase of the pool's end
 GLOW = 144                                      # the pool is ground: the one glow level, so what stands in it shows through
 
 
@@ -112,6 +113,29 @@ def pool(frame):
     return out
 
 
+def fade_out(frames):
+    """the end of the pool: from FADE_FROM on, the last whole pool with its holes closed, no rim and no bubbles, fading to nothing.
+    The puddle of 10438 breaks up there, and copies of its pieces read as a yellow grid (owner 2026-12-29)"""
+    import numpy as np
+    last = frames[FADE_FROM - 1]
+    open_ = np.pad(last[..., 3] == 0, 1, constant_values=True)
+    outside = next(c for c in components(open_) if (0, 0) in c)
+    mask = np.ones(open_.shape, bool)
+    for p in outside:
+        mask[p] = False
+    mask = mask[1:-1, 1:-1]
+    colours, n = np.unique(last[last[..., 3] == GLOW][:, :3], axis=0, return_counts=True)
+    body = colours[np.argmax(n)]
+    steps = len(frames) - FADE_FROM
+    for k in range(steps):
+        out = np.zeros_like(last)
+        alpha = GLOW * (steps - 1 - k) // steps
+        if alpha:
+            out[mask] = [*body, alpha]
+        frames[FADE_FROM + k] = out
+    return frames
+
+
 def components(mask):
     seen, out = set(), []
     for p in zip(*mask.nonzero()):
@@ -166,6 +190,8 @@ def draw(dat, spr):
     for name, target, source, element, how in PLAN:
         frames, durs = phases_of(dat, spr, source)
         made = [(pool if how == 'pool' else spikes)(f) for f in frames]
+        if how == 'pool':
+            made = fade_out(made)
         out.append(({'id': str(len(dat.effects) + 1 + len(out)), 'name': name, 'target': target, 'source': str(source),
                      'w': '3', 'h': '3', 'phases': str(len(made)), 'durs': ';'.join(map(str, durs)), 'dx': '1', 'dy': '1',
                      'element': element}, made))
