@@ -1,0 +1,67 @@
+# Chaos: an item that lies flat on the floor is drawn under every creature (client/BASE.md "0275"; O1216, owner 2026-12-28;
+# src/client/map.h, luafunctions_client.cpp, tile.cpp; after 0001-0274). The waypoint seal is one 3 x 3 item held by the south
+# east of its nine tiles, and a tile's items are drawn after the creatures of the tiles before it, so the seal covered a player on
+# its middle. g_map.setGroundItem(id, on) names such an item; Tile::drawGround draws it and Tile::drawBottom leaves it out.
+# Test: client/tools/flat_items_patch_test.py.
+--- a/src/client/luafunctions_client.cpp
++++ b/src/client/luafunctions_client.cpp
+@@ -198,6 +198,9 @@
+     g_lua.bindSingletonFunction("g_map", "setGroundEffect", &Map::setGroundEffect, &g_map);
+     g_lua.bindSingletonFunction("g_map", "isGroundEffect", &Map::isGroundEffect, &g_map);
+     g_lua.bindSingletonFunction("g_map", "clearGroundEffects", &Map::clearGroundEffects, &g_map);
++    g_lua.bindSingletonFunction("g_map", "setGroundItem", &Map::setGroundItem, &g_map);
++    g_lua.bindSingletonFunction("g_map", "isGroundItem", &Map::isGroundItem, &g_map);
++    g_lua.bindSingletonFunction("g_map", "clearGroundItems", &Map::clearGroundItems, &g_map);
+     // Chaos (base patch 0069): loot beams (map.h, lootbeam.h; overlay module game_lootbeams)
+     g_lua.bindSingletonFunction("g_map", "setLootBeam", &Map::setLootBeam, &g_map);
+     g_lua.bindSingletonFunction("g_map", "removeLootBeam", &Map::removeLootBeam, &g_map);
+--- a/src/client/map.h
++++ b/src/client/map.h
+@@ -285,6 +285,12 @@
+     bool hasGroundEffects() { return !m_groundEffects.empty(); }
+     void clearGroundEffects() { m_groundEffects.clear(); }
+ 
++    // Chaos (base patch 0275): items that lie flat on the floor, like the waypoint seal: drawn with the ground
++    // (Tile::drawGround), so a creature on any of their tiles is above them. Lua g_map.setGroundItem(id, on)
++    void setGroundItem(int id, bool on) { if(on) m_groundItems.insert(id); else m_groundItems.erase(id); }
++    bool isGroundItem(int id) { return !m_groundItems.empty() && m_groundItems.count(id) > 0; }
++    void clearGroundItems() { m_groundItems.clear(); }
++
+     // Chaos (base patch 0069): loot beams, a light pillar over a tile and a glow pool at its base (lootbeam.h,
+     // MapView::drawFloor and drawMapForeground). One per tile; at most lootbeam::MaxBeams. Lua g_map.setLootBeam(pos,
+     // color, heightTiles, intensity), removeLootBeam(pos), clearLootBeams(), getLootBeamCount(), hasLootBeam(pos).
+@@ -395,6 +401,7 @@
+     std::map<uint32, CreaturePtr> m_knownCreatures;
+     std::vector<std::vector<MissilePtr>> m_floorMissiles;
+     std::unordered_set<int> m_groundEffects;
++    std::unordered_set<int> m_groundItems;
+     std::unordered_map<Position, LootBeam, PositionHasher> m_lootBeams;
+     struct SpellLight { Position pos; uint8_t color; uint8_t radius; ticks_t start; int effectId; };
+     std::unordered_map<int, std::pair<uint8_t, uint8_t>> m_spellLightColors;
+--- a/src/client/tile.cpp
++++ b/src/client/tile.cpp
+@@ -105,6 +105,15 @@
+             thing->draw(dest - m_drawElevation * g_sprites.getOffsetFactor(), true, lightView);
+         m_drawElevation = std::min<uint8_t>(m_drawElevation + thing->getElevation(), Otc::MAX_ELEVATION);
+     }
++
++    // Chaos (base patch 0275): the common items that lie on the floor (g_map.setGroundItem), under every creature
++    for (auto it = m_things.rbegin(); it != m_things.rend(); ++it) {
++        const ThingPtr& thing = *it;
++        if (thing->isOnTop() || thing->isOnBottom() || thing->isGroundBorder() || thing->isGround() || thing->isCreature())
++            break;
++        if (!thing->isHidden() && g_map.isGroundItem(thing->getId()))
++            thing->draw(dest - m_drawElevation * g_sprites.getOffsetFactor(), true, lightView);
++    }
+ }
+ 
+ void Tile::drawBottom(const Point& dest, LightView* lightView, const bool negativeOffsetPass)
+@@ -163,6 +172,8 @@
+             continue;
+         if (thing->isHidden())
+             continue;
++        if (g_map.isGroundItem(thing->getId())) // Chaos 0275: drawn with the ground
++            continue;
+ 
+         thing->draw(dest - m_drawElevation * g_sprites.getOffsetFactor() , true, lightView);
+         m_drawElevation = std::min<uint8_t>(m_drawElevation + thing->getElevation(), Otc::MAX_ELEVATION);

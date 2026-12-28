@@ -291,13 +291,19 @@ def area_nodes(tiles):
 
 def portal_spot(world, city, taken):
     """a tile for the portal of a sent map: walked from the city's arrival, everything round it open, clear of the other portals"""
+    import world_campaign as WC
     import world_gen as WG
     walk, tiles, start = world['walk'], world['tiles'], tuple(city['landing'])
     busy = [tuple(p['at']) for p in city['tp_portals']] + list(taken) + [start, tuple(city['temple'])]
+    # O1216: nor on the city's objects: a strip of a roulette is open floor
+    cam = world.get('campaign') or {}
+    busy += sorted(WC.object_tiles(cam.get('objects') or ()))
+    # nor on the square with the bays of the tables and the portals
+    square = next((WC.square_tiles(a['res']) for a in world['areas'] if a['id'] == city.get('area')), set())
     seen, line = {start}, [start]
     for t in line:
         clear = all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) > 2 for b in busy if b[2] == t[2])
-        if clear and all((t[0] + i, t[1] + j, t[2]) in walk and WG.plain(tiles, (t[0] + i, t[1] + j, t[2]))
+        if clear and t not in square and all((t[0] + i, t[1] + j, t[2]) in walk and WG.plain(tiles, (t[0] + i, t[1] + j, t[2]))
                          and (t[0] + i, t[1] + j, t[2]) not in world['house_of'] for i in (-1, 0, 1) for j in (-1, 0, 1)):
             return t
         for i, j in ((0, -1), (-1, 0), (1, 0), (0, 1)):

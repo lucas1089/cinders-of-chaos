@@ -829,7 +829,7 @@ def reach_ref(walk, start, links=(), teleports=(), goal=None):
 
 import random as _rnd  # noqa: E402
 rr = _rnd.Random(1078)
-same = same_back = same_seen = True
+same = same_back = same_seen = same_parts = True
 for _case in range(60):
     walk_r = {(x, y, z) for x in range(14) for y in range(12) for z in (7, 8) if rr.random() < 0.62}
     pool = sorted(walk_r) + [(20, 20, 7)]
@@ -852,9 +852,14 @@ for _case in range(60):
         if s not in seen_d:
             C.tile_reach(walk_r, s, (), tps, seen=seen_d)
     same_seen = same_seen and set(seen_d) == union
+    parts = C.Parts(walk_r)
+    fwd, bwd = parts.reach(starts, tps), parts.back(st, tps)
+    same_parts = same_parts and set(fwd) == union and set(bwd) == back and all(
+        (t in fwd) == (t in union) and (t in bwd) == (t in back) for t in pool)
 ok(same, 'tile_reach: the same steps in the same order as the plain walk (links, teleports, a goal)')
 ok(same_back, 'tile_reach_back: the tiles whose walk reaches the goal')
 ok(same_seen, 'tile_reach seen: the walks from many starts reach the union of their reaches')
+ok(same_parts, 'Parts: the reach of the connected parts is the one of the walks, forward from many starts and back')
 
 print('area planner: %d checks, %d failed' % (checks, fails))
 sys.exit(1 if fails else 0)

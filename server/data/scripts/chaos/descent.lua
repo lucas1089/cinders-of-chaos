@@ -2145,6 +2145,15 @@ end
 
 function X.placePortals()
 	local cfg = C()
+	if not ChaosCityPortals then
+		pcall(dofile, "data/scripts/chaos/cityportals.lua")
+	end
+	-- O1216: a world with a portal court holds it there, and nowhere else
+	if ChaosCityPortals and ChaosCityPortals.inCourt and ChaosCityPortals.inCourt() then
+		local made
+		made, X.portals = ChaosCityPortals.place({kind = "descent", aid = cfg.aid.portal, log = log})
+		return made
+	end
 	local placed = 0
 	for _, townId in ipairs(cfg.portal.townIds) do
 		local town = Town(townId)
@@ -2208,9 +2217,6 @@ function X.placePortals()
 		end
 	end
 	-- the look text and the effect of a city portal (cityportals.lua, cityportals_fx.lua)
-	if not ChaosCityPortals then
-		pcall(dofile, "data/scripts/chaos/cityportals.lua")
-	end
 	if ChaosCityPortals then
 		for _, p in ipairs(X.portals) do
 			ChaosCityPortals.register("descent", cfg.aid.portal, p)

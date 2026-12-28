@@ -442,3 +442,44 @@ L.FULL_HEIGHT = 560
 function L.shortLayout(room)
   return type(room) == 'number' and room == room and room > 0 and room < L.FULL_HEIGHT
 end
+-- ---------------------------------------------------------------- the loot feed in its own window (O1217)
+L.FEED_NODE = 'chaos_lootfeed' -- g_settings node: { [character] = { detached, x, y, width, height } }
+L.FEED_W, L.FEED_H = 260, 190
+L.FEED_MIN_W, L.FEED_MIN_H = 130, 90
+L.FEED_MAX_W, L.FEED_MAX_H = 700, 600
+
+local function feedNum(v)
+  v = tonumber(v)
+  if v and v == v and v ~= math.huge and v ~= -math.huge then return math.floor(v) end
+  return nil
+end
+
+-- the rect of the window inside a parent of pw x ph (x, y from the parent's corner), all of it on screen.
+-- No place yet: the left edge, half way down.
+function L.feedRect(r, pw, ph)
+  r = type(r) == 'table' and r or {}
+  pw, ph = feedNum(pw) or 0, feedNum(ph) or 0
+  local w = math.max(L.FEED_MIN_W, math.min(L.FEED_MAX_W, feedNum(r.width) or L.FEED_W))
+  local h = math.max(L.FEED_MIN_H, math.min(L.FEED_MAX_H, feedNum(r.height) or L.FEED_H))
+  if pw > 0 then w = math.min(w, pw) end
+  if ph > 0 then h = math.min(h, ph) end
+  local x, y = feedNum(r.x) or 12, feedNum(r.y) or math.floor((ph - h) / 2)
+  return { x = math.max(0, math.min(pw - w, x)), y = math.max(0, math.min(ph - h, y)), width = w, height = h }
+end
+
+function L.feedSettings(node, name)
+  local e = type(node) == 'table' and name and node[name] or nil
+  if type(e) ~= 'table' then e = {} end
+  local x, y = feedNum(e.x), feedNum(e.y)
+  if not (x and y) then x, y = nil, nil end
+  return { detached = e.detached == true or e.detached == 'true' or e.detached == 1, x = x, y = y,
+           width = feedNum(e.width) or L.FEED_W, height = feedNum(e.height) or L.FEED_H }
+end
+
+function L.feedStore(node, name, s)
+  node = type(node) == 'table' and node or {}
+  if not name then return node end
+  node[name] = { detached = s.detached == true, x = s.x, y = s.y, width = s.width, height = s.height }
+  return node
+end
+

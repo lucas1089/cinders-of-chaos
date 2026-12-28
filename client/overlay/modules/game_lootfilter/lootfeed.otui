@@ -1,0 +1,57 @@
+// The loot feed out of the chat (game_lootfilter, O1217): a small card over the game that holds the feed panel of the Loot
+// tab. The header moves it, the corner resizes it, the X puts the feed back in the chat. Not focusable: a click here
+// never takes the keys from the chat input or the walk. Every hex is a kit token.
+LootFeedWindow < ChaosKitCard
+  size: 260 190
+  padding: 6
+  focusable: false
+  phantom: false
+  visible: false
+
+  UIWidget
+    id: header
+    height: 20
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    focusable: false
+    phantom: false
+    !tooltip: tr('Drag to move the loot. Double-click: back to its first place.')
+
+    ChaosKitLabel
+      id: title
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 4
+      text-auto-resize: true
+      phantom: true
+      !text: tr('Loot')
+
+    ChaosKitCloseButton
+      id: dock
+      size: 20 20
+      anchors.verticalCenter: parent.verticalCenter
+      margin-top: 0
+      margin-right: 0
+      focusable: false
+      !tooltip: tr('Put the loot back in the chat')
+
+  UIWidget
+    id: body
+    anchors.top: header.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-top: 2
+    focusable: false
+
+  UIWidget
+    id: grip
+    size: 14 14
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    focusable: false
+    phantom: false
+    image-source: /modules/game_floatchat/images/chat_grip
+    image-smooth: true
+    !tooltip: tr('Drag to resize the loot')

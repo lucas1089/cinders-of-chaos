@@ -143,7 +143,7 @@ local function fillHall(d)
   text(GuildMath.rentText(h), GuildMath.rentColor(h))
   buttonRow(tr('Weekly rent from the guild bank'), tr('Pay rent'), h.canManage, function() send('payRent') end,
     GuildMath.money(h.rent) .. ' gold', h.canManage and '' or tr('Leader and vice-leaders only.'))
-  text(tr('Enter through the portal next to the temple. Unpaid rent locks the upgrades; nothing is deleted.'), kit('text.muted', MUTED))
+  text(tr('Enter through the portal in the main city. Unpaid rent locks the upgrades; nothing is deleted.'), kit('text.muted', MUTED))
   section(tr('Upgrades'))
   for _, u in ipairs(list(h.upgrades)) do
     local maxed = (tonumber(u.tier) or 0) >= (tonumber(u.max) or 1)
