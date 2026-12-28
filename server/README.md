@@ -12431,8 +12431,8 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 `!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
-**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
-portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
+**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only the waypoint
+window or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 
 **The story bot's own weapon.** In run 51402979877 all 161 deaths had the starting wand in the hand. From level 40, at each visit to the
 Gambler, the bot now looks at the weapon first (`tester_worldwalk.py story_weapon`): the strongest one its class's spells can use, bought
@@ -47585,18 +47585,44 @@ A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles we
   `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
 - The map changes: a World release and an install of the world are needed.
 
+## Map, waypoint and edge fixes (O1216) (`tools/world_campaign.py`, `tools/world_continent.py`, `campaign_core.lua`, `areaplan/world/lua/world_npc.lua`)
+
+Owner 2026-12-28, playing: photos of nine places of the campaign world.
+
+- **NPC talk in one language.** `world_npc.lua` puts the city of an English talk through `ChaosI18n.placeText`: "Brenmoor Camp".
+- **The waypoint seal** is drawn with the floor (client base patch `0276`), and only its middle tile opens the window (`K.opens`).
+- **The seal of a hunt works.** `install_world.py` dropped the `waypoint` of a zone's copies, so no seal of a hunt opened anything on the
+  server. It is copied now. The window of a hunt has a row that leads back to the city (`K.cityRow`).
+- **One way to travel.** The square north of the plaza had a portal to each copy of each hunt, and each hunt an exit portal beside its seal.
+  The waypoint reaches every hunt and every copy, so both are gone. A city with quarters keeps the portals to them.
+- **The roulettes in one court** (`roulette_court`): five straight strips side by side in that paved square, the arrival tile free. With
+  quarters the court goes to the plaza. No object of a city stands in a building any more. `object_faults` refuses a bent strip, roulettes
+  apart and an object in a building.
+- **The Christmas tree hides nobody.** Its picture covers 6 x 6 tiles up and to the left (`tree_cover`). `campaign_places` takes a place where
+  that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
+- **The black at the edge of the sea.** The engine sends 14 x 10 tiles round the player; the fill went less far. `VIEW_X`, `VIEW_Y` are 15 and 11.
+- **Beach at the water.** The coast of a mountain, cave or crypt zone was flagstone with a rock shore. It is sand now (`COAST_OF`).
+- **Black squares and cut edges inside the land.** Two causes. `reopen_blocked` takes the edge piece off a tile to keep a way open and left
+  the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
+  check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
+  right (`shows_through`). `world_faults` no longer excuses an opened way.
+- Copy 0 of a hunt may differ from its copies by the few tiles beside a way opened from the land (`opened_round`).
+- Tests: `campaign_look_test.py` (hand-made tiles, no build), `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
+  `campaign_test.lua`, `campaign_engine_test.lua`, `world_npc_test.lua`; client `flat_items_patch_test.py`, `groundfx_test.lua`.
+- Install order: the server update first, then a World release and its install. The seal's drawing needs a new client package.
+
 ## One obvious waypoint, and a text over every teleport (O1197) (`tools/world_campaign.py` `place_waypoints`, `campaign_core.lua` `K.placeLabels`)
 
 Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypoint. Use um sprite bem óbvio de waypoint".
 
 - **One teleport on the plaza.** The planner's exit portal of a city led to the temple a few steps away: `drop_city_exits` takes it off.
 - **The waypoint is the 3 x 3 waypoint seal** (item 36985, our art), laid on the free place nearest to the middle of the plaza. The city
-  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the nine tiles, so any of them opens the
-  travel window; a step within the seal does not open it again. A map built before has no `waypoint` and keeps the forcefield near the temple.
+  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the middle tile (O1216; the nine tiles before),
+  so a step on the middle opens the travel window. A map built before has no `waypoint` and keeps the forcefield near the temple.
 - **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
-  serão com ele". Walking onto any seal opens the world map window with the list; an arrival by teleport does not.
-- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint, each portal of the portal rooms (its hunt), each way
-  back to the city (`exits` of the campaign data).
+  serão com ele". Walking onto the middle of any seal (O1216) opens the world map window with the list; an arrival by teleport does not.
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint and the portals to a city's quarters (O1216 took off
+  those to the hunts and back).
 - **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
   decoration kits hold no lever.
 - Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
@@ -47852,8 +47878,8 @@ objects scripts create at runtime.
 - the seven crafting tables near the plaza corner farthest from the temple;
 - four dummies near the other corner.
 
-The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip
-with the fewest turns. Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+The main city also gets the five roulettes: a lever and a straight strip of 14, 12, 12, 5 and 5 free tiles beside it, all in one
+court (`roulette_court`, O1216). Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 

@@ -10615,6 +10615,8 @@ return {
 		["%s is defeated: the next act is open to you."] = "%s foi derrotado: o próximo ato está aberto para você.",
 		["You finished the campaign. Your other characters may start at any act from a city waypoint."] =
 			"Você terminou a campanha. Seus outros personagens podem começar em qualquer ato pelo ponto de passagem de uma cidade.",
+		["City"] = "Cidade",
+		["You are back in %s."] = "Você voltou para %s.",
 		["Stand on a city waypoint to travel."] = "Fique sobre o ponto de passagem de uma cidade para viajar.",
 		["You cannot travel during a fight."] = "Você não pode viajar durante uma luta.",
 		["That waypoint is not open to you."] = "Esse ponto de passagem não está aberto para você.",

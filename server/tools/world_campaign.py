@@ -20,9 +20,10 @@ ordered list of zones and at most one city:
   * a city (temple, depot, shops, houses round a plaza, a teleport room) per act that names one: a small one is the
     O855 city plan, a large one (houses over SMALL_CITY_HOUSES) a core of quarters round the plaza plus district plans of
     up to 40 houses (the planner's building limit), on the land round the core and by portals of the teleport room;
-  * the teleport room of a city leads to the first zone of every act it serves (an act without a city is served by the
-    last city before it on the continent); every zone's exit portal leads back to it. The start of every zone is the
-    waypoint record for later city portals to visited zones;
+  * the waypoint seal of a city opens the first zone of every act it serves (an act without a city is served by the last
+    city before it on the continent) and every zone already visited, any copy of it; the seal at the start of every copy
+    leads back to the city (O1216: no portal per copy in the teleport room, no exit portal beside a seal). The teleport
+    room holds the ways to the quarters of a large city;
   * a boss with no monster file yet is a placeholder: its spot in the boss room is in the data and the report
     (missing_bosses), no spawn line. A boss of our pool gets the plan's boss spawn.
 
@@ -58,7 +59,7 @@ DISTRICT_SIZE = 150           # a district plan's box (phase 2: 200 left wide ro
 QUARTER_KEEP, QUARTER_MOVE = 7, 10   # O1110: a quarter leaves its place in the grid by up to QUARTER_MOVE tiles each way, the
                               # quarters and the plaza at least QUARTER_KEEP apart: streets bend, no town is a chessboard
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
-TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city: room for a portal per zone copy it serves
+TPROOM_SIZE = [19, 11]        # the teleport room of a campaign city (O1216: the portals to its quarters)
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
 LAST_COPIES = 3               # the last story act (the endgame): 150 players a zone at once, 1 copy of 50 refused the 51st
 POST_COPIES = 3               # O1052: copies of a post-campaign act (150 players a zone at once; instances open by demand)
@@ -2043,7 +2044,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         left = surf.sweep(client_pair, everywhere=True)
         if left:
             W('%d orphan border piece(s) left in the copies' % left)
-    drop_city_exits(conts, by_id, tiles)
+    drop_area_exits(conts, {a['id']: a for a in areas}, tiles)
     # ================================================================================== the portal rooms
     for ci, rec in enumerate(conts):
         for crec in rec['cities']:
@@ -2053,12 +2054,9 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
             spots = [t for t in sorted(cres['walk']) if t[2] == tp[4] and tp[0] <= t[0] <= tp[2] and tp[1] <= t[1] <= tp[3]
                      and WG.plain(tiles, t) and max(abs(t[0] - land_[0]), abs(t[1] - land_[1])) >= 2]
             spots.sort(key=lambda t: (abs(t[1] - tp[1]), t[0]))
-            targets = []
-            for act_id in crec['serves']:
-                first = next(z for z in rec['zones'] if z['act'] == act_id)
-                for cp in first['copies']:
-                    targets.append(('zone', cp['area'], tuple(cp['start'])))
-            targets += [('district', d['id'], tuple(d['arrival'])) for d in crec['districts']]
+            # O1216 (owner 2026-12-28): the waypoint of the plaza takes a player to every hunt and every copy of it (campaign.lua
+            # X.enter, X.pickInstance), so the room holds no portal per copy: only the ways to the city's own quarters
+            targets = [('district', d['id'], tuple(d['arrival'])) for d in crec['districts']]
             placed = []
             for kind, name, dest in targets:
                 t = next((s for s in spots if all(max(abs(s[0] - p[0]), abs(s[1] - p[1])) >= 2 for p in placed)
@@ -2111,7 +2109,11 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                     firsts.setdefault((zr['act'], cp['copy']), tuple(cp['entry']))
     dropped, cleared = reopen_blocked(tiles, walk, block_pieces(client_pair), [conts[0]['temple']] + sorted(firsts.values()),
                                       ids, soft=gravel, keep=ways, portals=world_portals)
-    surf.opened = {k for k in cleared if k in tiles}
+    turned = open_cleared(surf, tiles, walk, cleared, dropped, block_pieces(client_pair))
+    opened = redo_round(tiles, turned)
+    if turned:
+        WCN.lay_shores(tiles, floors, cfg, only=opened)
+        W('%d rock tile(s) beside the opened ways turned to floor, the edge laid round them' % len(turned))
     if dropped or cleared:   # O988: a blocking piece on a walkable tile: not walkable, or its piece off where it cut a way
         W('blocking pieces: %d tile(s) no longer counted walkable, %d cleared of their piece to keep a way open (first %s)' % (
             len(dropped), len(cleared), ', '.join('%d,%d,%d' % k for k in sorted(cleared)[:3]) or '-'))
@@ -2126,6 +2128,8 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     foot = [e for e in edges_all if e[0] not in world_portals]
     # O974: nothing sealed: one reach on foot from the first temple over every continent (the link areas join them)
     dist_all = C.tile_reach(walk, conts[0]['temple'], (), edges_all)
+    for t in sorted(firsts.values()):   # O1216: a block of copies is entered by the waypoint, at the entry of its first hunt
+        dist_all = C.tile_reach(walk, t, (), edges_all, seen=dist_all)
     moved, gone, off = ground_spawns(areas, tiles, walk, dist_all, ways)
     if moved or gone:
         W('%d pack(s) moved off tiles the last passes closed, %d dropped' % (moved, gone))
@@ -2222,35 +2226,44 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     campaign = dict(acts=acts, zones=zones_out, gates=[],
                     entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
                     cities=cities_out, waypoints=waypoints, npcs=npcs_out, shops=shops_out, hunt_teleport_room=False,
-                    places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects)),
+                    places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects),
+                                                shown=plaza_shown(cities_out, areas, world_npcs)),
                                 **object_places), objects=world_objects, stairs=stairs_out, continuous=continuous,
                     exits=exit_rows(areas, tiles),
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
-    for m in object_faults(dict(campaign=campaign, tiles=tiles, walk=walk, areas=areas)):
+    for m in object_faults(dict(campaign=campaign, tiles=tiles, walk=walk, areas=areas, npcs=world_npcs)):
         E('city objects: %s' % m)
     door_ids = set().union(*[r['door_ids'] for a in areas for r in a['res']['buildings']] or [set()])
-    return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of,
+    return dict(spec=spec, tiles=tiles, walk=walk, owner=owner, areas=areas, conts=conts, houses=houses, house_of=house_of, opened_round=opened,
                 doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
                 client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids,
                 faults={k: v[0] for k, v in faults.items()})
 
 
-def drop_city_exits(conts, by_id, tiles):
-    """O1197: the exit portal of a city's own area led to the town's temple a few steps away and said nothing: it goes. The
-    waypoint stone (campaign.lua) is the one teleport of the square. A district's exit stays, it leads back to the city."""
+EXIT_AID = 47951        # areagen_config.lua aid.exit
+
+
+def drop_area_exits(conts, by_id, tiles):
+    """O1197: the exit portal of a city's own area led to the town's temple a few steps away and said nothing: it goes. O1216
+    (owner 2026-12-28, "waypoint duplicado"): so does the exit portal of every copy of every hunt, which stood beside the
+    waypoint seal and led to the city; the seal's window has the city in it (campaign_core.lua K.cityRow). A district's exit
+    stays, it leads back to the city and no waypoint stands there"""
     n = 0
-    for rec in conts:
-        for crec in rec['cities']:
-            res = by_id[crec['area']]['res']
-            ex = res.get('exit')
-            if not ex:
-                continue
-            at = tuple(ex['at'])
-            for t in {id(q): q for q in (tiles.get(at), res['tiles'].get(at)) if q}.values():
-                keep = [it for it in t['items'] if it[1].get('aid') != ex['aid']]
-                n += len(keep) != len(t['items'])
-                t['items'] = keep
-            res['exit'] = None
+    gone = [crec['area'] for rec in conts for crec in rec['cities']]
+    gone += [cp['area'] for rec in conts for zr in rec['zones'] for cp in zr['copies']]
+    for area in gone:
+        res = by_id[area]['res']
+        ex = res.get('exit')
+        if not ex:
+            continue
+        at = tuple(ex['at'])
+        for t in {id(q): q for q in (tiles.get(at), res['tiles'].get(at)) if q}.values():
+            # a city's own portal has the exit's action id and no goal; a copy's lost the id (world_continent.py copy_tile)
+            # and has a goal
+            keep = [it for it in t['items'] if not it[1].get('tele') and it[1].get('aid') != EXIT_AID]
+            n += len(keep) != len(t['items'])
+            t['items'] = keep
+        res['exit'] = None
     return n
 
 
@@ -2377,6 +2390,21 @@ def _config_rows(name, pattern):
 ROCK_FILL = 101     # the planner's rock (areaplan_build.lua): the fill round a hunt under the land
 
 
+SEA_FLOOR, UNDER_SEEN = 7, 2     # the client draws down to the surface from above it, and two floors down underground
+
+
+def last_seen(z):
+    """the deepest floor a player on floor z sees"""
+    return SEA_FLOOR if z <= SEA_FLOOR else min(15, z + UNDER_SEEN)
+
+
+def shows_through(tiles, q):
+    """O1216 (owner 2026-12-28, "pontos pretos dentro do mapa"): a floor below shows where q has no tile. The client draws
+    a tile n floors down n tiles down and right (the tile over (x, y, z) is (x + 1, y + 1, z - 1)), and from the surface
+    nothing underground at all: a cave under a hole of the surface left it black and counted as shown before"""
+    return any((q[0] - n, q[1] - n, q[2] + n) in tiles for n in range(1, last_seen(q[2]) - q[2] + 1))
+
+
 def seal_world(tiles, walk, owner, conts, grids, floors):
     """O974: no floor ends in the black: the pockets with no tile inside a continent take its rock (the void in the
     sky), and every tile round a walkable one of a continent floor that has nothing under it either takes the rock of
@@ -2424,7 +2452,7 @@ def seal_world(tiles, walk, owner, conts, grids, floors):
             q = (k[0] + dx, k[1] + dy, k[2])
             if q in tiles:
                 continue
-            if any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2])):
+            if shows_through(tiles, q):
                 continue     # a floor below shows through: an open edge, not the black
             put(q, g, k)
     return new
@@ -2746,6 +2774,53 @@ def reopen_blocked(tiles, walk, block_ids, starts, ids, soft=(), keep=(), portal
     return (blocked | pockets) - walk, cleared
 
 
+def open_cleared(surf, tiles, walk, cleared, dropped, block_ids):
+    """O1216 (owner 2026-12-28, "falhas em bordas, pontos pretos dentro do mapa"): reopen_blocked took the gravel edge off
+    a tile and left the mountain beside it: its edge is what draws the mountain, so the mountain ended in a straight cut
+    and showed a black square. The rock beside a cleared tile (a ground whose edge blocks: the mountain, a cave's rock)
+    becomes the floor of that tile, and the edge is laid round it, one tile further off -> the tiles that changed ground"""
+    turned = set()
+    for q in sorted(cleared):
+        g, f = tiles[q]['ground'], surf.family(q)
+        if f is None or not surf.walkable.get(f, True):
+            continue
+        for dx, dy in C.D8:
+            n = (q[0] + dx, q[1] + dy, q[2])
+            h = surf.family(n)
+            if h is None or n in walk or surf.walkable.get(h, True):
+                continue
+            if not set((surf.edge(f, h) or {}).values()) & block_ids:
+                continue
+            tiles[n]['ground'] = g
+            tiles[n]['items'] = []
+            if tiles[q].get('beach'):
+                tiles[n]['beach'] = tiles[q]['beach']
+            turned.add(n)
+    if not turned:
+        return turned
+    ps = WCN.mountain_edge(surf)
+    for k in sorted(redo_round(tiles, turned)):
+        was = list(tiles[k]['items'])
+        surf.lay(k)
+        lack = sorted(WCN.mountain_want(tiles, k, ps) - {i for i, _a in tiles[k]['items']})
+        tiles[k]['items'] = [(i, {}) for i in lack] + tiles[k]['items']
+        if k in walk and any(i in block_ids for i, _a in tiles[k]['items']):
+            old = {i for i, _a in was}      # a way stays a way: no blocking piece it did not carry
+            tiles[k]['items'] = [it for it in tiles[k]['items'] if it[0] not in block_ids or it[0] in old]
+    # a tile that lost its edge, or the rock's place with none, is floor again where a way touches it
+    todo = [k for k in sorted(redo_round(tiles, turned)) if (k in turned or k in dropped) and k not in walk
+            and not any(i in block_ids for i, _a in tiles[k]['items'])]
+    more = True
+    while more:
+        more = False
+        for k in list(todo):
+            if any((k[0] + dx, k[1] + dy, k[2]) in walk for dx, dy in C.D8):
+                walk.add(k)
+                todo.remove(k)
+                more = True
+    return turned
+
+
 def mend_world(surf, tiles, walk, owner, conts, grids, floors, skip):
     """O974: the last pass before the QA, after the copies: seal, unify and lay again, then lay every tile whose edge
     pieces are missing -> (sealed, painted, laid)"""
@@ -2810,7 +2885,7 @@ def seal_land_black(surf, tiles, owner, conts, grids, deep):
     sea_fams |= {surf.fam.get(g) for g in every}
 
     def shows_below(q):
-        return any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2]))
+        return shows_through(tiles, q)
     new = set()
     for k in sorted(tiles):
         g = tiles[k].get('ground')
@@ -2830,12 +2905,15 @@ def seal_land_black(surf, tiles, owner, conts, grids, deep):
     return new
 
 
-VIEW_X, VIEW_Y = 8, 6    # O1063: the client draws 8 tiles each side across and 6 up and down round the player
+# O1063: how far round the player the client draws. O1216 (owner 2026-12-28, "pontos pretos pra preencher"): the engine
+# sends 14 tiles across and 10 up and down (Map::maxClientViewportX / Y) and one row more on the far sides, and a wide
+# game window shows them; the 8 x 6 of before is the smallest window
+VIEW_X, VIEW_Y = 15, 11
 
 
 def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
     """O1063: the black a player sees: every position of the given floors with no tile and no floor below showing
-    through (a tile n floors down draws n tiles up and left, the shows_below rule of world_faults), within `view`
+    through (shows_through), within `view`
     (across, up and down) of a walkable tile of its floor -> sorted [(x, y, z)]"""
     import numpy as np
     vx, vy = view
@@ -2852,14 +2930,13 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
         x1, y1 = int(w[:, 0].max()) + vx, int(w[:, 1].max()) + vy
         H, W = y1 - y0 + 1, x1 - x0 + 1
         occ = np.zeros((H, W), dtype=bool)
-        for z2 in range(z, 16):
+        for z2 in range(z, last_seen(z) + 1):
             if z2 not in by_z:
                 continue
             a = by_z[z2]
-            for e in sorted({0, z2 - z}):
-                xs, ys = a[:, 0] - e, a[:, 1] - e
-                m = (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
-                occ[ys[m] - y0, xs[m] - x0] = True
+            xs, ys = a[:, 0] + z2 - z, a[:, 1] + z2 - z
+            m = (xs >= x0) & (xs <= x1) & (ys >= y0) & (ys <= y1)
+            occ[ys[m] - y0, xs[m] - x0] = True
         # the view of every walkable tile: a box sum of the walkable cells (an integral image)
         wm = np.zeros((H + 1, W + 1), dtype=np.int32)
         np.add.at(wm, (w[:, 1] - y0 + 1, w[:, 0] - x0 + 1), 1)
@@ -3027,7 +3104,6 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
     only (with edges_only): those tiles alone are looked at (the tiles the round before laid again)
     -> {kind: [count, [up to keep positions]]}"""
     out = {k: [0, []] for k in FAULTS}
-    opened = getattr(surf, 'opened', None) or set()   # O988: the ways reopen_blocked cut through the gravel edge
     shore, _take, every = WCN.shore_sets(WG.audit_cfg(surf.client_pair))
     shore_ids = WCN.shore_ids_all(WG.audit_cfg(surf.client_pair)) if shore else set()
     m_pieces = WCN.mountain_edge(surf)
@@ -3044,7 +3120,7 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
         return any(r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] for r in rect_z.get(k[2], ()))
 
     def shows_below(q):
-        return any((q[0] + e, q[1] + e, z) in tiles for z in range(q[2] + 1, 16) for e in (0, z - q[2]))
+        return shows_through(tiles, q)
 
     def add(kind, k):
         row = out[kind]
@@ -3092,10 +3168,9 @@ def world_faults(tiles, walk, surf, floors, skip=(), keep=8, rects=None, edges_o
                 add('land_black', k)
         if not edges_only and ids & layered:
             add('cut_decor', k)
-        if not edges_only and g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles \
-                and (k[0] + 1, k[1] + 1, k[2]) not in opened:
+        if not edges_only and g == WCN.MOUNTAIN and WCN.mountain_cut(tiles, k, m_edge) and (k[0] + 1, k[1] + 1, k[2]) in tiles:
             add('mountain_cut', k)
-        if not edges_only and m_pieces and k not in opened and WCN.mountain_want(tiles, k, m_pieces) - ids:
+        if not edges_only and m_pieces and WCN.mountain_want(tiles, k, m_pieces) - ids:
             add('mountain_gap', k)
         if k not in walk:
             continue
@@ -3222,10 +3297,37 @@ def forge_hunts():
     return [('tale.%s.elite' % key, zone) for key, zone in rows]
 
 
-def campaign_places(cities, zones, tiles, walk, keep=()):
+# O1216 (owner 2026-12-28, "coisas atrás da árvore"): the Christmas tree is drawn 6 x 6 tiles, up and left of the tile
+# its item lies on (one right and one below the middle the place names, xmas_event_config.lua): from the middle, the
+# tiles TREE_COVER[0] .. TREE_COVER[1] both ways are behind it
+TREE_COVER = (-4, 1)
+TREE_REACH = 32     # tiles from the temple the tree may stand
+
+
+def tree_cover(t):
+    """the tiles the Christmas tree is drawn over when its place names t"""
+    a, b = TREE_COVER
+    return {(t[0] + dx, t[1] + dy, t[2]) for dx in range(a, b + 1) for dy in range(a, b + 1)}
+
+
+def plaza_shown(cities, areas, npcs):
+    """the tiles of the first city no big piece may hide: its NPCs, its waypoint seal, its portals, the buildings with
+    their doors and the ways in"""
+    if not cities:
+        return set()
+    c = cities[0]
+    res = next(a['res'] for a in areas if a['id'] == c['area'])
+    out = building_feet(res) | set(seal_tiles(c)) | {tuple(p['at']) for p in c.get('tp_portals') or ()}
+    out |= {tuple(n['at']) for n in c.get('npcs') or ()} | {tuple(n['at']) for n in npcs if n.get('city') == c['id']}
+    out |= {tuple(d) for r in res['buildings'] for d in list(r['door']) + list(r.get('outside') or ())}
+    return out | {tuple(c[k]) for k in ('temple', 'landing') if c.get(k)}
+
+
+def campaign_places(cities, zones, tiles, walk, keep=(), shown=()):
     """the rooms of the world places table (O969 "Rooms the world needs") the campaign gives, by place name: the
     Descent and raid portals, the Christmas tree and the Great Brazier (community_config.lua, O987) on the first city's
-    plaza (a clear 3 x 3, never a tile of `keep`: the city objects and their roulette strips), the gathering grounds by
+    plaza (a clear 3 x 3, never a tile of `keep`: the city objects and their roulette strips; the tree where it hides
+    none of these, none of `shown` and no other place), the gathering grounds by
     their tier's character level and the rumour grounds by their level, each a point off the camp in the zone whose band
     holds the level (the nearest band else). The rest stay NEEDS rows (server/README.md "Campaign phase 2")"""
     used = []
@@ -3254,8 +3356,13 @@ def campaign_places(cities, zones, tiles, walk, keep=()):
     out = {}
     if cities and cities[0].get('temple'):
         tp = tuple(cities[0]['temple'])
-        for name in ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'brazier.main'):
-            p = ring(tp, 24, lambda t: clear(t) and far(t, 4))
+        for name in ('portal.descent.main', 'portal.raid.main', 'brazier.main'):
+            p = ring(tp, 24, lambda t: clear(t) and far(t, 4) and t not in shown)
+            if p:
+                out[name] = p
+        hidden = set(keep) | set(shown) | set(used)
+        for name in ('xmas.tree',):
+            p = ring(tp, TREE_REACH, lambda t: clear(t) and far(t, 4) and not tree_cover(t) & hidden)
             if p:
                 out[name] = p
 
@@ -3467,6 +3574,8 @@ ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565
 TEMPLE_CLEAR = 5    # a roulette strip keeps this far from the temple tile (the runtime placers' offsets)
 ROULETTE_TRIES = 120  # lever spots tried for the straightest strip
 OBJECT_GAP = 2      # tiles between two placed objects (a walkable tile always between them)
+COURT_MAX = (15, 9)  # the roulette court is no larger, either way round
+COURT_STEP = 2      # O1216: rows of the roulette court this far apart (a free row to walk between two strips)
 
 
 def _find_aids(kind):
@@ -3488,6 +3597,64 @@ def required_objects():
             ('crafting', 'city', craft, 1),
             ('dummy', 'city', [(DUMMY, 0)], DUMMIES),
             ('roulette', 'main', roul, 1)]
+
+
+def building_feet(res):
+    """the tiles of every building of an area, walls and all"""
+    return {tuple(t) for r in res['buildings'] for t in r['foot']}
+
+
+def court_layouts(rows):
+    """O1216: the ways the roulettes stand together, best first: [{action id: (lever, [strip tile, ...])}] at 0, 0. Rows
+    COURT_STEP apart, the levers in one line and every strip straight from its lever; the two short ones share a row when
+    five rows do not fit; then the same turned (the levers side by side, the strips down)"""
+    rows = sorted(rows, key=lambda r: (-r[1], r[0]))
+
+    def lay(groups):
+        out = {}
+        for y, g in enumerate(groups):
+            x = 0
+            for aid, n in g:
+                out[aid] = ((x, y * COURT_STEP), [(x + 1 + k, y * COURT_STEP) for k in range(n)])
+                x += n + 2
+        return out
+    flat = [lay([[r] for r in rows])]
+    if len(rows) > 2 and rows[-1][1] + rows[-2][1] + 2 <= rows[0][1]:
+        flat.append(lay([[r] for r in rows[:-2]] + [rows[-2:]]))
+    return flat + [{a: ((l[1], l[0]), [(q[1], q[0]) for q in st]) for a, (l, st) in f.items()} for f in flat]
+
+
+def roulette_court(rows, pz, free, ground, anchor, keep=()):
+    """O1216 (owner 2026-12-28, "roletas desorganizadas"): one court for all the roulettes, rows: [(action id, strip length)]
+    -> {action id: (lever, strip)}, {} where no layout of court_layouts() fits. The whole rectangle and the tiles round the
+    levers are free plaza tiles (`free`); of the spots of a layout the one on the most even floor (the fewest tiles of
+    another ground than the court's commonest), then the nearest to `anchor`. No lever and no strip on a tile of `keep`"""
+    z = pz[4]
+    keep = {(t[0], t[1]) for t in keep}
+    ok = {(x, y) for x in range(pz[0] + 1, pz[2]) for y in range(pz[1] + 1, pz[3]) if free((x, y, z))}
+    for lay in court_layouts(rows):
+        cells = {q for l, st in lay.values() for q in [l] + st}
+        w, h = max(q[0] for q in cells) + 1, max(q[1] for q in cells) + 1
+        best = None
+        for y in range(pz[1] + 1, pz[3] - h + 1):
+            for x in range(pz[0] + 1, pz[2] - w + 1):
+                if (x, y) not in ok or not all((x + dx, y + dy) in ok for dy in range(h) for dx in range(w)):
+                    continue
+                if any((x + q[0], y + q[1]) in keep for q in cells):
+                    continue
+                count = {}
+                for dy in range(h):
+                    for dx in range(w):
+                        g = ground((x + dx, y + dy, z))
+                        count[g] = count.get(g, 0) + 1
+                off = w * h - max(count.values())
+                far = abs(2 * x + w - 1 - 2 * anchor[0]) + abs(2 * y + h - 1 - 2 * anchor[1])
+                if best is None or (off, far, y, x) < best:
+                    best = (off, far, y, x)
+        if best:
+            _off, _far, y, x = best
+            return {a: ((x + l[0], y + l[1], z), [(x + q[0], y + q[1], z) for q in st]) for a, (l, st) in lay.items()}
+    return {}
 
 
 def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
@@ -3522,11 +3689,12 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
                 + [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
             doors = [tuple(d) for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ())]
             busy = [b for b in busy + seal_tiles(crec) if b[2] == z]
+            indoors = building_feet(cres)       # O1216: the plaza's rectangle runs over the buildings round it
             placed = []
 
             def free_tile(t):
                 tile = tiles.get(t)
-                return bool(t in walk and tile and not tile['items'] and tile.get('flags', 0) & PC.FLAG_PZ)
+                return bool(t in walk and tile and not tile['items'] and tile.get('flags', 0) & PC.FLAG_PZ and t not in indoors)
 
             def fits(t, gap=OBJECT_GAP):
                 if not (pz[0] + 1 <= t[0] <= pz[2] - 1 and pz[1] + 1 <= t[1] <= pz[3] - 1):
@@ -3594,6 +3762,23 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
 
             depot = next((r for r in cres['buildings'] if r['kind'] == 'depot'), None)
             corners = [(pz[0], pz[1]), (pz[2], pz[1]), (pz[0], pz[3]), (pz[2], pz[3])]
+            # the crafting tables: a forge corner, the plaza corner farthest from the temple; the dummies the corner beside it
+            tp_ = crec['temple']
+            corner = max(corners, key=lambda c: (abs(c[0] - tp_[0]) + abs(c[1] - tp_[1]), c[1], c[0]))
+            other = (pz[0] + pz[2] - corner[0], corner[1])
+            anchor = (pz[0] + pz[2] - other[0], pz[1] + pz[3] - other[1], z)
+            # the roulettes of the main city stand together (roulette_court): in the paved square north of the plaza, which has
+            # no portal left where the city has no quarter (its middle, the landing, stays free); else on the plaza
+            court = {}
+            if first:
+                room = cres['zrect']['tproom']
+                rows = [(aid, ROULETTE_ITEMS[aid][1]) for _i, aid in req['roulette'][1]]
+                if not crec['tp_portals']:
+                    court = roulette_court(rows, room, free_tile, lambda t: tiles[t]['ground'],
+                                           ((room[0] + room[2]) / 2, (room[1] + room[3]) / 2), keep=[crec['landing']])
+                court = court or roulette_court(rows, pz, on_strip, lambda t: tiles[t]['ground'], anchor)
+            for lever, strip in court.values():
+                placed += [lever] + strip
             # the mailbox by the depot door
             if depot and depot['door']:
                 d = tuple(depot['door'][0])
@@ -3602,9 +3787,6 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
                     E('%s: no free plaza tile for the mailbox' % crec['area'])
                 else:
                     put('mailbox', MAILBOX, 0, t)
-            # the crafting tables: a forge corner, the plaza corner farthest from the temple
-            tp_ = crec['temple']
-            corner = max(corners, key=lambda c: (abs(c[0] - tp_[0]) + abs(c[1] - tp_[1]), c[1], c[0]))
             for item, aid in req['crafting'][1]:
                 t = next((t for t in cands((corner[0], corner[1], z)) if fits(t)), None)
                 if t is None:
@@ -3612,19 +3794,23 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
                     continue
                 put('crafting', item, aid, t)
             # the exercise dummies: the corner opposite the forge (in the protection zone)
-            other = (pz[0] + pz[2] - corner[0], corner[1])
             for k in range(DUMMIES):
                 t = next((t for t in cands((other[0], other[1], z)) if fits(t)), None)
                 if t is None:
                     E('%s: no free plaza tile for exercise dummy %d' % (crec['area'], k + 1))
                     break
                 put('dummy', DUMMY, 0, t)
-            # the roulettes of the main city: the lever, its strip two tiles off in a line across it (walkable: the
-            # prizes roll on it), each set OBJECT_GAP + 1 from the next, round the fourth corner of the plaza
+            # a roulette the court has no room for: a lever of its own and a strip beside it (walkable: the prizes roll on
+            # it), OBJECT_GAP + 1 from the next, round the fourth corner of the plaza
             if first:
-                anchor = (pz[0] + pz[2] - other[0], pz[1] + pz[3] - other[1], z)
                 for item, aid in req['roulette'][1]:
                     n = ROULETTE_ITEMS[aid][1]
+                    if aid in court:
+                        t, strip = court[aid]
+                        put('roulette', item, aid, t, strip=[list(s) for s in strip])
+                        places['roulette.%d' % aid] = dict(lever=dict(x=t[0], y=t[1], z=z),
+                                                           strip=[dict(x=s[0], y=s[1], z=z) for s in strip])
+                        continue
                     got = None
                     # the straightest strip of the first ROULETTE_TRIES levers that fit, then the nearest
                     tried = 0
@@ -3664,7 +3850,8 @@ def object_tiles(objects):
 
 def object_faults(world):
     """[message]: every object of required_objects() in every city it belongs to (in the city's area, the item with its
-    action id, the count), each with a walkable tile beside it; the roulettes' strips in the world places"""
+    action id, the count), each with a walkable tile beside it and none in a building; the roulettes' strips in the world
+    places, straight, the roulettes together (O1216); the Christmas tree hiding no NPC, object, seal, portal or door"""
     out = []
     cam = world['campaign']
     tiles, walk = world['tiles'], world['walk']
@@ -3674,6 +3861,8 @@ def object_faults(world):
     for ci, c in enumerate(cities):
         res = by_id[c['area']]['res']
         own = set(res['tiles'])
+        feet = building_feet(res)
+        courts = []
         have = {}
         for t in own:
             tile = tiles.get(t)
@@ -3697,12 +3886,35 @@ def object_faults(world):
                 for t in got:
                     if not any((t[0] + dx, t[1] + dy, t[2]) in walk for dx, dy in C.D8):
                         out.append('%s: %s %d at %s has no walkable tile beside it' % (c['id'], kind, item, t))
+                    if t in feet:
+                        out.append('%s: %s %d at %s stands in a building' % (c['id'], kind, item, t))
                 if kind == 'roulette':
                     p = places.get('roulette.%d' % aid)
                     lever = p.get('lever') if isinstance(p, dict) else None
                     if not lever or len(p.get('strip') or ()) != ROULETTE_ITEMS[aid][1] or \
                             (lever['x'], lever['y'], lever['z']) not in got:
                         out.append('%s: the roulette %d has no lever and strip in the world places' % (c['id'], aid))
+                        continue
+                    strip = [(q['x'], q['y'], q['z']) for q in p['strip']]
+                    if feet & set(strip):
+                        out.append('%s: the strip of the roulette %d runs into a building' % (c['id'], aid))
+                    if len({q[0] for q in strip}) > 1 and len({q[1] for q in strip}) > 1:
+                        out.append('%s: the strip of the roulette %d is no straight line' % (c['id'], aid))
+                    courts.append((lever['x'], lever['y'], strip))
+        # O1216: the roulettes stand together, their strips side by side
+        if courts:
+            xs = [q[0] for _x, _y, st in courts for q in st] + [x for x, _y, _s in courts]
+            ys = [q[1] for _x, _y, st in courts for q in st] + [y for _x, y, _s in courts]
+            size = sorted((max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
+            if size[1] > COURT_MAX[0] or size[0] > COURT_MAX[1]:
+                out.append('%s: the roulettes lie scattered over %d x %d tiles' % (c['id'], size[1], size[0]))
+    tree = places.get('xmas.tree')
+    if tree and cities:
+        behind = tree_cover(tree) & (plaza_shown(cities, world['areas'], world.get('npcs') or ())
+                                     | object_tiles(cam.get('objects') or ())
+                                     | {tuple(places[n]) for n in ('portal.descent.main', 'portal.raid.main', 'brazier.main') if n in places})
+        if behind:
+            out.append('%s: the Christmas tree at %s hides %s' % (cities[0]['id'], tuple(tree), sorted(behind)[:3]))
     return out
 
 

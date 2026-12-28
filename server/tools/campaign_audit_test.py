@@ -242,10 +242,12 @@ roofs = sum(a['res'].get('roof_tiles', 0) or 0 for a in world['areas'] if a['kin
 ok(roofs == 0, 'no roof tile')
 ok(world['land'] > 0, 'the continents have land')
 # O972: the land is one piece a continent (the world QA) and lies inside a continent's rectangle on its floor (the land
-# of an act whose link area stands on the floor of the continent before lies in that one's)
+# of an act whose link area stands on the floor of the continent before lies in that one's). O1216: the sea a player sees
+# from the coast may pass the rectangle by a few tiles, never a tile one can stand on
 rects = [(rec['layout']['rect'], rec['z']) for rec in world['conts']]
 far = [k for k, ai in world['owner'].items() if world['areas'][ai]['kind'] == 'land' and not world['areas'][ai].get('copy_of')
-       and not any(z == k[2] and r[0] <= k[0] <= r[2] and r[1] <= k[1] <= r[3] for r, z in rects)]
+       and not any(z == k[2] and r[0] - e <= k[0] <= r[2] + e and r[1] - e <= k[1] <= r[3] + e
+                   for e in (0 if k in world['walk'] else 4,) for r, z in rects)]
 ok(not far, 'the land keeps inside the continents (%d out, first %s)' % (len(far), far[:1]))
 
 # ---------------------------------------------------------------------------------------- NPCs
@@ -275,7 +277,10 @@ for z in cam['zones']:   # O1197: a seal beside the start of every copy, never u
         ok(len(seal) == 9 and all(t in world['walk'] for t in seal) and tuple(cp['start']) not in seal
            and max(abs(cp['waypoint'][0] - cp['start'][0]), abs(cp['waypoint'][1] - cp['start'][1])) <= WC.SEAL_START
            and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']), '%s: the seal at the start' % cp['area'])
-ok(cam['exits'] and all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
+        ok(not any(a.get('tele') for t in next(x['res'] for x in world['areas'] if x['id'] == cp['area'])['tiles']
+                   for _i, a in world['tiles'].get(t, {'items': ()})['items']), '%s: no exit portal beside the seal (O1216)' % cp['area'])
+ok(not [p for c in cam['cities'] for p in c['tp_portals'] if p['kind'] != 'district'], 'no portal to a hunt in a teleport room (O1216)')
+ok(all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
 # run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
 _mov = WG.house_movables()
 ok(world['house_of'] and not [t for t in world['house_of'] if any(i in _mov for i, _a in world['tiles'][t]['items'])],

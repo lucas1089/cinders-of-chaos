@@ -291,9 +291,12 @@ def area_nodes(tiles):
 
 def portal_spot(world, city, taken):
     """a tile for the portal of a sent map: walked from the city's arrival, everything round it open, clear of the other portals"""
+    import world_campaign as WC
     import world_gen as WG
     walk, tiles, start = world['walk'], world['tiles'], tuple(city['landing'])
     busy = [tuple(p['at']) for p in city['tp_portals']] + list(taken) + [start, tuple(city['temple'])]
+    # O1216: nor on the city's objects: the strips of the roulettes are open floor and may lie round the arrival
+    busy += sorted(WC.object_tiles((world.get('campaign') or {}).get('objects') or ()))
     seen, line = {start}, [start]
     for t in line:
         clear = all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) > 2 for b in busy if b[2] == t[2])

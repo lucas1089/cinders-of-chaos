@@ -57,10 +57,10 @@ BEACH = (2, 4)              # a band of the coast kind's ground this wide along 
 COAST_WIGGLE = 1.8          # the land's reach on the Earth moves this much by a quick noise (bays and capes of a few tiles)
 COAST_RUN = 6               # no straight run of coast longer than this (world_faults `coast_run`)
 COAST_WARP = 6.0            # the boundary between two coast kinds wanders this much
-# the coast kind by the biome of the nearest zone (its first word): rock round the mountain, the caves and the crypts,
-# earth round the swamps, snow round the snow; sand for the rest (forest, desert, shore, plains: the owner's wide sand)
-COAST_OF = (('rock', ('mountain', 'cave', 'crypt', 'vault', 'catacomb', 'hall', 'tomb', 'mine', 'stone', 'ruin')),
-            ('earth', ('swamp', 'bog', 'marsh', 'mud', 'fen')),
+# the coast kind by the biome of the nearest zone (its first word): earth round the swamps, snow round the snow; sand for
+# the rest (the owner's wide sand). O1216 (owner 2026-12-28): "as titles perto da água devem ser de praia": the coast of
+# the mountain, the caves and the crypts was flagstone with a rock shore, a grey pavement at the water; it is sand too
+COAST_OF = (('earth', ('swamp', 'bog', 'marsh', 'mud', 'fen')),
             ('snow', ('snow', 'ice', 'frost', 'glacier', 'tundra')))
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
@@ -1205,17 +1205,17 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12, keep=()):
     return changed
 
 
-def lay_shores(tiles, floors, cfg):
+def lay_shores(tiles, floors, cfg, only=None):
     """O976: the shore pieces of the O739 rule on every water tile (deep or ford) of the given floors that meets
     land, the coast of the sea included (before, the sea met the land with a plain cut). O980: the set of the tile's
-    coast kind (sand, rock, earth, snow; shore_kind) where it meets a coast band or the mountain -> water
-    tiles changed"""
+    coast kind (sand, rock, earth, snow; shore_kind) where it meets a coast band or the mountain. only: those tiles
+    alone -> water tiles changed"""
     shore, take, every = shore_sets(cfg)
     if not shore:
         return 0
     ids = shore_ids_all(cfg)
     n = 0
-    for k in sorted(tiles):
+    for k in sorted(tiles if only is None else only):
         if k[2] not in floors:
             continue
         t = tiles[k]
