@@ -362,6 +362,11 @@ def chat_icon(kind):
     elif kind == 'grip':  # the resize corner
         for i in range(3):
             d.line(((12 - i * 4) * SS, 13 * SS, 13 * SS, (12 - i * 4) * SS), fill=rgba(IRON_H), width=SS)
+    elif kind == 'detach':  # an open box, an arrow out of its corner (the loot feed's own window, O1217)
+        for a, b in (((2, 5), (2, 12)), ((2, 12), (9, 12)), ((9, 12), (9, 9)), ((2, 5), (5, 5))):
+            d.line((a[0] * SS, a[1] * SS, b[0] * SS, b[1] * SS), fill=c, width=SS)
+        d.line((6 * SS, 8 * SS, 11 * SS, 3 * SS), fill=rgba(GOLD_L), width=2 * SS)
+        d.polygon([(7 * SS, SS), (13 * SS, SS), (13 * SS, 7 * SS)], fill=rgba(GOLD_L))
     return down(img, s, s)
 
 
@@ -384,7 +389,7 @@ def art():
     out[('bar', 'hotbar_btn_gear.png')] = button_sheet(lambda st: icon_gear(st))
     out[('panel', 'chatpanel_handle.png')] = chat_handle()
     out[('chat', 'chat_border.png')] = chat_border()
-    for kind in ('channels', 'private', 'close', 'caret', 'gear', 'grip'):
+    for kind in ('channels', 'private', 'close', 'caret', 'gear', 'grip', 'detach'):
         out[('chat', 'chat_%s.png' % kind)] = chat_icon(kind)
     return out
 
