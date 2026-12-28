@@ -682,8 +682,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_support_runes_art.py icons --check
           python3 -I client/tools/sprites/gen_support_runes_art_test.py
           python3 -I server/tools/install_supports_test.py
-          # the jewelry looks of pair 35 (icon set picks): things file, atlas size and chaos_jewelry.lua bases agree
+          # the 29 ring and necklace looks (nine PixelLab pictures, twenty drawn by code, O1241): atlas, things file and chaos_jewelry.lua bases agree
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art.py build --check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art_test.py
           # the owner's art of pair 26 (monster looks, wings, decoration): sheets, things file and picks match the spec
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_art.py build --check
           python3 -I client/tools/sprites/gen_owner_art_test.py
@@ -799,6 +800,7 @@ jobs:
           # the eight Vol. 5 swaps of pair 122 (O1060, not built yet): a synthetic set (a three-sheet sequence, a hold, a loop twice, three missiles) built into a synthetic step 8 output and read back, missiles 2 / 14 / 3 in place, the refusals, the committed table, sums, old sums, ids file, tags and HD rows (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_ground_fix_fx.py check
           # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
@@ -1359,6 +1361,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/hdfx_glow_patch_test.py
 
+      - name: HD effects play once from start to end (base patch 0275, owner bug 2026-12-28)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/hdfx_clock_patch_test.py
+
       - name: HD effects without flicker, nested glow and batch split (C++; headers from base patch 0243)
         if: env.CI_ALL == 'true'
         run: |
@@ -1675,6 +1681,14 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/windowsize_patch_test.py
 
+      - name: Fixed side panel option (base patch 0274, O1199)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/fixedpanel_patch_test.py
+
+      - name: Flat items under the creatures (base patch 0276, O1216)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/flat_items_patch_test.py
+
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
         run: |
@@ -1984,6 +1998,7 @@ jobs:
           python3 -I tools/forge/cutscene_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
+          python3 -I tools/forge/sync_test.py  # keeps the Forge and the game files up to date (O1184)
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
@@ -3126,6 +3141,8 @@ jobs:
           sh -n server/tools/chaos_crashlog.sh
           # off-site retention keeps the newest dump and data archive on the target (fake rsync, ssh and rclone)
           python3 -I server/tools/backup_offsite_test.py
+          # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
+          python3 -I server/tools/kit_crash_alert_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'
@@ -3736,6 +3753,7 @@ jobs:
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_shape_test.py   # the campaign's hunts are webs of rooms (O1110): spine, arms, loops, boss room, noise, copies
+          python3 -I server/tools/campaign_look_test.py   # the look of the campaign world on small tiles (O1216): roulettes in one court, the tree hides nobody, floors seen, opened ways, sand coasts
           python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
           python3 -I server/tools/world_extras.py check   # the maps sent from the Forge keep their rules (O1145)
           python3 -I server/tools/map_mechs_test.py   # mechanisms of a sent map (O1147): every kind, each refusal, the chest's worth, from the map to the Lua the server reads
@@ -4432,16 +4450,44 @@ jobs:
         with:
           path: chaos
 
-      - name: Check out the live pair (read only)
+      - name: Check out the base server (read only)
         uses: actions/checkout@v4
         with:
           ref: windows-assets
           path: assets
           sparse-checkout: |
-            things
             server
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
+
+      - name: Check out the live pair (read only)
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets-pair
+          sparse-checkout: |
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      # a pull request is held to the pair it declares, so a pair published for one pull request does not turn the others red;
+      # a push to main is held to the published tip, so main stays red until it declares that pair (O1265). Only a commit of
+      # the history of windows-assets is taken
+      - name: A pull request takes the pair it declares
+        run: |
+          set -euo pipefail
+          ref=$(python3 -I chaos/server/tools/client_pair.py assets-ref "$GITHUB_EVENT_NAME")
+          cd assets-pair
+          if [ "$ref" != windows-assets ] && [ "$ref" != "$(git rev-parse HEAD)" ]; then
+            tip=$(git rev-parse HEAD)
+            git fetch --quiet --no-tags --unshallow --filter=blob:none origin refs/heads/windows-assets
+            if ! git merge-base --is-ancestor "$ref" "$tip"; then
+              echo "::error::PAIR_ASSETS_COMMIT $ref of server/tools/client_pair.py is not a commit of windows-assets"
+              exit 1
+            fi
+            git checkout --quiet --detach "$ref"
+          fi
+          git log -1 --format='pair of windows-assets %h: %s'
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
       - name: Every engine src-patch applies to the real base server, waiting list of 0106, missiles of 0107 and melee skill of 0108 compiled and run
@@ -4483,9 +4529,10 @@ jobs:
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |
           set -euo pipefail
-          # the step above checked the sums of every file of assets/
+          (cd assets-pair && sha256sum --ignore-missing -c SHA256SUMS.parts)
           mkdir -p "$RUNNER_TEMP/pair"
-          cat assets/things/things-1098.tar.xz.part* | xz -d | tar -xf - -C "$RUNNER_TEMP/pair"
+          cat assets-pair/things/things-1098.tar.xz.part* | xz -d | tar -xf - -C "$RUNNER_TEMP/pair"
+          python3 -I chaos/server/tools/client_pair.py assets-check "$RUNNER_TEMP/pair/Tibia.dat"
           python3 -m venv /tmp/fxenv
           /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
           bash chaos/tools/ci/apt_install.sh luajit
@@ -4607,6 +4654,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_idle_breath.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The effect, missile and item fixes of the pair 121 audits sit at their ids (fix_fx_p122.py live, pair 122, O1034; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_fx_p122.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The 29 ring and necklace looks sit at their ids (gen_jewelry_art.py live, O1241; the twenty drawn ones pending until pair 126)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_jewelry_art.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The seventeen recoloured donor monsters sit at their ids (gen_donor2_monsters.py live, pair 122, O1062; pending before)
@@ -4643,6 +4692,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/forge_objects.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The redrawn Plague Pit and Caltrop Scatter (gen_ground_fix_fx.py live; pending until pair 127)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_ground_fix_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
           python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)

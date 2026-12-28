@@ -262,6 +262,7 @@ Chaos.storage = {
 	weaponStrike = 7100028, -- 1 while a spell's scripted weapon strike is dealt (ChaosSpell.weaponStrike; weapon_styles.lua leaves it out of the melee skill rule)
 	dungeonQueueLock = 7100030, -- (os.time of the last queue join; anti spam)
 	bountyWeekBonus = 7100300, -- bounty board (bounty.lua): 7100300 - 7100309 reserved; week key of the last weekly bonus
+	bountyRefund = 7100301, -- O1250: day x 100 + band x 10 + slot of the last contract that gave a bought reroll back (bounty.lua)
 	riftRun = 7100400, -- rifts (rift.lua): 7100400 - 7100409 reserved; +0 tier of the key of a run in progress, +1..+3 its modifiers, +4 start, +5 sealed rifts in a row without a stronger key (pity)
 	lootFilter = 7100500, -- loot filter settings of the character, packed in one value (lootfilter_core.lua F.pack); 7100500 - 7100509 reserved
 	newPlayer = 7100250, -- new-player kit, welcome, milestones and tutorial island (newplayer*.lua): 7100250 - 7100269 reserved
@@ -657,6 +658,12 @@ Chaos.tables.marriage = "chaos_marriage"
 -- reference server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module
 -- (tests/bargain_test.lua checks it). No storage: the state lives in the rift run.
 ChaosOpcodes.bargain = 139
+-- Slaughtering Grounds (O1177, waves from four gates; client game_slaughter; slaughter.lua, slaughter_core.lua,
+-- slaughter_config.lua, sql/chaos_slaughter.sql): opcode 135 was free in the reference server list, the base client's
+-- ExtendedIds, every ChaosOpcodes value and every client module (tests/slaughter_test.lua checks it). No storage
+ChaosOpcodes.slaughter = 135
+Chaos.tables.slaughter = "chaos_slaughter"
+Chaos.tables.slaughterPending = "chaos_slaughter_pending"
 -- Ember Easter (O924, the Easter event; client game_easter; easter_event.lua, easter_event_core.lua, easter_event_config.lua;
 -- docs/PASCOA.md): opcode 143 was free in the reference server list, the base client's ExtendedIds (140 is 0x8C),
 -- every ChaosOpcodes value and every client module, two above the next free number 141 so a parallel event can take it
@@ -1359,6 +1366,9 @@ Chaos.storage.gentleDeath = 7102740
 -- Tutorial reset (newplayer_core.lua NP.takeSnapshot / NP.tutorialReset): the character as it was when the tutorial
 -- island began, put back when it leaves. Storages 7102750 - 7102779 (NP.SNAP)
 Chaos.storage.tutorialSnapshot = 7102750
+-- Seasons (season.lua S.settleJoin, O1186): the season whose join this save of the character holds (wiped, kit given), until the
+-- join is settled. Storages 7102745 - 7102749
+Chaos.storage.seasonJoin = 7102745
 
 -- Classes (docs/CLASSES.md). Logic in classes.lua (ChaosClasses), the ascension in ascension.lua, the migration of the
 -- old vocations in class_migration.lua, the combat mechanics in thief_combat.lua (Thief line), berserker_combat.lua (Rage,

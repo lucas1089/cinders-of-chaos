@@ -93,6 +93,10 @@ eq(K.helloOn(nil), true, "an old hello without a field counts as on")
 eq(#K.validate({opcode = 129, maxLabels = 1, kinds = {"forge"}, find = {forge = {38820, 38820}, nope = {1}}, findMax = 0}), 3,
 	"find: an id twice, an unknown kind, findMax")
 local byAid = K.findKinds(cfg)
+for _, aid in ipairs(cfg.find.roulette) do -- O1197: a bare lever reads as decoration
+	local l = cfg.foundLabels[aid]
+	check(l and l.en ~= "" and l.pt ~= "" and l.en ~= l.pt, "roulette " .. aid .. " has a text in both languages")
+end
 eq(byAid[18562], "roulette", "the boss roulette lever is a roulette"); eq(byAid[38826], "forge", "the weaponsmith table is a forge")
 local fcfg = {kinds = {"roulette", "forge"}, find = {roulette = {18562, 18565}, forge = {38820}}, findMax = 2}
 local fp, flog = K.foundPoints(fcfg, {points = {
@@ -183,6 +187,11 @@ do
 	os.remove(path)
 	eq(#p, 3, "two found points and the registered one")
 	eq(p[1][4], "roulette", "the found lever"); eq(p[2][4], "forge", "the found table"); eq(p[2][3], 6, "its floor")
+	local lever
+	for _, l in ipairs(X.build().l) do
+		lever = lever or (l[1] == 40 and l[2] == 41 and l) or nil
+	end
+	check(lever and lever[4] == "Boss Roulette" and lever[5] == "Roleta dos Chefes", "O1197: a roulette's lever says what it is")
 	eq(#printed, 10, "every other action id of find named once in the log")
 	print = function(l) printed[#printed + 1] = l end
 	X.build()

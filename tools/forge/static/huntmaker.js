@@ -88,7 +88,7 @@
   }
   // ---------------------------------------------------------------- the steps
   const num = (path, label, v, lo, hi, step1) => `<label class="obj-f"><span>${label}</span><input class="input" type="number" data-n="${path}" min="${lo}" max="${hi}"${step1 ? ` step="${step1}"` : ''} value="${v}"></label>`;
-  const pic = (n) => `<img alt="" loading="lazy" src="/api/sprite/outfit?look=${(mon(n) || {}).look || 0}&dir=s&phase=0">`;
+  const pic = (n) => `<img alt="" loading="lazy" src="/api/sprite/monster?m=${encodeURIComponent(n)}&look=${(mon(n) || {}).look || 0}">`;
   const two = (k, label, area) => `<fieldset class="hm-two-lang"><legend>${label}</legend>${[['pt', 'Português'], ['en', 'Inglês']].map(([n, t]) => `<label class="obj-f"><span>${t}</span>${area ? `<textarea class="input" rows="4" data-t="${k}.${n}">${esc(q()[k][n])}</textarea>` : `<input class="input" maxlength="60" data-t="${k}.${n}" value="${esc(q()[k][n])}">`}</label>`).join('')}</fieldset>`;
   const VIEW = [
     () => `<h2>Que caçada é esta?</h2>

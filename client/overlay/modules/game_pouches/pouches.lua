@@ -1,8 +1,8 @@
 -- Store pouches (server data/scripts/chaos/pouches.lua, extended opcode 226, JSON {action, data}).
---   client -> server  open | sync | set {rules} | runebag (every `poll` seconds: what the purse's Rune Bag holds)
+--   client -> server  open | sync | set {rules} | tidy (Organize, O1196: the backpack's items into the pouches) | runebag (every `poll` seconds: what the purse's Rune Bag holds)
 --                     Auto Seller window (server autosell.lua): as_open | as_sync | sell | asrar {tier, on} |
 --                     aslist {op = add|remove|clear, item} | aspause {on} | asevery {minutes = 0|5|10|15|30|60}
---   server -> client  settings {rules, ids = {loot, orbs, keys} (client ids), titles, owned (on open), rarities, open}
+--   server -> client  settings {rules, ids = {loot, orbs, keys} (client ids), titles, owned (on open), rarities, open, saved}
 --                     autoseller {unlocked, needs, paused, interval, intervals, nextIn, tiers, list, slots, cooldown, cooldownMax, last, notice, open}
 --                     runebag {engine, counts = {[client id] = n}, bag, poll} (O509: the magic runes in the Rune Bag of the purse;
 --                       runebagcount.lua adds them to LocalPlayer:getInventoryCount, only when engine is true)
@@ -33,6 +33,7 @@ local function watchLanguage(fn)
 end
 local rules = V.normalize(nil)
 local ids, titles, owned, rarities = {}, {}, nil, {}
+local saved = nil -- false: the server says these rules were never saved (O1214)
 local updating = false
 local handlers = {}
 local reported = {}
@@ -82,7 +83,7 @@ local function refreshWindow()
   for i, name in ipairs(V.rarityOptions(rarities)) do combo:addOption(name, V.RARITY_IDS[i]) end
   combo:setCurrentIndex(V.rarityIndex(rules.minRarity))
   combo:setEnabled(rules.gear == true)
-  window.status:setText(V.statusText(owned, titles.loot))
+  window.status:setText(V.statusText(owned, titles.loot, saved))
   window.storeButton:setVisible(type(owned) == 'table' and not owned.loot)
   fitWindow()
   window:setText(titles.loot or tr('Loot Bag'))
@@ -371,6 +372,7 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   if msg.action ~= 'settings' then return end
   local d = msg.data
   rules = V.normalize(d.rules)
+  saved = d.saved
   if type(d.ids) == 'table' then ids = d.ids end
   if type(d.titles) == 'table' then titles = d.titles end
   if type(d.rarities) == 'table' then rarities = d.rarities end
@@ -393,6 +395,11 @@ end
 
 function toggleSettings()
   if window and window:isVisible() then hideSettings() else showSettings() end
+end
+
+-- O1196: the items of the backpack go to the pouches of their kind; the server moves them and answers with a chat line
+function organize()
+  send('tidy')
 end
 
 -- the Auto Seller sells everything in the Loot Bag (server autosell.lua, every 30 s); the server checks the unlock
@@ -442,6 +449,12 @@ local function hookMenu()
       local thing = useThing or lookThing
       if not thing or not thing.isItem or not thing:isItem() then return false end
       return V.isLootPouch(thing:getId(), lockFlag(thing), ids)
+    end))
+  gi.addMenuHook('chaosPouch', tr('Organize into the pouches'), safe('organize', function() organize() end),
+    safe('organizeCondition', function(_, lookThing, useThing)
+      local thing = useThing or lookThing
+      if not thing or not thing.isItem or not thing:isItem() then return false end
+      return V.canOrganize(thing:getId(), thing:isContainer(), thing:getPosition(), lockFlag(thing), ids)
     end))
 end
 

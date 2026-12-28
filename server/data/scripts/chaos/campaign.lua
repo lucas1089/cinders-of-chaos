@@ -353,6 +353,18 @@ function X.payAct(player, act)
 	return rw
 end
 
+-- O1192: has the story of this character come to an act (the act before it done, or the account finished the campaign)?
+-- An act this map does not have holds nothing back. Walking there early does not count.
+function X.reachedAct(player, actId)
+	local act = X.idx and X.idx.actById[actId]
+	local prev = act and X.idx.acts[act.index - 1]
+	return prev == nil or K.actDone(X.idx, actMask(player), prev.id) or X.accountDone(player)
+end
+
+function X.actName(player, actId)
+	return K.actLabel(X.idx.actById[actId], Chaos.lang and tostring(Chaos.lang(player)):sub(1, 2) == "pt")
+end
+
 -- the act done: its bit (the gate after it), its reward (O1038, with quests on), the campaign finished after the last act
 function X.completeAct(player, act)
 	local mask = actMask(player)
@@ -361,6 +373,9 @@ function X.completeAct(player, act)
 		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
 		if X.questsOn() and not act.post then
 			try("reward", X.payAct, player, act)
+		end
+		if ChaosUnlocks and ChaosUnlocks.run then -- O1192: the content of the next act opens
+			try("unlocks", ChaosUnlocks.run, player)
 		end
 	end
 	if act == X.idx.lastAct and storage(player, ST.finished) < 1 then
@@ -778,14 +793,19 @@ function X.instancesTick()
 	end
 end
 
+-- what is open to a character at a stone: its own waypoints and the first hunts of the city (K.openAt)
+local function openAt(player, stone)
+	return K.openAt(X.idx, stone and stone.city, isUnlocked(player), X.accountDone(player), actMask(player))
+end
+
 -- where a player may pick an instance: the start area of a zone (-> zone, copy) or a city waypoint stone (-> nil, nil,
--- true); false when neither
+-- the stone); nil when neither
 local function pickerSpot(player)
 	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
 	if zone then
 		return zone, cp
 	end
-	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange)
 end
 
 -- the picker list of the zone the player stands at (or of zone id z at a stone)
@@ -815,7 +835,7 @@ function X.pickInstance(player, d)
 	if not zone and stone and type(d.z) == "string" then
 		zone = X.idx.zoneById[d.z:sub(1, 64)]
 		if zone then
-			local okZ, why, boss = K.canGo(X.idx, zone.id, isUnlocked(player), X.accountDone(player), actMask(player))
+			local okZ, why, boss = K.canGo(X.idx, zone.id, openAt(player, stone), X.accountDone(player), actMask(player))
 			if not okZ then
 				return msg(player, false, why == "sealed" and M.sealed or M.closed, boss or "?")
 			end
@@ -845,10 +865,16 @@ function X.pickInstance(player, d)
 end
 
 -- ---------------------------------------------------------------- the waypoint window
-function X.sendList(player, city)
+function X.sendList(player, stone)
 	local done = X.accountDone(player)
+	local city = stone and stone.city
+	local rows = K.waypointRows(X.idx, openAt(player, stone), done)
+	local back = K.cityRow(stone, Chaos.t(player, M.city))
+	if back then
+		table.insert(rows, 1, back)
+	end
 	send(player, "list", {city = Chaos.placeNames(player, city and city.name or ""), skip = done and 1 or nil,
-		rows = Chaos.placeNames(player, K.waypointRows(X.idx, isUnlocked(player), done), {n = true, a = true})})
+		rows = Chaos.placeNames(player, rows, {n = true, a = true})})
 end
 
 function X.go(player, zoneId)
@@ -859,7 +885,14 @@ function X.go(player, zoneId)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
-	local zone, why, boss = K.canGo(X.idx, zoneId, isUnlocked(player), X.accountDone(player), actMask(player))
+	local city = K.cityOf(stone, zoneId)
+	if city then
+		player:getPosition():sendMagicEffect(cfg.effects.go)
+		player:teleportTo(P(city.temple))
+		P(city.temple):sendMagicEffect(cfg.effects.go)
+		return msg(player, true, M.toCity, city.name)
+	end
+	local zone, why, boss = K.canGo(X.idx, zoneId, openAt(player, stone), X.accountDone(player), actMask(player))
 	if not zone then
 		if why == "sealed" then
 			return msg(player, false, M.sealed, boss or "?")
@@ -1012,9 +1045,23 @@ local function stoneFree(pos)
 	return standable(pos)
 end
 
+-- O1197: a 3 x 3 waypoint seal of the map (a city's plaza, the start of a hunt); O1216: its middle tile opens the window
+local function useSeal(spot, city, hunt)
+	local tile = Tile(P(spot))
+	local ground = tile and tile:getGround()
+	if ground then
+		ground:setActionId(cfg.aid.waypoint)
+	end
+	X.stones[#X.stones + 1] = {pos = spot, city = city, range = cfg.stone.sealRange, hunt = hunt}
+	return true
+end
+
 local function placeStone(city)
 	local spot = city.waypoint
-	if not spot and city.temple then
+	if spot then
+		return useSeal(spot, city)
+	end
+	if city.temple then
 		for _, s in ipairs(K.stoneSpots(city.temple, cfg.stone.minRange, cfg.stone.maxRange)) do
 			local tile = Tile(P(s))
 			local old = tile and teleportOn(tile, cfg.aid.waypoint)
@@ -1058,6 +1105,20 @@ function X.writeSign(g)
 	end
 	print("[ChaosCampaign] act entry " .. tostring(g.id) .. ": no sign at " .. K.key(g.sign))
 	return false
+end
+
+-- O1197 (owner 2026-12-27): every teleport of the campaign map says where it leads (place_marks.lua sends the texts)
+function X.placeLabels()
+	if not (X.active() and X.idx) then
+		return {}
+	end
+	local portals = {}
+	for _, city in ipairs(X.idx.cities) do
+		for _, tp in ipairs(city.portals) do
+			portals[#portals + 1] = tp
+		end
+	end
+	return K.placeLabels(X.idx, X.stones, portals)
 end
 
 function X.setup()
@@ -1110,10 +1171,18 @@ function X.setup()
 			print("[ChaosCampaign] " .. city.id .. ": no free tile for the waypoint stone")
 		end
 	end
+	for _, zone in ipairs(idx.zones) do
+		for _, cp in ipairs(zone.copies) do
+			if cp.waypoint and useSeal(cp.waypoint, idx.cityById[zone.hub], zone) then
+				n.stones = n.stones + 1
+			end
+		end
+	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
 	-- the places of the stones and of each zone's first start, one line each: the UI tour video walks to them (tools/ci/ui_tour.sh)
-	for _, st in ipairs(X.stones) do
+	for i = 1, math.min(#X.stones, #idx.cities) do -- the cities' only
+		local st = X.stones[i]
 		print(string.format("[ChaosCampaign] stone %s at %d,%d,%d", tostring(st.city and st.city.id), st.pos.x, st.pos.y, st.pos.z))
 	end
 	for _, zone in ipairs(idx.zones) do
@@ -1245,7 +1314,9 @@ local function onStep(creature, item, position, fromPosition)
 	local aid = item and item:getActionId() or 0
 	if aid == cfg.aid.waypoint then
 		local stone = K.nearStone(X.stones, position, 0)
-		try("stone", X.sendList, player, stone and stone.city)
+		if not stone or K.opens(stone, position, fromPosition) then
+			try("stone", X.sendList, player, stone)
+		end
 		return true
 	end
 	if aid == cfg.aid.portal then

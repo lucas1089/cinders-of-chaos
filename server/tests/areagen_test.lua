@@ -163,6 +163,7 @@ for _, def in ipairs(cfg.areas) do
 		local other = {["Gallows Fledgling"] = "pack30/gibbet_fledgling", ["Barrow Haunt"] = "pack30/mound_haunt", ["Doomcrow Flock"] = "pack30/doomcrow_flock"}
 		local text = ""
 		for _, path in ipairs({name:lower():gsub(" ", "_"), "goblins/" .. name:lower():gsub(" ", "_"), "wildwood/" .. name:lower():gsub(" ", "_"),
+			"pack30/" .. name:lower():gsub(" ", "_"), "harvest/" .. name:lower():gsub(" ", "_"),
 			other[name] or ""}) do
 			local f = io.open("data/monster/monsters/chaos/" .. path .. ".xml", "r")
 			if f then
@@ -216,7 +217,7 @@ do
 	local pc = dofile("data/scripts/chaos/pace_config.lua")
 	local mechs = dofile("data/scripts/chaos/dungeon_mechs_config.lua") -- O1173: what the mechanism adds to a run
 	local function fileHp(name)
-		for _, folder in ipairs({"", "goblins/", "wildwood/", "pack30/"}) do
+		for _, folder in ipairs({"", "goblins/", "wildwood/", "pack30/", "harvest/"}) do
 			local f = io.open("data/monster/monsters/chaos/" .. folder .. name:lower():gsub(" ", "_") .. ".xml", "r")
 			if f then
 				local text = f:read("*a")
@@ -248,6 +249,13 @@ do
 		ok(r1.monsters >= 100, def.id .. string.format(": at least 100 monsters (%d)", r1.monsters))
 		ok(r1.monsters / #m.spawns >= 4, def.id .. string.format(": in packs (%.1f a pack)", r1.monsters / #m.spawns))
 		ok(r1.total >= 480 and r1.total <= 660, def.id .. string.format(": about 10 minutes at difficulty 1 (%d s)", math.floor(r1.total)))
+		-- O1182: who skips the mechanism waits for the gate instead: never quicker than doing it, and still inside the limit at 6
+		local mech = mechs.areas[def.id]
+		if mech and not mech.optional then
+			ok(mechs.yieldSeconds >= 1.5 * mech.seconds, def.id .. ": waiting for the gate is no short way (" .. mech.seconds .. " s)")
+			local waited = r6.total - mech.seconds + mechs.yieldSeconds
+			ok(waited <= 0.97 * def.dungeon.time, def.id .. string.format(": the gate gives way in time at 6 (%d s)", math.floor(waited)))
+		end
 		ok(r6.total <= 0.92 * def.dungeon.time, def.id .. string.format(": difficulty 6 inside the limit (%d s)", math.floor(r6.total)))
 		ok(r1.boss >= 120 and r1.boss <= 180, def.id .. string.format(": the boss 2-3 minutes at 1 (%d s)", math.floor(r1.boss)))
 		ok(r6.boss >= 270 and r6.boss <= 390, def.id .. string.format(": the boss 4.5-6.5 minutes at 6 (%d s)", math.floor(r6.boss)))
@@ -260,13 +268,14 @@ for _, def in ipairs(dungeons) do
 		levels[#levels + 1] = def.dungeon.level
 	end
 end
-eq(table.concat(levels, ","), "50,100,300,800,1000,1300,1600,2000", "the dungeons follow the levels")
+eq(table.concat(levels, ","), "50,100,300,800,1000,1300,1600,2000,400,700,1150", "the dungeons follow the levels")
 
 -- ====================================================================== the configured areas
 -- Fixed checksums: change them together with the config (python3 -I server/tools/areagen_export.py summary prints them).
 local SUMS = {emberdeep = 283372836, ossuary = 1221939955, cinderfall = 766991134, vault = 2125522065,
 	marrow = 1928818675, crucible = 26295666, sanctum = 1321453866, throne = 1082124787,
-	cellars = 1388340011, cloister = 1265770410, priory = 884342253}
+	cellars = 1388340011, cloister = 1265770410, priory = 884342253,
+	gaol = 645057939, barrow = 1205744060, masquerade = 1867330367}
 
 -- ground id -> family (stock and dark)
 local famOf = {}
@@ -856,7 +865,7 @@ do
 	eq(n2, n, "a second run replaces the monsters, never doubles them")
 	-- every generated dungeon: the gate seals its boss room (a walk from the boss over the walkable tiles of its floor,
 	-- the gate tiles blocked, never leaves the room)
-	for _, id in ipairs({"cellars", "cloister", "priory", "vault", "marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "vault", "marrow", "crucible", "sanctum", "throne", "gaol", "barrow", "masquerade"}) do
 		local a = AG.areas[id]
 		local q, walk = a.model.bossRoom, a.model.walk[a.model.bossRoom.z]
 		local blocked = {}
@@ -882,7 +891,7 @@ do
 		ok(#a.gate >= 3 and outside == 0, id .. ": the gate (" .. #a.gate .. " tiles) seals the boss room")
 	end
 	-- the deep dungeons 6-9: registered with their box, boss and the clear hook
-	for _, id in ipairs({"cellars", "cloister", "priory", "marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "marrow", "crucible", "sanctum", "throne", "gaol", "barrow", "masquerade"}) do
 		local a = AG.areas[id]
 		local dd = a.def.dungeon
 		local dg = DUNGEON_SYSTEM.Dungeons[dd.id]
@@ -946,6 +955,21 @@ do
 		eq(#made, 3, "difficulty 6: three pieces")
 		ok(made[1].rarity == 5 and made[1].level == 143, "difficulty 6: Legendary rarity, item level + 5")
 		eq(stats.dungeon_throne, 2, "two clears counted")
+		-- a leveling dungeon's chest goes by the level at the entry (O1182)
+		do
+			local c = AG.areas.cellars.def.dungeon
+			local clear = Chaos.dungeons.extra[c.id].onClear
+			eq(Chaos.dungeons.extra[c.id].chestUpTo, c.chest.upTo, "the limit is there for the entry and the window")
+			local level, was = c.chest.upTo + 5, bank
+			player.getLevel = function() return level end
+			clear(player, {difficulty = 1, level = c.chest.upTo})
+			ok(bank > was, "in at the limit, out above it: the chest opens")
+			was = bank
+			clear(player, {difficulty = 1, level = c.chest.upTo + 1})
+			eq(bank, was, "in above the limit: closed")
+			clear(player, {difficulty = 1})
+			eq(bank, was, "no entry level known: the level now")
+		end
 		eq(stats.dungeon_throne_top, 6, "the best difficulty")
 		eq(stats.dungeon_throne_d6, 1, "won on difficulty 6")
 		eq(Chaos.dungeons.extra[AG.areas.vault.def.dungeon.id].onClear, nil, "the Vault has no chest (unchanged)")

@@ -292,7 +292,7 @@ function K.foundPoints(cfg, found)
 		if kind and x and (per[aid] or 0) < max then
 			per[aid] = (per[aid] or 0) + 1
 			have[aid] = true
-			out[#out + 1] = {kind = kind, pos = {x = x, y = y, z = z}}
+			out[#out + 1] = {kind = kind, aid = aid, pos = {x = x, y = y, z = z}}
 		end
 	end
 	local missing = {}
@@ -306,6 +306,18 @@ function K.foundPoints(cfg, found)
 		logs[#logs + 1] = "no " .. byAid[aid] .. " mark: action id " .. aid .. " is not on the map"
 	end
 	return out, logs
+end
+
+-- the texts over the found objects (config foundLabels by action id, O1197) -> {{pos, en, pt}, ...}
+function K.foundLabels(cfg, points)
+	local out, names = {}, cfg.foundLabels or {}
+	for _, p in ipairs(points or {}) do
+		local l = p.aid and names[p.aid]
+		if l then
+			out[#out + 1] = {pos = p.pos, en = l.en, pt = l.pt}
+		end
+	end
+	return out
 end
 
 function K.payload(cfg, labels, objects, points)

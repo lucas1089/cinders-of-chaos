@@ -141,18 +141,18 @@ for _, key in ipairs(keys) do
 		eq(tonumber(t:match('mana="(%d+)"')), s.mana, key .. " mana")
 		eq(tonumber(t:match('groupcooldown="(%d+)"')), 2000, key .. " group cooldown")
 		local cd = tonumber(t:match('%scooldown="(%d+)"'))
-		-- 2, 4, 6 s, then one second a rung up to 13 s (O176, rotation_sim.py LADDER_COOLDOWNS)
+		-- even seconds from 2 to 14 (O1198, rotation_sim.py LADDER_COOLDOWNS): a cooldown ends with the 2 s group cooldown
 		if s.quest == 3 then
 			-- an ultimate has no rung: one fixed cooldown of 35 to 50 s (rotation_sim.py ULT_COOLDOWN)
 			ok(cd and cd >= 35000 and cd <= 50000 and cd % 5000 == 0, key .. " ultimate cooldown 35 to 50 s")
 		else
-			ok(cd and cd >= 2000 and cd <= 13000 and cd % 1000 == 0 and (cd > 6000 or cd % 2000 == 0), key .. " cooldown on the ladder")
+			ok(cd and cd >= 2000 and cd <= 14000 and cd % 2000 == 0, key .. " cooldown on the ladder")
 		end
 		-- a line spell quest spell (quest = 1..3) is taught by its quest only
 		eq(t:match('needlearn="(%d)"'), s.quest and "1" or "0", key .. " needlearn")
 		if s.quest then
 			eq(s.level, ({500, 800, 1200})[s.quest], key .. " quest level")
-			if s.quest == 1 then eq(tonumber(t:match('%scooldown="(%d+)"')), 13000, key .. " quest 1 cooldown") end
+			if s.quest == 1 then eq(tonumber(t:match('%scooldown="(%d+)"')), 14000, key .. " quest 1 cooldown") end
 		end
 		if s.shape == "around" or (s.shape == "drawn" and s.at == "self") then -- drawn: O1079
 			eq(t:match('selftarget="1"') ~= nil, true, key .. " is self-targeted")

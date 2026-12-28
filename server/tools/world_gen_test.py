@@ -514,10 +514,19 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     fs.both = True
     f0 = WC_.world_faults(ft, fw, fs, {7})
     ok(f0['void_edge'][0] == 20 and f0['unbordered'][0] == 12, 'the fault check sees the edge and the plain cut: %s' % f0)
-    st = {(x, y, 6): dict(ground=351, items=[], flags=0) for x in range(6) for y in range(3)}
+    st = {(x, y, 6): dict(ground=351, items=[], flags=0) for x in range(-1, 6) for y in range(-1, 3)}
     st.update({(x, 1, 5): dict(ground=WC_.STAIR_TOP if x == 2 else 919, items=[], flags=0) for x in range(3)})
     f1 = WC_.world_faults(st, {(2, 1, 5)}, WG.Surface(st, {(2, 1, 5)}, [], 116, stock=True), {5})
     ok(f1['void_edge'][0] == 0, 'the top of a stair at a hill edge is no fault, the floor below shows there')
+    # O1197: the waypoint seal beside a start under leaves covers the least of them, never a tile with an id
+    lt = {(x, y, 7): dict(ground=351, items=[(3611, {})], flags=0) for x in range(9) for y in range(9)}
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) == (4, 2, 7), 'a start under loose decoration still gets its seal, the nearest place')
+    for x_ in range(3):
+        for y_ in range(4, 7):
+            lt[(x_, y_, 7)]['items'] = []
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) == (1, 5, 7), 'a free 3 x 3 goes first')
+    lt = {p_: dict(v_, items=[(1387, {'aid': 9})]) for p_, v_ in lt.items()}
+    ok(WC_.zone_seal_spot((4, 4, 7), lt, set(lt)) is None, 'never over a tile with an id')
     new_ = WC_.seal_world(ft, fw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)))],
                           [types.SimpleNamespace(ridge_ground=WC_.ROCK_FILL)], {7})
     painted_ = WC_.unify_floors(fs, ft, fw, {7}, set())
@@ -563,7 +572,9 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(sorted(art) == ['earth', 'rock', 'sand', 'snow'] and all(
         len(d['pieces']) == 12 and len(d['shore']) == 19 for d in art.values()), 'four coast kinds with their pieces')
     ok([WCN.coast_kind_of(b) for b in ('forest', 'swamp_bog', 'cave', 'crypt', 'snow_field', 'desert', None)] ==
-       ['sand', 'earth', 'rock', 'rock', 'snow', 'sand', 'sand'], 'the coast kind by the biome of the zone')
+       ['sand', 'earth', 'sand', 'sand', 'snow', 'sand', 'sand'],
+       'the coast kind by the biome of the zone; no flagstone at the water (O1216)')
+    ok(WC_.VIEW_X >= 16 and WC_.VIEW_Y >= 12, 'the black is filled as far as the engine sends the map (14 x 10, one more, and one for a mountain square, O1216)')
     deep = min(wtake)
     ct = {}
     for x in range(16):
@@ -638,7 +649,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok(o_todo and o1['no_piece'] == o2['no_piece'] and o1['no_piece'][0] < len(o_todo),
        'world_faults over the laid tiles only: the same no_piece as a whole pass: %s %s' % (o1['no_piece'], o2['no_piece']))
     # O1063 (owner's crop of Campos de Varn, 2026-12-21): the sea a few tiles wide round the land and the black past it
-    # in the player's view; view_black counts it (a floor below showing through is no black), fill_view_black lays the
+    # in the player's view; view_black counts it, fill_view_black lays the
     # deep sea past the sea and the rock past the land
     vt = {}
     for x in range(-2, 8):
@@ -647,12 +658,12 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                 vt[(x, y, 7)] = dict(ground=3152, items=[], flags=0)
             elif x < 6:
                 vt[(x, y, 7)] = dict(ground=deep, items=[], flags=0, sea=1)
-    vt[(14, 12, 8)] = dict(ground=3152, items=[], flags=0)      # shows through at 13, 11 of floor 7
+    vt[(10, 9, 8)] = dict(ground=3152, items=[], flags=0)       # O1216: a cave never shows through the surface, the client draws no floor under it
     vw = {k for k, t in vt.items() if t['ground'] == 3152 and k[2] == 7}
     vsurf = WG.Surface(vt, vw, [], 116, stock=True)
     vb = WC_.world_faults(vt, vw, vsurf, {7}, view=True)
     seen_ = (6 + 2 * WC_.VIEW_X) * (6 + 2 * WC_.VIEW_Y)
-    ok(vb['view_black'][0] == seen_ - 8 * 10 - 1 and WC_.world_faults(vt, vw, vsurf, {7})['view_black'][0] == 0,
+    ok(vb['view_black'][0] == seen_ - 8 * 10 and WC_.world_faults(vt, vw, vsurf, {7})['view_black'][0] == 0,
        'view_black: the black in view of the land, past the sea and its open east side: %s' % vb['view_black'][0])
     vnew = WC_.fill_view_black(vsurf, vt, vw, {}, [dict(z=7, layout=dict(rect=(0, 0, 5, 5)), theme='earth')],
                                [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {7}, deep)
@@ -663,19 +674,18 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
        'filled: the sea goes on past the sea, the rock past the land, no black left: %d sea %d rock' % (len(sea_), len(rock_)))
     # O1083: a black position whose neighbours all show the floor below has no tile to walk out from: it takes the ground
     # of the nearest tile
-    it = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(3) for y in range(3)}
+    it = {(x, y, 6): dict(ground=3152, items=[], flags=0) for x in range(3) for y in range(3)}
     iw = set(it)
     for x in range(-WC_.VIEW_X - 1, 4 + WC_.VIEW_X):
         for y in range(-WC_.VIEW_Y - 1, 4 + WC_.VIEW_Y):
-            if (x, y, 7) not in it and (x, y) != (5, 1):
-                it[(x, y, 8)] = dict(ground=3152, items=[], flags=0)
-    it.pop((6, 2, 8), None)     # the other tile that would show at 5, 1
+            if (x, y, 6) not in it and (x, y) != (5, 1):
+                it[(x - 1, y - 1, 7)] = dict(ground=3152, items=[], flags=0)     # shows at x, y of floor 6
     isurf = WG.Surface(it, iw, [], 116, stock=True)
-    ok(WC_.view_black(it, iw, {7}) == [(5, 1, 7)], 'one black position alone: %s' % WC_.view_black(it, iw, {7}))
-    inew = WC_.fill_view_black(isurf, it, iw, {}, [dict(z=7, layout=dict(rect=(0, 0, 2, 2)), theme='earth')],
-                               [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {7}, deep)
-    ok(inew == {(5, 1, 7)} and it[(5, 1, 7)]['ground'] == WCN.MOUNTAIN and not WC_.view_black(it, iw, {7}),
-       'a black position alone is filled from the nearest tile: %s' % inew)
+    ok(WC_.view_black(it, iw, {6}) == [(5, 1, 6)], 'one black position alone: %s' % WC_.view_black(it, iw, {6})[:9])
+    inew = WC_.fill_view_black(isurf, it, iw, {}, [dict(z=6, layout=dict(rect=(0, 0, 2, 2)), theme='earth')],
+                               [types.SimpleNamespace(ridge_ground=WCN.MOUNTAIN)], {6}, deep)
+    ok(inew == {(5, 1, 6)} and it[(5, 1, 6)]['ground'] == WCN.MOUNTAIN and not WC_.view_black(it, iw, {6}),
+       'a black position alone is filled from the nearest tile: %s' % sorted(inew)[:9])
     # O1083: a long mud road over the rift floor (no edge between the two) turns to bare earth there and stays mud on
     # the grass; before, unify_floors left a road over its cap with a plain cut
     def road_world():
@@ -777,7 +787,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     # copies: 8 for the prologue and act I, the same layout moved, every copy reached from its entry, 400 players
     by = {a['id']: a for a in wc['areas']}
     # the way on to the next act (the hole of a link between two acts, a gate portal, a travel portal) is in copy 0
-    # only: a copy's players go back by the exit portal and take their hub's portal room (server/README.md)
+    # only: a copy's players go back by the waypoint at its start (server/README.md)
     onward = {tuple(x['at']) for x in cam['entries']}
     for z in cam['zones']:
         n = 8 if z['act'] in ('prologo', 'ato1') else 4
@@ -786,10 +796,13 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
         for c in z['copies'][1:]:
             res = by[c['area']]['res']
             dx, dy = c['dx'], c['dy']
+            # O1216: the way from the land into copy 0 can be opened through its rock; the copies have no land beside them
+            wide = {k for k in src['tiles'] if k in wc['opened_round'] or (k[0] + dx, k[1] + dy, k[2]) in wc['opened_round']}
+            ok(len(wide) <= 60, '%s: only the ground beside an opened way may differ (%d tiles)' % (c['area'], len(wide)))
             same = len(res['tiles']) == len(src['tiles']) and all(
                 (k[0] + dx, k[1] + dy, k[2]) in res['tiles'] and
-                res['tiles'][(k[0] + dx, k[1] + dy, k[2])]['ground'] == t['ground'] and
-                (k in onward or
+                (k in wide or res['tiles'][(k[0] + dx, k[1] + dy, k[2])]['ground'] == t['ground']) and
+                (k in onward or k in wide or
                  [i for i, _a in res['tiles'][(k[0] + dx, k[1] + dy, k[2])]['items']] == [i for i, _a in t['items']])
                 for k, t in src['tiles'].items())
             ok(same and res['walk'] == {(k[0] + dx, k[1] + dy, k[2]) for k in src['walk']} and
@@ -803,13 +816,16 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                '%s: room for 400 players at once (%d)' % (z['id'], z['capacity']))
             ok(z['spawns_per_copy'] * 2 >= z['players_per_copy'] and all(c['spawns'] == z['spawns_per_copy'] for c in z['copies']),
                '%s: a spawn block per 2 players in every copy (%d blocks)' % (z['id'], z['spawns_per_copy']))
-    # every copy has a portal from its hub's portal room when it is an act's first zone; no portal per hunt
-    tp = {p['target'] for c in cam['cities'] for p in c['tp_portals']}
-    firsts = [a['zones'][0] for a in cam['acts']]
-    ok(all(c['area'] in tp for z in cam['zones'] if z['id'] in firsts for c in z['copies']),
-       'the portal room of a city leads to every copy of its acts\' first zones')
-    ok(not [t for t in tp if any(t == z['id'] or t.startswith(z['id'] + '_c') for z in cam['zones'] if z['id'] not in firsts)],
-       'no portal into a zone other than an act\'s first one (no hunt teleport room)')
+    # O1216: the waypoint leads to every copy of every hunt and the quarters are reached on foot: no portal in a city, no
+    # exit portal in a hunt or a quarter (the first city's portal court belongs to the server, cityportals.lua)
+    ok(not [p for c in cam['cities'] for p in c['tp_portals']], 'no portal to a hunt or a quarter in a city')
+    ok(not [m for c in cam['cities'] for m in WC.district_faults(c, wc['walk'])], 'every quarter is reached on foot from its city')
+    ok(not [d['id'] for c in cam['cities'] for d in c['districts'] if by[d['id']]['res'].get('exit')], 'no quarter keeps its exit portal')
+    ok(not [c['area'] for z in cam['zones'] for c in z['copies'] if by[c['area']]['res'].get('exit')
+            or any(a.get('tele') for k in by[c['area']]['res']['tiles'] for _i, a in wc['tiles'].get(k, {'items': ()})['items'])],
+       'no copy of a hunt keeps its exit portal: the seal at its start leads back')
+    ok(all(c.get('waypoint') for z in cam['zones'] for c in z['copies']) and all(c.get('waypoint') for c in cam['cities']),
+       'every copy of every hunt and every city has its seal, the one way between them')
     ok(cam['hunt_teleport_room'] is False, 'campaign mode lays no hunt teleport room')
     hg = [n for n in cam['npcs'] if n['kind'] == 'wandering_paths']
     ok(len(hg) == 1 and hg[0]['city'] == 'ostenvale' and hg[0]['name'] == 'Guia das Sendas' and
@@ -832,7 +848,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
            '%s: the depot lockers carry the town id %d' % (crec['id'], crec['town']))
         ok(all(tuple(o['at']) not in wc['walk'] and
                any((o['at'][0] + dx, o['at'][1] + dy, o['at'][2]) in wc['walk']
-                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine),
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1)) for o in mine if o['kind'] != 'waypoint'),   # O1197: the seal is walked on
            '%s: every object blocks its own tile and has a walkable tile beside it' % crec['id'])
     roul = [o for o in objs if o['kind'] == 'roulette']
     ok(len(roul) == len(WC.ROULETTE_ITEMS) and len({o['city'] for o in roul}) == 1,

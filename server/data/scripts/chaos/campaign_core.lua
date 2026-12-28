@@ -88,7 +88,7 @@ function K.index(data, cfg, skip)
 	end
 	local idx = {world = data.world, name = data.name, acts = {}, actById = {}, zones = {}, zoneById = {}, areaToCopy = {},
 		gates = {}, gateByAid = {}, cities = {}, cityById = {}, actBoss = {}, bossNames = {}, firstZoneOfAct = {},
-		entries = {}, open = not (cfg and cfg.sealed)}
+		entries = {}, exits = {}, open = not (cfg and cfg.sealed)}
 	local bitsMax = cfg and cfg.storage and (cfg.storage.waypointKeys * cfg.storage.bitsPerKey) or 90
 	if #data.acts > 30 then
 		return nil, "more than 30 acts (one storage bit each)"
@@ -131,7 +131,7 @@ function K.index(data, cfg, skip)
 			end
 			local cp = {copy = tonumber(c.copy) or #zone.copies, area = c.area, dx = tonumber(c.dx) or 0, dy = tonumber(c.dy) or 0,
 				box = {tonumber(box[1]), tonumber(box[2]), tonumber(box[3]), tonumber(box[4])}, start = start,
-				cap = math.max(1, tonumber(c.cap) or 50), zone = zone}
+				cap = math.max(1, tonumber(c.cap) or 50), zone = zone, waypoint = K.pos(c.waypoint)} -- its seal (O1197)
 			zone.copies[#zone.copies + 1] = cp
 			zone.byCopy[cp.copy] = cp
 			if type(c.area) == "string" then
@@ -191,6 +191,10 @@ function K.index(data, cfg, skip)
 			en.sign, en.signId, en.text = K.pos(e.sign), tonumber(e.sign_id), e.text
 		end
 		idx.entries[#idx.entries + 1] = en
+	end
+	-- O1197: the exit portals of the zones and districts (they lead to the city), for the text over them
+	for _, e in ipairs(type(data.exits) == "table" and data.exits or {}) do
+		idx.exits[#idx.exits + 1] = K.pos(e)
 	end
 	-- an act without a gate after it (the last act): the boss of its last zone with a boss
 	for _, act in ipairs(idx.acts) do
@@ -652,6 +656,35 @@ function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
 	return zone
 end
 
+-- O1216 (owner 2026-12-28, 16 hunt portals in one teleport room): the first zone of every act a city serves is open at the
+-- city's waypoint from the start, as its portals were; the acts themselves ask what they always asked. isUnlocked(zone)
+-- -> the same question with those zones in it
+function K.openAt(idx, city, isUnlocked, accountDone, mask)
+	local start = {}
+	for _, id in ipairs(city and city.serves or {}) do
+		local zone = idx.firstZoneOfAct[id]
+		if zone and K.actOpen(idx, id, mask, accountDone) then
+			start[zone] = true
+		end
+	end
+	return function(zone)
+		return start[zone] == true or isUnlocked(zone)
+	end
+end
+
+-- the way back to the city in the window of a hunt's seal: the row, and the city a "go" of that row names (or nil).
+-- stone = {pos, city, hunt = zone}; only the city of that very seal
+K.CITY_ROW = "city:"
+function K.cityRow(stone, label)
+	local city = stone and stone.hunt and stone.city or nil
+	return city and city.temple and {z = K.CITY_ROW .. city.id, n = city.name, a = label, c = 1} or nil
+end
+
+function K.cityOf(stone, z)
+	local row = K.cityRow(stone)
+	return row and row.z == z and stone.city or nil
+end
+
 -- the stone spots round a city temple: rings from minRange to maxRange, each ring north side first, west to east
 function K.stoneSpots(temple, minRange, maxRange)
 	local out = {}
@@ -667,6 +700,32 @@ function K.stoneSpots(temple, minRange, maxRange)
 	return out
 end
 
+-- is a position on the stone itself (a seal has nine tiles, O1197)?
+function K.onStone(s, p)
+	p = K.pos(p)
+	local r = s.range or 0
+	return p ~= nil and s.pos.z == p.z and math.abs(s.pos.x - p.x) <= r and math.abs(s.pos.y - p.y) <= r
+end
+
+-- O1216 (owner 2026-12-28: "é ativado onde o personagem está na foto", on a corner of the seal): only the middle tile of a
+-- seal opens the window, and only a step onto it from a tile beside it does (an arrival by teleport does not). A made
+-- stone (one tile) opens as it is
+function K.opens(stone, position, fromPosition)
+	if not stone then
+		return false
+	end
+	if (stone.range or 0) == 0 then
+		return true
+	end
+	return K.same(stone.pos, K.pos(position)) and not K.same(stone.pos, K.pos(fromPosition)) and K.beside(position, fromPosition)
+end
+
+-- one step apart, on the same floor?
+function K.beside(a, b)
+	a, b = K.pos(a), K.pos(b)
+	return a ~= nil and b ~= nil and a.z == b.z and math.abs(a.x - b.x) <= 1 and math.abs(a.y - b.y) <= 1
+end
+
 -- is a position within `range` of one of the stones (same floor)?
 function K.nearStone(stones, p, range)
 	p = K.pos(p)
@@ -674,7 +733,8 @@ function K.nearStone(stones, p, range)
 		return nil
 	end
 	for _, s in ipairs(stones or {}) do
-		if s.pos.z == p.z and math.abs(s.pos.x - p.x) <= range and math.abs(s.pos.y - p.y) <= range then
+		local r = range + (s.range or 0)
+		if s.pos.z == p.z and math.abs(s.pos.x - p.x) <= r and math.abs(s.pos.y - p.y) <= r then
 			return s
 		end
 	end
@@ -1066,6 +1126,40 @@ function K.actReward(qcfg, act, isLast, goldOf)
 	return out
 end
 
+-- O1193: what the quest giver says about the step a character is on. state = {mask, step, kills, level}. The talk step is done by
+-- asking her, so it tells the one after it. -> {act, key = a line of quests.brief, args (after the act's name), pay = {gold, items}} or nil
+-- once every act is done
+function K.brief(idx, qcfg, state, goldOf)
+	local act = K.currentAct(idx, state.mask or 0)
+	if not act then
+		return nil
+	end
+	local steps = K.questSteps(idx, act, qcfg)
+	local i = math.max(1, math.floor(tonumber(state.step) or 1))
+	local s = steps[i]
+	local kills = tonumber(state.kills) or 0
+	if s and s.kind == "talk" then
+		s, kills = steps[i + 1], 0
+	end
+	if not s then
+		return nil
+	end
+	local out = {act = act, pay = K.actReward(qcfg, act, act == idx.lastAct, goldOf)}
+	local hold = K.levelHold(idx, s, state.level)
+	if hold then
+		out.key, out.args = hold.zone and "hold" or "holdNo", {hold.need, hold.zone and hold.zone.name or nil}
+	elseif s.kind == "boss" then
+		out.key, out.args = "boss", {s.name}
+	else
+		local lo, hi = K.band(s.zone)
+		out.key, out.args = s.kind, {s.zone.name, lo or s.level or 0, hi or s.level or 0}
+		if s.kind == "kill" then
+			out.args[4], out.args[5] = s.count, math.min(kills, s.count)
+		end
+	end
+	return out
+end
+
 -- O1038: the party credit of a kill step. killer = the player of the kill event; members = its party (leader included, or
 -- nil); api: posOf, idOf, dealt(id) -> it damaged the monster, shared -> the party shares experience. The rule of
 -- mainquest_core.lua M.credited (the bounty board's and the spell quests'): a member counts on the killer's floor within
@@ -1420,6 +1514,35 @@ function K.actLabel(act, pt)
 	end
 	local roman = name:match("^Ato (%u+)$")
 	return roman and ("Act " .. roman) or name
+end
+
+-- the texts over the teleports of the campaign map (O1197, drawn by the client: place_marks.lua) -> {{pos, en, pt}, ...}
+-- stones = {{pos, city}}, portals = {{at, zone}}: a waypoint stone, a portal to a hunt, a way back to the city
+K.LABELS = {
+	stone = {en = "Waypoint: travel to the hunts", pt = "Pedra de viagem: ir para as caçadas"},
+	exit = {en = "Back to the city", pt = "Voltar à cidade"}
+}
+function K.placeLabels(idx, stones, portals)
+	local out = {}
+	local I18n = rawget(_G, "ChaosI18n")
+	local function add(pos, en, pt)
+		if pos then
+			out[#out + 1] = {pos = {x = pos.x, y = pos.y, z = pos.z}, en = en, pt = pt}
+		end
+	end
+	for _, s in ipairs(stones or {}) do
+		add(s.pos, K.LABELS.stone.en, K.LABELS.stone.pt)
+	end
+	for _, p in ipairs(portals or {}) do
+		local name = p.zone and p.zone.name
+		if name then
+			add(p.at, I18n and I18n.placeName and I18n.placeName("en", name) or name, name)
+		end
+	end
+	for _, e in ipairs(idx and idx.exits or {}) do
+		add(e, K.LABELS.exit.en, K.LABELS.exit.pt)
+	end
+	return out
 end
 
 -- a name inside a sentence: its leading article in lower case ("The Well Ghoul" -> "the Well Ghoul", "O Carniçal do Poço"

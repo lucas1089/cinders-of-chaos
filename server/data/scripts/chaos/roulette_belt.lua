@@ -34,7 +34,7 @@ ChaosRouletteStrips = ChaosRouletteStrips or {}
 local R = ChaosRoulette
 local K = ChaosPrizesCore
 
-R.AID = 47860 -- the action id of an item of the picture; 47861-47869 are free
+R.AID = 47860 -- the action id of an item of the picture; also of the prizes on show in the hall of the roulettes; 47861 and 47862 are that hall's portals, 47863-47869 are free
 R.belts = R.belts or {} -- [the script's action id] = the spin that runs there
 
 local FIRST_DELAY = 100 -- ms, the base's

@@ -32,7 +32,7 @@ eq(L.normalize({ lootMin = 5 }).lootMin, 5, 'the list floor is not capped')
 eq(#L.ROUTE_ROWS, 8, 'eight route rows')
 eq(s.routes.rare, 'show', 'default: Rare stays in bag') eq(s.routes.common, 'show', 'default: Common stays in bag')
 eq(s.routes.other, 'show', 'default: other loot stays in the bag')
-eq(L.normalize({ routes = { orbs = 'sell' } }).routes.orbs, 'show', 'an orb is never sold: the default')
+eq(L.normalize({ routes = { orbs = 'sell' } }).routes.orbs, 'loot', 'an orb is never sold: the default')
 eq(L.normalize({ routes = { magic = 'sell', rare = 'nope' } }).routes.magic, 'sell', 'a legal action stays')
 eq(L.normalize({ routes = { rare = 'nope' } }).routes.rare, 'show', 'an unknown action is the default')
 eq(#L.routeActions('orbs'), 4, 'orbs: no Sell option') eq(#L.routeActions('rare'), 5, 'rare: five options')
@@ -231,6 +231,141 @@ do
     eq(ge:find(name, 1, true) ~= nil, true, 'onGameEnd cancels ' .. name)
     eq(tm:find(name, 1, true) ~= nil, true, 'terminate cancels ' .. name)
   end
+end
+
+-- ---------------------------------------------------------------- the loot feed in its own window (O1217)
+do
+  local r = L.feedRect(nil, 1280, 600)
+  eq(r.x .. ',' .. r.y .. ',' .. r.width .. ',' .. r.height, '12,205,260,190', 'first place: left edge, half way down')
+  r = L.feedRect({ x = 5000, y = -40, width = 20, height = 5000 }, 1280, 600)
+  eq(r.x .. ',' .. r.y .. ',' .. r.width .. ',' .. r.height, '1150,0,130,600', 'kept on screen, inside its limits')
+  r = L.feedRect({ x = 0 / 0, y = 'x', width = math.huge }, 100, 80)
+  eq(r.x .. ',' .. r.y .. ',' .. r.width .. ',' .. r.height, '0,0,100,80', 'broken numbers, a tiny screen')
+  local f = L.feedSettings(nil, nil)
+  eq(f.detached, false, 'the feed starts in the chat')
+  eq(f.x, nil, 'no place yet')
+  local node = L.feedStore(nil, 'Vexa', { detached = true, x = 30, y = 40, width = 300, height = 200 })
+  f = L.feedSettings(node, 'Vexa')
+  eq(f.detached and f.x + f.y + f.width + f.height, 570, 'kept per character')
+  eq(L.feedSettings(node, 'Rook').detached, false, 'another character has its own')
+  eq(L.feedSettings({ Vexa = { detached = 'true', x = '7', y = '8' } }, 'Vexa').detached, true, 'text values of the settings file')
+end
+
+-- the real lootfilter.lua on a small fake engine: out of the chat, moved, resized, back, a relog
+do
+  local env = setmetatable({}, { __index = _G })
+  local Widget = {}
+  local function new(id, parent, w, h)
+    local o = setmetatable({ _id = id, _c = {}, _vis = true, _w = w or 100, _h = h or 20, _ml = 0, _mt = 0 }, Widget)
+    if parent then o._p = parent; parent._c[#parent._c + 1] = o; rawset(parent, id, o) end
+    return o
+  end
+  Widget.__index = function(_, k)
+    local v = rawget(Widget, k)
+    if v ~= nil then return v end
+    if type(k) == 'string' and (k:match('^set') or k:match('^add') or k == 'fill' or k == 'breakAnchors' or k == 'raise') then
+      return function() end
+    end
+  end
+  function Widget:getParent() return self._p end
+  function Widget:setParent(p)
+    for i, c in ipairs(self._p._c) do if c == self then table.remove(self._p._c, i) break end end
+    rawset(self._p, self._id, nil)
+    self._p = p; p._c[#p._c + 1] = self; rawset(p, self._id, self)
+  end
+  function Widget:setId(id) self._id = id end
+  function Widget:isDestroyed() return self._dead == true end
+  function Widget:destroy() self._dead = true end
+  function Widget:setVisible(v) self._vis = v and true or false end
+  function Widget:show() self._vis = true end
+  function Widget:hide() self._vis = false end
+  function Widget:isVisible() return self._vis end
+  function Widget:getWidth() return self._w end
+  function Widget:getHeight() return self._h end
+  function Widget:setSize(z) self._w, self._h = z.width, z.height end
+  function Widget:setMarginLeft(v) self._ml = v end
+  function Widget:setMarginTop(v) self._mt = v end
+  function Widget:grabMouse() self._grab = true end
+  function Widget:ungrabMouse() self._grab = false end
+
+  local root, content = new('root', nil, 1280, 600), new('content', nil, 380, 120)
+  local tab, online, node, sent, mobile = 'Local Chat', true, nil, 0, false
+  local signals = {}
+  env.g_game = { isOnline = function() return online end, getLocalPlayer = function() return { getName = function() return 'Vexa' end } end,
+    getProtocolGame = function() return { sendExtendedOpcode = function() sent = sent + 1 end } end, getContainers = function() return {} end }
+  env.g_app = { isMobile = function() return mobile end }
+  env.g_logger = { warning = function(m) eq(m, nil, 'no warning') end, info = function() end }
+  env.g_settings = { getNode = function() return node end, setNode = function(_, v) node = v end, save = function() end }
+  env.g_clock = { millis = function() return 0 end }
+  env.g_ui = { importStyle = function() end, createWidget = function(style, parent)
+    if style == 'LootChannelPanel' then
+      local p = new('lootChannelPanel', parent, 380, 120)
+      for _, id in ipairs({ 'list', 'listScroll', 'hint', 'detach' }) do new(id, p) end
+      return p
+    elseif style == 'LootFeedWindow' then
+      local w = new('lootFeedWindow', parent, 260, 190)
+      new('dock', new('header', w)); new('body', w); new('grip', w)
+      w._vis = false
+      return w
+    end
+    return new('w', parent)
+  end }
+  env.json = { encode = function() return '' end }
+  env.tr = function(t) return t end
+  env.connect = function(o, t) signals[o] = t end
+  env.disconnect = function() end
+  env.scheduleEvent = function() return {} end
+  env.addEvent, env.removeEvent = env.scheduleEvent, function() end
+  env.MouseLeftButton, env.AnchorTop, env.AnchorLeft = 1, 1, 2
+  env.modules = { game_interface = { getRootPanel = function() return root end },
+    game_console = { g_chat = { contentPanel = content, getCurrentTabName = function() return tab end } } }
+  local fh = assert(io.open(dir .. 'lootfilter.lua', 'r'))
+  local src = fh:read('*a'); fh:close()
+  -- the two private handlers the test drives
+  src = src .. '\nTEST = { start = onGameStart, stop = onGameEnd, tab = updatePanelVisibility }\n'
+  local chunk
+  if rawget(_G, 'setfenv') then chunk = assert(loadstring(src, 'lootfilter')); setfenv(chunk, env)
+  else chunk = assert(load(src, 'lootfilter', 't', env)) end
+  chunk()
+
+  env.TEST.start()
+  local panel = content.lootChannelPanel
+  eq(panel:isVisible(), false, 'in the chat, another tab: hidden')
+  tab = 'Loot'; env.TEST.tab()
+  eq(panel:isVisible(), true, 'in the chat, the Loot tab: shown')
+  eq(env.isFeedDetached(), false, 'not detached')
+
+  panel.detach.onClick()
+  local win = root.lootFeedWindow
+  eq(env.isFeedDetached() and panel:getParent() == win.body, true, 'the button takes the same panel out')
+  eq(win:isVisible(), true, 'the window shows')
+  eq(panel.detach:isVisible(), false, 'no detach button out there')
+  tab = 'NPCs'; env.TEST.tab()
+  eq(panel:isVisible() and win:isVisible(), true, 'shown whatever tab the chat is on')
+
+  eq(win.header.onMousePress(win.header, { x = 100, y = 100 }, 1), true, 'the press is taken')
+  win.header.onMouseMove(win.header, { x = 150, y = 60 })
+  eq(win.header.onMouseRelease(win.header), true, 'the release ends the drag')
+  eq(win._ml .. ',' .. win._mt, '62,165', 'moved')
+  win.header.onMouseMove(win.header, { x = 900, y = 60 })
+  eq(win._ml, 62, 'no move after the release')
+  win.grip.onMousePress(win.grip, { x = 0, y = 0 }, 1)
+  win.grip.onMouseMove(win.grip, { x = 40, y = -20 })
+  win.grip.onMouseRelease(win.grip)
+  eq(win._w .. ',' .. win._h, '300,170', 'resized')
+  eq(win.header._grab or win.grip._grab, false, 'the mouse is given back')
+
+  online = false; env.TEST.stop()
+  eq(win:isVisible(), false, 'gone at the logout')
+  online = true; env.TEST.start()
+  eq(win:isVisible() and win._ml == 62 and win._w == 300, true, 'back at the same place after a login')
+
+  win.header.dock.onClick()
+  eq(panel:getParent() == content and not win:isVisible(), true, 'the X puts it back in the chat')
+  eq(panel:isVisible(), false, 'and the NPCs tab is not covered')
+  eq(node.Vexa.detached, false, 'saved')
+  mobile = true; env.toggleFeed()
+  eq(env.isFeedDetached(), false, 'a phone keeps it in the chat')
 end
 
 if fails > 0 then os.exit(1) end

@@ -63,6 +63,13 @@ return {
 		kills = 1.0, level = 800, floor = 40, floorsPerHour = 90
 	},
 
+	slaughter = {
+		-- the Slaughtering Grounds (O1177, slaughter_config.lua): monsters of the tower's floors, so one hunt of the wave's
+		-- level at the tower's pace; 3 s between the waves and a rest of some 15 s every 5, the pauses of the tower. A run of
+		-- 25 waves is about 12 minutes. topLevel: the tower's loot level stops at its floor 120
+		pace = 1.0, waves = 25, seeds = 200, topLevel = 2200
+	},
+
 	dungeons = {
 		-- the generated dungeons (areagen_config.lua kind "dungeon"): 9.5 minutes at difficulty 1 and 13.7 at 6
 		-- (chaos_constants.lua Chaos.dungeons, the run model), 110 monsters of which 85% die before the boss

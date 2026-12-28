@@ -1037,7 +1037,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 1252,outfit,2x2,keep,8,8,8,8,0,0,18,21,18,21,2,2,
 1253,outfit,2x2,keep,8,8,8,8,0,0,17.5,20.5,17.5,20.5,1,1,
 1254,mount,2x2,report,0,0,0,0,0,0,10,25,10,25,7,3,not a body
-1255,other,3x3,report,0,0,0,0,0,0,-3.5,23,-3.5,23,16,2,not a player look
+1255,monster,3x3,report,0,0,0,0,0,0,-3.5,23,-3.5,23,16,2,monster look: reported apart
 1256,monster,3x3,report,0,0,0,0,0,0,13.5,24,13.5,24,14,4,monster look: reported apart
 1257,monster,2x2,report,0,0,0,0,0,0,2,24,2,24,7,8,monster look: reported apart
 1258,monster,2x2,report,0,0,0,0,0,0,7.5,23,7.5,23,5,5,monster look: reported apart
@@ -1198,7 +1198,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 1421,monster,5x5,report,0,0,0,0,0,0,-20.5,15.5,-20.5,15.5,12,7,monster look: reported apart
 1422,monster,5x5,report,0,0,0,0,0,0,-20.5,15.5,-20.5,15.5,12,7,monster look: reported apart
 1423,monster,5x5,report,0,0,0,0,0,0,-20.5,15.5,-20.5,15.5,12,7,monster look: reported apart
-1424,other,4x4,report,0,0,0,0,0,0,-2.5,12,-2.5,12,4,11,not a player look
+1424,monster,4x4,report,0,0,0,0,0,0,-2.5,12,-2.5,12,4,11,monster look: reported apart
 1425,other,4x4,report,0,0,0,0,0,0,7,20,7,20,2,2,not a player look
 1426,other,5x5,report,0,0,0,0,0,0,-16.5,18.5,-16.5,18.5,29,4,not a player look
 1427,other,4x4,report,0,0,0,0,0,0,-13.5,23,-13.5,23,14,2,not a player look
@@ -1520,7 +1520,7 @@ look,kind,size,action,old_dx,old_dy,new_dx,new_dy,shift_x,shift_y,before_x,befor
 2254,monster,2x2,report,0,0,0,0,0,0,14.5,22,14.5,22,4,3,monster look: reported apart
 2255,other,4x4,report,0,0,0,0,0,0,0,16,0,16,9,7,not a player look
 2256,other,1x1,report,0,0,0,0,0,0,18,26.5,18,26.5,5,3,not a player look
-2257,other,3x3,report,0,0,0,0,0,0,-6.5,19.5,-6.5,19.5,6,10,not a player look
+2257,monster,3x3,report,0,0,0,0,0,0,-6.5,19.5,-6.5,19.5,6,10,monster look: reported apart
 2258,other,3x3,report,0,0,0,0,0,0,2.5,15,2.5,15,7,7,not a player look
 2259,other,4x4,report,0,0,0,0,0,0,-4.5,14,-4.5,14,10,8,not a player look
 2260,other,2x2,report,0,0,0,0,0,0,14,24,14,24,7,5,not a player look

@@ -70,9 +70,34 @@ K.near = near
 -- How a person plays a dungeon run, one answer per look at the screen (the bots' `!tester dungeon`, nothing here moves anyone):
 -- first the monsters, nearest first, until the boss is unlocked (cfg.progressNeeded percent dead), then the boss.
 --   ctx = {pos = the player, percent = the kill counter, unlocked, ended, monster = {pos} the nearest live monster of the run or nil,
---          bossPos = the boss when it stands in the area or nil}
+--          bossPos = the boss when it stands in the area or nil,
+--          piece = the next piece of the dungeon's mechanism or nil (dungeon_mechs_core.lua K.nextPiece: {x, y, z, act, reach, optional, clientId, stack}),
+--          need = the percent that is enough}
+-- The mechanism is done on the way: when its next piece is no farther than the next monster, or once the kills are enough. A monster in
+-- reach comes first, except at a seal that is being held.
 -- Returns {mode, goal, why, area}: "walk" (go to the goal), "fight" (stand, the goal is in reach), "wait" (nothing to go to: the exit
--- teleport after a clear, the boss room that opens, a hint that comes).
+-- teleport after a clear, the boss room that opens, a hint that comes), "use" (the goal is the thing beside the player: clientId, stack),
+-- "stand" (stay here, the seal is being held). `reach`: how near the walk has to come (absent: 3).
+local function far(a, b)
+	return math.max(abs(a.x - b.x), abs(a.y - b.y)) + (a.z ~= b.z and 1000 or 0)
+end
+
+local function pieceGuide(ctx)
+	local p, m = ctx.piece, ctx.monster
+	if not p then
+		return nil
+	end
+	local reach = p.act == "use" and 1 or p.act == "stand" and math.max(1, (p.reach or 2) - 1) or 3
+	local there = near(ctx.pos, p, reach)
+	local enough = (ctx.need or 100) - (p.optional and 25 or 0) -- an optional one is worth nothing once the boss is there: done before
+	if m and not (p.act == "stand" and there) and (ctx.percent or 0) < enough
+		and (near(ctx.pos, m.pos, 3) or far(ctx.pos, p) > far(ctx.pos, m.pos)) then
+		return nil
+	end
+	return {area = "mechanism", goal = {x = p.x, y = p.y, z = p.z}, mode = there and p.act or "walk", reach = reach,
+		clientId = p.clientId, stack = p.stack, why = "the mechanism: " .. p.act}
+end
+
 function K.guide(ctx)
 	local out = {}
 	if ctx.ended then
@@ -80,6 +105,10 @@ function K.guide(ctx)
 		return out
 	end
 	if not ctx.unlocked then
+		local piece = pieceGuide(ctx)
+		if piece then
+			return piece
+		end
 		out.area = "monsters"
 		local m = ctx.monster
 		if not m then

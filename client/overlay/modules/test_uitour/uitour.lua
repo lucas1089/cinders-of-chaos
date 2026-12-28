@@ -530,6 +530,103 @@ local function campaignTour(view, done)
   later(1200, step)
 end
 
+-- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
+-- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
+local function slaughterTour(view, done)
+  local function feed(action, data)
+    ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), 135, json.encode({action = action, data = data}))
+  end
+  local curses = {{k = 'horde', r = 2, v = 2}, {k = 'frailty', r = 1, v = 6}}
+  local function hud(o)
+    local d = {w = 7, c = 6, st = 'wave', k = 4, n = 11, t = 74, all = 512, left = 3000, boss = false, xp = 10, loot = 20,
+      gold = 210691, items = 14, curses = curses, rest = 3}
+    for k, v in pairs(o or {}) do d[k] = v end
+    feed('hud', d)
+  end
+  local best = {}
+  for i, id in ipairs({3281, 3288, 3388, 3366, 3079, 3010, 3029, 3035}) do
+    best[i] = {id = id, n = i > 6 and 3 or 1, r = ({16, 10, 5, 5, 4, 4, 3, 0})[i], name = 'sample ' .. i}
+  end
+  local plan = {
+    {'slaughter_hud', function() hud() return 'a wave, two curses' end},
+    {'slaughter_boss', function() hud({w = 10, c = 9, k = 0, n = 5, t = 17, boss = true, rest = 1}) return 'a boss wave, time short' end},
+    {'slaughter_rest', function()
+      hud({st = 'rest', c = 10, w = 10, t = 38})
+      feed('rest', {w = 10, s = 38, lead = true, gold = 210691, items = 30, best = best, boss = false, xp = 10, loot = 20, fall = 50,
+        offers = {{k = 'swiftness', side = 'monster', r = 1, v = 8, xp = 6, loot = 3,
+            item = {id = 3281, name = 'Stormcharged Giant Sword of Frenzy', r = 4, kind = 'rare', tip = {name = 'Stormcharged Giant Sword of Frenzy'}}},
+          {k = 'elites', side = 'monster', r = 3, v = 30, xp = 6, loot = 29,
+            item = {id = 3388, name = 'Demon Armor of the Unhallowed Path', r = 5, kind = 'legendary', tip = {name = 'Demon Armor'}}}, {k = 'withering', side = 'player', r = 4, v = 40, xp = 30, loot = 16,
+            item = {id = 45971, name = 'Ring of the Third Choice', r = 16, kind = 'unique', tip = {name = 'Ring of the Third Choice'}}}}})
+      return 'three curses, the locked bag'
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then feed('hide') return done() end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(1200, step)
+end
+
+-- Test-only chat pictures (O1217, only=chat_preview): the Channels menu of the floating chat as a login leaves it, then the
+-- loot feed in its own window with sample kills of lootfilter.lua's own shape (opcode 238), then back in the chat.
+local function chatTour(view, done)
+  local function widget(id)
+    return assert(modules.game_interface.getRootPanel():recursiveGetChildById(id), 'no ' .. id)
+  end
+  local function kill(k)
+    local items = {}
+    for i, id in ipairs({3031, 3281, 3388, 3029}) do
+      items[i] = {n = i, id = id, c = i == 1 and 87 or 1, r = ({0, 5, 10, 0})[i], nm = 'sample ' .. i, left = 1}
+    end
+    ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), 238, json.encode({action = 'kill',
+      data = {k = k, m = 'Sample', look = {type = 35}, items = items}}))
+  end
+  local plan = {
+    {'chat_channels', function()
+      local names = {}
+      for _, t in ipairs(FloatChatLogic.barTabs(widget('consoleTabBar'))) do names[#names + 1] = t.name end
+      signalcall(widget('chaosFloatChat').header.channels.onClick, widget('chaosFloatChat').header.channels)
+      return 'tabs ' .. table.concat(names, ', ')
+    end},
+    {'loot_window', function()
+      for _, w in ipairs(g_ui.getRootWidget():getChildren()) do
+        if w:getClassName() == 'UIPopupMenu' then w:destroy() end
+      end
+      modules.game_lootfilter.setFeedDetached(true)
+      for k = 1, 3 do kill(900000 + k) end
+      return 'window ' .. tostring(widget('lootFeedWindow'):isVisible())
+    end},
+    {'loot_back', function()
+      modules.game_lootfilter.setFeedDetached(false)
+      local chat = modules.game_console.g_chat
+      chat:getTabByName('Loot'):select()
+      return 'window ' .. tostring(widget('lootFeedWindow'):isVisible())
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then return done() end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(3000, step)
+end
+
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
 -- then check server positions after prediction and animation have both stopped.
 local function walkTour(view, done)
@@ -765,6 +862,8 @@ local function tourView(view, done)
   end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
+  if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end

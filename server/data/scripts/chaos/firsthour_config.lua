@@ -79,10 +79,10 @@ return {
 			en = "The Arena is open from level 50. Hunts for your level: %s.",
 			pt = "A Arena abre a partir do nível 50. Caçadas do seu nível: %s."},
 		{key = "ascension", level = 100,
-			en = "Level 100: the Ascendant Oracle in the teleport room's market starts your ascension, and rifts, the Ember Descent and the Vocation Trials "
-				.. "are open. Archivist Maelis has a new tale at almost every level.",
-			pt = "Nível 100: o Oráculo Ascendente no mercado da sala de teleportes começa sua ascensão, e as Rifts, a Descida de Brasa e as Provas de Vocação "
-				.. "estão abertas. A Arquivista Maelis tem uma história nova em quase todo nível."},
+			en = "Level 100: the Ascendant Oracle in the teleport room's market starts your ascension, and the Vocation Trials "
+				.. "are open. The Infinity Tower waits in Act II of your story. Archivist Maelis has a new tale at almost every level.",
+			pt = "Nível 100: o Oráculo Ascendente no mercado da sala de teleportes começa sua ascensão, e as Provas de Vocação "
+				.. "estão abertas. A Infinity Tower espera no Ato II da sua história. A Arquivista Maelis tem uma história nova em quase todo nível."},
 		-- from here on: every band where the next system unlocks (2026-10-15); Adventure > Next Goals lists the goals
 		{key = "goals", level = 120,
 			en = "Lost? Adventure > Next Goals shows what to do at your level, why, where, and the gear path of your band. "
@@ -103,9 +103,9 @@ return {
 			pt = "Nível 250: a Prova de Vocação Cruel e os chefes de bolso das ilhas. Os Conquest Tokens de cada chefe compram os "
 				.. "únicos que você já viu."},
 		{key = "worldboss", level = 300,
-			en = "Level 300: world bosses every 6 hours, portals by the temples. The first kill of each major boss gives a passive "
+			en = "Level 300: world bosses every 6 hours, portals in the main city. The first kill of each major boss gives a passive "
 				.. "point. Hunts for your level: %s.",
-			pt = "Nível 300: chefes de mundo a cada 6 horas, portais perto dos templos. A primeira morte de cada grande chefe dá um "
+			pt = "Nível 300: chefes de mundo a cada 6 horas, portais na cidade principal. A primeira morte de cada grande chefe dá um "
 				.. "ponto passivo. Caçadas do seu nível: %s."},
 		{key = "merciless", level = 400,
 			en = "Level 400: the Merciless Vocation Trial; clear the Ember Descent and use your first Orb of Grafting.",

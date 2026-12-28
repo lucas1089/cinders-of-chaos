@@ -100,7 +100,7 @@ eq(F.color(gear(0)), nil, "no colour without rarity")
 -- (the Rarity Autoloot of before is gone: the whole rule set is free, the filter decides per item)
 eq(F.autoloot, nil, "the old Rarity Autoloot decision is gone")
 local R = F.routeDefaults()
-eq(R.supplies .. R.materials .. R.orbs, "showshowshow", "the basics stay in the bag by default (coins-only default)")
+eq(R.supplies .. R.materials .. R.orbs, "showlootloot", "O1195: materials and orbs go to the backpack by default, potions stay")
 eq(R.common .. R.uncommon .. R.magic, "showshowshow", "gear below Rare stays in the bag by default")
 eq(R.rare, "show", "Rare stays in the bag by default")
 eq(R.other, "show", "other loot stays in the bag by default (the fallback)")
@@ -131,7 +131,7 @@ eq(F.decide(gear(10), R, {explodes = false}), "loot", "Divine in an instance: lo
 eq(F.decide(info({gold = true, category = "currency"}), F.sanitizeRoutes({}), here), "loot", "gold is always taken")
 eq(F.decide(info({category = "other"}), R, here), "show", "junk stays in the bag")
 local sellAll = F.sanitizeRoutes({other = "sell", common = "sell", orbs = "sell", rare = "sell"})
-eq(sellAll.orbs, "show", "an orb row cannot sell: its default")
+eq(sellAll.orbs, "loot", "an orb row cannot sell: its default")
 eq(F.decide(info({category = "other"}), sellAll, here), "sell", "junk sold")
 eq(F.decide(info({category = "other"}), sellAll, {explodes = true, sellable = false}), "loot", "no NPC buys it: looted")
 eq(F.decide(gear(4), sellAll, here), "sell", "a Rare sold when the player says so")
@@ -158,7 +158,13 @@ local rt = F.unpackRoutes(F.packRoutes(hideAll))
 for _, r in ipairs(F.ROUTE_ROWS) do
 	eq(rt[r.key], hideAll[r.key], "routes round trip " .. r.key)
 end
-assert(F.packRoutes(sellAll) < 2 ^ 24, "24 bits")
+assert(F.packRoutes(sellAll) < 2 ^ 25, "24 bits and the mark")
+-- O1195: "show" on every row saved before is nobody's choice (a save of the display settings wrote it); saved now, it is one
+local allShow = {}
+for _, r in ipairs(F.ROUTE_ROWS) do allShow[r.key] = "show" end
+eq(F.unpackRoutes(F.packRoutes(allShow) - 2 ^ 24).orbs, "loot", "the old saved default follows the new default")
+eq(F.unpackRoutes(F.packRoutes(allShow)).orbs, "show", "show on every row, chosen now, stays")
+eq(F.unpackRoutes(F.packRoutes(hideAll) - 2 ^ 24).common, "hide", "an old choice stays")
 eq(F.unpackRoutes(7).supplies, "show", "a code 7 (no action) is the default")
 -- the presets set the routes
 eq(F.applyPreset("leveling").routes.common, "sell", "leveling sells Common gear")

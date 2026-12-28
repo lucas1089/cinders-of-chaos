@@ -342,16 +342,18 @@ Firewall (ufw example):
 
 | Port | What | Open to |
 |---|---|---|
+| 80/tcp, 443/tcp | website (HTTP/HTTPS, when hosted on this VPS) | everyone |
 | 7171/tcp | login server and status protocol | everyone |
 | 7172/tcp | game server | everyone |
-| 8090/tcp | login-screen services (HTTP) | everyone (or put it behind a reverse proxy on 443 and change the client URLs) |
+| 8090/tcp | login-screen services (HTTP) | localhost (when proxied on 443) or everyone |
 | 22/tcp | SSH | your addresses only |
 | 3306/tcp | MariaDB | nobody (localhost only) |
 
 ```
-sudo ufw default deny incoming && sudo ufw allow 22/tcp && sudo ufw allow 7171/tcp && sudo ufw allow 7172/tcp \
-  && sudo ufw allow 8090/tcp && sudo ufw enable
+sudo ufw default deny incoming && sudo ufw allow 22/tcp && sudo ufw allow 80/tcp && sudo ufw allow 443/tcp \
+  && sudo ufw allow 7171/tcp && sudo ufw allow 7172/tcp && sudo ufw enable
 ```
+(Add `sudo ufw allow 8090/tcp` only if the login-screen services are not proxied behind 443.)
 
 Behind gateways (section "Gateways and DDoS") 7171, 7172 and 8090 are open to the gateways only:
 `server/deploy/firewall/setup_backend_firewall.sh` adds that on top of this table.

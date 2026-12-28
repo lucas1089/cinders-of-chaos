@@ -472,7 +472,7 @@ local function infoOf(item, list)
 	if ChaosLootFilter and ChaosLootFilter.itemInfo then
 		local ok, li = pcall(ChaosLootFilter.itemInfo, item)
 		if ok and li then
-			info.category, info.rarity, info.unique = li.category, li.rarity, li.unique
+			info.category, info.rarity, info.unique, info.card = li.category, li.rarity, li.unique, li.card
 		end
 	end
 	if not info.category then
@@ -557,6 +557,26 @@ local function isFull(pouch)
 	return ok and full
 end
 
+-- O1214: what the loot filter needs to ask PO.claims for the items of one corpse, read once per step; nil when the owner carries no
+-- Loot Bag or never saved its rules
+function PO.claimCtx(player, pouches)
+	local saved = P.rulesSaved(player:getStorageValue(cfg().storage.lootRules))
+	local pouch = saved and (pouches or PO.carried(player)).loot or nil
+	if not pouch then
+		return nil
+	end
+	return {pouch = pouch, saved = true, rules = PO.rulesOf(player), list = autolootSet(player)}
+end
+
+-- true when the owner's saved Loot Bag rules take this item and the bag has a free slot (pouches_core.lua claims)
+function PO.claims(item, ctx)
+	if not ctx then
+		return false
+	end
+	ctx.full = isFull(ctx.pouch)
+	return P.claims(infoOf(item, ctx.list), ctx, sets(), cfg())
+end
+
 -- puts one corpse item into the first pouch of the plan (pouches_core.lua plan) that has room. Returns "pouch", kind | nil
 local function stowInto(pouches, kinds, item, container, notes)
 	for _, kind in ipairs(kinds) do
@@ -590,6 +610,53 @@ function PO.stow(player, item)
 	-- the sort after it may move up to cfg.sort.maxMoves items: one container update for the client (engine patch 0054)
 	local where = Chaos.containerBatch(player, stowInto, pouches, kinds, item, parent, {full = {}})
 	return where == "pouch"
+end
+
+-- Organize (O1196, owner 2026-12-27: "organizar" sends the items of the normal bag to their pouches; who bought a pouch late had to
+-- drag every orb): every item of the backpack and of the plain bags in it goes to the carried pouch of its kind. The Loot Bag takes
+-- nothing (it is one-way), and what lies in a pouch stays there. Returns the line for the player.
+local function tidy(player)
+	local c, s = cfg(), sets()
+	local pouches, any = PO.carried(player), false
+	pouches.loot = nil
+	any = next(pouches) ~= nil
+	local moved, full = {}, {}
+	local bp = player:getSlotItem(CONST_SLOT_BACKPACK)
+	if any and bp and bp:isContainer() then
+		local rules = PO.rulesOf(player)
+		local jobs, queue, i = {}, {bp}, 1
+		while queue[i] and i <= c.scanLimit do -- the list first: a move changes the bag that is read
+			local bag = queue[i]
+			i = i + 1
+			for _, item in ipairs(bag:getItems() or {}) do
+				if item:isContainer() then
+					if not PO.kindOfId(item:getId()) then
+						queue[#queue + 1] = item
+					end
+				else
+					local kind = P.plan(infoOf(item, {}), rules, s, c, pouches)[1]
+					if kind then
+						jobs[#jobs + 1] = {item = item, kind = kind, bag = bag}
+					end
+				end
+			end
+		end
+		for _, job in ipairs(jobs) do
+			if stowInto(pouches, {job.kind}, job.item, job.bag, {full = full}) then
+				moved[job.kind] = (moved[job.kind] or 0) + 1
+			end
+		end
+	end
+	return P.tidyText(c, moved, full, any, function(key, ...) return Chaos.t(player, key, ...) end)
+end
+
+function PO.tidy(player)
+	local text
+	Chaos.containerBurst(player, function() text = tidy(player) end) -- one update of each open bag, not one a move
+	if text then
+		player:sendTextMessage(MESSAGE_EVENT_ADVANCE or MESSAGE_INFO_DESCR, text)
+	end
+	return text
 end
 
 -- ---------------------------------------------------------------- onDropLoot (index cfg().dropIndex)
@@ -628,6 +695,7 @@ local function collect(monster, corpse)
 	end
 	local c = cfg()
 	local rules, list, s = PO.rulesOf(owner), autolootSet(owner), sets()
+	local claim = PO.claimCtx(owner, pouches) -- O1214
 	local looted, backpack, left, overflow = {}, 0, 0, 0
 	local notes = {full = {}, sortLater = {}}
 	-- the stow and the sort of one kill are one container update for the client (Chaos.containerBatch, engine patch
@@ -636,11 +704,11 @@ local function collect(monster, corpse)
 	Chaos.containerBurst(owner, function()
 		for _, item in ipairs(corpse:getItems() or {}) do
 			if not (ChaosLootFilter and ChaosLootFilter.allowsAutoLoot)
-					or ChaosLootFilter.allowsAutoLoot(owner, item, corpse) then
+					or ChaosLootFilter.allowsAutoLoot(owner, item, corpse, claim) then
 				local info = infoOf(item, list)
-				-- O749: the best drops always fly (loot_explosion.lua at 98); the pouches take only the basics
+				-- O749: the best drops fly (loot_explosion.lua at 98), unless the player's saved Loot Bag rules take them (O1214)
 				info.explode = ChaosLootExplosion ~= nil and ChaosLootExplosion.mustExplodeItem ~= nil
-					and ChaosLootExplosion.mustExplodeItem(item, corpse) or nil
+					and ChaosLootExplosion.mustExplodeItem(item, corpse) and not PO.claims(item, claim) or nil
 				local kinds, spilled = P.plan(info, rules, s, c, pouches)
 				if #kinds > 0 then
 					-- rolled now: the engine's rarity pass only reaches items still in the corpse (loot.lua finalizeRarity)
@@ -1055,7 +1123,8 @@ local function sendSettings(player, open)
 		titles[kind] = k.title
 	end
 	local rarities = ChaosRarity.storedNames()
-	Chaos.send(player, OPCODE, "settings", {rules = PO.rulesOf(player), ids = ids, titles = titles,
+	Chaos.send(player, OPCODE, "settings", {rules = PO.rulesOf(player),
+		saved = P.rulesSaved(player:getStorageValue(c.storage.lootRules)), ids = ids, titles = titles,
 		owned = open and PO.owned(player) or nil, rarities = rarities, rarityIds = ChaosRarity.storedIds(),
 		open = open and true or false})
 end
@@ -1125,6 +1194,10 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 	elseif msg.action == "runebag" then
 		if not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.runebag", 400) then
 			PO.sendRuneBag(player)
+		end
+	elseif msg.action == "tidy" then
+		if not ChaosRateLimit or ChaosRateLimit.allow(player, "pouches.tidy", 1500) then
+			PO.tidy(player)
 		end
 	elseif msg.action == "set" then
 		if ChaosRateLimit and not ChaosRateLimit.allow(player, "pouches.set", 200) then

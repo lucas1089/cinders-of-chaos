@@ -92,6 +92,7 @@ end
 function Item:getId() return self.id end
 function Item:getType() return ItemType(self.id) end
 function Item:getCount() return self.count end
+function Item:getActionId() return 0 end
 function Item:getName() return ItemType(self.id):getName() end
 function Item:getCustomAttribute(k) return self.attrs[k] end
 function Item:setCustomAttribute(k, v) self.attrs[k] = v end
@@ -169,7 +170,9 @@ Chaos.lang = function() return "en" end
 -- the other steps of the chain this test stands in for
 local world = {explodes = true}
 ChaosLootExplosion = {
-	mustExplodeItem = function(item) return world.explodes and ChaosRarity.rank(item.attrs.rarity or 0) >= 5 end,
+	mustExplodeItem = function(item)
+		return world.explodes and (ChaosRarity.rank(item.attrs.rarity or 0) >= 5 or item.attrs.chaos_unique ~= nil)
+	end,
 	explodesFor = function() return world.explodes end,
 }
 local PRICE = {[3976] = 10, [2400] = 50, [2401] = 60, [2402] = 70, [2229] = 0}
@@ -232,13 +235,13 @@ local function kill(p, contents)
 	return corpse, made
 end
 
--- 1. the defaults (coins only): gear Rare and below, supplies, orbs and junk stay in the bag; Legendary flies
+-- 1. the defaults: orbs and materials go to the backpack; gear Rare and below, supplies and junk stay in the bag; Legendary flies
 local p = newPlayer(1)
 local corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 3}, {29856, 2}, {2401, 1, {rarity = 4}}, {2402, 1, {rarity = 5}},
 	{3976, 4}, {2392, 1, {rarity = 3}}})
 eq(where(it[1], corpse, p), "bag", "Common gear: stays in bag by default")
 eq(where(it[2], corpse, p), "bag", "potions: stay in bag by default")
-eq(where(it[3], corpse, p), "bag", "orbs: stay in bag by default")
+eq(where(it[3], corpse, p), "backpack", "orbs: to the backpack by default, no pouch needed (O1195)")
 eq(where(it[4], corpse, p), "bag", "Rare: stays in bag by default")
 eq(where(it[5], corpse, p), "bag", "Legendary: back in the bag for the explosion")
 eq(where(it[6], corpse, p), "bag", "junk: stays in the bag (the fallback)")
@@ -252,6 +255,13 @@ ok(not F.allowsAutoLoot(p, it[4], corpse), "allowsAutoLoot refuses Rare under co
 local killMsg
 for _, s in ipairs(sent) do
 	if s.action == "kill" then killMsg = s end
+end
+do -- O1195: the essences, socket runes, tree jewels, vault keys and gems are materials: to the backpack too
+	local pm = newPlayer(77)
+	local corpseM, mats = kill(pm, {{60001, 1}, {60031, 1}, {60401, 1}, {51923, 1}})
+	for i, name in ipairs({"an essence", "a socket rune", "a tree jewel", "a vault key"}) do
+		eq(where(mats[i], corpseM, pm), "backpack", name .. ": to the backpack by default")
+	end
 end
 ok(killMsg and #killMsg.data.items == 7, "the loot row lists every item of the kill")
 eq(p:getStorageValue(Chaos.storage.shopRarityAutoloot), -1, "no store unlock was needed")
@@ -391,6 +401,59 @@ do
 		end
 		ok(not F.allowsAutoLoot(r, made[5], c), "bug 3: the pouches may not take the potions" .. tag)
 	end
+end
+
+-- 9. O1214 (owner 2026-12-28, "autoloot não está funcionando"): the Loot Bag's window said unique items and Legendary gear, and every
+-- one still flew to the ground. Rules the player saved are kept, by the real pouches.lua in the same chain; rules never saved change nothing
+do
+	local step = #callbacks
+	TYPES[32081] = {name = "loot bag", container = true, cap = 3}
+	dofile("data/scripts/chaos/pouches.lua")
+	ok(#callbacks > step, "pouches.lua is in the chain")
+	table.sort(callbacks, function(a, b) return a.prio < b.prio end)
+	local PO, PC, pcfg = ChaosPouches, ChaosPouchesCore, ChaosPouchesConfig
+	local h = newPlayer(9)
+	local bag = put(h.bp, newItem(32081, 1, {[pcfg.attr.owner] = h:getGuid()}))
+	local function at(item, c)
+		return item.parent == bag and "loot bag" or where(item, c, h)
+	end
+	local rulesKey = pcfg.storage.lootRules
+	local drops = {{2402, 1, {rarity = 5}}, {2392, 1, {rarity = 4, chaos_unique = "x"}}, {2401, 1, {rarity = 4}}, {3976, 2}}
+	-- never saved: O749 and the filter as before
+	local c, made = kill(h, drops)
+	eq(at(made[1], c), "bag", "rules never saved: the Legendary flies")
+	eq(at(made[4], c), "bag", "rules never saved: the filter's Show holds")
+	-- the owner's window
+	h.st[rulesKey] = PC.packRules({list = true, uniques = true, gear = true, minRarity = 5, overflow = true})
+	c, made = kill(h, drops)
+	eq(at(made[1], c), "loot bag", "gear from Legendary ticked: the Legendary is in the Loot Bag")
+	eq(at(made[2], c), "loot bag", "uniques ticked: the unique is in the Loot Bag")
+	eq(at(made[3], c), "bag", "a Rare is under the chosen rarity: left alone")
+	eq(at(made[4], c), "bag", "everything else is off: the junk stays")
+	-- one slot left: the second one flies, nothing goes to the backpack in its place
+	c, made = kill(h, {{2402, 1, {rarity = 5}}, {2402, 1, {rarity = 5}}})
+	eq(at(made[1], c), "loot bag", "the last slot")
+	eq(at(made[2], c), "bag", "a full Loot Bag: the next Legendary flies")
+	ok(F.flies(made[2], c), "and the explosion is told")
+	bag.items = {}
+	-- ticked basics win over Show, not over a row the player set to Hide
+	h.st[rulesKey] = PC.packRules({gear = true, minRarity = 1, other = true, overflow = true})
+	h.st[cfg.routeStorage] = F.packRoutes({common = "hide"})
+	c, made = kill(h, {{2400, 1, {rarity = 1}}, {2401, 1, {rarity = 4}}, {3976, 2}, {2392, 1, {rarity = 4, chaos_unique = "x"}}})
+	eq(at(made[1], c), "bag", "Common set to Hide in the filter stays")
+	eq(at(made[2], c), "loot bag", "Rare on Show, gear ticked: the Loot Bag takes it")
+	eq(at(made[3], c), "loot bag", "junk on Show, everything else ticked: the Loot Bag takes it")
+	eq(at(made[4], c), "bag", "uniques not ticked: the unique flies")
+	h.st[cfg.routeStorage] = F.packRoutes({rare = "explode"})
+	c, made = kill(h, {{2401, 1, {rarity = 4}}})
+	eq(at(made[1], c), "bag", "Rare set to Explode in the filter: the Loot Bag leaves it")
+	h.st[cfg.routeStorage] = nil
+	-- the bag in the depot: nothing is claimed
+	detach(bag)
+	c, made = kill(h, drops)
+	eq(at(made[1], c), "bag", "no Loot Bag carried: the Legendary flies")
+	ok(not PC.claims({id = 1, card = true, category = "other"}, {saved = true, rules = PC.defaults(pcfg)}, PC.sets(pcfg), pcfg),
+		"a card has no box in the window: it always flies")
 end
 
 -- 8. a corpse nobody owns: no decision, nothing moves

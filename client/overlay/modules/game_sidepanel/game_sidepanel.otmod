@@ -1,0 +1,15 @@
+Module
+  name: game_sidepanel
+  description: Fixed side panel under the minimap (O1199): equipment, backpack and skills always on screen; Options > Interface turns it off
+  author: Cinders of Chaos
+  sandboxed: true
+  autoload: true
+  autoload-priority: 1071
+  dependencies:
+    - client_chaos_theme
+    - game_bagpanel
+    - game_cinderspanels
+    - game_chaosdock
+  scripts: [ sidepanel_core, sidepanel ]
+  @onLoad: init()
+  @onUnload: terminate()

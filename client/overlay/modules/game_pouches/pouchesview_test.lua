@@ -14,6 +14,8 @@ eq(V.normalize(nil).overflow, true, 'overflow on when not sent') eq(V.normalize(
 eq(r.overflow, true, 'overflow default with other rules') eq(V.normalize({ minRarity = 0 }).minRarity, 1, 'at least 1')
 eq(V.statusText({ loot = true }):find('You have a Loot Bag') ~= nil, true, 'owned text')
 eq(V.statusText({}):find('Store') ~= nil, true, 'not owned: points to the store')
+eq(V.statusText({ loot = true }, 'Loot Bag', false):find('your Loot Filter decides', 1, true) ~= nil, true, 'rules never saved: the filter decides')
+eq(V.statusText({ loot = true }, 'Loot Bag', true):find('You have a Loot Bag') ~= nil, true, 'saved rules: the plain note')
 eq(V.statusText(nil), '', 'no data yet')
 local ids = { loot = 3925, orbs = 3926 }
 eq(V.isLootPouch(3925, 1, ids), true, 'pouch: look and lock flag')
@@ -40,4 +42,16 @@ eq(V.fitHeight({ top = 100, contentBottom = 560, savedHeight = 28, buttonHeight 
   460 + V.SAVED_GAP + 28 + V.BUTTON_GAP + 24 + 16, 'long content: the window grows')
 local noteEn = V.statusText({ loot = false }, 'Loot Bag')
 eq(noteEn:find('when you do.', 1, true) ~= nil, true, 'the note ends with its full sentence (no placeholder cut)')
+-- O1196: Organize is offered on the worn backpack and on the pouches that take items
+do
+  local ids = { loot = 38608, orbs = 38609, keys = 38610, gems = 0, runes = 1989 }
+  local worn, inBag = { x = 65535, y = 3, z = 0 }, { x = 65535, y = 64, z = 5 }
+  eq(PouchesView.canOrganize(1989, true, worn, 0, ids), true, 'the worn backpack')
+  eq(PouchesView.canOrganize(1989, true, inBag, 0, ids), false, 'a plain bag of the Rune Bag look')
+  eq(PouchesView.canOrganize(1989, true, inBag, 2, ids), true, 'the Rune Bag')
+  eq(PouchesView.canOrganize(38609, true, inBag, 2, ids), true, 'the Orbs Pouch')
+  eq(PouchesView.canOrganize(38608, true, inBag, 2, ids), false, 'the Loot Bag takes nothing')
+  eq(PouchesView.canOrganize(0, true, inBag, 2, ids), false, 'a pouch the server does not have')
+  eq(PouchesView.canOrganize(2400, false, worn, 0, ids), false, 'no container')
+end
 print('pouchesview_test: ' .. n .. ' checks OK')

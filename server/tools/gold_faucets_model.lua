@@ -49,6 +49,8 @@ dofile("data/scripts/chaos/altar_core.lua")
 local AK = ChaosAltarCore
 local riteCfg = dofile("data/scripts/chaos/ashrite_config.lua")
 dofile("data/scripts/chaos/ashrite_core.lua")
+local slCfg = dofile("data/scripts/chaos/slaughter_config.lua")
+local SK = dofile("data/scripts/chaos/slaughter_core.lua")
 local RK = ChaosAshRiteCore
 
 local wpCfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
@@ -277,6 +279,43 @@ function M.tower()
 	local floors, coins, drops = M.towerClimb(t.floor)
 	add("run", string.format("Infinity Tower, floors 1-%d", t.floor), t.level, (floors + coins + drops) / t.floor * t.floorsPerHour,
 		t.kills, "orbs on milestone floors")
+end
+
+-- ------------------------------------------------------------------ the Slaughtering Grounds (O1177)
+-- A run to wave `waves`, stopped with the whole bag. Its monsters are the tower's of the wave's level, so they carry the
+-- tower's gold (one hunt of that level at the tower's pace); the curses raise it, the leader always taking the card with
+-- the most loot. Mean over the waves of hunt(level of the wave) x goldMult against hunt(level).
+function M.slaughterKills(L, waves, seeds)
+	local seed = 7
+	local function rng(a, b)
+		seed = (seed * 16807) % 2147483647
+		local lo, hi = b and a or 1, b or a
+		return lo + seed % (hi - lo + 1)
+	end
+	local sum = 0
+	for _ = 1, seeds do
+		local taken, loot = {}, 0
+		for w = 1, waves do
+			sum = sum + M.hunt(min(SK.waveLevel(slCfg, L, w), BC.slaughter.topLevel)) / M.hunt(L) * SK.goldMult(slCfg, loot)
+			if SK.isRest(slCfg, w) then
+				local best
+				for _, c in ipairs(SK.offer(slCfg, w / slCfg.restEvery, rng)) do
+					best = (not best or c.loot > best.loot) and c or best
+				end
+				taken[#taken + 1] = best
+				loot = SK.mods(slCfg, taken).loot
+			end
+		end
+	end
+	return sum / seeds / waves
+end
+
+function M.slaughter()
+	local sc = BC.slaughter
+	for _, L in ipairs(levelsFrom(max(slCfg.minLevel, BC.levels[1]))) do
+		add("run", string.format("Slaughtering Grounds, %d waves, the most loot", sc.waves), L, 0,
+			sc.pace * M.slaughterKills(L, sc.waves, sc.seeds), "gear and orbs of the waves; half of it after a fall")
+	end
 end
 
 -- ------------------------------------------------------------------ the generated dungeons
@@ -662,6 +701,7 @@ function M.build()
 	M.waystones()
 	M.descent()
 	M.tower()
+	M.slaughter()
 	M.dungeons()
 	M.raid()
 	M.worldboss()

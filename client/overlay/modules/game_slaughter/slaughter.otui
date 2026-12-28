@@ -1,0 +1,168 @@
+// Slaughtering Grounds window (game_slaughter, O1177): the rules, the character's own results of the season, the four
+// ladders (solo and group, waves and time) and Enter. Menu: Adventure > Trials. Kit styles only.
+SlaughterRow < ChaosKitRow
+  height: 24
+  $mobile:
+    height: 32
+
+  ChaosKitLabelMuted
+    id: place
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    width: 28
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitLabel
+    id: name
+    anchors.left: place.right
+    anchors.right: value.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 6
+    height: 18
+    text-align: left
+    color: #f0e4d0
+
+  ChaosKitLabel
+    id: value
+    anchors.right: extra.left
+    anchors.verticalCenter: parent.verticalCenter
+    width: 90
+    height: 18
+    text-align: right
+    color: #e3c04f
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: extra
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
+    width: 70
+    height: 18
+    text-align: right
+    phantom: true
+
+SlaughterTab < ChaosKitTab
+  width: 126
+  padding: 0 4 0 4
+
+ChaosKitMainWindow
+  id: slaughterWindow
+  size: 560 480
+  !text: tr('Slaughtering Grounds')
+  @onEscape: modules.game_slaughter.hide()
+
+  ChaosKitCloseButton
+    @onClick: modules.game_slaughter.hide()
+
+  UILabel
+    id: rules
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    font: verdana-11px-rounded
+    color: #f0e4d0
+    text-align: left
+    text-wrap: true
+    height: 78
+
+  ChaosKitLabelSecondary
+    id: mineSolo
+    anchors.top: rules.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    text-align: left
+    height: 18
+
+  ChaosKitLabelSecondary
+    id: mineGroup
+    anchors.top: mineSolo.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    text-align: left
+    height: 18
+
+  UIWidget
+    id: tabs
+    anchors.top: mineGroup.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 6
+    height: 28
+    layout:
+      type: horizontalBox
+      spacing: 4
+    $mobile:
+      height: 36
+
+    SlaughterTab
+      id: solo_wave
+      @onClick: modules.game_slaughter.pick('solo_wave')
+
+    SlaughterTab
+      id: solo_time
+      @onClick: modules.game_slaughter.pick('solo_time')
+
+    SlaughterTab
+      id: group_wave
+      @onClick: modules.game_slaughter.pick('group_wave')
+
+    SlaughterTab
+      id: group_time
+      @onClick: modules.game_slaughter.pick('group_time')
+
+  ChaosKitCaption
+    id: hint
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 4
+    text-align: left
+    height: 16
+
+  ScrollablePanel
+    id: list
+    anchors.top: hint.bottom
+    anchors.left: parent.left
+    anchors.right: listScroll.left
+    anchors.bottom: enter.top
+    margin-top: 4
+    margin-bottom: 8
+    vertical-scrollbar: listScroll
+    layout:
+      type: verticalBox
+
+  ChaosKitScrollBar
+    id: listScroll
+    anchors.top: hint.bottom
+    anchors.bottom: enter.top
+    anchors.right: parent.right
+    margin-top: 4
+    margin-bottom: 8
+    step: 24
+    pixels-scroll: true
+
+  ChaosKitCaption
+    id: empty
+    anchors.top: list.top
+    anchors.left: list.left
+    anchors.right: list.right
+    margin-top: 40
+    text-align: center
+    height: 18
+    !text: tr('Nobody is on this ladder yet.')
+
+  ChaosKitPrimaryButton
+    id: enter
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    width: 200
+    height: 36
+    !text: tr('Enter the grounds')
+    @onClick: modules.game_slaughter.enter()
+    $mobile:
+      height: 42

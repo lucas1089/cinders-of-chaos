@@ -381,5 +381,11 @@ do
   eq(C.toParent({ x = 1 }, 0, 0), nil, 'bad rect')
 end
 
+-- under: a HUD on the map panel stands clear of the menu bar although the panel starts above the window
+eq(C.underTop(-80, { { x = 460, y = 4, width = 360, height = 48 } }), 140, 'under the bar at 1280x720')
+eq(C.underTop(-120, { { x = 0, y = 4, width = 10, height = 48 }, { x = 0, y = 90, width = 10, height = 30 } }, 4), 244, 'under the lowest')
+eq(C.underTop(0, {}), 8, 'nothing above it: the top of the window')
+eq(C.underTop(nil, { false, { x = 1 } }), 8, 'bad rects do not count')
+
 print(string.format('hudmove_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

@@ -11,6 +11,7 @@ local function ok(cond, what)
 end
 local function eq(a, b, what) ok(a == b, what .. ": " .. tostring(a) .. " ~= " .. tostring(b)) end
 
+local unpack = table.unpack or unpack -- luacheck: ignore
 dofile("data/scripts/chaos/dungeon_mechs_core.lua")
 dofile("data/scripts/chaos/areagen_core.lua")
 dofile("data/lib/chaos_dark_tiles.lua")
@@ -93,6 +94,24 @@ local st = {need = 3, done = 1, stepAt = 1000}
 ok(K.holds(cfg, st, 100000, 50000), "the gate holds")
 ok(not K.holds(cfg, st, 50000 + cfg.yieldSeconds * 1000, 50000), "and gives way after the wait")
 ok(not K.holds(cfg, {need = 3, done = 3}, 0, 0), "done: open")
+do
+	local far = 1000 + cfg.yieldSeconds * 1000 -- just when the wait is over
+	local held = {need = 3, done = 1, stepAt = 1000, spec = seal, standing = true}
+	ok(K.holds(cfg, held, far, 0) and K.holds(cfg, held, far + seal.hold * 1000, 0), "a seal held as the wait ends is not cut")
+	ok(not K.holds(cfg, held, far + seal.hold * 1000 + 2000, 0), "but only for the time of one hold")
+	local p = {done = 1}
+	ok(K.advance(p, 5) and p.stepAt == 5, "a first step counts")
+	p.done = 0
+	ok(not K.advance(p, 6), "back to none is no step")
+	p.done = 1
+	ok(not K.advance(p, 7) and p.stepAt == 5, "the same one again neither")
+	local s, spot = {}, {at = 4}
+	ok(K.heldMore(s, spot, 9) and s.stepAt == 9, "a seal held longer than ever is a step")
+	spot.at = 3.5
+	ok(not K.heldMore(s, spot, 10), "less is none")
+	spot.at = 4
+	ok(not K.heldMore(s, spot, 11) and s.stepAt == 9, "in and out again is none")
+end
 ok(not K.holds(cfg, {need = 3, done = 0, optional = true}, 0, 0), "an optional one never holds")
 ok(math.abs(K.bossFactor(cfg.areas.throne, 3) - 0.7) < 1e-9 and K.bossFactor(cfg.areas.throne, 0) == 1, "three altars: 70% of the health")
 eq(K.bossFactor(cfg.areas.marrow, 3), 1, "only altars touch the boss")
@@ -103,7 +122,7 @@ for id, spec in pairs(cfg.areas) do
 	local m = A.generate(ag, defs[id], {})
 	models[id] = m
 	local places = K.places(m)
-	local need = spec.need + (spec.kind == "carry" and 1 or 0)
+	local need = K.rooms(spec)
 	ok(#places >= need + 2, id .. ": rooms to draw from (" .. #places .. ")")
 	local items = {}
 	for _, t in ipairs(m.tiles) do
@@ -158,6 +177,8 @@ local function advance(ms)
 	clock = stop
 end
 MESSAGE_EVENT_ADVANCE, MESSAGE_STATUS_SMALL = 1, 2
+RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE = 0, 1
+ChaosDepot = {onMoveItem = function() return RETURNVALUE_NOERROR end}
 local fx = {}
 function Position(x, y, z)
 	return {x = x, y = y, z = z, sendMagicEffect = function(_, id) fx[id] = (fx[id] or 0) + 1 end}
@@ -168,6 +189,7 @@ function Game.createItem(id, _, pos)
 	local key = K.key(pos)
 	local item = {id = id}
 	function item:setActionId(a) self.aid = a end
+	function item:getActionId() return self.aid or 0 end
 	function item:remove() things[key] = nil end
 	things[key] = item
 	return item
@@ -186,16 +208,19 @@ local function newMonster(point)
 	function m:getPosition() return self.pos end
 	function m:setDropLoot(v) self.loot = v end
 	function m:isMonster() return true end
+	function m:getMaster() return nil end
 	function m:getHealth() return self.hp end
 	function m:getMaxHealth() return self.max end
 	monsters[m.id] = m
 	return m
 end
 function Monster(id) return monsters[id] end
-function Game.getSpectators()
+function Game.getSpectators(c, _, _, rx, _, ry)
 	local out = {}
 	for _, m in pairs(monsters) do
-		out[#out + 1] = m
+		if m.pos.z == c.z and math.abs(m.pos.x - c.x) <= rx and math.abs(m.pos.y - c.y) <= ry then
+			out[#out + 1] = m
+		end
 	end
 	return out
 end
@@ -255,7 +280,10 @@ do
 	eq(s.done, 1, "levers: the first holds")
 	use(s.spots[s.order[1]])
 	eq(s.done, 1, "levers: twice is once")
+	local stepAt = s.stepAt
+	advance(5000)
 	use(s.spots[s.order[3]])
+	eq(s.stepAt, stepAt, "levers: a wrong one is no step")
 	ok(s.done == 0 and hero.hp == 900, "levers: a wrong one resets them and stings")
 	for i = 1, 3 do
 		eq(s.spots[i].id, s.spec.colours[i].id, "levers: up again")
@@ -282,6 +310,28 @@ do
 	start("marrow")
 	advance(30000)
 	eq(count(monsters), 0, "seals: nobody near, nothing comes")
+	-- stepping in and out for ever does not hold the gate; an honest hold is not cut by it
+	run, s = start("marrow")
+	local spot, turns = s.spots[1], 0
+	run.neededAt = clock
+	while X.holds(run) and turns < 100 do
+		go(spot)
+		advance(2000)
+		hero.pos = Position(0, 0, 0)
+		advance(4000)
+		turns = turns + 1
+	end
+	ok(turns * 6 <= cfg.yieldSeconds + 12, "seals: in and out, the gate gives way on time (" .. turns * 6 .. " s)")
+	run, s = start("marrow")
+	run.neededAt = clock
+	advance((cfg.yieldSeconds - 3) * 1000)
+	go(s.spots[1])
+	for _ = 1, s.spec.hold do
+		advance(1000)
+		ok(X.holds(run), "seals: held as the wait ends, still shut")
+	end
+	advance(1000)
+	ok(s.done == 1 and X.holds(run), "seals: it broke, and the wait begins again")
 end
 -- valves
 do
@@ -335,6 +385,242 @@ do
 	advance(1500)
 	eq(count(things), 0, "altars: nothing left")
 end
+-- carry: only a hearth that burns is a step; the flame can be taken again
+do
+	local run, s = start("priory")
+	local stepAt = s.stepAt
+	advance(5000)
+	use(s.source)
+	eq(s.stepAt, stepAt, "carry: taking the flame is no step")
+	advance(s.spec.lasts * 1000 + 1000)
+	ok(hero.texts[#hero.texts]:find("Take it again at its source", 1, true), "carry: it went out, and where to take another")
+	for _, spot in ipairs(s.spots) do
+		use(s.source)
+		use(spot)
+	end
+	ok(s.stepAt > stepAt, "carry: a hearth is")
+	over(run, s, "carry")
+end
+-- echo: the tune is sung to whoever is near, answered note by note; a wrong skull stings and the same tune comes again
+do
+	local run, s = start("gaol")
+	eq(count(things), 4, "echo: four skulls")
+	eq(#s.tune, 2, "echo: two notes at first")
+	fx = {}
+	advance(20000)
+	eq(fx[19] or fx[20] or fx[22] or fx[24], nil, "echo: nobody near, no song")
+	go(s.middle)
+	advance(4000)
+	local notes = 0
+	for _, id in ipairs(s.spec.notes) do
+		notes = notes + (fx[id] or 0)
+	end
+	eq(notes, 2, "echo: sung once, note by note")
+	ok(fx[s.spec.notes[s.tune[1]]], "echo: the note of its skull")
+	advance(6000)
+	for _, id in ipairs(s.spec.notes) do
+		notes = notes + (fx[id] or 0)
+	end
+	ok(notes > 2, "echo: and again while nobody answers")
+	local tune, stepAt = s.tune, s.stepAt
+	use(s.spots[tune[1]])
+	use(s.spots[tune[1]])
+	ok(s.note == 0 and s.done == 0 and hero.hp == 900 and s.tune == tune and s.stepAt == stepAt, "echo: a wrong one stings, is no step, the tune stays")
+	use(s.spots[tune[1]])
+	fx = {}
+	advance(5000)
+	eq(fx[19] or fx[20] or fx[22] or fx[24], nil, "echo: quiet while somebody answers")
+	advance(s.spec.idle * 1000)
+	eq(s.note, 0, "echo: who stops half way begins again")
+	for round = 1, 3 do
+		eq(#s.tune, round + 1, "echo: one note more each time")
+		for i, n in ipairs(s.tune) do
+			ok(i == 1 or n ~= s.tune[i - 1], "echo: never the same skull twice in a row")
+			eq(X.nextPiece(run, hero).x, s.spots[n].x, "echo: the guide knows the next note")
+			use(s.spots[n])
+		end
+		eq(s.done, round, "echo: a tune answered")
+	end
+	for _, item in pairs(things) do
+		ok(item.id == s.spec.gone and item.aid == cfg.aid, "echo: all four lit, and still ours")
+	end
+	use(s.spots[1])
+	eq(s.done, 3, "echo: nothing more to answer")
+	over(run, s, "echo")
+	-- the skulls cut no way on the real map, wherever they stand
+	local m = models.gaol
+	local function reach(blocked)
+		local z, seen, n = m.arrival.z, {}, 0
+		local todo = {{m.arrival.x, m.arrival.y}}
+		while #todo > 0 do
+			local t = table.remove(todo)
+			local k = t[2] * 65536 + t[1]
+			if m.walk[z][k] and not seen[k] and not blocked[k] then
+				seen[k], n = true, n + 1
+				for dy = -1, 1 do
+					for dx = -1, 1 do
+						todo[#todo + 1] = {t[1] + dx, t[2] + dy}
+					end
+				end
+			end
+		end
+		return n
+	end
+	local all = reach({})
+	for _, p in ipairs(K.places(m)) do
+		local b = {}
+		for _, c in ipairs(K.corners(p)) do
+			b[c.y * 65536 + c.x] = true
+		end
+		eq(reach(b), all - 4, "echo: the skulls at " .. K.key(p) .. " cut nothing off")
+	end
+end
+-- race: all nests open in time, or they close again; a nest calls its brood once
+do
+	local run, s = start("barrow")
+	use(s.spots[1])
+	use(s.spots[1])
+	eq(s.done, 1, "race: a nest counts once")
+	eq(count(monsters), s.spec.count, "race: its brood comes")
+	local stepAt = s.stepAt
+	advance(s.spec.lasts * 1000 + 1500)
+	eq(s.done, 0, "race: too slow, closed again")
+	eq(sent[#sent][3].done, 0, "race: the panel shows it")
+	for _, item in pairs(things) do
+		ok(item.id == s.spec.id and item.aid == cfg.aid, "race: all three whole again")
+	end
+	use(s.spots[1])
+	eq(count(monsters), s.spec.count, "race: an empty nest calls nobody")
+	eq(s.stepAt, stepAt, "race: the same one again is no step")
+	use(s.spots[2])
+	ok(s.done == 2 and s.stepAt > stepAt, "race: a second one is")
+	use(s.spots[3])
+	advance(s.spec.lasts * 1000 + 1500)
+	eq(s.done, 3, "race: done stays done")
+	over(run, s, "race")
+	-- the time is enough on foot: the longest way between three nests at five tiles a second takes half of it
+	local m = models.barrow
+	local function from(p)
+		local z, dist = m.arrival.z, {[p.y * 65536 + p.x] = 0}
+		local todo, i = {{p.x, p.y}}, 1
+		while todo[i] do
+			local t = todo[i]
+			for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+				local k = (t[2] + d[2]) * 65536 + t[1] + d[1]
+				if m.walk[z][k] and not dist[k] then
+					dist[k] = dist[t[2] * 65536 + t[1]] + 1
+					todo[#todo + 1] = {t[1] + d[1], t[2] + d[2]}
+				end
+			end
+			i = i + 1
+		end
+		return dist
+	end
+	local worst = 0
+	for seed = 1, 60 do
+		math.randomseed(seed)
+		local p = K.pick(K.places(m), 3, cfg.roomGap, math.random)
+		local a, b = from(p[1]), from(p[2])
+		local ab, ac, bc = a[p[2].y * 65536 + p[2].x], a[p[3].y * 65536 + p[3].x], b[p[3].y * 65536 + p[3].x]
+		worst = math.max(worst, math.min(ab + bc, ac + bc, ab + ac)) -- the best order from the best nest
+	end
+	ok(worst / 5 <= s.spec.lasts * 0.6, "race: the way takes " .. math.floor(worst / 5) .. " s of " .. s.spec.lasts)
+end
+-- feast: only deaths beside a basin fill it; it calls guests a few times and no more
+do
+	local run, s = start("masquerade")
+	local spot = s.spots[1]
+	local far = newMonster({x = spot.x + s.spec.radius + 2, y = spot.y, z = spot.z})
+	advance(2000)
+	monsters[far.id] = nil
+	advance(2000)
+	eq(spot.at, 0, "feast: a death far away is none")
+	local near = newMonster({x = spot.x + 2, y = spot.y, z = spot.z})
+	advance(2000)
+	near.pos = Position(spot.x + 30, spot.y, spot.z)
+	advance(2000)
+	monsters[near.id] = nil
+	advance(2000)
+	eq(spot.at, 0, "feast: who walked away and died elsewhere is none")
+	eq(X.nextPiece(run, hero).act, "use", "feast: nobody near: the guide calls guests")
+	local calls = 0
+	while not spot.over and calls < 20 do
+		calls = calls + 1
+		use(spot)
+		eq(count(monsters), 3, "feast: three guests")
+		use(spot)
+		eq(count(monsters), 3, "feast: no more while they live")
+		hero.pos = Position(spot.x, spot.y, spot.z)
+		eq(X.nextPiece(run, hero).act, "fight", "feast: guests near: the guide fights")
+		advance(1500)
+		monsters = {}
+		advance(1500)
+	end
+	eq(calls, 2, "feast: two calls fill a basin")
+	eq(s.done, 1, "feast: full")
+	spot = s.spots[2]
+	for i = 1, 6 do -- the guests are led away each time: the calls end
+		use(spot)
+		eq(count(monsters), i <= s.spec.calls and 3 or 0, "feast: call " .. i)
+		for _, m in pairs(monsters) do
+			m.pos = Position(spot.x + 30, spot.y, spot.z)
+		end
+		advance(1500)
+		monsters = {}
+		advance(1500)
+	end
+	eq(spot.at, 0, "feast: nothing died there")
+	for i = 2, 3 do
+		spot = s.spots[i]
+		for _ = 1, s.spec.feed do
+			newMonster({x = spot.x + 1, y = spot.y, z = spot.z})
+		end
+		advance(1500)
+		monsters = {}
+		advance(1500)
+	end
+	over(run, s, "feast")
+end
+-- nobody moves a piece: the ones used, the seals, the spent ones; everything else moves as before
+do
+	for id in pairs(cfg.areas) do
+		local run, s = start(id)
+		for _, item in pairs(things) do
+			eq(ChaosDepot.onMoveItem(hero, item), RETURNVALUE_NOTPOSSIBLE, id .. ": nobody pushes " .. item.id .. " away")
+			ok(id ~= "marrow" or item.aid ~= cfg.aid, id .. ": a seal is nothing to use")
+		end
+		if s.spec.gone and s.spec.kind ~= "altars" and s.spec.kind ~= "carry" then
+			local spot = s.spots[s.order and s.order[1] or 1]
+			if s.spec.kind == "seals" then
+				go(spot)
+				advance(s.spec.hold * 1000 + 1000)
+			elseif s.spec.kind == "echo" then
+				for _ = 1, s.need do
+					for _, note in ipairs({unpack(s.tune)}) do
+						use(s.spots[note])
+					end
+				end
+			elseif s.spec.kind == "feast" then
+				use(spot)
+				use(spot)
+				for _ = 1, 2 do
+					advance(1500)
+					monsters = {}
+					advance(1500)
+					use(spot)
+				end
+			else
+				use(spot)
+			end
+			local spent = things[K.key(spot)]
+			ok(spent and spent.id == s.spec.gone, id .. ": spent")
+			eq(ChaosDepot.onMoveItem(hero, spent), RETURNVALUE_NOTPOSSIBLE, id .. ": a spent one stays too")
+		end
+		run.ended = true -- its clock stops here
+		advance(1500)
+	end
+	eq(ChaosDepot.onMoveItem(hero, {getActionId = function() return 0 end}), RETURNVALUE_NOERROR, "any other thing moves as before")
+end
 -- the gate gives way, a new run clears the old one's things, no mechanism elsewhere
 do
 	local run, s = start("vault")
@@ -345,6 +631,7 @@ do
 		n = n + (t:find("still holds", 1, true) and 1 or 0)
 	end
 	eq(n, 1, "said once")
+	ok(hero.texts[#hero.texts]:find(s.spec.colours[s.order[1]].name .. ", " .. s.spec.colours[s.order[2]].name, 1, true), "with the order of the levers")
 	advance(cfg.yieldSeconds * 1000 + 1)
 	ok(not X.holds(run), "with nothing done for so long the gate gives way")
 	X.opened(run)

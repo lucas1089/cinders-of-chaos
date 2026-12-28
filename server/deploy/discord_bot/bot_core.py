@@ -380,11 +380,12 @@ PERM_LABEL = {
     'send_messages_in_threads': 'Enviar mensagens em threads',
     'add_reactions': 'Adicionar reações',
     'embed_links': 'Inserir links',
+    'attach_files': 'Anexar arquivos',
     'manage_threads': 'Gerenciar threads',
 }
 BUGS_PERMS = ('view_channel', 'read_message_history', 'send_messages', 'add_reactions')
 PATCH_PERMS = ('view_channel', 'send_messages', 'embed_links')
-ANNOUNCE_PERMS = ('view_channel', 'send_messages')
+ANNOUNCE_PERMS = ('view_channel', 'send_messages', 'attach_files')
 
 
 def granted_permissions(perms):

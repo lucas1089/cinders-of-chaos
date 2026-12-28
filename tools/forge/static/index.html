@@ -23,6 +23,7 @@
         </button>
         <button id="btn-lang" class="btn btn-ghost mono" type="button" title="Alternar idioma">PT-BR</button>
         <button id="btn-undo" class="btn btn-secondary" type="button" disabled data-i18n="undo">Desfazer</button>
+        <button id="btn-sync" class="btn btn-secondary" type="button" title="Versão nova da Forge e os arquivos mais novos do jogo" aria-label="Atualizar">⟳</button>
         <button id="btn-play" class="btn btn-secondary" type="button" title="Sobe o servidor de teste com o que você editou e abre o jogo">▶ Testar no jogo</button>
         <button id="btn-check" class="btn btn-secondary" type="button" data-i18n="check">Checar</button>
         <button id="btn-commit" class="btn btn-secondary" type="button" data-i18n="commit">Publicar</button>
@@ -1318,6 +1319,14 @@
       <div class="modal-body" id="publish-body"></div>
     </div>
 
+    <div id="modal-sync" class="modal modal-lg hidden" role="dialog" aria-modal="true" aria-labelledby="sync-title">
+      <div class="modal-head">
+        <h2 id="sync-title">Atualizar</h2>
+        <button class="btn-close" data-close-modal type="button" aria-label="Fechar">×</button>
+      </div>
+      <div class="modal-body" id="sync-body"></div>
+    </div>
+
     <!-- Owner / Lock Detail Modal -->
     <div id="modal-owner" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="owner-title">
       <div class="modal-head">
@@ -1591,6 +1600,7 @@
   <script src="/static/history.js"></script>
   <script src="/static/players.js"></script>
   <script src="/static/play.js"></script>
+  <script src="/static/sync.js"></script>
   <script src="/static/publish.js"></script>
   <script src="/static/ops.js"></script>
 </body>

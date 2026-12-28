@@ -32,9 +32,13 @@ function V.normalize(r)
 end
 
 -- the line under the title: whether this character has the Loot Bag
-function V.statusText(owned, title)
+-- saved = false: the rules were never saved, so the loot filter alone decides what is taken (O1214)
+function V.statusText(owned, title, saved)
   title = title or tr('Loot Bag')
   if type(owned) ~= 'table' then return '' end
+  if owned.loot and saved == false then
+    return tr('Until you change a box here, your Loot Filter decides what the %s takes.', title)
+  end
   if owned.loot then
     return tr('You have a %s. It collects while you carry it (backpack or a bag inside it).', title)
   end
@@ -56,6 +60,18 @@ end
 function V.isLootPouch(clientId, lockFlag, ids)
   if type(ids) ~= 'table' or not ids.loot or ids.loot == 0 then return false end
   return clientId == ids.loot and (tonumber(lockFlag) or 0) ~= 0
+end
+
+-- the menu entry "Organize into the pouches" (O1196): on the worn backpack (inventory slot 3) and on a pouch that takes items; the
+-- Loot Bag takes none
+function V.canOrganize(clientId, isContainer, pos, lockFlag, ids)
+  if not isContainer then return false end
+  if type(pos) == 'table' and pos.x == 65535 and pos.y == 3 then return true end
+  if type(ids) ~= 'table' or (tonumber(lockFlag) or 0) == 0 then return false end
+  for _, kind in ipairs({ 'orbs', 'gems', 'keys', 'runes' }) do
+    if ids[kind] and ids[kind] ~= 0 and ids[kind] == clientId then return true end
+  end
+  return false
 end
 
 -- the name of a store pouch for the bag panel's page tooltip (O557, seen in a client 2026-11-25: the Loot Bag, the Rift

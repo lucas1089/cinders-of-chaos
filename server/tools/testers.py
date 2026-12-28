@@ -1974,26 +1974,41 @@ class ExploreIO(JourneyIO):
         if not self.alive():
             return
         if not self.under_attack():
-            self.skirmish_waited = False
+            self.skirmish_waited, self.skirmish_holds = False, 0
             return
         if getattr(self, 'skirmish_waited', False):
             # Matrix 51680016384: Act I died with a median of 16 monsters in tow. A story bot walks on past one wait only while the
             # same few follow it: one more on it, or STORY_TOW steps with STORY_FEW behind it, and it fights again.
             on = self.foes_on()
             self.skirmish_steps = getattr(self, 'skirmish_steps', 0) + 1
-            if not self.story() or on < TC.STORY_FEW or (on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
+            # O1190: with STORY_PACK or more on it no step at all, but for STORY_HOLDS fights in a row that made them no fewer.
+            hold = on >= TC.STORY_PACK and getattr(self, 'skirmish_holds', 0) < TC.STORY_HOLDS
+            if not self.story() or on < TC.STORY_FEW or (
+                    not hold and on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
                 return
         self.skirmish_waited = True
+        before = getattr(self, 'skirmish_left', 0)
         try:
             await self.skirmish()
         finally:
-            self.skirmish_left, self.skirmish_steps = self.foes_on(), 0
+            left = self.foes_on()
+            self.skirmish_holds = getattr(self, 'skirmish_holds', 0) + 1 if left >= max(TC.STORY_PACK, before) else 0
+            self.skirmish_left, self.skirmish_steps = left, 0
+
+    def forget_fight(self):
+        """O1190: after a last-resort flee the bot stands in its temple: the trail, the waits and the retreats of the lost fight are over"""
+        self.__dict__.setdefault('trail', []).clear()
+        self.trail_z = self.fight_from = None
+        self.retreat_times, self.retreat_fail_until = [], 0.0
+        self.skirmish_waited, self.skirmish_left, self.skirmish_steps, self.skirmish_holds = False, 0, 0, 0
+        self.kite_n = 0
+        self.bot.retreat_boxed = None
 
     async def skirmish(self):
         """the wait of finish_skirmish: until the fight signal clears, at most STORY_SKIRMISH seconds (12 outside the story)"""
         for i in range(TC.STORY_SKIRMISH if self.story() else 12):
-            if i >= 12 and self.foes_on() < TC.STORY_FEW:
-                return
+            if i >= 12 and (self.foes_on() < TC.STORY_FEW or not self.bot.in_fight(self.now())):
+                return   # few left, or monsters that aim at it and cannot reach it
             await self.sleep(1.0)
             self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
             if not self.alive():
@@ -2105,10 +2120,18 @@ class ExploreIO(JourneyIO):
                 gone += more
             if gone:
                 self.retreat_fail_until = 0.0
-                recent.append(now)
                 started = self.now()
+                interrupted = False
                 with TWW.shield_recovery(bot, TC.BACK_MANA):
                     while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
+                        # A stop on supplies or a flee supersedes the wait. When
+                        # the shield lapses, replan from safety instead of waiting
+                        # for a mana refill and replaying the trail into the pack.
+                        if TWW.fled_since(self, started) or (
+                                self.story() and getattr(bot, 'shield_lapsed', False)
+                                and not self.under_attack() and TC.foot_rested('health', getattr(bot, 'health', None), None, None)):
+                            interrupted = True
+                            break
                         if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
                                           getattr(bot, 'mana_max', None)) and not self.under_attack():
                             break
@@ -2120,7 +2143,7 @@ class ExploreIO(JourneyIO):
                           and not self.under_attack())
                 if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
-                rested = rested and not TWW.supplies_low(self)   # the level gate goes to its apothecary, not into the pack
+                rested = rested and not interrupted and not TWW.fled_since(self, started)
                 if self.alive() and rested:
                     self.returning = self.story()
                     again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken)))
@@ -2138,6 +2161,9 @@ class ExploreIO(JourneyIO):
                 self.step_note('stuck boxed in ' + why, box['at'])
                 self.__dict__.setdefault('walk_stuck', []).append({'at': list(box['at'] or ()), 'why': why})
             return False
+        # 51841746256: a minute under fire spent most of the 90 s window.
+        # Count completed retreats so two long holds still allow time to fight.
+        recent.append(self.now() if self.story() else now)
         bot.retreat_boxed = None
         # the world walk's movement line (tester_worldwalk.fold_walk): live run 50846565845 counted 0 of its 22 retreats
         self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again})
@@ -2216,6 +2242,9 @@ class ExploreIO(JourneyIO):
                             self.fight_from = None
                     self.step_note(reason, dest)
                     return done, None
+            # A flee or supply break can arrive while the tile query is in flight.
+            if story and self.walk_halt():
+                return done, None
             if getattr(self, 'returning', False) and (self.under_attack() or self.foes_on() or TWW.supplies_low(self)):
                 self.skirmish_waited = False
                 return done, None   # replan here instead of replaying the trail through a new fight
@@ -3489,7 +3518,10 @@ class TesterBot(LT.Bot):
         if kind == 'helper':
             hk, data = detail
             seq = data.get('seq') if isinstance(data, dict) else None
-            if isinstance(seq, int) and hk != 'info' and seq < self.helper_seq:
+            # Login and stack-change info can be unsolicited. A numbered info
+            # reply must not rewind a newer refresh, even after a tile request.
+            newest = getattr(self, 'info_seq', 0) if hk == 'info' else self.helper_seq
+            if isinstance(seq, int) and seq < newest:
                 # the answer to a command the bot stopped waiting for (a busy server): it is not the answer to the newer
                 # command of the same kind (live run 2026-11-15: a late "chest none" read as the new chest's state)
                 self.results.helper_answer('late')
@@ -3499,7 +3531,10 @@ class TesterBot(LT.Bot):
                 self.foes_at = time.monotonic()   # O1053
             elif hk == 'death':
                 self.story_death_late(data)   # sent only to the campaign's story bots (tester_helper.lua H.storyWalk)
-            self.live_seen(data)
+            # Potion ids can still be useful when a newer step has already
+            # superseded the position in this numbered info reply.
+            if not (hk == 'info' and isinstance(seq, int) and seq < self.helper_seq):
+                self.live_seen(data)
             if hk in ('hunt', 'town') and not data.get('err'):
                 self.last_move = (hk, time.monotonic())   # O689: for the death line
             if hk == 'hunt' and not data.get('err') and not data.get('where'):   # O803: `hunt where` only reads the spot
@@ -4089,8 +4124,11 @@ class TesterBot(LT.Bot):
 
     # ------------------------------------------------------------------ O1053: the fight as a good player plays it
     def fight_view(self, now):
-        """the last `!tester foes` answer when it is fresh, else None; asks for the next one every FOES_EVERY seconds in a fight"""
-        if FIGHT['on'] and self.in_fight(now) and now - self.foes_ask >= FOES_EVERY and not self.video():
+        """the last `!tester foes` answer when it is fresh, else None; asks for the next one every FOES_EVERY seconds in a fight, and the
+        campaign's story bot on the road too (O1190): it stops for the monsters that aim at it before the first hit"""
+        args = getattr(self, 'args', None)
+        story = getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False)
+        if FIGHT['on'] and (self.in_fight(now) or story) and now - self.foes_ask >= FOES_EVERY and not self.video():
             self.foes_ask = now
             self.say('!tester foes')
         got = self.helper.get('foes')
@@ -4162,6 +4200,8 @@ class TesterBot(LT.Bot):
         in the report's "Helper answers" line)"""
         self.helper_seq += 1
         seq = self.helper_seq
+        if kind == 'info':
+            self.info_seq = seq
         self.helper.pop(kind, None)
         self.helper.pop('error', None)
         self.say('!tester %s #%d' % (command, seq))

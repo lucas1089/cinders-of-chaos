@@ -471,6 +471,71 @@ eq(S.lookLine({season = 1, migrated = 0}, during, seasons, nil, "You"), "You are
 eq(S.lookLine({season = 1, migrated = 5}, after, seasons, nil, "He"), "He is a veteran of Season of Ash.", "veteran")
 eq(S.lookLine(nil, during, seasons), nil, "standard: no line")
 
+-- ---------------------------------------------------------------- a head start bought before the join (O1185)
+do
+	local _, text = S.requestOutcome({season = 1}, nil, "x", true)
+	eq(text:find("bank balance and supply stash", 1, true) ~= nil, true, "the kept choice warns about the bank and the stash")
+end
+do
+	local jc = cfg.join
+	eq(jc.maxSkill, 60, "weapon and shield skills: the limit")
+	eq(jc.maxMagicLevel, 8, "magic level of a class that does not hunt with magic: the limit")
+	eq(jc.refuseBought, true, "a refused store purchase keeps the character out")
+	local function try(o)
+		o.level, o.items = dofile("data/scripts/chaos/start_stats.lua").startLevel, 0
+		return join(o)
+	end
+	eq(try({skill = 60}) ~= nil, true, "a skill at the limit joins")
+	local r, w = try({skill = 61})
+	eq(r, nil, "a skill past the limit is refused")
+	eq(w:find("61", 1, true) ~= nil and w:find("60", 1, true) ~= nil, true, "the refusal names the skill and the limit")
+	eq(try({magicLevel = 8, vocation = 4}) ~= nil, true, "Warrior: magic level 8 joins")
+	eq(try({magicLevel = 9, vocation = 4}), nil, "Warrior: magic level 9 is refused")
+	for _, v in ipairs({3, 7, 15}) do -- the Ranger line gets mana back fast and cannot buy magic training
+		eq(try({magicLevel = 20, vocation = v}) ~= nil, true, "Ranger line " .. v .. ": magic level 20 joins")
+		eq(try({magicLevel = 21, vocation = v}), nil, "Ranger line " .. v .. ": magic level 21 is refused")
+	end
+	for _, v in ipairs({11, 17}) do
+		eq(try({magicLevel = 9, vocation = v}), nil, "Thief and Monk " .. v .. ": magic level 9 is refused")
+	end
+	for _, v in ipairs({1, 5, 10, 20, 21, 22, 23, 24, 25}) do
+		eq(try({magicLevel = 60, vocation = v}) ~= nil, true, "magic class " .. v .. ": magic level 60 joins")
+		eq(try({magicLevel = 61, vocation = v}), nil, "magic class " .. v .. ": magic level 61 is refused")
+	end
+	r, w = try({bought = "Auto Seller"})
+	eq(r, nil, "a refused purchase is refused")
+	eq(w:find("Auto Seller", 1, true) ~= nil, true, "the refusal names the purchase")
+
+	-- what cannot be undone is told first, before "empty your depot" or "try again"
+	for _, later in ipairs({{items = 3}, {market = 1}, {deliveries = 1}, {unchecked = true}, {party = true}, {house = true}}) do
+		for what, o in pairs({["Auto Seller"] = {bought = "Auto Seller"}, ["skill 61"] = {skill = 61},
+			["magic level 9"] = {magicLevel = 9, vocation = 4}}) do
+			local info = {level = 8, items = 0}
+			for k, v in pairs(later) do info[k] = v end
+			for k, v in pairs(o) do info[k] = v end
+			local _, why = join(info)
+			eq(why:find(what, 1, true) ~= nil, true, what .. " comes before " .. next(later))
+		end
+	end
+
+	local catalog = {["pack:essentials"] = {"premium:30", "service:pouch:loot", "unlock:autoSeller"},
+		["pack:style"] = {"mount:5", "wings:4", {kind = "aura", id = 2}}}
+	local function bought(key)
+		return S.boughtProblem({{offer_key = key, title = "T " .. key}}, cfg.store, catalog)
+	end
+	for _, key in ipairs({"item:27761x1", "item:2365x1", "service:eternalBlessing", "service:blessings", "service:vocationToken",
+		"service:pouch:loot", "service:everfullUpgrade:32268", "unlock:autoSeller", "unlock:rarityAutoloot", "unlock:petDuskMoth",
+		"pack:essentials", "pack:gone"}) do
+		eq(bought(key), "T " .. key, key .. ": keeps the character out")
+	end
+	for _, key in ipairs({"wings:4", "outfit:909", "premium:30", "pact:30", "service:nameToken", "service:sexChange",
+		"unlock:unlockMonk", "unlock:transmog_cobra", "unlock:seasonPass", "pack:style"}) do
+		eq(bought(key), nil, key .. ": allowed")
+	end
+	eq(S.boughtProblem({}, cfg.store, catalog), nil, "nothing bought")
+	eq(S.joinNeedsItems({level = 1}, {join = {maxLevel = 12, refuseBought = true}}), true, "the purchases are read")
+end
+
 -- ---------------------------------------------------------------- a join chosen at character creation (website)
 local req = {season = 1, mode = "hcssf"}
 local js, jwhy = join({level = 1, items = 0})

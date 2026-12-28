@@ -81,8 +81,8 @@ eq(EV.hear('The invasion of Cinderhold was called off.')['phase'], 'cancel', 'a 
 eq(EV.facts(EV.hear('The Ashen Horde withdraws from Thornmere.')), {'area': 'Thornmere'}, 'a withdrawal names its area')
 eq(EV.hear('A Treasure Goblin appears!')['kind'], 'goblin', 'a goblin')
 eq(EV.hear('A Bone Wraith appears!'), None, 'another monster that appears is no event')
-eq(EV.hear('A world boss awakens in 10 minute(s)! Portals will open next to the temples.')['kind'], 'worldboss', 'the world boss warning')
-eq(EV.facts(EV.hear('A world boss awakens in 10 minute(s)! Portals will open next to the temples.')), {'minutes': 10}, 'its minutes')
+eq(EV.hear('A world boss awakens in 10 minute(s)! Portals will open in the main city.')['kind'], 'worldboss', 'the world boss warning')
+eq(EV.facts(EV.hear('A world boss awakens in 10 minute(s)! Portals will open in the main city.')), {'minutes': 10}, 'its minutes')
 eq(EV.hear("The world boss is the players' event: the testers do not enter it.")['phase'], 'refused', 'the portal refusal')
 eq(EV.facts(EV.hear('Golden Hour in Thornmere until 20:00: +50% loot from every monster there.')), {'area': 'Thornmere'}, 'golden hour')
 eq(EV.hear('[tester-invasion] {"x":1}'), None, 'a helper answer is not an event line')
@@ -422,7 +422,7 @@ eq(res.d['events']['stepped_back'], _n + 1, 'stepped back for the players, count
 ok(any('stepped back' in k for k in res.d['events']['skipped']), 'with its reason')
 
 # the world boss: heard and skipped with the server's reason
-D.on_text('A world boss awakens in 1 minute(s)! Portals will open next to the temples.')
+D.on_text('A world boss awakens in 1 minute(s)! Portals will open in the main city.')
 eq((D.events['pending'] or {}).get('kind'), 'worldboss', 'the world boss warning pending')
 D.events['pending']['at'] = 0
 asyncio.run(D.do_event(clock))
@@ -524,7 +524,7 @@ eq(EV.hear('The Gathering Race is over. Top: Ann (12). Players rewarded: 3.')['p
 eq(EV.hear('The Champion Hunt is skipped: an invasion is running. The next one comes as planned.')['phase'], 'cancel', 'a skipped slot')
 eq(EV.hear('Ember Rush reward (rank 1, 60% of the score): 12000 gold to your bank, 1x Orb of Upheaval.')['phase'], 'reward', 'a reward line')
 eq(EV.hear("The mini-events are the players': the testers stay out of them.")['phase'], 'refused', 'the refusal')
-eq(EV.hear('The Haunted Harvest has begun! Harvest Portals stand next to the temples.')['kind'], 'harvest', 'the harvest is no mini-event')
+eq(EV.hear('The Haunted Harvest has begun! Harvest Portals stand in the main city.')['kind'], 'harvest', 'the harvest is no mini-event')
 eq(EV.hear('Golden Hour has begun! x'), None, 'a line of the same form with another name is no mini-event')
 eq(EV.hear('The Wolf Den is over.'), None, '"The %s is over." only for the five names')
 # pt-BR: the same lines in Portuguese (i18n_strings.lua)

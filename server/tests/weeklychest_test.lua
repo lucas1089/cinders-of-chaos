@@ -384,7 +384,10 @@ do
 	end
 	for _, a in ipairs(cfg.activities) do
 		local k = ({dungeon = "dungeons", rift = "rifts", tower = "tower"})[a.key]
-		if k then
+		if k == "dungeons" then -- O1182: the menu opens at the lowest dungeon (50), the chest still counts from the first base one
+			eq(a.level, dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults[1].level, "activity dungeon: the first base dungeon's level")
+			check(a.level >= menu[k], "activity dungeon: never before the menu opens it")
+		elseif k then
 			eq(a.level, menu[k], "activity " .. a.key .. " level matches unlocks_config " .. k)
 		end
 	end
@@ -392,3 +395,17 @@ end
 
 print(string.format("weeklychest_test: %d checks, %d failures", checks, failures))
 os.exit(failures == 0 and 0 or 1)
+
+-- O1192: an activity the story still holds back is left out like one above the level, and the window shows it closed
+do
+	local c = dofile("data/scripts/chaos/weeklychest_config.lua")
+	local K = ChaosWeeklyChestCore
+	local st = K.read and K.read({}) or {done = 0}
+	local a, b = K.targets(st, c, 120), K.targets(st, c, 120, {tower = true, rift = true})
+	assert(b.open == a.open - 2 and b.need <= a.need, "two activities less")
+	local v = K.view(st, c, 0, 120, nil, {tower = true})
+	for _, x in ipairs(v.acts) do
+		assert(x.open == ((x.k == "bounty" or x.k == "boss" or x.k == "rift") and 1 or 0), "open " .. x.k)
+	end
+end
+print("weeklychest_test O1192: OK")

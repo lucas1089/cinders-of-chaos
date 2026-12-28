@@ -200,6 +200,26 @@ local function sets()
 				materialSet[m.id] = true
 			end
 		end
+		-- O1195: the essences and socket runes, the tree jewels and the vault keys go with the materials
+		local okC, craft = pcall(dofile, "data/lib/chaos_craftlayer_config.lua")
+		if okC and type(craft) == "table" then
+			for i = 0, #craft.essences.families * #craft.essences.tiers - 1 do
+				materialSet[craft.firstEssence + i] = true
+			end
+			for i = 0, #craft.runes.list - 1 do
+				materialSet[craft.firstRune + i] = true
+			end
+		end
+		local okJ, jewels = pcall(dofile, "data/scripts/chaos/tree_jewels_config.lua")
+		if okJ and type(jewels) == "table" then
+			for i = 0, #jewels.kinds * #jewels.grades - 1 do
+				materialSet[jewels.firstItem + i] = true
+			end
+		end
+		local okK, vault = pcall(dofile, "data/scripts/chaos/vaultkeys_config.lua")
+		for _, k in ipairs(okK and type(vault) == "table" and vault.keys or {}) do
+			materialSet[k.id] = true
+		end
 		local lc = ChaosLootConfig
 		for _, e in ipairs(lc and lc.currency and lc.currency.entries or {}) do
 			if e.id then
@@ -720,10 +740,12 @@ local function lookOf(monster)
 	return ok and look or nil
 end
 
--- O869 (the lean loot chain): the facts F.decide needs for one corpse, read once per step
-local function decisionCtx(owner, corpse)
+-- O869 (the lean loot chain): the facts F.decide needs for one corpse, read once per step. claim (O1214) = ChaosPouches.claimCtx,
+-- only at the steps before the Loot Bag collects; what is still there later was not taken and keeps the filter's action
+local function decisionCtx(owner, corpse, claim)
 	local LX, AS = ChaosLootExplosion, ChaosAutoSell
 	return {
+		claim = claim,
 		explodes = LX ~= nil and LX.explodesFor ~= nil and LX.explodesFor(corpse) == true,
 		lootList = autolootSet(owner),
 		sellList = (AS and AS.listSet) and AS.listSet(owner) or {},
@@ -732,11 +754,15 @@ end
 
 -- the one action of an item of this corpse (lootfilter_core.lua F.decide): "hide" | "show" | "loot" | "explode" | "sell". An item
 -- the explosion's own rule names (loot_explosion_config.lua alwaysExplode) explodes wherever the explosion runs; a "sell" that no
--- NPC takes (or a locked, named, store-bound or protected item) is looted instead.
+-- NPC takes (or a locked, named, store-bound or protected item) is looted instead. O1214: an item that must fly or is only shown is
+-- looted when the player's saved Loot Bag rules take it; a row set to Hide, Explode or Sell keeps its action.
 local function decideItem(item, info, s, c, corpse)
 	local LX = ChaosLootExplosion
+	local function claimed()
+		return c.claim ~= nil and ChaosPouches ~= nil and ChaosPouches.claims ~= nil and ChaosPouches.claims(item, c.claim)
+	end
 	if LX ~= nil and LX.mustExplodeItem ~= nil and LX.mustExplodeItem(item, corpse) then
-		return "explode"
+		return claimed() and "loot" or "explode"
 	end
 	local a = F.decide(info, s.routes, {onLootList = c.lootList[info.id] == true, onSellList = c.sellList[info.id] == true,
 		explodes = c.explodes})
@@ -745,6 +771,8 @@ local function decideItem(item, info, s, c, corpse)
 		if not (AS and AS.sellable and AS.sellable(item)) then
 			return "loot"
 		end
+	elseif a == "show" and claimed() then
+		return "loot"
 	end
 	return a
 end
@@ -761,11 +789,11 @@ end
 
 -- pouches.lua (2.7) asks it before moving any corpse item: only items whose loot filter decision is "loot" may be
 -- autolooted into a pouch, even if the hold bag step could not move the item out of the corpse.
-function F.allowsAutoLoot(owner, item, corpse)
+function F.allowsAutoLoot(owner, item, corpse, claim)
 	if not owner or not item or not corpse then
 		return true
 	end
-	return decideItem(item, itemInfo(item), settingsOf(owner), decisionCtx(owner, corpse), corpse) == "loot"
+	return decideItem(item, itemInfo(item), settingsOf(owner), decisionCtx(owner, corpse, claim), corpse) == "loot"
 end
 
 -- 2.5: one action per item. "sell" is sold now (the gold to the bank: autosell.lua A.sellItems); "hide", "show" and "explode" are
@@ -781,7 +809,7 @@ local function snapshot(monster, corpse)
 		return
 	end
 	local s = settingsOf(owner)
-	local c = decisionCtx(owner, corpse)
+	local c = decisionCtx(owner, corpse, ChaosPouches and ChaosPouches.claimCtx and ChaosPouches.claimCtx(owner) or nil)
 	local entries, keep, sell = {}, {}, {}
 	for _, item in ipairs(corpse:getItems()) do
 		local info = itemInfo(item)

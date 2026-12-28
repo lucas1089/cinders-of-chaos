@@ -65,6 +65,26 @@ bad = dict(B.prefab('shop'), features=[dict(type='counter', dy=1, family='nope')
 ok(any('no family' in m for m in B.prefab_problems(bad, mats, fams, kit['groups'])), 'a prefab with an unknown family is a problem')
 bad = dict(B.prefab('shop'), wall='nope')
 ok(any('no wall family' in m for m in B.prefab_problems(bad, mats, fams, kit['groups'])), 'a prefab with an unknown wall brush is a problem')
+# O1216: a yard, the open ground a building keeps before its door
+arms = B.prefab('post_arms')
+ok(not B.prefab_problems(arms, mats, fams, kit['groups']) and arms['yard'] == 6, 'the prefab with a yard is sound')
+for bad_yard in (-1, B.YARD_MAX + 1, 'wide', True):
+    ok(any('yard' in m for m in B.prefab_problems(dict(arms, yard=bad_yard), mats, fams, kit['groups'])), 'a yard of %r is a problem' % (bad_yard,))
+lay = B.layout(arms, 7, 6, 's')
+ok(sorted(lay['yard']) == [(x, y) for x in range(7) for y in range(6, 12)], 'the yard lies before the door wall, as wide as the building')
+ok(sorted(B.layout(arms, 7, 6, 'n')['yard']) == [(x, y) for x in range(7) for y in range(-6, 0)], 'and turns with the door')
+ok('yard' not in B.layout(B.prefab('shop'), 8, 6, 's'), 'a building without the field has none')
+ground = {(x, y, 7) for x in range(12) for y in range(16)}
+
+
+def site(holes=(), blocked=None, zone=(0, 0, 11, 15)):
+    return B.site_ok(2, 2, lay, 7, lambda t: t in ground and t not in holes, ground, zone, blocked or {}, None)
+
+
+ok(site() is None, 'a site with room for the yard: %s' % site())
+ok('yard' in (site(holes={(4, 11, 7)}) or ''), 'rock in the yard refuses the site')
+ok('yard' in (site(blocked={(4, 11, 7): 'x'}) or ''), 'a building in the yard refuses the site')
+ok('yard' in (site(zone=(0, 0, 11, 11)) or ''), 'a yard past the zone refuses the site')
 for name, f in fams.items():
     for g in (f.get('group'), f.get('group_h'), f.get('group_v')):
         ok(g is None or g in kit['groups'], 'family %s: the kit group %s exists' % (name, g))

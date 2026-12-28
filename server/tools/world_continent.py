@@ -57,10 +57,10 @@ BEACH = (2, 4)              # a band of the coast kind's ground this wide along 
 COAST_WIGGLE = 1.8          # the land's reach on the Earth moves this much by a quick noise (bays and capes of a few tiles)
 COAST_RUN = 6               # no straight run of coast longer than this (world_faults `coast_run`)
 COAST_WARP = 6.0            # the boundary between two coast kinds wanders this much
-# the coast kind by the biome of the nearest zone (its first word): rock round the mountain, the caves and the crypts,
-# earth round the swamps, snow round the snow; sand for the rest (forest, desert, shore, plains: the owner's wide sand)
-COAST_OF = (('rock', ('mountain', 'cave', 'crypt', 'vault', 'catacomb', 'hall', 'tomb', 'mine', 'stone', 'ruin')),
-            ('earth', ('swamp', 'bog', 'marsh', 'mud', 'fen')),
+# the coast kind by the biome of the nearest zone (its first word): earth round the swamps, snow round the snow; sand for
+# the rest (the owner's wide sand). O1216 (owner 2026-12-28): "as titles perto da água devem ser de praia": the coast of
+# the mountain, the caves and the crypts was flagstone with a rock shore, a grey pavement at the water; it is sand too
+COAST_OF = (('earth', ('swamp', 'bog', 'marsh', 'mud', 'fen')),
             ('snow', ('snow', 'ice', 'frost', 'glacier', 'tundra')))
 MARGIN = OPEN_REACH[1] + COAST_WATER + 4
 CONT_SEP = 2 * (OPEN_REACH[1] + COAST_WATER) + 10   # two continents' areas (not the shared link area) this far apart
@@ -1058,6 +1058,18 @@ def border_pieces_all(client_pair):
     return out
 
 
+def band_kind_of(tiles, k):
+    """O1216: the coast kind a new beach tile takes: shore_kind, but the rock coast only beside a rock beach. A mountain
+    beside it counts rock for the water's edge alone: it gave a grey pavement at the sea (owner 2026-12-28)"""
+    kind = shore_kind(tiles, k)
+    if kind != 'rock':
+        return kind
+    near = [(tiles.get((k[0] + dx, k[1] + dy, k[2])) or {}).get('beach') for dx, dy in D8]
+    if 'rock' in near:
+        return kind
+    return next((c for c in WG.COAST_KINDS if c in near), 'sand')
+
+
 def shore_set_of(tiles, k, shore):
     """the shore set {name: id} of water tile k: its coast kind's (O980), else the O739 sand set of cfg"""
     kind = shore_kind(tiles, k) if tiles[k].get('sea') or any(
@@ -1197,7 +1209,7 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12, keep=()):
                 if b not in walk or not solid(b) or b in keep:
                     break
                 if tiles[b]['ground'] not in band:
-                    kind = shore_kind(tiles, b)
+                    kind = band_kind_of(tiles, b)
                     if kind not in art:
                         break
                     tiles[b] = dict(tiles[b], ground=art[kind]['ground'], beach=kind)
@@ -1205,17 +1217,17 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12, keep=()):
     return changed
 
 
-def lay_shores(tiles, floors, cfg):
+def lay_shores(tiles, floors, cfg, only=None):
     """O976: the shore pieces of the O739 rule on every water tile (deep or ford) of the given floors that meets
     land, the coast of the sea included (before, the sea met the land with a plain cut). O980: the set of the tile's
-    coast kind (sand, rock, earth, snow; shore_kind) where it meets a coast band or the mountain -> water
-    tiles changed"""
+    coast kind (sand, rock, earth, snow; shore_kind) where it meets a coast band or the mountain. only: those tiles
+    alone -> water tiles changed"""
     shore, take, every = shore_sets(cfg)
     if not shore:
         return 0
     ids = shore_ids_all(cfg)
     n = 0
-    for k in sorted(tiles):
+    for k in sorted(tiles if only is None else only):
         if k[2] not in floors:
             continue
         t = tiles[k]
@@ -1818,15 +1830,34 @@ def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=No
                     grove.discard(k)
     # the sign of act b's entry: on its land within 4 tiles of the passage's end, every tile round it walkable
     sign, wend, on_way = None, way[-1], set(way) | set(cut)
-    near0 = sorted(((dx, dy) for dx in range(-4, 5) for dy in range(-4, 5) if 4 <= dx * dx + dy * dy <= 16),
-                   key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
-    for dx_, dy_ in near0:
-        k = (wend[0] + dx_, wend[1] + dy_, z0)
-        if k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == b_idx \
-                and not tiles[k]['items'] and sum(1 for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk) == 8:
-            tiles[k]['items'].append((ACT_SIGN, {}))
-            walk.discard(k)
-            sign = k
+
+    def stands(k, whole):
+        """k can carry the sign: whole = every tile round it is walkable; else the walkable ones round it stay joined
+        without it, so the sign closes no way"""
+        if not (k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == b_idx
+                and not tiles[k]['items']):
+            return False
+        ring = {(k[0] + dx, k[1] + dy) for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk}
+        if whole or not ring:
+            return len(ring) == 8
+        st = [min(ring)]
+        seen = set(st)
+        while st:
+            x, y = st.pop()
+            for dx, dy in D8:
+                q = (x + dx, y + dy)
+                if q in ring and q not in seen:
+                    seen.add(q)
+                    st.append(q)
+        return len(seen) == len(ring)
+    # O1194: where the land is narrow at the passage's end, no tile had eight free ones round it and the entry got no sign
+    for reach, whole in ((4, True), (6, False)):
+        near0 = sorted(((dx, dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+                        if 4 <= dx * dx + dy * dy <= reach * reach), key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
+        sign = next((k for k in ((wend[0] + dx, wend[1] + dy, z0) for dx, dy in near0) if stands(k, whole)), None)
+        if sign:
+            tiles[sign]['items'].append((ACT_SIGN, {}))
+            walk.discard(sign)
             break
     return dict(at=g, frm=way[gi], to=way[gi + 2], tiles=cut, way=way, sign=sign)
 

@@ -60,6 +60,9 @@ setmetatable(S, {__index = function(t, k)
 end})
 S.rows = S.rows or {} -- guid -> row {season, migrated, account} | false (online characters, and offline lookups)
 S.rowAt = S.rowAt or {} -- guid -> os.time of an offline lookup (cached offlineCacheSeconds)
+S.unsettled = S.unsettled or {} -- guid -> true: a join was started and is not known to be settled (S.settleJoin)
+S.unread = S.unread or {} -- guid -> os.time its row could not be read (asked again a second later)
+S.PENDING = -1 -- the realm of such a character while it is offline: nobody's
 S.stats = S.stats or {} -- guid -> {[stat] = value} (season stats of online season characters)
 S.reached = S.reached or {} -- accountId -> list of {season, key, by, at}
 S.members = S.members or {} -- guid -> true: characters of the running season (not migrated)
@@ -131,10 +134,18 @@ local function logEvent(season, guid, event, detail)
 end
 
 -- ---------------------------------------------------------------- the season flag (realms)
+-- false: no row, or a join that was started and is not settled (S.unsettled); nil: the database did not answer (COUNT always
+-- gives one row, so no row means a failure)
 local function readRow(guid)
-	local id = db.storeQuery(string.format("SELECT `season`, `migrated_at`, `account_id` FROM `%s` WHERE `player_id` = %d",
-		T.players, guid))
+	local id = db.storeQuery(string.format("SELECT COUNT(*) AS `n`, MAX(`season`) AS `season`, MAX(`joined_at`) AS `joined_at`, " ..
+		"MAX(`migrated_at`) AS `migrated_at`, MAX(`account_id`) AS `account_id` FROM `%s` WHERE `player_id` = %d", T.players, guid))
 	if not id then
+		return nil
+	end
+	local found, joined = result.getNumber(id, "n") > 0, result.getNumber(id, "joined_at") > 0
+	if not (found and joined) then
+		result.free(id)
+		S.unsettled[guid] = found or nil
 		return false
 	end
 	local row = {season = result.getNumber(id, "season"), migrated = result.getNumber(id, "migrated_at"),
@@ -150,15 +161,36 @@ function S.rowOf(guid)
 		return nil
 	end
 	local row = S.rows[guid]
-	if row == nil or (S.rowAt[guid] and now() - S.rowAt[guid] > offlineCacheSeconds) then
-		row = readRow(guid)
-		S.rows[guid] = row
-		S.rowAt[guid] = now()
+	if (row == nil or (S.rowAt[guid] and now() - S.rowAt[guid] > offlineCacheSeconds)) and S.unread[guid] ~= now() then
+		local fresh = readRow(guid)
+		if fresh == nil then
+			S.unread[guid] = now() -- what was known still holds
+		else
+			row = fresh
+			S.unread[guid], S.rows[guid], S.rowAt[guid] = nil, row, now()
+		end
 	end
 	return row or nil
 end
 
+-- An offline character whose join is not settled, or (second answer: true) whose row could not be read, so nobody knows: its next login makes it a season character, or a standard one with all it
+-- had. Until then nobody may send it anything (gold, stars, mail, market, store gifts): it would go
+-- into the season, or be emptied by the join. Refused before it leaves the sender, so nothing has to be taken back at the
+-- login. In the game it is a standard character with everything it had (S.settleLater).
+function S.joinPending(guid)
+	guid = tonumber(guid)
+	if not guid then
+		return false
+	end
+	S.rowOf(guid)
+	local unknown = S.rows[guid] == nil and S.unread[guid] ~= nil and not S.unsettled[guid]
+	return (unknown or S.unsettled[guid] == true) and not Player(guid), unknown
+end
+
 function S.realmOfGuid(guid)
+	if S.joinPending(guid) then
+		return S.PENDING
+	end
 	return S.realm(S.rowOf(guid), now(), seasons(), S.ov)
 end
 
@@ -166,10 +198,20 @@ function S.realmOf(player)
 	return S.realmOfGuid(player:getGuid())
 end
 
+-- the realm of a mail's receiver; nil: no character has that name (the engine then sends nothing). S.PENDING also when the name
+-- could not be looked up (Chaos.findPlayer says nil for both), with the message that tells why
 local function realmByName(name)
 	local guid = Chaos.findPlayer(name)
 	if not guid then
-		return nil
+		local row = Chaos.select("SELECT COUNT(*) AS `n` FROM `players` WHERE `name` = " .. db.escapeString(name), {{"n", "n"}})[1]
+		if row and row.n == 0 then
+			return nil
+		end
+		return S.PENDING, "unread"
+	end
+	local pending, unknown = S.joinPending(guid)
+	if pending then
+		return S.PENDING, unknown and "unread" or "pending"
 	end
 	return S.realmOfGuid(guid)
 end
@@ -178,8 +220,8 @@ function S.loadMembers()
 	local members = {}
 	local season = S.current()
 	if season then
-		local rows = Chaos.select(string.format("SELECT `player_id` FROM `%s` WHERE `season` = %d AND `migrated_at` = 0",
-			T.players, season.id), {{"player_id", "n"}})
+		local rows = Chaos.select(string.format("SELECT `player_id` FROM `%s` WHERE `season` = %d AND `migrated_at` = 0 AND " ..
+			"`joined_at` > 0", T.players, season.id), {{"player_id", "n"}})
 		for _, r in ipairs(rows) do
 			members[r.player_id] = true
 		end
@@ -273,25 +315,29 @@ end
 
 -- called first in Player:onMoveItem (tools/patch_season_events.py); returns a RETURNVALUE
 function S.onMoveItem(player, item, count, fromPosition, toPosition, fromCylinder, toCylinder)
-	if not S.current() or staff(player) then
+	if staff(player) then
 		return NOERR
 	end
-	local m = {mover = S.realmOf(player), tags = {}}
+	local tile = toPosition.x ~= CONTAINER_POS and Tile(toPosition) or nil
+	local receiver = tile and isMailboxTile(tile) and receiverOf(item) or nil
+	local mail, refusal
+	if receiver then
+		mail, refusal = realmByName(receiver)
+		if refusal then -- also when no season runs: a join left pending by one that ended is settled at the next login
+			notice(player, refusal)
+			return NOTPOSSIBLE
+		end
+	end
+	if not S.current() then
+		return NOERR
+	end
+	local m = {mover = S.realmOf(player), tags = {}, mail = mail}
 	-- source: the item, the containers around it, the house it lies in
 	local fromTile = chainTags(item, m.tags)
 	m.houseFrom = houseRealm(fromTile)
 	-- destination
 	if toPosition.x ~= CONTAINER_POS then
-		local tile = Tile(toPosition)
-		if tile then
-			m.houseTo = houseRealm(tile)
-			if isMailboxTile(tile) then
-				local name = receiverOf(item)
-				if name then
-					m.mail = realmByName(name)
-				end
-			end
-		end
+		m.houseTo = houseRealm(tile)
 	elseif toCylinder and type(toCylinder) ~= "boolean" and toCylinder:isItem() then
 		local toTile = chainTags(toCylinder, m.tags)
 		m.houseTo = houseRealm(toTile)
@@ -376,6 +422,11 @@ drop:register(50)
 
 -- Chaos bank transfer (bank.lua): true when the gold may not go to that character
 function S.transferBlocked(player, targetGuid)
+	local pending, unknown = S.joinPending(targetGuid)
+	if pending then -- staff too, and also when no season runs: the stars would be emptied by the join
+		S.transferBlockedText = unknown and iso.messages.unread or iso.messages.pending
+		return true
+	end
 	if not S.current() or staff(player) then
 		return false
 	end
@@ -420,6 +471,12 @@ end
 -- the store (shop.lua): why `target` (a Player, or the guid of an offline gift receiver) may not get `offer`, or nil.
 -- gift: bought by another character (name = the receiver's name for the text)
 function S.storeProblem(target, offer, gift, name)
+	if type(target) == "number" then -- before any coin is taken
+		local pending, unknown = S.joinPending(target)
+		if pending then
+			return unknown and iso.messages.unread or iso.messages.pending
+		end
+	end
 	if not S.current() or not cfg.store then
 		return nil
 	end
@@ -709,8 +766,8 @@ S.migrateRow = migrateRow -- season modes (season_modes.lua): a fallen Hardcore 
 
 -- migrate every season character whose season has ended; idempotent. Returns the number migrated.
 function S.migrateAll(why)
-	local rows = Chaos.select(string.format("SELECT `player_id`, `season`, `migrated_at` FROM `%s` WHERE `migrated_at` = 0",
-		T.players), {{"player_id", "n"}, {"season", "n"}, {"migrated_at", "n"}})
+	local rows = Chaos.select(string.format("SELECT `player_id`, `season`, `migrated_at` FROM `%s` WHERE `migrated_at` = 0 AND " ..
+		"`joined_at` > 0", T.players), {{"player_id", "n"}, {"season", "n"}, {"migrated_at", "n"}})
 	for _, r in ipairs(rows) do
 		r.migrated = r.migrated_at
 	end
@@ -729,13 +786,8 @@ local function countItems(container)
 	if not container then
 		return 0
 	end
-	local n = 0
-	for _, it in ipairs(container:getItems(true) or {}) do
-		if not it:isContainer() then
-			n = n + 1
-		end
-	end
-	return n
+	-- empty bags and pouches count too (O1185)
+	return #(container:getItems(true) or {})
 end
 
 -- the rows of a table that match, or nil when the query failed: COUNT always answers one row, so no row means a failure.
@@ -790,18 +842,50 @@ local function marketItems(guid)
 	return open, owed
 end
 
+-- what this character bought for itself in the store: the title of one a season character cannot have, false for none,
+-- nil when the log could not be read. Gifts received are left out: anyone can send one
+local function boughtBefore(guid)
+	local tableName = (Chaos.tables and Chaos.tables.shopPurchases) or "chaos_shop_purchases"
+	local where = "`player_id` = %d AND `gift_player` = 0"
+	local n = countRows(tableName, where, guid)
+	if not n or n == 0 then
+		return n and false
+	end
+	local rows = Chaos.select(string.format("SELECT `offer_key`, `title` FROM `%s` WHERE " .. where, tableName, guid),
+		{{"offer_key", "s"}, {"title", "s"}})
+	if #rows == 0 then
+		return nil
+	end
+	return S.boughtProblem(rows, cfg.store, S.bundleCatalog(ChaosShopConfig)) or false
+end
+
+-- the highest fist, club, sword, axe, distance or shielding level (trained levels, no item bonus)
+local function highestSkill(player)
+	local best = 0
+	for skill = 0, 5 do
+		best = math.max(best, tonumber(player:getSkillLevel(skill)) or 0)
+	end
+	return best
+end
+
 -- items and market only when joinCheck reads them (S.joinNeedsItems): the count opens the depot chests, and an opened depot is
 -- rewritten by the engine at every save and logout (the login state send asks for this for every character)
 function S.joinInfo(player)
 	local guid = player:getGuid()
 	local info = {level = player:getLevel(), row = S.rowOf(guid), items = 0,
 		party = player:getParty() ~= nil, house = player:getHouse() ~= nil}
+	local vocation = player:getVocation()
+	info.vocation = vocation and vocation:getId() or 0
+	info.skill = highestSkill(player)
+	info.magicLevel = tonumber(player:getBaseMagicLevel()) or 0
 	if S.joinNeedsItems(info, cfg) then
 		info.items = storedItems(player)
 		info.market, info.deliveries = marketItems(guid)
 		-- S.rowOf reads a failed query as "never joined": the count must say the same
 		local joined = countRows(T.players, "`player_id` = %d", guid)
-		info.unchecked = not (info.items and info.market and joined == 0)
+		local bought = boughtBefore(guid)
+		info.bought = bought or nil
+		info.unchecked = not (info.items and info.market and joined == 0 and bought ~= nil)
 		if joined ~= 0 then
 			S.rows[guid], S.rowAt[guid] = nil, nil -- read the row again next time
 		end
@@ -822,7 +906,44 @@ local function joinTerms(season, player)
 		season.name, season.tag or "", table.concat(parts, ", "), season.name)
 end
 
-local function doJoin(player, season)
+-- >>> The join in steps (O1186). The database and the character are saved apart (player:save() is a transaction of its own),
+-- so a join is: 1. the row of T.players with joined_at = 0 and the mode, in one transaction: started, nobody reads it as joined;
+-- 2. the character wiped, its kit and the mark (Chaos.storage.seasonJoin), in one save; 3. the stash, the stars and the choice of
+-- the creation removed and joined_at set, in one transaction: joined. Step 1 fails: nothing was touched. A crash is settled at the
+-- next login by the mark: not saved = the character has everything it had, the row goes; saved = step 3 is done then. The same
+-- when the save or step 3 fails: the character is taken out of the game at once, and it does not come in before step 3 is done.
+-- So a wiped character that has not joined is never in the game, where it could take things from others or hand over its kit.
+local function transaction(fn)
+	if not db.query("START TRANSACTION") then
+		return false
+	end
+	local ok, res = pcall(fn)
+	if not ok then
+		log("join: " .. tostring(res))
+	end
+	if ok and res and db.query("COMMIT") then
+		return true
+	end
+	db.query("ROLLBACK")
+	return false
+end
+
+local function forgetRow(guid)
+	S.rows[guid], S.rowAt[guid] = nil, nil
+end
+
+-- step 1
+local function startJoin(player, season, mode)
+	local guid = player:getGuid()
+	return transaction(function()
+		return db.query(string.format("INSERT INTO `%s` (`player_id`, `account_id`, `season`, `joined_at`, `migrated_at`) VALUES " ..
+			"(%d, %d, %d, 0, 0)", T.players, guid, player:getAccountId(), season.id))
+			and (not (mode and S.modesWrite) or S.modesWrite(guid, season, mode))
+	end)
+end
+
+-- step 2, in memory: the save of S.settleJoin writes all of it at once
+local function wipe(player, season)
 	local jc = cfg.join
 	if jc.wipeInventory then
 		for slot = 1, 20 do
@@ -834,36 +955,138 @@ local function doJoin(player, season)
 	end
 	if jc.wipeBank then
 		player:setBankBalance(0)
-		db.query("UPDATE `" .. (Chaos.tables.bank or "chaos_bank") .. "` SET `stars` = 0 WHERE `player_id` = " .. player:getGuid())
-		db.query("DELETE FROM `" .. (Chaos.tables.stash or "chaos_stash") .. "` WHERE `player_id` = " .. player:getGuid())
-		-- the whole items of the stash too (stash_config.lua tables.items), journal rows included
-		db.query("DELETE FROM `chaos_stash_items` WHERE `player_id` = " .. player:getGuid())
 	end
-	local guid = player:getGuid()
-	db.query(string.format("INSERT INTO `%s` (`player_id`, `account_id`, `season`, `joined_at`, `migrated_at`) VALUES " ..
-		"(%d, %d, %d, %d, 0)", T.players, guid, player:getAccountId(), season.id, now()))
-	S.rows[guid], S.rowAt[guid] = nil, nil
-	S.members[guid] = true
-	S.stats[guid] = {}
-	S.ladderCache = {}
-	logEvent(season.id, guid, "join", player:getName() .. " level " .. player:getLevel())
 	local NP = ChaosNewPlayer
 	if jc.regiveKit and NP and NP.giveKit and NP.getS and (tonumber(NP.getS(player, "kit")) or 0) > 0 then
 		pcall(NP.giveKit, player)
 	end
+	player:setStorageValue(Chaos.storage.seasonJoin, season.id)
+end
+
+-- step 3
+local function finishJoin(guid)
+	return transaction(function()
+		if cfg.join.wipeBank and not (
+			db.query("UPDATE `" .. (Chaos.tables.bank or "chaos_bank") .. "` SET `stars` = 0 WHERE `player_id` = " .. guid)
+			and db.query("DELETE FROM `" .. (Chaos.tables.stash or "chaos_stash") .. "` WHERE `player_id` = " .. guid)
+			-- the whole items of the stash too (stash_config.lua tables.items), journal rows included
+			and db.query("DELETE FROM `chaos_stash_items` WHERE `player_id` = " .. guid)) then
+			return false
+		end
+		return db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
+			and db.query(string.format("UPDATE `%s` SET `joined_at` = %d WHERE `player_id` = %d AND `joined_at` = 0",
+				T.players, now(), guid))
+	end)
+end
+
+-- the row is known here: a read that fails now must not make it a standard character
+local function nowMember(player, seasonId)
+	local guid, season = player:getGuid(), S.current()
+	S.unsettled[guid] = nil
+	S.rows[guid], S.rowAt[guid] = {season = seasonId, migrated = 0, account = player:getAccountId()}, now()
+	player:setStorageValue(Chaos.storage.seasonJoin, -1)
+	S.members[guid] = season and season.id == seasonId or nil
+	S.stats[guid] = {}
+	S.ladderCache = {}
+	logEvent(seasonId, guid, "join", player:getName() .. " level " .. player:getLevel())
+end
+
+-- a join that was started and is not settled: "joined" (now done), "undone" (the row is gone, the character keeps everything),
+-- "none" (there is none), or nil when the database did not answer
+function S.settleJoin(player)
+	local guid = player:getGuid()
+	local mark = tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1
+	local open = countRows(T.players, "`player_id` = %d AND `joined_at` = 0", guid)
+	if not open then
+		return nil
+	elseif open == 0 then
+		if mark <= 0 then
+			S.unsettled[guid] = nil
+			return "none"
+		end
+		-- step 3 was written and its answer lost, or the server died before the next save: a member all the same
+		local joined = countRows(T.players, "`player_id` = %d AND `season` = " .. mark .. " AND `joined_at` > 0 AND `migrated_at` = 0", guid)
+		if not joined then
+			return nil
+		elseif joined > 0 then
+			nowMember(player, mark)
+			return "joined"
+		end
+		player:setStorageValue(Chaos.storage.seasonJoin, -1)
+		S.unsettled[guid] = nil
+		return "none"
+	end
+	if mark > 0 then
+		if not (Chaos.saveCharacter(player) and finishJoin(guid)) then
+			return nil
+		end
+		nowMember(player, mark)
+		return "joined"
+	end
+	if not transaction(function()
+		return (not S.modesDrop or S.modesDrop(guid)) and db.query(string.format(
+			"DELETE FROM `%s` WHERE `player_id` = %d AND `joined_at` = 0", T.players, guid))
+	end) then
+		return nil
+	end
+	S.unsettled[guid] = nil
+	forgetRow(guid)
+	logEvent(0, guid, "join", "undone: " .. player:getName() .. " was not saved after it started")
+	return "undone"
+end
+
+local function welcome(player, season, mode)
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Welcome to %s! %s is now a season character %s. The season ends in %s. Adventure > Season shows your milestones.", season.name, player:getName(), season.tag or "",
 		S.formatDuration(select(2, S.times(season, S.ov)) - now())))
 	player:getPosition():sendMagicEffect(CONST_ME_MAGIC_RED or CONST_ME_MAGIC_BLUE)
-	pcall(function() player:save() end)
-end
-
--- the Seasonal Journey counts from the join on, not from the next login (O1168)
-local function startJourney(player)
-	local J = rawget(_G, "ChaosSeasonJourney")
+	if mode and S.modesJoined then
+		S.modesJoined(player, season, mode)
+	end
+	local J = rawget(_G, "ChaosSeasonJourney") -- it counts from the join on, not from the next login (O1168)
 	if J and J.load and J.load(player) then
 		J.check(player)
 	end
 end
+
+-- a started join of a character that was not wiped: its row is taken back when the database answers (the character is a
+-- standard one until then, with what it has)
+function S.settleLater(player, tries)
+	addEvent(function(cid)
+		local p = Player(cid)
+		if p and not S.settleJoin(p) and (tries or 1) < 60 then
+			S.settleLater(p, (tries or 1) + 1)
+		end
+	end, 5000, player:getId())
+end
+
+-- true when the character joined; the texts are sent here. The character may be out of the game after it
+local function doJoin(player, season, mode)
+	-- a mark left by an earlier join (its row was removed by the staff) must not speak for this one
+	local KEY, clean = Chaos.storage.seasonJoin, true
+	if (tonumber(player:getStorageValue(KEY)) or -1) > 0 then
+		player:setStorageValue(KEY, -1)
+		clean = Chaos.saveCharacter(player)
+	end
+	S.unsettled[player:getGuid()] = true
+	if not (clean and startJoin(player, season, mode)) then
+		forgetRow(player:getGuid())
+		S.settleLater(player) -- a COMMIT whose answer was lost may have written the row
+		local text = Chaos.t(player, "The season could not be joined right now: nothing was removed. Try again in a moment.")
+		player:sendTextMessage(MESSAGE_INFO_DESCR, text)
+		Chaos.send(player, OPCODE, "notice", {text = text})
+		return false
+	end
+	wipe(player, season)
+	if S.settleJoin(player) ~= "joined" then
+		log(string.format("join: %s could not be saved, taken out of the game: its next login settles the join", player:getName()))
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had."))
+		player:remove() -- out of the game before anything else happens to it; the engine saves it once more
+		return false
+	end
+	welcome(player, season, mode)
+	return true
+end
+-- <<< The join in steps
 
 -- confirm = false: check and ask for the confirmation; true: join when the confirmation is still open
 function S.join(player, confirm, modeKey)
@@ -887,15 +1110,13 @@ function S.join(player, confirm, modeKey)
 			end
 		end
 		S.pending[guid] = nil
-		doJoin(player, season)
-		-- a season chosen at the creation whose join is still waiting (S.applyRequest) is settled now
-		db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
-		if mode and S.modesJoined then
-			S.modesJoined(player, season, mode)
+		-- a season chosen at the creation whose join is still waiting (S.applyRequest) is settled with it
+		local cid = player:getId()
+		local joined = doJoin(player, season, mode)
+		if Player(cid) then
+			S.sendState(player, false)
 		end
-		startJourney(player)
-		S.sendState(player, false)
-		return true
+		return joined
 	end
 	S.pending[guid] = now() + cfg.join.confirmSeconds
 	local text = joinTerms(season, player)
@@ -908,8 +1129,8 @@ end
 
 -- the season join chosen when the character was created (the client's character creation, website/README.md "Client
 -- API"; table chaos_season_requests): the in-game join at the first login after it, with the mode chosen then. The
--- row is deleted either way; a season that ended or a character that may no longer join is told why. Only a check that
--- failed for now (the database did not answer) keeps the row for the next login.
+-- row is deleted either way; a season that ended or a character that may no longer join is told why. Only a check or a join
+-- that failed for now (the database did not answer) keeps the row for the next login.
 function S.applyRequest(player)
 	local guid = player:getGuid()
 	local rows = Chaos.select(string.format("SELECT `season`, `mode` FROM `%s` WHERE `player_id` = %d", T.requests, guid),
@@ -925,8 +1146,8 @@ function S.applyRequest(player)
 		logEvent(request.season, guid, "request", "kept: " .. tostring(reason))
 		return false
 	end
-	db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
 	if outcome ~= "join" then
+		db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d", T.requests, guid))
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.tx(player, text))
 		logEvent(request.season, guid, "request", "dropped: " .. tostring(text))
 		return false
@@ -935,12 +1156,7 @@ function S.applyRequest(player)
 	if S.modesPick then
 		mode = S.modesPick(request.mode) or S.modesPick(nil)
 	end
-	doJoin(player, season)
-	if mode and S.modesJoined then
-		S.modesJoined(player, season, mode)
-	end
-	startJourney(player)
-	return true
+	return doJoin(player, season, mode) -- the row of the choice goes with the join: one that fails is tried at the next login
 end
 
 -- ---------------------------------------------------------------- window state
@@ -1128,7 +1344,7 @@ end
 
 local function ladderWhere(g, seasonId)
 	return string.format("p.`vocation` IN (%s) AND p.`group_id` < %d AND p.`deletion` = 0 AND sp.`season` = %d AND " ..
-		"sp.`migrated_at` = 0", table.concat(g.ids, ","), cfg.ladder.staffGroup, seasonId) ..
+		"sp.`migrated_at` = 0 AND sp.`joined_at` > 0", table.concat(g.ids, ","), cfg.ladder.staffGroup, seasonId) ..
 		(ChaosAntibot and ChaosAntibot.heldClause and ChaosAntibot.heldClause("p.") or "") .. -- anti-bot review holds (antibot.lua)
 		" AND " .. Chaos.notTesterSql("p") -- a tester bot is on no season ladder (O653)
 end
@@ -1407,6 +1623,25 @@ function login.onLogin(player)
 	player:registerEvent("ChaosSeasonDeath")
 	local guid, account = player:getGuid(), player:getAccountId()
 	S.rows[guid], S.rowAt[guid] = nil, nil
+	local settled = S.settleJoin(player) -- a join that was interrupted (O1186)
+	if not settled and (tonumber(player:getStorageValue(Chaos.storage.seasonJoin)) or -1) > 0 then
+		S.unsettled[guid] = true
+		log("join: " .. player:getName() .. " refused at the login: its join cannot be finished, the database does not answer")
+		local text = Chaos.t(player, "Joining the season could not be saved right now. Log in again in a moment: it is finished then, or undone with everything you had.")
+		-- the login error box (engine patch 0039): a text message is dropped with the kick
+		if not (player.refuseLogin and player:refuseLogin(text)) then
+			player:sendTextMessage(MESSAGE_INFO_DESCR, text)
+		end
+		return false -- the engine kicks the character before its first action (as bazaar.lua)
+	elseif not settled then
+		S.settleLater(player)
+	elseif settled == "joined" and ((player:getBankBalance() or 0) > 0 or countItems(player:getInbox()) > 0) then
+		-- nothing is taken: it may be another player's. No door of the game leads here (S.joinPending), so the staff has to look
+		log(string.format("WARNING: %s (%d) finished its join with %s gold in the bank and %d item(s) in the inbox that came while it was offline",
+			player:getName(), guid, tostring(player:getBankBalance()), countItems(player:getInbox())))
+	elseif settled == "undone" then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, "Joining the season was interrupted and undone: this character keeps everything it had."))
+	end
 	local row = S.rowOf(guid)
 	if row and S.migrationDue(row, now(), seasons(), S.ov) then
 		migrateRow(guid, row.season, "login after the season ended")
@@ -1423,6 +1658,9 @@ function login.onLogin(player)
 		S.deliverRewards(p)
 		S.checkMilestones(p)
 		S.applyRequest(p) -- a season join chosen at character creation (website), at the first login
+		if not Player(cid) then
+			return -- its join could not be saved
+		end
 		local s = S.current()
 		if s then
 			if S.realmOf(p) == s.id then

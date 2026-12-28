@@ -67,6 +67,7 @@ K.WORDS = {
   ['Ember Atlas'] = 'ember atlas tree endgame regions arvore brasas',
   -- Adventure > Trials
   ['Infinity Tower'] = 'floors climb tower torre infinita andares',
+  ['Slaughtering Grounds'] = 'waves arena curses ladder ondas massacre maldicoes horda',
   ['Ember Descent'] = 'rooms depth descent descida',
   ['Raid: Ashen Sepulchre'] = 'raid weekly boss group incursao',
   ['Boss Spawns'] = 'boss timer respawn where when chefes',

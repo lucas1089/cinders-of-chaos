@@ -69,6 +69,7 @@ PROFILE_DIR = os.path.join(HERE, 'areaplan', 'world_profiles')
 SCHEMA_ID = 'chaos-world/1'
 
 ATTR_HOUSEDOOR = 14          # OTBM item attribute: the door id of a house door (u8)
+ATTR_COUNT = 15               # and the count of a pile (u8)
 T_HOUSETILE, T_TOWNS, T_TOWN = 14, 12, 13
 
 # ---- the themes: biomes of our catalogue (areaplan_build.lua catalogue) and the words that pick themed monsters
@@ -700,7 +701,7 @@ _source_digest = []
 
 
 # the world and campaign layers, the tests and the tester bots: an edit there leaves every compiled plan as it was
-DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_shape.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
+DIGEST_SKIP = {'world_continent.py', 'world_campaign.py', 'campaign_shape.py', 'campaign_square.py', 'campaign_audit.py', 'world_places.py', 'install_world.py'}
 DIGEST_SKIP_DIRS = {'areaplan/world', 'areaplan/world_profiles'}     # the world specs and profiles: they make plans, compile none
 
 
@@ -873,6 +874,12 @@ def _executor():
     return _pool[0]
 
 
+def close_executor():
+    """the compile workers end (O1216: they kept about 1 GB while the campaign world was joined); the next compile starts new ones"""
+    while _pool:
+        _pool.pop().shutdown()
+
+
 def _compile_or_fail(plan, client_pair, log, tries=()):
     """the compile itself: -> (plan as compiled, result at COMPILE_AT). The candidates (the plan, each change of tries,
     the other seeds) are tried in their order; with more than one job a window of them compiles at once and the first
@@ -1014,7 +1021,7 @@ def map_edges(tiles, walk, ids):
     edges = []
     moves = {hole, ladder, portal, up_n, up_w}
     # only the tiles that move a player, in the same order (sorting a whole campaign world took seconds a call)
-    for k in sorted(k for k, t in tiles.items() if t['ground'] == down_g or any(i in moves for i, _a in t['items'])):
+    for k in sorted(k for k, t in tiles.items() if t['ground'] == down_g or any(i in moves or a.get('tele') for i, a in t['items'])):
         t = tiles[k]
         x, y, z = k
         if t['ground'] == down_g:
@@ -1022,7 +1029,7 @@ def map_edges(tiles, walk, ids):
             bi = {i for i, _a in below['items']} if below else set()
             edges.append((k, (x, y + 1, z + 1) if up_n in bi else (x + 1, y, z + 1) if up_w in bi else (x, y, z + 1)))
         for iid, a in t['items']:
-            if iid == portal and a.get('tele'):
+            if a.get('tele'):
                 edges.append((k, tuple(a['tele'])))
             elif iid == hole:
                 edges.append((k, (x, y, z + 1)))
@@ -1081,6 +1088,8 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
             if attrs.get('tele'):
                 x, y, z = attrs['tele']
                 p += bytes([PC.ATTR_TELE]) + struct.pack('<HHB', x, y, z)
+            if attrs.get('count', 1) > 1:       # a pile on show (campaign_square.py)
+                p += bytes([ATTR_COUNT, attrs['count']])
             if attrs.get('depot'):
                 p += bytes([PC.ATTR_DEPOT]) + struct.pack('<H', attrs['depot'])
             if (k, iid) in doors:
@@ -1605,18 +1614,18 @@ def npc_words(role, rec, extra):
     W = {
         'temple': (_txt('I keep the altar of %s. Ask me to {heal} you, or about the {town}.' % c,
                         'Eu guardo o altar de %s. Peça uma {cura}, ou pergunte sobre a {cidade}.' % c),
-                   _txt('Peace, |PLAYERNAME|. The altar of %s is open to every soul.' % c,
-                        'Paz, |PLAYERNAME|. O altar de %s está aberto a toda alma.' % c),
+                   _txt('Hello, |PLAYERNAME|. I am the priest of %s. Say {heal} and I heal you, or {town} to hear about this place.' % c,
+                        'Olá, |PLAYERNAME|. Eu sou o sacerdote de %s. Diga {cura} e eu curo você, ou {cidade} para saber deste lugar.' % c),
                    _txt('Walk in the light, |PLAYERNAME|.', 'Ande na luz, |PLAYERNAME|.')),
         'shop': (_txt('I sell what keeps you alive out there. Ask for a {trade}.',
                       'Vendo o que te mantém vivo lá fora. Peça uma {troca}.'),
-                 _txt('Welcome, |PLAYERNAME|. Potions and tools; ask for a {trade}.',
-                      'Bem-vindo, |PLAYERNAME|. Poções e ferramentas; peça uma {troca}.'),
+                 _txt('Hello, |PLAYERNAME|. I sell potions and tools. Say {trade} to buy.',
+                      'Olá, |PLAYERNAME|. Eu vendo poções e ferramentas. Diga {troca} para comprar.'),
                  _txt('Come back before the flasks run dry.', 'Volte antes que os frascos sequem.')),
         'banker': (_txt('I keep the gold of %s. Ask to {open} your account, or for your {balance}.' % c,
                         'Eu guardo o ouro de %s. Peça para {abrir} sua conta, ou seu {saldo}.' % c),
-                   _txt('Welcome, |PLAYERNAME|. Shall I {open} your account?',
-                        'Bem-vindo, |PLAYERNAME|. Devo {abrir} sua conta?'),
+                   _txt('Hello, |PLAYERNAME|. I am the banker. Say {open} to deposit, withdraw or send gold.',
+                        'Olá, |PLAYERNAME|. Eu sou o banqueiro. Diga {abrir} para depositar, sacar ou enviar ouro.'),
                    _txt('Your gold sleeps safe.', 'Seu ouro dorme seguro.')),
         'travel': (_txt('I carry souls from temple to temple. Name a land: %s.' % extra,
                         'Levo almas de templo em templo. Diga uma terra: %s.' % extra),

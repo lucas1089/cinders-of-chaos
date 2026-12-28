@@ -204,6 +204,22 @@ do
 	eq(gd.mode, "fight", "within 4 tiles of the boss: fight")
 	gd = DC.guide({pos = at, unlocked = true})
 	eq(gd.mode, "wait", "unlocked and no boss yet: wait")
+	-- the mechanism on the way (O1182)
+	local lever = {x = 104, y = 100, z = 8, act = "use", clientId = 77, stack = 2}
+	local far = {pos = {x = 110, y = 100, z = 8}}
+	gd = DC.guide({pos = at, percent = 10, need = 85, monster = far, piece = lever})
+	ok(gd.mode == "walk" and gd.area == "mechanism" and gd.goal.x == 104 and gd.reach == 1, "a piece nearer than the next monster: walk up to it")
+	gd = DC.guide({pos = {x = 103, y = 100, z = 8}, percent = 10, need = 85, monster = far, piece = lever})
+	ok(gd.mode == "use" and gd.clientId == 77 and gd.stack == 2, "beside it: use it")
+	eq(DC.guide({pos = at, percent = 10, need = 85, monster = {pos = {x = 102, y = 100, z = 8}}, piece = lever}).mode, "fight", "a monster in reach comes first")
+	eq(DC.guide({pos = at, percent = 10, need = 85, monster = {pos = {x = 97, y = 104, z = 8}}, piece = {x = 130, y = 100, z = 8, act = "use"}}).area, "monsters",
+		"a piece farther than the next monster waits")
+	eq(DC.guide({pos = at, percent = 90, need = 85, monster = far, piece = {x = 130, y = 100, z = 8, act = "use"}}).goal.x, 130, "enough dead: the piece first")
+	eq(DC.guide({pos = at, percent = 65, need = 85, monster = far, piece = {x = 130, y = 100, z = 8, act = "use", optional = true}}).goal.x, 130,
+		"an optional one before the boss is there")
+	gd = DC.guide({pos = at, percent = 10, need = 85, monster = {pos = {x = 101, y = 100, z = 8}}, piece = {x = 101, y = 101, z = 8, act = "stand", reach = 3}})
+	eq(gd.mode, "stand", "at a seal: stay, though a monster is near")
+	eq(DC.guide({pos = at, percent = 90, need = 85, unlocked = true, bossPos = at, piece = lever}).area, "boss", "the gate is open: the boss")
 	gd = DC.guide({pos = at, ended = true, unlocked = true, bossPos = at})
 	eq(gd.mode, "wait", "an ended run: wait for the exit")
 end
