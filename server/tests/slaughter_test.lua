@@ -306,7 +306,18 @@ function db.query(sql)
 		local p, w, k, g = sql:match("VALUES %((%d+), (%d+), (%d+), (%d+)")
 		pid = pid + 1
 		pending[#pending + 1] = {id = pid, player_id = tonumber(p), wave = tonumber(w), keep = tonumber(k), gold = tonumber(g), items = lastItems,
-			created_at = tonumber((sql:match(", (%d+)%)$")))}
+			created_at = tonumber((sql:match("ITEMS, (%d+)")) or sql:match(", (%d+)%)$")), held = sql:find("`held`", 1, true) and 1 or 0}
+	elseif sql:find("^UPDATE `chaos_slaughter_pending`") then -- the copy of a rest: written again, turned into the pay, or released
+		local p = tonumber(sql:match("WHERE `player_id` = (%d+) AND `held` = 1$"))
+		for _, r in ipairs(pending) do
+			if r.player_id == p and r.held == 1 then
+				for _, k in ipairs({"wave", "keep", "gold", "created_at", "held"}) do r[k] = tonumber(sql:match("`" .. k .. "` = (%d+)[, ].*WHERE")) or r[k] end
+				if sql:find("ITEMS", 1, true) then r.items = lastItems end
+			end
+		end
+	elseif sql:find("^DELETE FROM `chaos_slaughter_pending` WHERE `player_id`") then
+		local p = tonumber(sql:match("`player_id` = (%d+) AND `held` = 1$"))
+		for i = #pending, 1, -1 do if pending[i].player_id == p and pending[i].held == 1 then table.remove(pending, i) end end
 	elseif sql:find("^DELETE FROM `chaos_slaughter_pending`") then
 		local id = tonumber(sql:match("`id` = (%d+)"))
 		for i, r in ipairs(pending) do if r.id == id then table.remove(pending, i) break end end
@@ -327,12 +338,12 @@ function db.query(sql)
 end
 -- the encoded items reach the row as the table itself (json is the identity here; string.format needs a text)
 local realEncode = json.encode
-json.encode = function(t) if t.action == nil then lastItems = t return "ITEMS" end return realEncode(t) end
+json.encode = function(t) if t.action == nil then lastItems = {} for i, e in ipairs(t) do lastItems[i] = {id = e.id, n = e.n, c = e.c, d = e.d} end return "ITEMS" end return realEncode(t) end
 Chaos.select = function(sql)
 	local out = {}
 	if sql:find("chaos_slaughter_pending", 1, true) then
 		local p = tonumber(sql:match("`player_id` = (%d+)"))
-		for _, r in ipairs(pending) do if r.player_id == p then out[#out + 1] = r end end
+		for _, r in ipairs(pending) do if r.player_id == p and (r.held or 0) == 0 then out[#out + 1] = r end end
 	elseif sql:find("`player_id` = (%d+) AND `mode` = (%d+)") then
 		local p, m = sql:match("`player_id` = (%d+) AND `mode` = (%d+)")
 		out[1] = best[p .. ":" .. m]
@@ -390,7 +401,7 @@ do
 	for _, sql in ipairs(X.tables) do
 		ok(text:find((sql:gsub("%s+", " ")), 1, true) ~= nil, "sql/chaos_slaughter.sql holds " .. sql:sub(1, 60))
 	end
-	eq(#X.tables, 2, "two tables")
+	eq(#X.tables, 3, "two tables and the column of the copies")
 end
 
 local function ask(p, action, data) registry.ChaosSlaughterExtended.onExtendedOpcode(p, 135, {action = action, data = data}) end
@@ -502,7 +513,7 @@ eq(sent[2].done.keep, 100, "with everything")
 eq(b.got[50], nil, "the bag is on its way")
 advance(3)
 eq(b.got[50], 3, "and given")
-eq(#pending, 0, "the row is gone")
+eq(#pending, 1, "the row is gone, Ada's copy stays")
 eq(best["2:1"].wave, 10, "his result on the group ladder")
 ok(best["2:1"].wave_team:find("Ada, Bo", 1, true) ~= nil, "with the team")
 ok(X.isInside(a) and run.state == "rest", "Ada still chooses")
@@ -689,6 +700,108 @@ do
 	eq(p.disk.bank, 1035, "the same number at another time is given")
 	db.query, ChaosItemCodec.decode = realQuery, realDecode
 	players[50] = nil
+end
+
+-- O1255: the locked loot is copied at every rest. The server falls before and after every statement of a run (a solo of 11 waves that ends in
+-- each way a run can end): the next login pays the last copy whole, or the run's own pay once it is written, one of the two and once
+do
+	local realQuery, realSelect = db.query, Chaos.select
+	local step, fallAt, down = 0, nil, false
+	local function dead() if down then error("the server is down") end end
+	local function point() dead() step = step + 1 if step == fallAt then down = true error("the server falls") end end
+	Chaos.select = function(sql) dead() return realSelect(sql) end
+	local ends = {
+		stop = {keep = 1, fn = function(p) ask(p, "stop") end, rest = true},
+		["no answer"] = {keep = 1, fn = function() advance(conf.restTime) end, rest = true},
+		["leave at a rest"] = {keep = 1, fn = function(p) ask(p, "leave") end, rest = true},
+		["leave in a wave"] = {keep = 0.5, fn = function(p) ask(p, "leave") end},
+		death = {keep = 0.5, fn = function(p) p.hp = 0 registry.ChaosSlaughterDeath.onDeath(p) p.hp = 100 end},
+		logout = {keep = 0.5, fn = function(p) registry.ChaosSlaughterLogout.onLogout(p) end},
+		["out of time"] = {keep = 0.5, fn = function() advance(conf.waveTime) end},
+		shutdown = {keep = 1, fn = function() registry.ChaosSlaughterShutdown.onShutdown() end},
+	}
+	local falls, copies = 0, 0
+	for name, e in pairs(ends) do
+		fallAt = 1
+		while true do
+			for i = #pending, 1, -1 do table.remove(pending, i) end
+			step, down, queue = 0, false, {}
+			local p = newPlayer(60, "Gil", 800)
+			local copied, paid = 0, nil -- what the database must hold
+			db.query = function(sql)
+				local mine = type(sql) == "string" and sql:find("chaos_slaughter_pending", 1, true)
+				if mine then point() end
+				local r = realQuery(sql)
+				if mine then
+					local gold = tonumber(sql:match("`gold` = (%d+)") or sql:match("VALUES %(%d+, %d+, %d+, (%d+)"))
+					if gold then if sql:find("`held` = 0", 1, true) then paid = gold else copied = gold copies = copies + 1 end end
+					point()
+				end
+				return r
+			end
+			local gold = 0
+			local alive = pcall(function()
+				ask(p, "enter")
+				advance(conf.startDelay)
+				for w = 1, e.rest and 10 or 11 do
+					if w > 1 then if X.live.runOf[60].state == "rest" then ask(p, "take", {i = 1}) end advance(conf.nextDelay) end
+					local bag = X.live.runOf[60].players[60]
+					bag.gold, gold = bag.gold + 1000, bag.gold + 1000
+					if w <= 10 then clearWave() end
+					if down then error("down") end
+				end
+				e.fn(p)
+				if down then error("down") end
+			end)
+			if alive and not down then
+				eq(paid, math.floor(gold * e.keep), name .. ": the usual share of the whole bag")
+				local held = 0
+				for _, r in ipairs(pending) do held = held + (r.held or 0) end
+				eq(held, 0, name .. ": no copy is left")
+				eq(#pending, 1, name .. ": one pay")
+				break
+			end
+			falls = falls + 1
+			-- the new process: no run, no timer; the character comes back from the database
+			X.live.runs, X.live.runOf, X.live.monsterRun, queue, monsters = {}, {}, {}, {}, {}
+			local at = name .. ", fall " .. fallAt
+			fallAt, down, db.query = fallAt + 1, false, realQuery
+			local want = paid or copied
+			local q = newPlayer(60, "Gil", 800)
+			registry.ChaosSlaughterLogin.onLogin(q)
+			advance(3)
+			eq(q.bank, want, at .. ": the last copy whole, or the pay")
+			eq(#pending, 0, at .. ": no row is left")
+			registry.ChaosSlaughterLogin.onLogin(q)
+			advance(3)
+			eq(q.bank, want, at .. ": once")
+		end
+	end
+	ok(falls >= 8 * 6 and copies > 0, "the server fell around every statement: " .. falls)
+	-- a refused statement: at a rest the older copy stays; at the end the copy is paid at the next login, not lost and not twice
+	for i = #pending, 1, -1 do table.remove(pending, i) end
+	queue, db.query, fallAt, down = {}, realQuery, nil, false
+	local p = newPlayer(61, "Hal", 800)
+	ask(p, "enter")
+	advance(conf.startDelay)
+	for w = 1, 5 do if w > 1 then advance(conf.nextDelay) end X.live.runOf[61].players[61].gold = w * 100 clearWave() end
+	eq(pending[1].gold, 500, "the copy of wave 5")
+	eq(pending[1].held, 1, "held")
+	X.deliver(p)
+	eq(p.bank, 0, "a held copy is not paid while the run goes on")
+	db.query = function(sql) return not sql:find("chaos_slaughter_pending", 1, true) and realQuery(sql) end
+	ask(p, "stop")
+	db.query = realQuery
+	advance(3)
+	eq(p.bank, 0, "the end was not written")
+	ask(p, "enter")
+	eq(pending[1].held, 0, "a new run frees the old copy")
+	ask(p, "leave")
+	advance(3)
+	eq(p.bank, 500, "and it is paid once")
+	eq(#pending, 0, "nothing is left")
+	db.query, Chaos.select = realQuery, realSelect
+	players[60], players[61] = nil, nil
 end
 
 -- a slot is built again for the next run, and the window has its data
