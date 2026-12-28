@@ -120,7 +120,7 @@ local function fit(e)
   e.w:resize(width, height)
   e.w:setMarginLeft(ml)
   e.w:setMarginTop(mt)
-  if alive(e.label) then e.label:setMarginTop(L.labelTop(sy)) end
+  if alive(e.label) then e.label:setMarginBottom(L.labelBottom(height, sy, e.big)) end
 end
 
 local function attach(e)

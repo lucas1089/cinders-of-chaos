@@ -11999,6 +11999,10 @@ left.
   screen that this character has not opened yet: smoke rising from behind the chest and swaying, hard motes rising, and a
   name label above it in the kit tooltip style ("Baú da Quest", "Baú do Evento", "Baú Amaldiçoado"). Quest gold #ffb627, event
   cyan #3fd3ff, Cursed violet smoke with red motes. Gone once opened: the server knows by the chest's storage.
+- **Place of the name (O1231, owner 2026-12-28: "o nome do cursed chest aparece muito acima dele").** The label stood at a fixed row
+  of the light's frame, 46 rows above the lid, and grew away from the chest with the zoom: over two tiles above the 2 x 2 chests.
+  Its bottom edge is 4 screen pixels over the closed chest now, at every zoom, for all three kinds (`L.labelBottom`,
+  rows `lidY` and `bigLidY`; `chestshow_test.lua` holds it at five zooms and both sprite sizes).
 - **Under it.** game_chestaura (O315) draws the floor smoke under the item: `cursed_smoke` under the Cursed Chest and the same
   recipe in gold (`quest_smoke`, client 48483) and cyan (`event_smoke`, client 48484), `gen_aura_art.chest_smoke` with one
   colour table `SMOKE` shared with gen_chestshow_art. The old looks keep theirs (the gold sigil under 38758). For an opened chest,

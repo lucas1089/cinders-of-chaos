@@ -10,7 +10,7 @@ ChestShowLight < UIWidget
 // the chest's name over its lid, on the kit's tooltip plate
 ChestShowLabel < ChaosKitTooltip
   font: verdana-11px-rounded
-  anchors.top: parent.top
+  anchors.bottom: parent.bottom
   anchors.horizontalCenter: parent.horizontalCenter
   padding: 2 6 2 6
 

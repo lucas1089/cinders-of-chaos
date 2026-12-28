@@ -38,7 +38,21 @@ local wb, hb, mlb, mtb = L.box(32, 32, 32, true)
 eq(wb, 80, 'a 2 x 2 chest: 1.25x'); eq(mlb, -32, 'on the corner of the tile'); ok(mtb < mt, 'and higher')
 local _, _, mlh = L.box(64, 64, 64, false)
 eq(mlh, -32, 'HD sprites (spriteSize 64)')
-eq(L.labelTop(1), 50, 'the name over the lid')
+-- the name just over the chest at every zoom (O1231, owner 2026-12-28: it stood two tiles above the Cursed Chest). The engine puts
+-- the widget's centre at the tile's top left + spriteSize + margins (base patch 0041); the label's bottom edge from that.
+for _, t in ipairs({ 32, 48, 64, 96, 135 }) do
+  for _, spr in ipairs({ 32, 64 }) do
+    local function nameBottom(big)
+      local _, bh, _, top, sy = L.box(t, t, spr, big)
+      return spr + top + bh / 2 - L.labelBottom(bh, sy, big)
+    end
+    -- a one-tile chest starts at the top of its tile, the elemental chests 11 to 14 of 64 rows into the tile above it
+    local one, two = nameBottom(false), nameBottom(true)
+    ok(one <= -2 and one >= -8, 'the name on a one-tile chest, tile ' .. t .. ': ' .. one)
+    local chestTop = -t + 11 / 32 * t
+    ok(two <= chestTop - 2 and two >= chestTop - 8, 'the name on a 2 x 2 chest, tile ' .. t .. ': ' .. two - chestTop)
+  end
+end
 
 -- ---------------------------------------------------------------- messages
 local list = L.parseChests({ action = 'chests', data = { c = {
@@ -139,7 +153,7 @@ local function widget()
   local wd = { destroyed = false, children = {}, visible = true }
   function wd:isDestroyed() return self.destroyed end
   function wd:destroy() self.destroyed = true end
-  for _, m in ipairs({ 'setImageSource', 'setImageClip', 'resize', 'setMarginLeft', 'setMarginTop', 'setText', 'setColor',
+  for _, m in ipairs({ 'setImageSource', 'setImageClip', 'resize', 'setMarginLeft', 'setMarginTop', 'setMarginBottom', 'setText', 'setColor',
     'setItemId', 'setItemCount', 'setImageColor', 'setHeight' }) do
     wd[m] = function(self, v) self['_' .. m] = v end
   end
@@ -205,6 +219,9 @@ eq(mutes['101,100,7'], nil, 'the quest chest keeps its sigil')
 local labels = 0
 for _, wd in ipairs(created) do if wd.style == 'ChestShowLabel' then labels = labels + 1 end end
 eq(labels, 2, 'a name over each')
+for _, wd in ipairs(created) do
+  if wd.style == 'ChestShowLabel' then ok((wd._setMarginBottom or 0) > 0, 'the name is placed by its bottom edge') end
+end
 onServer({ action = 'chestopen', data = { p = { 101, 100, 7 }, k = 'quest', g = 100, r = { { i = 3031, n = 'gold coin', c = 5, q = 'common' } } } })
 eq(getStats().bursts, 1, 'the opening plays its burst')
 eq(sounds[1], 'chest', 'the chest sound')
