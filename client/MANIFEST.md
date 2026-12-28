@@ -12243,6 +12243,8 @@ Owner 2026-12-28: "coloque um search nas opções pra encontrar a opção mais r
 - Case and accents do not count. Every word typed must be in the option, in any order. The name counts first, then the page and section, then the tooltip and the choices of a list.
 - At most 40 results are drawn; the line under the title says how many matched.
 - Escape leaves the search first and closes the window on the second press. A click on the rail also leaves it.
+- The labels of the base Options pages had no pt-BR text (V-Sync, Full Screen Mode, Frame Rate Limit and 177 more). They are in `pt_br.lua` now, so a Portuguese word finds them. A few choices of combo boxes and the long tooltips of these pages stay in English.
+- A label with a number that the base writes once (Ambient Light) keeps the old language after a switch in the game, until the modules reload at logout.
 - An option that only the classic window has (inside a list or tabs) is not found by its own name; its section is.
 - `optionssearch.lua` holds the match (tested). `options.lua` reads the entries from the same rows the pages are drawn from, each time a search starts, so a new option needs no entry of its own.
 - Pictures: the UI tour with `only=settings_search` types seven searches and opens a result of each (stills `settings_search_*`, `settings_found_*`).

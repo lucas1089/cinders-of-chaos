@@ -808,7 +808,7 @@ local function settingsSearchTour(view, done)
     local body = window:recursiveGetChildById('pageSearch'):getChildById('body')
     return body:getChildren()
   end
-  local queries = ChaosLocale.lang == 'pt-BR' and { 'musica', 'ambiente', 'sombra', 'fps', 'texto', 'painel', 'zzzz' }
+  local queries = ChaosLocale.lang == 'pt-BR' and { 'musica', 'ambiente', 'tela cheia', 'fps', 'texto', 'painel', 'zzzz' }
     or { 'music', 'ambient', 'shadow', 'fps', 'text', 'panel', 'zzzz' }
   local i = 0
   local function step()
