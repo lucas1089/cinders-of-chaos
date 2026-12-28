@@ -583,6 +583,10 @@ local function showMenu()
   menu:display(g_window.getMousePosition())
 end
 
+local function inRect(r, pos)
+  return pos.x >= r.x and pos.x < r.x + r.width and pos.y >= r.y and pos.y < r.y + r.height
+end
+
 local function wireFrame()
   local handle = frame:getChildById('handle')
   handle.onMousePress = function(_, pos, button)
@@ -610,12 +614,19 @@ local function wireFrame()
   handle.onDoubleClick = function() M.resetPlace() return true end
   frame.onMouseRelease = function(_, pos, button)
     if button ~= MouseRightButton then return false end
-    -- on a slot the release comes on from the slot's own menu (game_actionbar): keep that one
-    local rects = {}
-    for _, c in ipairs(cells) do
-      if alive(c.button) and shown(c.button) then rects[#rects + 1] = c.button:getRect() end
+    -- on a slot: its own menu (game_actionbar: Assign Spell / Object / Hotkey ...), over its number and its edge too. The
+    -- release on the button itself already opened that menu and came on here: nothing more to do.
+    local onControl = false
+    for _, id in ipairs({ 'handle', 'gearButton', 'chatButton' }) do
+      if inRect(frame:getChildById(id):getRect(), pos) then onControl = true end
     end
-    if not L.menuOffSlots(pos, rects) then return true end
+    local rect = frame:getRect()
+    local index = not onControl and L.slotAt(pos.x - rect.x, pos.y - rect.y, cells, metrics) or nil
+    local b = index and cells[index].button
+    if alive(b) and shown(b) then
+      if not inRect(b:getRect(), pos) and b.onMouseRelease then b.onMouseRelease(b, pos, button) end
+      return true
+    end
     showMenu()
     return true
   end
