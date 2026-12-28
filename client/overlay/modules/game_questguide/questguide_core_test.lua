@@ -60,17 +60,17 @@ ok(w[3].x == 99 and w[3].y == 99, 'north-east')
 
 local target = { x = 110, y = 100, z = 7 }
 local g, mode = C.goalTile(me, target, { 1, 1, 1, 1, 1 })
-ok(g.x == 103 and g.y == 100 and mode == 'path', 'three tiles along the path')
-g, mode = C.goalTile(me, target, { 2, 1 })
+ok(g.x == 101 and g.y == 100 and mode == 'path', 'one tile along the path: beside the character (O1206)')
+g, mode = C.goalTile(me, target, { 2, 1 }, 3)
 ok(g.x == 101 and g.y == 101 and mode == 'path', 'a short path: its last tile')
 g, mode = C.goalTile(me, target, nil)
-ok(g.x == 103 and g.y == 100 and mode == 'line', 'no path: three tiles toward the target, past the arrow')
+ok(g.x == 101 and g.y == 100 and mode == 'line', 'no path: one tile toward the target')
 g, mode = C.goalTile(me, { x = 101, y = 100, z = 7 }, {})
 ok(g.x == 101 and mode == 'line', 'never past the target')
 g, mode = C.goalTile(me, { x = 100, y = 100, z = 7 }, {})
 ok(g.x == 100 and mode == 'here', 'on the target')
 g = C.goalTile(me, { x = 90, y = 80, z = 6 }, nil)
-ok(g.z == 7 and g.x == 99 and g.y == 97, 'another floor: the line on my floor')
+ok(g.z == 7 and g.x == 100 and g.y == 99, 'another floor: the line on my floor')
 eq(C.goalTile(nil, target), nil, 'no position')
 
 -- compass
@@ -124,6 +124,25 @@ ok(r and r.onTile and r.floor == 'up' and r.delta == 1, 'one floor up in view: o
 eq(r.x, 250 + 64, 'its tile')
 r = C.indicator(me, { x = 150, y = 100, z = 9 }, rect, vd, true)
 ok(r and not r.onTile and r.floor == 'down' and r.delta == -2, 'two floors down, far: arrow, down')
+
+do -- the wisp stands between the character and the arrow, never on the arrow (O1206): the drawn part of the pictures is rows
+   -- 2-22 of 24 (wisp) and at most 7 px of 16 from the middle (arrow); the wisp bobs 2 px
+  for _, tile in ipairs({ 32, 40, 48, 64, 96, 146 }) do
+    local v = { x = 0, y = 0, width = 15 * tile, height = 11 * tile }
+    local cx, cy = v.width / 2, v.height / 2
+    for _, d in pairs(C.STEP) do
+      local far = { x = me.x + d[1] * 60, y = me.y + d[2] * 60, z = 7 }
+      local goal = C.goalTile(me, far, nil)
+      local wx, wy = C.wispPoint(v, vd, true, goal.x - me.x, goal.y - me.y)
+      local a = C.indicator(me, far, v, vd, true)
+      local size, arrow = C.wispSize(tile), C.arrowSize(tile)
+      local wr, ar = size * 10 / 24, arrow * 7 / 16
+      local name = 'tile ' .. tile .. ' step ' .. d[1] .. ',' .. d[2]
+      ok(math.sqrt((wx - cx) ^ 2 + (wy - cy) ^ 2) <= 1.3 * tile, name .. ': near the character')
+      ok(math.abs(wx - a.x) >= wr + ar or math.abs(wy - a.y) >= wr + ar + 2, name .. ': clear of the arrow')
+    end
+  end
+end
 
 -- the label
 eq(C.text('Warden Ysolde', 12, 0), 'Warden Ysolde 12', 'name and distance')
