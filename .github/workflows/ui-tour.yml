@@ -126,7 +126,7 @@ jobs:
       - name: Check out the assets
         uses: actions/checkout@v4
         with:
-          ref: 7d5ed44be174da297c89fde0f0c64aa5b87394f2 # windows-assets pair 125
+          ref: d21d9524800679cf5c99cf14abdefd2e7b30d471 # windows-assets pair 126
           path: assets
           sparse-checkout: |
             server

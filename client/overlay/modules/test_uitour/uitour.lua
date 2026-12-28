@@ -124,7 +124,13 @@ local function resize(view, nextFn)
 end
 
 local function still(view, name, extra)
-  hideCards()
+  if name == 'help_eternal' then
+    local help = rootWidget:recursiveGetChildById('howWindow')
+    assert(help and help:isVisible(), 'the season help card is not visible')
+    modules.game_chaosnotify.hideAllNotifications()
+  else
+    hideCards()
+  end
   stills = stills + 1
   log(L.stillLine(view, name, extra))
   -- the passive tree builds its widgets over frames: what was built when the picture was taken (UI tour 2026-12-10, fifth
@@ -803,23 +809,20 @@ local function eternalTour(view, done)
     ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), opcode, json.encode({action = action, data = data}))
   end
   local plan = {
-    {'season_eternal', modules.game_season.show, function()
-      feed(246, 'state', {
-        season = {id = 1, name = 'Season of Ash', tag = '[S1]', status = 'ended'},
-        mine = {level = me():getLevel(), realm = 0, veteran = true},
-      })
-    end, 'sample migrated character'},
     {'market_long_balance', modules.game_market.show, function()
       feed(221, 'meta', {realm = 0, realmName = 'Eternal', coinsOk = true, gold = 999999999999, coins = 999999})
       local wallet = rootWidget:recursiveGetChildById('chaosMarketWindow'):recursiveGetChildById('walletLabel')
       assert(wallet:getText():find(tr('Eternal'), 1, true), 'wrong Eternal market label')
+      assert(wallet:getTextSize().width <= wallet:getWidth(), 'the market wallet does not fit')
       log('wallet sample: ' .. wallet:getText())
     end, 'sample 12-digit bank balance, six-digit Chaos Coins'},
     {'orb_exchange_eternal', modules.game_orbexchange.show, function()
       feed(209, 'meta', {realm = 0, realmName = 'Eternal', gold = 420000,
         orbs = {{k = 'upheaval', name = 'Orb of Upheaval', item = 2146}}})
     end, 'sample Eternal realm'},
-    {'help_eternal', function() modules.game_howitworks.show('season') end, nil, 'season help card'},
+    {'help_eternal', function()
+      assert(modules.game_howitworks.show('season'), 'could not open season help')
+    end, nil, 'visible season help card'},
   }
   local i = 0
   local function step()
@@ -949,16 +952,6 @@ local function start()
               end)
             end
             eachView(tourView, function() T.finish('ok') end)
-          end)
-        end
-        if cfg.only and cfg.only.eternal_preview then
-          local create = modules.client_chaos_charselect.CharCreate
-          create.open()
-          return eachView(function(view, done)
-            holdStill(view, 'create_character_eternal', 'creation before login', done)
-          end, function()
-            create.close()
-            afterCharList()
           end)
         end
         screenStills(L.SCREENS.charlist, 'character list', afterCharList)
