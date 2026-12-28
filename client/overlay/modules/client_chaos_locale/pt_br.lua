@@ -1238,6 +1238,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Late"] = "Fim",
   ["Needs level %s"] = "Precisa do nível %s",
   ["Best: %s"] = "Melhor: %s",
+  ["The boss chest opens only up to level %d. You can still finish the run."] = "O baú do chefe só abre até o nível %d. Você ainda pode concluir a corrida.",
   ["Ranking"] = "Ranking",
   ["In queue for"] = "Na fila para",
   -- game_dungeons/dungeonsview.lua: the Weekly Challenge (O390, server weekly_challenge.lua)

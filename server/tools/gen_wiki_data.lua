@@ -286,6 +286,7 @@ function W.load()
 	D.difficulty = cfg("dungeons_difficulty")
 	D.pace = cfg("pace_config")
 	D.areagen = cfg("areagen_config")
+	D.mechs = cfg("dungeon_mechs_config")
 	D.antibot = cfg("antibot_config")
 	D.scale = cfg("display_scale_config")
 	dofile("data/scripts/chaos/class_unlocks_core.lua")
@@ -1094,14 +1095,17 @@ function W.dungeonEntries(D)
 		for _, row in ipairs(def.spawns.monsters) do
 			mons[#mons + 1] = row[1]
 		end
+		-- the mechanism that holds the gate with the monsters (O1173); an optional one does not
+		local mech = D.mechs.enabled and D.mechs.areas[def.id]
+		local holds = mech and not mech.optional
 		local sections = {
 			{h = "Overview", p = {
 				string.format("%s, level %s and up, alone (the queue sends one player in). A run lasts %s; the speed challenge asks for %s.",
 					W.dungeonTheme(def), num(d.level), seconds(d.time), seconds(math.floor((d.challenges[1].maxMs or 0) / 1000))),
-				string.format("%d %s of %s x %s, %d monsters of level %s-%s in packs: %s. The boss room stays shut behind a gate until %d%% of them are dead; then it opens and the boss appears%s.",
+				string.format("%d %s of %s x %s, %d monsters of level %s-%s in packs: %s. The boss room stays shut behind a gate until %d%% of them are dead%s; then it opens and the boss appears%s.",
 					def.floors or 1, (def.floors or 1) == 1 and "floor" or "floors (a hole leads down)", num(def.size[1]),
 					num(def.size[2]), g.monsters, num(def.spawns.level[1]), num(def.spawns.level[2]), table.concat(mons, ", "),
-					D.C0.dungeons.progressNeeded, (def.floors or 1) > 1 and " on the lowest floor" or ""),
+					D.C0.dungeons.progressNeeded, holds and string.format(" and the mechanism is done (%s)", mech.title:lower()) or "", (def.floors or 1) > 1 and " on the lowest floor" or ""),
 				string.format("Boss: %s (level %s). Its health grows by its own curve, %s%% to %s%% from difficulty 1 to 6%s; damage, experience, gold and loot follow the difficulty table.",
 					def.boss.name, num(def.boss.level), num(d.bossHealth[1]), num(d.bossHealth[#d.bossHealth]),
 					d.trashHealth and string.format(", the other monsters' %s%% to %s%%", num(d.trashHealth[1]),
@@ -1119,7 +1123,9 @@ function W.dungeonEntries(D)
 					num(c.currency)}
 			end
 			sections[#sections + 1] = {h = "Boss chest", p = {
-				"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."},
+				(d.chest.upTo and string.format("Whoever enters up to level %s gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight",
+					num(d.chest.upTo)) or "Every finisher gets the boss chest at the end of a won run, straight") ..
+				" into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."},
 				cols = {"Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"}, w = {14, 18, 12, 20, 18, 18}, rows = rows}
 		end
 		sections[#sections + 1] = {h = "Challenges", cols = {"Challenge", "Goal", "Points"}, w = {30, 55, 15}, rows = ch}

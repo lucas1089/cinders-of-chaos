@@ -21,6 +21,23 @@
 
 local P = {}
 
+-- every dungeon of the queue, lowest level first: the base ones (their bosses) and the generated ones
+local function dungeonsByLevel(C)
+	local list = {}
+	for _, d in ipairs(C.bossspawns.dungeons.defaults) do
+		list[#list + 1] = {name = d.name, level = d.level}
+	end
+	for _, def in ipairs(C.areagen.areas) do
+		if def.dungeon and def.enabled ~= false then
+			list[#list + 1] = {name = def.dungeon.title, level = def.dungeon.level}
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.level < b.level or a.level == b.level and a.name < b.name
+	end)
+	return list
+end
+
 -- the row headings, in the order of the card (the client has tr() texts for them)
 P.rows = {"what", "who", "levels", "drops", "death", "often"}
 
@@ -115,14 +132,13 @@ P.features = {
 	{key = "dungeons", title = {"Dungeons", "Masmorras"}, window = "game_dungeons", unlocks = {"dungeons"}, goals = {"dungeon1"},
 		values = function(C, H)
 			local list = {}
-			for i = 1, #C.bossspawns.dungeons.defaults do
-				local d = C.bossspawns.dungeons.defaults[i]
-				list[#list + 1] = d.name .. " " .. d.level
+			for i, d in ipairs(dungeonsByLevel(C)) do
+				list[i] = d.name .. " " .. d.level
 			end
 			return {min = H.unlock("dungeons"), list = table.concat(list, ", ")}
 		end,
-		who = {"Level {min}+, by dungeon: {list}. Enter alone or queue with a group.",
-			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho ou na fila com um grupo."},
+		who = {"Level {min}+, by dungeon: {list}. Enter alone; some also take a group.",
+			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho; algumas aceitam grupo."},
 		levels = {"The monsters match the dungeon. In a group they get tougher with each extra player.",
 			"Os monstros seguem a masmorra. Em grupo, ficam mais fortes a cada jogador extra."},
 		drops = {"Boss chests. The item level of the loot rises with the difficulty.",

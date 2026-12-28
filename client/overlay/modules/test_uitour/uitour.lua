@@ -710,6 +710,51 @@ local function botHudTour(view, done)
   later(1200, step)
 end
 
+-- Test-only pictures of the boss chest's level limit (O1183, only=dungeons_preview): sample `dungeon` payloads through the client's
+-- own opcode dispatch, no request to the server, so it needs no server that sends `chestUpTo`. The tester is far above the real
+-- limits: the state below the limit uses a made-up one.
+local function dungeonsTour(view, done)
+  local m = modules.game_dungeons
+  local proto = g_game.getProtocolGame()
+  local level = me():getLevel()
+  local function show(upTo)
+    ProtocolGame.onExtendedOpcode(proto, 109, json.encode({action = 'dungeon', data = {id = 13, title = 'The Unlit Priory',
+      difficulty = 3, req = {level = 300}, loot = {{clientId = 3031, count = 6, name = 'gold coin'}},
+      queue = {players = 0, estimated = 0}, chestUpTo = upTo, challenges = {
+        {title = 'Speed Runner', points = 5, desc = 'Finish in under 6 minutes.', completed = false},
+        {title = 'Flawless', points = 10, desc = 'Finish without anyone dying.', completed = false}}}}))
+    m.doSelection(13)
+    local chip = rootWidget:recursiveGetChildById('dungeonsWindow'):recursiveGetChildById('reqChest')
+    assert(chip:isVisible() == (upTo ~= nil), 'wrong chest notice')
+    assert(not upTo or chip:getText():find(tostring(upTo), 1, true), 'the chest notice has another level')
+  end
+  local plan = {
+    {'dungeons_chest_above', function()
+      assert(level > 500, 'the tester must be above level 500')
+      m.show()
+      show(500)
+      return 'sample: limit 500, the character is above it'
+    end},
+    {'dungeons_chest_below', function() show(level + 500) return 'sample: a made-up limit above the character' end},
+    {'dungeons_chest_none', function() show(nil) return 'sample: no limit (an older server)' end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      m.hide()
+      return done()
+    end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  later(1200, step)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1117,6 +1162,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
