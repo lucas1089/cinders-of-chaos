@@ -84,7 +84,9 @@ class ShopTest(unittest.TestCase):
         out = self.s.play(body)
         self.assertEqual(out["rules"], [])
         horse = self.offer(out["shop"], "mount:141")
-        self.assertEqual((horse["was"], horse["price"], horse["tags"]), (690, 517, ["Winter sale -25%"]))
+        week = out["shop"]["weeks"][0]["items"]
+        featured = "mount:141" in [k if isinstance(k, str) else k["key"] for k in week]  # the shelf turns every Monday: some weeks hold this horse
+        self.assertEqual((horse["was"], horse["price"], horse["tags"]), (690, 517, ["Winter sale -25%"] + (["Featured"] if featured else [])))
         self.assertEqual(self.offer(self.s.play({"prices": {"item:7590x100": 16}})["shop"], "item:7590x500")["cost"], 72)
         self.assertNotIn("wings:12", [q["key"] for q in out["shop"]["offers"]])
         self.assertEqual(len(out["shop"]["weeks"][0]["items"]), 6)
