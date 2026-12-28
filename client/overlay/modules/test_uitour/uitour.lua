@@ -576,6 +576,54 @@ local function slaughterTour(view, done)
   later(1200, step)
 end
 
+-- Test-only chat pictures (O1217, only=chat_preview): the Channels menu of the floating chat as a login leaves it, then the
+-- loot feed in its own window with sample kills of lootfilter.lua's own shape (opcode 238), then back in the chat.
+local function chatTour(view, done)
+  local function widget(id)
+    return assert(modules.game_interface.getRootPanel():recursiveGetChildById(id), 'no ' .. id)
+  end
+  local function kill(k)
+    local items = {}
+    for i, id in ipairs({3031, 3281, 3388, 3029}) do
+      items[i] = {n = i, id = id, c = i == 1 and 87 or 1, r = ({0, 5, 10, 0})[i], nm = 'sample ' .. i, left = 1}
+    end
+    ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), 238, json.encode({action = 'kill',
+      data = {k = k, m = 'Sample', look = {type = 35}, items = items}}))
+  end
+  local plan = {
+    {'chat_channels', function()
+      local names = {}
+      for _, t in ipairs(FloatChatLogic.barTabs(widget('consoleTabBar'))) do names[#names + 1] = t.name end
+      signalcall(widget('chaosFloatChat').header.channels.onClick, widget('chaosFloatChat').header.channels)
+      return 'tabs ' .. table.concat(names, ', ')
+    end},
+    {'loot_window', function()
+      modules.game_lootfilter.setFeedDetached(true)
+      for k = 1, 3 do kill(900000 + k) end
+      return 'window ' .. tostring(widget('lootFeedWindow'):isVisible())
+    end},
+    {'loot_back', function()
+      modules.game_lootfilter.setFeedDetached(false)
+      local chat = modules.game_console.g_chat
+      chat:getTabByName('Loot'):select()
+      return 'window ' .. tostring(widget('lootFeedWindow'):isVisible())
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then return done() end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(3000, step)
+end
+
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
 -- then check server positions after prediction and animation have both stopped.
 local function walkTour(view, done)
@@ -812,6 +860,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
+  if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end
