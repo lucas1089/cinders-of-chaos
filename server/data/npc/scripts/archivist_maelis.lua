@@ -26,9 +26,9 @@ end
 local M = ChaosTalesCore
 
 local GREET = {
-	en = "Ash on your boots, |PLAYERNAME|. I keep the {ledger}. Ask me for {tales}, the {story} of Cinderhold, or any {lore} you fear. "
+	en = "Hello, |PLAYERNAME|. I give side quests, the tales: you hunt, I pay gold and orbs. Say {tales} to pick one or see yours. For the past, say {story} or {lore}. "
 		.. "(Diga {português} para conversar em português.)",
-	pt = "Cinza nas suas botas, |PLAYERNAME|. Eu guardo o {registro}. Peça {histórias}, a {saga} de Cinderhold ou qualquer {lenda} que você tema. "
+	pt = "Olá, |PLAYERNAME|. Eu dou quests secundárias, as histórias: você caça, eu pago com ouro e orbes. Diga {histórias} para escolher uma ou ver as suas. Sobre o passado, diga {saga} ou {lenda}. "
 		.. "(Say {english} to talk in English.)"
 }
 local LINES = {

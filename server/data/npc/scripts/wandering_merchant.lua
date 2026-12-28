@@ -53,7 +53,7 @@ local function seasonRealm(player)
 		return 0
 	end
 	local S = ChaosSeason
-	local id = db.storeQuery(string.format("SELECT `season`, `migrated_at` FROM `%s` WHERE `player_id` = %d",
+	local id = db.storeQuery(string.format("SELECT `season`, `migrated_at` FROM `%s` WHERE `player_id` = %d AND `joined_at` > 0",
 		seasonCfg.tables.players, player:getGuid()))
 	if not id then
 		return 0

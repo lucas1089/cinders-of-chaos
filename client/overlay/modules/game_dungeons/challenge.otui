@@ -1,7 +1,7 @@
 Panel
   anchors.top: parent.top
   anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 10
+  margin-top: 124
   size: 280 64
   image-source: /images/dungeons/challenge_completed
   padding-left: 32

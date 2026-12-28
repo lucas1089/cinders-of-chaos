@@ -7,7 +7,7 @@
 	<health now="100" max="100" />
 	<look type="924" head="57" body="115" legs="114" feet="95" addons="3" />
 	<parameters>
-		<parameter key="message_greet" value="Every trophy has a price, |PLAYERNAME|, and you have been paying it in blood. Want to see my {wares}? Ask about {tokens} or {luck}." />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. I trade the Conquest Tokens you win from bosses, rifts and dungeons for gear. Say {wares} to see it, {tokens} to learn how to win them, or {luck} to see how close your next rare drop is." />
 		<parameter key="message_farewell" value="Come back with more conquests, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="The ledger stays open for you." />
 	</parameters>

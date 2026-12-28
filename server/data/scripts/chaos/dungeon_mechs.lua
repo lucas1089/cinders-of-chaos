@@ -1,13 +1,15 @@
--- Mechanisms on the way to the boss of a generated dungeon (O1173): levers, braziers, seals, valves, keybearers, totems, hearths and altars.
+-- Mechanisms on the way to the boss of a generated dungeon (O1173): levers, braziers, seals, valves, keybearers, totems, hearths, altars,
+-- singing skulls, nests and basins.
 -- Rules: dungeon_mechs_core.lua; numbers and texts: dungeon_mechs_config.lua (areas by the area id of areagen_config.lua).
 -- server/README.md "Dungeon mechanisms (O1173)". No opcode, table or storage of its own: the progress goes out on the dungeon opcode
 -- (action "mech") and lives as long as the run.
 --
 --   dungeons.lua   start(run, dungeonId, members)  a run starts: the things are put in rooms drawn anew
---                  holds(run)     the kills are enough, the mechanism is not: the gate stays shut. After cfg.yieldSeconds with no kill
---                                 counted and no step of the mechanism it gives way, so nothing holds a run for good
+--                  holds(run)     the kills are enough, the mechanism is not: the gate stays shut. cfg.yieldSeconds after the kills were
+--                                 enough or after the last real step it gives way, so nothing holds a run for good (K.holds)
 --                  bossFactor(run)  the altars broken so far, asked once when the boss is made
 --                  line(run, player) the start payload's `mech`
+--                  nextPiece(run, player)  where a person goes next (ChaosDungeons.probe, the testers' guide)
 -- Every second while the run lasts: seals, fires, totems, the carried flame. The things go away when the run is over or the next one starts.
 -- Assumed engine API (TFS 1.4): Tile, Game.createItem / getSpectators, Item (setActionId, remove), Monster(id), Monster:setDropLoot,
 -- Creature:addHealth(type, amount), Action aid, addEvent.
@@ -67,12 +69,23 @@ local function show(s)
 	end
 end
 
-local function step(s, text, ...)
-	s.done, s.stepAt, s.pct = s.done + 1, nowMs(), nil
-	say(s, text, ...)
-	if s.done >= s.need and not s.optional then
+-- the mechanism is done: the gate is free, or it still waits for the kills
+local function told(s)
+	local need = Chaos.dungeons and Chaos.dungeons.progressNeeded or 0
+	if s.done < s.need or s.optional then
+		return
+	elseif (s.run.lastPercent or 0) >= need then
 		say(s, T.done)
+	else
+		say(s, T.doneEarly, need)
 	end
+end
+
+local function step(s, text, ...)
+	s.done, s.pct = s.done + 1, nil
+	K.advance(s, nowMs())
+	say(s, text, ...)
+	told(s)
 	show(s)
 end
 
@@ -80,9 +93,7 @@ end
 local function put(s, spot, id, use)
 	local item = Game.createItem(id, 1, P(spot))
 	if item then
-		if use then
-			item:setActionId(cfg.aid)
-		end
+		item:setActionId(use and cfg.aid or cfg.still) -- both stay where they are (X.depotMove below)
 		spot.id = id
 		P(spot):sendMagicEffect(cfg.effects.place)
 	end
@@ -188,10 +199,9 @@ kinds.levers = {
 			for _, p in ipairs(s.members()) do
 				p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, T.lever, Chaos.t(p, colour), s.done + 1, s.need))
 			end
-			s.done, s.stepAt = s.done + 1, nowMs()
-			if s.done >= s.need then
-				say(s, T.done)
-			end
+			s.done = s.done + 1
+			K.advance(s, nowMs())
+			told(s)
 			show(s)
 		elseif got == "wrong" then
 			for i, other in ipairs(s.spots) do
@@ -199,7 +209,7 @@ kinds.levers = {
 					swap(s, other, s.spec.colours[i].id, true)
 				end
 			end
-			s.done, s.stepAt = 0, nowMs()
+			s.done = 0
 			hurt(player, "energy", cfg.sting, cfg.effects.wrong)
 			for _, p in ipairs(s.members()) do
 				p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, T.wrong, orderText(s, p)))
@@ -236,6 +246,7 @@ kinds.seals = {
 	end,
 	tick = function(s)
 		local best
+		s.standing = false
 		for _, spot in ipairs(s.spots) do
 			if not spot.over then
 				local r, someone = s.spec.radius, false
@@ -254,7 +265,8 @@ kinds.seals = {
 					end
 				end
 				if someone then
-					s.stepAt = nowMs()
+					s.standing = true
+					K.heldMore(s, spot, nowMs())
 					for _, d in ipairs({{-r, 0}, {r, 0}, {0, -r}, {0, r}}) do
 						Position(spot.x + d[1], spot.y + d[2], spot.z):sendMagicEffect(s.spec.ring)
 					end
@@ -378,8 +390,7 @@ kinds.carry = {
 	use = function(s, spot, player)
 		local flame = s.flames[player:getGuid()]
 		if spot == s.source then
-			s.flames[player:getGuid()] = nowMs() + s.spec.lasts * 1000
-			s.stepAt = nowMs()
+			s.flames[player:getGuid()] = nowMs() + s.spec.lasts * 1000 -- taking it is no step: only a hearth that burns is
 			toldOne(player, T.take, s.spec.lasts)
 		elseif not spot.over then
 			if not flame then
@@ -420,6 +431,157 @@ kinds.altars = {
 		spot.over = true
 		swap(s, spot, s.spec.gone)
 		step(s, T.altar, s.spec.boss)
+	end
+}
+
+-- four skulls sing a tune, note by note; it is sung again while somebody is near and has not begun to answer
+local function sing(s)
+	s.singing = nowMs() + #s.tune * s.spec.noteMs
+	for i, n in ipairs(s.tune) do
+		addEvent(function(tune)
+			if X.live[s.id] == s and not s.run.ended and s.tune == tune and s.note == 0 then
+				P(s.spots[n]):sendMagicEffect(s.spec.notes[n])
+			end
+		end, (i - 1) * s.spec.noteMs + 1, s.tune)
+	end
+end
+
+local function newTune(s)
+	s.tune, s.note, s.heard = K.tune(s.spec.first + s.done, #s.spots, math.random), 0, s.beat or 0
+end
+
+kinds.echo = {
+	setup = function(s)
+		s.middle = s.spots[1]
+		s.spots = K.corners(s.middle)
+		putAll(s)
+		newTune(s)
+	end,
+	use = function(s, spot, player)
+		if s.done >= s.need then
+			return
+		end
+		local at
+		for i, other in ipairs(s.spots) do
+			at = other == spot and i or at
+		end
+		s.heard = s.beat or 0
+		if s.tune[s.note + 1] ~= at then
+			s.note = 0
+			hurt(player, "energy", cfg.sting, cfg.effects.wrong)
+			return say(s, T.sour)
+		end
+		P(spot):sendMagicEffect(s.spec.notes[at])
+		s.note = s.note + 1
+		if s.note == #s.tune then
+			step(s, T.tune, s.done + 1, s.need)
+			if s.done < s.need then
+				return newTune(s)
+			end
+			for _, other in ipairs(s.spots) do
+				swap(s, other, s.spec.gone, true) -- still ours to use: the stock pillar would go out at a touch
+			end
+		end
+	end,
+	tick = function(s)
+		s.beat = (s.beat or 0) + 1
+		if s.note > 0 and s.beat - s.heard >= s.spec.idle then
+			s.note = 0
+		end
+		if s.note > 0 or nowMs() < (s.singing or 0) or s.beat - (s.sung or -99) < s.spec.every then
+			return
+		end
+		for _, p in ipairs(s.members()) do
+			local at = p:getPosition()
+			if at.z == s.middle.z and math.max(math.abs(at.x - s.middle.x), math.abs(at.y - s.middle.y)) <= s.spec.radius then
+				s.sung = s.beat
+				return sing(s)
+			end
+		end
+	end
+}
+
+kinds.race = {
+	setup = putAll,
+	use = function(s, spot)
+		if spot.over then
+			return
+		end
+		spot.over = true
+		swap(s, spot, s.spec.gone)
+		if not spot.woke then -- a nest that closed again is empty
+			spot.woke = true
+			wave(s, spot, s.spec.count)
+		end
+		s.ends = s.ends or nowMs() + s.spec.lasts * 1000
+		step(s, T.nest, s.done + 1, s.need)
+		if s.done == 1 then
+			say(s, T.nestTime, s.spec.lasts)
+		end
+	end,
+	tick = function(s)
+		if not s.ends or nowMs() < s.ends then
+			return
+		end
+		s.ends, s.done = nil, 0
+		for _, spot in ipairs(s.spots) do
+			if spot.over then
+				spot.over = false
+				swap(s, spot, s.spec.id, true)
+			end
+		end
+		say(s, T.knit, s.done, s.need)
+		show(s)
+	end
+}
+
+kinds.feast = {
+	setup = function(s)
+		putAll(s)
+		for _, spot in ipairs(s.spots) do
+			spot.at, spot.calls, spot.guards = 0, 0, {}
+		end
+	end,
+	use = function(s, spot, player)
+		if spot.over then
+			return
+		elseif spot.calls < s.spec.calls and not anyAlive(spot.guards) then
+			spot.calls = spot.calls + 1
+			spot.guards = wave(s, spot, s.spec.count)
+		end
+		toldOne(player, T.thirst, s.spec.feed - spot.at)
+	end,
+	-- a called monster dies with no death event, so the basin looks: who stood beside it a second ago and is no more died there
+	tick = function(s)
+		local r, best = s.spec.radius, nil
+		for _, spot in ipairs(s.spots) do
+			if not spot.over then
+				for _, id in ipairs(spot.guards) do
+					if not Monster(id) then
+						spot.at = spot.at + 1
+						P(spot):sendMagicEffect(cfg.effects.feast)
+					end
+				end
+				K.heldMore(s, spot, nowMs())
+				spot.guards = {}
+				for _, c in ipairs(Game.getSpectators(P(spot), false, false, r, r, r, r) or {}) do
+					if c:isMonster() and not c:getMaster() then
+						spot.guards[#spot.guards + 1] = c:getId()
+					end
+				end
+				if spot.at >= s.spec.feed then
+					spot.over = true
+					swap(s, spot, s.spec.gone)
+					step(s, T.basin, s.done + 1, s.need)
+				elseif spot.at > 0 then
+					best = math.max(best or 0, math.floor(spot.at * 100 / s.spec.feed))
+				end
+			end
+		end
+		if best ~= s.pct then
+			s.pct = best
+			show(s)
+		end
 	end
 }
 X.kinds = kinds
@@ -468,7 +630,7 @@ function X.start(run, dungeonId, entry, members)
 	if not spec or entry.def.weekly then
 		return nil
 	end
-	local n = spec.need + (spec.kind == "carry" and 1 or 0)
+	local n = K.rooms(spec)
 	entry.places = entry.places or K.places(entry.model)
 	local spots = K.pick(entry.places, n, cfg.roomGap, math.random)
 	if not spots then
@@ -489,7 +651,7 @@ end
 
 function X.holds(run)
 	local s = run.mech
-	return s ~= nil and K.holds(cfg, s, nowMs(), run.progressAt)
+	return s ~= nil and K.holds(cfg, s, nowMs(), run.neededAt or run.progressAt)
 end
 
 -- the kills are enough and the gate still holds: said once; or it gave way
@@ -498,7 +660,8 @@ function X.remind(run)
 	if not s.reminded then
 		s.reminded = true
 		for _, p in ipairs(s.members()) do
-			p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, T.holds, Chaos.t(p, s.spec.title)))
+			local what = Chaos.t(p, s.spec.title)
+			p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, T.holds, s.order and what .. ": " .. orderText(s, p) or what))
 		end
 	end
 end
@@ -522,6 +685,32 @@ end
 
 function X.line(run, player)
 	return run.mech and payload(run.mech, player) or nil
+end
+
+-- the next piece for this player: {x, y, z, act = "use" | "stand" | "fight", id, reach}, or nil when there is none left
+function X.nextPiece(run, player)
+	local s = run.mech
+	if not s or run.ended then
+		return nil
+	end
+	local ends = s.flames[player:getGuid()]
+	return K.nextPiece(s, {pos = player:getPosition(), flame = ends ~= nil and nowMs() < ends, at = function(spot)
+		local m = spot.mid and Monster(spot.mid)
+		return m and m:getPosition() or nil
+	end, guarded = function(spot)
+		return anyAlive(spot.guards)
+	end, guest = function(spot)
+		local pos, best, bestD = player:getPosition(), nil, nil
+		for _, id in ipairs(spot.guards) do
+			local m = Monster(id)
+			local at = m and m:getPosition()
+			local d = at and math.max(math.abs(at.x - pos.x), math.abs(at.y - pos.y))
+			if d and (not bestD or d < bestD) then
+				best, bestD = at, d
+			end
+		end
+		return best
+	end})
 end
 
 function X.greet(run)
@@ -555,5 +744,18 @@ end
 action.onUse = X.onUse
 action:aid(cfg.aid)
 action:register()
+
+-- nobody pushes a piece away, a used one neither: the hook every move asks, wrapped as map_mechs.lua wraps it
+if ChaosDepot and ChaosDepot.onMoveItem and ChaosDepot.onMoveItem ~= X.depotMove then
+	local raw = ChaosDepot.onMoveItem
+	X.depotMove = function(player, item, ...)
+		local aid = item:getActionId()
+		if aid == cfg.aid or aid == cfg.still then
+			return RETURNVALUE_NOTPOSSIBLE
+		end
+		return raw(player, item, ...)
+	end
+	ChaosDepot.onMoveItem = X.depotMove
+end
 
 return X

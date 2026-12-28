@@ -150,7 +150,19 @@ local readers = {
 	rifts = function() return dofile("data/scripts/chaos/rift_config.lua").tiers[1].minLevel end,
 	siege = function() return dofile("data/scripts/chaos/siege_config.lua").minLevel end,
 	tower = function() return fromFile("data/scripts/chaos/infinitytower_run.lua", "\n\tminLevel = (%d+),") end,
-	dungeons = function() return dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults[1].level end,
+	-- O1182: the lowest level of every queue dungeon there is: the base ones and the generated ones (never the Weekly Challenge)
+	dungeons = function()
+		local low
+		for _, d in ipairs(dofile("data/scripts/chaos/bossspawns_config.lua").dungeons.defaults) do
+			low = math.min(low or d.level, d.level)
+		end
+		for _, a in ipairs(dofile("data/scripts/chaos/areagen_config.lua").areas) do
+			if a.dungeon and a.enabled ~= false and not a.weekly and not a.forge then
+				low = math.min(low, a.dungeon.level)
+			end
+		end
+		return low
+	end,
 	-- crafting has no config file of its own: its orbs and numbers live in data/lib/chaos_crafting.lua (needs the engine
 	-- libs to load, so the field is read from the text, like the Tower's); the gate itself is ChaosCrafting.levelGate
 	crafting = function() return fromFile("data/lib/chaos_crafting.lua", "\n\tminLevel = (%d+),") end,
@@ -170,6 +182,7 @@ local readers = {
 	guildwar = function() return dofile("data/scripts/chaos/guildwar_config.lua").minLevel end,
 	nemesis = function() return dofile("data/scripts/chaos/nemesis_config.lua").birth.minLevel end,
 	riftatlas = function() return dofile("data/scripts/chaos/atlas_config.lua").minLevel end,
+	slaughter = function() return dofile("data/scripts/chaos/slaughter_config.lua").minLevel end,
 	descent = function() return dofile("data/scripts/chaos/descent_config.lua").minLevel end,
 	battleground = function() return dofile("data/scripts/chaos/battleground_config.lua").minLevel end,
 	pvpzone = function() return dofile("data/scripts/chaos/pvpzone_config.lua").minLevel end,
@@ -282,7 +295,7 @@ do
 	ok(u > 0 and u == sn, "above it silent and seen")
 	ok(M.has(u, indexOf("passive")) and not M.has(u, indexOf("events")), "only the entries of its level")
 	u = M.firstMasks(500)
-	ok(M.has(u, indexOf("arena")) and M.has(u, indexOf("dungeons")) == (500 >= 150), "level 500")
+	ok(M.has(u, indexOf("arena")) and M.has(u, indexOf("dungeons")), "level 500")
 	-- entries added later
 	local mask = M.sync(M.all(3), 3, #cfg.entries, function(i) return cfg.entries[i].level end, 100)
 	for i, e in ipairs(cfg.entries) do
@@ -318,16 +331,33 @@ do
 	local a = M.announcement(indexOf("passive"), "pt")
 	eq(a.title, "Árvore Passiva"); eq(#a.why, 2); eq(a.menu, "Passive Tree"); eq(a.level, 10)
 	eq(M.announcement(indexOf("passive"), "en").title, "Passive Tree")
-	local tier = dofile("data/scripts/chaos/rift_config.lua")
-	for _, lang in ipairs({"en", "pt"}) do
-		local card = M.announcement(indexOf("rifts"), lang)
-		eq(#card.why, 2, "rift card keeps its two lines")
-		eq(tonumber(card.why[1]:match("%d+")), tier.tiers[1].minLevel, "rift entry level in " .. lang)
-		eq(tonumber(card.why[2]:match("%d+")), tier.warn.levels[1], "tier 1 solo recommendation in " .. lang)
-		eq(tier.warn.partySize, 2, "the card's two or more is warn.partySize")
-		ok(card.why[1]:find(lang == "pt" and "grupo de dois ou mais" or "group of two or more")
-			and card.why[2]:find(lang == "pt" and "^Sozinho" or "^Solo"), "rift party advice in " .. lang)
+	-- O1192: a mission names its number in both languages, its bit is its own; an act is one of the campaign map's and
+	-- the level for who leaves the story alone is the end of that act, past the first rift's solo recommendation
+	local world = readFile("tools/areaplan/world/examples/campaign_world.json")
+	local missionBits, acts = {}, 0
+	for i, e in ipairs(cfg.entries) do
+		local m = e.mission
+		if m then
+			ok(not missionBits[m.bit], "mission bit used twice: " .. e.key)
+			missionBits[m.bit] = true
+			for _, lang in ipairs({"en", "pt"}) do
+				local line = M.announcement(i, lang).why[2]
+				ok(line:find(lang == "pt" and "^Quest: " or "^Mission: "), "the second line is the mission: " .. e.key)
+				eq(tonumber(line:match("%d+") or 1), m.need, "the mission's number: " .. e.key .. " " .. lang)
+			end
+		end
+		if e.act then
+			acts = acts + 1
+			local at = world:find('"id": "' .. e.act .. '"', 1, true)
+			local stop = at and world:find('"id": "ato' .. (tonumber(e.act:match("%d")) + 1) .. '"', at, true)
+			local last = 0
+			for hi in (at and world:sub(at, stop) or ""):gmatch('"level": %[%s*%d+,%s*(%d+)%s*%]') do last = math.max(last, tonumber(hi)) end
+			eq(e.late, last, "the level without the story is the act's last: " .. e.key)
+		end
 	end
+	eq(acts, 5, "Tower, Descent, Rifts, Rift Atlas, Slaughtering Grounds")
+	local tier = dofile("data/scripts/chaos/rift_config.lua")
+	ok(cfg.entries[indexOf("rifts")].late >= tier.warn.levels[1], "rifts open past the solo recommendation of tier 1")
 	do local perRun, gap = M.pace(); eq(perRun, 1); eq(gap, 75000, "the first hour's pace") end
 	local fh = dofile("data/scripts/chaos/firsthour_config.lua")
 	eq(cfg.pace.gapMs, fh.pace.gapMs, "the same pace as the first hour")
@@ -450,9 +480,9 @@ for _ = 1, 40 do
 	order[#order + 1] = t[#t].data.key
 end
 eq(table.concat(order, ","), "loadouts,charms,crafting,salvage,orbexchange,professions,pets,events,transmog,hideout," ..
-	"gamble,factions,arena,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,descent,battleground",
+	"gamble,factions,arena,dungeons,conquest,guildwar,nemesis,rifts,siege,tower,riftatlas,slaughter,descent,battleground",
 	"one per gap in level order, ties by index")
-eq(take("state")[#take("state")].data.next.key, "dungeons")
+eq(take("state")[#take("state")].data.next.level > 100, true, "the next one is above its level")
 -- a level lost: nothing is taken back, the state follows
 sent = {}
 new.level = 40
@@ -462,7 +492,7 @@ local function upTo(level)
 	for _, e in ipairs(cfg.entries) do if e.level <= level then n = n + 1 end end
 	return n
 end
-eq(#take("new"), 0); eq(#take("state")[1].data.unlocked, upTo(100), "still unlocked after dying (dungeons not yet)")
+eq(#take("new"), 0); eq(#take("state")[1].data.unlocked, upTo(100), "still unlocked after dying")
 -- a veteran: silent
 sent = {}
 local vet = mk(2, 600)
@@ -509,5 +539,80 @@ local off = mk(5, 8)
 events.ChaosUnlocksLogin.onLogin(off)
 eq(off.st[S.base + S.unlocked], nil, "nothing stored while off")
 cfg.enabled = true
+
+-- ------------------------------------------------------------------ O1192: the content of the acts
+do
+	local done = {} -- the acts the story came to
+	ChaosCampaign = {active = function() return true end, reachedAct = function(_, id) return done[id] == true end,
+		actName = function(_, id) return ({ato2 = "Act II", ato3 = "Act III", ato4 = "Act IV", ato5 = "Act V"})[id] end}
+	Chaos.t = function(_, s, ...) return select("#", ...) > 0 and string.format(s, ...) or s end
+	MESSAGE_EVENT_ADVANCE = 1
+	local p = mk(20, 19)
+	local gifts, said = {}, {}
+	Chaos.giveOrInbox = function(_, id, c) gifts[#gifts + 1] = id .. "x" .. c return c, 0 end
+	function p:sendTextMessage(_, s) said[#said + 1] = s end
+	events.ChaosUnlocksLogin.onLogin(p)
+	p.level = 120
+	U.setMask(p, "unlocked", 0)
+	sent, queued = {}, {}
+	U.sendState(p)
+	local st = take("state")[1].data
+	local open = {}
+	for _, k in ipairs(st.unlocked) do open[k] = true end
+	ok(open.battleground and open.siege, "what has no act opens by level")
+	ok(not (open.tower or open.descent or open.rifts or open.riftatlas or open.slaughter), "the acts hold their content")
+	eq(st.entries[indexOf("tower")].act, "Act II"); eq(st.entries[indexOf("tower")].level, 180)
+	eq(st.entries[indexOf("arena")].act, nil)
+	eq(U.refusal(p, "tower"), "Infinity Tower opens when your story reaches Act II, or at level 180.")
+	eq(U.refusal(p, "arena"), nil); eq(U.refusal(p, "nonsense"), nil)
+	-- the act comes: that one opens, the next one waits; the announcement carries the mission
+	done.ato2 = true
+	eq(U.refusal(p, "tower"), nil); ok(U.refusal(p, "descent"), "one act at a time")
+	U.setMask(p, "unlocked", M.sync(0, 0, #cfg.entries, function(i) return cfg.entries[i].act and 9999 or cfg.entries[i].level end, 120))
+	sent = {}
+	U.run(p)
+	eq(#take("new"), 1); eq(take("new")[1].data.key, "tower")
+	eq(take("state")[1].data.next.key, "pvpzone", "the next by its real level")
+	-- the mission: under the number nothing, then once
+	U.tried(p, "tower", 2); eq(#gifts, 0)
+	U.tried(p, "tower", 3); eq(#gifts, #cfg.missionReward); ok(said[1]:find("Infinity Tower", 1, true))
+	U.tried(p, "tower", 9); eq(#gifts, #cfg.missionReward, "once a character")
+	U.tried(p, "arena", 9); eq(#gifts, #cfg.missionReward, "no mission")
+	-- who leaves the story alone: the level opens it; reaching the act below the system's own level does not
+	done = {}
+	local q = mk(21, 180)
+	eq(U.refusal(q, "tower"), nil); ok(U.refusal(q, "descent"))
+	done = {ato2 = true}
+	q.level = 85
+	eq(U.refusal(q, "tower"), nil, "below its level the system itself answers")
+	for _, i in ipairs(M.due(0, 85, function() return true end)) do ok(cfg.entries[i].key ~= "tower", "not announced below level 100") end
+	-- staff, a tester bot and a map without the campaign: nothing is held
+	done = {}
+	eq(U.refusal(mk(22, 120, 4), "tower"), nil)
+	Chaos.isTester = function(x) return x.id == 23 end
+	eq(U.refusal(mk(23, 120), "tower"), nil); ok(U.refusal(mk(24, 120), "tower"))
+	-- a character of before the acts keeps what its level had opened, once
+	local v = mk(25, 150)
+	v.st[S.base + S.unlocked] = 3; v.st[S.base + S.known] = #cfg.entries
+	events.ChaosUnlocksLogin.onLogin(v)
+	eq(U.refusal(v, "tower"), nil); eq(U.refusal(v, "slaughter"), nil)
+	local w = mk(26, 90)
+	w.st[S.base + S.unlocked] = 3; w.st[S.base + S.known] = #cfg.entries
+	events.ChaosUnlocksLogin.onLogin(w)
+	w.level = 120
+	events.ChaosUnlocksLogin.onLogin(w)
+	ok(U.refusal(w, "tower"), "kept once, at the first login only")
+	ChaosCampaign = nil
+	eq(U.refusal(w, "tower"), nil, "a map without the campaign: the level alone")
+	-- every system asks before a leader starts
+	for file, key in pairs({["infinitytower_run.lua"] = "tower", ["descent.lua"] = "descent", ["rift.lua"] = "rifts",
+		["atlas.lua"] = "riftatlas", ["slaughter.lua"] = "slaughter"}) do
+		ok(readFile("data/scripts/chaos/" .. file):find('ChaosUnlocks.refusal(player, "' .. key .. '")', 1, true), file .. " asks for the act")
+	end
+	for file, key in pairs({["infinitytower_run.lua"] = "tower", ["slaughter.lua"] = "slaughter", ["rift.lua"] = "rifts"}) do
+		ok(readFile("data/scripts/chaos/" .. file):find('ChaosUnlocks.tried, player, "' .. key .. '"', 1, true), file .. " tells the mission")
+	end
+	ok(readFile("data/scripts/chaos/descent.lua"):find('ChaosUnlocks.tried, Player(pid), "descent"', 1, true), "the Descent tells the mission")
+end
 
 print("unlocks_test: OK")

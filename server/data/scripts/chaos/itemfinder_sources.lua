@@ -194,6 +194,12 @@ function S.lootLayer(lootCfg, gems, uniques, emit, monsterName)
 	end
 	local um = lootCfg and lootCfg.unique and lootCfg.unique.tierMult or {}
 	for _, u in ipairs(uniques or {}) do
+		if u.grounds then
+			emit("reward", u.id, {n = "Slaughtering Grounds", d = "on the card of a curse", v = "Unique", o = 1})
+		end
+	end
+	for _, u in ipairs(uniques or {}) do
+		if not u.grounds then
 		local from = u.bossOnly and "boss" or (u.minTier or "normal")
 		if from == "normal" then
 			from = "magic"
@@ -228,6 +234,7 @@ function S.lootLayer(lootCfg, gems, uniques, emit, monsterName)
 		local tier = u.bossOnly and "boss" or "legendary"
 		local per = (tonumber(u.chance) or 0) * (tonumber(um[tier]) or tonumber(um.legendary) or 1)
 		emit("drop", u.id, {n = "Unique drop", d = d, v = K.per10k(best), o = -best, p = per / 10000, pk = tier})
+		end
 	end
 end
 

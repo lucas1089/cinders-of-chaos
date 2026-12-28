@@ -8,6 +8,7 @@ Run: python3 -I server/tools/tester_worldwalk_test.py (standard library only; no
 import asyncio
 from types import SimpleNamespace
 import json
+import math
 import os
 import shutil
 import sys
@@ -1417,6 +1418,20 @@ class GapIO(WRP.HelperIO):
         self.clock += s
 
 
+class HoldIO(GapIO):
+    async def retreat_if_due(self):
+        self.clock += W.PACK_WAIT
+        self.pos = (11, 5, 7)
+        return True
+
+
+for _stop, _expected in [(False, 'progress'), (True, 'fled')]:
+    _hold = HoldIO(pr, (4, 5, 7), creatures={(10, 5, 7)})
+    _hold.walk_halt = lambda: _stop and _hold.clock >= W.PACK_WAIT
+    eq(asyncio.run(W.wait_pack(_hold, W.new_state([], {}), pr, (12, 5, 7))), _expected,
+       'resolve a retreat that crossed the wait deadline from the observed position and stop signal')
+
+
 gap = GapIO(pr, (4, 5, 7), creatures={(3, 5, 7)})
 gp = W.new_state([], {})
 eq(asyncio.run(W.wait_pack(gap, gp, pr, (12, 5, 7))), 'progress', 'take an opening while another monster remains')
@@ -1823,6 +1838,35 @@ class Shopper(Bot):
         return {'window': True, 'bought': sum(order)}
 
 
+class MissedCount(Shopper):
+    orders = 0
+
+    async def shop_here(self, *args, **kwargs):
+        self.orders += 1
+        return await super().shop_here(*args, **kwargs)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count' and self.inventory[0] is None:
+            return self.inventory.pop(0)
+        return await super().helper(command, kind, wait)
+
+
+for _lost in range(3):
+    _buyer = MissedCount(Map(), 'Buyer')
+    _buyer.inventory = [(92, 5), (90, 0), (100, 100)]
+    _buyer.inventory.insert(_lost, None)
+    _receipt = {}
+    asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+    eq(_receipt.get('after'), (100, 100), 'retry a missing bag read before, at or after shopping')
+    eq((_buyer.orders, _buyer.order), (1, ('Veyra', (10, 100))), 'one order from the fresh count')
+
+_buyer = MissedCount(Map(), 'Buyer')
+_buyer.inventory = [(92, 5), (90, 0), None, None]
+_receipt = {}
+asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
+eq((_buyer.orders, _receipt['after'], _buyer.inventory), (1, None, []), 'two lost replies: delivery unknown, no new order')
+
+
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')
     shopper.inventory = [(92, 5), (90, 0), after]
@@ -1938,6 +1982,21 @@ class InfoGrind(GrindShop):
         return await GrindShop.helper(self, command, kind, wait)
 
 
+class LostInfo(InfoGrind):
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'info':
+            self.cmds.append('info')
+            self.tally['potion:mana'] = 1
+            self.bot.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+            return self.bot.helper['info']
+        return await super().helper(command, kind, wait)
+
+
+_lost = LostInfo(Map(), 'Missing', at=(1004, 1004, 7))
+_lost.bot.helper.clear()
+asyncio.run(W.watch_supplies(_lost, (100, 60), None))
+eq((_lost.cmds.count('info'), W.supplies_low(_lost)), (1, True), 'restore a missing id and count a use during refresh')
+
 ig = InfoGrind(Map(), 'InfoGrind', at=(1004, 1004, 7))
 ig.inventory = [(100, 500)]
 rec = {}
@@ -2018,6 +2077,11 @@ async def _pr_helper(command, kind, wait):
 pr.helper = dict(pr.helper)
 pio = SimpleNamespace(bot=pr, helper=_pr_helper)
 eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (30, 0), 'the bag read')
+for _bad in [{'id': 7588, 'n': -1}, {'id': 7588, 'n': True}, {'id': 7620, 'n': 25}, {'id': 7588}, None]:
+    pr.helper_answers = [{'bank': 123, 'n': [{'id': 7618, 'n': 30}, {'id': 7620, 'n': 0}, _bad]}]
+    _invalid = {}
+    eq(asyncio.run(W.potion_stock(pio, _invalid, 'bad')), None, 'invalid or duplicate stack is not a bag read')
+    eq((_invalid, W.health_potions_left(pr)), ({}, 30), 'invalid count cannot replace confirmed bag or health stock')
 pr.tally['potion:health'] = 27
 eq(W.health_potions_left(pio), 10, '30 at the read less 20 drunk since')
 pr.helper['info']['potions']['health'] = 0
@@ -2576,8 +2640,25 @@ asyncio.run(W.camp_potions(walker, walker, W.new_state([], {}), planned[2]['shop
 eq(report['after'], (100, 454), 'newly learned shield counts at the counter')
 eq(walker.bag['bank'], 2008, 'the last 54 doses spend only the surplus')
 
+# 51833062206: 357 doses before the Well Ghoul, 89 after it, none on the way back.
+_well_shop = planned[4]['shop']
+for _role, _gold, _slots, _amount, _orders in [
+        ('shield', 9171, 39, 357, [43, 100]), ('shield', 6999, 39, 357, []),
+        ('shield', 9171, 0, 357, []), ('shield', 9171, 1, 357, []), ('caster', 9171, 39, 357, []),
+        ('shield', 9171, 39, 401, []), ('shield', 9171, 39, 500, [])]:
+    _well = Seller(Map(), 'WellReturn')
+    _well.level, _well.mana_role = 30, lambda: _role
+    _well.visits = []
+    _well.bag = dict(slots=_slots, free=1668790, bank=_gold)
+    _well.inventory = [(100, _amount)] * 2 + [(100, 400), (100, 500)]
+    _report = {}
+    asyncio.run(W.camp_potions(_well, _well, W.new_state([], {}), _well_shop, _report))
+    eq([order[1] for _, order in _well.visits], _orders, 'a worthwhile shield refill before the prologue boss')
+    eq(_well.bag['bank'], _gold - 50 * sum(_orders), 'pay for the return reserve from existing gold')
+
 # Run 51735937877: the first Act I trip left 16,365 gold after 500 doses.
-for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None, [])]:
+# Run 51884270865: from level 40 the same reserve comes before the gear budget; GEAR_KEEP stays in the purse.
+for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100, 87]), (None, [100, 100, 87])]:
     _early = Seller(Map(), 'BeforeGambler')
     _early.level = _lv
     _early.mana_role = lambda: 'shield'
@@ -2586,12 +2667,12 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, []), (None
     _early.inventory = [(100, 500)] * 2 + [(100, n) for n in (600, 700, 787)]
     _report = {}
     asyncio.run(W.camp_potions(_early, _early, W.new_state([], {}), planned[6]['shop'], _report))
-    eq([o[1] for _, o in _early.visits], _orders, 'apply the gear budget only when available at %r' % _lv)
+    eq([o[1] for _, o in _early.visits], _orders, 'the mana reserve before the gear budget at %r' % _lv)
     eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
-for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 600),
-                               (36999, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+for bank, slots, role, end in [(62000, 5, 'shield', 800), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
+                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
@@ -2599,7 +2680,7 @@ for bank, slots, role, end in [(62000, 5, 'shield', 800), (37000, 5, 'shield', 6
     shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
     report = {}
     asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
-    eq(report.get('after', report['before']), (100, end), 'keep the weapon budget and use spare room on the long trip')
+    eq(report.get('after', report['before']), (100, end), 'the whole reserve before the gear budget, with GEAR_KEEP left')
     eq(shopper.bag['bank'], bank - (end - 500) * 50, 'pay for every extra potion from the existing purse')
 
 for slots, bank, delivered in [(3, 14750, [300, 400, 500]), (3, 14749, [300, 400]),
@@ -2843,6 +2924,37 @@ try:
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
     eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
+
+    class CutRest(_WorldwalkRetreatProbe):
+        async def sleep(self, seconds):
+            await super().sleep(seconds)
+            if self.cause == 'flee':
+                self.last_resort = (self.clock, 'boxed')
+            elif self.cause == 'supplies':
+                self.grind_watch = (0, 0, 60)
+            else:
+                self.shield_lapsed = True
+
+    for _reason in ('flee', 'supplies', 'lapse'):
+        _cut = CutRest(regen=0)
+        _cut.cause, _cut.trail = _reason, [(1, 0)] * 3
+        _cut.mana, _cut.hit_at = 10, _cut.clock
+        asyncio.run(_cut.retreat_if_due())
+        eq(_cut.sent, [(-1, 0)] * 3, 'do not retrace a retreat after ' + _reason)
+        ok(_cut.retreat_stats['rest'] < 10, 'release the retreat promptly after ' + _reason)
+
+    def _halt_during_tile(dest, probe):
+        if probe.cause == 'flee':
+            probe.last_resort = (probe.clock, 'boxed')
+        else:
+            probe.grind_watch = (0, 0, 60)
+        return {}
+
+    for _cause in ('flee', 'supplies'):
+        _late = _WorldwalkRetreatProbe(tile_fn=_halt_during_tile)
+        _late.cause = _cause
+        eq(asyncio.run(_late.walk([(1, 0)])), (0, None), 'stop received while checking a tile')
+        eq(_late.sent, [], 'send no stale step after ' + _cause)
 
     def _new_attack(dest, probe):
         if getattr(probe, 'returning', False) and dest[0] == 102:
@@ -3207,6 +3319,52 @@ class MixedStock(Shopper):
         self.buys.append((names[0], order))
         self.stock[7588] += order[0]
         return await super().shop_here(name, order, names)
+
+
+class ShieldCounter(MixedStock):
+    level = 150
+
+    def mana_role(self):
+        return 'shield'
+
+    async def shop_here(self, name, order, names=None):
+        for kind, n, label in zip(('health', 'mana'), order, names):
+            row = next(r for r in W.POTION_TIERS[kind] if r[2] == label)
+            self.bag['bank'] -= n * row[3]
+            self.bag['free'] -= n * row[4]
+            self.stock[row[1]] = self.stock.get(row[1], 0) + n
+        return {'window': True}
+
+
+# an act with no shield reserve of its own: Act I's order of spending is checked below
+_later = {k: v for k, v in dict(boss_shop, buyer=None, enough=None).items() if k != 'shield_reserve'}
+# 51846282345: the road to the shop used 60 mana potions. Pricing each
+# upgrade independently left only 216 doses despite enough for 300.
+for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (100000, 255 * 270, 300),
+                            (12749, 1886780, 299), (100000, 255 * 270 - 1, 299)]:
+    _shield = ShieldCounter(Map(), 'Shield')
+    _shield.bag = dict(slots=46, free=_free, bank=_gold)
+    _shield.stock = {7618: 100, 7620: 45}
+    _rec = {}
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}), dict(_later, mana_target=300), _rec))
+    eq(_rec['after'][1], _goal, 'protect the affordable shield supply before upgrades')
+    ok(min(_shield.bag['bank'], _shield.bag['free']) >= 0, 'all orders fit the current bag and purse')
+
+
+# Run 51884270865: Veyra sold 100 strong health and 414 strong mana potions for 43,120 gold at level 58, 500 doses in all.
+# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP.
+for _gold, _free, _held, _goal, _strong in [
+        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 800, 0), (37699, 1781700, 86, 799, 0),
+        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 800, 0), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
+    _shield = ShieldCounter(Map(), 'ActOne')
+    _shield.level = 58
+    _shield.bag = dict(slots=41, free=_free, bank=_gold)
+    _shield.stock = {7618: 100, 7620: _held}
+    _rec = {}
+    asyncio.run(W.camp_potions(_shield, _shield, W.new_state([], {}),
+                               dict(boss_shop, buyer=None, enough=None, mana_target=500, shield_reserve=800), _rec))
+    eq((_rec['after'][1], _shield.stock.get(7588, 0)), (_goal, _strong), 'Act I shield reserve with %d gold' % _gold)
+    ok(_shield.bag['bank'] >= (W.GEAR_KEEP if _goal > 500 else 0) and _shield.bag['free'] >= 0, 'the orders fit, GEAR_KEEP stays over the target')
 
 
 mixed = MixedStock(Map(), 'Mixed')
@@ -4155,11 +4313,15 @@ try:
         return 100, _mana
 
     W.potion_stock = _mine_stock
-    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'mana_target': 500, 'shield_reserve': 800})
+    # Veyra on the campaign world built from this commit, and the ends of Campos de Varn and Minas Rachadas (run 51884270865)
+    _town, _campos, _minas = (40133, 41316, 7), (40359, 41838, 7), (40578, 41865, 7)
+    _mine = dict(gear_step, act_index=1, restock={'n': 'Veyra', 'x': _town[0], 'y': _town[1], 'z': _town[2],
+                                                  'mana_target': 500, 'shield_reserve': 800})
     _miner = Bot(Map(), 'Miner')
     _miner.level = 33
+    _miner.pos = _miner.last_pos = _campos
     for _leaving, _role, _mana, _bank, _slots, _buy in [
-            (True, 'shield', 361, 59323, 39, True), (False, 'shield', 361, 59323, 39, False),
+            (True, 'shield', 361, 59323, 39, True), (False, 'shield', 400, 59323, 39, False),   # a patrol goes home at 372: FarHunt
             (True, 'shield', 500, 59323, 39, False), (True, 'heal', 361, 59323, 39, False),
             (True, 'shield', 361, 1000, 39, False), (True, 'shield', 361, 59323, 0, False)]:
         _miner.mana_role = lambda: _role
@@ -4168,6 +4330,63 @@ try:
         asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}), _mine, _prep, None, departure=_leaving))
         eq((len(visits) - _visits, _prep.get('departure_shortfall')), (int(_buy), 139 if _buy else None),
            'Act I departure check stays out of the patrol and respects resources')
+
+    # Run 51884270865: 460 doses left Minas Rachadas for the shop and 86 arrived. Run 51870899490: 253 left, 8 arrived.
+    # A departure trip needs the mana for the way and more doses back at the hunt than it holds now.
+    _slots = 37
+    _far = (_town[0], _town[1] + 540, 7)
+    for _what, _at, _mana, _bank, _buy in [
+            ('Minas with 460', _minas, 460, 44028, False), ('Campos with 312', _campos, 312, 68792, True),
+            ('Campos with little gold', _campos, 312, 9000, False), ('540 tiles with 253', _far, 253, 60000, False),
+            ('beside the shop with 253', (_town[0] + 40, _town[1], 7), 253, 60000, True),
+            ('beside the shop, 5 doses to gain', (_town[0], _town[1], 7), 461, W.GEAR_KEEP + 250, False),
+            ('position unknown', None, 361, 59323, False)]:
+        _miner.mana_role = lambda: 'shield'
+        _prep, _visits = {}, len(visits)
+        _saved_where = W.where
+
+        async def _where_at(io, _at=_at):
+            return _at
+        W.where = _where_at
+        try:
+            _got = asyncio.run(W.credit_supplies(_miner, _miner, dict(W.new_state([], {}), gear_at=40), _mine, _prep, None, departure=True))
+        finally:
+            W.where = _saved_where
+        eq((_got[0], len(visits) - _visits, 'departure_shortfall' in _prep), ('foot', int(_buy), _buy), 'departure trip: ' + _what)
+
+    # GRIND_RESTOCK in a hunt: the way back must be payable in doses, else the bot hunts on and the step ends under POTION_RESERVE
+    _vilas = (40788, 41914, 7)
+    for _what, _at, _mana, _role, _act, _want in [
+            ('Vilas with 91', _vilas, 91, 'shield', 1, ('foot', 0, True)), ('near the town with 91', (40275, 41340, 7), 91, 'shield', 1, ('foot', 1, False)),
+            ('Vilas with 14', _vilas, 14, 'shield', 1, ('credit shield potions out', 0, True)),
+            ('not a shield bot', _vilas, 91, 'heal', 1, ('foot', 1, False)), ('an act with no measured cost', _vilas, 91, 'shield', 2, ('foot', 1, False))]:
+        _miner.mana_role = lambda: _role
+        _miner.pos = _miner.last_pos = _at
+        _bank, _prep, _visits = 11871, {}, len(visits)
+        _got = asyncio.run(W.credit_supplies(_miner, _miner, dict(W.new_state([], {}), gear_at=40), dict(_mine, act_index=_act), _prep, None))
+        eq((_got[0], len(visits) - _visits, 'return_blocked' in _prep), _want, 'hunt refill: ' + _what)
+    # the first Gambler visit is no reason to walk home dry either
+    _miner.mana_role, _miner.level = (lambda: 'shield'), 40
+    _miner.pos = _miner.last_pos = _vilas
+    for _mana, _want in [(150, 0), (500, 1)]:
+        _visits = len(visits)
+        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}),
+                                      dict(_mine, restock=dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})), {}, None))
+        eq(len(visits) - _visits, _want, 'the Gambler from Vilas with %d doses' % _mana)
+
+    # the level gate: the same rule. Out of reach of the shop it hunts on, with no trip and no loop
+    _reads = [(200, 91), (200, 40), (200, 14)]
+
+    async def _falling(io, record, stage):
+        return _reads.pop(0) if len(_reads) > 1 else _reads[0]
+    W.potion_stock = _falling
+    _gs = GrindShop(Map(), 'Afar', at=(1004, 1004, 7))
+    _gs.mana_role = lambda: 'shield'
+    _rec, _visits = {}, len(visits)
+    _got = asyncio.run(W.level_gate(_gs, _gs, dict(W.new_state([], {}), gear_at=200),
+                                    dict(gated2[2], act_index=1, restock=dict(_mine['restock'], x=1500, y=1500)), _rec))
+    eq((_got, len(visits) - _visits, 'restocks' in _rec, (_rec.get('return_blocked') or {}).get('held')), ('grind shield potions out', 0, False, 14),
+       'the gate makes no trip it cannot survive')
 
     async def _low_once(io, record, stage):
         return (100, 80 if not _shops else 300)
@@ -4346,6 +4565,441 @@ asyncio.run(relog_story(2))
 asyncio.run(relog_story(1, True))
 eq(W.retry_story(dict(rows=[dict(result='fail', reason='died in combat', deaths=1)], teleports=0, recoveries=W.STORY_RECOVERIES),
                  acts, SimpleNamespace(died=True)), False, 'whole walk recovery limit')
+
+
+# O1190: a last-resort flee is a new attempt from the temple, in the same session
+def flee_story(plan, targets=3, cut=None):
+    """one story walk; plan {step: what each attempt at that target ends in: 'flee', 'die' or 'ok'} -> (outcome, state, bot, region)"""
+    b = Bot(Map(), 'Fleer')
+    b.died, b.deaths_total, b.level, b.health, b.last_resort, b.forgot = False, 0, 40, 100, None, 0
+    b.alive = lambda: not b.died
+    b.walked, b.trips, b.starts = [], [], []
+
+    def forget():
+        b.forgot += 1
+    b.forget_fight = forget
+    marks = [W.target('act:ato1:%d' % i, 'zone', 'act:ato1', (1000 + i, 1000, 7), 'hunt', act_index=1, step=i + 1,
+                      **({'shop': {'n': 'Veyra', 'enough': (1, 1)}} if i == 0 else {})) for i in range(targets)]
+    region = dict(id='story', kind='story', name='test', acts=[1, 1], start=b.pos, targets=marks)
+    state = W.new_state([region], {})
+    left = {k: list(v) for k, v in plan.items()}
+    old = W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock
+
+    async def leg(io, ex, st, t, near):
+        io.walked.append(t['step'])
+        io.starts.append(io.pos)
+        what = (left.get(t['step']) or ['ok']).pop(0) if left.get(t['step']) else 'ok'
+        if what == 'flee':
+            io.last_resort, io.pos = (io.clock, 'boxed'), region['start']   # keep_alive: `!tester town`, once a target
+            if cut:
+                cut(io)
+            return 'fled'
+        if what == 'die':
+            io.died, io.deaths_total = True, io.deaths_total + 1
+            return 'gone'
+        io.pos = t['x'], t['y'], t['z']
+        return 'foot'
+
+    async def buy(io, ex, st, shop, record):
+        io.trips.append((io.pos, shop.get('n'), shop.get('enough')))
+        return 'foot'
+
+    async def stock(*args):
+        return (100, 500)
+
+    async def earned(*args):
+        return 'foot'
+    try:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = leg, earned, buy, stock
+        return asyncio.run(W.story_walk(b, b, state, region)), state, b, region
+    finally:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = old
+
+
+def folded(got):
+    run = W.new_state([], {})
+    return W.story_fold(run, {'state': got[1], 'region': got[3], 'outcome': got[0]}, 'Fleer', got[2].deaths_total, 40), run
+
+
+got = flee_story({2: ['flee', 'ok']})
+out, st, b, reg = got
+eq((out, b.walked, [r['result'] for r in st['rows']]), ('done', [1, 2, 2, 3], ['ok'] * 3), 'a flee: the same target again, then the rest of the story')
+eq((b.starts[2], b.trips[1], b.forgot), (reg['start'], (reg['start'], 'Veyra', None), 1),
+   'from the temple, after a purchase at the apothecary of the act (this target names none), the lost fight forgotten')
+eq((st['teleports'], [c for c in b.cmds if c.startswith('campaign ') and c != 'campaign state']), (0, []), 'on foot: no step back, no quest reset')
+entry, run = folded(got)
+eq([entry[k] for k in ('done', 'flees', 'flee_retries', 'death_retries', 'attempts', 'retries', 'deaths')], [True, 1, 1, 0, 4, 0, 0],
+   'the flee and the attempt have counts of their own')
+ok(W.flee_text(entry).startswith('THROUGH ONLY AFTER A FLEE: 1 last-resort flee(s)'), 'a story through with a flee says so: ' + W.flee_text(entry))
+run['planned'] = 3
+eq(W.verdict(run), ('PASS', ['every one of 3 target(s) ok or a named skip, the console clean; 1 last-resort flee(s) on the way']), 'and the verdict too')
+ok(any(l.startswith('attempts of Fleer: THROUGH ONLY AFTER A FLEE') for l in W.report_lines(run)), 'and the text report')
+
+out, st, b, reg = got = flee_story({2: ['flee'] * 50})
+eq((out, b.walked), ('failed', [1] + [2] * (1 + W.STORY_FLEES)), 'the same target lost again and again: STORY_FLEES walks back, then the walk ends')
+last = st['rows'][-1]
+eq((last['result'], len(last['attempts']), W.flees_of(st['rows'])), ('fail', W.STORY_FLEES, W.STORY_FLEES + 1), 'one row with every attempt')
+eq([a.get('attempts') for a in last['attempts']], [None] * W.STORY_FLEES, 'the attempts are a flat list')
+ok(last['tries'] == 1 + W.STORY_FLEES and [a['tries'] for a in last['attempts']] == [1] * W.STORY_FLEES, 'each with its own numbers, the row with the sums')
+ok(last['secs'] >= sum(a['secs'] for a in last['attempts']) and all(a['secs'] >= 0 for a in last['attempts']), 'the seconds too')
+entry = folded(got)[0]
+eq((entry['done'], entry['flees'], entry['attempts'], entry['not_reached']), (False, 3, 4, 1), 'the report counts the flees of a failed story')
+ok('THROUGH' not in W.flee_text(entry), 'which is not through')
+
+n = W.STORY_WALK_FLEES // W.STORY_FLEES + 1
+out, st, b, reg = flee_story({i + 1: ['flee'] * W.STORY_FLEES + ['ok'] for i in range(n + 1)}, n + 1)
+eq((out, st['flee_retries'], b.walked[-1]), ('failed', W.STORY_WALK_FLEES, n), 'the walk has a limit of its own, over all its targets')
+out, st, b, reg = flee_story({2: ['flee', 'die']})
+eq((out, st['retry_pending'], st['rows'][-1]['deaths'], len(st['rows'][-1]['attempts'])), ('recovering', True, 1, 1), 'a death after a flee still waits for the login')
+out, st, b, reg = flee_story({2: ['flee', 'ok']}, cut=lambda io: setattr(io, 'run_ended', lambda: True))
+eq((b.walked, st.get('retry_row'), out), ([1, 2], None, 'ended'), 'the end of the run: no new attempt')
+eq((W.retry_flee(dict(rows=[dict(result='fail', reason='last-resort flee (boxed)')], teleports=1), dict(id='story'), SimpleNamespace()),
+    W.retry_flee(dict(rows=[dict(result='fail', reason='no path')], teleports=0), dict(id='story'), SimpleNamespace()),
+    W.retry_flee(dict(rows=[dict(result='fail', reason='last-resort flee (boxed)')], teleports=0), dict(id='foot'), SimpleNamespace())),
+   (False, False, False), 'only a flee of the story, on foot')
+
+# the rest in the temple: at least FLEE_WAIT, until the pools are back, at most FLEE_REST_MAX
+rested = SimpleNamespace(health=30, clock=0.0, last_resort=(0, 'boxed'), alive=lambda: True, now=lambda: rested.clock, run_ended=lambda: False)
+
+
+async def heal(s, step=0):
+    rested.clock += s
+    rested.health += rested.gain
+rested.sleep = heal
+for rested.gain, rested.health, rested.clock, want in ((100, 30, 0.0, W.FLEE_WAIT), (2, 30, 0.0, 25.0), (0, 30, 0.0, W.FLEE_REST_MAX)):
+    asyncio.run(W.flee_rest(rested))
+    eq((rested.clock, rested.last_resort), (want, None), 'the rest after a flee')
+
+# O1190: the experience a walk played under
+class XpBot(Bot):
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'xp':
+            self.clock += 1800
+            self.cmds.append(command)
+            return self.said.pop(0)
+        return await super().helper(command, kind, wait)
+
+
+xb, st = XpBot(Map(), 'Xp'), {}
+xb.said = [dict(level=80, stage=60, kills=10, base=1000, got=1500, events=[dict(name='Blood Moon', xp=1.5)]), dict(err='late'),
+           dict(level=90, stage=50, kills=60, base=6000, got=9000, events=[dict(name='Loot Frenzy', xp=1)]),
+           dict(level=100, stage=40, kills=110, base=11000, got=16000, events={})]
+for _ in range(4):
+    asyncio.run(W.xp_note(xb, st))
+gate = {'key': 'act:ato2:reach', 'result': 'ok', 'supplies': {'level_gate': {'from': 80, 'to': 100, 'secs': 1800}},
+        'attempts': [{'supplies': {'level_gate': {'from': 80, 'to': 80, 'secs': 60}}}]}
+xp = W.xp_fold(st['xp'], [gate])
+eq((xp['levels_hour'], xp['kills_hour'], xp['mult'], xp['per_kill'], xp['stage']), (13.3, 67, 1.45, 100, [60, 40]), 'the pace of the walk and what a kill gave')
+eq((xp['gates'], xp['events']), ([['act:ato2:reach', 80, 100, 40.0]], {'Blood Moon': 1.5, 'Loot Frenzy': 1}), 'each level wait and the bonuses of both days')
+ok('Blood Moon x1.5, Loot Frenzy (no experience); engine rate x60 to x40; level 80 to 100, 13.3 levels an hour' in W.xp_text(xp), W.xp_text(xp))
+eq((W.xp_fold(None, []), W.xp_text(None)), (None, 'not read'), 'an old helper: not read, never 0')
+
+
+class FarHunt(Bot):
+    """a shield bot on a kill step far from Veyra: every tile walked and every kill drinks from one bag, every purchase costs gold, so the
+    whole of a hunt, the way, the purchase and the way back run through story_credit. `rate`: potions a tile; `per_kill`; `loot`: gold a kill"""
+    level = 48
+
+    def __init__(self, at, mana, gold, rate=0.53, per_kill=8, loot=400, need=30):
+        super().__init__(Map(), 'Far', at=at)
+        self.stock, self.gold, self.rate, self.per_kill, self.loot, self.need = {7618: 200, 7620: mana}, gold, rate, per_kill, loot, need
+        self.kills, self.tiles, self.owed, self.tally, self.log = 0, 0.0, 0.0, {}, []
+        self.dry_tiles = 0
+
+    def mana_role(self):
+        return 'shield'
+
+    @property
+    def mana(self):
+        return sum(self.stock.get(i, 0) for i in (7620, 7589))
+
+    def drink(self, n):
+        self.owed += n
+        while self.owed >= 1:
+            self.owed -= 1
+            kind = next((i for i in (7589, 7620) if self.stock.get(i)), None)
+            if kind:
+                self.stock[kind] -= 1
+                self.tally['potion:mana'] = self.tally.get('potion:mana', 0) + 1
+
+    async def helper(self, command, kind, wait=4.0):
+        self.clock += 0.3
+        if command == 'campaign state':
+            return dict(active=True, quests=True, acts=1, finished=0, step=3 if self.kills >= self.need else 2, kills=self.kills, pos=list(self.pos))
+        if kind == 'count':
+            return dict(bank=self.gold, money=0, slots=37, free=1676720, n=[dict(id=int(i), n=self.stock.get(int(i), 0)) for i in command.split()[1:]])
+        return {}
+
+    async def shop_here(self, name, order, names=None):
+        for line, n, label in zip(('health', 'mana'), order, names):
+            r = next(r for r in W.POTION_TIERS[line] if r[2] == label)
+            self.gold -= n * r[3]
+            self.stock[r[1]] = self.stock.get(r[1], 0) + n
+        return {'window': True}
+
+    async def walk(self, ex, state, t, near):
+        d = math.hypot(t['x'] - self.pos[0], t['y'] - self.pos[1])
+        self.pos = (t['x'], t['y'], t['z'])
+        self.clock += 0.3 * d
+        self.tiles += d
+        before = self.mana
+        if before < d * self.rate:
+            self.dry_tiles += round(d - before / self.rate)
+        self.drink(d * self.rate)
+        if d > 100:
+            self.log.append((before, self.mana))
+        return 'foot'
+
+    async def hold(self, *args):
+        self.clock += 20
+        if self.mana:
+            self.drink(self.per_kill)
+            self.kills += 1
+            self.gold += self.loot
+
+    def run(self, step):
+        saved = W.continuous_leg, W.hunt_hold
+        state, record = dict(W.new_state([], {}), gear_at=200), {}
+        W.continuous_leg, W.hunt_hold = FarHunt.walk, FarHunt.hold
+        W.CROWD.clear()
+        try:
+            how = asyncio.run(asyncio.wait_for(W.story_credit(self, self, state, step, record), 60))
+        finally:
+            W.continuous_leg, W.hunt_hold = saved
+            W.CROWD.clear()
+        return how, record
+
+
+def far_step(at, reserve=800):
+    return dict(kill_step, act_index=1, step=2, x=at[0], y=at[1], z=7, patrol=[(at[0] + 10 * i, at[1], 7) for i in range(4)],
+                restock={'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7, 'mana_target': 500, 'shield_reserve': reserve})
+
+# Review of #986: at a hunt far from the shop 100 doses never pay for the way, so the mana never sent the bot home and the step ended dry.
+_CAMPOS, _MINAS, _VILAS = (40360, 41839, 7), (40576, 41846, 7), (40788, 41914, 7)
+for _name, _at, _mana, _gold, _how, _trips in [('Campos', _CAMPOS, 498, 44028, 'foot', 1), ('Vilas', _VILAS, 343, 200000, 'credit shield potions out', 0),
+                                               ('Vilas after the hunt', _VILAS, 91, 11871, 'credit shield potions out', 0)]:
+    _far = FarHunt(_at, _mana, _gold, per_kill=16)
+    _how_, _rec = _far.run(far_step(_at))
+    eq((_how_, len(_rec.get('restocks') or []), _far.dry_tiles), (_how, _trips, 0), 'the whole hunt at ' + _name)
+_far = FarHunt(_CAMPOS, 498, 44028, per_kill=16)
+_, _rec = _far.run(far_step(_CAMPOS))
+eq([(a > 312, b >= 0, c, d > 400) for (a, b), (c, d) in [_far.log or ((0, 0), (0, 0))]], [(True, True, 800, True)], 'left with the way paid, came back full: %r' % (_far.log,))
+eq([(r['kills'] > 0, r['gain'] >= W.RESTOCK_POTIONS) for r in (_rec.get('far_trips') or [])], [(True, True)], 'the row says why it left')
+
+# Minas: a full 800 is back with about 431, 22 over the count that sends it home. Correct and nearly useless: TRIP_MAX ends it.
+_far = FarHunt(_MINAS, 425, 10 ** 6, per_kill=4, need=10 ** 6)
+_how, _rec = _far.run(far_step(_MINAS))
+eq((_how, len((_rec.get('far_trips') or [])), len(_rec.get('restocks') or []), _far.dry_tiles), ('credit shield potions out', W.TRIP_MAX, W.TRIP_MAX, 0), 'no endless walk to the shop')
+_marks = [r['kills'] for r in (_rec.get('far_trips') or [])]
+eq(_marks, sorted(set(_marks)), 'a new credited kill before each trip')
+eq((_rec.get('trip_refused') or {}).get('trips'), W.TRIP_MAX, 'the refusal is in the row')
+
+
+W_hold = FarHunt.hold
+
+
+async def _one_kill(self, *args):
+    await W_hold(self)
+    self.kills = 1
+
+
+_far = FarHunt(_CAMPOS, 498, 10 ** 6, per_kill=16)
+FarHunt.hold = _one_kill
+try:
+    _how, _rec = _far.run(far_step(_CAMPOS))
+finally:
+    FarHunt.hold = W_hold
+eq((_how != 'foot', len((_rec.get('far_trips') or []))), (True, 1), 'no second trip without a new kill')
+
+
+async def _gate_hold(self, *args):
+    await W_hold(self)
+    if self.kills % 5 == 0:
+        self.level += 1
+
+
+try:   # the level gate goes by the same rule, its progress is the level
+    FarHunt.hold = _gate_hold
+    for _at, _need, _gold, _want in [(_CAMPOS, 54, 44028, ('foot', 1)), (_MINAS, 500, 10 ** 6, ('grind shield potions out', 1)),   # no level in the 22 doses
+                                     (_VILAS, 500, 10 ** 6, ('grind shield potions out', 0))]:
+        _far, _rec = FarHunt(_at, {_CAMPOS: 498, _MINAS: 425, _VILAS: 343}[_at], _gold, per_kill=8 if _at == _MINAS else 16), {}
+        _saved = W.continuous_leg, W.hunt_hold
+        W.continuous_leg, W.hunt_hold = FarHunt.walk, FarHunt.hold
+        _step = far_step(_at)
+        try:
+            _how = asyncio.run(W.level_gate(_far, _far, dict(W.new_state([], {}), gear_at=1000), dict(_step, level=_need, grind=_step['patrol']), _rec))
+        finally:
+            W.continuous_leg, W.hunt_hold = _saved
+            W.CROWD.clear()
+        eq((_how, len(_rec.get('restocks') or []), _far.dry_tiles), _want + (0,), 'the level gate at %r' % (_at,))
+finally:
+    FarHunt.hold = W_hold
+
+# the leg breaks off at the count that sends the bot home, not at 60 or 100 doses; a bag under it already is not watched for it
+_far = FarHunt(_CAMPOS, 498, 44028)
+_st, _rec = W.new_state([], {}), {}
+asyncio.run(W.credit_supplies(_far, _far, _st, far_step(_CAMPOS), _rec, None))
+eq(_st.get('trip_floor'), 303 + W.TRIP_MARGIN + W.TRIP_LEAD + 1, 'the trip floor of a leg from Campos')
+asyncio.run(W.watch_supplies(_far, (200, 498), None, _st.get('trip_floor')))
+eq(_far.grind_watch[2], _st.get('trip_floor'), 'the watch takes it')
+asyncio.run(W.watch_supplies(_far, (200, 250), None, _st.get('trip_floor')))
+eq(_far.grind_watch[2], W.GRIND_POTION_FLOOR, 'no watch over what the bag holds')
+
+# the margin: mana equal to the cost is not enough to leave
+_veyra = far_step(_CAMPOS)['restock']
+_cost = W.trip_mana(_CAMPOS, _veyra)
+for _mana, _want in [(_cost, True), (_cost + W.TRIP_MARGIN - 1, True), (_cost + W.TRIP_MARGIN, False)]:
+    eq(W.trip_blocked(dict(act_index=1), _far, _CAMPOS, _veyra, (100, _mana), {}), _want, 'the way costs %d, %d held' % (_cost, _mana))
+eq((W.trip_need(0), W.trip_need(4)), (0, 8), 'beside the shop a nearly empty bag still gets there')
+
+# The stop before the boss (BOSS_SUPPLIES): Grael lies 605 doses from Veyra
+_FORT = (40931, 42131, 7)
+for _at, _held, _want, _stops in [(_FORT, (100, 149), 'ok', 0), (_FORT, (100, 39), 'fail', 0), (_FORT, (24, 300), 'fail', 0), (_FORT, (49, 700), 'ok', 0),
+                                  (_FORT, (20, 700), 'ok', 1), ((40150, 41330, 7), (100, 149), 'ok', 1), (_FORT, (100, 150), 'ok', 0)]:
+    _far = FarHunt(_at, _held[1], 60000)
+    _far.stock[7618] = _held[0]
+    _calls = []
+
+    async def _count_camp(io, ex, state, shop, record):
+        got = await W.hunt_stock(io, {}, 'x')
+        if got[0] < shop['enough'][0] or got[1] < shop['enough'][1]:
+            _calls.append(got)
+            io.stock.update({7618: 100, 7620: 300})
+        return 'foot'
+
+    async def _won(*args):
+        return 'foot'
+
+    async def _still(io, ex, state, t, near):
+        return 'foot'
+    _boss = dict(W.target('act:ato1:boss', 'boss', 'act:ato1', _at, 'Grael'), act_index=1, step=5, shop=dict(_veyra, enough=W.BOSS_SUPPLIES))
+    _duel = {'id': 'story', 'kind': 'act', 'name': 'Duel', 'start': _at, 'targets': [_boss]}
+    _saved = W.continuous_leg, W.story_credit, W.camp_supplies, W.story_tree, W.recover_before_pull
+    W.continuous_leg, W.story_credit, W.camp_supplies, W.story_tree, W.recover_before_pull = _still, _won, _count_camp, _won, _won
+    _st = W.new_state([_duel], {})
+    try:
+        asyncio.run(W.walk_foot(_far, _far, _st, _duel))
+    finally:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.story_tree, W.recover_before_pull = _saved
+    _row = _st['rows'][0]
+    eq((_row['result'], len(_calls)), (_want, _stops), 'the stop before the boss at %r with %r' % (_at, _held))
+    eq('stop_skipped' in _row['supplies'], _stops == 0 and _held != (100, 150), 'the row says why it was skipped')
+    if _want == 'fail':
+        ok('shop is 6' in _row['reason'] and 'too few to get there' in _row['reason'], 'the reason in the report: ' + _row['reason'])
+
+# Run 51884270865 from Minas on: it walked 460 -> 86, bought 500, hunted Vilas to 91 and walked home to 0. Now: no trip from Minas (375 for the
+# way, 35 fewer on return), on to Vilas, and the hunt there ends on its last doses without the walk. The potions still run out (README).
+_far = FarHunt(_MINAS, 460, 44028, per_kill=16)
+_far.pos = (40578, 41865, 7)
+_saved, W.continuous_leg = W.continuous_leg, FarHunt.walk
+try:
+    _st, _rec = dict(W.new_state([], {}), gear_at=200), {}
+    eq(asyncio.run(W.credit_supplies(_far, _far, _st, far_step(_VILAS), _rec, None, departure=True))[0], 'foot', 'leave Minas for Vilas')
+    asyncio.run(_far.walk(_far, _st, dict(x=_VILAS[0], y=_VILAS[1], z=7), 0))
+finally:
+    W.continuous_leg = _saved
+_how, _rec2 = _far.run(far_step(_VILAS))
+eq((len(_far.log), 'restocks' in _rec, 'restocks' in _rec2, _how, _far.dry_tiles, _rec2['return_blocked']['held'] < 15),
+   (1, False, False, 'credit shield potions out', 0, True), 'the sequence of run 51884270865: %r' % (_far.log,))
+
+
+
+
+# Run 52009605195: 800 doses at the shop, 55 at the end of Campos de Varn, the 30 kills all made on the way there and no bag read; then on to
+# the Minas with 55, dry after 464 s. The whole of it through walk_foot: the way in chunks, the kills on it, every dose from one bag.
+class RoadHunt(FarHunt):
+    """`road`: doses a kill costs on the way, None: no monster comes near on the way (14 of the 15 bots of matrix 51931697047 read 696 to 797
+    on arrival); then the hunt costs per_kill"""
+    def __init__(self, at, mana, gold, road, **kw):
+        super().__init__(at, mana, gold, rate=0.31, need=10 ** 6, **kw)
+        self.road, self.since, self.far, self.goal_kills = road, 0.0, None, 30
+
+    @property
+    def last_pos(self):
+        return self.pos
+
+    @last_pos.setter
+    def last_pos(self, at):
+        self.pos = at
+
+    async def helper(self, command, kind, wait=4.0):
+        got = await super().helper(command, kind, wait)
+        if command == 'campaign state':
+            got.update(step=2 + self.kills // self.goal_kills, kills=self.kills % self.goal_kills)
+        return got
+
+    async def walk(self, ex, state, t, near):
+        goal, shopping = (t['x'], t['y'], t['z']), t.get('n') == 'Veyra'
+        while self.pos != goal:
+            if W.supplies_low(self):
+                return 'fled'
+            d = math.hypot(goal[0] - self.pos[0], goal[1] - self.pos[1])
+            part = min(1.0, 10 / d)
+            self.pos = goal if part == 1.0 else (round(self.pos[0] + (goal[0] - self.pos[0]) * part), round(self.pos[1] + (goal[1] - self.pos[1]) * part), 7)
+            self.tiles += min(d, 10)
+            self.clock += 3
+            self.dry_tiles += 0 if self.mana else 10
+            self.drink(min(d, 10) * self.rate)
+            if self.road and not shopping and self.pos[1] > 41500 and self.kills < self.goal_kills and self.mana:
+                self.drink(self.road)
+                self.kills += 1
+            self.far = min(self.far or 10 ** 6, self.mana)
+        return 'foot'
+
+
+def road_walk(bot, targets):
+    async def no_tree(io, state):
+        return None
+    region = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': bot.pos, 'targets': targets}
+    saved = W.continuous_leg, W.hunt_hold, W.story_tree
+    state = dict(W.new_state([region], {}), gear_at=200)
+    W.continuous_leg, W.hunt_hold, W.story_tree = RoadHunt.walk, FarHunt.hold, no_tree
+    W.CROWD.clear()
+    try:
+        asyncio.run(W.walk_foot(bot, bot, state, region))
+    finally:
+        W.continuous_leg, W.hunt_hold, W.story_tree = saved
+        W.CROWD.clear()
+    return state['rows']
+
+
+_road = [dict(far_step(at), key='act:ato1:kill:' + name, step=2 + i) for i, (name, at) in enumerate([('campos', _CAMPOS), ('minas', _MINAS)])]
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+_rows = road_walk(_far, _road)
+_way = _rows[0]['supplies'].get('approach') or {}
+eq((_rows[0]['result'], len(_way.get('restocks') or []), _far.dry_tiles), ('ok', 1, 0), 'one refill on the way to Campos, no dry tile')
+ok(all(r['at_shop'][1] > 0 and r['held'][1] >= 200 for r in _way.get('restocks') or []), 'it reached the shop with mana: %r' % (_way.get('far_trips'),))
+ok((_rows[0]['supplies']['arrival'] or (0, 0))[1] >= 150, 'the zone does not end on 55 doses: %r' % (_rows[0]['supplies']['arrival'],))
+for _gold, _mana, _road_cost, _visits in [(48000, 800, None, 0), (48000, 800, 1, 0), (0, 800, 19, 0)]:
+    _far = RoadHunt((40130, 41328, 7), _mana, _gold, _road_cost, per_kill=4, loot=0)
+    _rows = road_walk(_far, _road[:1])
+    _way = _rows[0]['supplies'].get('approach') or {}
+    eq((_rows[0]['result'], len(_way.get('restocks') or [])), ('ok', _visits), 'no trip on the way for a cheap road, nor without gold: %r' % (_rows[0]['supplies']['arrival'],))
+    ok(not (_rows[0]['supplies'].get('credit') or {}).get('restocks'), 'and none in the hunt')
+
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+eq(W.potion_flow(road_walk(_far, _road[:1]))['used'][1], _far.tally['potion:mana'], 'the purchase on the way counts in the potion report')
+
+# the last kill made before the watch fires: the walk ends, the departure decides
+_far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
+_far.goal_kills = 18
+_rows = road_walk(_far, _road[:1])
+eq((_rows[0]['result'], 'approach' in _rows[0]['supplies']), ('ok', False), 'no trip for a hunt the server has counted')
+
+# the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
+_far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)
+_rows = road_walk(_far, _road[:1])
+_sup = _rows[0]['supplies']
+eq(sum(len((_sup.get(k) or {}).get('far_trips') or []) for k in ('approach', 'credit')) <= W.TRIP_MAX, True, 'at most TRIP_MAX in one target')
+eq(getattr(_far, 'trip_watch', None), None, 'no watch left behind')
+
+# the next departure after Campos: 55 reach neither the shop (302) nor the Minas (116): the step stops there with the numbers, 253 go on
+for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the shop is 303 away, the next hunt 115)'), (253, None)]:
+    _far = RoadHunt(_CAMPOS, _mana, 57046, None, per_kill=1)
+    _far.kills = 30
+    _rows = road_walk(_far, _road[1:])
+    ok((_want in _rows[0]['reason'] and _far.tiles == 0) if _want else _far.tiles > 200, 'leaving Campos with %d: %r' % (_mana, _rows[0]['reason']))
+
 
 if FAILS:
     print('\n'.join(FAILS))

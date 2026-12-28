@@ -72,7 +72,9 @@ return {
 		-- sharePlain high 0.52 -> 0.55 (model 0.53 at level 1000, +3% headroom): 2026-12-12, O982 (owner to review): the Ranger line's new
 		-- spells moved the Beastmaster's own damage at 1000 so the wolves are a larger share of it
 		sharePlain = {0.25, 0.55},
-		shareTree = {0.35, 0.60},
+		-- shareTree high 0.60 -> 0.62 (model 0.60 at level 750, +3% headroom): 2026-12-27, O1198: the even cooldowns moved one spell of the
+		-- Beastmaster's set at 750 (59% before)
+		shareTree = {0.35, 0.62},
 		-- shareFull high 0.70 -> 0.74 (model 0.714 at level 400, +3% headroom): 2026-11-10, O468: the bite takes the tree's bonuses now (owner: every bonus counts); review pending in the damage balance round
 		shareFull = {0.55, 0.74},
 		-- below `earlyBelow` (before Pack Howl, Rending Pounce and the second companion) the wolves are the bites and Feral Command

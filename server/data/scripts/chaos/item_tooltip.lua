@@ -165,6 +165,98 @@ local function storyMarket(player, wants)
 	end
 end
 
+-- the texts of a built tooltip for one viewer: the player's language, a unique's passive as a block of its own. pos: where the
+-- item is (nil: not in the game yet, as the items on the cards of slaughter.lua)
+function T.viewTip(player, item, tip, pos)
+	local voc = player:getVocation()
+	-- a card: what it gives and how to use it, in the player's language (cards_core.lua K.description; the item
+	-- type's own text is the English one tools/patch_badges.py installs)
+	if ChaosCardsCore and type(tip) == "table" and ChaosCardsCore.isCard(item:getId()) then
+		tip.desc = ChaosCardsCore.description(Chaos.lang and Chaos.lang(player) or nil, item:getId())
+	end
+	-- a sword's, axe's or club's family line in the player's language (weapon_families_core.lua F.note; the quiver's note
+	-- has no translation and stays English)
+	if type(tip) == "table" and type(tip.note) == "string" and Chaos.lang and Chaos.tx and Chaos.lang(player) ~= "en" then
+		local okN, noteText = pcall(Chaos.tx, player, tip.note)
+		if okN and type(noteText) == "string" then
+			tip.note = noteText
+		end
+	end
+	-- O475: the passive line of an OWNED copy is the one of the day it was made: put the current English line in its place
+	-- (by the passive's id and name, whatever the stored numbers say), so the pt-BR line below and the block after it find it
+	if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig then
+		local e0 = ChaosUniquePassivesCore.entry(ChaosUniquePassivesConfig, item:getId())
+		if e0 then
+			local okR, fresh = pcall(function()
+				return (T.refreshPassive(tip.desc, ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e0, "en"), e0.name))
+			end)
+			if okR and type(fresh) == "string" then
+				tip.desc = fresh
+			end
+		end
+	end
+	-- a unique's passive line in the player's language (unique_passives_text.lua; the description holds the English one)
+	if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig
+			and Chaos.lang and Chaos.lang(player) == "pt-BR" then
+		local e = ChaosUniquePassivesCore.entry(ChaosUniquePassivesConfig, item:getId())
+		if e then
+			local en = ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e, "en")
+			local from, to = tip.desc:find(en, 1, true)
+			if from then
+				tip.desc = tip.desc:sub(1, from - 1) .. ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e, "pt-BR")
+					.. tip.desc:sub(to + 1)
+			end
+		end
+	end
+	-- the flavour text in the player's language: a unique's generated pt-BR text (ChaosUniqueDescPt, from
+	-- unique_flavor_pt.tsv), else the sentences the pt-BR table knows (itemdesc_i18n_core.lua)
+	if type(tip) == "table" and type(tip.desc) == "string" and Chaos.lang and Chaos.tx and Chaos.lang(player) ~= "en" then
+		if not ChaosItemDescI18n then
+			dofile("data/scripts/chaos/itemdesc_i18n_core.lua")
+		end
+		local spec = ChaosUniqueSpecs and ChaosUniqueSpecs[item:getId()]
+		local ptd = spec and ChaosUniqueDescPt and ChaosUniqueDescPt[spec.description]
+		local okD, text = pcall(function()
+			return ptd or ChaosItemDescI18n.translate(tip.desc, function(t)
+				return Chaos.tx(player, t)
+			end, ChaosUniqueDescPt)
+		end)
+		if okD and type(text) == "string" then
+			tip.desc = text
+		end
+	end
+	-- a unique's passive as a block of its own (T.splitPassive): the client draws it in a colour of its own
+	if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig then
+		local UC, UF = ChaosUniquePassivesCore, ChaosUniquePassivesConfig
+		local e = UC.entry(UF, item:getId())
+		if e then
+			local okP, texts = pcall(function() return {UC.text(UF, e, "pt-BR"), UC.text(UF, e, "en")} end)
+			tip.passive = okP and T.splitPassive(tip.desc, texts, e.name) or nil
+			-- does the power work for the viewer, and while it is worn: does it count (O467; the same
+			-- activeSet the passives use). Worn = the item sits in an inventory slot a passive counts.
+			if tip.passive and voc and ChaosClasses and ChaosClasses.lineKey then
+				local okF, text, warn = pcall(function()
+					local p = pos and T.decodePos(pos)
+					local UP = ChaosUniquePassives
+					local worn = p and p.kind == "slot" and UP and UP.isPassiveSlot and UP.isPassiveSlot(p.slot) or false
+					local ids = worn and UP.wornIds(player) or {}
+					local info = UC.explain(UF, ids, ChaosClasses.lineKey(voc:getId()), item:getId(), worn)
+					return UC.fitText(info, function(k, ...)
+						return Chaos.t and Chaos.t(player, k, ...) or (select("#", ...) > 0 and k:format(...) or k)
+					end, function(id)
+						local spec = ChaosUniqueSpecs and ChaosUniqueSpecs[id]
+						return spec and spec.name
+					end)
+				end)
+				if okF and text then
+					tip.passive.fit, tip.passive.warn = text, warn or nil
+				end
+			end
+		end
+	end
+	return tip
+end
+
 local function answer(player, data)
 	local list = type(data.items) == "table" and data.items or {}
 	local n = math.min(#list, T.config.maxItems)
@@ -242,91 +334,7 @@ local function answer(player, data)
 			local ok, tip = pcall(T.build, item, {equippedIds = equipped, attrs = attrs, wielder = wielder, setState = setState,
 				over = over})
 			if ok then
-				-- a card: what it gives and how to use it, in the player's language (cards_core.lua K.description; the item
-				-- type's own text is the English one tools/patch_badges.py installs)
-				if ChaosCardsCore and type(tip) == "table" and ChaosCardsCore.isCard(item:getId()) then
-					tip.desc = ChaosCardsCore.description(Chaos.lang and Chaos.lang(player) or nil, item:getId())
-				end
-				-- a sword's, axe's or club's family line in the player's language (weapon_families_core.lua F.note; the quiver's note
-				-- has no translation and stays English)
-				if type(tip) == "table" and type(tip.note) == "string" and Chaos.lang and Chaos.tx and Chaos.lang(player) ~= "en" then
-					local okN, noteText = pcall(Chaos.tx, player, tip.note)
-					if okN and type(noteText) == "string" then
-						tip.note = noteText
-					end
-				end
-				-- O475: the passive line of an OWNED copy is the one of the day it was made: put the current English line in its place
-				-- (by the passive's id and name, whatever the stored numbers say), so the pt-BR line below and the block after it find it
-				if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig then
-					local e0 = ChaosUniquePassivesCore.entry(ChaosUniquePassivesConfig, item:getId())
-					if e0 then
-						local okR, fresh = pcall(function()
-							return (T.refreshPassive(tip.desc, ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e0, "en"), e0.name))
-						end)
-						if okR and type(fresh) == "string" then
-							tip.desc = fresh
-						end
-					end
-				end
-				-- a unique's passive line in the player's language (unique_passives_text.lua; the description holds the English one)
-				if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig
-						and Chaos.lang and Chaos.lang(player) == "pt-BR" then
-					local e = ChaosUniquePassivesCore.entry(ChaosUniquePassivesConfig, item:getId())
-					if e then
-						local en = ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e, "en")
-						local from, to = tip.desc:find(en, 1, true)
-						if from then
-							tip.desc = tip.desc:sub(1, from - 1) .. ChaosUniquePassivesCore.text(ChaosUniquePassivesConfig, e, "pt-BR")
-								.. tip.desc:sub(to + 1)
-						end
-					end
-				end
-				-- the flavour text in the player's language: a unique's generated pt-BR text (ChaosUniqueDescPt, from
-				-- unique_flavor_pt.tsv), else the sentences the pt-BR table knows (itemdesc_i18n_core.lua)
-				if type(tip) == "table" and type(tip.desc) == "string" and Chaos.lang and Chaos.tx and Chaos.lang(player) ~= "en" then
-					if not ChaosItemDescI18n then
-						dofile("data/scripts/chaos/itemdesc_i18n_core.lua")
-					end
-					local spec = ChaosUniqueSpecs and ChaosUniqueSpecs[item:getId()]
-					local ptd = spec and ChaosUniqueDescPt and ChaosUniqueDescPt[spec.description]
-					local okD, text = pcall(function()
-						return ptd or ChaosItemDescI18n.translate(tip.desc, function(t)
-							return Chaos.tx(player, t)
-						end, ChaosUniqueDescPt)
-					end)
-					if okD and type(text) == "string" then
-						tip.desc = text
-					end
-				end
-				-- a unique's passive as a block of its own (T.splitPassive): the client draws it in a colour of its own
-				if type(tip) == "table" and type(tip.desc) == "string" and ChaosUniquePassivesCore and ChaosUniquePassivesConfig then
-					local UC, UF = ChaosUniquePassivesCore, ChaosUniquePassivesConfig
-					local e = UC.entry(UF, item:getId())
-					if e then
-						local okP, texts = pcall(function() return {UC.text(UF, e, "pt-BR"), UC.text(UF, e, "en")} end)
-						tip.passive = okP and T.splitPassive(tip.desc, texts, e.name) or nil
-						-- does the power work for the viewer, and while it is worn: does it count (O467; the same
-						-- activeSet the passives use). Worn = the item sits in an inventory slot a passive counts.
-						if tip.passive and voc and ChaosClasses and ChaosClasses.lineKey then
-							local okF, text, warn = pcall(function()
-								local p = T.decodePos(req.pos)
-								local UP = ChaosUniquePassives
-								local worn = p and p.kind == "slot" and UP and UP.isPassiveSlot and UP.isPassiveSlot(p.slot) or false
-								local ids = worn and UP.wornIds(player) or {}
-								local info = UC.explain(UF, ids, ChaosClasses.lineKey(voc:getId()), item:getId(), worn)
-								return UC.fitText(info, function(k, ...)
-									return Chaos.t and Chaos.t(player, k, ...) or (select("#", ...) > 0 and k:format(...) or k)
-								end, function(id)
-									local spec = ChaosUniqueSpecs and ChaosUniqueSpecs[id]
-									return spec and spec.name
-								end)
-							end)
-							if okF and text then
-								tip.passive.fit, tip.passive.warn = text, warn or nil
-							end
-						end
-					end
-				end
+				T.viewTip(player, item, tip, req.pos)
 				-- the Codex page of a unique or set piece: right-click > Open in Codex (T.codexId, O467)
 				if type(tip) == "table" and type(tip.unique) == "table" then
 					tip.codex = T.codexId(item:getId(), ChaosUniqueById, tip.unique.set)

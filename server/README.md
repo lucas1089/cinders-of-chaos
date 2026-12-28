@@ -779,7 +779,7 @@ collision check") and be added here.
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
 | 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
-| 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu}], unlocked = [key], seen = [key], next? = {key, level}, all? = true}` (login, `hello`, every level change) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
+| 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
 | 117 | `weeklyChest` | `weeklychest.lua`, `weeklychest_core.lua` | `game_weeklychest` | client -> server `open` / `close` / `get`, server -> client `state {shown?, endsIn, acts = [{k, done, open, lv}], got, need, bonusNeed, open, chest = {given, gold, it}, bonus = {given, lo, hi}, chests}` (see "The Weekly Chest (O261)") |
 | 118 | `templarAura` | `templar_combat.lua`, `templar_aura_core.lua` | `game_chestaura` | server -> client `sync {t = [{i = creature id, l = 1 Templar / 2 Inquisitor / 3 Sentinel, r = radius, p = 1 when the viewer is that Templar or shares its party and the Templar is in one, else 0}]}`, only when the list a player sees changed, at most once a second, only to players within 16 sqm of a Templar-line player; an empty `t` clears the list (see "Templar aura on the client (O315)"); also `pyre {p = [{i = creature id, r = radius}]}` (the Pyre Oath rings a viewer sees, only on change, O518) and `burn {b = [monster id]}` (the monsters one Pyre Oath tick struck, once a second, O518) |
@@ -793,6 +793,7 @@ collision check") and be added here.
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
 | 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
+| 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
 | 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
@@ -1058,6 +1059,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102700 - 7102719 | Ember Cache (`embercache_config.lua` `storage`): +0 week, +1 week points, +2 milestones given, +3 Sparks this week, +4 day, +5 day points, +6 day points before the bonus, +7 Spark lit, +8 kills toward the next point, +9..+12 points today of the capped sources (kill, elite, craft, offering); +13..19 free |
 | 7102720 - 7102739 | day book (`embercache_config.lua` `daybook`): +0 day, +1/+2 experience (hi x 1e9 + lo), +3 kills, +4/+5 loot gold, +6/+7 supplies gold, +8 orbs, +9 uniques, +10 rarity items, +11 deaths, +12 level at the day's start, +13 seconds played, +14 Ember points; +15..19 free |
 | 7102750 - 7102779 | tutorial reset (`Chaos.storage.tutorialSnapshot`, `newplayer_core.lua` `NP.SNAP`): +0 saved, +1 level, +2/+3 experience (hi x 1e9 + lo), +4 magic level, +5 mana spent, +6 max health, +7 max mana, +8 capacity, +9 leather armors, +10 orbs, +11..+17 skill levels, +18..+24 skill tries; +25..29 free |
+| 7102745 - 7102749 | seasons (`Chaos.storage.seasonJoin`, season.lua, O1186): +0 the season whose join this save of the character holds, until the join is settled; +1..4 free |
 | 7102740 - 7102744 | gentle deaths (`gentledeath_config.lua` `storage`): +0 day of the last first-death-of-the-day discount, +1 Eternal Blessing owned; +2..4 free |
 | 7102500 - 7102509 | Paragon exchange (`Chaos.storage.paragonConverted`, "Soft caps, Paragon Mastery and totals (O146)"): +0 free passive tree points exchanged for Paragon points (subtracted from the tree's points, added to Paragon's); +1 `paragonLegacy`: the Paragon points the O135 track change took, given back once at the first login after the fix (-1 = not yet, O174); +2 `treeCapMigrated`: the O899 tree cap migration ran (version); +3 `treeCapLegacy`: tree points the O899 bands and cap took, now Paragon points; +4..9 free |
 | 7102400 - 7102409 | time-friendly progression (`catchup_config.lua` `storage`): +0 rested pool (centi-minutes), +1 day of the last low stamina notice, +2 the returning boost this character was welcomed for; +3 bounty rerolls held (`bounty_config.lua` `rerollStorage`), +4 kill task board rerolls held, +5 the task day of +6, +6 the board rerolls used that day (`bestiary_config.lua` `rerollStorage`); +7..9 free |
@@ -1070,7 +1072,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut), kept in the `server_config` row `chaos_event_harvest` |
 | 7102820 | Infinity Tower first-clear floors (`infinitytower_balance_config.lua` `rewards.storage`): the tower season x 1000 + the highest milestone floor paid that season; 7102821 - 7102829 free |
 | 7102830 - 7102835 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
-| 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368); 7103010 and up are for O260 and O261 |
+| 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368), +5 1 once the entries of before the acts were kept, +6 the short quests done (bits, O1192); 7103010 and up are for O260 and O261 |
 | 7103010 - 7103011 | early spike and pity (`retention_loot_config.lua`): 7103010 the first unique (-1 / 0 unset, 1..149 kills counted, 1000000 given), 7103011 the pity counter (kills without a Rare or better drop) |
 | 7103020 - 7103029 | the Weekly Chest (`weeklychest_config.lua` `storage`, `Chaos.storage.weeklyChest`): +0 the week (YYYYMMDD of its Monday), +1 activities done (bit mask), +2 the chest was given, +3 the bonus roll was given, +4 chests given in all; +5..9 free |
 | 7103040 - 7103049 | the Weekend Ritual's GLOBAL storages (`Game.setStorageValue`, `weekend_config.lua` `globalStorage`, O321): +0 the staff switch (1 = off), +1 / +2 / +3 the weekend (YYYYMMDD of its first day) whose start, end warning and highlight were done, all four kept in `server_config` rows `chaos_event_weekend*`; +4..9 free; no player storage |
@@ -1205,7 +1207,7 @@ names the mood; the numbers are on the client (`grademood_logic.lua`), which eas
   none (same 3 s tick and one `getPosition` per player as before). Leaving a region sends the message without `m`, which eases the
   client back to the plain grade.
 - **Places in the default config:** exact from `areagen_config.lua` (origin and size): Emberdeep Hollows z 9-10 and Cinderfall Wastes z 7
-  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`. The leveling dungeons (O1174): Dim Cellars and Unlit Priory `crypt`, Sporebound Cloister `swamp`.
+  `fire`, the Iron Crucible and the Pyre Throne z 9 `fire`, the Ossuary z 9-10, the Hollow Vault and the Marrow Crypts z 9 `crypt`. The leveling dungeons (O1174): Dim Cellars and Unlit Priory `crypt`, Sporebound Cloister `swamp`. The dungeons 14 to 16 (O1203): Crowfoot Gaol and Waxen Masquerade `crypt`, Silkbound Barrow `swamp`.
   The Fallen Sanctum has none. **Marked for the owner to fit (guesses; the map is not in the repository):** `swamp town` (swamp,
   32880,32010-33000,32110 z 7), `desert west` (33000,31330-33100,31420 z 7) and `desert east` (33200,31310-33300,31410 z 7),
   `ice settlement` (31950,31310-32040,31400 z 6-7) and `ice field` (32000,31060-32100,31150 z 6-7) are boxes of about 100 x 100 around
@@ -5242,7 +5244,7 @@ Two keystones that change what a class casts:
   open to every class, each gained one link, nothing else changed. Both nodes are open to the 21 classes. The cheapest route
   from the root is 11 nodes for Narrow and 13 for Echoing (round 4: 10 to 15). Appended after 708: every old tree and build
   code stays valid (format 6). Icons reuse the cells of `ksHuntersFocus` and `ksArcaneEcho` (no new PNG). Client tooltips
-  give the range by class (Narrow: 40% sooner, 0% to 37% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
+  give the range by class (Narrow: 40% sooner, 3% to 33% less; Echoing: 1 s, 15% to 100%, 40% longer), pt-BR in `pt_br.lua`;
   `tests/rotation_rites_test.lua` holds them to the config. The Unity tree (`PassiveTree.json`) was rebuilt.
 - **Keystone cap.** An `rt*` flag is a keystone of its own kind `rite` (`passivetree_core.lua` `keystoneKind`): it counts for
   the cap of 3 like the other four kinds (49 keystones now), shows in the loadout and trends lists (`loadouts_core.lua`,
@@ -7773,6 +7775,12 @@ autoloot list is needed.
     prices). "Find my item" (`stash.lua` `S.find`, `itemsearch_core.lua`) walks any container to `maxDepth`, so a rune inside the
     bag, in the backpack or the purse, is found and the way to it opened. The loadouts' parked runes (storage 7112000-7127999) are
     untouched.
+  - **Organize** (O1196, owner 2026-12-27: who buys a pouch late had to drag every orb). Opcode 226 `tidy` (`PO.tidy`): every item of
+    the backpack and of the plain bags in it goes to the carried pouch of its kind, as `P.plan` routes a drop (gems to the Gem Pouch,
+    else the Orbs Pouch). The Loot Bag stays one-way and gets nothing. One chat line: how many stacks went where, a full pouch, or which
+    pouches are missing. Client: the button Organize beside Sort in the Inventory, and "Organize into the pouches" on the right-click
+    menu of the worn backpack and of a pouch. An item dragged onto a pouch icon of the Inventory goes into that pouch: the server always
+    took it, the icon refused the drop. Tests: `tests/pouches_test.lua`, client `pouchesview_test.lua`, `panels_test.lua`.
   - **Using a rune from the bag** (O509, owner 2026-11-11: "The rune bag stays in the purse."; engine src-patch 0092; read in the
     engine, `chain/src`). The rule: **a magic rune in the Rune Bag in the purse is used by a hotkey (use on target, on yourself, with
     crosshair), the action bar and the helper exactly as if it were in the backpack.** Before O509 it was not: the server finds an
@@ -10679,6 +10687,19 @@ templates, the cascade and trigger closure, the clock with transactions and auto
 
 ## Tester bots (`testers.lua`, `testers_core.lua`, `src-patches/0059`, `tools/patch_tester_filters.py`)
 
+**Story walk, run 51846282345 (level 150).** The Mystic spent 60 mana potions on the detour and bought 171 at the counter.
+The shield shopper now budgets the weight and gold of the remaining mandatory stacks before choosing stronger tiers.
+The local replay takes 45 doses to 300 with 47,084 gold, or to 299 with 12,749 gold. Each purchase still needs a fresh count.
+When a retreat crosses the pack wait deadline, the walker checks for a stop and reads the actual waypoint distance before
+reporting a timeout. Only a server quest read can confirm story credit.
+
+**Story walk, run 51841746256 (level 150).** On the road to Minas Rachadas the Mystic held its ground for a minute after
+47 of 48 pack retreats. Story walks count the two retreats in 90 seconds from completion so the wait itself cannot erase
+the limit. Critical health or shield mana still overrides it. At the apothecary a missing count gets one more read while alive.
+Two missing delivery reads leave stock unknown and stop the reserve order. To test progression from the prologue use
+`mode=worldwalk world=campaign only=story:Mystic bots=1 levels=8 minutes=300` in Live testers.
+
+
 Owner request: bots that play on the live server to find bugs. They carry a visible TESTER tag. They never count as players,
 unless the owner turns on the timed switch "testers count as players" for a run (O797, below).
 
@@ -12424,11 +12445,35 @@ with 100 plain and 25 strong health potions, 7,500 gold buys the remaining 75 st
 also stays on the retreat trail. A rejected step or an uncertain landing adds nothing.
 
 **CI.** Actions > Campaign matrix > Run workflow (manual only): `gh workflow run campaign-matrix.yml --ref BRANCH -f acts=0,1,2,3,4,5,6
--f bots=15 -f minutes=240` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
+-f bots=15 -f minutes=240 -f xp_rate=1` (at most 270: the 360 minute job limit keeps about 90 minutes for the set-up, the report and the
 upload; an act listed twice is refused). One job per act (`LT_STORY_ACT` = `LT_STORY_END` = the act, 15 Mystic bots, campaign world, 360 minutes a
 job); the job `report` merges the act artifacts with `tools/ci/live_testers_report.py merge`: `campaign-matrix-report.md` / `.json`
 (every planned act a row, a job that left no artifact "no report"; completion by act and by bot, deaths, stuck) and `server-errors.txt` (each error group once, its count over all jobs, the jobs that saw
 it). The artifact `campaign-matrix`, one `act-N` a job.
+
+**A flee is a new attempt (O1190).** In the matrices 51802867597, 51836471752 and 51931697047 one last-resort flee (O1047) failed the target
+and ended the walk, with the bot alive in its temple and 50,000 to 60,000 gold in the bank. Now the bot rests in the temple (10 to 40 s), buys at the
+apothecary of its act and walks back to the same target on foot (`retry_flee`, `flee_rest`, `flee_shop`). No teleport back, no quest reset, no
+gift. At most `STORY_FLEES` = 2 a target and `STORY_WALK_FLEES` = 6 a walk; the next flee ends the walk as before. Deaths keep their own limit
+(`STORY_RECOVERIES` = 2 a walk, one a target). Each attempt stays in the row's `attempts` with its own seconds, tries and deaths, and the row has the sums.
+The report counts flees, walks back after a flee, walks back after a death and attempts apart. A story that came through with a flee reads
+"THROUGH ONLY AFTER A FLEE", and the merged table has a column for it: do not read it as a clean completion.
+
+**Smaller packs (O1190).** In ten matrices 38 of the 51 Act I deaths had five or more monsters aiming at the bot and fewer than five beside
+it (median 12 and 1): Chitterkins hit from afar, and the retreat rule counted only the tiles beside the bot. `story_retreat_due` now counts what
+aims at the bot too: it steps back at `STORY_SWARM` = 8, or at 3 with its pool at 70 % or less. The bot asks for the monsters on the road, not only once it
+is hit, and takes no step on with three or more on it, except after `STORY_HOLDS` = 3 fights in a row that made them no fewer.
+Not covered: a stair that ends inside a nest, since the trail of a new floor is empty.
+
+**Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
+for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
+The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".
+
+**Experience in the report (O1190).** `!tester xp` (helper v95, TEST ONLY, reads and changes nothing) gives the level, the stage, the events
+of the day with their experience multiplier, the Weekend Ritual, and the bot's monster kills with their experience before and after every bonus. The story
+report has a table a bot: bonuses, engine rate, levels an hour (whole walk and each level wait), kills an hour, base experience a kill and the real multiplier.
+The matrices 51802867597 and 51963559989 ran one commit at about 49 and 31 levels an hour; the slower had the Blood Moon (+50 % experience), so
+the events do not explain it. The cause is open: compare these columns in the next two runs.
 
 **Long local walk.** On WSL, a Linux box or a self-hosted runner with what `tools/ci/unity_live_check.sh` needs (MariaDB, luajit, lua5.3,
 python3-numpy, `gh` or `UL_ENGINE_TAR`) and a checkout of the branch `windows-assets`:
@@ -12457,9 +12502,42 @@ On long story routes each nearby spawn adds one step to the planner cost, capped
 Patrols remain direct. No spawn blocks a required crossing. The planner uses static map data only.
 Shield users budget the Loot Buyer stop against the full planned mana refill, and can buy part of the last
 required stack. A cut before departure retains the preparation count in the potion report.
+The story walker checks for a supply stop or flee after the tile reply, before sending a step.
+A retreat does not replay its return steps after such a stop or when shield upkeep has lapsed
+and the bot has recovered health out of combat. Numbered info replies older than a newer info
+request cannot overwrite potion ids. Older coordinates do not rewind a more recent step.
+The hunt takes its use counters before refreshing missing ids. Invalid or duplicate item counts
+leave the last confirmed bag read unchanged. Sent uses are estimates until the next count.
+Before the prologue boss, a shield user with room for at least 100 extra mana potions
+can visit the apothecary for the return journey when the planned reserve is short by that
+much. The optional trip leaves 2,000 gold available. Stock, capacity and prices are
+checked again on arrival. The normal emergency threshold still applies to all classes.
 At an Act I zone departure, a shield user checks the planned mana target separately from the patrol
-threshold. A deficit of 20 or more prompts a refill when the bag and funds cover the missing plain
-doses and the gold reserve. An unsuccessful previous trip keeps its normal retry rules.
+threshold. A deficit of 20 or more prompts a refill only when the trip pays (`trip_mana`, `trip_gain`). The way to the
+shop is estimated at 0.53 doses a tile in a straight line (`MANA_PER_TILE`, the worst of the walks measured). The bot must hold that many, and the doses it can pay
+and carry, less the way back, must leave at least 20 more than it holds. Run 51884270865 left Minas Rachadas with 460 doses for 40
+more and reached the counter with 86. Run 51870899490 left with 253 and arrived with 8.
+An unsuccessful previous trip keeps its normal retry rules. An unknown position makes no optional trip.
+To set out, the bot needs 10 more than the way costs (`TRIP_MARGIN`, `trip_need`; beside the town at most double the cost).
+In an Act I hunt or level gate the shield bot leaves for the shop while its mana still pays for the way (`far_trip`): within 60 doses
+(`TRIP_LEAD`) of that point, and only when it comes back with at least 20 more than it holds. `GRIND_RESTOCK` alone came too late over
+about 170 tiles from the shop. The watch of a leg breaks off at the same count. Each such trip in a hunt needs a new credited kill (a new level
+in the gate) and there are 3 at most (`TRIP_MAX`). The row lists them in `far_trips`, and `trip_refused` says when the limit stopped one.
+Under the cost of the way there is no refill or Gambler trip: the bot hunts on, the step ends under `POTION_RESERVE`, and the row says
+`return_blocked` with the doses held, the cost and the need.
+The walk to an Act I hunt has the same watch (`approach`, `approach_watch`): the bag read at the departure less the potions sent since. In run
+52009605195 all 30 kills of Campos de Varn came on the way there. The bot went from 800 doses to 55 in 40 minutes with no watch armed. When the watch
+fires, the bot reads the server's step and the bag once. A step the server already counted makes no trip. The trips of the walk (`supplies.approach`) and of
+the hunt share one count. A bot whose doses reach neither the shop nor the next hunt stops at the departure (`stranded`), and the reason gives
+the three numbers. In matrix 51931697047 the bots that set out for the shop with 108 and 109 doses from there, and with 51 from the Minas, all ran dry.
+With 800 doses this gives about 120 doses of hunting a trip at Campos de Varn (cost 303) and about 30 at Minas Rachadas (370 to 377).
+From Vilas Dizimadas (471) and the Fortaleza (605) no round trip pays, so those hunts end on the doses the bot arrived with.
+The stop before the Act I boss (`BOSS_SUPPLIES`) asks the same (`boss_stop`): enough to get there, and a gain or health under `BOSS_FLOOR`.
+Without it the bot goes on with what it holds. Under `BOSS_FLOOR` the step fails and the reason names the distance. The row has `stop_skipped`.
+A straight line does not see detours, floors or crowded roads. The rate was measured in Act I only, so other acts keep the old thresholds.
+In Act I the shield reserve of 800 comes before stronger tiers and the 30,000 gold kept for gear. Its doses are held back at
+the plain price. From 500 doses on, 2,000 gold (`GEAR_KEEP`) stays in the purse for a next refill. The Gambler still shops before the
+apothecary and keeps the gold of the 500 target only.
 The offline replica snapshots the same-floor tiles in combat range in coordinate order.
 Each simulated step checks at most 81 tiles for approaching monsters and each kill checks at most 121.
 A temporary path failure at the optional Gambler is recorded under gear.blocked. The bot continues with
@@ -12569,6 +12647,9 @@ Every walk is on foot by `tester_explore.walk_watch` (refused steps, stuck spots
 findings), the last tiles by `path pos`. The only teleports are `!tester campaign go` to a region's start and past a target the walk
 did not reach (counted in the report). Helper v68 (v79: `act N`): `!tester campaign [state | seal | open | go X Y Z | act N]`;
 seal, open, go and act are TEST ONLY and need closed test mode; seal and open also set the account cache of the campaign gates for 300 s;
+since O1201 (v96) open also writes every act bit and seal clears them. The "finished" mark alone opens only the first chapter of the
+post-campaign: in live run 52102122908 the server sent the bots back out of Confins 2 to 5, and 48 targets failed in those chapters and
+at their portals. Run the walk with `levels` 2500: the last chapters go up to that level, and bots of 1000 to 1800 fled or died there;
 `act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
 so a story bot starts at act N.
 
@@ -13030,7 +13111,7 @@ The report also said "0 walking retreat(s)" against 22 retreats in the activity 
 - The level gate leg watches the health potions too (`grind_health_watch`, floor `GRIND_HEALTH_FLOOR` = 25). Under it the leg breaks off for the apothecary. The bag read under 35 (`GRIND_RESTOCK`) walks there. The gate ends under `POTION_RESERVE` (O1065, `grind health potions out`).
 - A bag read sums every health potion tier the level drinks (`POTION_TIERS`, #815). A 0 potion id (O823, one stack ran out) is no 0 left, and an Everfull flask leaves the count unknown. `info` gives client ids (the stock health potion is 266), so the flask is known by its client id from `potions_config.lua` (`EVERFULL_CLIENT_IDS`), never by the server ids of the count.
 - Three failed retreats in a row within a tile, each within 30 s, are a stuck spot (`TC.foot_boxed`): step event `stuck boxed in`, the state's `boxed`, a blocked spot of the movement line.
-- The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple.
+- The foot campaign keeps its rule of no test flee, with two counted exceptions (`TC.foot_last_flee`, flee log): boxed in, or 10 health potions or fewer left in a fight. The count is the last bag read (`potion_stock`) less the potions drunk since (`health_potions_left`). The flee sets `last_resort` once a target: every walk, wait and gate loop ends at once (`fled_since`, `walk_halt`), the row reads `last-resort flee (boxed)` or `(potions)`, and no second flee follows from the temple. The story bot then walks back to the target (O1190, "Campaign matrix by act").
 - Every walking retreat goes into the state's `retreats` (`fold_walk` after each story target). The movement line counts them and the boxed-in spots.
 
 ### Campaign zones wait for their level (O1046)
@@ -15777,6 +15858,56 @@ Whole hunts made on the Forge tab `Nova caçada` (tools/forge/README.md "Nova ca
 - **Tests:** `tests/forge_hunts_test.lua` (the committed rows against the committed world, each rule, the tale with and without its place,
   the storages), `tools/forge/hunt_test.py`.
 
+## Slaughtering Grounds (O1177) (`data/scripts/chaos/slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua`, `sql/chaos_slaughter.sql`)
+
+The owner's idea of 2026-12-26: waves from four sides, a boss every ten waves, a stop or a curse every five, locked loot, ladders for waves
+and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), opcode 135. Pt-BR name: Campos do Massacre.
+
+- **Entry.** Level 100, solo or the party leader with up to 3 members within 12 tiles. Free and without a limit. Refused in a fight, in
+  another instance and to a second client. 16 arenas, built at runtime (x 2000 to 2679, y 2100 to 2179), with a waiting line.
+- **Waves.** A wave is a floor of the Infinity Tower without its five floor climb: the floor whose level is the group's highest level x
+  (0.70 + 0.03 n + 0.0006 n^2), n = wave - 1. Wave 10 is about the character's own level, wave 30 twice it. Health and damage also climb
+  1.5% and 1% a wave, so no wave is easier than the one before. `ChaosTowerRun.dress` makes the monsters, so every rule that reads a tower
+  monster (damage, defence, level, loot level) holds here too. Two minutes a wave, five for a boss wave.
+- **The gates.** One in the middle of each wall. Every wave comes through all four and walks to the nearest player.
+- **The rest.** Every 5 waves everyone is healed and has 40 s. Each player may stop alone and keeps 100% of the locked loot. The leader takes
+  one of three curses and those who stay go on. No answer is a stop. When the leader stops, the next member leads.
+- **The curses.** Nine kinds: Vigor, Fury, Swiftness, Horde, Elites and Tyrant make the monsters stronger; Frailty, Withering and Weakness
+  weaken the players. Common, Uncommon, Rare or Legendary: a rarer one is heavier and pays more. Later rests offer rarer ones. They last the
+  whole run and add up, to at most +50% experience and +80% loot. Gold grows by 35% of the loot bonus only.
+- **The item of a curse** (owner 2026-12-26, `slaughter_config.lua` `gift`). Every card holds an item, another one for each player of the run,
+  made for the player's class and level. It is identified and shown with its whole tooltip; taking the curse puts it into the locked bag.
+  What it is goes by the rarity of the curse, in percent (no fitting piece: the next lower kind):
+
+  | Curse | Rare | Legendary | Set piece | Unique |
+  |---|---|---|---|---|
+  | Common | 90 | 9 | 1 | 0 |
+  | Uncommon | 72 | 23 | 4 | 1 |
+  | Rare | 35 | 52 | 10 | 3 |
+  | Legendary | 0 | 66 | 24 | 10 |
+
+  Rolled pieces come from the Gambler's pools at the item level of the wave. Set pieces are those monsters drop and the equipment sets; raid
+  and Descent sets stay where they are. Computed: a unique lies on one of the three cards in about 2% of the first rests and 8% from the fourth.
+- **The grounds' own uniques.** Half of the uniques on the cards are one of eight that nothing else drops (`chaos_unique_items.lua`
+  `grounds = true`; `X.giftPool` is the only reader): Butcher's Tally (120), Fourgate Treads (250), Collar of the Locked Haul (400), Tenth Wave
+  Signet (650), Slaughterfloor Striders (900), Cursebearer's Choker (1300), Ring of the Third Choice (1800), Last to Leave (2300). Every class
+  can wear them. The Conquest vendor sells one a character has seen, as every boss unique.
+- **The loot.** The sweep (onDropLoot at 1.95, after the loot layer and the tower drops, before anything that takes or shows loot) puts each
+  corpse into the locked bag of one player after the other. Gear under Magic and plain things an NPC buys become gold. Bags hold 200 lines;
+  uniques, set pieces and Legendary drops always fit.
+- **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
+  half of the single pieces drawn at random. A death is a real death, as in the Tower.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
+  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
+- **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
+  curses. It is paid at once and is never locked.
+- **The ladders** follow the Tower's 30 day season. Solo and group each have two: the highest wave (ties by time) and the shortest time to
+  clear wave 20. A group is one line with its names. Testers and staff are on none. The ladders pay no prize.
+- **Balance.** `tools/gold_faucets_model.lua --check` holds 25 waves with the most loot at 1.08 to 1.47 x hunting. The fights stand on
+  `tower_model.py`. Not measured with players yet: watch how deep each class gets in the beta.
+- **Tests:** `tests/slaughter_test.lua` (rules, then the engine file on a mocked game), client `slaughterlogic_test.lua`.
+- **Switch:** `slaughter_config.lua` `enabled`.
+
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
 Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
@@ -17231,7 +17362,7 @@ resistance, the player lives.
 | Ascended Morvane | Dirge of the Empty Throne (channel + totem) | 9.0 s | Kill the Hollow Totem before the cast ends. |
 |  | Crown of Night (line of sight) | 3.5 s | Hide behind a pillar. |
 | Ascended Thalcyra | Skyfall (line of sight) | 3.5 s | Hide behind a pillar. |
-|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 60% of your health, a party splits it; nobody in it: 45% to all. |
+|  | Conduit (soak) | 2.4 s | Stand in the circle: alone you take 35% of your health, a party splits it; nobody in it: 45% to all. |
 | Ysgrath the Cinderheart | The Last Light (channel + totem) | 9.0 s | Kill the Ember Totem before the cast ends. |
 |  | Cinder Wardstone (adds: immune) | 60% health | At 60% it is immune until the 3 Cinder Wardstones die. |
 |  | Cinderburn (stacks) | on its hits | Its hits stack Cinderburn (+4% damage taken): let it fall off between pulls. |
@@ -17255,7 +17386,7 @@ resistance, the player lives.
 |  | Furnace Heart (channel + totem) | 9.0 s | Kill the Bellows Totem (about 5 s alone) before the cast ends. |
 | Vaelith the Fallen Seraph | Fallen Cross (cross) | 2.7 s | Beams of light through her: stand on a diagonal. |
 |  | Judgement (follow) | 2.7 s + 1.5 s follow | It follows you, then stops: walk out. |
-|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 60% of your health; nobody in it: 45% to all. |
+|  | Last Hymn (soak) | 2.7 s | Stand in the circle: alone you take 35% of your health; nobody in it: 45% to all. |
 |  | Gilded Ward (adds: shield) | 50% health | At 50% she takes 70% less damage until the 2 Gilded Wards die. |
 | Azhkarrath the Chained Wyrm | Pyre Breath (line) | 2.6 s | A three-wide beam towards you: sidestep. |
 |  | Chain Lash (ring) | 2.6 s | Her chains sweep a ring: hug her or run out. |
@@ -21311,12 +21442,38 @@ players). The window follows level ups, so an open confirmation closes by itself
 Allowed while a season runs for a character up to 4 levels above the start level (`join.maxLevel` =
 `start_stats.lua` `startLevel` + 4 = 12; O1181) that never joined a season, has an empty depot, stash, inbox and store
 inbox, holds no offer, order or delivery in the market or the Orb Exchange (the market opens at level 8, and what it holds
-would come back after the join), is not in a party and owns no house. When one of these database checks fails, the join is
+would come back after the join), is not in a party and owns no house. An empty bag or pouch counts as an item (O1185).
+
+**No head start (O1185).** The join is also refused, with nothing removed, to a character that trained past
+`join.maxSkill` (60: fist, club, sword, axe, distance, shielding) or past its magic level limit (`join.maxMagicLevel` 8
+for the Warrior, Thief and Monk lines; `join.magicLevelByVocation`: Ranger line 20, Mystic, Necromancer and Templar lines
+60), or that bought itself something season characters cannot have (`chaos_shop_purchases`, by character, read by the
+rule of `store` below, bundles opened into their parts; index `chaos_shop_purchases_player`). Gifts received do not
+count, since anyone can send one. So a training weapon bought by another character (gifted or handed over) is caught
+only by the skill limits. Offline training counts towards the skill limits. These reasons are told before the ones the
+player can fix (depot, market, party, house). The same check runs for the season chosen at
+creation. When one of these database checks fails, the join is
 refused for now with a message of its own (`info.unchecked`), never taken as "nothing there". Joining destroys every
 carried item, empties the bank balance, the Chaos bank stars and the supply stash (so nothing a standard character handed
 over before the join comes along), then gives the new-player kit again when the character had received it. The flag is a
 row in `chaos_season_players`; the look text says "He is a Season of Ash character [S1]." (after the season: "a veteran
 of ...").
+
+**A join is all or nothing (O1186).** The database and the character are saved apart, so `doJoin` works in steps:
+1. one transaction writes the row with `joined_at` = 0 and the mode: started. Nobody reads such a row as a season character;
+2. the character is wiped, gets its kit and a mark (`Chaos.storage.seasonJoin`), all in one save of the character;
+3. one transaction empties the stash and the bank stars, removes the choice of the creation and sets `joined_at`: joined.
+
+When step 1 fails, nothing was touched and the player is told to try again. When the save or step 3 fails, the character is
+taken out of the game at once, and a login is refused until step 3 can be done: a wiped character that has not joined is never
+in the game, where it could take things from others or hand over its kit. The next login settles
+it, also after a crash (`S.settleJoin`), by the mark: without it the save never happened, so the row goes and the character has
+everything it had (a choice of the creation is then joined again by itself); with it, step 3 is done. Asking again never gives
+a second kit. While such a character is offline its realm is `S.PENDING` (nobody's): bank transfers of gold and stars, mail, the
+market, the Orb Exchange and store gifts are refused before they leave the sender, also when its row
+or its name cannot be read, and when the season ended meanwhile (its next login then makes it a standard character). Update the
+engine (src-patch 0117) and the Lua together: without 0117 a connection lost inside a join could write half of it.
+`tests/season_join_atomic_test.lua` fails, or ends the server at, every database call and save of a join.
 
 **Joining at creation (the client's Create character).** The client's character creation (website/README.md "Client
 API") can pick the running season and a mode. The website then writes a row in `chaos_season_requests` (player,
@@ -24834,15 +24991,17 @@ The chain of a kill (onDropLoot callbacks by index):
 4. 4.5 finish puts the held items back; 98 the explosion flies only `mustExplode` items and the "explode" rows.
 5. What neither autoloot nor the explosion took stays in the loot bag: the fallback (full backpack, caps).
 
-Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults: supplies, crafting materials (gems,
-keys, Omen pieces, profession materials), orbs, Common / Uncommon / Magic gear: Autoloot; other loot (junk): Show;
-Rare gear: Explode. Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
+Rows (`F.ROUTE_ROWS`, client mirror `LootFilterLogic.ROUTE_ROWS`) and defaults since O1195 (owner 2026-12-27, a player's
+feedback: a new player does not know that orbs must be looted): orbs and crafting materials (gems, keys, Omen pieces, profession
+materials, essences, socket runes, tree jewels, vault keys): Autoloot, into a carried pouch, else the backpack, free for everyone;
+supplies, other loot and gear up to Rare: Show (2026-12-18). Gold is always taken. Legendary and better, set pieces, uniques and cards always explode
 (`loot_explosion_config.lua` `alwaysExplode`). Orbs cannot be sold. A "sell" item no NPC buys is looted. The Auto
 Seller list (an id on it is sold) and the base autoloot list (looted) override the row. Inside an instance, or with
 the explosion off, "explode" becomes "loot" (O756). A hidden row stays in the bag, dimmed in the window and the feed.
 `loot_explosion_config.lua` `lean = false` brings back the old explosion of everything left.
 
-Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509).
+Storage: the routes are 3 bits per row in `lootfilter_config.lua` `routeStorage` 7100507 (block 7100500-7100509), plus 2^24 since
+O1195. A value without that mark and with Show on every row was written by a save of the display settings: it reads as the defaults.
 
 Presets (set the display rules and the routes): Leveling (junk and Common gear sold), Endgame (junk and gear up to
 Magic sold, Rare+ glows; the old key "hunter" maps here), Strict (junk and gear up to Magic hidden, Legendary+ glows),
@@ -35281,7 +35440,7 @@ the heal number is the game's own (green for health, blue for mana). A pickup so
   the same floor. The curve: 0% at 60% of max or more, 35% at 30%, 50% at 10% (linear between, flat below); plus a flat 3% for
   rare, 5% legendary, 10% boss monsters (`flat`), whatever the bars; at most 60% (`maxChance`). A character with under 30
   maximum mana gets no mana globe (and no flat chance for it).
-- **The pickup.** 18% of the maximum health or mana (`healthPct`, `manaPct`). Health goes through `doTargetCombat` with
+- **The pickup.** 25% of the maximum health or mana (`healthPct`, `manaPct`; 18% before O1218, owner 2026-12-28). Health goes through `doTargetCombat` with
   `COMBAT_HEALING`, as the Everfull potions do, so the passive tree's Healing and the PvP healing rule apply to it; mana adds
   the stored tree Healing percent (`potions_config.lua storage.healingPct`, 7102481). 15 s on the ground (`lifetimeMs`).
 - **Anti-abuse.** Per killer and kind: no new globe for 5 s (`cooldownMs`), at most 2 of a kind on the ground (`maxAlive`).
@@ -35318,7 +35477,7 @@ Not run live: the glue's engine calls (`Tile`, `Game.createItem`, `MoveEvent`, `
 ones other scripts here use, but this has only run against the mock.
 
 **To check live.** Run the install step and restart. Take a character to 25% health, kill monsters (raise the chance with
-`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 18%; a second character outside the party
+`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 25%; a second character outside the party
 cannot take it; wait 15 s and it fades; a character in the arena gets none. Force an ember with `/blessing roll` (simulation
 only) or many kills of rare monsters: the ember shows the blessing's name when looked at.
 
@@ -36829,6 +36988,25 @@ the Feral Werecrocodile and the Angry Parrot came back in the Catedral de Ostenv
 The numbers are computed, not measured: attacks of the monster file, level bonus and pace, one monster, before armour. The three that left hit 2.2 to
 2.6 times the median monster of their level. The tales `lost_souls` and `pit_outcasts` of `tales_campaign_config.lua` ask for the new monsters.
 `survival_model.py --check` starts at hunting level 670, so no check reads the damage of these zones yet.
+
+### Two monsters of Hell swapped and clear stair landings (O1187)
+
+**The swap.** As in O1141, two zones name their monsters in `campaign_world.json`, and `retired` keeps the one that left out of every later zone.
+The new monster takes the old one's place in the list, so its share of the packs stays. Naming the monsters also draws a new floor plan of the zone.
+
+| Zone | Out | In | Damage a second out > in | Against the median of its level out > in |
+|---|---|---|---|---|
+| A Ferida (300-320) | Bonecrusher (level 350) | Gorthak (317) | 1078 > 405 | 2.4 > 1.09 |
+| Lago de Fogo (365-380) | Fire Man (level 419) | Cloak Of Terror (379) | 942 > 430 | 1.6 > 0.98 |
+
+The numbers are computed from the attacks of the monster files (one monster, before armour and level bonus), not measured. In matrix 5 the
+Bonecrusher dealt 72% of the damage in the deaths of Act V and the Fire Man 51% in those of Act VI. No tale names either in these zones.
+
+**The landings.** The stairs between the floors of a zone set a player down in a hunt room, and packs stood on that spot: 7 of 8 deaths at the
+Catedral de Ostenvale in 4 live runs were within 5 tiles of two landings. `world_campaign.clear_landings` moves every pack with a monster
+within `LANDING_CLEAR` = 7 tiles (half the client's screen, either axis) of a landing to the open ground of the same floor farthest from the other packs. The
+zone keeps its monsters. It holds for every zone with stairs, up and down, and `ground_spawns` puts no moved pack back there. The boss keeps its room.
+`campaign_audit.py` fails on `landing: ...` when a monster stands there, in the zone or in a copy. Monsters still walk in from the next room.
 
 ### Tales on the campaign map (O1119)
 
@@ -39472,7 +39650,31 @@ and (O368, below) Loadouts 15, Orb Exchange 20, Charms 15, Season Pass 10, Profe
 Factions 40, Conquest Vendor 50, Guild Wars 50, Nemesis 50, Rift Atlas 100, Ember Descent 100, Battleground 100, Scorched Marches 150,
 Raid: Ashen Sepulchre 800, Waystone Atlas 1100.
 
-**The level is the system's own.** Nothing here gates a system; each keeps its own check, and this table only says when the menu
+**Content by act (O1192).** On a campaign map five entries wait for the story (a player's suggestion on Discord, approved by the owner
+2026-12-27): so much opened at level 100 at once that it was forgotten.
+
+| When the story reaches | Opens | Without the story, at level |
+|---|---|---|
+| Act II | Infinity Tower | 180 |
+| Act III | Ember Descent | 240 |
+| Act IV | Rifts, Rift Atlas | 300 |
+| Act V | Slaughtering Grounds | 365 |
+
+- Fields `act` and `late` of an entry. The system's own level still holds: Act II starts at 80, the Tower opens from 100. An act is
+  reached when the act before it is done (`ChaosCampaign.reachedAct`, or the account finished the campaign); walking there early does not
+  count. Finishing an act runs the announcement (`X.completeAct` calls `ChaosUnlocks.run`).
+- Each system asks `ChaosUnlocks.refusal(player, key)` before it starts: `infinitytower_run.lua`, `descent.lua`, `rift.lua`, `atlas.lua`,
+  `slaughter.lua`. Only the one who opens the run needs the entry; the party needs the level, so friends can bring a new player along. Rift
+  keys do not drop before the rifts are open, the Weekly Chest leaves the held activities out (`ChaosWeeklyChest.closed`), and Next
+  Goals names the act's level (`ChaosUnlocks.nextEntry`).
+- **A short quest.** `mission = {bit, need}`: 3 tower floors, 3 Descent rooms, 1 rift, 5 waves in one run (`ChaosUnlocks.tried`), told in the second
+  line of the callout, paid once a character with `missionReward` (3 of item 29856, 1 of 29851, about 6 minutes of hunting).
+- **Nobody loses anything.** At its first login after the update a character keeps every entry of its level (storage +5). Staff,
+  tester bots and a map without the campaign are not held. Battleground and Guild Siege stay at level 100.
+- `tests/unlocks_test.lua` holds `late` to the last level of the act in `campaign_world.json` and reads the five files for the question.
+  Not played in the game yet.
+
+**The level is the system's own.** For the other entries nothing here gates a system; each keeps its own check, and this table only says when the menu
 shows it. `tests/unlocks_test.lua` has a reader per entry and fails when a level differs from the one the system enforces:
 
 | Entry | Level from |
@@ -40174,8 +40376,11 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   bot posts the rows of `discord_bot/announcements.json` in the announcements channel (`announce_core.py`; time America/Sao_Paulo).
   Only texts the owner approved go in: `announce_core_test.py` holds each by its digest. State in the `meta` table of the bugs store
   (`announce:ID`, `announce_at:ID`): "sending" is written before the send, so no post goes out twice; more than 60 minutes late it
-  does not go out and the owner gets a DM. `/anuncios lista | mudar | cancelar`. Pictures are not supported. `discord-bot install`
-  copies the file and restarts the bot. Not run on the live server yet.
+  does not go out and the owner gets a DM. `/anuncios lista | mudar | cancelar`. `discord-bot install`
+  copies the files and restarts the bot. **Cards (O1202)**, owner 2026-12-27: the post of 27/12 went out as text only. A row's
+  `card` names a picture of `discord_bot/cards/`, attached to the text; `announce_core_test.py` holds its digest. A card that cannot
+  be read stops the post (DM, tried again), never the text alone. The bot needs Anexar arquivos in the channel. The picture of 28/12
+  is the campaign card of the 14h media kit, 01/01 and 03/01 are of the site's promo kit.
 - **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
   suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
   messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,
@@ -41398,7 +41603,8 @@ never a guess.
 | `payments` | `pay-status`: providers, mock flag, Mercado Pago token kind | a mock provider; no payments status | no live provider; a Mercado Pago TEST token |
 | `test_files` | `zz_*` and `ztest*` under `data/scripts`, `ztest*` in the server folder | any (5 listed) | |
 | `timezone` | `chaos_timezone.py` (see Timezone guard) | not on the expected zone and offset | |
-| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value | without the flag, always: "owner decision: 300 or 400" |
+| `max_players` | `config.lua` `maxPlayers` | with `--max-players N`: a different value; with `--beta` and no `--max-players`: anything other than 300 (B4) | without `--beta` or `--max-players`, always: "owner decision: 300 or 400" |
+| `wide_spell_ids` | `config.lua` `chaosWideSpellIds` | `false`, missing or unreadable (new spells need 16-bit ids; after `widespellids-on`, re-run `register_spells.py` / Atualizar servidor so commented spells are enabled, then restart) | |
 | `launch_date` | `launch_config.lua` `launch` (O463) | unreadable, not a date, off the hour, or different from `--launch` | `"open"`: "no launch date is set" |
 | `dates_season` | `season_config.lua` Season 1 (follows the launch, or its own date) | its own date that is not the launch, or any own date while the launch is open | |
 | `dates_pvp` | `battleground_config.lua` `season.epoch`, `weeks` | cannot read | the epoch is not the launch, or its own while open |
@@ -46612,22 +46818,37 @@ in the arrival or the boss room, and everything goes with the run.
 |---|---|---|
 | The Dim Cellars (11) | light | lights three cold braziers; each one calls three monsters |
 | The Sporebound Cloister (12) | totems | breaks three Spore Totems, which heal the monsters within 5 tiles |
-| The Unlit Priory (13) | carry | takes the flame at its source and brings it to three hearths within 60 seconds each |
+| The Unlit Priory (13) | carry | takes the flame at its source and brings it to three hearths; a flame lasts 60 seconds, however many it lights, and can be taken again |
 | The Hollow Vault (5) | levers | pulls three coloured levers in the order said at the entry; a wrong one stings and puts all of them up |
 | The Marrow Crypts (6) | seals | stands by three seals for 18 seconds each, through two small waves |
 | The Iron Crucible (7) | valves | shuts three valves in rooms where the floor burns after a mark of 1.4 seconds |
 | The Fallen Sanctum (8) | bearers | finds two Keybearers, pack leaders with three times the health |
+| The Crowfoot Gaol (14) | echo | four skulls in one room sing two, three, then four notes; the player uses them in the same order |
+| The Silkbound Barrow (15) | race | breaks three nests within 90 seconds of the first, or all of them close again |
+| The Waxen Masquerade (16) | feast | six monsters die within 5 tiles of each of three basins; using a basin calls three guests, three times at most |
 | The Pyre Throne (9) | altars | optional: each of three altars broken takes a tenth of the boss's health |
 
-- **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing.
-- **No run is blocked for good:** 150 seconds without a kill and without a step of the mechanism and the gate gives way (`yieldSeconds`).
+- **The gate** opens when the monsters and the mechanism are done. A run with enough kills is told what is missing (the lever order too), one
+  with the mechanism done early that the kills are missing.
+- **No run is blocked for good:** `yieldSeconds` (120) after the kills were enough, or after the last real step, the gate gives way (O1182). A
+  real step is a piece more than ever or a seal held longer than ever: a wrong lever, the flame taken again or a step in and out of a seal is
+  none, and more kills do not start the wait again. Whoever stands at a seal as the wait ends has the time of one hold more. Waiting costs more
+  than any mechanism (at least 1.5 times its `seconds`) and fits the 15 minutes at difficulty 6 (`tests/areagen_test.lua`).
 - **Damage** of a mechanism takes at most 40% of the health that is left, so it kills nobody by itself. Called monsters have no loot.
 - **Time:** `seconds` of each row goes into `D.runSeconds` (`mech`). The runs stay inside the owner's 15 minutes: 8:06 to 9:26 at
   difficulty 1 and 11:42 to 13:10 at difficulty 6 (computed, not measured).
+- **Singing skulls:** the tune is told by the coloured notes over the skulls (`notes`), and again every 6 seconds while somebody is near and
+  nobody answers. A wrong skull stings, and the same tune is sung again. The skulls stand on the corners of a bare 3 x 3, so they close no way.
+- **Basins:** each second a basin remembers the monsters beside it; one that is gone the next second died there. So the called guests count too,
+  though they die with no death event. A death is a real step.
 - **The Weekly Challenge** has no mechanism (`def.weekly`): its map is new every week.
-- **Action id** 47142 on the things used; 47143 to 47149 are free.
-- **Client:** the objectives panel gets one more row (opcode 90, action `mech`; the start message carries it too). An older client ignores both.
+- **Action ids** 47142 on the things used, 47143 on the seals and the spent pieces; no player moves either (the hook of `ChaosDepot.onMoveItem`).
+  47144 to 47149 are free.
+- **Client:** the objectives panel gets one more row (opcode 109, action `mech`; the start message carries it too). An older client ignores both.
+- **Testers:** `ChaosDungeons.probe` names the next piece (`K.nextPiece`) and the guide turns it into walk, `use`, `stand` or `fight`, so the
+  check `closed_dungeon` plays each mechanism; its result says the pieces done and whether the gate gave way (O1182).
 - Tests: `tests/dungeon_mechs_test.lua` (every kind on every map, the wrong order, the slip, the flame that dies, the give-way, the clean-up),
+  `tests/dungeon_mechs_run_test.lua` (whole runs of `dungeons.lua`, and a bot that follows the guide through each of them),
   `tests/areagen_test.lua` (times), client `game_dungeons` tests.
 
 ## Leveling dungeons (O1174)
@@ -46643,11 +46864,31 @@ Three more queue dungeons of `areagen_config.lua`, for the levels that had only 
 - Same rules as the deep ones: at least 100 monsters, six difficulties, 15 minutes, a boss of 150 seconds alone at difficulty 1.
 - `spawns.health`: a factor on the health of the common monsters at the dungeon's points. The goblins (14) and the wildwood (15) monsters are far
   too weak for a pack run without it.
-- **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count), and
+- **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count). It goes by the
+  level at the entry, is told there, and the window has it as `chestUpTo` in the `dungeon` message (O1182).
   `chest.maxRarity = 4` keeps the chest at Epic.
 - The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
   stand in. Lengths held by `boss_length_model.py`.
+
+## Dungeons of the levels between (O1203)
+
+Owner 2026-12-28: "pode fazer as masmorras de 400, 700 e 1150". Three more queue dungeons of `areagen_config.lua`, in the three gaps that were left.
+
+| Dungeon | Level | Boss | Level, health at difficulty 1 | Look | Chest up to level |
+|---|---|---|---|---|---|
+| The Crowfoot Gaol (14) | 400 | Gaoler Karrow the Keyless | 500, 230k | stock 1255 | 650 |
+| The Silkbound Barrow (15) | 700 | Ysmera the Shroudmother | 800, 445k | stock 2257, own colours | 1000 |
+| The Waxen Masquerade (16) | 1150 | Cerevane the Waxen Host | 1250, 904k | stock 1424 | none |
+
+- Same rules as the others: at least 100 monsters, six difficulties, 15 minutes, a boss of 150 seconds alone at difficulty 1. Computed run times:
+  9:15 to 9:30 at difficulty 1 and 12:45 to 13:01 at difficulty 6. Not measured on a live server.
+- The first two are leveling dungeons: `chest.upTo` and `chest.maxRarity = 4` as in the section above. The third pays like the deep ones.
+- A mechanism of its own each (section "Dungeon mechanisms (O1173)"): singing skulls, nests, basins.
+- Themes `gaol`, `barrow` and `masquerade`, only ids of the checked palettes; no sprite of its own, so no new pair.
+- Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Karrow stacks Shackles, Ysmera hides behind two Silk Anchors at half health,
+  Cerevane raises the Last Toast, a circle to stand in. Lengths held by `boss_length_model.py`.
+- Achievements Released Early, Loose Ends and Last to Leave. Banners by `client/tools/gen_dungeon_banners.py`; an older client shows the general one.
 
 ## Mechanisms of a sent map (O1147) (`map_mechs.lua`, `map_mechs_core.lua`, `map_mechs_config.lua`, `tools/map_mechs.py`)
 
@@ -46667,7 +46908,7 @@ writes, and removes when the next world has none. The script does nothing withou
 - **Chest prizes:** only items with an NPC price (`chaos_item_prices_data.lua`), which leaves out coins, keys, orbs, quest, store and unique items. The
   whole prize is worth at most 30 minutes of hunting gold at the map's lowest level. At most 12 chests a map.
 - **Once a character:** storage 7103500 + slot x 12 + place holds the chest's own random mark, so a chest that takes the place of an older one opens again.
-- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 is the dungeon mechanisms' (O1173), 47143 to 47149 are free. A player cannot move a
+- **Action ids:** 47140 on the things used, 47141 on the grounds of traps and ambushes, set at startup. 47142 and 47143 are the dungeon mechanisms' (O1173), 47144 to 47149 are free. A player cannot move a
   thing with 47140 (the hook of `ChaosDepot.onMoveItem`).
 - **Things that move:** the server finds a mechanism by its place, so a thing a monster can push away stops working. The Forge and
   `install_world.py` name every such thing (O1168; the items.otb flag). Choose one that does not move.
@@ -47326,6 +47567,56 @@ New map phase 2 (owner approved the plan 2026-12-11). The campaign world of O962
 **Tests.** `campaign_test.lua`, `campaign_engine_test.lua`, `mainquest_test.lua` in the server loop; `world_gen_test.py` section 8 (NPCs, polish); `campaign_audit_test.py`; `install_world_test.py` (the NPC spots in `chaos_campaign.lua`).
 
 **Not done.** No render of the polished world in this change. Céu's own borders between some heaven grounds, mountains on the land and a hand-shaped Ostenvale are left for an art pass. No bot covers the quests yet.
+
+## The first city, simple (O1194) (`tools/world_campaign.py` `FIRST_PLAZA`, `MENU_NPCS`; `areagen_config.lua` `nature`)
+
+A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles west of the temple (owner 2026-12-27 "Pode fazer").
+
+- **On the plaza, beside the temple:** Warden Ysolde (open post), Veyra, the Loot Buyer and Archivist Maelis, with the priest, the banker
+  and the shop. All a character needs until level 15.
+- **In the one market:** what opens before the second city (level 80): Mordecai, the Material Broker, Osric, the Wandering Merchant, Iselde
+  and the three other faction NPCs (their tales start at 8, 15 and 50).
+- **In later cities:** the NPCs whose window the menu opens (`MENU_NPCS`): Halvard and Cassian from the second city, Vessa, Tavish and Pell
+  from the third; Dorrin, who only talks, too. `npc_level_faults` knows the rule; the test holds the menu's entries and that no NPC of
+  `topbarlogic.lua` `NPC_ONLY` leaves.
+- **No banner on the floor.** The themes `swamp_bog` and `lava_field` laid the wall banners `nat_banner_*` as blocking props ("towels" in the
+  way). Dead wood and rocks stand there now; `tests/areagen_nature_test.lua` refuses a banner in any list.
+- **Bridges.** The same player saw bridges of a single plank. Neither the published world nor a build of 2026-12-27 has a plank bridge, and
+  `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
+- The map changes: a World release and an install of the world are needed.
+
+## One obvious waypoint, and a text over every teleport (O1197) (`tools/world_campaign.py` `place_waypoints`, `campaign_core.lua` `K.placeLabels`)
+
+Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypoint. Use um sprite bem óbvio de waypoint".
+
+- **One teleport on the plaza.** The planner's exit portal of a city led to the temple a few steps away: `drop_city_exits` takes it off.
+- **The waypoint is the 3 x 3 waypoint seal** (item 36985, our art), laid on the free place nearest to the middle of the plaza. The city
+  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the nine tiles, so any of them opens the
+  travel window; a step within the seal does not open it again. A map built before has no `waypoint` and keeps the forcefield near the temple.
+- **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
+  serão com ele". Walking onto any seal opens the world map window with the list; an arrival by teleport does not.
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint, each portal of the portal rooms (its hunt), each way
+  back to the city (`exits` of the campaign data).
+- **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
+  decoration kits hold no lever.
+- Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
+  are needed, and a server update.
+
+## Clear NPC talk (O1193) (`data/npc/*.xml`, `chaos_faction_npc.lua`, `campaign_core.lua` `K.brief`, `i18n_core.lua` `NPC_WORDS`)
+
+A player on Discord found the talk unclear (owner 2026-12-27 "Pode fazer"): the greetings were mood lines, and pt-BR ones offered English
+words ("Pergunte sobre nossos {contracts}").
+
+- **Every NPC of ours greets with its job**, then the words it hears and what each one does. In pt-BR the words are pt-BR ("Diga
+  {contratos} para caçadas pagas, {loja} ..."); `ChaosI18n.NPC_WORDS` turns them into the words the scripts know. A NPC of the Forge hears the
+  player's own words first, so its tree is not touched.
+- **Warden Ysolde greets with the quest** on a campaign map: the act, where to go with its levels, what to do there with the count, what
+  the act pays, then her other words. "quest" says the same, how to be led there, and the picture of the act last. Below the level of the
+  zone she names the hunt to do first. `CampaignBrief` in her own Lua state reads the same campaign file as `campaign.lua`; the rules are
+  `K.brief`, the sentences `campaign_config.lua` `quests.brief`.
+- The chips of the talk window put these words in their group (`game_npctalk/npctalk_logic.lua`).
+- Tests: `tests/npc_review_test.lua` says every word of both greetings to the script; `tests/campaign_npc_test.lua` holds Ysolde's sentences.
+  Not run in a client.
 
 ## Quest audit fixes (O1038) (`campaign_core.lua`, `campaign.lua`, `campaign_config.lua`, `mainquest.lua`, `data/lib/chaos_mqgate.lua`)
 

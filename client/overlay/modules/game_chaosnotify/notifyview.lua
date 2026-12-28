@@ -133,6 +133,12 @@ function V.toastPlace(root, minimap, barBottom)
   return 8, math.max(V.STRIP_GAP, top)
 end
 
+-- the fixed side panel (game_sidepanel, O1199) fills the place under the minimap: the toast stands left of the panel, from
+-- its top. root, panel: screen rects; returns the margins as V.toastPlace
+function V.toastBeside(root, panel)
+  return math.max(0, root.x + root.width - panel.x + V.STRIP_GAP), math.max(V.STRIP_GAP, panel.y - root.y)
+end
+
 -- the waiting queue: at most `max` toasts wait (a login can bring many at once); when it is full the oldest one
 -- without buttons gives way (an invitation is kept). Returns the toast dropped, if any
 V.QUEUE_MAX = 12

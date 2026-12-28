@@ -15,6 +15,8 @@ area (its copies are the same area moved, the world QA checks each copy's reach)
   hunt       audit_hunts.py's density and size over the zone's walkable ground off the camp (the protection zone):
              `packed`, `stacked`, `sparse`, `small` and `band` (the monsters' hunting level against the zone's band) fail;
              `big` and `dead` are reported (a large zone of an act is swept in parts by its party)
+  landing    (O1187) no monster of the zone, the boss left out, stands within LANDING_CLEAR tiles of a tile the zone's own stairs,
+             holes and ladders set a player down on, in the zone and in each copy (tools/world_campaign.py landing_crowd)
   step       the walk from the zone before into this one (the link cave and its gate): audit_hunt_transitions.verdict on the
              median monster level and the density of the two zones; `danger` or `extreme` fails
   onehit     the biggest hit of every monster of the zone (onehit_model.py: guardian_hits.csv, the class rows of
@@ -326,6 +328,10 @@ def audit(world, log=print, summons=None):
         if bad:
             fz.append('hunt: %s (%.1f a 100 tiles, %d monsters on %d tiles, median level %d)' % (
                 ','.join(bad), hn['m']['per100'], hn['m']['monsters'], hn['m']['walkable'], hn['median']))
+        crowd = [(c['area'], f) for c in z['copies'] for f in WC.landing_crowd(by_id[c['area']]['res'])]
+        if crowd:
+            fz.append('landing: %d monster(s) within %d tiles of a stair\'s landing, first %s in %s' % (
+                len(crowd), WC.LANDING_CLEAR, crowd[0][1], crowd[0][0]))
         step = step_verdict(prev if prev_cont == z['cont'] else None, hn)
         if step in STEP_FAIL:
             fz.append('step: %s from the zone before (median %d -> %d)' % (step, prev['median'], hn['median']))

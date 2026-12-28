@@ -41,6 +41,12 @@ eq(keys, false, 'no keywords')
 eq(L.coloredText('{x}', nil, nil, false)[1], 'x', 'not clickable')
 eq(#L.coloredText(''), 2, 'empty text still a pair')
 
+-- O1193: the words of the greetings go to their group in both languages
+for w, g in pairs({ quest = 'quest', provas = 'quest', ['ascens\195\163o'] = 'quest', contratos = 'topics',
+  loja = 'trade', troca = 'trade', lore = 'topics', ['hist\195\179ria'] = 'topics' }) do
+  eq(L.groupOf(w), g, 'group of ' .. w)
+end
+
 -- greetings and farewells
 eq(L.isGreeting('hi'), true, 'hi')
 eq(L.isGreeting(' Hello! '), true, 'hello!')

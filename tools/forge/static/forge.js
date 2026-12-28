@@ -440,10 +440,12 @@
   }
 
   // the picture of a list row; a look the pair does not have leaves an empty square
-  const rowPic = (kind, id) => {
+  const lookTint = (l) => ['head', 'body', 'legs', 'feet', 'addons'].map((k) => `&${k}=${Math.max(0, Number((l || {})[k]) || 0)}`).join('');
+  const rowPic = (kind, id, tint = '') => {
     const ready = state.status && state.status.sprites && state.status.sprites.available;
+    if (kind === 'monster') return `<span class="mr-pic">${ready && id ? `<img src="/api/sprite/monster?m=${encodeURIComponent(id)}" alt="" loading="lazy">` : ''}</span>`;
     if (!ready || !Number(id)) return '<span class="mr-pic"></span>';
-    const url = kind === 'item' ? `/api/sprite/item?id=${Number(id)}` : `/api/sprite/outfit?look=${Number(id)}&dir=s`;
+    const url = kind === 'item' ? `/api/sprite/item?id=${Number(id)}` : `/api/sprite/outfit?look=${Number(id)}&dir=s${tint}`;
     return `<span class="mr-pic"><img src="${url}" alt="" loading="lazy"></span>`;
   };
   document.addEventListener('error', (ev) => {
@@ -463,7 +465,7 @@
       if (m.locked_count > 0) tags.push(`<span class="mr-tag lock" title="Campos travados">🔒${m.locked_count}</span>`);
       const active = m.id === state.selectedId ? 'active' : '';
       return `<button type="button" class="monster-row ${active}" data-mid="${esc(m.id)}" role="option" aria-selected="${active ? 'true' : 'false'}">
-        ${rowPic('outfit', m.look_type)}
+        ${rowPic('monster', m.look_type || (m.look || {}).item ? m.id : '')}
         <div style="min-width:0">
           <div class="mr-name">${esc(m.name)}${tags.join('')}</div>
           <div class="mr-sub">${esc([m.family || m.race || m.source, m.element].filter((v) => v && v !== '-').join(' · '))}</div>
@@ -1280,7 +1282,7 @@
     const lookStage = $('look-stage');
     lookStage.innerHTML = dirs.map(([d, label]) => {
       const inner = pairReady && look > 0
-        ? `<img src="/api/sprite/outfit?look=${look}&dir=${d}&phase=${state.previewPhase}" data-look-dir="${d}" width="${32 * state.previewZoom}" height="${32 * state.previewZoom}" style="object-fit:contain" alt="${label}">`
+        ? `<img src="/api/sprite/outfit?look=${look}&dir=${d}&phase=${state.previewPhase}${lookTint(state.model.look)}" data-look-dir="${d}" width="${32 * state.previewZoom}" height="${32 * state.previewZoom}" style="object-fit:contain" alt="${label}">`
         : silhouetteSvg(look, colors, d);
       return `<div class="look-cell"><span class="look-dir">${label}</span>${inner}</div>`;
     }).join('');
@@ -1970,6 +1972,7 @@
   window.ForgeBridge = {
     tabs: () => TABS,
     rowPic,
+    lookTint,
     state,
     api,
     esc,
@@ -1979,6 +1982,7 @@
     openModal,
     closeModals,
     page: pages.page,
+    unsaved: () => pages.unsaved(),
     filesChanged,
     openDiffModal,
     renderDiffHtml,

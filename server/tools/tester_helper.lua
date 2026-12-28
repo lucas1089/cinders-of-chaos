@@ -147,6 +147,8 @@
 --     supreme), not only the plain health and mana potion: the story walk buys Veyra's tier of its level (tester_worldwalk.py POTION_TIERS)
 --   * v79: `!tester campaign act N` (N = 0..6, Prologue..Act VI, TEST ONLY, closed test mode): marks every campaign act before N done
 --     (acts and bosses bitmasks, prior act waypoints, finished/step/kills cleared) so a story bot starts at act N
+--   * v94 (O1182): `dungeon` names the mechanism of a generated dungeon (`run.mech`: kind, done, need, optional, gaveWay) and its next piece in the
+--     guide (mode `use` with the client id and the place in the stack, `stand` at a seal; `reach`: how near `dungeon path` leads)
 --   * v75 (O992): "!tester boss back": a tester that fled its copy's fight to the temple goes back to a free tile by its own copy, the arena
 --     made quiet first (ChaosTestersBoss.testerBack, TEST ONLY, logged; live run 48955050691: the walk from the temple never reached the copy)
 --   * v67 (O981 b): "!tester boss state NAME" / "boss spawn NAME": the copy of the boss of that name, the act bosses of the campaign too
@@ -186,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 93
+HELPER_VERSION = 96
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
@@ -462,6 +464,71 @@ function commands.foes(player)
 		end
 	end
 	tell(player, "foes", {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION})
+end
+
+-- O1190 (v95): "!tester xp": the experience bonuses the bot plays under, read and never changed: the stage of its level, the events of
+-- the day and the Weekend Ritual with their experience multiplier, and what its own monster kills gave since the server started: `base` (the
+-- kill with no bonus, ChaosXpCap.baseOf) beside `got` (after every bonus). Two matrices of one commit ran at 49 and 31 levels an hour, and
+-- no report could say whether the kills or the experience of a kill made the difference
+T.xpGain = T.xpGain or {} -- player guid -> {kills, base, got}
+local xpEntered = {} -- player id -> the experience as the chain started (this call only)
+
+function T.xpEnter(player, source, exp)
+	if source and source:isMonster() then
+		xpEntered[player:getId()] = exp
+	end
+	return exp
+end
+
+function T.xpGot(player, source, exp, rawExp)
+	local pid = player:getId()
+	local entered = xpEntered[pid]
+	xpEntered[pid] = nil
+	if not source or not source:isMonster() or (tonumber(exp) or 0) <= 0 or not H.eligible(player:getName(), storageOf(player)) then
+		return exp
+	end
+	local base
+	if ChaosXpCap and ChaosXpCap.baseOf then
+		local ok, b = pcall(ChaosXpCap.baseOf, player, source, rawExp, entered)
+		base = ok and tonumber(b) or nil
+	end
+	local g = T.xpGain[player:getGuid()] or {kills = 0, base = 0, got = 0}
+	T.xpGain[player:getGuid()] = g
+	if base and base > 0 then -- a kill whose base is unknown is in neither sum: the ratio stays true
+		g.kills, g.base, g.got = g.kills + 1, g.base + base, g.got + exp
+	end
+	return exp
+end
+
+if EventCallback and not TesterXpGainCb then
+	TesterXpGainCb = true
+	local first = EventCallback
+	first.onGainExperience = function(self, source, exp, rawExp)
+		return TesterHelper.xpEnter(self, source, exp)
+	end
+	first:register(-998)
+	local final = EventCallback
+	final.onGainExperience = function(self, source, exp, rawExp)
+		return TesterHelper.xpGot(self, source, exp, rawExp)
+	end
+	final:register(1500) -- after every bonus, the cap and the hunt tracker (1000), before the party share (2000)
+end
+
+function commands.xp(player)
+	local out = {v = HELPER_VERSION, level = player:getLevel(), events = {}}
+	local okS, stage = pcall(function() return Game.getExperienceStage(player:getLevel()) end)
+	out.stage = okS and tonumber(stage) or nil
+	local okE, list = pcall(function() return ChaosEvents.active() end)
+	for _, e in ipairs(okE and type(list) == "table" and list or {}) do
+		out.events[#out.events + 1] = {name = tostring(e.name or e.id), xp = tonumber(e.bonus and e.bonus.xp) or 1}
+	end
+	local okW, mults = pcall(function() return ChaosWeekend.window().active and ChaosWeekend.mults(player) end)
+	if okW and mults then
+		out.events[#out.events + 1] = {name = "Weekend Ritual", xp = tonumber(mults.xp) or 1}
+	end
+	local g = T.xpGain[player:getGuid()] or {}
+	out.kills, out.base, out.got = g.kills or 0, math.floor(g.base or 0), math.floor(g.got or 0)
+	tell(player, "xp", out)
 end
 
 function commands.town(player)
@@ -1509,7 +1576,7 @@ function commands.dungeon(player, arg)
 			return
 		end
 		local here = posOf(player:getPosition())
-		local dirs, why = pathTo(player, goal, 1, 3)
+		local dirs, why = pathTo(player, goal, 1, probe.guide.reach or 3)
 		if not dirs then
 			tell(player, "dungeon", H.dungeonAnswer(probe, {err = why}))
 			return
@@ -7587,7 +7654,7 @@ function T.o749Run(player, mode, done)
 			end
 		end
 		player:setStorageValue(pcfg.storage.lootRules, -1) -- the defaults: everything
-		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes (defaults are coins-only)
+		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({common = "loot", rare = "explode"})) -- explicit Common loot, Rare explodes
 	else
 		-- O869: the Rare row to Autoloot (free for everyone, the old Rarity Autoloot)
 		player:setStorageValue(lcfg.routeStorage, LF.packRoutes({rare = "loot"}))
@@ -8281,6 +8348,8 @@ function commands.campaign(player, arg)
 	end
 	if want.what == "seal" or want.what == "open" then
 		player:setStorageValue(st.base + st.finished, want.what == "open" and 1 or 0)
+		-- O1201: the act bits too. Live run 52102122908: with `finished` alone the server sent the bots back out of the Confins 2 to 5
+		player:setStorageValue(st.base + st.acts, want.what == "open" and H.campaignAllActs(X.idx) or 0)
 		-- the account cache holds the answer (the saved rows of the account may still say finished until the next save)
 		if X.accounts then
 			X.accounts[player:getAccountId()] = {done = want.what == "open", at = os.time()}

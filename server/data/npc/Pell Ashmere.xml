@@ -6,7 +6,7 @@
 	<health now="100" max="100" />
 	<look type="1217" head="114" body="129" legs="128" feet="114" addons="1" />
 	<parameters>
-		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. A new name, a new class, a familiar or a plate frame? Ask, or say {services}." />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. I change your name, your class, your familiar or your plate frame. Say {services} to see them." />
 		<parameter key="message_farewell" value="Come again, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="The ink dries." />
 	</parameters>

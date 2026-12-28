@@ -1,4 +1,4 @@
-// Wandering Path HUD (game_wanderingpaths, O964): top left of the map while the character walks a path. The hunt, the
+// Wandering Path HUD (game_wanderingpaths, O964): top left of the map, under the character plate and the buffs, while the character walks a path. The hunt, the
 // clock (red under 2 minutes), the modifiers (boons in gold), the rewards, the kills and members, Leave. Server
 // wandering_paths.lua, opcode 100 actions "hud" / "end". Kit styles only.
 ChaosKitPanel
@@ -6,7 +6,7 @@ ChaosKitPanel
   width: 280
   anchors.top: parent.top
   anchors.left: parent.left
-  margin-top: 36
+  margin-top: 212
   margin-left: 8
   padding: 8
   focusable: false

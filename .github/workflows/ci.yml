@@ -682,8 +682,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_support_runes_art.py icons --check
           python3 -I client/tools/sprites/gen_support_runes_art_test.py
           python3 -I server/tools/install_supports_test.py
-          # the jewelry looks of pair 35 (icon set picks): things file, atlas size and chaos_jewelry.lua bases agree
+          # the 29 ring and necklace looks (nine PixelLab pictures, twenty drawn by code, O1241): atlas, things file and chaos_jewelry.lua bases agree
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art.py build --check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art_test.py
           # the owner's art of pair 26 (monster looks, wings, decoration): sheets, things file and picks match the spec
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_art.py build --check
           python3 -I client/tools/sprites/gen_owner_art_test.py
@@ -1360,6 +1361,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/hdfx_glow_patch_test.py
 
+      - name: HD effects play once from start to end (base patch 0275, owner bug 2026-12-28)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/hdfx_clock_patch_test.py
+
       - name: HD effects without flicker, nested glow and batch split (C++; headers from base patch 0243)
         if: env.CI_ALL == 'true'
         run: |
@@ -1676,6 +1681,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/windowsize_patch_test.py
 
+      - name: Fixed side panel option (base patch 0274, O1199)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/fixedpanel_patch_test.py
+
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
         run: |
@@ -1985,6 +1994,7 @@ jobs:
           python3 -I tools/forge/cutscene_test.py
           # robots that play a map or a fight on the Forge's test server (O1148): the helper on a fake game, the typical numbers, the report
           python3 -I tools/forge/robots_test.py
+          python3 -I tools/forge/sync_test.py  # keeps the Forge and the game files up to date (O1184)
           python3 -I tools/forge/publish_test.py
           python3 -I tools/forge/spelldraw_test.py
           python3 -I tools/forge/bosses_test.py
@@ -3127,6 +3137,8 @@ jobs:
           sh -n server/tools/chaos_crashlog.sh
           # off-site retention keeps the newest dump and data archive on the target (fake rsync, ssh and rclone)
           python3 -I server/tools/backup_offsite_test.py
+          # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
+          python3 -I server/tools/kit_crash_alert_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'
@@ -4608,6 +4620,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_idle_breath.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The effect, missile and item fixes of the pair 121 audits sit at their ids (fix_fx_p122.py live, pair 122, O1034; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_fx_p122.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The 29 ring and necklace looks sit at their ids (gen_jewelry_art.py live, O1241; the twenty drawn ones pending until pair 126)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_jewelry_art.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The seventeen recoloured donor monsters sit at their ids (gen_donor2_monsters.py live, pair 122, O1062; pending before)

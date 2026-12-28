@@ -45,6 +45,8 @@ local function drawChip()
   if text == '' then chip:hide() return end
   chip:setText(text)
   chip:show()
+  -- under the menu bar and a run's HUD: the map panel starts above the window
+  if ChaosHudMove then ChaosHudMove.under(chip, { 'chaosMenuBar', 'slaughterHud', 'ashRiteHud' }) end
 end
 
 -- ---------------------------------------------------------------- window

@@ -42,28 +42,9 @@ local function try(name, fn, ...)
 end
 
 -- ---------------------------------------------------------------- the facts
-local function unlockFact(level)
-	local ok, cfg = pcall(dofile, "data/scripts/chaos/unlocks_config.lua")
-	if not ok or type(cfg) ~= "table" then
-		return nil
-	end
-	local best
-	for _, e in ipairs(cfg.entries or cfg.list or {}) do
-		if not ChaosUnlocksCore.off(e) and (tonumber(e.level) or 0) > level and (not best or e.level < best.level) then
-			best = e
-		end
-	end
-	return best and {level = best.level, title = best.title} or nil
-end
-
-local unlockCache = {}
-local function unlockOf(level)
-	local hit = unlockCache[level]
-	if hit == nil then
-		hit = unlockFact(level) or false
-		unlockCache[level] = hit
-	end
-	return hit or nil
+local function unlockFact(player)
+	local U = rawget(_G, "ChaosUnlocks")
+	return U and U.nextEntry and U.nextEntry(player) or nil
 end
 
 local function pinnacleFact(player)
@@ -133,7 +114,7 @@ function GB.facts(player)
 	return {
 		level = level,
 		cap = C().levelCap,
-		unlock = try("unlock", unlockOf, level),
+		unlock = try("unlock", unlockFact, player),
 		pinnacle = try("pinnacle", pinnacleFact, player),
 		greater = try("greater", greaterFact, player),
 		waystone = try("waystone", waystoneFact, player),

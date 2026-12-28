@@ -154,6 +154,7 @@ Carrion Worm,slime,word:worm
 Cave Rat,beast,word:rat
 Celestial Wyrm,dragon,word:wyrm
 Centipede,insect,word:centipede
+Cerevane the Waxen Host,undead,hand
 Chained Runt,demon,look:1490
 Chaos Angel,demon,word:chaos
 Charged Energy Elemental,energy,phrase:energy elemental
@@ -338,6 +339,7 @@ Gallows Fledgling,undead,hand
 Gallows Oak,earth,word:oak
 Gallows Raven,beast,word:raven
 Gang Member,humanoid,hand
+Gaoler Karrow the Keyless,undead,hand
 Garack,humanoid,hand
 Gargoyle,golem,word:gargoyle
 Gashrunner,golem,hand
@@ -1047,5 +1049,6 @@ Young Goanna,dragon,hand
 Young Sea Serpent,dragon,word:serpent
 Young Troll,humanoid,word:troll
 Ysgrath the Cinderheart,fire,part:cinder
+Ysmera the Shroudmother,insect,hand
 Yuletide Marauder,humanoid,word:marauder
 Zombie,undead,word:zombie

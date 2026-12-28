@@ -14,6 +14,12 @@
 --   go      {open = "<client module>"}: the "Go" button runs the entry of the top menu (the module is where it opens)
 --   switch  optional (O984): the system's config file in data/scripts/chaos; while it says `enabled = false` the entry is
 --           never announced, never the next unlock and never in `unlocked` (unlocks_core.lua M.off)
+--   act     optional (O1192, a player's idea on Discord, owner 2026-12-27 "Pode fazer"): on a campaign map the entry opens
+--           when the story reaches this act (the act before it is done), or at the level `late` for who leaves the story
+--           alone. `level` still holds. An entry the character already has stays open. The system asks
+--           ChaosUnlocks.refusal(player, key) before it lets a leader start; a member of the party needs the level only
+--   mission optional (O1192): {bit, need, text}: the short task of the "New" window, done once a character: `need` floors,
+--           rooms, waves or rifts in one run (ChaosUnlocks.tried), paid with `missionReward`
 -- NEVER reorder or insert: the storage bits are by index; add new entries at the end (up to 50: bits 1-30 in +0 / +1,
 -- bits 31-50 in +3 / +4, see `storage`).
 return {
@@ -25,7 +31,12 @@ return {
 	-- +1 the entries the player has opened since (bits: the "New" badge goes), +2 how many entries the character knows of
 	-- (an entry added later at a level the character already passed is marked unlocked and seen, silently); +3 and +4 the
 	-- bits of entries 31-50 (unlocked, seen: O368; a storage holds 31 bits, so each mask is split at 2^30)
-	storage = {base = 7103000, unlocked = 0, seen = 1, known = 2, unlocked2 = 3, seen2 = 4, last = 7103009},
+	storage = {base = 7103000, unlocked = 0, seen = 1, known = 2, unlocked2 = 3, seen2 = 4,
+		-- O1192: +5 1 once the entries of before the acts were kept, +6 the missions done (bits, by mission.bit)
+		kept = 5, missions = 6, last = 7103009},
+
+	-- O1192: what a mission pays, once each: an Orb of Upheaval costs about 2 minutes of hunting (weeklychest_config.lua)
+	missionReward = {{29856, 3}, {29851, 1}},
 
 	-- a character first seen above this level (it played before this module) gets every entry of its level silently
 	quietAbove = 20,
@@ -67,22 +78,24 @@ return {
 			why = {{"Ranked player against player matches, 1v1 to 3v3.", "Partidas ranqueadas jogador contra jogador, de 1v1 a 3v3."},
 				{"Queue up from the window.", "Entre na fila pela janela."}},
 			go = {open = "game_arena"}},
-		{key = "rifts", level = 100, menu = "Rifts", source = "rift_config.lua tiers[1].minLevel",
+		{key = "rifts", level = 100, act = "ato4", late = 300, menu = "Rifts", source = "rift_config.lua tiers[1].minLevel",
 			title = {"Rifts", "Fendas"},
-			why = {{"Rifts open at level 100. Go in a group of two or more.", "As Rifts abrem no nível 100. Vá em grupo de dois ou mais."},
-				{"Solo, level 180 is recommended.", "Sozinho, o recomendado é o nível 180."}},
+			why = {{"A key dropped by monsters opens one. Bring friends if you can.", "Uma chave que cai de monstros abre uma. Leve amigos se puder."},
+				{"Mission: seal one rift.", "Quest: sele uma Rift."}},
+			mission = {bit = 3, need = 1},
 			go = {open = "game_chaosinfo"}},
 		{key = "siege", level = 100, menu = "Guild Siege", source = "siege_config.lua minLevel",
 			title = {"Guild Siege", "Guild Siege"},
 			why = {{"Guilds fight for an arena once a week.", "Guildas lutam por uma arena uma vez por semana."},
 				{"Your guild's vice-leader signs up.", "O vice-líder da sua guilda faz a inscrição."}},
 			go = {open = "game_siege"}},
-		{key = "tower", level = 100, menu = "Infinity Tower", source = "infinitytower_run.lua cfg.minLevel",
+		{key = "tower", level = 100, act = "ato2", late = 180, menu = "Infinity Tower", source = "infinitytower_run.lua cfg.minLevel",
 			title = {"Infinity Tower", "Infinity Tower"},
 			why = {{"Climb floor after floor; a boss every tenth, a prize every fifth.", "Suba andar após andar; um chefe a cada dez, um prêmio a cada cinco."},
-				{"Go alone or with a party of up to four.", "Vá sozinho ou com um grupo de até quatro."}},
+				{"Mission: clear 3 floors in one climb.", "Quest: vença 3 andares em uma subida."}},
+			mission = {bit = 1, need = 3},
 			go = {open = "game_infinitytower"}},
-		{key = "dungeons", level = 150, menu = "Dungeons", source = "bossspawns_config.lua dungeons.defaults[1].level",
+		{key = "dungeons", level = 50, menu = "Dungeons", source = "areagen_config.lua areas[].dungeon.level, the lowest one (The Dim Cellars)",
 			title = {"Dungeons", "Masmorras"},
 			why = {{"Boss dungeons with chests; the item level rises with the difficulty.", "Dungeons com chefes e baús; o nível do item sobe com a dificuldade."},
 				{"Enter alone or queue with a group.", "Entre sozinho ou na fila com um grupo."}},
@@ -166,15 +179,22 @@ return {
 			why = {{"A monster that kills you may come back stronger.", "Um monstro que te mata pode voltar mais forte."},
 				{"Hunt it down for a trophy.", "Cace-o para ganhar um troféu."}},
 			go = {open = "game_nemesis"}},
-		{key = "riftatlas", level = 100, menu = "Rift Atlas", source = "atlas_config.lua minLevel",
+		{key = "riftatlas", level = 100, act = "ato4", late = 300, menu = "Rift Atlas", source = "atlas_config.lua minLevel",
 			title = {"Rift Atlas", "Rift Atlas"},
 			why = {{"Sealed rifts earn points for the Rift Atlas.", "Rifts seladas dão pontos para o Rift Atlas."},
 				{"Spend them to make your rifts richer.", "Gaste para deixar as suas fendas mais ricas."}},
 			go = {open = "game_riftatlas"}},
-		{key = "descent", level = 100, menu = "Ember Descent", source = "descent_config.lua minLevel",
+		{key = "slaughter", level = 100, act = "ato5", late = 365, menu = "Slaughtering Grounds", source = "slaughter_config.lua minLevel",
+			title = {"Slaughtering Grounds", "Campos do Massacre"},
+			why = {{"Waves from four sides, each harder than the last.", "Ondas dos quatro lados, cada uma mais difícil que a anterior."},
+				{"Mission: survive 5 waves, then stop or take a curse.", "Quest: sobreviva a 5 ondas, depois pare ou aceite uma maldição."}},
+			mission = {bit = 4, need = 5},
+			go = {open = "game_slaughter"}},
+		{key = "descent", level = 100, act = "ato3", late = 240, menu = "Ember Descent", source = "descent_config.lua minLevel",
 			title = {"Ember Descent", "Ember Descent"},
 			why = {{"Room after room, each harder than the last.", "Sala após sala, cada uma mais difícil que a anterior."},
-				{"Go alone or with a party.", "Vá sozinho ou em grupo."}},
+				{"Mission: clear 3 rooms in one run.", "Quest: vença 3 salas em uma descida."}},
+			mission = {bit = 2, need = 3},
 			go = {open = "game_descent"}},
 		{key = "battleground", level = 100, menu = "Battleground", source = "battleground_config.lua minLevel",
 			title = {"Battleground", "Campo de Batalha"},

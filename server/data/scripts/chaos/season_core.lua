@@ -201,6 +201,21 @@ function S.joinCheck(info, cfg, now, ov)
 		return nil, string.format("Only a fresh character can join: level %d or lower (this character is level %d). Make a new character to join.",
 			jc.maxLevel, info.level or 0)
 	end
+	-- O1185: nothing is removed; the character stays as it is and the player makes a new one for the season.
+	-- These cannot be undone, so they are told before what the player can fix (depot, market, party, house)
+	if jc.refuseBought and info.bought then
+		return nil, string.format("This character has a store purchase that season characters cannot have (%s). Make a new character to join.",
+			info.bought)
+	end
+	if jc.maxSkill and (info.skill or 0) > jc.maxSkill then
+		return nil, string.format("This character trained too much for a season: skill %d, the limit is %d. Make a new character to join.",
+			info.skill, jc.maxSkill)
+	end
+	local magicLimit = (jc.magicLevelByVocation or {})[info.vocation] or jc.maxMagicLevel
+	if magicLimit and (info.magicLevel or 0) > magicLimit then
+		return nil, string.format("This character trained too much for a season: magic level %d, the limit is %d. Make a new character to join.",
+			info.magicLevel, magicLimit)
+	end
 	if info.unchecked then
 		return nil, "Your items and market offers could not be checked right now. Try again in a moment.", true
 	end
@@ -233,7 +248,7 @@ function S.requestOutcome(request, joinSeason, reason, retry)
 		return nil
 	end
 	if retry and not joinSeason then
-		return "keep", "The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries."
+		return "keep", "The season chosen when this character was created could not be joined right now. Log in again to retry. Joining destroys every item this character carries and empties its bank balance and supply stash."
 	end
 	if joinSeason and joinSeason.id == request.season then
 		return "join"
@@ -246,12 +261,53 @@ function S.requestOutcome(request, joinSeason, reason, retry)
 		tostring(reason or "No season is running."))
 end
 
--- Does joinCheck read info.items, info.market, info.deliveries and info.unchecked? Only a character without a season row, at or below the join level,
--- with requireEmptyDepot on. season.lua counts the stored items only then: counting opens every depot chest with
+-- Does joinCheck read info.items, info.market, info.deliveries, info.bought and info.unchecked? Only a character without a season row, at or below the join level,
+-- with requireEmptyDepot or refuseBought on. season.lua counts the stored items only then: counting opens every depot chest with
 -- player:getDepotChest, and the engine then rewrites that character's whole depot at every save and logout.
 function S.joinNeedsItems(info, cfg)
 	local jc = cfg.join
-	return info.row == nil and (info.level or 0) <= jc.maxLevel and jc.requireEmptyDepot and true or false
+	return info.row == nil and (info.level or 0) <= jc.maxLevel and (jc.requireEmptyDepot or jc.refuseBought) and true or false
+end
+
+-- {[offer key] = parts} of every bundle anywhere in the store config
+function S.bundleCatalog(shop, out, seen)
+	out, seen = out or {}, seen or {}
+	if type(shop) ~= "table" or seen[shop] then
+		return out
+	end
+	seen[shop] = true
+	if shop.kind == "bundle" and shop.key then
+		out[shop.key] = shop.parts
+	end
+	for _, v in pairs(shop) do
+		S.bundleCatalog(v, out, seen)
+	end
+	return out
+end
+
+-- an offer key of the purchase log (shop_core.lua C.offerKey) -> the offer as storeRefusal reads it
+local function offerOfKey(key, catalog)
+	if catalog[key] then
+		local parts = {}
+		for i, part in ipairs(catalog[key]) do
+			parts[i] = type(part) == "string" and offerOfKey(part, catalog) or part
+		end
+		return {kind = "bundle", parts = parts}
+	end
+	local kind, name = tostring(key):match("^([^:]+):?([^:]*)")
+	return {kind = kind, service = name, unlock = name}
+end
+
+-- rows = {{offer_key, title}} of chaos_shop_purchases for one character. The title of the first one that season
+-- characters cannot have (cfg.store, the same rule as buying it during the season), or nil. A bundle the store no
+-- longer lists cannot be told apart and counts.
+function S.boughtProblem(rows, rules, catalog)
+	for _, r in ipairs(rows) do
+		if S.storeRefusal(offerOfKey(r.offer_key, catalog or {}), rules) then
+			return r.title or r.offer_key
+		end
+	end
+	return nil
 end
 
 -- ---------------------------------------------------------------- isolation
