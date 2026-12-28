@@ -11,9 +11,9 @@ L.MAX_ASK = 6        -- squares in one message (server config maxChunks)
 L.RETRY_MS = 2500    -- a question with no answer is asked again
 L.FRESH_MS = 120000  -- an answer is asked for again after this (a teleport made while the server runs)
 L.MAX_SQUARES = 400  -- squares kept in memory
-L.LINE = '#8ff0c8e6' -- the line: a pale green, no telegraph's colour (those are danger)
-L.FILL = '#8ff0c826' -- a faint band on the zone's side of the line
-L.LINE_PX = 3        -- the line's width in screen pixels
+L.LINE = '#c0ffe0ff' -- the line: a pale green, no telegraph's colour (those are danger)
+L.FILL = '#8ff0c830' -- a faint band on the zone's side of the line
+L.LINE_PX = 4        -- the line's width in screen pixels
 
 local floor = math.floor
 
