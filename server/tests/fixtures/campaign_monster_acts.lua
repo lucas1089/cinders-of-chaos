@@ -1,4 +1,4 @@
--- Where the monsters of the campaign world live, for tests/bounty_zones_test.lua (O1254): the acts in order and the spawn entries of each
+-- Where the monsters of the campaign world live, for tests/bounty_zones_test.lua (O1262): the acts in order and the spawn entries of each
 -- monster by act (the nearest zone's). Made from a world_gen.py build of campaign_world.json at main d4b24d058 (2026-12-28).
 return {
 	acts = {

@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/bounty_zones_test.lua (and lua5.3; CI runs both)
--- O1254: a contract whose monster lives only in acts the character has not opened. The board stays the same for everyone; that character sees,
+-- O1262: a contract whose monster lives only in acts the character has not opened. The board stays the same for everyone; that character sees,
 -- before taking it, the contract that takes its place, free: no reroll spent, the same one however often it is given up and taken again, never a
 -- monster of a closed act. Rules on a year of boards for every state of the Confins, then bounty.lua on a mocked engine.
 setmetatable(_G, {__index = function(_, k)

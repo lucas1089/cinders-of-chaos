@@ -17741,7 +17741,7 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
   the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
   reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
-- **Closed zones (O1254, owner 2026-12-28).** The board is the same for everyone. A contract whose monster lives only in acts the character may
+- **Closed zones (O1262, owner 2026-12-28).** The board is the same for everyone. A contract whose monster lives only in acts the character may
   not enter yet (the chapters of the Confins, `campaign_core.lua` `K.actOpen`) is another one for that character, free: no reroll is spent. The
   window shows it before it is taken and says so once a day in a line of text; the `board` message names the board's monster in `closed`, for a
   client that marks it. `B.openContract` picks, in this order: an open monster of the band with the same type and elite tier; a hunt for a boss;

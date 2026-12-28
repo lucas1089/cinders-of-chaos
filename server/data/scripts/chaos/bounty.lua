@@ -18,7 +18,7 @@
 --   server -> client  board {day, nextIn, open, band, active, maxActive, rerolls, week = {done, need, claimed}, bands = [{index,
 --                            label, own, contracts = [{key, type, name, count, tier, level, look, outfit, reward =
 --                            {gold, chaos, divine, exp}, state = open|active|done, progress, closed = the board's monster
---                            when it lives in a zone this character has not opened (O1254)}]}]}
+--                            when it lives in a zone this character has not opened (O1262)}]}]}
 --                     progress {key, progress, count, state}
 -- Lua 5.1 / LuaJIT compatible.
 
@@ -165,7 +165,7 @@ function B.board()
 	return B.current
 end
 
--- ---------------------------------------------------------------- closed zones (O1254)
+-- ---------------------------------------------------------------- closed zones (O1262)
 -- The board is the same for everyone. A contract whose monster lives only in acts this character may not enter yet (campaign_core.lua
 -- K.actOpen: a chapter of the Confins before the boss that opens it) is another one for them, free: the window shows it before it is taken.
 B.acts, B.swapsOf = nil, {}
@@ -398,7 +398,7 @@ local function contractView(player, c, st)
 	if e then
 		c = B.overrideOf(c, e, B.poolEntry) -- a rerolled contract shows its own monster and count
 	else
-		local mine, none = B.forPlayer(player, c) -- O1254: what this character gets, seen before it is taken
+		local mine, none = B.forPlayer(player, c) -- O1262: what this character gets, seen before it is taken
 		closed = mine and mine.closed or none and none.closed or nil
 		c = mine or c
 	end
@@ -659,7 +659,7 @@ local function reroll(player, key)
 	if type(e.monster) == "string" then
 		avoid[e.monster:lower()] = true
 	end
-	local _, open = swapsFor(player) -- a bought reroll gives no monster of a closed zone either (O1254)
+	local _, open = swapsFor(player) -- a bought reroll gives no monster of a closed zone either (O1262)
 	local rand = B.rng(os.time() + player:getGuid() * 7 + rerollsOf(player))
 	local held = B.overrideOf(c, e, B.poolEntry)
 	local nc

@@ -304,7 +304,7 @@ function B.rerollContract(c, cfg, pool, avoid, rand, from)
 	return nc
 end
 
--- O1254: the act of a place: the zone copy that holds it, else the nearest one (the land between the zones: a character is not sent into the
+-- O1262: the act of a place: the zone copy that holds it, else the nearest one (the land between the zones: a character is not sent into the
 -- wilds of a chapter it has not opened). zones: campaign_core.lua idx.zones, {act, copies = {{box = {x1, y1, x2, y2}}}}
 function B.actFinder(zones)
 	local boxes = {}
