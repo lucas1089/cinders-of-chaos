@@ -47820,7 +47820,10 @@ objects scripts create at runtime.
 - its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
   and reader and `world_gen.py` carry it);
 - a mailbox near the depot door;
-- the seven crafting tables near the plaza corner farthest from the temple;
+- the seven crafting tables near the plaza corner farthest from the temple. The general crafting,
+  armorsmith and jewelsmith tables are drawn by two items: a second one (29608, 29608 and 29614) lies two tiles west on
+  the same row, blocks nothing and finishes the picture (`CRAFT_PARTS`, O1241; without it the table ends in a straight
+  cut). The three by two tiles of the picture hold nothing else, and `object_faults` refuses a cut or covered table;
 - four dummies near the other corner.
 
 The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip

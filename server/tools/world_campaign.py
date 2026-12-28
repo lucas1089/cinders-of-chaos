@@ -3463,6 +3463,10 @@ MAILBOX = 2593
 DUMMY = 27750
 DUMMIES = 4
 CRAFT_ITEMS = {38820: 26739, 38821: 26620, 38822: 26439, 38823: 29607, 38824: 29613, 38825: 29611, 38826: 29617}
+# O1241: three tables are drawn by two items: the picture of the table stops at the west side of its canvas and a second
+# item, two tiles west on the same row, holds the rest (the base map lays both). {table: [(item, dx, dy)]}; the second
+# item blocks nothing and has no action id
+CRAFT_PARTS = {29607: [(29608, -2, 0)], 29611: [(29608, -2, 0)], 29613: [(29614, -2, 0)]}
 ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565: (1945, 5), 18566: (1945, 5)}
 TEMPLE_CLEAR = 5    # a roulette strip keeps this far from the temple tile (the runtime placers' offsets)
 ROULETTE_TRIES = 120  # lever spots tried for the straightest strip
@@ -3488,6 +3492,21 @@ def required_objects():
             ('crafting', 'city', craft, 1),
             ('dummy', 'city', [(DUMMY, 0)], DUMMIES),
             ('roulette', 'main', roul, 1)]
+
+
+def craft_part_tiles(item, t):
+    """[(item, tile)]: the other items a crafting table at t is drawn by"""
+    return [(i, (t[0] + dx, t[1] + dy, t[2])) for i, dx, dy in CRAFT_PARTS.get(item, ())]
+
+
+def craft_picture(item, t):
+    """the tiles round t a table of CRAFT_PARTS is drawn over (three wide, two high), t itself left out; empty for a table
+    of one item"""
+    parts = craft_part_tiles(item, t)
+    if not parts:
+        return set()
+    west = min(p[0] for _i, p in parts)
+    return {(x, y, t[2]) for x in range(west, t[0] + 1) for y in (t[1] - 1, t[1])} - {tuple(t)}
 
 
 def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
@@ -3606,11 +3625,17 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
             tp_ = crec['temple']
             corner = max(corners, key=lambda c: (abs(c[0] - tp_[0]) + abs(c[1] - tp_[1]), c[1], c[0]))
             for item, aid in req['crafting'][1]:
-                t = next((t for t in cands((corner[0], corner[1], z)) if fits(t)), None)
+                t = next((t for t in cands((corner[0], corner[1], z)) if fits(t)
+                          and all(free_tile(q) for q in craft_picture(item, t))
+                          and all(fits(q) for _i, q in craft_part_tiles(item, t))), None)
                 if t is None:
                     E('%s: no free plaza tile for the crafting table %d' % (crec['area'], aid))
                     continue
-                put('crafting', item, aid, t)
+                parts = craft_part_tiles(item, t)
+                put('crafting', item, aid, t, **(dict(parts=[list(q) for _i, q in parts]) if parts else {}))
+                for i, q in parts:              # walked over: it only finishes the picture
+                    tiles[q]['items'].append((i, {}))
+                    placed.append(q)
             # the exercise dummies: the corner opposite the forge (in the protection zone)
             other = (pz[0] + pz[2] - corner[0], corner[1])
             for k in range(DUMMIES):
@@ -3654,11 +3679,12 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
 
 
 def object_tiles(objects):
-    """the tiles the city objects hold, their strips with them (no other spot of the world places goes there)"""
+    """the tiles the city objects hold, their strips and second items with them (no other spot of the world places goes there)"""
     out = set()
     for o in objects:
         out.add(tuple(o['at']))
         out.update(tuple(t) for t in o.get('strip') or ())
+        out.update(tuple(t) for t in o.get('parts') or ())
     return out
 
 
@@ -3697,6 +3723,13 @@ def object_faults(world):
                 for t in got:
                     if not any((t[0] + dx, t[1] + dy, t[2]) in walk for dx, dy in C.D8):
                         out.append('%s: %s %d at %s has no walkable tile beside it' % (c['id'], kind, item, t))
+                    for i, q in craft_part_tiles(item, t) if kind == 'crafting' else ():
+                        if not any(j == i for j, _a in (tiles.get(q) or {}).get('items') or ()):
+                            out.append('%s: the crafting table %d at %s is cut: no item %d at %s' % (c['id'], item, t, i, q))
+                    for q in sorted(craft_picture(item, t)) if kind == 'crafting' else ():
+                        own_parts = [i for i, p in craft_part_tiles(item, t) if p == q]
+                        if any(i not in own_parts for i, _a in (tiles.get(q) or {}).get('items') or ()):
+                            out.append('%s: something at %s is drawn over the crafting table %d at %s' % (c['id'], q, item, t))
                 if kind == 'roulette':
                     p = places.get('roulette.%d' % aid)
                     lever = p.get('lever') if isinstance(p, dict) else None
