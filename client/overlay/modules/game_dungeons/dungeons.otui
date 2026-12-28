@@ -272,6 +272,11 @@ DungeonChip < UILabel
   text-auto-resize: true
   phantom: true
 
+DungeonRequirementChip < DungeonChip
+  text-auto-resize: false
+  text-horizontal-auto-resize: true
+  text-align: center
+
 DifficultyButton < Panel
   // six of 146 and their margins are 900 of the panel's 906 px in the short layout: "Monster Damage 600%" and the pt-BR
   // "Vida do chefe 100%" need 133 px of the 138 the text gets (client/tools/check_text_fit.py dungeon_tiles)
@@ -712,7 +717,7 @@ ChaosKitMainWindow
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        margin-top: 6
+        margin-top: 12
         focusable: false
 
         UIWidget
@@ -725,20 +730,20 @@ ChaosKitMainWindow
           layout:
             type: horizontalBox
 
-          DungeonChip
+          DungeonRequirementChip
             id: reqLevel
 
-          DungeonChip
+          DungeonRequirementChip
             id: reqParty
 
-          DungeonChip
+          DungeonRequirementChip
             id: reqILvl
 
-          DungeonChip
+          DungeonRequirementChip
             id: reqGold
 
           // the level limit of the boss chest (dungeons.lua applyChestNotice)
-          DungeonChip
+          DungeonRequirementChip
             id: reqChest
             visible: false
 
