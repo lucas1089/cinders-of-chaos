@@ -25119,7 +25119,7 @@ itself by the loot filter's rules (`game_lootfilter`, the same settings the serv
   so no message passes 7000 bytes.
 - **What the server reveals and checks.** Only tiles on the player's floor within 8 x 6 squares that the player can see; not
   the tiles of a house the player does not own; a corpse's contents only when the player may loot it (owner, party, or
-  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); no row for a loot bag whose loot flew out (O1218,
+  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); no row for a loot bag whose loot flew out (O1247,
   `ChaosLootExplosion.isExploded`: the flying items lie in it until they land, so "Corpse: 1 item" counted the same drop
   again and stayed; what the kill left in that bag has no label either, the bag opens as ever); only items that can be picked up (furniture gets no
   label). A request budget per player (120 tiles at once, then 60 per second; a tooltip costs 2, a raise 4); a flood is
@@ -35442,7 +35442,7 @@ the heal number is the game's own (green for health, blue for mana). A pickup so
   the same floor. The curve: 0% at 60% of max or more, 35% at 30%, 50% at 10% (linear between, flat below); plus a flat 3% for
   rare, 5% legendary, 10% boss monsters (`flat`), whatever the bars; at most 60% (`maxChance`). A character with under 30
   maximum mana gets no mana globe (and no flat chance for it).
-- **The pickup.** 18% of the maximum health or mana (`healthPct`, `manaPct`). Health goes through `doTargetCombat` with
+- **The pickup.** 25% of the maximum health or mana (`healthPct`, `manaPct`; 18% before O1218, owner 2026-12-28). Health goes through `doTargetCombat` with
   `COMBAT_HEALING`, as the Everfull potions do, so the passive tree's Healing and the PvP healing rule apply to it; mana adds
   the stored tree Healing percent (`potions_config.lua storage.healingPct`, 7102481). 15 s on the ground (`lifetimeMs`).
 - **Anti-abuse.** Per killer and kind: no new globe for 5 s (`cooldownMs`), at most 2 of a kind on the ground (`maxAlive`).
@@ -35479,7 +35479,7 @@ Not run live: the glue's engine calls (`Tile`, `Game.createItem`, `MoveEvent`, `
 ones other scripts here use, but this has only run against the mock.
 
 **To check live.** Run the install step and restart. Take a character to 25% health, kill monsters (raise the chance with
-`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 18%; a second character outside the party
+`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 25%; a second character outside the party
 cannot take it; wait 15 s and it fades; a character in the arena gets none. Force an ember with `/blessing roll` (simulation
 only) or many kills of rare monsters: the ember shows the blessing's name when looked at.
 

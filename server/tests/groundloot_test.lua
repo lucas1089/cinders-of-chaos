@@ -426,7 +426,7 @@ placeTile(1001, 999, 7, {stone, stuck})
 eq(raiseReply(newPlayer(95, 1000, 1000, 7), {p = {1001, 999, 7}, s = 2, id = 3280, c = 1, iid = "333"}):find('"err":"gone"', 1, true) ~= nil, true, "move back failed: refused")
 eq(stuckBag.moved, true, "the bag holding it is put on the tile")
 
--- O1218: a bag whose loot flew out has no label (the item still in flight lies in it and was counted twice); the item on the
+-- O1247: a bag whose loot flew out has no label (the item still in flight lies in it and was counted twice); the item on the
 -- ground keeps its own, and a bag nothing flew out of keeps its label
 local flewBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3006, name = "flying ring", rarity = 4, cat = "equipment"})}})
 local fullBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3007, name = "kept ring", rarity = 4, cat = "equipment"})}})
