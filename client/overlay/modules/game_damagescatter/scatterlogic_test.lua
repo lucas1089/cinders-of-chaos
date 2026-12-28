@@ -392,6 +392,19 @@ for m = 1, #L.FONT_MODES do
     eq(r.colour:match('^#%x%x%x%x%x%x$') ~= nil, true, 'a colour for every sample ' .. m .. '/' .. i)
   end
 end
+-- O1204: the four choices look different from each other, every sample says what it is, every choice has its line
+eq(#L.FONT_MODE_HINTS, #L.FONT_MODES, 'a line per mode')
+local looks = {}
+for m = 1, #L.FONT_MODES do
+  local parts = {}
+  for i, r in ipairs(L.previewRows(m, all)) do
+    eq(type(r.label) == 'string' and r.label ~= '', true, 'the sample has a label ' .. m .. '/' .. i)
+    parts[#parts + 1] = r.font .. r.colour
+  end
+  local look = table.concat(parts, ' ')
+  eq(looks[look], nil, 'mode ' .. m .. ' looks like no other')
+  looks[look] = m
+end
 local pr = L.previewRows(FM.PIXEL, all)
 eq(pr[1].font, NF.damage, 'preview: the hit in the damage font'); eq(pr[1].colour, '#ff0000', 'in red')
 eq(pr[2].font, NF.critical, 'preview: the crit'); eq(pr[2].colour, '#ffffff', 'white')

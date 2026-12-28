@@ -125,6 +125,7 @@ check(c['monthlyBudgetUsd'] == 5.0, 'the budget from the environment')
 check(c['logQuestions'] is True, 'question logging from the environment')
 repo_cfg = A.load_config(A.DEFAULT_CONFIG, {})
 check(repo_cfg['model'] == 'claude-haiku-5-5' and repo_cfg['effort'] == 'low', 'the shipped config: model and effort')
+check(repo_cfg['playerCooldownSeconds'] == 30 == A.DEFAULTS['playerCooldownSeconds'], 'one question per player every 30 s')
 check(repo_cfg['logQuestions'] is False, 'questions are not logged by default')
 check(A.api_key({'CHAOS_ANTHROPIC_API_KEY': ' k1 ', 'ANTHROPIC_API_KEY': 'k2'}) == 'k1', 'our variable first')
 check(A.api_key({'ANTHROPIC_API_KEY': 'k2'}) == 'k2', "the SDK's variable as fallback")
@@ -136,6 +137,16 @@ check('Items come in seven rarities.' in K.core, 'a core tab is in the cached co
 check('Orbs tab: Orb of Ruin, Orb of Gilding' in K.core, 'the index names every entry')
 check('class.ascensionLevel = 100' in K.core, 'the facts are in the core')
 check(len(K.entries) == 3, 'non-core entries are retrieved per question')
+# the beginner guide: one entry per feature, found by its Portuguese name, with the level and the menu path
+G = A.load_knowledge(A.KNOWLEDGE_PATHS[1], repo_cfg, A.GUIDE_PATHS[1])
+r = G.retrieve('onde fica a recompensa diária', 9000, 6)
+check(r and r[0].startswith('### Beginner guide: Daily Reward / Recompensa Diária') and 'Adventure > Daily Reward' in r[0],
+      'the guide answers where a window is: %r' % r[:1])
+r = G.retrieve('como vendo no market', 9000, 6)
+check(r and 'Trade > Market' in r[0] and 'Opens at level 8.' in r[0], 'the guide gives the level')
+with contextlib.redirect_stdout(io.StringIO()) as o:
+    G = A.load_knowledge(A.KNOWLEDGE_PATHS[1], repo_cfg, '/nonexistent/guide_data.json')
+check(G.entries and 'wiki only' in o.getvalue(), 'without the guide Ember answers from the wiki')
 refs = K.retrieve('What does the Orb of Ruin do?', 9000, 6)
 check(refs and refs[0].startswith('### Orbs: Orb of Ruin'), 'the named entry first')
 check('Effect | Chance' in refs[0] and 'Corrupt | 25%' in refs[0], 'tables as lines')
@@ -198,7 +209,7 @@ try:
 
     now = [1_790_000_000.0]
     client = FakeClient()
-    cfg = dict(CFG, playerCooldownSeconds=20, playerPerDay=3, globalPerMinute=5, monthlyBudgetUsd=1.0)
+    cfg = dict(CFG, playerCooldownSeconds=30, playerPerDay=3, globalPerMinute=5, monthlyBudgetUsd=1.0)
     bot = A.HelpAI(tmp, cfg, K, client, clock=lambda: now[0])
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -229,6 +240,20 @@ try:
     got = {a['id']: a for a in answers()}
     check(got['a2']['status'] == 'limit', 'player cooldown')
     check(got['b1']['status'] == 'ok', 'another player is answered')
+
+    # the wait counts between the times of asking: a first question handled late does not refuse the next one at +30 s
+    now[0] += 60
+    with contextlib.redirect_stdout(io.StringIO()):
+        queue(qline('w1', guid=20, t=now[0] - 20))
+        bot.tick()
+        now[0] += 10
+        queue(qline('w2', guid=20, t=now[0]))
+        bot.tick()
+        now[0] += 29
+        queue(qline('w3', guid=20, t=now[0]))
+        bot.tick()
+    got = {a['id']: a['status'] for a in answers()}
+    check(got == {'w1': 'ok', 'w2': 'ok', 'w3': 'limit'}, 'the wait counts from asking to asking: %s' % got)
 
     # daily cap (3)
     for i in range(3):

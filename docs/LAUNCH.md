@@ -303,7 +303,9 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   server package starts it on 127.0.0.1 itself (`start-server.sh`). Without it the client hides the login screen's bar.
 - `chaos-helpai.service` (optional, not in the `enable` line above): Ember, the Help channel assistant
   (`server/tools/helpai.py`, server/README.md "Help channel assistant"). It answers players' questions in the Help
-  channel through the model API, paid per use with a monthly budget (`server/tools/helpai_config.json`). The key goes in
+  channel through the model API, paid per use with a monthly budget (`server/tools/helpai_config.json`). Turn it on in
+  the admin app: Comandos > Ações rápidas > Discord e pagamentos > Ember, a IA do canal Help > Ligar (shell:
+  `sudo chaos-ctl.sh help-ai on`, which writes the unit with the real paths). By hand: the key goes in
   its own file, never in `/etc/chaos/chaos.env` (the game server reads that one):
   ```
   sudo install -m 600 -o root -g root /dev/null /etc/chaos/helpai.env
@@ -704,6 +706,8 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
   While `enabled = true`, its `payments = false` also keeps Pix and PayPal off in the game (no Donate tab, B9); they come
   back with `enabled = false`. The website's Donate menu entry follows `/etc/chaos/payments.env`: pay-set of a provider
   shows or hides it at once.
+  The same `enabled = false` also ends the whole map shown to every player (`revealMap`, O1254): each client goes back to
+  what its player explored. The next server update, or `chaos-ctl.sh revealmap-build`, deletes the file from the site.
 
 **Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (500 free coins per account) and the
 Beta Tester record: no admin app button, `true` today, must be `false` at launch. `beta_mode_config.lua` `enabled` is beta

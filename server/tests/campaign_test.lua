@@ -320,6 +320,17 @@ rows = K.waypointRows(idx, opened({chamas = true}), true)
 check(#rows == 3 and rows[1].z == "chamas" and rows[1].s == nil and rows[2].z == "varn" and rows[2].s == 1 and
 	rows[3].z == "trono" and rows[3].s == 1, "the account skip adds the first zone of every act")
 
+do -- the world map (O1210): every zone, none by name
+	local map = K.mapRows(idx)
+	check(#map.acts == #idx.acts and #map.zones == #idx.zones and #map.cities == #idx.cities, "the whole world on the map")
+	check(map.zones[1].z == "chamas" and map.zones[1].k == 1 and map.zones[1].lo == 1 and map.zones[1].hi == 5, "a zone's row")
+	for i, row in ipairs(map.zones) do
+		check(row.n == nil, "no name of a zone that may be undiscovered: " .. row.z)
+		check(map.acts[row.k].n == idx.actById[idx.zones[i].act].name, "the number of its act: " .. row.z)
+		check((row.b == 1) == (idx.zones[i].boss ~= nil), "the boss mark: " .. row.z)
+	end
+end
+
 check(K.canGo(idx, "poco", opened({poco = true}), false, 0) == poco, "go to an unlocked zone")
 local zz, why = K.canGo(idx, "varn", opened({}), false, 0)
 check(zz == nil and why == "closed", "a zone not unlocked")
@@ -499,6 +510,26 @@ do
 		check(t and t.pos.y == 40105, "guide: the reach zone in the character's instance")
 		t = T(qi, pro, st[#st], {x = 40110, y = 40210, z = 7})
 		check(t and t.pos.x == 40135 and t.pos.y == 40215 and t.pos.z == 8, "guide: the boss in the character's instance")
+		-- O1207: the boss stands one floor down: the way leads over the stairs, not to the ground above the boss
+		do
+			local dw = deep(d)
+			dw.zones[2].stairs = {{down = {40120, 40020, 7}, up = {40120, 40020, 8}, room = {40115, 40008, 40142, 40025}}}
+			local wi = assert(K.index(dw, cfg))
+			local function way(hx, hy, hz, gx, gy, gz)
+				local p, dir = K.wayTo(wi, {x = hx, y = hy, z = hz}, {x = gx, y = gy, z = gz})
+				return p and string.format("%d,%d,%d %s", p.x, p.y, p.z, dir) or "straight"
+			end
+			eq(way(40130, 40010, 7, 40135, 40015, 8), "40120,40020,7 down", "way: right above the boss, the stairs")
+			eq(way(40050, 40500, 7, 40135, 40015, 8), "40120,40020,7 down", "way: from the city, the stairs")
+			eq(way(40125, 40015, 8, 40135, 40015, 8), "straight", "way: on the boss's floor, the boss")
+			eq(way(40110, 40210, 7, 40135, 40215, 8), "40120,40220,7 down", "way: the stairs of the character's instance")
+			eq(way(40135, 40015, 8, 40060, 40500, 7), "40120,40020,8 up", "way: out of the depth, the stairs up")
+			eq(way(40135, 40015, 8, 40105, 40005, 7), "40120,40020,8 up", "way: up to the open floor of the same hunt")
+			eq(way(40103, 40003, 8, 40135, 40015, 8), "40120,40020,7 down", "way: a cave beside the depth is not the boss's floor")
+			eq(way(40110, 40010, 7, 40060, 40500, 7), "straight", "way: two places on the open floor")
+			check(K.wayTo(qi, {x = 40130, y = 40010, z = 7}, {x = 40135, y = 40015, z = 8}) == nil, "way: a world without stairs data")
+			check(K.wayTo(wi, nil, nil) == nil, "way: no positions")
+		end
 		local a1 = qi.actById.ato1
 		local s1 = K.questSteps(qi, a1, {kills = 5})
 		t = T(qi, a1, s1[1], {x = 40110, y = 40010, z = 7})
@@ -555,6 +586,13 @@ do
 		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
 		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
 		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
+		-- the gold "!" over the monsters of a step (O1251, owner 2026-12-28)
+		local kill
+		for _, s in ipairs(st) do kill = kill or (s.kind == "kill" and s) end
+		eq(#K.questMobs(qi, nil, "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: no step, none")
+		eq(#K.questMobs(qi, kill, "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: a kill step outside its zone, none")
+		eq(K.questMobs(qi, st[#st], "Boss", {x = 1, y = 1, z = 7})[1], "Boss", "quest monsters: the act boss")
+		eq(#K.questMobs(qi, st[1], "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: a talk step, none")
 		eq(#K.npcMarks(qi, nil, st, 1), 0, "marks: no act, none")
 	end
 	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
@@ -576,6 +614,7 @@ do
 	i, done, fin = K.questAdvance(pro, st, {step = 4, kills = 0, bosses = 2}, probe)
 	check(i == 4 and not fin, "another act's boss bit does not count")
 	check(K.killCounts(qi, st[2], {x = 40005, y = 40005, z = 7}), "a kill in the zone's copy counts")
+	eq(K.questMobs(qi, st[2], "Boss", {x = 40005, y = 40005, z = 7})[1], "*", "quest monsters: every monster inside the zone")
 	check(not K.killCounts(qi, st[2], {x = 40105, y = 40005, z = 7}), "a kill in another zone does not")
 	check(not K.killCounts(qi, st[3], {x = 40005, y = 40005, z = 7}), "a kill on a step that is no kill step does not")
 	for _, x in ipairs(st) do

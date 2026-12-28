@@ -284,6 +284,15 @@ eq(sent and sent.data.role, "omen", "monster bar: omen guardian")
 ChaosRift.monsterRun[legend:getId()] = {bossIds = {}}
 creatureEvents.ChaosTierQuery.onExtendedOpcode(player, ChaosOpcodes.monsterbar, "query")
 eq(sent and sent.data.role, nil, "monster bar: a rift pack monster has no role")
+-- O1220: a marked mini boss
+ChaosMarkMiniboss(legend)
+creatureEvents.ChaosTierQuery.onExtendedOpcode(player, ChaosOpcodes.monsterbar, "query")
+eq(sent and sent.data.role, "miniboss", "monster bar: a marked mini boss")
+ChaosRift.monsterRun[legend:getId()] = {bossIds = {[legend:getId()] = true}}
+creatureEvents.ChaosTierQuery.onExtendedOpcode(player, ChaosOpcodes.monsterbar, "query")
+eq(sent and sent.data.role, "guardian", "monster bar: a rift guardian before a mini boss")
+ChaosRift.monsterRun[legend:getId()] = nil
+ChaosMinibossIds[legend:getId()] = nil
 ChaosLoot.monsterLevel = function() error("no type") end
 creatureEvents.ChaosTierQuery.onExtendedOpcode(player, ChaosOpcodes.monsterbar, "query")
 eq(sent and sent.data.level, nil, "monster bar: a failing level is left out")
@@ -473,6 +482,20 @@ local boss = Game.createMonster("Vhalkareth", position(104, 100, 7), true, false
 think(boss)
 eq(ChaosTierOf(boss), "boss", "boss: boss tier")
 check(not state[boss:getId()] or #state[boss:getId()].mods == 0, "boss: no modifiers (O696, bossMods off)")
+-- O1220: a boss is pushed to the players in view by its think, once in 15 s
+do
+	local fresh = Game.createMonster("Vhalkareth", position(104, 102, 7), true, false)
+	check(fresh.events.ChaosBossLabel, "boss: has the label event")
+	check(not legend.events.ChaosBossLabel, "a legendary monster has none")
+	local pushed, oldSend, oldSpec = 0, Chaos.send, Game.getSpectators
+	Chaos.send = function(p, op, action, data)
+		if op == ChaosOpcodes.monsterbar and data.cid == fresh:getId() and data.tier == "boss" then pushed = pushed + 1 end
+	end
+	Game.getSpectators = function() return {player} end
+	for _ = 1, 5 do creatureEvents.ChaosBossLabel.onThink(fresh, 1000) end
+	eq(pushed, 1, "boss: its info is sent once to a player in view")
+	Chaos.send, Game.getSpectators = oldSend, oldSpec
+end
 -- the old switch still works when a config turns it on
 cfg.bossMods = true
 local boss2 = Game.createMonster("Vhalkareth", position(104, 101, 7), true, false)

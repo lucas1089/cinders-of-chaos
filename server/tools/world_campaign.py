@@ -1613,7 +1613,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
             zr = dict(id=cz['id'], name=cz['name'], src=cz.get('from'), act=act['id'], act_name=act['name'], cont=cont['id'],
                       level=list(cz['level']), biome=zb, kind=kind, size=list(cz['size']), floors=plan['floors'],
                       minutes=cz.get('minutes'), box=list(box), start=list(res['arrival']), monsters=sorted(set(mlist)),
-                      boss=bossrec, hub=hub['id'], entry=entry, exit=exit_,
+                      boss=bossrec, stairs=zone_stairs(res), hub=hub['id'], entry=entry, exit=exit_,
                       features=sorted(k_ for k_ in ('water', 'plateaus', 'waterfalls', 'buildings') if plan.get(k_)),
                       players_per_copy=players, spawn_target=target, spawns_per_copy=len(res['spawns']), polish=polish,
                       monsters_per_copy=sum(s_['count'] for s_ in res['spawns']), copies=[])
@@ -2380,6 +2380,21 @@ def place_zone_waypoints(zones, tiles, walk, E):
             tiles[at]['items'].append((WAYPOINT_SEAL, {}))
             out.append(dict(city=None, zone=z['id'], copy=cp['copy'], kind='waypoint', item=WAYPOINT_SEAL, aid=0, at=list(at),
                             strip=[list(t) for t in seal_tiles(dict(waypoint=got))]))
+    return out
+
+
+def zone_stairs(res):
+    """O1207: the stairs between the floors of a hunt, from its open floor down, for the quest guide (campaign_core.lua
+    K.wayTo): down = the tile that leads down, up = the tile under it that leads back up, room = the box of the hunt's own
+    floor below"""
+    out = []
+    for l in sorted(res.get('links') or (), key=lambda l: l['hole'][2]):
+        up = l.get('stair') or l.get('ladder')
+        if not up:
+            continue
+        low = [t for t in res['walk'] if t[2] == up[2]]
+        out.append(dict(down=list(l['hole']), up=list(up), room=[min(t[0] for t in low), min(t[1] for t in low),
+                                                              max(t[0] for t in low), max(t[1] for t in low)]))
     return out
 
 

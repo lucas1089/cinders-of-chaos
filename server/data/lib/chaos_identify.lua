@@ -14,7 +14,7 @@ local I = ChaosIdentify
 I.config = dofile("data/lib/chaos_identify_config.lua")
 I.ATTR = "chaos_unid"
 I.TEXT = "Unidentified"
-I.HINT = "Unidentified: use a Scroll of Identify on it."
+I.HINT = "Unidentified: use a Scroll of Identify."
 
 local function getCustom(item, key)
 	return item:getCustomAttribute(key)

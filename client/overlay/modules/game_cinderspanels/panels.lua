@@ -235,7 +235,9 @@ local function inventory(p, h)
     local c, key, loot = bag.currentBag()
     local title = refreshTabs(key)
     lootView = loot
-    if c ~= last then page, last = 0, c end
+    -- by id and page key: a loot sends the same bag again as a new object, and the page turned to stays (O1213)
+    local shown = c and c:getId() .. '/' .. tostring(key)
+    if shown ~= last then page, last = 0, shown end
     local cap = c and c:getCapacity() or 0
     local pages = math.max(1, math.ceil(cap / n))
     page = math.max(0, math.min(pages - 1, page))
@@ -475,7 +477,7 @@ end
 -- action keeps that use, and the window is on Shift + the letter.
 local shortcuts = { C = 'Character Info', I = 'Inventory', V = 'Inventory', P = 'Passive Tree', K = 'Spellbook',
   J = 'Main Quest', U = 'Main Quest', L = 'Quest Log', M = 'Map Overlay', G = 'Rift Atlas', B = 'Store', O = 'Options',
-  Escape = 'Close' }
+  Y = 'Salvage', H = 'Helper', Escape = 'Close' }
 
 -- the letter the menu shows for a window with more than one
 local shown = { Inventory = 'I', ['Main Quest'] = 'J' }
@@ -483,14 +485,15 @@ local shown = { Inventory = 'I', ['Main Quest'] = 'J' }
 -- a letter works while one of these windows has the focus: its own closes it, another opens the next window. howWindow is
 -- the "How it works" card beside a window opened for the first time (game_howitworks), it takes the focus
 local windowKeys = { goalsWindow = true, riftAtlasWindow = true, shopWindow = true, spellbookWindow = true,
-  questLogWindow = true, howWindow = true, settingsWindow = 'O' }
+  questLogWindow = true, howWindow = true, craftingWindow = true, helperWindow = true,
+  settingsWindow = 'O' }
 
 local function lettersPass(id, k)
   return windowKeys[id] == true or windowKeys[id] == k
 end
 
 -- windows of the left side: they stand beside the inventory (client_chaos_screenfit closes what they replace)
-local beside = { Spellbook = true, ['Main Quest'] = true, Store = true }
+local beside = { Spellbook = true, ['Main Quest'] = true, Store = true, Salvage = true, Helper = true }
 
 local function openByKey(k)
   local entry = shortcuts[k]

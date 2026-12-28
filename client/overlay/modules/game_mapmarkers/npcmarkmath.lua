@@ -147,11 +147,47 @@ function M.phase(id)
   return ((tonumber(id) or 0) % 7) / 7
 end
 
--- which tracked creatures get a widget: {id = {name, ...}} + the marks by name -> list of {id, mark}, ordered by id
-function M.wanted(state, creatures)
+-- ---------------------------------------------------------------- the quest monsters (O1251, owner 2026-12-28)
+-- server message mobmarks {list = [name]} -> {any = bool, names = {[lower case name] = true}}: the monsters the open quest
+-- steps ask for, the whole list each time; "*" means every monster in view (a kill step that counts any monster of the
+-- hunt the character stands in)
+M.MOB_MARK = 'new'           -- the gold "!"
+M.MOB_NAMES = 200            -- names the client keeps
+function M.parseMobs(data)
+  local out, n = { any = false, names = {} }, 0
+  local names = type(data) == 'table' and type(data.list) == 'table' and data.list or {}
+  for _, name in ipairs(names) do
+    if name == '*' then
+      out.any = true
+    elseif type(name) == 'string' and name ~= '' and n < M.MOB_NAMES then
+      out.names[lower(name)] = true
+      n = n + 1
+    end
+  end
+  return out
+end
+
+-- a monster's name without the server's level suffix ("Ghoul [25]"), lower case
+function M.mobName(name)
+  return (lower(name):gsub('%s*%[%d+%]%s*$', ''))
+end
+
+function M.mobMarked(mobs, name)
+  if type(mobs) ~= 'table' then return false end
+  return mobs.any == true or (mobs.names or {})[M.mobName(name)] == true
+end
+
+-- which tracked creatures get a widget: {id = {name, mob}} + the marks by name + the quest monsters -> list of {id, mark},
+-- ordered by id. mob: a monster, matched against the quest monsters only
+function M.wanted(state, creatures, mobs)
   local out = {}
   for id, c in pairs(creatures) do
-    local mark = M.markFor(state, c.name)
+    local mark
+    if c.mob then
+      mark = M.mobMarked(mobs, c.name) and M.MOB_MARK or nil
+    else
+      mark = M.markFor(state, c.name)
+    end
     if mark then out[#out + 1] = { id = id, mark = mark } end
   end
   table.sort(out, function(a, b) return a.id < b.id end)

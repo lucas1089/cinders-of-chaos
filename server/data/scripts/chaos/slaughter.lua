@@ -10,7 +10,8 @@
 --               the rest go on; no answer in restTime is a stop. A fall, the Leave button in a wave, a logout or a wave out
 --               of time leaves keepFall of the bag
 --   the gifts   every card of a curse holds an item of its own for each player (S.gift): shown whole, locked when it is taken
---   the pay     goes through chaos_slaughter_pending: a dead or absent character finds it at the next login
+--   the pay     goes through chaos_slaughter_pending: a dead or absent character finds it at the next login; a copy of the bag waits there
+--               from every rest on, for a crash of the server (O1255)
 --
 -- Protocol (JSON {action, data}) on ChaosOpcodes.slaughter:
 --   client -> server  query {} | enter {} | leave {} | stop {} | take {i}
@@ -306,7 +307,7 @@ function X.deliver(player)
 	if not player or player:getHealth() <= 0 then
 		return 0
 	end
-	local rows = Chaos.select(string.format("SELECT `id`, `wave`, `keep`, `gold`, `items`, `created_at` FROM `%s` WHERE `player_id` = %d ORDER BY `id`",
+	local rows = Chaos.select(string.format("SELECT `id`, `wave`, `keep`, `gold`, `items`, `created_at` FROM `%s` WHERE `player_id` = %d AND `held` = 0 ORDER BY `id`",
 		T_PAY, player:getGuid()), {{"id", "n"}, {"wave", "n"}, {"keep", "n"}, {"gold", "n"}, {"items", "s"}, {"created_at", "n"}})
 	for _, row in ipairs(rows) do
 		if player:getStorageValue(MARK_ID) ~= row.id or player:getStorageValue(MARK_AT) ~= row.created_at then -- not given yet
@@ -328,6 +329,7 @@ function X.deliver(player)
 				else
 					local item, why = ChaosItemCodec.decode(e.id, e.n, e.c, e.d)
 					if item then
+						if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(player, item) end -- O1204: the first one is explained
 						giveItem(player, item)
 						given = given + 1
 					else
@@ -354,15 +356,54 @@ local function deliverLater(playerId)
 	end, 3000, playerId)
 end
 
+-- O1255: at every rest the locked loot is copied into a row of the same table with `held` = 1: a crash of the server pays the last copy, all of
+-- it. The end of the run (a stop, a fall, a logout, a shutdown) turns that same row into the pay in one statement, so there is never a copy
+-- and a pay for one run. A held row found at a login is of a run that a crash ended (a character has one run at a time, and leaving the
+-- world ends it): release() makes it a pay. X.deliver reads only rows that are not held.
+local function bagText(items)
+	return db.escapeString(#items > 0 and json.encode(items) or "[]")
+end
+
+local function hold(entry, wave)
+	local items, gold = S.share(entry.bag, entry.gold, 1)
+	if #items == 0 and gold <= 0 then
+		return
+	end
+	local ok
+	if entry.held then
+		ok = db.query(string.format("UPDATE `%s` SET `wave` = %d, `gold` = %d, `items` = %s WHERE `player_id` = %d AND `held` = 1",
+			T_PAY, wave, gold, bagText(items), entry.guid))
+	else
+		ok = db.query(string.format("INSERT INTO `%s` (`player_id`, `wave`, `keep`, `gold`, `items`, `created_at`, `held`) VALUES (%d, %d, 100, %d, %s, %d, 1)",
+			T_PAY, entry.guid, wave, gold, bagText(items), os.time()))
+		entry.held = ok and true or nil
+	end
+	if not ok then
+		log("the loot of character " .. entry.guid .. " at wave " .. wave .. " was not copied")
+	end
+end
+
+local function release(guid)
+	db.query(string.format("UPDATE `%s` SET `held` = 0 WHERE `player_id` = %d AND `held` = 1", T_PAY, guid))
+end
+
 local function store(entry, wave, keep)
 	local items, gold = S.share(entry.bag, entry.gold, keep)
+	local ok = true
 	if #items == 0 and gold <= 0 then
-		return 0, 0
+		if entry.held then
+			ok = db.query(string.format("DELETE FROM `%s` WHERE `player_id` = %d AND `held` = 1", T_PAY, entry.guid))
+		end
+		items, gold = {}, 0
+	elseif entry.held then
+		ok = db.query(string.format("UPDATE `%s` SET `wave` = %d, `keep` = %d, `gold` = %d, `items` = %s, `created_at` = %d, `held` = 0 " ..
+			"WHERE `player_id` = %d AND `held` = 1", T_PAY, wave, math.floor(keep * 100), gold, bagText(items), os.time(), entry.guid))
+	else
+		ok = db.query(string.format("INSERT INTO `%s` (`player_id`, `wave`, `keep`, `gold`, `items`, `created_at`) VALUES (%d, %d, %d, %d, %s, %d)",
+			T_PAY, entry.guid, wave, math.floor(keep * 100), gold, bagText(items), os.time()))
 	end
-	local ok = db.query(string.format("INSERT INTO `%s` (`player_id`, `wave`, `keep`, `gold`, `items`, `created_at`) VALUES (%d, %d, %d, %d, %s, %d)",
-		T_PAY, entry.guid, wave, math.floor(keep * 100), gold, db.escapeString(#items > 0 and json.encode(items) or "[]"), os.time()))
 	if not ok then
-		log("the loot of character " .. entry.guid .. " could not be stored")
+		log("the loot of character " .. entry.guid .. " could not be stored" .. (entry.held and ": the copy of the last rest is paid at the next login" or ""))
 	end
 	return #items, gold
 end
@@ -673,6 +714,9 @@ end
 
 local function rest(run)
 	run.state = "rest"
+	each(run, function(_, entry)
+		hold(entry, run.cleared)
+	end)
 	run.offers = S.offer(cfg, math.floor(run.cleared / cfg.restEvery))
 	each(run, function(player, entry)
 		Chaos.heal(player, player:getMaxHealth())
@@ -1026,6 +1070,7 @@ function X.start(player)
 		Chaos.mcGroupNote(group, "slaughter")
 	end
 	for i, m in ipairs(group) do
+		release(m:getGuid()) -- a copy that a refused statement left behind is of an ended run
 		run.players[m:getId()] = {id = m:getId(), guid = m:getGuid(), from = m:getPosition(), bag = {}, gold = 0, tester = isTester(m)}
 		L.runOf[m:getId()] = run
 		m:registerEvent("ChaosSlaughterDeath")
@@ -1193,6 +1238,9 @@ function login.onLogin(player)
 	if X.inArena(player:getPosition()) and not L.runOf[player:getId()] then
 		player:teleportTo(player:getTown():getTemplePosition())
 	end
+	if not L.runOf[player:getId()] then
+		release(player:getGuid())
+	end
 	deliverLater(player:getId())
 	return true
 end
@@ -1213,7 +1261,8 @@ X.tables = {
 		"bigint(20) unsigned NOT NULL DEFAULT 0, `items` mediumtext NOT NULL, `created_at` int(10) unsigned NOT NULL DEFAULT 0, " ..
 		"PRIMARY KEY (`id`), KEY `chaos_slaughter_pending_player` (`player_id`), CONSTRAINT " ..
 		"`chaos_slaughter_pending_players_fk` FOREIGN KEY (`player_id`) REFERENCES `players` (`id`) ON DELETE CASCADE) " ..
-		"ENGINE=InnoDB DEFAULT CHARSET=utf8"
+		"ENGINE=InnoDB DEFAULT CHARSET=utf8",
+	"ALTER TABLE `chaos_slaughter_pending` ADD COLUMN IF NOT EXISTS `held` tinyint(3) unsigned NOT NULL DEFAULT 0"
 }
 
 local start = GlobalEvent("ChaosSlaughterStartup")

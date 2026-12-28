@@ -201,6 +201,8 @@ Se o O986 não passar no seu teste até 08/01, o beta abre com `worldType "no-pv
 - Pagamentos desligados. Pix e PayPal em `off` no `/etc/chaos/payments.env`, nunca `mock`.
   No jogo, `beta_config.lua` `payments = false` desliga Pix e PayPal enquanto o beta está ligado. A aba Doar some do cliente.
   No site, o item Doar do menu some quando nenhum método tem provedor. O `pay-set` de um provedor já mostra ou esconde o item.
+- Mapa inteiro revelado para todos (dono, 28/12/2026): `beta_config.lua` `revealMap = true`. Viajar por waypoint continua pedindo a descoberta.
+  Com `enabled = false` ou `revealMap = false` cada jogador volta a ver só o que explorou (server/README.md "Map revealed in the beta (O1254)").
 - Moedas de teste: `beta_config.lua` dá 500 Chaos Coins uma vez por conta, na primeira entrada do primeiro personagem novo (dono, 22/12/2026).
 - O cron `/etc/cron.d/chaos-beta-coins`, que mantinha todo saldo em 100.000.000, **não é usado no beta** (dono, 22/12/2026).
   Nenhum instalador cria esse cron. O `launch-check --beta` dá FAIL em `beta_cron` se o arquivo existir: apagar.

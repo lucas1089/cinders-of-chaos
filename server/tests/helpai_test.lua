@@ -39,6 +39,21 @@ eq((H.detect("anyone?", cfg, false)), nil, "too few words for an automatic quest
 eq((H.detect("hello everyone", cfg, false)), nil, "not a question")
 eq((H.detect("Ember is great, right?", cfg, false)), "Ember is great, right?", "the name without , or : is a plain line")
 eq((H.detect("!mute Bob, spam?", cfg, false)), nil, "commands are not questions")
+-- a question without the "?": the line begins with a question word (accents in UTF-8 or the client's Latin-1)
+for _, text in ipairs({"como faço a ascensão", "Onde fica o templo", "alguém sabe onde vende runa", "algu\233m sabe onde vende runa",
+	"qual o melhor lugar pra upar", "por que não consigo entrar na arena", "how do i ascend", "Where is the rift", "tem como trocar de classe"}) do
+	q, explicit = H.detect(text, cfg, false)
+	eq(q, text, "asked without a question mark")
+	eq(explicit, false, "is automatic too")
+end
+for _, text in ipairs({"vendo runa barata na loja", "comodo bom esse aqui", "ondevai tu com isso", "obrigado pela ajuda ai", "como vai", "whatever you say man"}) do
+	eq((H.detect(text, cfg, false)), nil, "no question: " .. text)
+end
+eq((H.detect("como faço a ascensão", cfg, true)), nil, "a tutor's line is not")
+eq(cfg.cooldownSeconds, 30, "one question every 30 s per player (owner 2026-12-28)")
+local side = io.open("tools/helpai_config.json", "rb")
+eq(tonumber(side:read("*a"):match('"playerCooldownSeconds":%s*(%d+)')), cfg.cooldownSeconds, "the sidecar's wait is the same")
+side:close()
 local none, why, ex = H.detect("?hi", cfg, false)
 eq(none, nil, "too short")
 eq(why, "short", "reason short")
@@ -262,6 +277,24 @@ HA.onHelpSpeak(alice, 7, "?and what about the ranger")
 eq(files["helpai.queue"], nil, "cooldown: not queued")
 check(alice.got[#alice.got] and alice.got[#alice.got].text:find("Tente de novo", 1, true) ~= nil, "cooldown told in pt-BR")
 eq(alice.got[#alice.got].author, "[Ember]", "from Ember")
+
+-- a plain question inside the 30 s is told the wait too; 30 s after the last question the next one goes
+clock = clock + 26 -- 29 s after the first question
+local told = #alice.got
+HA.onHelpSpeak(alice, 7, "onde fica a arena?")
+eq(files["helpai.queue"], nil, "29 s: not queued")
+eq(#alice.got, told + 1, "29 s: a plain question is told the wait")
+check(alice.got[#alice.got].text:find("30 segundos", 1, true) and alice.got[#alice.got].text:find("em 1 s", 1, true), "29 s: 1 s left")
+clock = clock + 1
+HA.onHelpSpeak(alice, 7, "onde fica a arena")
+local q1b = H.decode((files["helpai.queue"] or ""):match("[^\n]+"))
+check(q1b ~= nil and q1b.text == "onde fica a arena", "30 s: the next question goes")
+HA.onHelpSpeak(alice, 7, "onde fica a loja")
+check(alice.got[#alice.got].text:find("ainda está pensando", 1, true) ~= nil, "a second one while Ember thinks is told so")
+files["helpai.queue"] = nil
+files["helpai.answers"] = H.encode({id = q1b and q1b.id or "", guid = 101, status = "busy", text = ""}) .. "\n"
+HA.poll()
+check(alice.got[#alice.got].text:find("ocupada", 1, true) ~= nil, "busy is told to a plain question")
 
 -- an automatic question that the sidecar refuses: nothing said; an explicit one: told
 clock = clock + 30

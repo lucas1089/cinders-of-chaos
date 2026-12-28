@@ -13,7 +13,8 @@
 --   legendary copy of it appears next to the corpse (cfg.ambush).
 -- * Client (game_monsterbar): {"action":"query","data":{"cid":N}} when the player targets a creature,
 --   answered with {"action":"info","data":{"cid","tier","label","role","level","mods":["Blazing",..],"mult":{..}}}
---   (role: "guardian" for a rift guardian, "omen" for an Omen guardian; level: ChaosLoot.monsterLevel).
+--   (role: "guardian" for a rift guardian, "omen" for an Omen guardian, "miniboss" for a named mini boss
+--   (ChaosMarkMiniboss); a boss without modifiers is pushed too, so its name is coloured before it is attacked; level: ChaosLoot.monsterLevel).
 --
 -- Not verified on a running server. Assumed engine API: EventCallback onSpawn (Monster:onSpawn in
 -- data/events/scripts/monster.lua), onGainExperience (arg 3 modifiable), CreatureEvent "death" and
@@ -351,15 +352,28 @@ local function applyMods(monster, mods)
 	monster:registerEvent("ChaosModTaken")
 end
 
+-- O1220: the named mini bosses (Ashen Rite, Ember Descent, Champion Hunt, the tales' elites): their scripts mark them
+-- right after the creation, the monster bar gives them a look of their own. The table outlives a reload.
+ChaosMinibossIds = ChaosMinibossIds or {}
+function ChaosMarkMiniboss(monster)
+	for id in pairs(ChaosMinibossIds) do
+		if not Monster(id) then
+			ChaosMinibossIds[id] = nil -- removed without a death (a run that ended)
+		end
+	end
+	ChaosMinibossIds[monster:getId()] = true
+end
+
 -- the monster bar's role of a creature: "omen" (an Omen guardian) or "guardian" (a rift guardian), read from
--- rift.lua's run of the monster (ChaosRift.monsterRun, run.bossIds); nil for every other monster
+-- rift.lua's run of the monster (ChaosRift.monsterRun, run.bossIds), "miniboss" (ChaosMarkMiniboss); nil for every
+-- other monster
 local function roleOf(creature)
 	local rift = ChaosRift
 	local run = rift and rift.monsterRun and rift.monsterRun[creature:getId()]
 	if run and run.bossIds and run.bossIds[creature:getId()] then
 		return run.omen and "omen" or "guardian"
 	end
-	return nil
+	return ChaosMinibossIds[creature:getId()] and "miniboss" or nil
 end
 
 -- the level the monster bar shows: the one on the nameplate (engine getDisplayLevel, set by monster_levels.lua: the
@@ -415,6 +429,18 @@ local function sendInfo(player, creature)
 	})
 end
 
+-- the players in view get a monster's info once and again every 15 s, so the client can label it; `sent`: player id -> time
+local function pushInfo(monster, sent)
+	local now = os.time()
+	for _, p in ipairs(Game.getSpectators(monster:getPosition(), false, true, 10, 10, 8, 8)) do
+		local pid = p:getId()
+		if not sent[pid] or now - sent[pid] >= 15 then
+			sent[pid] = now
+			sendInfo(p, monster)
+		end
+	end
+end
+
 local function tick(id)
 	local monster = Monster(id)
 	local s = state[id]
@@ -425,16 +451,8 @@ local function tick(id)
 	local key = s.mods[(s.step - 1) % #s.mods + 1]
 	local m = ChaosMods[key]
 	monster:getPosition():sendMagicEffect(m.effect)
-	-- push the tier and modifiers to players in view (resent every 15 s) so the client can label the monster
 	s.sent = s.sent or {}
-	local now = os.time()
-	for _, p in ipairs(Game.getSpectators(monster:getPosition(), false, true, 10, 10, 8, 8)) do
-		local pid = p:getId()
-		if not s.sent[pid] or now - s.sent[pid] >= 15 then
-			s.sent[pid] = now
-			sendInfo(p, monster)
-		end
-	end
+	pushInfo(monster, s.sent)
 	for _, k in ipairs(s.mods) do
 		local mod = ChaosMods[k]
 		if mod.onTick then
@@ -537,6 +555,34 @@ for _, tier in ipairs({"magic", "rare", "legendary", "boss"}) do
 	ev:register()
 end
 
+-- O1220: a boss has no modifiers, so no tick pushes it: its think does, every BOSS_PUSH_MS. [boss id] = {at, sent}
+local BOSS_PUSH_MS = 2000
+local bossPush = {}
+local bossLabel = CreatureEvent("ChaosBossLabel")
+function bossLabel.onThink(creature, interval)
+	local id = creature:getId()
+	if id == 0 or creature:getMaster() then
+		return true
+	end
+	local b = bossPush[id]
+	if not b then
+		for old in pairs(bossPush) do
+			if not Monster(old) then
+				bossPush[old] = nil
+			end
+		end
+		b = {wait = 0, sent = {}}
+		bossPush[id] = b
+	end
+	b.wait = b.wait - (interval or 1000)
+	if b.wait <= 0 then
+		b.wait = BOSS_PUSH_MS
+		pushInfo(creature, b.sent)
+	end
+	return true
+end
+bossLabel:register()
+
 local spawnCb = EventCallback
 spawnCb.onSpawn = function(self, position, startup, artificial)
 	if pendingTier then
@@ -546,6 +592,9 @@ spawnCb.onSpawn = function(self, position, startup, artificial)
 	end
 	if isDisplaySpot(position) then
 		return true
+	end
+	if not self:getMaster() and isBoss(self) then
+		self:registerEvent("ChaosBossLabel")
 	end
 	if eligible(self, position) then
 		local roll = math.random(10000)
@@ -588,6 +637,7 @@ function death.onDeath(creature, corpse, killer, mostDamageKiller, lastHitUnjust
 	ChaosTierDead[id].depth = s and s.depth or 0 -- > 0: an ambush copy (achievements.lua counts ambushes survived)
 	addEvent(function(cid) ChaosTierDead[cid] = nil end, 10000, id)
 	state[id] = nil
+	ChaosMinibossIds[id] = nil
 	if s and s.mods then
 		for _, key in ipairs(s.mods) do
 			local mod = ChaosMods[key]
