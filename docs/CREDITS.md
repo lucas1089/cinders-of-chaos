@@ -1357,8 +1357,8 @@ Sources the art tools record in their `*sources.csv` files. `check_credits.py` c
   builder .obd files on the owner's Drive (folders "random" and "obd+"), supplied by the owner, source pack unnamed.
   `client/tools/sprites/art_import/pack37_looks_sources.csv` names each look's file and md5. Import-only: the sheets
   are never committed; the art ships only inside the pair (and the website's outfit images, tier donor).
-- **set35 icons**: the free Raven Fantasy Icons set above (its 32 x 32 full sheet). Pair 35 ring and necklace looks,
-  `client/tools/sprites/gen_jewelry_art.py`; `art_import/jewelry_sources.csv` names each pick by this label.
+- **set35 icons**: the free Raven Fantasy Icons set above (its 32 x 32 full sheet). Ring and necklace looks of pairs 35 to 125; from
+  pair 126 our own code draws them (`client/tools/sprites/jewelry_code_art.py`, O1241).
 - **sfx impact**, **sfx rpg**, **sfx interface**, **sfx scifi**, **freesound**: the internal labels of the four sound packs above
   (Impact Sounds, RPG Audio, Interface Sounds, Sci-fi Sounds), and of the Freesound recordings among them (O1036, the source column is
   the Freesound sound id). `client/tools/sfx_sources.csv` names each sound's pack by
