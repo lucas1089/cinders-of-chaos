@@ -340,6 +340,9 @@ local function spawnChampions(run)
 			if ChaosApplyTier then
 				pcall(ChaosApplyTier, m, "legendary")
 			end
+			if ChaosMarkMiniboss then
+				ChaosMarkMiniboss(m) -- its own bar (O1220)
+			end
 			m:registerEvent("ChaosMiniEventMonster")
 			m:registerEvent("ChaosMiniEventMonsterDeath")
 			run.champions[m:getId()] = {place = place, max = math.max(1, m:getMaxHealth())}

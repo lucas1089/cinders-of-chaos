@@ -552,6 +552,9 @@ function T.raiseElite(player, t, step)
 	if tier and ChaosApplyTier then
 		pcall(ChaosApplyTier, m, tier)
 	end
+	if ChaosMarkMiniboss then
+		ChaosMarkMiniboss(m) -- its own bar (O1220)
+	end
 	local id = m:getId()
 	T.elites[key] = {id = id, at = now}
 	local lang = T.langOf(player)

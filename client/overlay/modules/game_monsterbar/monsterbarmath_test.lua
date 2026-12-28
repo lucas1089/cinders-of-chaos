@@ -93,6 +93,20 @@ panel = { x = 0, y = 0, width = 700, height = 600 }
 top, offset = M.place(panel, { left = 0, right = 700, top = 0, bottom = 600 }, W, H, nil, { plate })
 eq(top, 125 + M.GAP, 'narrow: below the plate')
 -- an empty or hidden rect changes nothing
+do -- O1220: a 960 px window, the boss bar between the character plate and the floating minimap
+  local p = { x = 0, y = 0, width = 960, height = 540 }
+  local plate = { x = 13, y = 12, width = 246, height = 84 }
+  local lim = M.clipMap(p, { left = 0, right = 960, top = 51, bottom = 470 }, { x = 691, y = 7, width = 262, height = 222 })
+  eq(lim.right, 691, 'the row ends at the minimap')
+  eq(M.clipMap(p, { right = 960, top = 51 }, { x = 691, y = 300, width = 262, height = 200 }).right, 960, 'a minimap lower down')
+  eq(M.clipMap(p, { right = 960, top = 51 }, nil).right, 960, 'no minimap')
+  local room = M.rowRoom(p, lim, plate, 396)
+  eq(room, 691 - 259 - M.GAP, 'beside the plate')
+  eq(M.rowRoom(p, lim, plate, 500), 691, 'no room beside it: the whole view, under the plate')
+  local _, off = M.place(p, lim, room, 80, 34, { plate }, M.GAP)
+  eq(480 + off - math.floor(room / 2) >= 259 and 480 + off + math.floor(room / 2) <= 691, true, 'clear of both')
+end
+
 top, offset = M.place(panel, { left = 0, right = 700, top = 0, bottom = 600 }, W, H, nil, { { x = 0, y = 0, width = 0, height = 0 } })
 eq(top, M.GAP, 'empty rect ignored')
 
