@@ -1806,6 +1806,11 @@ local function hallPortalNear(origin)
 	if not (cfg and cfg.ids and cfg.aid) then
 		return nil
 	end
+	-- O1216: a world with a portal court has one, there
+	local court = ChaosCityPortals and ChaosCityPortals.inCourt and ChaosCityPortals.inCourt()
+	if court then
+		return court.guildhall
+	end
 	local best, bd
 	for dx = -HALL_SEARCH, HALL_SEARCH do
 		for dy = -HALL_SEARCH, HALL_SEARCH do

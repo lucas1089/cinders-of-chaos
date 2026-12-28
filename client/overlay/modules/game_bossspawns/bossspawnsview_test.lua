@@ -46,7 +46,7 @@ eq(V.levelText({}), '', 'no level')
 eq(V.coords({ x = 1, y = 2, z = 3 }), '1, 2, 3', 'coords')
 eq(V.coords(nil), '', 'no coords')
 eq(V.where({ p = { x = 1, y = 2, z = 3 }, ln = 'x' }), '1, 2, 3', 'where: coords first')
-eq(V.where({ ln = 'Portals at every temple' }), 'Portals at every temple', 'where: note')
+eq(V.where({ ln = 'Portals in the main city' }), 'Portals in the main city', 'where: note')
 eq(V.where(nil), '', 'where: nothing')
 eq(V.tooltip({ n = 'Vhalkareth', tx = 'Random raid', ago = 60, by = 'Hero', kills = 2, p = { x = 1, y = 2, z = 3 } }, 0),
   'Vhalkareth\nRandom raid\nLast kill: 1m ago by Hero (2 kills)\nPosition: 1, 2, 3', 'tooltip')

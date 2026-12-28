@@ -800,6 +800,7 @@ jobs:
           # the eight Vol. 5 swaps of pair 122 (O1060, not built yet): a synthetic set (a three-sheet sequence, a hold, a loop twice, three missiles) built into a synthetic step 8 output and read back, missiles 2 / 14 / 3 in place, the refusals, the committed table, sums, old sums, ids file, tags and HD rows (no pack picture in git)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_mega5_fx.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_ground_fix_fx.py check
           # the art of the new spells of every class (O982, pair 121): drawn by code, the line specs, tables, sums, ids file and tags in their blocks (effects 9309-9756, missiles 364-419); the pair builder on a synthetic pair
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_new_spell_fx.py check
@@ -1683,6 +1684,10 @@ jobs:
       - name: Fixed side panel option (base patch 0274, O1199)
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/fixedpanel_patch_test.py
+
+      - name: Flat items under the creatures (base patch 0276, O1216)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/flat_items_patch_test.py
 
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
@@ -3748,6 +3753,7 @@ jobs:
           python3 -I tools/ci/run_parallel.py --name areaplan <<'EOF'
           python3 -I server/tools/world_gen_test.py   # world generator (O855): continents, cities, houses, sewers, linked hunts, travel from the temples
           python3 -I server/tools/campaign_shape_test.py   # the campaign's hunts are webs of rooms (O1110): spine, arms, loops, boss room, noise, copies
+          python3 -I server/tools/campaign_look_test.py   # the look of the campaign world on small tiles (O1216): roulettes in one court, the tree hides nobody, floors seen, opened ways, sand coasts
           python3 -I server/tools/campaign_spec_test.py   # the committed campaign world held to its rules without a build (O1085)
           python3 -I server/tools/world_extras.py check   # the maps sent from the Forge keep their rules (O1145)
           python3 -I server/tools/map_mechs_test.py   # mechanisms of a sent map (O1147): every kind, each refusal, the chest's worth, from the map to the Lua the server reads
@@ -4686,6 +4692,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/forge_objects.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Vol. 5 swaps of pair 122 sit at their ids (gen_mega5_fx.py live, O1060; pending before: missiles 2, 3, 14 in their pair 121 form)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_mega5_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The redrawn Plague Pit and Caltrop Scatter (gen_ground_fix_fx.py live; pending until pair 127)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_ground_fix_fx.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The 502 restored art_items pieces draw (restore_art_items.py check, pair 102, O879; pending before)
           python3 -I chaos/client/tools/sprites/restore_art_items.py check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Every map editor brush and palette id draws in the pair (check_editor_palette.py --dat, O879; blank ids pending before pair 102)

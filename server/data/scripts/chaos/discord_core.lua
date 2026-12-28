@@ -105,7 +105,7 @@ function D.worldBossSpawn(cfg, bossName, minLevel)
 		fields[1] = {name = "Level", value = tostring(minLevel) .. "+", inline = true}
 	end
 	return event(cfg, "worldboss_spawn", "World boss: " .. tostring(bossName),
-		string.format("%s stirs. The portals next to the temples are open.", tostring(bossName)), fields)
+		string.format("%s stirs. The portals in the main city are open.", tostring(bossName)), fields)
 end
 
 -- kind: worldboss_kill | ascended_kill | cinderheart_kill

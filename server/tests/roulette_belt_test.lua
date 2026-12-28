@@ -278,6 +278,51 @@ for n, s in ipairs(SCRIPTS) do
 	ok(paid > 0, s[3] .. ": the rounds had plain prizes")
 end
 
+-- ---------------------------------------------------------------- the hall of the roulettes (O1216): the lever in the middle of the strip
+-- owner 2026-12-28: "coloque ela na parte mais escura": the items pass the lever by, a spin leaves it and the prizes on show alone
+for n, s in ipairs(SCRIPTS) do
+	local old = s[1]
+	local c, y, half = {}, 300 + 20 * n, math.floor((#old.roulettePositions + 1) / 2)
+	for k, v in pairs(old) do c[k] = v end
+	c.roulettePositions = {}
+	for x = 1, 2 * half + 1 do
+		if x ~= half + 1 then c.roulettePositions[#c.roulettePositions + 1] = Position(100 + x, y, 8) end
+	end
+	ChaosRouletteStrips[c.actionId] = c.roulettePositions
+	c.at = Position(100 + half + 1, y, 8)
+	c.item = lay(c.at, newItem(c.lever.left))
+	local shown = {}
+	for x = 0, 2 * half + 2 do
+		local item = newItem(2160, 5)
+		item:setActionId(R.AID)
+		shown[#shown + 1] = lay(Position(100 + x, y - 2, 8), item)
+	end
+	local win = s[3] == "boss" and 7 or #c.roulettePositions
+	local p = newPlayer(9000 + n, c.playItem.count)
+	math.randomseed(50 + n)
+	R.pull(p, c.item, c.at, c, win, s[3], s[4])
+	local prize, busy, passed = drawn(c), 0, {}
+	for _, d in ipairs(R.belts[c.actionId].delays) do
+		run(NOW + d)
+		if #cell(c.at).items ~= 1 then busy = busy + 1 end
+		for i, pos in ipairs(c.roulettePositions) do passed[i] = passed[i] or #cell(pos).items > 0 end
+	end
+	local all = true
+	for i = 1, #c.roulettePositions do all = all and passed[i] end
+	ok(all, s[3] .. " in the hall: the items run over both sides of the lever")
+	eq(busy, 0, s[3] .. " in the hall: no item ever lies on the lever")
+	local top = cell(c.roulettePositions[win]).items[1]
+	eq(top and top.id, prize.itemId, s[3] .. " in the hall: the winning tile shows the drawn prize")
+	run()
+	eq(#onStrip(c), 0, s[3] .. " in the hall: nothing stays on the strip")
+	ok(#p.bag > 0, s[3] .. " in the hall: the prize is paid")
+	ok(cell(c.at).items[1] == c.item and c.item.id == c.lever.left, s[3] .. " in the hall: the lever stands and is free")
+	local gone = 0
+	for _, i in ipairs(shown) do if i.gone then gone = gone + 1 end end
+	eq(gone, 0, s[3] .. " in the hall: the prizes on show stay")
+	ChaosRouletteStrips[c.actionId] = old.roulettePositions
+end
+
 local boss = SCRIPTS[1]
 local STORE = BOSS.rouletteOptions.rouletteStorage
 

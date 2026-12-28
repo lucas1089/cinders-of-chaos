@@ -82,7 +82,7 @@ A step by step path for new players: where to hunt in each level bracket, which 
 
 - **Where to hunt.** Aeliana (280-310), grothar (300-335), fangclaw (305-390), Hollow Crypt (300-400), Wanwick Cloister (370-430), Brinescar Strand (390-450), Rustcog Warrens (420-480), Mossgrave Tangle (450-506) and, close to 500, Widowmere (480-640).
 ::: if worldboss.on
-- **World bosses.** Level {{worldboss.minLevel}}. One at a time at {{worldboss.times}} (server time); the portals open beside the temples. See [Bosses](wiki:guide:bosses).
+- **World bosses.** Level {{worldboss.minLevel}}. One at a time at {{worldboss.times}} (server time); the portals open in the main city. See [Bosses](wiki:guide:bosses).
 ::: end
 - **Rifts.** Tier 4 at level {{rift.level4}}, tier 5 at {{rift.level5}}. From tier {{rift.omenMinTier}} Omens appear: {{rift.omenKeyCost}} fragments make an Omen key.
 - **Merciless Trial** at level {{trial.mercilessLevel}}. That level also brings the first Orb of Grafting goal.

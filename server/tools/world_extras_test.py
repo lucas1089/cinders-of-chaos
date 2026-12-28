@@ -48,7 +48,7 @@ def world(out):
     walk = set(ground)
     ground[(40010, 40010, 7)]['items'].append((WALL, {}))
     walk.discard((40010, 40010, 7))
-    w = dict(spec=dict(id='campaign_world', name='Test', _seed=1), tiles=ground, walk=walk, house_of={}, doors={}, houses=[dict(id=196)],
+    w = dict(spec=dict(id='campaign_world', name='Test', _seed=1), tiles=ground, walk=walk, areas=[], house_of={}, doors={}, houses=[dict(id=196)],
              towns=[(1, 'Brenmoor', (40005, 40005, 7))],
              conts=[dict(cities=[dict(id='brenmoor', name='Brenmoor', town=1, landing=(40020, 40020, 7), temple=(40005, 40005, 7),
                                       tp_portals=[dict(at=[40020, 40016, 7])])])])

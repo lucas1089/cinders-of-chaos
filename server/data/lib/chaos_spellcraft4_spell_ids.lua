@@ -17,12 +17,9 @@ ChaosSpellcraft4SpellIds = {
 		nsf_mystic_brittle = {id = 9939, dx = 0, dy = 0, ms = 1600, el = "ice", src = "sc4_frost_breath_chill"},
 		nsf_mystic_cage_bolt = {id = 9831, dx = 0, dy = 0, ms = 1300, el = "energy", src = "sc4_plasma_cell_burst"},
 		nsf_mystic_frost_lattice = {id = 9822, dx = 0, dy = 0, ms = 1300, el = "ice", src = "sc4_hoarfrost_bomb"},
-		nsf_necromancer_enfeeble = {id = 9932, dx = 0, dy = 0, ms = 1600, el = "death", src = "sc4_bat_cursed_mark"},
 		nsf_necromancer_throne_spikes = {id = 9842, dx = 0, dy = 0, ms = 1200, el = "physical", src = "sc4_stonefang_spike"},
-		nsf_templar_censer = {id = 9799, dx = 1, dy = 1, ms = 2400, el = "fire", src = "sc4_pyre_compass"},
 		nsf_templar_fervor_ring = {id = 9782, dx = 0, dy = 0, ms = 2400, el = "holy", src = "sc4_seraph_plume_ring"},
 		nsf_templar_pyre_oath = {id = 9770, dx = 1, dy = 1, ms = 2400, el = "fire", src = "sc4_ignis_mantilla"},
-		nsf_thief_cloak = {id = 9758, dx = 0, dy = 1, ms = 2400, el = "death", src = "sc4_bat_swarm_cloak"},
 		nsf_thief_clone = {id = 9902, dx = 0, dy = 0, ms = 1300, el = "death", src = "sc4_eclipse_mirror_crack"},
 		nsf_thief_moondrop = {id = 9849, dx = 0, dy = 0, ms = 1300, el = "death", src = "sc4_void_pinhole"},
 		nsf_thief_shadowcut = {id = 9838, dx = 0, dy = 0, ms = 1500, el = "death", src = "sc4_sanguine_spurt"},
@@ -33,6 +30,5 @@ ChaosSpellcraft4SpellIds = {
 	heads = {
 	},
 	missiles = {
-		nsf_mystic_static_orb = {id = 443, fb = 5, el = "energy", src = "sc4_tesla_tri_orb"},
 	},
 }
