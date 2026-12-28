@@ -41,10 +41,10 @@ S.FRAMES = {
   miniboss  = { extra = 60, marks = 2 },
   nemesis   = { extra = 60, marks = 2 },
   guardian  = { extra = 60, marks = 2, crest = true },
-  boss      = { extra = 120, marks = 3, crest = true },
-  omen      = { extra = 120, marks = 3, crest = true },
+  boss      = { extra = 120, marks = 4, crest = true },
+  omen      = { extra = 120, marks = 4, crest = true },
 }
-S.MAX_MARKS = 3
+S.MAX_MARKS = 4
 S.BASE_W, S.BASE_W_MOBILE = 360, 440 -- the bar of monsterbar.otui
 S.CARD_H, S.CARD_H_MOBILE = 52, 64
 
@@ -64,10 +64,15 @@ function S.frame(key, mobile)
     rise = 12, side = 38, border = 40, height = cardH + 24, marks = f.marks, gap = f.crest and 34 or 14 }
 end
 
+-- the least width of a look: a framed bar gives up to 40 px of the base width so it stays between the plate and the minimap
+S.GIVE = 40
+function S.leastWidth(frame, mobile)
+  return (mobile and S.BASE_W_MOBILE or S.BASE_W) - (frame.gap and S.GIVE or 0)
+end
+
 -- the width of the bar in a view of `room` pixels: the look's extra width goes first when the ends would leave the view
 function S.fitWidth(frame, mobile, room)
-  local base = mobile and S.BASE_W_MOBILE or S.BASE_W
-  return math.max(base, math.min(frame.width, math.floor((room or math.huge) - 2 * frame.side)))
+  return math.max(S.leastWidth(frame, mobile), math.min(frame.width, math.floor((room or math.huge) - 2 * frame.side)))
 end
 
 -- x of the notch `i` of `marks` on a fill of `width` pixels, nil when the look has fewer

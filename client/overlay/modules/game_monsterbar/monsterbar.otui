@@ -173,6 +173,9 @@ Panel
   MonsterBarMark
     id: mark3
 
+  MonsterBarMark
+    id: mark4
+
   Label
     id: percent
     anchors.centerIn: barBack

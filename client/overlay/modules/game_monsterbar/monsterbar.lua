@@ -80,7 +80,13 @@ local function setMods(mods)
   box:setVisible(box:getChildCount() > 0)
 end
 
--- the part of the game view that is on screen (MonsterBarMath.screenLimits) and the map panel, nil before the game shows
+local function shownRect(id)
+  local w = rootWidget:recursiveGetChildById(id)
+  return w and w:isVisible() and w:getRect() or nil
+end
+
+-- the map panel, the part of it that is on screen (MonsterBarMath.screenLimits, up to the minimap) and the character
+-- plate (game_chaoshud) when it shows; nil before the game shows
 local function view()
   local gi = modules.game_interface
   local mapPanel = window and window:getParent()
@@ -88,17 +94,20 @@ local function view()
   if not mapPanel or not root then
     return nil
   end
-  return mapPanel:getRect(), MonsterBarMath.screenLimits(root:getRect(), function(id)
+  local panel = mapPanel:getRect()
+  local limits = MonsterBarMath.screenLimits(root:getRect(), function(id)
     local w = root:getChildById(id)
     if w and w:isVisible() and w:getWidth() > 0 and w:getHeight() > 0 then
       return w:getRect()
     end
   end)
+  return panel, MonsterBarMath.clipMap(panel, limits, shownRect('minimapWindow')), shownRect('chaosHud')
 end
 
 -- the bar's width for the look and the view, and the notches on it
-local function fitFrame(panel, limits)
-  local room = panel and MonsterBarMath.room(panel, limits) or nil
+local function fitFrame(panel, limits, plate)
+  local least = S.leastWidth(frame, isMobile()) + 2 * frame.side
+  local room = panel and MonsterBarMath.rowRoom(panel, limits, plate, least) or nil
   local width = S.fitWidth(frame, isMobile(), room)
   if window:getWidth() == width then
     return false
@@ -245,23 +254,22 @@ end
 
 -- at the top of the part of the game view that is on screen (MonsterBarMath.place)
 local function place()
-  local panel, limits = view()
+  local panel, limits, plate = view()
   if not panel then
     return
   end
-  if fitFrame(panel, limits) then
+  if fitFrame(panel, limits, plate) then
     placeMarks()
     if lastPercent then
       drawHealth(lastPercent)
     end
   end
   local avoid = {}
-  local plate = rootWidget:recursiveGetChildById('chaosHud') -- the character plate (game_chaoshud)
-  if plate and plate:isVisible() then
-    avoid[#avoid + 1] = plate:getRect()
+  if plate then
+    avoid[#avoid + 1] = plate
   end
   local top, offset = MonsterBarMath.place(panel, limits, window:getWidth() + 2 * (frame.gap and frame.side or 0),
-    window:getHeight(), frame.gap, avoid)
+    window:getHeight(), frame.gap, avoid, MonsterBarMath.GAP)
   if window:getMarginTop() ~= top then
     window:setMarginTop(top)
   end
