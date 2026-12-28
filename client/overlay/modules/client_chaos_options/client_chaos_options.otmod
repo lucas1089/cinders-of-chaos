@@ -1,9 +1,9 @@
 Module
   name: client_chaos_options
-  description: Settings (UI revamp batch 13, audit H4) - one window with a side rail for every setting of the client and the game - General, Graphics, Interface and Hotkeys of the base Options (mirrored in kit controls, the base window stays the store), Sound, Accessibility, Damage Numbers, Buff Bar, Layout and Performance; System > Options
+  description: Settings (UI revamp batch 13, audit H4) - one window with a side rail for every setting of the client and the game - General, Graphics, Interface and Hotkeys of the base Options (mirrored in kit controls, the base window stays the store), Sound, Accessibility, Damage Numbers, Buff Bar, Layout and Performance; a search finds an option of any page (O1220); System > Options
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ optionsmirror, options ]
+  scripts: [ optionsmirror, optionssearch, options ]
   dependencies:
     - client_chaos_theme
   autoload: true

@@ -239,12 +239,52 @@ SetLinkRow < ChaosKitCard
     $mobile:
       width: 140
 
+// ------------------------------------------------------------ the search (O1220, options.lua)
+// a result: the option's name, under it the page and the section it is on. Not focusable, as the rail (above)
+SetResult < ChaosKitRow
+  height: 40
+  margin-bottom: 2
+  focusable: false
+  $mobile:
+    height: 44
+
+  ChaosKitLabel
+    id: name
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-top: 3
+    margin-left: 8
+    margin-right: 8
+    height: 18
+    text-align: left
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: path
+    anchors.top: name.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin-left: 8
+    margin-right: 8
+    height: 16
+    text-align: left
+    phantom: true
+
+// the frame round the option a result led to, for a moment
+SetFound < UIWidget
+  anchors.fill: parent
+  border-width: 1
+  border-color: #ec8233
+  focusable: false
+  phantom: true
+
 // ------------------------------------------------------------ the window
 ChaosKitMainWindow
   id: settingsWindow
   size: 880 600
   !text: tr('Settings')
-  @onEscape: modules.client_chaos_options.closeSettings()
+  @onEscape: modules.client_chaos_options.escape()
   // the phone interface is 960 x 540
   $mobile:
     size: 920 524
@@ -343,11 +383,26 @@ ChaosKitMainWindow
     margin-left: 12
     phantom: true
 
+    // the search field: from two letters on, the results take the place of the page
+    ChaosKitTextEdit
+      id: searchEdit
+      anchors.top: parent.top
+      anchors.right: parent.right
+      margin-top: 7
+      width: 230
+      max-text-length: 40
+      !placeholder: tr('Search an option')
+      @onTextChange: modules.client_chaos_options.onSearch()
+      $mobile:
+        margin-top: 3
+        width: 250
+
     ChaosKitHeading
       id: pageTitle
       anchors.top: parent.top
       anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.right: searchEdit.left
+      margin-right: 12
       height: 20
       text-align: left
 
@@ -355,8 +410,9 @@ ChaosKitMainWindow
       id: pageSub
       anchors.top: pageTitle.bottom
       anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.right: searchEdit.left
       margin-top: 2
+      margin-right: 12
       height: 16
       text-align: left
 
@@ -512,6 +568,41 @@ ChaosKitMainWindow
           height: 32
           text-wrap: true
           text-align: topLeft
+
+      // the results of the search
+      SetScrollPage
+        id: pageSearch
+
+      UIWidget
+        id: searchEmpty
+        anchors.centerIn: parent
+        size: 360 110
+        phantom: true
+        visible: false
+
+        ChaosKitEmptyIcon
+          id: searchEmptyIcon
+          anchors.top: parent.top
+          anchors.horizontalCenter: parent.horizontalCenter
+
+        ChaosKitEmptyTitle
+          id: searchEmptyTitle
+          anchors.top: searchEmptyIcon.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 10
+          height: 18
+          !text: tr('No option found')
+
+        ChaosKitEmptyHint
+          id: searchEmptyHint
+          anchors.top: searchEmptyTitle.bottom
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin-top: 4
+          height: 32
+          text-wrap: true
+          !text: tr('Try another word or a shorter one.')
 
       // a page whose module is not loaded (or not on this device)
       UIWidget

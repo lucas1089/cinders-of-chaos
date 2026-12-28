@@ -12,6 +12,8 @@
 -- client_settings opens its window through openOptions (the hub menu, the hotkeys, toggleShortcuts): the hook sends it
 -- here, a hotkey page still opens the classic window. Closing the Settings window applies what is pending
 -- (client_settings.closeOptions), as the base window's close does.
+-- The search field above the page (O1220) finds an option of any page: optionssearch.lua matches, the entries come from
+-- the same rows the pages are drawn from; a click on a result opens its page on the option.
 -- Host API (modules.client_chaos_options), for the page modules:
 --   settingsPage(key)                  the page widget of a rail entry ('sound' | 'access' | 'numbers' | 'buffs' | 'layout' | 'gamepad')
 --   registerPage(key, hooks) / unregisterPage(key, hooks)   {onShow = function() end, onHide = function() end}
@@ -19,6 +21,7 @@
 --   isHooked()                         the base window's openOptions sends here (client_chaos_rmloptions then stays out)
 
 local M = OptionsMirror
+local S = OptionsSearch
 
 local PAGE = {
   general = 'pageGeneral', graphics = 'pageGraphics', interface = 'pageInterface', hotkeys = 'pageHotkeys',
@@ -44,6 +47,10 @@ local window
 local current = 'general'
 local pageHooks = {}
 local bindings = {}     -- mirrored page key -> list of {kind, base, mirror, label, labelBase}
+local heads = {}        -- base page id -> the section title on its mirrored page
+local searching = false -- the results are shown in place of the page `current`
+local searchIndex       -- the entries of every page while searching
+local found, foundEvent -- the frame round the option a result led to
 local syncing = false
 local refreshEvent
 local original, hooked
@@ -218,6 +225,7 @@ local function buildMirror(key)
   for _, src in ipairs(M.SOURCES[key] or {}) do
     local head = g_ui.createWidget('SetSection', body)
     head:setText(tr(src.label))
+    heads[src.id] = head
     local root = cs and cs.loadedWindows and cs.loadedWindows[src.id]
     local rows, unsupported = {}, true
     if root and ChaosRmlForm and ChaosRmlForm.collect then
@@ -339,10 +347,155 @@ local function showEmpty(key)
   if missing then empty:getChildById('emptyHint'):setText(tr(OWNED[key])) end
 end
 
-local function setPage(key)
+-- ---------------------------------------------------------------- the search (O1220)
+local function foldText(text)
+  local help = modules and modules.game_helpsearch -- loads after this module
+  local core = help and help.HelpCore
+  if core and core.fold then return core.fold(text) end
+  return tostring(text or ''):lower()
+end
+
+local function collected(root)
+  if not root or not ChaosRmlForm or not ChaosRmlForm.collect then return {} end
+  local ok, items = pcall(ChaosRmlForm.collect, root)
+  if not ok or type(items) ~= 'table' then return {} end
+  return (M.plan(items))
+end
+
+-- every option of every page, read from the base pages and the pages of the other modules as they are now
+local function buildIndex()
+  local out = {}
+  local function add(e) out[#out + 1] = e end
+  local cs = base()
+  for _, r in ipairs(M.RAIL) do
+    local page = tr(r.label)
+    add({ key = r.key, name = page, path = tr(M.SUBTITLE[r.key] or ''), more = '' })
+    for _, src in ipairs(M.SOURCES[r.key] or {}) do
+      local place = { key = r.key, page = page, section = tr(src.label), source = src.id }
+      if place.section ~= page then
+        add({ key = r.key, source = src.id, name = place.section, path = page, more = '' })
+      end
+      local root = cs and cs.loadedWindows and cs.loadedWindows[src.id]
+      for _, e in ipairs(S.entries(collected(root), place)) do add(e) end
+    end
+    if r.key == 'hotkeys' then
+      for _, h in ipairs(M.HOTKEYS) do
+        add({ key = r.key, name = tr(h.label), path = page, more = tr(h.hint) })
+      end
+    elseif not M.SOURCES[r.key] then
+      for _, e in ipairs(S.entries(collected(pageWidget(r.key)), { key = r.key, page = page })) do add(e) end
+    end
+  end
+  return out
+end
+
+local function clearFound()
+  if foundEvent then removeEvent(foundEvent) foundEvent = nil end
+  if alive(found) then found:destroy() end
+  found = nil
+end
+
+-- brings the option of a result into view and frames it for a moment
+local function showFound(e)
+  clearFound()
+  local target = not e.source and e.widget or nil
+  for _, b in ipairs(e.source and e.widget and bindings[e.key] or {}) do
+    if b.base == e.widget then target = b.mirror end
+  end
+  if e.source and not e.widget then target = heads[e.source] end
+  if not alive(target) then return end
+  -- the whole row, not only its control
+  local id = target:getId()
+  if e.source and e.widget and (id == 'control' or id == 'button') then target = target:getParent() end
+  local area = target:getParent()
+  while area and area:getClassName() ~= 'UIScrollArea' and area ~= window do area = area:getParent() end
+  if area and area ~= window and area.ensureChildVisible then area:ensureChildVisible(target, { x = 0, y = 60 }) end
+  if not e.widget then return end -- a section title needs no frame
+  found = g_ui.createWidget('SetFound', target)
+  foundEvent = scheduleEvent(function()
+    foundEvent = nil
+    clearFound()
+  end, 2500)
+end
+
+local function openResult(e)
+  setPage(e.key)
+  -- the page was built just now: its rows have their places after the next layout
+  if e.source or e.widget then scheduleEvent(function()
+    if isSettingsOpen(e.key) and not searching then showFound(e) end
+  end, 50) end
+end
+
+local function searchText()
+  local edit = alive(window) and window:recursiveGetChildById('searchEdit')
+  return edit and edit:getText() or ''
+end
+
+-- out of the results: the caller shows a page
+function endSearch()
+  searching, searchIndex = false, nil
+  clearFound()
+  local results = window:recursiveGetChildById('pageSearch')
+  results:setVisible(false)
+  results:getChildById('body'):destroyChildren()
+  window:recursiveGetChildById('searchEmpty'):setVisible(false)
+  if searchText() ~= '' then window:recursiveGetChildById('searchEdit'):setText('') end
+end
+
+local function drawResults()
+  local hits, total = S.find(searchIndex, searchText(), foldText)
+  local body = window:recursiveGetChildById('pageSearch'):getChildById('body')
+  body:destroyChildren()
+  for _, e in ipairs(hits) do
+    local row = g_ui.createWidget('SetResult', body)
+    row.name:setText(e.name)
+    row.path:setText(e.path)
+    row.onClick = function() openResult(e) end
+  end
+  window:recursiveGetChildById('searchEmpty'):setVisible(total == 0)
+  window:recursiveGetChildById('pageSub'):setText(total > #hits and tr('The first %d of %d options.', #hits, total)
+    or total == 1 and tr('1 option found.') or tr('%d options found.', total))
+end
+
+function onSearch()
+  if not alive(window) or not window:isVisible() then return end
+  if not S.active(searchText()) then
+    -- back to the page, with what is typed kept
+    if searching then
+      local typed = searchText()
+      setPage(current)
+      if typed ~= '' then window:recursiveGetChildById('searchEdit'):setText(typed) end
+    end
+    return
+  end
+  if not searching then
+    searching = true
+    searchIndex = buildIndex()
+    clearFound()
+    runHook(current, 'onHide')
+    for _, id in pairs(PAGE) do window:recursiveGetChildById(id):setVisible(false) end
+    window:recursiveGetChildById('emptyState'):setVisible(false)
+    window:recursiveGetChildById('pageSearch'):setVisible(true)
+    window:recursiveGetChildById('pageTitle'):setText(tr('Search'))
+    markRail(nil)
+  end
+  drawResults()
+end
+
+-- Escape: out of the search first, then out of the window
+function escape()
+  if searchText() ~= '' then
+    if searching then setPage(current) else endSearch() end
+    return
+  end
+  closeSettings()
+end
+
+function setPage(key)
   if not alive(window) or not PAGE[key] then return end
   local old = current
-  if old ~= key and window:isVisible() then runHook(old, 'onHide') end
+  if old ~= key and window:isVisible() and not searching then runHook(old, 'onHide') end
+  endSearch()
   current = key
   for k, id in pairs(PAGE) do
     local page = window:recursiveGetChildById(id)
@@ -387,14 +540,15 @@ function openSettings(key)
   window:show()
   window:raise()
   window:focus()
-  if not wasShown or key ~= current then setPage(key) end
+  if not wasShown or key ~= current or searching then setPage(key) end
 end
 
 -- hides the window without applying (the classic window takes over)
 function hideWindow()
   if not alive(window) or not window:isVisible() then return end
   window:hide()
-  runHook(current, 'onHide')
+  if not searching then runHook(current, 'onHide') end
+  endSearch()
 end
 
 function closeSettings()
@@ -402,13 +556,14 @@ function closeSettings()
   local wasShown = window:isVisible()
   window:hide()
   if refreshEvent then removeEvent(refreshEvent) refreshEvent = nil end
-  if wasShown then runHook(current, 'onHide') end
+  if wasShown and not searching then runHook(current, 'onHide') end
+  endSearch()
   for key in pairs(bindings) do
     local page = pageWidget(key)
     local body = page and page:getChildById('body')
     if body then body:destroyChildren() end
   end
-  bindings = {}
+  bindings, heads = {}, {}
   -- applies what is still pending and saves, as the base window's close does
   local cs = base()
   if wasShown and cs and type(cs.closeOptions) == 'function' then
@@ -421,7 +576,7 @@ function closeSettings()
 end
 
 function rail(key)
-  if key ~= current then setPage(key) end
+  if key ~= current or searching then setPage(key) end
 end
 
 -- the hub menu's Options card (the module comes as the first argument: not a page key)
@@ -510,6 +665,7 @@ end
 function terminate()
   if hookEvent then removeEvent(hookEvent) hookEvent = nil end
   if refreshEvent then removeEvent(refreshEvent) refreshEvent = nil end
+  if foundEvent then removeEvent(foundEvent) foundEvent = nil end
   local cs = base()
   if cs and hooked and cs.openOptions == hooked then cs.openOptions = original end
   hooked, original = nil, nil
@@ -517,5 +673,6 @@ function terminate()
   if P and P.setListener then P.setListener(nil) end
   if alive(window) then window:destroy() end
   window = nil
-  bindings, pageHooks = {}, {}
+  bindings, heads, pageHooks = {}, {}, {}
+  searching, searchIndex, found = false, nil, nil
 end
