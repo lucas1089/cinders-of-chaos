@@ -5139,3 +5139,5 @@ id,name,element
 10440,m5_wpn_caltrops_scatter,physical
 10441,m5_boom_gasbomb,earth
 10442,m5_tf_stealth_crouch,death
+10443,gf_pool_poison_3x3,earth
+10444,gf_caltrops_bold,physical

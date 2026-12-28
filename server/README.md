@@ -1108,6 +1108,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
 | 7103390 - 7103399 | Tree jewels (`Chaos.storage.treeJewels`, `tree_jewels_config.lua` `storage`, O949): +0 boss kills since the last jewel (pity), +1 jewels found, +2 jewels set, +3..8 the sockets (seven a key, four bits each), +9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
+| 7104380 - 7104389 | Slaughtering Grounds (`Chaos.storage.slaughterPay`, O1253): +0 the id and +1 the time of the last pay given (`chaos_slaughter_pending`), +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -15897,7 +15898,9 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
   uniques, set pieces and Legendary drops always fit.
 - **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
   half of the single pieces drawn at random. A death is a real death, as in the Tower.
-- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed once its items are
+  saved with the character (O1253): the row's id and time go into storages 7104380 / 7104381, in one transaction with the items and the gold
+  (`player:save()`), then the row is deleted. A crash in between neither loses the pay nor gives it twice; a failed save keeps the row.
   A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
 - **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
   curses. It is paid at once and is never locked.
@@ -17711,7 +17714,7 @@ may be scaled by the server's own monster level system.
 ## Bounty board (`bounty.lua`, `bounty_core.lua`, `bounty_config.lua`, `bounty_pool.lua`, `tools/gen_bounty_pool.py`)
 
 Daily rotating "kill X" contracts that pay gold and orbs (roadmap item 10). Client: `client/overlay/modules/game_bounty`
-(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309),
+(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309, +1 the last bought reroll given back),
 table `chaos_bounty` (`sql/chaos.sql`). It is separate from the base server's task system (`scripts/customs/tasks`,
 opcode 92, storages 187613+): no shared storage, opcode or event; its kills count for both.
 
@@ -17732,6 +17735,16 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   it is idempotent and `--csv FILE` lists every spawned monster with the reason it was taken or left out. At the first
   roll the script drops pool monsters this server does not know (logged as `[ChaosBounty] N pool monster(s) ...`).
   The pool in the repo was generated from the test server's map with the late-game spawns: 708 hunt monsters, 30 bosses.
+- **On a generated world (O1250).** The committed pool is the base map's and every install copies it back, so on the campaign world a contract
+  mostly named a monster that lives nowhere (95 % of them at levels 8-49, over a year of rolls). While a generated world is the running map
+  (`ChaosPlace.installed()`), `bounty.lua` reads `data/world/<mapName>-spawn.xml` once as the scripts load and keeps only the pool monsters in
+  it, with that map's spawn counts (`B.mapSpawns`, `B.onMap`: hunts 6 entries, bosses 1, no respawn above four hours). Rolls and rerolls use that
+  pool. `bounty_pool.lua` stays whole, since the rifts, the Descent and the loot tables read it too: do not shrink it with `spawn-data --write`
+  on a generated world. A band with no boss of the pool on the map gets a hunt in its place. A spawn file that is missing, empty, unreadable or
+  without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
+  the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
+  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. The board does not look at what the character has opened: Acts I to VI are open on foot, but the Confins are sealed by a
+  boss each, and most contracts of level 500 and more name a monster of the Confins. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
 - **Accepting and progress.** Up to 3 contracts at once (`maxActive`); finished ones free the slot but cannot be taken
   again that day; Abandon drops one (progress lost). A kill counts for the players who made it (last hit and most damage,
   a summon's kill for its master) and for their party members within 30 tiles on the same floor (`partyRange`); each
@@ -45497,8 +45510,8 @@ that its last tile is the tile the missile is sent to, so the middle of the pict
   missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
 - **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
   `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 22 figures: 269 274
-  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
-  Static Orb sends the 443, 1 x 1, with no offset.
+  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. From pair 122
+  Static Orb keeps this figure and its offset (owner 2026-12-26).
 - **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
   (`C.TWO_SENDS`) and the other 21 fly the plain line, as before. So the Lua may go out before the engine.
 - **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
@@ -50505,8 +50518,10 @@ for more changes before pair 122.
   bloom or a revive halo on an attack, a halberd swing as a cone or wave. Every pick was cut and looked at locally.
   `data/spells/spellcraft4_spell_overrides.csv` holds the hand rows (`keep` keeps the O993 pick). Out:
   `data/spells/spellcraft4_spell_fx.csv` and `data/lib/chaos_spellcraft4_spell_ids.lua`.
-- **Result.** 23 of 240 names: 11 tiles, 3 buffs, 2 auras, 2 debuffs, 2 hits, 1 heal, 1 area, 1 missile. By line:
-  Monk 6, Mystic 5, Thief 4, Templar 3, Warrior 3, Necromancer 2. No cone or beam: no Vol. 4 set beat its O993 set.
+- **Sent back.** Owner 2026-12-26: Static Orb, Enfeeble, Censer Flare and Cloak of the Guild keep their O993 pick (`keep` rows),
+  and the four Vol. 4 picks they had go to no other name (`RETIRED` in the tool).
+- **Result.** 19 of 240 names: 11 tiles, 3 buffs, 2 hits, 1 aura, 1 debuff, 1 heal. By line:
+  Monk 6, Mystic 4, Thief 3, Templar 2, Warrior 3, Necromancer 1. No cone or beam: no Vol. 4 set beat its O993 set.
 - **Below pair 122 nothing changes.** `chaos_new_spell_fx.lua` reads the Vol. 4 table only while `C.ON4`
   (`chaosClientPair` >= `C.PAIR4` 122). Below it the file is never loaded and every name sends its O993 pick, byte for
   byte. A cone or wave keeps its O993 plain alt. `C.SC4 = false` is a test switch.

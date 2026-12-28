@@ -453,8 +453,10 @@ sudo systemctl start chaos-server
 ```
 `restore.sh` checks the file, loads it into a scratch database and compares it, and only then replaces the game's database. A
 damaged, cut or still encrypted file is refused with the data intact. It needs free disk for one more copy of the database.
-These steps are for the layout of this document, with the system's MariaDB. The Linux kit (`/opt/chaos-trial`) stops its database
-with the game, so `--replace` cannot run there; `--check` can.
+These steps are for the layout of this document, with the system's MariaDB. For the Linux kit (`/opt/chaos-trial`), whose
+MariaDB stops with the game, pass `--kit /opt/chaos-trial` (`restore.sh --kit /opt/chaos-trial --replace DUMP`): it starts
+the kit's MariaDB temporarily on a private socket with `--skip-networking`, runs the same checks and replacement, and shuts
+it down before you run `sudo systemctl start chaos-server`.
 
 Only if the server folder is lost or damaged:
 <!-- ops-restore: data -->

@@ -44,6 +44,9 @@ PAIR = 122
 MARGIN = 1.0
 MIN_SCORE = 3.0
 HAND_MARGIN = 3.0
+# art the owner sent back on 2026-12-26 (Static Orb, Enfeeble, Censer Flare, Cloak of the Guild return to their O993 pick): the rule
+# gives it to no other name, so no other spell changes with them
+RETIRED = {'sc4_tesla_tri_orb', 'sc4_bat_cursed_mark', 'sc4_pyre_compass', 'sc4_bat_swarm_cloak'}
 FIELDS = ['name', 'line', 'role', 'element', 'was', 'was_score', 'art', 'id', 'score', 'reason']
 # role -> [(family, max tiles a side)] of the Vol. 4 catalog
 ROLES = {
@@ -127,7 +130,7 @@ def assign(base_rows=None, cat=None, old_cat=None, hand=None):
     old_cat = M.catalogs() if old_cat is None else old_cat
     hand = overrides() if hand is None else hand
     old_hand = M.overrides()
-    used = {a for a, _ in hand.values() if a != 'keep'}
+    used = {a for a, _ in hand.values() if a != 'keep'} | RETIRED
     pools = {role: candidates(cat, role) for role in ROLES}
     scored = []
     for r in base_rows:

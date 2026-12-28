@@ -305,7 +305,8 @@ function db.query(sql)
 	if sql:find("^INSERT INTO `chaos_slaughter_pending`") then
 		local p, w, k, g = sql:match("VALUES %((%d+), (%d+), (%d+), (%d+)")
 		pid = pid + 1
-		pending[#pending + 1] = {id = pid, player_id = tonumber(p), wave = tonumber(w), keep = tonumber(k), gold = tonumber(g), items = lastItems}
+		pending[#pending + 1] = {id = pid, player_id = tonumber(p), wave = tonumber(w), keep = tonumber(k), gold = tonumber(g), items = lastItems,
+			created_at = tonumber((sql:match(", (%d+)%)$")))}
 	elseif sql:find("^DELETE FROM `chaos_slaughter_pending`") then
 		local id = tonumber(sql:match("`id` = (%d+)"))
 		for i, r in ipairs(pending) do if r.id == id then table.remove(pending, i) break end end
@@ -352,6 +353,9 @@ local function newPlayer(id, name, level)
 	function p:getHealth() return self.hp end function p:getMaxHealth() return 100 end function p:getMaxMana() return 50 end function p:addMana() end
 	function p:getBankBalance() return self.bank end function p:setBankBalance(v) self.bank = v end function p:addExperience(v) self.exp = self.exp + v end
 	function p:addItemEx(i) self.made[#self.made + 1] = i return RETURNVALUE_NOERROR end function p:getInbox() end function p:sendExtendedOpcode() end
+	p.st = {}
+	function p:getStorageValue(k) return self.st[k] or -1 end function p:setStorageValue(k, v) self.st[k] = v end
+	function p:save() return true end
 	function p:getTown() return {getTemplePosition = function() return Position(1, 1, 7) end} end
 	players[id] = p
 	return p
@@ -595,6 +599,97 @@ eq(best["9:0"], nil, "no result of a tester")
 local waiting = 0
 for _, r in ipairs(pending) do if r.player_id == 1 then waiting = waiting + r.gold end end
 eq(waiting, 777, "all of it waits")
+
+-- O1253: the server falls at any point of the pay. What the database holds then (the character's last save, the waiting rows) is what the
+-- next login finds: the pay is there once, whole, never lost and never twice
+do
+	local realQuery, realDecode = db.query, ChaosItemCodec.decode
+	local function fresh(id) -- a character with its saved state: one save is one transaction
+		local p = newPlayer(id, "Fay", 800)
+		p.disk = {bank = 0, got = {}, made = 0, st = {}}
+		return p
+	end
+	local function copy(t) local o = {} for k, v in pairs(t) do o[k] = v end return o end
+	local step, fallAt, fell -- fell: also for a fall inside player:save(), which Chaos.saveCharacter catches
+	local function point() step = step + 1 if step == fallAt then fell = true error("the server falls") end end
+	local function arm(p, saveWorks)
+		for _, name in ipairs({"setStorageValue", "setBankBalance", "addItemEx", "sendTextMessage"}) do
+			local f = p[name]
+			p[name] = function(...) point() local r = f(...) point() return r end
+		end
+		p.save = function(self)
+			point()
+			if not saveWorks() then return false end
+			self.disk = {bank = self.bank, got = copy(self.got), made = #self.made, st = copy(self.st)}
+			point()
+			return true
+		end
+	end
+	local function relog(old)
+		local p = fresh(old.id)
+		p.disk, p.bank, p.got, p.st = old.disk, old.disk.bank, copy(old.disk.got), copy(old.disk.st)
+		for _ = 1, old.disk.made do p.made[#p.made + 1] = {} end
+		return p
+	end
+	db.query = function(sql) point() local r = realQuery(sql) point() return r end
+	ChaosItemCodec.decode = function(id, n) return {id = id, n = n} end
+	local function rows()
+		for i = #pending, 1, -1 do table.remove(pending, i) end
+		pending[1] = {id = 41, player_id = 50, wave = 5, keep = 100, gold = 1000, created_at = 700, items = {{c = "blob", id = 2400, n = 1}, {c = "blob", id = 2401, n = 1}}}
+		pending[2] = {id = 42, player_id = 50, wave = 9, keep = 50, gold = 30, created_at = 900, items = {{c = "blob", id = 2402, n = 1}}}
+	end
+	local points = 0
+	fallAt = 1
+	while true do
+		rows()
+		step, fell = 0, false
+		local p = fresh(50)
+		arm(p, function() return true end)
+		pcall(X.deliver, p)
+		if not fell then break end
+		points = points + 1
+		local at = fallAt
+		fallAt = nil
+		p = relog(p) -- the next login
+		arm(p, function() return true end)
+		X.deliver(p)
+		eq(p.disk.bank, 1030, "a fall at point " .. at .. ": the gold once")
+		eq(p.disk.made, 3, "a fall at point " .. at .. ": every item once")
+		eq(#pending, 0, "a fall at point " .. at .. ": no row is left")
+		X.deliver(p)
+		eq(p.bank, 1030, "and nothing more later")
+		fallAt = at + 1
+	end
+	ok(points == 30, "the server fell at every step of the pay: " .. points)
+	-- a save that fails: the row stays, the items are not given again, the next try settles it; a fall before that loses nothing
+	fallAt = nil
+	rows()
+	local works = false
+	local p = fresh(50)
+	arm(p, function() return works end)
+	X.deliver(p)
+	eq(#pending, 2, "not saved: both rows stay")
+	eq(p.bank, 1000, "the second waits")
+	X.deliver(p)
+	eq(p.bank, 1000, "the first is not given again")
+	local after = relog(p)
+	arm(after, function() return true end)
+	X.deliver(after)
+	eq(after.disk.bank, 1030, "a fall after a failed save: the gold once")
+	eq(after.disk.made, 3, "a fall after a failed save: every item once")
+	works = true
+	rows()
+	X.deliver(p)
+	eq(p.disk.bank, 1030, "the save works again: the gold once")
+	eq(p.disk.made, 3, "the save works again: every item once")
+	eq(#pending, 0, "the save works again: no row is left")
+	-- a row number used again (an emptied table) is another pay
+	pending[1] = {id = 42, player_id = 50, wave = 1, keep = 100, gold = 5, created_at = 901, items = {}}
+	X.deliver(p)
+	eq(p.disk.bank, 1035, "the same number at another time is given")
+	db.query, ChaosItemCodec.decode = realQuery, realDecode
+	players[50] = nil
+end
 
 -- a slot is built again for the next run, and the window has its data
 ask(b, "query")
