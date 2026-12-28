@@ -12,7 +12,7 @@
 -- client_settings opens its window through openOptions (the hub menu, the hotkeys, toggleShortcuts): the hook sends it
 -- here, a hotkey page still opens the classic window. Closing the Settings window applies what is pending
 -- (client_settings.closeOptions), as the base window's close does.
--- The search field above the page (O1220) finds an option of any page: optionssearch.lua matches, the entries come from
+-- The search field above the page (O1256) finds an option of any page: optionssearch.lua matches, the entries come from
 -- the same rows the pages are drawn from; a click on a result opens its page on the option.
 -- Host API (modules.client_chaos_options), for the page modules:
 --   settingsPage(key)                  the page widget of a rail entry ('sound' | 'access' | 'numbers' | 'buffs' | 'layout' | 'gamepad')
@@ -347,7 +347,7 @@ local function showEmpty(key)
   if missing then empty:getChildById('emptyHint'):setText(tr(OWNED[key])) end
 end
 
--- ---------------------------------------------------------------- the search (O1220)
+-- ---------------------------------------------------------------- the search (O1256)
 local function foldText(text)
   local help = modules and modules.game_helpsearch -- loads after this module
   local core = help and help.HelpCore

@@ -797,7 +797,7 @@ end
 
 local language
 
--- the search of the Settings window (O1220), as a player types it: the results, a result opened on its page, nothing found
+-- the search of the Settings window (O1256), as a player types it: the results, a result opened on its page, nothing found
 local function settingsSearchTour(view, done)
   closeStrayWindows()
   local options = modules.client_chaos_options

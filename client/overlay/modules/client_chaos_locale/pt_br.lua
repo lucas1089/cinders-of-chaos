@@ -8585,14 +8585,14 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Log in to set the numbers of a character."] = "Entre no jogo para ajustar os números de um personagem.",
   ["Go to Interface"] = "Ir para Interface",
   ["The number font and numbers that follow their creature are on the Interface page."] = "A fonte dos números e os números que seguem a criatura ficam na página Interface.",
-  -- O1220: the search of the Settings window
+  -- O1256: the search of the Settings window
   ["Search an option"] = "Procurar uma opção",
   ["No option found"] = "Nenhuma opção encontrada",
   ["Try another word or a shorter one."] = "Tente outra palavra ou uma mais curta.",
   ["The first %d of %d options."] = "As primeiras %d de %d opções.",
   ["1 option found."] = "1 opção encontrada.",
   ["%d options found."] = "%d opções encontradas.",
-  -- O1220: the labels of the base Options pages the Settings window shows, so the search finds them in Portuguese
+  -- O1256: the labels of the base Options pages the Settings window shows, so the search finds them in Portuguese
   ["Mouse Preset:"] = "Esquema do mouse:",
   ["Use Default Keyboard Delay (250 ms)"] = "Usar o atraso padrão do teclado (250 ms)",
   ["Keyboard Delay: 50 ms"] = "Atraso do teclado: 50 ms",

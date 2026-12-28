@@ -239,7 +239,7 @@ SetLinkRow < ChaosKitCard
     $mobile:
       width: 140
 
-// ------------------------------------------------------------ the search (O1220, options.lua)
+// ------------------------------------------------------------ the search (O1256, options.lua)
 // a result: the option's name, under it the page and the section it is on. Not focusable, as the rail (above)
 SetResult < ChaosKitRow
   height: 40

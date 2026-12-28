@@ -1,5 +1,5 @@
 -- luajit optionssearch_test.lua (CI runs every client *_test.lua from the repo root, under LuaJIT and Lua 5.3)
--- The search of the Settings window (O1220): the entries of a page's rows and the match of a query.
+-- The search of the Settings window (O1256): the entries of a page's rows and the match of a query.
 local n, failed = 0, 0
 local function eq(a, b, m)
   n = n + 1
