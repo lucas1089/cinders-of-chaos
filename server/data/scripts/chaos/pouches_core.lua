@@ -6,6 +6,8 @@
 --   ChaosPouchesCore.sets(cfg, extraOrbIds)         {orbs = set, omens = set, coins = set, runes = set} of item ids
 --   ChaosPouchesCore.isRuneId(cfg, id, isSupport)   true for a magic rune of cfg.runeIds or a support rune (isSupport(id))
 --   ChaosPouchesCore.wants(kind, info, rules, sets, cfg)   true when that pouch collects the corpse item
+--   ChaosPouchesCore.rulesSaved(v)                  true when the character saved the rules once
+--   ChaosPouchesCore.claims(info, bag, sets, cfg)   true when the player's saved Loot Bag rules take the item, whatever the filter shows
 --   ChaosPouchesCore.specialistOf(info, sets, cfg)  the first specialist pouch (cfg.priority: gems, orbs, keys, runes) whose kind it is
 --   ChaosPouchesCore.plan(info, rules, sets, cfg, carried)   the carried pouches to try, in order, and the overflow kind
 --   ChaosPouchesCore.route(info, rules, sets, cfg)  plan() with every pouch carried: the kinds, in order
@@ -89,6 +91,11 @@ function P.unpackRules(cfg, v)
 	end
 	r.minRarity = minId(math.floor(v / RARITY_UNIT) % 16)
 	return r
+end
+
+-- true when the character saved the Loot Bag rules once (any change in the window)
+function P.rulesSaved(v)
+	return (tonumber(v) or -1) >= SET_MARK
 end
 
 function P.sanitizeRules(cfg, t)
@@ -200,6 +207,17 @@ function P.wants(kind, info, rules, sets, cfg)
 		return rules.other
 	end
 	return false
+end
+
+-- O1214 (owner 2026-12-28, "autoloot não está funcionando": the window said unique items and Legendary gear, the bag stayed empty):
+-- rules the player saved win over the loot filter's Show and over the O749 rule. bag = {rules = , saved = bool, full = bool}, nil
+-- without a carried Loot Bag. A full bag claims nothing (the best drops fly then, as without a bag); a card has no box in the
+-- window, so it always flies.
+function P.claims(info, bag, sets, cfg)
+	if not bag or not bag.saved or bag.full or info.card then
+		return false
+	end
+	return P.wants("loot", info, bag.rules, sets, cfg) and true or false
 end
 
 -- the specialist pouch (Orbs Pouch, Rift Key Pouch: cfg.priority, in that order) whose kind the item is, else nil
