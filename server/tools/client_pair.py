@@ -307,8 +307,11 @@ PAIR_ROT = 125   # pair 124 plus the 135 pieces of the land of rot and the bligh
 PAIR_JEWELRY = 126   # pair 125 plus twenty rings and necklaces drawn again by code, in place, items 38612-38640 (O1241, owner 2026-12-28
                     # "arte do amuleto muito ruim"; client/tools/sprites/gen_jewelry_art.py). No server gate: ids and flags stay.
                     # Built 2026-12-28.
-PAIR_ASSETS = 126
-PAIR_ASSETS_DAT_MD5 = 'bc70351edee4f2ae9ae0bbc3e1d060dc'
+PAIR_GROUND_FIX = 127  # pair 126 plus the redrawn Plague Pit pool (effect 10443) and Caltrop Scatter caltrops (10444), owner
+                       # 2026-12-28 (O1252, client/tools/sprites/gen_ground_fix_fx.py). chaos_mega5_fx.lua answers them from 127.
+                       # Built 2026-12-28.
+PAIR_ASSETS = 127
+PAIR_ASSETS_DAT_MD5 = 'e2ecf4c34bb5268bab2094e8317a7a4b'
 
 
 def parse(text):
