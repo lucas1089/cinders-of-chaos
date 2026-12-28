@@ -243,7 +243,45 @@ function L.badge(count)
 end
 
 -- ------------------------------------------------------------------ the header menus
-L.SYSTEM_TABS = { ['Default'] = true, ['Server Log'] = true, ['Loot'] = true, ['Local Chat'] = true, ['NPCs'] = true }
+L.SYSTEM_TABS = { ['Default'] = true, ['Server Log'] = true, ['Loot'] = true, ['Local Chat'] = true, ['NPCs'] = true,
+                  ['Spells'] = true }
+-- the first entries of the Channels menu, in this order; the others follow as they were opened
+L.ORDER = { 'Local Chat', 'NPCs', 'Loot', 'Help', 'Server Log' }
+-- the channels open for everybody from the login on (owner 2026-12-28); Local Chat and Server Log always are
+L.DEFAULT_CHANNELS = { 'NPCs', 'Loot', 'Help' }
+L.HELP_ID = 7          -- the base console's HELP_CHANNEL
+
+-- Every open tab of the base tab row: { name, channelId, unread, current, tab }. The row keeps only the tabs that fit
+-- in `tabs` (bar:getTabs()); the ones that do not wait hidden in `preTabs` and `postTabs` (O1217).
+function L.barTabs(bar)
+  local out = {}
+  if type(bar) ~= 'table' and type(bar) ~= 'userdata' then return out end
+  local current = bar.getCurrentTab and bar:getCurrentTab() or nil
+  for _, list in ipairs({ bar.preTabs or {}, bar.getTabs and bar:getTabs() or {}, bar.postTabs or {} }) do
+    for _, tab in ipairs(list) do
+      local ok, text = pcall(tab.getText, tab)
+      if ok and type(text) == 'string' then
+        local isCurrent = tab == current
+        local blinking = tab.blinking == true or (tab.isOn and tab:isOn() == true)
+        out[#out + 1] = { name = tab.fullName or text, channelId = tab.channelId, tab = tab, current = isCurrent,
+                          unread = (blinking and not isCurrent) and 1 or 0 }
+      end
+    end
+  end
+  return out
+end
+
+-- The default channels still to open. open: { [tab name] = true }; saved: the channel ids the base console joins by
+-- itself at login (a second join of Help would select its tab).
+function L.missingChannels(open, saved)
+  local out = {}
+  local helpSaved = false
+  for _, id in pairs(saved or {}) do helpSaved = helpSaved or tonumber(id) == L.HELP_ID end
+  for _, name in ipairs(L.DEFAULT_CHANNELS) do
+    if not (open and open[name]) and not (name == 'Help' and helpSaved) then out[#out + 1] = name end
+  end
+  return out
+end
 
 -- 'channel' or 'private' for a console tab: a tab with a channel id is a channel; one without that is not a system
 -- tab is a private chat with a player
@@ -270,6 +308,14 @@ function L.menus(tabs)
       end
     end
   end
+  local sorted = {}
+  for _, name in ipairs(L.ORDER) do
+    for _, e in ipairs(out.channels) do if e.name == name then sorted[#sorted + 1] = e end end
+  end
+  local first = {}
+  for _, name in ipairs(L.ORDER) do first[name] = true end
+  for _, e in ipairs(out.channels) do if not first[e.name] then sorted[#sorted + 1] = e end end
+  out.channels = sorted
   return out
 end
 
