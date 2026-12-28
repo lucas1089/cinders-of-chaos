@@ -583,6 +583,7 @@ python3 -I client/tools/text_row_patch_test.py && d=$(mktemp -d) && awk '/^\+\+\
 python3 -I client/tools/tooltip_clamp_patch_test.py   # a tooltip flipped left or up stays on the screen (V39), client base patch 0216: the passive tree mastery tooltip lost its left part; the clamp runs in Lua after the base flip rule
 python3 -I client/tools/windowsize_patch_test.py   # window sizes as a share of the screen with a minimum and a maximum (O952, base patch 0247, client_chaos_screenfit/share_logic.lua; share_logic_test.lua in the client loop): patch shape, option in Options > Interface, apply with --fuzz=0
 python3 -I client/tools/fixedpanel_patch_test.py   # fixed side panel (O1199, base patch 0274, game_sidepanel): the equipment, the backpack and the skills under the minimap on a computer, option in Options > Interface, on by default; sidepanel_core_test.lua and sidepanel_test.lua in the client loop; client/MANIFEST.md "Fixed side panel (O1199)"
+python3 -I client/tools/held_diagonal_patch_test.py   # two held direction keys keep walking the diagonal (O1232, base patch 0277): the repeat of a held key puts its direction back after Ctrl, a key pressed with a modifier held or a change of focus; the walk functions of before and after on a fake keyboard, in luajit and lua5.3
 ```
 
 Every `.lua` must parse in Lua 5.3 and LuaJIT. Run Python tools with `-I`.
