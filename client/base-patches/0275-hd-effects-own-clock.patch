@@ -1,0 +1,43 @@
+# Chaos: HD effects play once, from start to end (owner bug 2026-12-28; client/BASE.md "0275"; src/client/effect.h, effect.cpp;
+# after 0001-0274).
+# Owner 2026-12-28 (pt-BR): "os efeitos em hd ficam piscando". In his video (11 s at 30 fps) the flames of a fire area shrink and
+# are whole again several times in 0.6 s, all tiles together, and vanish while whole; the frost burst jumps back to its first
+# white disc every few frames.
+#  * Cause: Effect::draw (0220) took the frame of the HD sheet from m_animationTimer. Animator::getPhaseAt, called just before
+#    for the sprite's phase, restarts that timer at the time inside the phase, so the "time since the effect appeared" went back
+#    to 0 at every phase of the sprite. The sheet showed its first frames again and again and never reached its end.
+#  * Now the HD frame reads m_hdTimer, started in onAppear and touched by nothing else. The sprite's phase keeps its own timer.
+#    Missiles were right: nothing turns their timer back (0194).
+# Test: client/tools/hdfx_clock_patch_test.py.
+diff -ru a/src/client/effect.cpp b/src/client/effect.cpp
+--- a/src/client/effect.cpp
++++ b/src/client/effect.cpp
+@@ -79,7 +79,8 @@
+         return;
+     Color color(255, 255, 255, chaos::fxowner::alphaByte(alpha));
+     // Chaos (base patch 0220): the HD frame instead of the sprite when the option is on and the id has a row
+-    if (drawHd(chaos::hdfx::kKindEffect, m_id, dest, (long)m_animationTimer.ticksElapsed(), m_duration, 0.0f, color))
++    // Chaos (base patch 0275): by its own clock; Animator::getPhaseAt turns m_animationTimer back at every phase of the sprite
++    if (drawHd(chaos::hdfx::kKindEffect, m_id, dest, (long)m_hdTimer.ticksElapsed(), m_duration, 0.0f, color))
+         return;
+     rawGetThingType()->draw(dest, 0, xPattern, yPattern, 0, m_animationPhase, color, lightView);
+ }
+@@ -154,6 +155,7 @@
+ void Effect::onAppear()
+ {
+     m_animationTimer.restart();
++    m_hdTimer.restart(); // Chaos (base patch 0275)
+ 
+     int duration = 0;
+     if(g_game.getFeature(Otc::GameEnhancedAnimations)) {
+diff -ru a/src/client/effect.h b/src/client/effect.h
+--- a/src/client/effect.h
++++ b/src/client/effect.h
+@@ -85,6 +85,7 @@
+     bool m_useDirectionPattern = false;
+     Otc::MagicEffectSources m_source{ Otc::ME_SOURCE_DEFAULT };
+     int m_duration = 0; // Chaos (base patch 0220): the time onAppear gave the effect, ms
++    Timer m_hdTimer;    // Chaos (base patch 0275): the time since onAppear, never turned back (m_animationTimer is, at every phase)
+ };
+ 
+ #endif
