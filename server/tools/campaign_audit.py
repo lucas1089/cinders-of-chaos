@@ -277,6 +277,18 @@ class OneHit(object):
 
 
 # ------------------------------------------------------------------------------------------------ the audit
+def guide_fault(z):
+    """O1207: a boss below its hunt's start stands on the floor the zone's stairs lead to, else the quest guide would point
+    at the ground above it (campaign_core.lua K.wayTo); None when the guide finds it"""
+    at = (z.get('boss') or {}).get('at')
+    if not at or at[2] == z['start'][2]:
+        return None
+    if any(s['up'][2] == at[2] and s['room'][0] <= at[0] <= s['room'][2] and s['room'][1] <= at[1] <= s['room'][3]
+           for s in z.get('stairs') or ()):
+        return None
+    return 'no stairs lead to the boss at %d,%d,%d' % tuple(at)
+
+
 def audit(world, log=print, summons=None):
     """-> (rows, failures): one row per zone in play order"""
     cam = world['campaign']
@@ -351,6 +363,9 @@ def audit(world, log=print, summons=None):
             fz.append('capacity: %d players at once, every zone needs %d' % (z['capacity'], ZONE_PLAYERS))
         if z['spawns_per_copy'] < z['spawn_target']:
             fz.append('capacity: %d spawn blocks a copy, target %d' % (z['spawns_per_copy'], z['spawn_target']))
+        lost = guide_fault(z)
+        if lost:
+            fz.append('guide: ' + lost)
         if last_of_act[z['act']] == z['id']:
             if not boss or boss.get('missing') or not boss.get('spawn') or not boss.get('room') or not boss.get('at'):
                 fz.append('boss: the act\'s last zone has no boss arena with its spawn')
