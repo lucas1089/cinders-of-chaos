@@ -3594,7 +3594,7 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
 #   roulette      the five base roulettes (boss_roulette_config.lua and roulette_*_config.lua actionIds;
 #                 place_marks_config.lua `find` roulette): the lever (the base map's item, its `left` state) with the
 #                 action id in the hall under the square (campaign_square.py hall), and its strip of tiles (the base
-#                 script's roulettePositions, the same length) in the world places as roulette.<action id> = {lever = pos, strip = {pos, ...}} (patch_roulette.py makes the base
+#                 script's roulettePositions, the lever in the middle) in the world places as roulette.<action id> = {lever = pos, strip = {pos, ...}} (patch_roulette.py makes the base
 #                 scripts read it); one set, in the main city
 LOCKER_TO_DEPOT = {1732: 2589, 1733: 2590, 1734: 2591, 1735: 2592}
 MAILBOX = 2593
@@ -3602,7 +3602,7 @@ DUMMY = 27750
 DUMMIES = 4
 CRAFT_ITEMS = {38820: 26739, 38821: 26620, 38822: 26439, 38823: 29607, 38824: 29613, 38825: 29611, 38826: 29617}
 CRAFT_PARTS = {29607: 29608, 29611: 29608, 29613: 29614}    # O1216: the left piece of a table drawn in two, 2 tiles west
-ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565: (1945, 5), 18566: (1945, 5)}
+ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565: (1945, 6), 18566: (1945, 6)}      # the base strips of 18565 and 18566 have 5 tiles: 6 here, as many on each side of the lever
 TEMPLE_CLEAR = 5    # tiles round the temple tile kept free (the runtime placers' offsets)
 HALL_CLEAR = 12     # tiles of rock round the hall of the roulettes: no other room under the city in its view
 OBJECT_GAP = 2      # tiles between two placed objects (a walkable tile always between them)

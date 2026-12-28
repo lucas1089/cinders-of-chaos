@@ -106,10 +106,10 @@ def test_hall():
     ok(SQ.reached(p, set(p['floor']) - set(solid)) == [], 'every lever and the way back reached on foot')
     for aid, n in ROWS:
         lever, strip = p['rolls'][aid]
-        ok(strip == [(strip[0][0] + i, lever[1] - 1, 8) for i in range(n)] and lever[0] == strip[(n - 1) // 2][0], '%d is a straight line of %d, the lever before its middle' % (aid, n))
-        # owner 2026-12-28: "coloque as roletas no meio", "alavanca aqui"
+        ok(sorted(strip + [lever]) == [(strip[0][0] + i, lever[1], 8) for i in range(n + 1)] and strip == sorted(strip) and strip[n // 2 - 1][0] + 1 == lever[0], '%d is a straight line of %d, the lever in its middle' % (aid, n))
+        # owner 2026-12-28: "coloque as roletas no meio", "alavanca aqui", "coloque ela na parte mais escura"
         (x1, y, _z), x2 = strip[0], strip[-1][0]
-        free = {(i, j, 8) for i in range(x1 - 1, x2 + 2) for j in range(y - 1, y + 3)} - {lever}
+        free = {(i, j, 8) for i in range(x1 - 1, x2 + 2) for j in range(y - 1, y + 2)} - {lever}
         side = next(k for k in range(1, 9) if (x1 - k, y, 8) in p['walls'])
         ok(free <= set(p['floor']) - set(solid) and (x2 + side, y, 8) in p['walls'],
            '%d stands in the middle of its bay, a free tile all round' % aid)
