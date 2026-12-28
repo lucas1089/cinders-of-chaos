@@ -284,7 +284,7 @@
 		"descent.minLevel": 100,
 		"descent.name": "The Ember Descent",
 		"descent.on": true,
-		"dungeon.count": 12,
+		"dungeon.count": 15,
 		"dungeon.difficulties": 6,
 		"events.count": 4,
 		"factions.count": 4,
@@ -53063,7 +53063,10 @@
 								["The Marrow Crypts", "Ossivane the Gravecage"],
 								["The Iron Crucible", "Forgewarden Kharzun"],
 								["The Fallen Sanctum", "Vaelith the Fallen Seraph"],
-								["The Pyre Throne", "Azhkarrath the Chained Wyrm"]
+								["The Pyre Throne", "Azhkarrath the Chained Wyrm"],
+								["The Crowfoot Gaol", "Gaoler Karrow the Keyless"],
+								["The Silkbound Barrow", "Ysmera the Shroudmother"],
+								["The Waxen Masquerade", "Cerevane the Waxen Host"]
 							],
 							"links": [
 								"dungeon:1",
@@ -53077,7 +53080,10 @@
 								"dungeon:6",
 								"dungeon:7",
 								"dungeon:8",
-								"dungeon:9"
+								"dungeon:9",
+								"dungeon:14",
+								"dungeon:15",
+								"dungeon:16"
 							]
 						},
 						{
@@ -53675,6 +53681,187 @@
 						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
 					],
 					"icon": "wiki/i/k-fire-burst.png"
+				},
+				{
+					"id": "dungeon:14",
+					"name": "The Crowfoot Gaol",
+					"sub": "Dungeon, level 400. Boss: Gaoler Karrow the Keyless.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 400 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 100 monsters of level 400-450 in packs: Gallows Raven, Gibbetwing, Barrow Haunt, Hexwhisker Cat. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Gaoler Karrow the Keyless (level 500). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 61% to 85%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Gaol Charge (line)", "2.7 s", "He lowers his lance along a line: sidestep."],
+								["Crow Storm (circle)", "2.7 s", "Crows circle him: get 3 tiles away."],
+								[
+									"Shackles (stacks)",
+									"on its hits",
+									"His blows stack Shackles (+3% damage taken each): step away now and then."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "5,500", "1", "Magic", "+0", "1"],
+								["2", "9,625", "1", "Magic", "+1", "1"],
+								["3", "11,000", "2", "Rare", "+2", "1"],
+								["4", "16,500", "2", "Rare", "+3", "2"],
+								["5", "22,000", "3", "Rare", "+4", "2"],
+								["6", "27,500", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:15",
+					"name": "The Silkbound Barrow",
+					"sub": "Dungeon, level 700. Boss: Ysmera the Shroudmother.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 700 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 107 monsters of level 700-750 in packs: Webbound Crawler, Shroud Brood, Thornveil Wraith, Gallows Oak, Elite Spider. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Ysmera the Shroudmother (level 800). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 52% to 70%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								["Web Spray (cone)", "2.7 s", "She spits a cone of web: step to her side."],
+								["Falling Eggs (puddles)", "2.7 s", "Eggs fall on you and beside you: step off."],
+								[
+									"Silk Anchor (adds, immune)",
+									"50% health",
+									"At 50% she takes no damage until the 2 Silk Anchors die (about 15 s each alone)."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "10,000", "1", "Magic", "+0", "1"],
+								["2", "17,500", "1", "Magic", "+1", "1"],
+								["3", "20,000", "2", "Rare", "+2", "1"],
+								["4", "30,000", "2", "Rare", "+3", "2"],
+								["5", "40,000", "3", "Rare", "+4", "2"],
+								["6", "50,000", "3", "Rare", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
+				},
+				{
+					"id": "dungeon:16",
+					"name": "The Waxen Masquerade",
+					"sub": "Dungeon, level 1150. Boss: Cerevane the Waxen Host.",
+					"color": "#c0a0ff",
+					"group": "dungeon",
+					"sections": [
+						{
+							"h": "Overview",
+							"p": [
+								"Generated halls, level 1150 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
+								"1 floor of 104 x 84, 106 monsters of level 1150-1200 in packs: Masque Dancer, Wax Penitent, Black Vixen, Gildguard Revenant, Grave Lantern. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"Boss: Cerevane the Waxen Host (level 1250). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 59% to 80%; damage, experience, gold and loot follow the difficulty table."
+							]
+						},
+						{
+							"h": "Mechanics",
+							"p": ["The boss fight:"],
+							"cols": ["Mechanic", "Warning", "Counterplay"],
+							"w": [30, 14, 56],
+							"rows": [
+								[
+									"Candle Cross (cross)",
+									"2.7 s",
+									"Fire runs through him in a cross: stand on a diagonal."
+								],
+								["Dripping Wax (follows you)", "2.7 s", "It follows you, then stops: walk out."],
+								[
+									"Last Toast (soak)",
+									"2.7 s",
+									"Stand in the circle: alone you take 30% of your health; nobody in it: 40% to all."
+								]
+							]
+						},
+						{
+							"h": "Boss chest",
+							"p": [
+								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+							],
+							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
+							"w": [14, 18, 12, 20, 18, 18],
+							"rows": [
+								["1", "15,000", "1", "Magic", "+0", "1"],
+								["2", "26,250", "1", "Magic", "+1", "1"],
+								["3", "30,000", "2", "Rare", "+2", "1"],
+								["4", "45,000", "2", "Rare", "+3", "2"],
+								["5", "60,000", "3", "Legendary", "+4", "2"],
+								["6", "75,000", "3", "Legendary", "+5", "3"]
+							]
+						},
+						{
+							"h": "Challenges",
+							"cols": ["Challenge", "Goal", "Points"],
+							"w": [30, 55, 15],
+							"rows": [
+								["Speed Runner", "Finish in under 6 minutes.", "5"],
+								["Flawless", "Finish without anyone dying.", "10"]
+							]
+						},
+						{"h": "More", "p": ["Queue and difficulty: Dungeons."], "links": ["dungeon:about"]}
+					],
+					"icon": "wiki/i/k-shadow-gate.png"
 				},
 				{
 					"id": "dungeon:tower",

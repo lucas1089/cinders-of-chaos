@@ -50,6 +50,9 @@ DUNGEONS = [
     ('cellars', 'DimCellars'),
     ('cloister', 'SporeboundCloister'),
     ('priory', 'UnlitPriory'),
+    ('gaol', 'CrowfootGaol'),
+    ('barrow', 'SilkboundBarrow'),
+    ('masquerade', 'WaxenMasquerade'),
 ]
 W, H = 966, 100        # the banner (the hand-made ones have this size)
 TW, TH = 31, 4         # tiles drawn: 992 x 128 px, cut to the banner around its centre

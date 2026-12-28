@@ -26,7 +26,7 @@ end
 -- the health of a monster file; a file under another name than its monster's: the bounty pool's row
 local pool
 local function hp(name, folder)
-	local t = xml(name, folder) or xml(name, "goblins/") or xml(name, "wildwood/") or xml(name, "pack30/")
+	local t = xml(name, folder) or xml(name, "goblins/") or xml(name, "wildwood/") or xml(name, "pack30/") or xml(name, "harvest/")
 	if t then
 		return tonumber(t:match('<health now="(%d+)"')) or 0
 	end

@@ -163,6 +163,7 @@ for _, def in ipairs(cfg.areas) do
 		local other = {["Gallows Fledgling"] = "pack30/gibbet_fledgling", ["Barrow Haunt"] = "pack30/mound_haunt", ["Doomcrow Flock"] = "pack30/doomcrow_flock"}
 		local text = ""
 		for _, path in ipairs({name:lower():gsub(" ", "_"), "goblins/" .. name:lower():gsub(" ", "_"), "wildwood/" .. name:lower():gsub(" ", "_"),
+			"pack30/" .. name:lower():gsub(" ", "_"), "harvest/" .. name:lower():gsub(" ", "_"),
 			other[name] or ""}) do
 			local f = io.open("data/monster/monsters/chaos/" .. path .. ".xml", "r")
 			if f then
@@ -216,7 +217,7 @@ do
 	local pc = dofile("data/scripts/chaos/pace_config.lua")
 	local mechs = dofile("data/scripts/chaos/dungeon_mechs_config.lua") -- O1173: what the mechanism adds to a run
 	local function fileHp(name)
-		for _, folder in ipairs({"", "goblins/", "wildwood/", "pack30/"}) do
+		for _, folder in ipairs({"", "goblins/", "wildwood/", "pack30/", "harvest/"}) do
 			local f = io.open("data/monster/monsters/chaos/" .. folder .. name:lower():gsub(" ", "_") .. ".xml", "r")
 			if f then
 				local text = f:read("*a")
@@ -267,13 +268,14 @@ for _, def in ipairs(dungeons) do
 		levels[#levels + 1] = def.dungeon.level
 	end
 end
-eq(table.concat(levels, ","), "50,100,300,800,1000,1300,1600,2000", "the dungeons follow the levels")
+eq(table.concat(levels, ","), "50,100,300,800,1000,1300,1600,2000,400,700,1150", "the dungeons follow the levels")
 
 -- ====================================================================== the configured areas
 -- Fixed checksums: change them together with the config (python3 -I server/tools/areagen_export.py summary prints them).
 local SUMS = {emberdeep = 283372836, ossuary = 1221939955, cinderfall = 766991134, vault = 2125522065,
 	marrow = 1928818675, crucible = 26295666, sanctum = 1321453866, throne = 1082124787,
-	cellars = 1388340011, cloister = 1265770410, priory = 884342253}
+	cellars = 1388340011, cloister = 1265770410, priory = 884342253,
+	gaol = 645057939, barrow = 1205744060, masquerade = 1867330367}
 
 -- ground id -> family (stock and dark)
 local famOf = {}
@@ -863,7 +865,7 @@ do
 	eq(n2, n, "a second run replaces the monsters, never doubles them")
 	-- every generated dungeon: the gate seals its boss room (a walk from the boss over the walkable tiles of its floor,
 	-- the gate tiles blocked, never leaves the room)
-	for _, id in ipairs({"cellars", "cloister", "priory", "vault", "marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "vault", "marrow", "crucible", "sanctum", "throne", "gaol", "barrow", "masquerade"}) do
 		local a = AG.areas[id]
 		local q, walk = a.model.bossRoom, a.model.walk[a.model.bossRoom.z]
 		local blocked = {}
@@ -889,7 +891,7 @@ do
 		ok(#a.gate >= 3 and outside == 0, id .. ": the gate (" .. #a.gate .. " tiles) seals the boss room")
 	end
 	-- the deep dungeons 6-9: registered with their box, boss and the clear hook
-	for _, id in ipairs({"cellars", "cloister", "priory", "marrow", "crucible", "sanctum", "throne"}) do
+	for _, id in ipairs({"cellars", "cloister", "priory", "marrow", "crucible", "sanctum", "throne", "gaol", "barrow", "masquerade"}) do
 		local a = AG.areas[id]
 		local dd = a.def.dungeon
 		local dg = DUNGEON_SYSTEM.Dungeons[dd.id]
