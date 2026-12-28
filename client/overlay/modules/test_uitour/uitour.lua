@@ -810,11 +810,15 @@ local function eternalTour(view, done)
       })
     end, 'sample migrated character'},
     {'market_long_balance', modules.game_market.show, function()
-      feed(221, 'wallet', {gold = 999999999999, coins = 999999})
+      feed(221, 'meta', {realm = 0, realmName = 'Eternal', coinsOk = true, gold = 999999999999, coins = 999999})
       local wallet = rootWidget:recursiveGetChildById('chaosMarketWindow'):recursiveGetChildById('walletLabel')
+      assert(wallet:getText():find(tr('Eternal'), 1, true), 'wrong Eternal market label')
       log('wallet sample: ' .. wallet:getText())
     end, 'sample 12-digit bank balance, six-digit Chaos Coins'},
-    {'orb_exchange_eternal', modules.game_orbexchange.show, nil, 'live realm name'},
+    {'orb_exchange_eternal', modules.game_orbexchange.show, function()
+      feed(209, 'meta', {realm = 0, realmName = 'Eternal', gold = 420000,
+        orbs = {{k = 'upheaval', name = 'Orb of Upheaval', item = 2146}}})
+    end, 'sample Eternal realm'},
     {'help_eternal', function() modules.game_howitworks.show('season') end, nil, 'season help card'},
   }
   local i = 0
