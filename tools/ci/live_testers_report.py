@@ -125,6 +125,7 @@ def worldwalk_facts(d, errors=0):
     return {**TWW.movement_summary(d), 'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
             'deaths_session': d.get('deaths_session'),
+            'recheck_totals': TWW.recheck_totals(d), 'recheck': d.get('recheck') or {},
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()},
             'story': d.get('story') or {}, 'stuck': d.get('stuck') or [], 'death_log': d.get('death_log') or []}
@@ -225,6 +226,13 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None, xp_rate='1')
                      len(w['blocked_spots']), len(w['retreats']), len(w.get('boxed') or ())), '']
             if w['blocked_spots']:
                 out += ['Observed positions: ' + ', '.join(w['blocked_spots'][:20]), '']
+            if w.get('recheck'):
+                rc = w['recheck_totals']
+                out += ['Skipped targets walked again without damage (TEST ONLY): %d confirmed, %d failed, %d not confirmed.' % (
+                    rc['ok'], rc['fail'], rc['left']), '']
+                left = [(k, r) for k, r in sorted(w['recheck'].items()) if r.get('result') != 'ok']
+                out += ['- %s: %s after %d walk(s). %s' % (cell(k), cell(r.get('result') or 'not walked'), r.get('walks', 0), cell(r.get('reason') or ''))
+                        for k, r in left] + ([''] if left else [])
             if w.get('again_counts'):
                 counts = w['again_counts']
                 out += ['Later rounds (outside the first-round verdict): %d ok, %d failed, %d skipped.' %

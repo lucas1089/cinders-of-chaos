@@ -12660,8 +12660,19 @@ seal, open, go and act are TEST ONLY and need closed test mode; seal and open al
 since O1201 (v96) open also writes every act bit and seal clears them. The "finished" mark alone opens only the first chapter of the
 post-campaign: in live run 52102122908 the server sent the bots back out of Confins 2 to 5, and 48 targets failed in those chapters and
 at their portals. Run the walk with `levels` 2500: the last chapters go up to that level, and bots of 1000 to 1800 fled or died there;
+`guard on|off` (O1240, v97) takes no health and no mana from the tester on a hit; the second look at a skipped place uses it (below);
+`clear` (O1240, v98, only with the guard on) takes the monsters within 9 x 7 tiles off the floor without a kill, never a boss, a summon or
+anything while a real player is on the screen;
 `act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
 so a story bot starts at act N.
+
+**Second look at skipped places (O1240).** A bot through its regions first walks the places any bot skipped in round 1 (it fled three
+times or died twice), from the target before, with `!tester campaign guard on`: the walk asks whether the map leads there, not whether a
+lone bot survives there. `recheck_skips` gives each place at most two such walks. The report and the verdict line count the skips as
+confirmed, failed or not confirmed; a place that fails here makes the run FAIL. A later unguarded round may confirm a skip, never fail it.
+Run 52334227548 (2026-12-28, no `clear` yet) ended FAIL: 235 of 270 ok, 35 skipped, 14 of them confirmed and 21 "no path", all in the
+Confins 2 to 5. The map had a route to each; the bots stood boxed in by monsters. Such a walk now takes the pack off the way (`campaign
+clear`) and goes on, and a place that fails with no monster in the way is a fault of the map or the walk.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice

@@ -75,6 +75,8 @@ SETTLE = 2.5           # seconds after a step onto a hole, a portal or a gate
 ANSWER = 8.0           # seconds to wait for the helper
 DEATHS = 2             # deaths or logouts in one target before it is a skip
 MAX_TARGETS = 4000     # a world with more targets is cut (said in the plan)
+RECHECKS = 2           # O1240: guarded walks to a skipped target before its answer (fail or skip) stands
+RECHECK_ROUND = 1000   # the round number of those walks in state['again']
 AGAIN_KEEP = 400       # rows of the later rounds kept for the report
 NO_WAY = 'no way on the map'   # the router found no way: the map's fault, not the bot's
 SHORT_ROUND = 120.0    # seconds: a later round faster than this rests REST seconds after it (every target failing at once)
@@ -98,6 +100,7 @@ LEG_FIXES = 30         # O1261: legs of one walk mended after "no path": planned
 LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for now (the route on the map is open)
 LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
 LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
+GUARD_CLEARS = 120     # O1240: monster packs taken off the way in one guarded walk (`campaign clear`), at most
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
@@ -2538,11 +2541,31 @@ def start_label(state, p):
     return '%s%s' % (','.join(str(c) for c in p), ' (in the temple of %s)' % tp[0] if tp else '')
 
 
+def recheck_of(state, key):
+    """O1240: the book of a target skipped in round 1: {'result': None | 'ok' | 'fail' | 'skip', 'walks': guarded walks begun, ...}"""
+    return state.setdefault('recheck', {}).setdefault(key, {'result': None, 'walks': 0})
+
+
+def recheck_totals(state):
+    """O1240: of the targets skipped in round 1: confirmed by a later walk, failed on a guarded walk, still unconfirmed. A planned skip
+    (the NPC of a system that is off) and a target the run never reached are not among them"""
+    out = {'ok': 0, 'fail': 0, 'left': 0}
+    book = state.get('recheck') or {}
+    for r in state.get('rows') or []:
+        if r['result'] != 'skip' or r.get('optional') or str(r.get('reason', '')).startswith('not reached'):
+            continue
+        got = (book.get(r['key']) or {}).get('result')
+        out[got if got in ('ok', 'fail') else 'left'] += 1
+    return out
+
+
 def row(state, t, result, reason='', bot='', secs=0.0, tries=1, again=0, extra=None):
     """a target's result. Round 1 (again 0) is the verdict's row; a later round (again N) is kept apart in state['again'] (the last
     AGAIN_KEEP rows) and counted, with the targets whose result changed from round 1 in state['changed']"""
     d = {'key': t['key'], 'kind': t['kind'], 'region': t['region'], 'name': t.get('n'), 'at': [t['x'], t['y'], t['z']], 'result': result,
          'reason': str(reason)[:160], 'bot': bot, 'secs': int(secs), 'tries': tries}
+    if t.get('optional'):
+        d['optional'] = True
     if extra:
         d.update(extra)
     if again:
@@ -2553,6 +2576,12 @@ def row(state, t, result, reason='', bot='', secs=0.0, tries=1, again=0, extra=N
         c = state.setdefault('again_counts', {'ok': 0, 'fail': 0, 'skip': 0})
         c[result] = c.get(result, 0) + 1
         first = state['done'].get(t['key'])
+        if first == 'skip':
+            # O1240: a place skipped in round 1 (the bot fled or died) is confirmed by any later walk that is ok; only a guarded walk
+            # may call it a failure of the map
+            rec = recheck_of(state, t['key'])
+            if rec['result'] != 'ok' and (result == 'ok' or again == RECHECK_ROUND):
+                rec.update(d, first=first)
         if first in ('ok', 'fail') and result in ('ok', 'fail') and first != result:
             ch = state.setdefault('changed', {})
             ch[t['key']] = dict(d, first=first)
@@ -2831,6 +2860,19 @@ def story_end_note(outcome):
     return 'its story is through' if outcome == 'done' else 'its story ended (%s)' % (outcome or 'no outcome')
 
 
+async def guard_clear(io, state):
+    """O1240: a guarded walk (O1240) takes the monsters round the bot off the way (`!tester campaign clear`, TEST ONLY) and goes on.
+    Live run 52334227548: 21 places failed "no path" with the bot boxed in where it could not kill the pack in time, though the map had a
+    route to each. The monsters come back by their spawns; a boss stays. -> how many went: 0 means no monster closes the way"""
+    if not getattr(bot_of(io), 'world_guard', False):
+        return 0
+    r = await io.helper('campaign clear', 'campaign', ANSWER)
+    n = r.get('cleared') if isinstance(r, dict) and not r.get('err') else 0
+    n = n if isinstance(n, int) else 0
+    state['guard_cleared'] = state.get('guard_cleared', 0) + n
+    return n
+
+
 async def wait_pack(io, state, router, wp=None):
     """O1011: the bot stays where it stands while monsters are beside it (it fights them: the rotation, the helper's aim; chase stays
     off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'progress' through a gap, 'still' or 'fled'"""
@@ -2895,6 +2937,7 @@ async def walk_route(io, ex, state, t, near):
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
     fixes, spots = 0, {}   # O1261
+    clears = 0   # O1240
     pack_at = None
     best_distance = None
     while k < plans:
@@ -2985,6 +3028,10 @@ async def walk_route(io, ex, state, t, near):
                         if hasattr(io, 'retreat_if_due'):
                             await io.retreat_if_due()
                         break
+                if how in PACK_HOW and clears < GUARD_CLEARS and await guard_clear(io, state):
+                    clears += 1
+                    plans += 1   # its own bound (GUARD_CLEARS), not one of REPLANS
+                    break
                 # Replanning can clear one group and reach a different one without wait_pack seeing the gap.
                 # Bound repeated waits at the same spot separately from the route-wide PACK_MAX.
                 if packs and at is not None and (at[2] != pack_at[2] or cheb(at, pack_at) >= STUCK_TILES):
@@ -3040,6 +3087,10 @@ async def walk_route(io, ex, state, t, near):
                 # A waypoint may end one tile outside the boss radius.
                 # The final direct approach can be blocked by a fresh pack too.
                 how = await finish(io, goal, near)
+                if how in PACK_HOW and io.alive() and clears < GUARD_CLEARS and await guard_clear(io, state):
+                    clears += 1
+                    plans += 1
+                    continue
                 if how not in PACK_HOW or not io.alive() or packs >= PACK_WAITS or plans - REPLANS >= PACK_MAX:
                     return how
                 at = await where(io)
@@ -3707,6 +3758,57 @@ async def walk_region(io, ex, state, region, again=0, keys=None):
     return True
 
 
+def next_recheck(state, regions):
+    """O1240: (region, index of the target) of the next place skipped in round 1 no later walk confirmed, no bot is on and that has a
+    guarded walk left; the ones with the fewest walks first; None when there is none"""
+    best = None
+    for region in regions:
+        for i, t in enumerate(region['targets']):
+            if state['done'].get(t['key']) != 'skip' or t.get('optional') or t['key'] in state.get('recheck_on', {}):
+                continue
+            rec = recheck_of(state, t['key'])
+            if rec['result'] == 'ok' or rec['walks'] >= RECHECKS:
+                continue
+            if best is None or rec['walks'] < best[0]:
+                best = (rec['walks'], region, i)
+    return best and best[1:]
+
+
+async def recheck_skips(io, ex, state, regions):
+    """O1240: the places round 1 skipped because the bot fled or died, walked again on foot from the target before, the bot taking no
+    damage (`!tester campaign guard on`, TEST ONLY): the walk asks whether the map leads there, not whether a lone bot lives there.
+    -> False when the bot left the game (the next login goes on)"""
+    bot = bot_of(io)
+    while not run_ended(io) and not state.get('guard_refused'):
+        got = next_recheck(state, regions)
+        if got is None:
+            return True
+        region, i = got
+        t = region['targets'][i]
+        on = state.setdefault('recheck_on', {})
+        on[t['key']] = ex.name
+        try:
+            r = await io.helper('campaign guard on', 'campaign', ANSWER)
+            if not isinstance(r, dict):
+                return io.alive()   # no answer: asked again after the next region or login
+            if r.get('err') or r.get('guard') is not True:
+                state['guard_refused'] = str(r.get('err') or 'helper older than v97')
+                state.setdefault('errors', []).append('%s: campaign guard: %s' % (ex.name, state['guard_refused']))
+                return True
+            bot.world_guard = True
+            recheck_of(state, t['key'])['walks'] += 1
+            j = i - 1 if t['kind'] == 'cave' and i and region['targets'][i - 1]['kind'] == 'hole' else i   # a cave is entered by its hole
+            before = region['targets'][j - 1] if j and region.get('kind') != 'city' else None
+            start = region['start'] if before is None else before.get('back') or (before['x'], before['y'], before['z'])
+            if not await walk_region(io, ex, state, dict(region, start=tuple(start), targets=region['targets'][j:i + 1]), again=RECHECK_ROUND):
+                return False
+        finally:
+            on.pop(t['key'], None)
+            bot.world_guard = False
+        await io.helper('campaign guard off', 'campaign', ANSWER)
+    return io.alive()
+
+
 def round_order(region_ids, index):
     """the regions of a later round: every region of the world, from the bot's own index on (the bots spread over the world)"""
     ids = list(region_ids)
@@ -3764,6 +3866,9 @@ def verdict(state, server_errors=0):
     why = []
     if t['fail']:
         why.append('%d target(s) failed' % t['fail'])
+    rc = recheck_totals(state)
+    if rc['fail']:
+        why.append('%d skipped target(s) failed when walked again without damage' % rc['fail'])
     if server_errors:
         why.append('%d Lua error group(s) in the server console' % server_errors)
     if why:
@@ -3771,8 +3876,9 @@ def verdict(state, server_errors=0):
     if t['not reached']:
         return 'INCOMPLETE', ['%d of %d target(s) not reached before the run ended' % (t['not reached'], t['planned'])]
     flees = flees_of(state.get('rows') or [])
-    return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean%s' % (
-        t['planned'], '; %d last-resort flee(s) on the way' % flees if flees else '')]
+    return 'PASS', ['every one of %d target(s) ok or a named skip, the console clean%s%s' % (
+        t['planned'], '; of the skips, %d confirmed by a later walk, %d not' % (rc['ok'], rc['left']) if rc['ok'] or rc['left'] else '',
+        '; %d last-resort flee(s) on the way' % flees if flees else '')]
 
 
 def movement_summary(state):
@@ -3866,6 +3972,15 @@ def report_lines(state, server_errors=0):
         for d in list((state.get('changed') or {}).values())[:30]:
             out.append('  CHANGED %s %s at %s: round 1 %s, round %d %s (%s)' % (
                 d['kind'], d['name'], ','.join(str(c) for c in d['at']), d['first'], d['round'], d['result'], d['reason'] or 'ok'))
+    book = state.get('recheck') or {}
+    if book:
+        rc = recheck_totals(state)
+        out.append('skipped targets walked again (O1240, TEST ONLY no damage): %d confirmed, %d failed, %d not confirmed%s' % (
+            rc['ok'], rc['fail'], rc['left'], '; guard refused: %s' % state['guard_refused'] if state.get('guard_refused') else ''))
+        out.append('  monsters taken off the way of those walks (O1240, TEST ONLY): %d' % int(state.get('guard_cleared') or 0))
+        for key, rec in sorted(book.items()):
+            if rec['result'] != 'ok':
+                out.append('  %s %s after %d walk(s): %s' % ((rec['result'] or 'not walked').upper(), key, rec['walks'], rec.get('reason') or '-'))
     for r in [r for r in state.get('rows') or [] if r['result'] == 'fail'][:60]:
         out.append('  FAIL %s %s at %s (%s): %s' % (r['kind'], r['name'], ','.join(str(c) for c in r['at']), r['bot'], r['reason']))
         if r.get('starts'):
