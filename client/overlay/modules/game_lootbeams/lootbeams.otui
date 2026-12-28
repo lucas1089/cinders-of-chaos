@@ -22,6 +22,11 @@ LootBeamsRowCombo < ChaosKitComboBox
   anchors.right: parent.right
   margin-left: 120
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
+LootBeamsRowComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+LootBeamsRowComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 // one colour of the legend: a swatch and the tiers that beam in it
 LootBeamsLegendRow < UIWidget
   height: 16
