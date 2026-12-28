@@ -350,7 +350,7 @@ Detalhes: server/README.md "Automatic daily update (O767)". Testes: `chaos_ctl_t
   fica só em `/etc/chaos/discord.env` (modo 600, dono www-data); o app confere o formato antes de enviar e não mostra a URL
   de volta (só o final do id). Ativar instala as unidades `chaos-discord.service/.timer` e o logrotate do repositório e liga
   o timer. Passo a passo: docs/LAUNCH.md "Discord announcements". O app precisa ser recompilado para ter o cartão.
-- **Ember, a IA do canal Help** (O1216; `help-ai status | on | off | set-key | logs [N]`; aba Comandos > Ações rápidas >
+- **Ember, a IA do canal Help** (O1260; `help-ai status | on | off | set-key | logs [N]`; aba Comandos > Ações rápidas >
   Discord e pagamentos; no desktop, Discord): responde os jogadores no canal Help do jogo, uma pergunta a cada 30 segundos
   por jogador. Ligar usa a chave salva em Salvar chave (em Mais) ou, se não houver, copia a do bot do Discord; sem nenhuma,
   para com `no-key`. Não reinicia o jogo. Estado mostra se ela está no ar e as perguntas e os dólares do mês (teto de
@@ -610,7 +610,7 @@ acima).
 | `account-create`, `account-password`, `gm-set`, `vocations` | AR > Jogadores > Contas (Direitos de staff e Classes (ids) em Mais) |
 | `minievent-status` | AR > Jogadores > Mini-eventos > Estado (O829) |
 | `discord-*`, `discord-bot *` | AR > Discord e pagamentos > Discord / Bot do Discord (webhooks, Instalar, os valores e o patch automático em Mais) |
-| `help-ai status / on / off / logs`, `help-ai set-key` (chave no stdin) | AR > Discord e pagamentos > Ember, a IA do canal Help > Estado / Ligar / Desligar / Logs (Salvar chave em Mais; O1216, precisa do APK novo; desktop: Discord > Ember, a IA do canal Help) |
+| `help-ai status / on / off / logs`, `help-ai set-key` (chave no stdin) | AR > Discord e pagamentos > Ember, a IA do canal Help > Estado / Ligar / Desligar / Logs (Salvar chave em Mais; O1260, precisa do APK novo; desktop: Discord > Ember, a IA do canal Help) |
 | `pay-*` | AR > Discord e pagamentos > Pagamentos (doações) (chaves, Sandbox / Live, categoria, webhooks e Desativar em Mais) |
 | `pay-find [BUSCA]` (busca no stdin) | AR > Discord e pagamentos > Pagamentos (doações) > Buscar doação (O918; desktop: VPS e manutenção > Pagamentos (doações) > Buscar doação) |
 | `pay-refund PEDIDO [CENTAVOS] [--already CENTAVOS] --yes` | AR > Discord e pagamentos > Pagamentos (doações) > Reembolsar, com confirmação que mostra a linha do pedido (O918; desktop: Reembolsar tudo / Reembolsar parte) |
