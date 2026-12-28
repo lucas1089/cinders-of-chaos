@@ -7715,7 +7715,7 @@ autoloot list is needed.
 
 | Pouch | Item id (look) | Slots | Coins | Collects |
 |---|---|---|---|---|
-| Loot Bag | 32081 (client 38608: a leather sack, gold coins spilling) | 500 (paged), weightless | 250 | all the basic loot of your kills by default (its rules, below, can narrow it); never Legendary and up, set pieces, uniques or cards: they fly (O749, "Hybrid loot (O749)"); the Auto Seller sells what is in it |
+| Loot Bag | 32081 (client 38608: a leather sack, gold coins spilling) | 500 (paged), weightless | 250 | all the basic loot of your kills by default (its rules, below, can narrow it); by default never Legendary and up, set pieces, uniques or cards: they fly (O749, "Hybrid loot (O749)"); the Auto Seller sells what is in it. Rules the player saved do take them outside instances too, cards aside (O1214, "Hybrid loot (O749)") |
 | Orbs Pouch | 32082 (client 38609: a violet pouch with a glowing orb) | 100 (was 40) | 200 | every orb (the currency orbs 29851-29859, Erasure, Gilding, Sockets, Unmaking, orbs v2, the Whetstone, every `loot_config.lua` currency entry), rune shards (32051) and gems (32001-32035), the gems only while no Gem Pouch is carried |
 | Rift Key Pouch | 32083 (client 38610: an iron strongbox, gold key, key ring) | 100 (was 30) | 150 | Rift Keys (item 10155 with action id 47401; tier and modifiers kept), Omen Keys (32072) and omen fragments (32071) |
 | Gem Pouch | 32095 (the stock jewelled backpack's own look, no new sprite) | 100 | 150 | gems (32001-32035) only |
@@ -39997,8 +39997,9 @@ README warned.
 * **Windows package.** Its client ships the pair on `windows-assets`, so `tools/windows/prepare_server.sh` records
   `client_pair.py` `PAIR_ASSETS` (`python3 -I server/tools/client_pair.py assets`) in the package's own `config.lua` and every
   guarded step installs there (and in the map editor's items.otb / items.xml). Before this, winpkg-107 and older skipped them
-  all. The package job stops when the archive's Tibia.dat md5 is not `PAIR_ASSETS_DAT_MD5`. Raise both constants with every
-  windows-assets pair push; `client_pair_test.py` checks the md5 against the generated client files of the pair.
+  all. The package job stops when the archive's Tibia.dat md5 is not `PAIR_ASSETS_DAT_MD5`. Raise `PAIR_ASSETS`,
+  `PAIR_ASSETS_DAT_MD5` and `PAIR_ASSETS_COMMIT` with every windows-assets pair push (the order: client/MANIFEST.md "Publishing a
+  new pair"); `client_pair_test.py` checks the md5 against the generated client files of the pair.
 * **Adding a guard.** A new step with items of pair N: `import client_pair`, `ok, why = client_pair.allows(data_dir, N, 'step')`,
   print `why`, return 0 when not `ok`; in `install_all.py` run the tool with `tool_result_warn` so the warning reaches the
   report; add the row to the table above and to `tools/client_pair_test.py`.
@@ -41396,6 +41397,12 @@ Rarity Autoloot on. The store sells convenience for the basics only. Roadmap O74
   the loot filter does not hold them back, the base autoloot list and the Auto Seller as before; the Rarity Autoloot floor stays at Rare). What no pouch takes
   stays in the loot bag with the corpse beam. Outside an instance the O749 rule stays: they fly. With `inInstances = true` they would fly there too, and the
   rule holds there again. Asked without a corpse the rule cannot see the place and holds.
+* **The player's saved Loot Bag rules win (O1214, owner 2026-12-28 "autoloot não está funcionando").** The Loot Bag's window offers unique items and gear from
+  a rarity, and the rule above kept every one of them out of the bag, so a bag set to them stayed empty. When the owner carries a Loot Bag with a free slot
+  and has saved its rules (storage 7100107, `P.rulesSaved`), an item the rules take (`P.claims`) is looted even if it must fly, and even if its loot
+  filter row says Show. A row set to Hide, Explode or Sell keeps its action. Cards have no box in the window and always fly. A full bag claims nothing, so
+  the drop flies. Never saved: everything as before, and the window says that the Loot Filter decides (`settings` sends `saved`). Asked at 2.5 (the snapshot)
+  and 2.7 (`collect`) only, through `PO.claimCtx`. Test: `tests/lootchain_test.lua` part 9, with the real `pouches.lua` in the chain.
 * **Rarity Autoloot.** The floor goes up to Rare (`F.LOOT_FROM_MAX` 4; the presets Hunter and Strict pick up Rare); a floor saved above Rare reads as Rare. Client
   `game_lootfilter`: the selector lists Common to Rare, the tooltip says Legendary and up fly (pt-BR in `pt_br.lua`). Unity `LootFilterRules.LootFromMax`.
 * **Gold.** Unchanged: every coin of an owned kill goes to the bank at 2.6. The explosion's gold path only sees late coins (see the explosion's "Gold").
