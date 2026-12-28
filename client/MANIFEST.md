@@ -11555,6 +11555,10 @@ None of them was run in a client: the engine calls follow the base modules they 
   gets 26 px marks and taller labels (`L.sizes`). While the client draws them, the server sends that viewer no orange
   text for those places. Option Options > Interface "Place labels and marks" (`placeMarks`, base patch 0234); off, the
   hello says `on = 0` and the orange text comes back. Test: `placemarkslogic_test.lua`.
+  - **Edge of the protection zone** (O1256, `pzborder.lua`, rules `pzborderlogic.lua`; server/README.md "Edge of the
+    protection zone (O1256)"). A pale green line on the floor where the zone ends near a waypoint or teleport, always on.
+    One floor widget a tile (`Tile:setFloorWidget`, base patch 0078), under creatures. A boss mark takes the tile and
+    gives it back; a stain or footprint that was there first keeps it until it fades. Test: `pzborder_test.lua`.
 - **`game_containertidy`: a Tidy button** (opcode 162; server/README.md "Container tidy (O889)").
   A 12 px button (18 on a phone) with the `list` glyph sits left of the filter button of every container window. Tidy
   never deletes. Each step is one `g_game.move`, the packet of a drag, so the server checks it like any move:

@@ -15499,7 +15499,8 @@
   },
   "placeMarks": {
    "actions": [
-    "hello"
+    "hello",
+    "pz"
    ],
    "client": [
     "game_placemarks"
@@ -18863,6 +18864,15 @@
     "/marches"
    ],
    "why": "the Marches, the testers' own instance (closed test mode)"
+  },
+  "pz_border": {
+   "files": [
+    "pz_border.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "pz_guard": {
    "files": [
