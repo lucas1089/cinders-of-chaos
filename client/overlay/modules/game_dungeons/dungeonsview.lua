@@ -125,7 +125,7 @@ function V.panelText(d, health)
 end
 
 -- banner art lives in /images/dungeons/<short name>.png; the server sends the full title. The Vault and the
--- generated dungeons 6-9 and 11-13 have banners drawn by client/tools/gen_dungeon_banners.py.
+-- generated dungeons 6-9 and 11-16 have banners drawn by client/tools/gen_dungeon_banners.py.
 V.BANNERS = {
   ['Bones Dungeon'] = 'Bones',
   ['Master of the Elements'] = 'MasterElement',
@@ -140,6 +140,9 @@ V.BANNERS = {
   ['The Dim Cellars'] = 'DimCellars',
   ['The Sporebound Cloister'] = 'SporeboundCloister',
   ['The Unlit Priory'] = 'UnlitPriory',
+  ['The Crowfoot Gaol'] = 'CrowfootGaol',
+  ['The Silkbound Barrow'] = 'SilkboundBarrow',
+  ['The Waxen Masquerade'] = 'WaxenMasquerade',
 }
 V.BANNER_FALLBACK = 'Underworld'
 

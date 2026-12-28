@@ -46,6 +46,20 @@ for k in res['walk']:
     res['tiles'][k] = dict(ground=1, items=[], flags=0)
 ok(len(WC.spawn_entries(res)) == 3, 'a spawn of 3 stands on 3 tiles')
 ok(abs(WC.hunt_density(res) - 3.0) < 1e-9, '3 monsters on 100 tiles: 3.0')
+# O1187: no pack on the landing of a stair
+floor = {(x, y, 7) for x in range(40) for y in range(40)}
+hall = dict(walk=set(floor), tiles={k: dict(ground=1, items=[], flags=0) for k in floor}, arrival=(1, 1, 7), npcs=[], boss=None,
+            zrect=dict(boss=(30, 0, 39, 9, 7)), links=[dict(edges=[((20, 19, 7), (20, 20, 7))])], spawns=[
+                dict(x=20 + dx, y=20 + dy, z=7, count=2, monster='Rat', spawntime=90) for dx, dy in ((0, 0), (7, 0), (-8, 0), (3, 5))] + [
+                dict(x=36, y=36, z=7, count=2, monster='Rat', spawntime=90)])
+ok(WC.landings_of(hall) == [(20, 20, 7)] and len(WC.landing_crowd(hall)) == 6, 'the monsters on the screen of a landing: %s' % WC.landing_crowd(hall))
+ok(WC.clear_landings(hall) == 4 and not WC.landing_crowd(hall), 'every pack with a monster in range leaves the landing')
+at = [(q['x'], q['y']) for q in hall['spawns']]
+ok(len(hall['spawns']) == 5 and len(set(at)) == 5 and at[4] == (36, 36), 'no pack is lost, stacked or moved without need: %s' % at)
+ok(not any(x >= 30 and y <= 9 for x, y in at), 'no pack moves into the boss room')
+ok(WC.clear_landings(hall) == 0, 'a clear landing stays as it is')
+tight = dict(hall, walk={t for t in floor if 14 <= t[0] <= 26 and 14 <= t[1] <= 26}, spawns=[dict(x=20, y=22, z=7, count=1, monster='Rat', spawntime=90)])
+ok(WC.clear_landings(tight) == 0 and len(tight['spawns']) == 1 and WC.landing_crowd(tight), 'no room: the pack stays and the audit names it')
 plan = dict(spawns=[dict(zone='f1_n', count=3, pack=1), dict(zone='boss', count=2)])
 p2 = WC.denser(plan, 1.5)
 ok(p2['spawns'][0]['count'] == 5 and p2['spawns'][0]['pack'] == 2 and p2['spawns'][1]['count'] == 2,
@@ -151,6 +165,14 @@ _rows, bad2 = CA.audit(world, log=lambda *_a: None)
 ok([f for f in bad2 if f.startswith('objects: ') and mb['city'] in f and 'mailbox' in f],
    'a city without its mailbox fails on objects: %s' % [f for f in bad2 if f.startswith('objects')][:2])
 world['tiles'][tuple(mb['at'])]['items'] = kept
+# O1187: a pack on a landing of a zone fails the audit
+low = next(a for a in world['areas'] if a['id'] in zr and a['res']['links'])
+lx, ly, lz = WC.landings_of(low['res'])[0]
+had = low['res']['spawns']
+low['res']['spawns'] = had + [dict(had[0], x=lx, y=ly, z=lz, count=1)]
+_rows, bad3 = CA.audit(world, log=lambda *_a: None)
+ok([f for f in bad3 if f.startswith(low['id'] + ': landing: 1 monster(s)')], 'a monster on a landing fails: %s' % [f for f in bad3 if 'landing' in f])
+low['res']['spawns'] = had
 # onehit audit includes summons of zone monsters (e.g. Furious Troll -> Mechanical Fighter)
 z_varn = zr['campos_de_varn']
 orig_oh = CA.OneHit
@@ -239,6 +261,21 @@ for c in cities:
     spots = [tuple(n['at']) for n in c['npcs']] + [tuple(n['at']) for n in npcs if n['city'] == c['id']]
     ok(len(spots) == len(set(spots)), '%s: one NPC a spot' % c['id'])
     ok(all(s in world['walk'] for s in spots), '%s: every NPC on walkable ground' % c['id'])
+    # O1197: one waypoint seal on the plaza, its nine tiles free, and no exit portal that only leads to the temple
+    seal = WC.seal_tiles(c)
+    ok(len(seal) == 9 and all(t in world['walk'] for t in seal) and not set(seal) & set(spots), '%s: a free 3 x 3 seal' % c['id'])
+    ok(sum(len(world['tiles'][t]['items']) for t in seal) == 1 and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']),
+       '%s: the seal and nothing else on its tiles' % c['id'])
+    res_c = next(a['res'] for a in world['areas'] if a['id'] == c['area'])
+    ok(not res_c.get('exit') and not any(a.get('aid') == 47951 for t in res_c['tiles'] for _i, a in world['tiles'].get(t, {'items': ()})['items']),
+       '%s: no exit portal in the city' % c['id'])
+for z in cam['zones']:   # O1197: a seal beside the start of every copy, never under an arrival
+    for cp in z['copies']:
+        seal = WC.seal_tiles(cp)
+        ok(len(seal) == 9 and all(t in world['walk'] for t in seal) and tuple(cp['start']) not in seal
+           and max(abs(cp['waypoint'][0] - cp['start'][0]), abs(cp['waypoint'][1] - cp['start'][1])) <= WC.SEAL_START
+           and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']), '%s: the seal at the start' % cp['area'])
+ok(cam['exits'] and all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
 # run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
 _mov = WG.house_movables()
 ok(world['house_of'] and not [t for t in world['house_of'] if any(i in _mov for i, _a in world['tiles'][t]['items'])],
@@ -267,8 +304,21 @@ for i, c in enumerate(cities):
 by_city = {c['id']: {sh['npc'] for sh in c['shops']} for c in cities}
 ok({'Veyra the Apothecary', 'Mordecai Ashwager', 'Wandering Merchant', 'Keeper of Trials', 'Cantor Velith',
     'Ascendant Oracle', 'Pathwarden'} <= by_city['ostenvale'], 'Ostenvale (level 15) holds the NPCs whose content starts there')
-ok({'Archivist Maelis', 'Elder Bramwyn', 'Tavish Coldhand'} <= by_city['brenmoor'] and
-   'Keeper of Trials' not in by_city['brenmoor'], 'the first city holds the tales (level 8) and the services, not the Trials')
+ok({'Archivist Maelis', 'Elder Bramwyn'} <= by_city['brenmoor'] and
+   'Keeper of Trials' not in by_city['brenmoor'], 'the first city holds the tales (level 8), not the Trials')
+# O1194: the first city keeps to what a new character needs; an NPC the menu covers stands from the second city on
+ok(not set(WC.MENU_NPCS) & by_city['brenmoor'] and set(WC.MENU_NPCS) <= by_city['ostenvale'] | by_city['bastiao'],
+   'the NPCs of MENU_NPCS stand from the second city on: %s' % sorted(set(WC.MENU_NPCS) & by_city['brenmoor']))
+_bren = [c for c in cities if c['id'] == 'brenmoor'][0]
+_pz = areas[_bren['area']]['res']['zrect']['plaza']
+for sh in _bren['shops']:
+    on = _pz[0] <= sh['at'][0] <= _pz[2] and _pz[1] <= sh['at'][1] <= _pz[3]
+    ok(on == (sh['npc'] in WC.FIRST_PLAZA), '%s stands %s the plaza of the first city' % (sh['npc'], 'on' if on else 'off'))
+_menu = open(os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_topbar', 'topbar_tree.lua'), encoding='utf-8').read()
+ok(all("'%s'" % m in _menu for m, _at in WC.MENU_NPCS.values() if m), 'the menu has the window of every NPC of MENU_NPCS')
+_only = open(os.path.join(ROOT, 'client', 'overlay', 'modules', 'client_chaos_topbar', 'topbarlogic.lua'), encoding='utf-8').read()
+_only = _only[_only.index('T.NPC_ONLY'):].split('}')[0]
+ok(not [m for m, _at in WC.MENU_NPCS.values() if m and "'%s'" % m in _only], 'no NPC the menu cannot stand for leaves the first city')
 ok({'Keeper of the Pinnacle', 'Archivist Odrenna'} <= by_city['bastiao'], 'the deepest city holds the level 500+ NPCs')
 ost = [c for c in cities if c['id'] == 'ostenvale'][0]
 # O1030: every NPC a config names stands on the world, in a city at most its start level

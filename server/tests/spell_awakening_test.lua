@@ -518,6 +518,8 @@ function doTargetCombat() end
 local function tick(ms) clock = clock + ms end
 
 dofile("data/scripts/chaos/passivetree_effects.lua")
+-- the hits below measure this system alone, so the factors of the even cooldowns (O1198) are off
+if ChaosSpellFactorConfig then ChaosSpellFactorConfig.cooldown, ChaosSpellFactorConfig.cooldownClass = nil, nil end
 local ev = registered["ChaosPassiveDealt"]
 dofile("data/scripts/chaos/spell_ranks_core.lua")
 local RC = dofile("data/scripts/chaos/spell_ranks_config.lua")

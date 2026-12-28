@@ -1818,15 +1818,34 @@ def act_passage(tiles, walk, owner, grid, a_idx, b_idx, near, land_ai, land_b=No
                     grove.discard(k)
     # the sign of act b's entry: on its land within 4 tiles of the passage's end, every tile round it walkable
     sign, wend, on_way = None, way[-1], set(way) | set(cut)
-    near0 = sorted(((dx, dy) for dx in range(-4, 5) for dy in range(-4, 5) if 4 <= dx * dx + dy * dy <= 16),
-                   key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
-    for dx_, dy_ in near0:
-        k = (wend[0] + dx_, wend[1] + dy_, z0)
-        if k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == b_idx \
-                and not tiles[k]['items'] and sum(1 for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk) == 8:
-            tiles[k]['items'].append((ACT_SIGN, {}))
-            walk.discard(k)
-            sign = k
+
+    def stands(k, whole):
+        """k can carry the sign: whole = every tile round it is walkable; else the walkable ones round it stay joined
+        without it, so the sign closes no way"""
+        if not (k in walk and k not in on_way and grid.kind_at(k[0], k[1]) == 2 and grid.label_at(k[0], k[1]) == b_idx
+                and not tiles[k]['items']):
+            return False
+        ring = {(k[0] + dx, k[1] + dy) for dx, dy in D8 if (k[0] + dx, k[1] + dy, z0) in walk}
+        if whole or not ring:
+            return len(ring) == 8
+        st = [min(ring)]
+        seen = set(st)
+        while st:
+            x, y = st.pop()
+            for dx, dy in D8:
+                q = (x + dx, y + dy)
+                if q in ring and q not in seen:
+                    seen.add(q)
+                    st.append(q)
+        return len(seen) == len(ring)
+    # O1194: where the land is narrow at the passage's end, no tile had eight free ones round it and the entry got no sign
+    for reach, whole in ((4, True), (6, False)):
+        near0 = sorted(((dx, dy) for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1)
+                        if 4 <= dx * dx + dy * dy <= reach * reach), key=lambda d: (d[0] * d[0] + d[1] * d[1], d))
+        sign = next((k for k in ((wend[0] + dx, wend[1] + dy, z0) for dx, dy in near0) if stands(k, whole)), None)
+        if sign:
+            tiles[sign]['items'].append((ACT_SIGN, {}))
+            walk.discard(sign)
             break
     return dict(at=g, frm=way[gi], to=way[gi + 2], tiles=cut, way=way, sign=sign)
 

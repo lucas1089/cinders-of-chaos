@@ -120,7 +120,7 @@ Spell weights. A spell has a share by its cooldown, so its need is scaled by wha
 | Spell kind | needScale |
 |---|---|
 | Cooldown up to 8 s | 1.0 |
-| Cooldown 9 to 13 s | 0.8 |
+| Cooldown 9 to 14 s | 0.8 |
 | Ultimate, cooldown 35 s and up | 0.35 |
 | Heal spell | 0.7 |
 

@@ -3,6 +3,7 @@
 
 -- The season flag: one row per character that joined a season. migrated_at = 0 while it is a season character,
 -- the unix time it became a standard character (season end) afterwards. A character joins at most one season.
+-- joined_at = 0: a join that was started and is not settled yet, not a season character (season.lua S.settleJoin, O1186).
 CREATE TABLE IF NOT EXISTS `chaos_season_players` (
   `player_id` int(11) NOT NULL,
   `account_id` int(11) NOT NULL,

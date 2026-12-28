@@ -676,6 +676,10 @@ STORY_NEAR = 2            # tiles from the bot that count as beside it
 STORY_PACK = 3            # monsters beside it at which it steps back with its pool at or under STORY_PACK_POOL percent
 STORY_PACK_POOL = 70      # ... the mana of a shield bot, the health of any other
 STORY_PACK_BIG = 5        # monsters beside it at which it steps back at any pool
+# O1190: 38 of the 51 Act I deaths of ten matrices had five or more monsters aiming at the bot and fewer than five beside it: Chitterkins
+# hit from afar, and a rule that counted only the tiles beside the bot saw no pack. What aims at it counts now, wherever it stands.
+STORY_SWARM = 8           # monsters aiming at it at which it steps back at any pool
+STORY_HOLDS = 3           # fights in a row it stands for with STORY_PACK or more on it and none fewer than before; then it walks on (STORY_TOW)
 STORY_POOL = 55           # percent of the pool at which it steps back with STORY_FEW or more on it
 STORY_FEW = 2             # monsters on it at which it pulls no more
 STORY_SKIRMISH = 45       # seconds it fights on where it stands while STORY_FEW or more are on it
@@ -688,16 +692,17 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 
 
 def story_retreat_due(role, health, mana, mana_max, foes, fight):
-    """'pack' before the story bot is surrounded, 'mana' (a shield bot) or 'health' when STORY_FEW are on it and its pool is at
-    STORY_POOL; None. `foes`: the rows of a fresh `!tester foes` answer ({dist, onMe}), None when there is none"""
+    """'pack' before the story bot is surrounded (beside it, or aiming at it from anywhere in view), 'mana' (a shield bot) or 'health' when STORY_FEW are
+    on it and its pool is at STORY_POOL; None. `foes`: the rows of a fresh `!tester foes` answer ({dist, onMe}), None when there is none"""
     if not foes or not fight:
         return None
     near = sum(1 for f in foes if (f.get('dist') if f.get('dist') is not None else 99) <= STORY_NEAR)
     shield = role == 'shield'
     pool = (100.0 * mana / mana_max if mana is not None and mana_max else None) if shield else health
-    if near >= STORY_PACK_BIG or (near >= STORY_PACK and pool is not None and pool <= STORY_PACK_POOL):
+    on = sum(1 for f in foes if f.get('onMe'))
+    if near >= STORY_PACK_BIG or on >= STORY_SWARM or (max(near, on) >= STORY_PACK and pool is not None and pool <= STORY_PACK_POOL):
         return 'pack'
-    if pool is not None and pool <= STORY_POOL and sum(1 for f in foes if f.get('onMe')) >= STORY_FEW:
+    if pool is not None and pool <= STORY_POOL and on >= STORY_FEW:
         return 'mana' if shield else 'health'
     return None
 

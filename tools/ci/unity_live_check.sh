@@ -65,6 +65,8 @@
 #                   pair steps). The start places of the run (TEMPLE_AT) are the world's first temple; WORK/world.env names the world for the bots
 #   UL_SWITCH_ON    `all` or KEY,KEY: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, ...) are switched ON in this run's
 #                   server copy only, before tfs starts; WORK/switches.txt lists what went on. Unset: the shipped switches
+#   UL_XP_RATE=1|3  (UL_TESTER_RUN, O1190) the experience stages of this run's config.lua x N, for a story run of Acts II to VI only (LT_STORY_ACT 2..6).
+#                   Any other run stays at 1: the prologue and Act I are judged at the natural pace. The game's own rates and the beta's are not touched.
 #   UL_WIDE_SPELL_IDS=1  config.lua chaosWideSpellIds = true in the run copy before install_all.py (O998): register_spells.py then registers the new
 #                   spells of every class (O982, ids 256-444) instead of keeping them as comments; WORK/switches.txt gets "on widespellids config.lua".
 #                   Unset: the install default (false), the new spells are not on the server
@@ -148,6 +150,8 @@ DB_PORT=${UL_DB_PORT:-13306}
 IDENTITIES=${UL_IDENTITIES:-extended,chaos}
 MAX_PLAYERS=${UL_MAX_PLAYERS:-}
 [[ "$MAX_PLAYERS" =~ ^([1-9][0-9]{0,3})?$ ]] || { echo "UL_MAX_PLAYERS must be a number from 1 to 9999" >&2; exit 2; }
+XP_RATE=${UL_XP_RATE:-1}
+[[ "$XP_RATE" =~ ^[13]$ ]] || { echo "UL_XP_RATE must be 1 or 3" >&2; exit 2; }
 GROUPS_TO_RUN=${UL_GROUPS:-newplayer,temple,shop,shared,death,market,tester}
 SERVER="$WORK/server"
 RUN="$WORK/run"
@@ -431,6 +435,20 @@ install_switches() {
   fi
   if [ -f "$WORK/widespellids.txt" ]; then cat "$WORK/widespellids.txt" >> "$WORK/switches.txt"; fi   # O998: set before install_all.py
   sed 's/^/   /' "$WORK/switches.txt"
+}
+
+# set_xp_rate: UL_XP_RATE=3 (O1190): the story matrix of Acts II to VI may level three times as fast. The stages of the run's own config.lua, before tfs
+# starts, by the script the server's operators use; the prologue, Act I and every other run stay at 1. WORK/xp-rate.txt keeps the rate the run really has.
+set_xp_rate() {
+  if [ "$XP_RATE" != 1 ] && { [ -z "${UL_TESTER_RUN:-}" ] || ! [[ "${LT_STORY_ACT:-}" =~ ^[2-6]$ ]]; }; then
+    log "experience rate: x1 (x$XP_RATE is for the story runs of Acts II to VI only)"
+    XP_RATE=1
+  fi
+  if [ "$XP_RATE" != 1 ] || [ -f "$WORK/xp-rate.txt" ]; then   # a kept work folder (UL_RESUME) may hold the rate of the run before
+    python3 -I "$REPO/server/deploy/chaos_config_rates.py" set "$SERVER/config.lua" "$XP_RATE" | sed 's/^/   /'
+    [ "${PIPESTATUS[0]}" = 0 ] || die "chaos_config_rates.py set failed"
+  fi
+  echo "$XP_RATE" > "$WORK/xp-rate.txt"
 }
 
 # ---------------------------------------------------------------------------------------------------- 4. engine
@@ -841,6 +859,7 @@ PY
       printf 'export TESTERS_SERVER_DIR=%q\n' "$SERVER"
       printf 'export TESTERS_TFS_LOG=%q\n' "$WORK/tfs.log"
       printf 'export TESTERS_SWITCHES=%q\n' "$WORK/switches.txt"
+      printf 'export TESTERS_XP_RATE=%q\n' "$XP_RATE"
       printf 'export TESTERS_HOST=%q\n' 127.0.0.1
       printf 'export TESTERS_PORT=%q\n' "$LOGIN_PORT"
       printf 'export CHAOS_DB_HOST=%q\n' 127.0.0.1
@@ -1069,6 +1088,7 @@ install_loadtest_scripts
 install_spell_showcase
 install_film_stage
 install_walk_stage
+set_xp_rate
 install_switches
 start_tfs; mark "tfs start"
 

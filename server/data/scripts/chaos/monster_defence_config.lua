@@ -25,12 +25,12 @@ return {
 		{level = 100, hit = 464},
 		{level = 200, hit = 1121},
 		{level = 300, hit = 1837},
-		{level = 500, hit = 3688},
-		{level = 750, hit = 6069},
-		{level = 1000, hit = 10189},
-		{level = 1500, hit = 14747},
-		{level = 2000, hit = 21162},
-		{level = 2500, hit = 26260}
+		{level = 500, hit = 3686},
+		{level = 750, hit = 6065},
+		{level = 1000, hit = 10183},
+		{level = 1500, hit = 14764},
+		{level = 2000, hit = 21187},
+		{level = 2500, hit = 26292}
 	},
 
 	-- The median WEAPON hit by monster level (O501): the size of the hit that armour is measured against for a melee or ranged

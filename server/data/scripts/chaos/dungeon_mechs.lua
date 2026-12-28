@@ -1,4 +1,5 @@
--- Mechanisms on the way to the boss of a generated dungeon (O1173): levers, braziers, seals, valves, keybearers, totems, hearths and altars.
+-- Mechanisms on the way to the boss of a generated dungeon (O1173): levers, braziers, seals, valves, keybearers, totems, hearths, altars,
+-- singing skulls, nests and basins.
 -- Rules: dungeon_mechs_core.lua; numbers and texts: dungeon_mechs_config.lua (areas by the area id of areagen_config.lua).
 -- server/README.md "Dungeon mechanisms (O1173)". No opcode, table or storage of its own: the progress goes out on the dungeon opcode
 -- (action "mech") and lives as long as the run.
@@ -432,6 +433,157 @@ kinds.altars = {
 		step(s, T.altar, s.spec.boss)
 	end
 }
+
+-- four skulls sing a tune, note by note; it is sung again while somebody is near and has not begun to answer
+local function sing(s)
+	s.singing = nowMs() + #s.tune * s.spec.noteMs
+	for i, n in ipairs(s.tune) do
+		addEvent(function(tune)
+			if X.live[s.id] == s and not s.run.ended and s.tune == tune and s.note == 0 then
+				P(s.spots[n]):sendMagicEffect(s.spec.notes[n])
+			end
+		end, (i - 1) * s.spec.noteMs + 1, s.tune)
+	end
+end
+
+local function newTune(s)
+	s.tune, s.note, s.heard = K.tune(s.spec.first + s.done, #s.spots, math.random), 0, s.beat or 0
+end
+
+kinds.echo = {
+	setup = function(s)
+		s.middle = s.spots[1]
+		s.spots = K.corners(s.middle)
+		putAll(s)
+		newTune(s)
+	end,
+	use = function(s, spot, player)
+		if s.done >= s.need then
+			return
+		end
+		local at
+		for i, other in ipairs(s.spots) do
+			at = other == spot and i or at
+		end
+		s.heard = s.beat or 0
+		if s.tune[s.note + 1] ~= at then
+			s.note = 0
+			hurt(player, "energy", cfg.sting, cfg.effects.wrong)
+			return say(s, T.sour)
+		end
+		P(spot):sendMagicEffect(s.spec.notes[at])
+		s.note = s.note + 1
+		if s.note == #s.tune then
+			step(s, T.tune, s.done + 1, s.need)
+			if s.done < s.need then
+				return newTune(s)
+			end
+			for _, other in ipairs(s.spots) do
+				swap(s, other, s.spec.gone, true) -- still ours to use: the stock pillar would go out at a touch
+			end
+		end
+	end,
+	tick = function(s)
+		s.beat = (s.beat or 0) + 1
+		if s.note > 0 and s.beat - s.heard >= s.spec.idle then
+			s.note = 0
+		end
+		if s.note > 0 or nowMs() < (s.singing or 0) or s.beat - (s.sung or -99) < s.spec.every then
+			return
+		end
+		for _, p in ipairs(s.members()) do
+			local at = p:getPosition()
+			if at.z == s.middle.z and math.max(math.abs(at.x - s.middle.x), math.abs(at.y - s.middle.y)) <= s.spec.radius then
+				s.sung = s.beat
+				return sing(s)
+			end
+		end
+	end
+}
+
+kinds.race = {
+	setup = putAll,
+	use = function(s, spot)
+		if spot.over then
+			return
+		end
+		spot.over = true
+		swap(s, spot, s.spec.gone)
+		if not spot.woke then -- a nest that closed again is empty
+			spot.woke = true
+			wave(s, spot, s.spec.count)
+		end
+		s.ends = s.ends or nowMs() + s.spec.lasts * 1000
+		step(s, T.nest, s.done + 1, s.need)
+		if s.done == 1 then
+			say(s, T.nestTime, s.spec.lasts)
+		end
+	end,
+	tick = function(s)
+		if not s.ends or nowMs() < s.ends then
+			return
+		end
+		s.ends, s.done = nil, 0
+		for _, spot in ipairs(s.spots) do
+			if spot.over then
+				spot.over = false
+				swap(s, spot, s.spec.id, true)
+			end
+		end
+		say(s, T.knit, s.done, s.need)
+		show(s)
+	end
+}
+
+kinds.feast = {
+	setup = function(s)
+		putAll(s)
+		for _, spot in ipairs(s.spots) do
+			spot.at, spot.calls, spot.guards = 0, 0, {}
+		end
+	end,
+	use = function(s, spot, player)
+		if spot.over then
+			return
+		elseif spot.calls < s.spec.calls and not anyAlive(spot.guards) then
+			spot.calls = spot.calls + 1
+			spot.guards = wave(s, spot, s.spec.count)
+		end
+		toldOne(player, T.thirst, s.spec.feed - spot.at)
+	end,
+	-- a called monster dies with no death event, so the basin looks: who stood beside it a second ago and is no more died there
+	tick = function(s)
+		local r, best = s.spec.radius, nil
+		for _, spot in ipairs(s.spots) do
+			if not spot.over then
+				for _, id in ipairs(spot.guards) do
+					if not Monster(id) then
+						spot.at = spot.at + 1
+						P(spot):sendMagicEffect(cfg.effects.feast)
+					end
+				end
+				K.heldMore(s, spot, nowMs())
+				spot.guards = {}
+				for _, c in ipairs(Game.getSpectators(P(spot), false, false, r, r, r, r) or {}) do
+					if c:isMonster() and not c:getMaster() then
+						spot.guards[#spot.guards + 1] = c:getId()
+					end
+				end
+				if spot.at >= s.spec.feed then
+					spot.over = true
+					swap(s, spot, s.spec.gone)
+					step(s, T.basin, s.done + 1, s.need)
+				elseif spot.at > 0 then
+					best = math.max(best or 0, math.floor(spot.at * 100 / s.spec.feed))
+				end
+			end
+		end
+		if best ~= s.pct then
+			s.pct = best
+			show(s)
+		end
+	end
+}
 X.kinds = kinds
 
 -- ---------------------------------------------------------------- the run
@@ -478,7 +630,7 @@ function X.start(run, dungeonId, entry, members)
 	if not spec or entry.def.weekly then
 		return nil
 	end
-	local n = spec.need + (spec.kind == "carry" and 1 or 0)
+	local n = K.rooms(spec)
 	entry.places = entry.places or K.places(entry.model)
 	local spots = K.pick(entry.places, n, cfg.roomGap, math.random)
 	if not spots then
@@ -547,6 +699,17 @@ function X.nextPiece(run, player)
 		return m and m:getPosition() or nil
 	end, guarded = function(spot)
 		return anyAlive(spot.guards)
+	end, guest = function(spot)
+		local pos, best, bestD = player:getPosition(), nil, nil
+		for _, id in ipairs(spot.guards) do
+			local m = Monster(id)
+			local at = m and m:getPosition()
+			local d = at and math.max(math.abs(at.x - pos.x), math.abs(at.y - pos.y))
+			if d and (not bestD or d < bestD) then
+				best, bestD = at, d
+			end
+		end
+		return best
 	end})
 end
 

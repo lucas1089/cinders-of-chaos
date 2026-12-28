@@ -6,7 +6,7 @@
 	<health now="100" max="100" />
 	<look type="1213" head="76" body="111" legs="129" feet="95" addons="1" />
 	<parameters>
-		<parameter key="message_greet" value="Welcome, |PLAYERNAME|. Every half hour you spend among us burns a mark into my candles. Care to see my {wares}?" />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. Every half hour you are online gives you a Candlemark. Say {wares} to see what they buy." />
 		<parameter key="message_farewell" value="Keep your wick dry, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="The candles burn on without you." />
 	</parameters>

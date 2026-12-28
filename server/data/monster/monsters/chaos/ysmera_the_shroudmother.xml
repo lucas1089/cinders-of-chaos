@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Boss of The Silkbound Barrow (generated dungeon 15, level 700): she sews every guest into the family. Spawned by areagen.lua at the unlock of each run, health x its healthMult and damage x1.4 there; mechanics in boss_mechanics_config.lua. server/README.md "Dungeons of the levels between (O1203)". -->
+<monster name="Ysmera the Shroudmother" nameDescription="Ysmera the Shroudmother" race="venom" experience="58000" speed="60" manacost="0">
+	<health now="13200" max="13200"/>
+	<look type="2257" head="114" body="109" legs="95" feet="90" corpse="6068"/>
+	<level min="790" max="810"/>
+	<targetchange interval="5000" chance="10"/>
+	<flags>
+		<flag isboss="1"/>
+		<flag summonable="0"/>
+		<flag attackable="1"/>
+		<flag hostile="1"/>
+		<flag illusionable="0"/>
+		<flag convinceable="0"/>
+		<flag pushable="0"/>
+		<flag canpushitems="1"/>
+		<flag canpushcreatures="1"/>
+		<flag targetdistance="1"/>
+		<flag staticattack="90"/>
+		<flag runonhealth="0"/>
+		<flag canwalkonenergy="1"/>
+		<flag canwalkonfire="1"/>
+		<flag canwalkonpoison="1"/>
+	</flags>
+	<attacks>
+		<attack name="melee" interval="2000" min="-560" max="-900"/>
+		<attack name="earth" interval="2000" chance="25" range="7" radius="2" target="1" min="-500" max="-830">
+			<attribute key="shootEffect" value="poison"/>
+			<attribute key="areaEffect" value="carniphila"/>
+		</attack>
+		<attack name="earth" interval="2000" chance="20" length="6" spread="3" min="-470" max="-800">
+			<attribute key="areaEffect" value="poison"/>
+		</attack>
+	</attacks>
+	<defenses armor="67" defense="67"/>
+	<elements>
+		<element physicalPercent="20"/>
+		<element earthPercent="60"/>
+		<element deathPercent="30"/>
+		<element energyPercent="15"/>
+		<element firePercent="-15"/>
+		<element icePercent="-10"/>
+	</elements>
+	<immunities>
+		<immunity paralyze="1"/>
+		<immunity invisible="1"/>
+	</immunities>
+	<voices interval="5000" chance="10">
+		<voice sentence="Hush. It will not hurt long."/>
+		<voice sentence="Every thread leads to me."/>
+		<voice sentence="My children are hungry."/>
+	</voices>
+	<loot>
+		<item id="2152" countmax="60" chance="100000"/><!-- platinum coin -->
+		<item id="2160" countmax="7" chance="100000"/><!-- crystal coin -->
+		<item id="2495" chance="4440"/>
+		<item id="2469" chance="4440"/>
+		<item id="7894" chance="4440"/>
+		<item id="2500" chance="4440"/>
+		<item id="2472" chance="4440"/>
+		<item id="2466" chance="4000"/><!-- golden armor -->
+		<item id="2470" chance="4000"/><!-- golden legs -->
+	</loot>
+</monster>

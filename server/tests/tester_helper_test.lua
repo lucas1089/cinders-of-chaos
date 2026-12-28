@@ -750,6 +750,34 @@ do
 	Creature, tester.getGuid = realCreature, realGuid
 	ChaosPets, ChaosPetsConfig = nil, nil
 end
+do -- O1190: "!tester xp": the bonuses of the day and what the bot's own kills gave, before and after every bonus
+	local realGuid, realCap, realEvents, realWeekend = tester.getGuid, ChaosXpCap, ChaosEvents, ChaosWeekend
+	tester.getGuid = function() return 77 end
+	local mon, pvp = {isMonster = function() return true end}, {isMonster = function() return false end}
+	ChaosXpCap = {baseOf = function(_, _, raw, entered) return raw and raw * 2 or entered end}
+	ChaosEvents = {active = function() return {{id = "bloodmoon", name = "Blood Moon", bonus = {xp = 1.5}}, {name = "Loot Frenzy", bonus = {loot = 1.5}}} end}
+	ChaosWeekend = {window = function() return {active = true} end, mults = function() return {xp = 1.25} end}
+	Game.getExperienceStage = function() return 180 end
+	T.xpGain = {}
+	eq(T.xpGot(tester, mon, 300, 100), 300, "xp: the read changes no experience")
+	T.xpEnter(tester, mon, 50)
+	eq(T.xpGot(tester, mon, 100, nil), 100, "xp: without the raw value the experience as it entered")
+	T.xpGot(tester, pvp, 999, 10)
+	T.xpGot(tester, mon, 0, 10)
+	talks["!tester"].onSay(tester, "!tester", "xp")
+	local a = last(tester)
+	check(a:find('"kills":2', 1, true) and a:find('"base":250', 1, true) and a:find('"got":400', 1, true), "xp: only its monster kills: " .. a)
+	check(a:find('"stage":180', 1, true) and a:find('"name":"Blood Moon","xp":1.5', 1, true) and a:find('"name":"Loot Frenzy","xp":1', 1, true)
+		and a:find('"name":"Weekend Ritual","xp":1.25', 1, true), "xp: the stage and the events: " .. a)
+	local stranger = creature(990, "Somebody", {})
+	stranger.getGuid = function() return 5 end
+	T.xpGot(stranger, mon, 300, 100)
+	eq(T.xpGain[5], nil, "xp: a player's kills are never counted")
+	ChaosEvents, ChaosWeekend, ChaosXpCap = nil, nil, nil
+	talks["!tester"].onSay(tester, "!tester", "xp")
+	check(last(tester):find('"events":', 1, true) ~= nil, "xp: a server without those systems still answers")
+	tester.getGuid, ChaosXpCap, ChaosEvents, ChaosWeekend, Game.getExperienceStage = realGuid, realCap, realEvents, realWeekend, nil
+end
 talks["!tester"].onSay(tester, "!tester", "enter rift 4")
 eq(#keys, 1, "a rift key")
 check(last(tester):find('"held":true', 1, true) ~= nil and keyRemoved == 1, "the key is read back and taken again")
@@ -6123,6 +6151,19 @@ do
 		eq(H.campaignReach(1000, ri), 7, "campaign reach: level 1000")
 		eq(H.campaignReach(2500, ri), 15, "campaign reach: all")
 		eq(H.campaignReach(1000, nil), 0, "campaign reach: no world")
+		eq(H.campaignAllActs(ri), 15, "campaign open: every act bit (O1201)")
+		eq(H.campaignAllActs(nil), 0, "campaign open: no world, no bit")
+		-- the server's own rule: `finished` alone leaves the later post-campaign acts sealed, `open`'s bits pass every one
+		local CK = dofile("data/scripts/chaos/campaign_core.lua")
+		local ci = {open = true, acts = {}, actById = {}, actBoss = {}}
+		for i, a in ipairs(ri.acts) do
+			ci.acts[i] = {id = "a" .. i, name = "a" .. i, index = i, post = a.post == true}
+			ci.actById["a" .. i] = ci.acts[i]
+		end
+		check(CK.actOpen(ci, "a2", 0, true) and not CK.actOpen(ci, "a3", 0, true), "the third act stays sealed for a finished account")
+		for i = 1, #ci.acts do
+			check(CK.actOpen(ci, "a" .. i, H.campaignAllActs(ci), true), "campaign open passes act " .. i)
+		end
 	end
 	local g = H.parseCampaign("go 40100 40200 7")
 	check(g and g.what == "go" and g.x == 40100 and g.y == 40200 and g.z == 7, "campaign go X Y Z")
@@ -6248,6 +6289,13 @@ do
 	eq(tp.store[st.base + st.acts], 15, "campaign act 4 without idx: acts = 15")
 	eq(tp.store[st.base + st.bosses], 15, "campaign act 4 without idx: bosses = 15")
 	eq(tp.store[st.base + st.waypoints], 0, "campaign act 4 without idx: waypoints cleared")
+	-- O1201: open writes every act bit, seal takes them away
+	ChaosCampaign.idx = {acts = fakeActs, zones = fakeZones}
+	talks["!tester"].onSay(tp, "!tester", "campaign open #951")
+	check(tp.store[st.base + st.acts] == 255 and tp.store[fin] == 1, "campaign open: all 8 act bits: " .. last(tp))
+	talks["!tester"].onSay(tp, "!tester", "campaign seal #952")
+	check(tp.store[st.base + st.acts] == 0 and tp.store[fin] == 0, "campaign seal: no act bit: " .. last(tp))
+	ChaosCampaign.idx = nil
 	-- multi-key waypoints: a zone with index > bitsPerKey lands in the second waypoint storage key
 	local multiPlan = H.campaignActPlan(1, {acts = {
 		{id = "prologo", index = 1, post = false, zones = {{id = "z1", index = 1}, {id = "z31", index = 31}}},

@@ -192,6 +192,28 @@ eq(F.spellFor(900, 8, 50, bs), 2, "bySpell: a curve is flat below its first poin
 eq(F.spellFor(900, 8, 300, bs), 1.5, "bySpell: and linear between points")
 eq(F.spellFor(900, 8, 900, bs), 1, "bySpell: and flat above its last")
 eq(F.spellFor(900, 7, 300, bs), 1, "bySpell: a vocation not listed keeps 1")
+-- O1198: the factor of a cooldown that became even, for every class, and the class's own curve on all its spells
+do
+	local ev = {bySpell = {[900] = {[9] = 1.5}}, cooldown = {[900] = 1.2}, cooldownClass = {[9] = {{100, 1}, {300, 0.5}}}}
+	eq(F.spellFor(900, 7, 300, ev), 1.2, "cooldown: every class has the spell's factor")
+	eq(math.abs(F.spellFor(900, 9, 300, ev) - 1.2 * 0.5 * 1.5) < 1e-9, true, "cooldown: times the class's curve and bySpell")
+	eq(F.spellFor(901, 9, 200, ev), 0.75, "cooldownClass: on every spell of the class")
+	eq(F.spellFor(901, 7, 200, ev), 1, "neither listed: 1")
+	-- each factor is new / old of the spell in spells_chaos.xml: the damage a second stays
+	local fh = assert(io.open("data/spells/chaos/spells_chaos.xml"))
+	local xml, seen = fh:read("*a"), 0
+	fh:close()
+	local old = {[8000] = 7000, [10000] = 9000, [12000] = 11000, [14000] = 13000}
+	for tag in xml:gmatch("<instant [^>]+>") do
+		local id, cd = tonumber(tag:match(' spellid="(%d+)"')), tonumber(tag:match(' cooldown="(%d+)"'))
+		local k = id and ChaosSpellFactorConfig.cooldown[id]
+		if k then
+			seen = seen + 1
+			eq(old[cd] and math.abs(k - cd / old[cd]) < 0.001, true, "cooldown factor of spell " .. id)
+		end
+	end
+	eq(seen, 117, "the moved spells of spells_chaos.xml")
+end
 eq(F.spellFor(901, 9, 300, bs), 1, "bySpell: a spell not listed keeps 1")
 eq(F.spellFor(nil, 9, 300, bs), 1, "bySpell: no spell id keeps 1")
 eq(F.bySpell(9, SPELL, FIRE, SPELL, HEAL, false, bs, 300, 900), 1.5, "bySpell: a spell hit of the spell")
@@ -232,7 +254,7 @@ eq(base, -1000, "event: the weapon hit of that caster stays unscaled")
 ChaosSpellRanks = {castSpell = function() return 999999 end}
 clock = clock + 1000
 local plain = ev.onHealthChange(target(52), player(svoc), -1000, COMBAT_PHYSICALDAMAGE, 0, COMBAT_NONE, ORIGIN_SPELL)
-eq(math.abs(plain + 1000 * F.forVocation(svoc, nil, 300)) <= 1, true, "event: a spell not listed takes the class factor only")
+eq(math.abs(plain + 1000 * F.forVocation(svoc, nil, 300) * F.spellFor(999999, svoc, 300)) <= 1, true, "event: a spell not listed takes the class factor and the class's curve of O1198 only")
 ChaosSpellRanks = nil
 
 -- the guards in the combat scripts

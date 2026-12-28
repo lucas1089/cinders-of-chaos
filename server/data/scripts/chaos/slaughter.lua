@@ -683,6 +683,9 @@ local function cleared(run)
 	end
 	local seconds, boss = os.time() - run.waveStart, S.isBoss(cfg, run.wave)
 	each(run, function(player)
+		if ChaosUnlocks and ChaosUnlocks.tried then -- O1192: the mission of the new entry
+			pcall(ChaosUnlocks.tried, player, "slaughter", run.wave)
+		end
 		local R = ChaosRiftCore
 		local xp = R and ChaosRiftConfig and S.xp(cfg, R.expRatePerMinute(ChaosRiftConfig, player:getLevel()), seconds, boss, run.mods) or 0
 		if xp > 0 then
@@ -958,6 +961,7 @@ function X.start(player)
 	local group = groupOf(player)
 	for _, m in ipairs(group) do
 		local why = refusal(player, m)
+			or m:getId() == player:getId() and ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "slaughter")
 		if why then
 			return no(why)
 		end

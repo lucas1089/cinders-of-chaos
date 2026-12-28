@@ -1694,6 +1694,22 @@ do
 	Chaos.isStaff = savedStaff
 end
 
+-- O1188: a soak one player may take alone (min = 1) costs a lone player less inside the circle than ignoring it
+do
+	local found = 0
+	-- a fresh load: the profiles this file adds to cfg are left out
+	for name, p in pairs(dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles) do
+		for _, m in ipairs(p.timed or {}) do
+			if m.kind == "soak" and (m.min or 1) == 1 then
+				found = found + 1
+				check(m.total < m.missShare, string.format("%s, %s: alone inside takes %d%%, ignoring takes %d%%", name, m.label,
+					math.floor(m.total * 100 + 0.5), math.floor(m.missShare * 100 + 0.5)))
+			end
+		end
+	end
+	check(found == 5, "the solo soaks were found (" .. found .. ")")
+end
+
 print(string.format("boss_mechanics_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

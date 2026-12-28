@@ -179,6 +179,8 @@ fi
 # helpai-venv/ (python3 -m venv helpai-venv && helpai-venv/bin/pip install anthropic). The key goes to this process
 # only: it is taken out of the environment before the game server starts. CHAOS_HELPAI=0 in chaos.env: off.
 ai=0
+alert_webhook="${CHAOS_ALERT_WEBHOOK:-}"
+unset CHAOS_ALERT_WEBHOOK
 helpai_key="${CHAOS_ANTHROPIC_API_KEY:-}"
 unset CHAOS_ANTHROPIC_API_KEY
 if [ -n "$helpai_key" ] && [ "${CHAOS_HELPAI:-1}" != 0 ] && [ -f "$ROOT/server/tools/helpai.py" ]; then
@@ -230,19 +232,40 @@ while [ ! -f "$RUN/stop" ]; do
   if [ $code -eq 0 ]; then
     crashes=0
     echo "The game server stopped cleanly (server save or /shutdown). Starting it again in 5 seconds."
+    sleep 5
   else
     crashes=$((crashes + 1))
     mkdir -p "$ROOT/crashes"
     echo "$(date '+%F %T') exit code $code" >> "$ROOT/crashes/crashes.log"
     echo "The game server crashed (exit code $code). Restart $crashes of 5; see crashes/crashes.log."
+    crashlog="${CHAOS_CRASHLOG_SCRIPT:-}"
+    if [ -z "$crashlog" ]; then
+      if [ -r "$ROOT/server/tools/chaos_crashlog.sh" ]; then
+        crashlog="$ROOT/server/tools/chaos_crashlog.sh"
+      elif [ -r /opt/chaos/repo/server/tools/chaos_crashlog.sh ]; then
+        crashlog=/opt/chaos/repo/server/tools/chaos_crashlog.sh
+      fi
+    fi
+    if [ -n "$crashlog" ] && [ -r "$crashlog" ]; then
+      if [ "$code" -gt 128 ]; then
+        sr="signal"; ec="killed"; es="$((code - 128))"
+      else
+        sr="exit-code"; ec="exited"; es="$code"
+      fi
+      SERVICE_RESULT="$sr" EXIT_CODE="$ec" EXIT_STATUS="$es" \
+        CHAOS_SERVER_LOG="$LOGS/server.log" CHAOS_CRASH_DIR="$ROOT/crashes" \
+        CHAOS_ALERT_WEBHOOK="$alert_webhook" \
+        /bin/sh "$crashlog" || true
+    fi
     if [ $crashes -ge 5 ]; then
       echo "It crashed 5 times in a row. Not restarting again: read the output above."
       # the failsafe of the VPS reads this line (server/tools/chaos_failsafe.py): the server is down, nobody stopped it
       echo "$(date '+%F %T') gave up after $crashes crashes in a row" >> "$ROOT/crashes/crashes.log"
       break
     fi
+    # chaos_crashlog.sh caps its webhook wait at 3 s (curl -m 3); 3 s here stays inside the 7 s B14 budget
+    sleep 3
   fi
-  sleep 5
 done
 
 stop_svc

@@ -24,7 +24,7 @@ Rules for this list:
 | World bosses | 5 | `monsters/chaos/world_bosses/` |
 | Our own boss types | 27 | world 5, Omens 3, Ascended 4, Sepulchre 5, guild 1, ascension 1, trials 1, deep dungeons 4, leveling dungeons 3 |
 | Bosses tracked in the Boss Spawns window (fixed list) | 66 | `bossspawns_config.lua` |
-| Dungeons (queue) | 12 | 4 base dungeons + The Dim Cellars (50), The Sporebound Cloister (100), The Unlit Priory (300) + The Hollow Vault (800) + the deep dungeons: The Marrow Crypts (1000), The Iron Crucible (1300), The Fallen Sanctum (1600), The Pyre Throne (2000) |
+| Dungeons (queue) | 15 | 4 base dungeons + The Dim Cellars (50), The Sporebound Cloister (100), The Unlit Priory (300), The Crowfoot Gaol (400), The Silkbound Barrow (700) + The Hollow Vault (800) + the deep dungeons: The Marrow Crypts (1000), The Waxen Masquerade (1150), The Iron Crucible (1300), The Fallen Sanctum (1600), The Pyre Throne (2000) |
 | Generated hunting areas | 3 | `areagen_config.lua` |
 | Rift themes | 4 | `rift_config.lua` |
 | Rift modifiers | 36 | `rift_config.lua` `mods` |
@@ -265,7 +265,7 @@ Boss systems:
 
 | Instance | What it is | Status |
 |---|---|---|
-| Dungeons (12) | Queue alone or in a party; 6 difficulties; speed and flawless challenges; the boss unlocked at 85% of the monsters. Monsters per run (pack combat, #151: at least 100 each, runs of about 9.5 minutes at difficulty 1 and 13.7 at 6, limit 15): Bones Dungeon 119, Master of the Elements 110, Forbidden Chevalier 100, Rootmaw 100 (base spawn file, thinned by install step spawns), The Hollow Vault 103, The Marrow Crypts 102, The Iron Crucible 104, The Fallen Sanctum 103, The Pyre Throne 102 (packs of 6-7), and The Dim Cellars, The Sporebound Cloister and The Unlit Priory (O1174); each generated one has its own mechanism on the way to the boss (O1173) | done |
+| Dungeons (15) | Queue alone or in a party; 6 difficulties; speed and flawless challenges; the boss unlocked at 85% of the monsters. Monsters per run (pack combat, #151: at least 100 each, runs of about 9.5 minutes at difficulty 1 and 13.7 at 6, limit 15): Bones Dungeon 119, Master of the Elements 110, Forbidden Chevalier 100, Rootmaw 100 (base spawn file, thinned by install step spawns), The Hollow Vault 103, The Marrow Crypts 102, The Iron Crucible 104, The Fallen Sanctum 103, The Pyre Throne 102 (packs of 6-7), and The Dim Cellars, The Sporebound Cloister and The Unlit Priory (O1174); each generated one has its own mechanism on the way to the boss (O1173) | done |
 | The Hollow Vault | Generated dungeon 5, level 800, boss Vault Keeper Ossrim | done |
 | The deep dungeons | Generated dungeons 6-9, levels 1000 / 1300 / 1600 / 2000: The Marrow Crypts, The Iron Crucible, The Fallen Sanctum, The Pyre Throne; a boss with mechanics each, runs of 10-15 minutes (limit 15, the Vault too), the boss unlocked at 85% of the monsters behind a gate, a boss chest by difficulty (#150) | done, not run live |
 | Rifts | Rift Keys open a timed generated map; 4 themes, 10 tiers and beyond, 1-3 of 36 modifiers (#8) | done |

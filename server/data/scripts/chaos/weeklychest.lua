@@ -147,7 +147,7 @@ end
 function W.view(player)
 	local st = stateOf(player)
 	K.roll(st, os.time(), cfg())
-	return K.view(st, cfg(), os.time(), player:getLevel(), itemInfo)
+	return K.view(st, cfg(), os.time(), player:getLevel(), itemInfo, W.closed(player))
 end
 
 local function send(player, open)
@@ -165,6 +165,16 @@ local function maybePush(player)
 	if W.watch[id] and nowMs() - (W.pushAt[id] or 0) >= (cfg().pushMs or 2000) then
 		send(player, false)
 	end
+end
+
+-- O1192: the activities the story of the character still holds back (unlocks.lua): left out like the ones above its level
+local HELD = {rift = "rifts", tower = "tower"}
+function W.closed(player)
+	local U, out = rawget(_G, "ChaosUnlocks"), {}
+	for activity, key in pairs(HELD) do
+		out[activity] = U ~= nil and U.refusal ~= nil and U.refusal(player, key) ~= nil or nil
+	end
+	return out
 end
 
 -- ---------------------------------------------------------------- crediting
@@ -185,7 +195,7 @@ function W.credit(player, key)
 		return false
 	end
 	local level = player:getLevel()
-	local due = K.due(st, c, level)
+	local due = K.due(st, c, level, W.closed(player))
 	-- the state is written before anything is given
 	if due.chest then
 		st.chest, st.chests = 1, st.chests + 1
@@ -194,7 +204,7 @@ function W.credit(player, key)
 		st.bonus = 1
 	end
 	save(player)
-	local t = K.targets(st, c, level)
+	local t = K.targets(st, c, level, W.closed(player))
 	if not due.chest and st.chest ~= 1 then
 		player:sendTextMessage(MESSAGE_STATUS_DEFAULT or MESSAGE_INFO_DESCR, Chaos.t(player,
 			"Weekly Chest: %d of %d activities done this week.", K.doneCount(st, c), t.need))

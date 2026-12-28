@@ -12861,7 +12861,6 @@
  "npcs": [
   {
    "keywords": [
-    "ledger",
     "tales",
     "story",
     "lore"
@@ -12870,7 +12869,6 @@
   },
   {
    "keywords": [
-    "spell",
     "quest"
    ],
    "npc": "Archivist Odrenna"
@@ -12960,8 +12958,8 @@
   },
   {
    "keywords": [
-    "pinnacle",
-    "fragments"
+    "fragments",
+    "pinnacle"
    ],
    "npc": "Keeper of the Pinnacle"
   },
@@ -13053,6 +13051,7 @@
   },
   {
    "keywords": [
+    "quest",
     "contracts",
     "quartermaster",
     "lore"
@@ -15522,6 +15521,7 @@
     "set",
     "runebag",
     "open",
+    "tidy",
     "sync"
    ],
    "client": [

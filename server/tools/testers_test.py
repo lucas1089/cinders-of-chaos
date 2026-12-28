@@ -14,6 +14,7 @@ import struct
 import sys
 import tempfile
 import time as _time
+from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import loadtest as LT  # noqa: E402
@@ -3430,6 +3431,12 @@ eq(TC.story_retreat_due('shield', 100, 100, 100, [_foe(100 + d, 101) for d in (-
 eq(TC.story_retreat_due('shield', 100, 55, 100, [_foe(104, 100), _foe(105, 100)], True), 'mana', 'two shooters on it and half the shield gone')
 eq(TC.story_retreat_due('shield', 100, 55, 100, [_foe(104, 100), _foe(105, 100, on=False)], True), None, 'one on it: the potions keep up')
 eq(TC.story_retreat_due('shield', 100, 56, 100, [_foe(104, 100), _foe(105, 100)], True), None, 'over STORY_POOL')
+# O1190: 38 of 51 Act I deaths had five or more aiming at the bot and fewer than five beside it (Chitterkins hit from afar)
+_far = [_foe(105, 95 + i) for i in range(9)]
+eq(TC.story_retreat_due('shield', 100, 100, 100, _far[:7], True), None, 'seven shooters, a full shield: it fights')
+eq(TC.story_retreat_due('shield', 100, 100, 100, _far[:8], True), 'pack', 'STORY_SWARM aiming at it: at any pool')
+eq(TC.story_retreat_due('shield', 100, 70, 100, _far[:3], True), 'pack', 'three shooters at 70 %: as three beside it')
+eq(TC.story_retreat_due('shield', 100, 100, 100, [dict(f, onMe=False) for f in _far], True), None, 'nine that aim at another bot: none')
 eq([TC.story_retreat_due('shield', 100, 10, 100, f, y) for f, y in ((None, True), ([], True), (_three, False))], [None] * 3,
    'no answer, no monster or no fight: the shared rule decides')
 eq([TC.foot_rested('pack', h, m, 100) for h, m in ((100, 69), (79, 100), (80, 70))], [False, False, True], 'a pack retreat waits for both pools')
@@ -3557,6 +3564,19 @@ _fio.bot, _fio.now = _fb, lambda: T.FOES_FRESH
 eq((_fio.foes_now(), _fio.foes_on()), (_three, 3), 'the monsters of the answer')
 _fio.now = lambda: T.FOES_FRESH + 0.1
 eq((_fio.foes_now(), _fio.foes_on()), (None, 0), 'an old answer is none')
+# O1190: the story bot asks for the monsters on the road too, so it stops for those that aim at it before the first hit; no other bot does
+_fight_on, T.FIGHT['on'] = T.FIGHT['on'], True
+for _only, _foot, _want in (('story', True, 1), ('foot', True, 0), ('story', False, 0)):
+    _said = []
+    _road = SimpleNamespace(args=SimpleNamespace(only=_only, foot_campaign=_foot), in_fight=lambda now: False, foes_ask=0.0, foes_at=0.0,
+                            video=lambda: False, say=_said.append, helper={})
+    T.TesterBot.fight_view(_road, 100.0)
+    T.TesterBot.fight_view(_road, 100.5)
+    eq(len(_said), _want, 'asks on the road: %s' % _only)
+T.FIGHT['on'] = _fight_on
+_fio.trail, _fio.skirmish_holds, _fio.retreat_fail_until = [(1, 0)], 2, 99.0
+_fio.forget_fight()
+eq((_fio.trail, _fio.skirmish_holds, _fio.retreat_fail_until, _fio.bot.retreat_boxed), ([], 0, 0.0, None), 'after a flee nothing of the lost fight is left')
 
 
 # pull few: the story fights on where it stands while two or more are on it; every other walk keeps its 12 s
@@ -3596,8 +3616,15 @@ def _tow(ons, only='story'):
     return fought
 
 
-eq(_tow([2, 2, 2, 3, 3, 4]), [0, 3, 5], 'one more on it: it fights before the next step')
-eq(_tow([3] * 14), [0, 6, 12], 'the same pack behind it: again every STORY_TOW steps, never before each step')
+eq(_tow([2] * 14), [0, 6, 12], 'the same two behind it: again every STORY_TOW steps, never before each step')
+eq(_tow([2, 2, 2, 3, 3, 4]), [0, 3, 4, 5], 'one more on it: it fights before the next step, and with three it takes no step')
+# O1190: with a pack on it the fight comes before the way, but a pack it cannot thin does not hold it for ever
+eq(_tow([3] * 14), [0, 1, 2, 8], 'a pack that gets no smaller: STORY_HOLDS fights in a row, then every STORY_TOW steps')
+eq(_tow([9, 7, 5, 4, 3, 2, 1, 0]), [0, 1, 2, 3, 4], 'a pack that gets smaller: it fights until fewer than three are left')
+combat = StorySkirmish(5, 4)
+combat.under_attack = lambda: True
+T.asyncio.run(combat.finish_skirmish())
+eq(combat.elapsed, 12, 'four that aim at it and never hit it: 12 s, no more')
 eq(_tow([1] * 14), [0], 'one follower: it walks on')
 eq(_tow([5, 6, 7, 8], 'foot'), [0], 'another walk waits once')
 

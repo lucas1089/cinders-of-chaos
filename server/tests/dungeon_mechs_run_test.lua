@@ -1,7 +1,7 @@
 -- Run from the server/ folder: luajit tests/dungeon_mechs_run_test.lua (CI runs it with LuaJIT and Lua 5.3)
 -- A run of a generated dungeon with its mechanism (O1173, O1182) through the real files: dungeons.lua (queue, startRun, tick, stallCheck, probe),
 -- dungeon_mechs.lua and dungeons_core.lua, on the real generated maps against a mocked engine. The gate that holds and gives way, the boss
--- chest's level limit told at the entry, and a bot that only follows the guide and finishes each of the eight mechanisms.
+-- chest's level limit told at the entry, and a bot that only follows the guide and finishes each mechanism.
 local n = 0
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z][A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
@@ -360,7 +360,7 @@ for _, def in ipairs(ag.areas) do
 		ok(not state.run.mech.gaveWay, def.id .. ": it did not give way")
 		if s.spec.kind == "seals" then
 			ok((modes.stand or 0) >= 3 * s.spec.hold - 3, def.id .. ": the bot stands at the seals")
-		elseif s.spec.kind ~= "bearers" and s.spec.kind ~= "totems" then
+		elseif s.spec.kind ~= "bearers" and s.spec.kind ~= "totems" and s.spec.kind ~= "feast" then
 			ok((modes.use or 0) >= s.need, def.id .. ": the bot uses the pieces")
 		end
 		leave(p)
