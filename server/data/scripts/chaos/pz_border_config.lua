@@ -1,5 +1,5 @@
--- The edge of the protection zone round every waypoint and teleport (O1216; pz_border_core.lua, pz_border.lua; client
--- game_placemarks pzborder.lua; server/README.md "Edge of the protection zone (O1216)"). Plain table, no engine calls.
+-- The edge of the protection zone round every waypoint and teleport (O1256; pz_border_core.lua, pz_border.lua; client
+-- game_placemarks pzborder.lua; server/README.md "Edge of the protection zone (O1256)"). Plain table, no engine calls.
 return {
 	enabled = true,
 	-- tiles round a waypoint or a teleport (same floor, both axes): the edge of a protection zone inside it is shown. A

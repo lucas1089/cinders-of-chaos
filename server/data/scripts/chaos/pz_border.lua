@@ -1,8 +1,8 @@
--- The edge of the protection zone round every waypoint and teleport (O1216, owner 2026-12-28: "sempre mostre até onde vai a
+-- The edge of the protection zone round every waypoint and teleport (O1256, owner 2026-12-28: "sempre mostre até onde vai a
 -- pz perto de cada waypoint/tp"). The client does not know which tiles are a protection zone: game_placemarks asks for the
 -- squares round the player on the place marks' opcode (place_marks.lua hands the action `pz` to X.ask) and draws the line.
 -- Read from the live map, so it holds on every map, the installed one too. An old client asks nothing and gets nothing.
--- Rules: pz_border_core.lua; numbers: pz_border_config.lua; server/README.md "Edge of the protection zone (O1216)".
+-- Rules: pz_border_core.lua; numbers: pz_border_config.lua; server/README.md "Edge of the protection zone (O1256)".
 -- Assumed engine API (TFS 1.4): Tile(x, y, z), Tile:hasFlag, getGround, getItems, Item:getActionId, TILESTATE_*.
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")

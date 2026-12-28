@@ -7,7 +7,7 @@
 -- "Place labels and marks" (placeMarks, base patch 0234); off, the client says hello {on = 0} and the server's orange
 -- labels come back. Rules: placemarkslogic.lua (placemarkslogic_test.lua). Drawing: Tile:addOverlayWidget (base patch
 -- 0041) like game_tileoverlays; without it the tile's single widget slot is used when free. Not run in a client.
--- The edge of the protection zone near waypoints and teleports (O1216, pzborder.lua) comes on the same opcode.
+-- The edge of the protection zone near waypoints and teleports (O1256, pzborder.lua) comes on the same opcode.
 local L = PlaceMarksLogic
 
 local state = L.parse(nil)
@@ -249,7 +249,7 @@ local function send(msg)
   end
 end
 
--- the edge of the protection zone (O1216): always on, whatever the option says
+-- the edge of the protection zone (O1256): always on, whatever the option says
 local function pzTick()
   if not g_game.isOnline() then return end
   local ppos = playerPos()

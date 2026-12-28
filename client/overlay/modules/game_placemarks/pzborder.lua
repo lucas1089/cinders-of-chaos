@@ -1,4 +1,4 @@
--- The edge of the protection zone near every waypoint and teleport (O1216, owner 2026-12-28: "sempre mostre até onde vai a pz
+-- The edge of the protection zone near every waypoint and teleport (O1256, owner 2026-12-28: "sempre mostre até onde vai a pz
 -- perto de cada waypoint/tp"): a pale green line on the floor, under creatures and items, always on (the option "Place labels
 -- and marks" does not switch it off). The client cannot tell a protection zone tile, so it asks the server for the squares
 -- round the player on opcode 129 (placemarks.lua hands over the answers); an old server never answers and nothing is drawn.

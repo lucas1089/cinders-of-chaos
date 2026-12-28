@@ -1,5 +1,5 @@
 -- luajit pzborder_test.lua && lua5.3 pzborder_test.lua (from anywhere; CI runs it from the repo root)
--- The edge of the protection zone (O1216): pzborderlogic.lua (what is asked and when, the answer read, what is in view, the
+-- The edge of the protection zone (O1256): pzborderlogic.lua (what is asked and when, the answer read, what is in view, the
 -- line) and pzborder.lua on a fake engine: a widget per edge tile, taken back out of view, a boss mark or a stain on the tile.
 local dir = (arg and arg[0] or ''):match('^(.*[/\\])') or './'
 local env = dofile(dir .. '../../../tools/sandbox_load.lua').load(dir, 'game_placemarks', { 'pzborderlogic', 'pzborder' })

@@ -1,4 +1,4 @@
--- The edge of the protection zone round every waypoint and teleport (O1216): pure rules, no engine calls
+-- The edge of the protection zone round every waypoint and teleport (O1256): pure rules, no engine calls
 -- (tests/pz_border_test.lua). Numbers: pz_border_config.lua; engine glue: pz_border.lua; the picture: client
 -- game_placemarks pzborder.lua. Lua 5.1 / LuaJIT and Lua 5.3.
 ChaosPzBorderCore = ChaosPzBorderCore or {}

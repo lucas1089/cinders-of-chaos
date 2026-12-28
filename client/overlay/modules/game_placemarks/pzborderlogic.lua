@@ -1,4 +1,4 @@
--- The edge of the protection zone near waypoints and teleports (O1216), the pure part of pzborder.lua
+-- The edge of the protection zone near waypoints and teleports (O1256), the pure part of pzborder.lua
 -- (pzborder_test.lua). The server (data/scripts/chaos/pz_border.lua, extended opcode 129, action `pz`) answers squares
 -- of 16 x 16 tiles with the tiles where the zone ends. No engine calls. Lua 5.1 / LuaJIT and Lua 5.3.
 PzBorderLogic = {}

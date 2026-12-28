@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/pz_border_test.lua (and lua5.3; CI runs both)
--- The edge of the protection zone round every waypoint and teleport (O1216; pz_border_core.lua, pz_border.lua and the action
+-- The edge of the protection zone round every waypoint and teleport (O1256; pz_border_core.lua, pz_border.lua and the action
 -- `pz` of place_marks.lua): which sides are an edge, the reach of a waypoint, walls and rocks, squares that meet, what a
 -- client may ask, the cache, the engine glue on a fake map.
 local failures, checks = 0, 0
