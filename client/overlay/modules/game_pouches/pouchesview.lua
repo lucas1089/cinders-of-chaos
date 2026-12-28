@@ -32,9 +32,13 @@ function V.normalize(r)
 end
 
 -- the line under the title: whether this character has the Loot Bag
-function V.statusText(owned, title)
+-- saved = false: the rules were never saved, so the loot filter alone decides what is taken (O1214)
+function V.statusText(owned, title, saved)
   title = title or tr('Loot Bag')
   if type(owned) ~= 'table' then return '' end
+  if owned.loot and saved == false then
+    return tr('Until you change a box here, your Loot Filter decides what the %s takes.', title)
+  end
   if owned.loot then
     return tr('You have a %s. It collects while you carry it (backpack or a bag inside it).', title)
   end
