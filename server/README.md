@@ -12932,6 +12932,26 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
 
+### World walk: a leg the bot no longer stands at the start of (O1261)
+
+Live run 52066290664 (act I): five story bots ended "no path" on the way to Grael. The legs of a route are cut to what the engine's search
+finds from the waypoint before each one (O991, O1011), but a retreat in a fight (O1047) puts the bot back on its trail. Three of the five
+then asked for a waypoint 12, 14 and 26 tiles off. The engine gives up at 512 nodes there and finds the way with 2,048. The other two legs
+(4 and 6 tiles) hold on the empty map: something stood in the way. Each such end took one of the two plans of a walk (`REPLANS`).
+
+Now `mend_leg` looks at a leg that ended "no path" on the bot's own floor:
+
+- **Too long from here**, or the bot moved while it tried: the route is planned again at once from the bot's own tile, so its legs are short
+  enough for the engine again. The same when the next waypoint is on another floor and the bot is no longer beside the stair.
+- **Open on the map**: something is on the way for now. The bot asks `!tester tile` for the tiles of that way, waits 3, 6 and 9 s
+  (`LEG_WAIT`, at most `LEG_WAITS` 3 at one spot) and plans again. After the first wait the plan goes round a tile still taken.
+
+At most `LEG_FIXES` 30 in one walk (the act I route in the replica, with a retreat every 40 to 90 steps, took 17 to 32 over its tries), apart from `REPLANS`. A monster beside the bot is still the fight wait's (O1011). The engine's node limit
+is unchanged and no teleport is used. A story row has `route_legs` (`done`, and the `last` 60 waypoints reached, in order) and `route_blocks`
+(`from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
+the kind of a creature, not its name). The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
+three long legs for the test.
+
 ### World walk on a wide stair (O1017)
 
 In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.

@@ -1321,12 +1321,12 @@ eq((len(hio.killed), (30, 5, 7) in hio.creatures), (2, True), 'replica: two kill
 # the bot among a pack: every tile beside it taken but one, the way out blocked
 ring = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
 preg = [{'id': 'act:p', 'start': (4, 5, 7), 'targets': [W.target('act:p:zone:far', 'zone', 'act:p', (35, 5, 7), 'Past the pack')]}]
-real_waits = W.PACK_WAITS
-W.PACK_WAITS = 0
+real_waits, real_fixes = W.PACK_WAITS, W.LEG_FIXES
+W.PACK_WAITS, W.LEG_FIXES = 0, 0   # neither the fight wait nor the mended legs of O1261
 try:
     got = W.walk_offline(pr, preg, creatures=set(ring))
 finally:
-    W.PACK_WAITS = real_waits
+    W.PACK_WAITS, W.LEG_FIXES = real_waits, real_fixes
 ok(got[0]['result'] != 'ok' and got[0]['ended'] == [4, 5, 7], 'the fault reproduced: no fight wait, the walk gives out in the pack (%s)'
    % got[0])
 got = W.walk_offline(pr, preg, creatures=set(ring))
@@ -4999,6 +4999,132 @@ for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the sho
     _far.kills = 30
     _rows = road_walk(_far, _road[1:])
     ok((_want in _rows[0]['reason'] and _far.tiles == 0) if _want else _far.tiles > 200, 'leaving Campos with %d: %r' % (_mana, _rows[0]['reason']))
+
+
+# O1261: run 52066290664, act I on the way to Grael. A retreat put the bot on `at` while its next waypoint was `to`: past the engine's 512
+# nodes. tester_worldwalk_grael.json: the walkable tiles of the campaign map round the three pairs
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tester_worldwalk_grael.json'), encoding='utf-8') as _f:
+    GRAEL = json.load(_f)
+
+
+class PushedIO(GapIO):
+    """each of the first `pushes` plans is for a waypoint cut from a tile the bot no longer stands on: a retreat put it back on `back`"""
+    def __init__(self, router, at, pushes):
+        super().__init__(router, at)
+        self.back, self.pushes, self.jumped, self.live = tuple(at), pushes, [], None
+
+    async def helper(self, command, kind, wait=4.0):
+        if self.live and self.pos == self.back and command == 'path toward %d %d %d' % self.live:
+            self.clock += WRP.HELPER_SECS
+            return {'pos': list(self.pos), 'err': 'no path'}
+        return await super().helper(command, kind, wait)
+
+    async def walk(self, steps):
+        for dx, dy in steps:
+            self.jumped.append(max(abs(dx), abs(dy)))
+        return await super().walk(steps)
+
+
+def grael_walk(d, pushes, fixes=W.LEG_FIXES):
+    x0, y0, z = d['origin']
+    router = WR.Router.from_grid({(x0 + i, y0 + j, z) for j, line in enumerate(d['rows']) for i, c in enumerate(line) if c == '.'})
+    io, to = PushedIO(router, d['at'], pushes), tuple(d['to'])
+    if W.cheb(io.back, to) > WRP.TOWARD_NEAR:   # Aao: the helper also tries nearer tiles on the line; live had no way to those either
+        io.live = to
+    plan_route, old_fixes = W.plan_route, W.LEG_FIXES
+
+    async def stale(router, here, goal, near, avoid=None):
+        path, wps = await plan_route(router, here, goal, near, avoid)
+        if io.pushes > 0:
+            io.pushes, io.pos = io.pushes - 1, io.back
+            return [to], [to]   # the pairs were recorded after approach_blocked_leg had tried: nothing left of the leg for it
+        return path, wps
+    state = W.new_state([], {})
+    W.plan_route, W.LEG_FIXES, W.ROUTES['router'] = stale, fixes, router
+    try:
+        how = asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=to[0], y=to[1], z=to[2]), 1))
+    finally:
+        W.plan_route, W.LEG_FIXES, W.ROUTES['router'] = plan_route, old_fixes, None
+    return how, state, io, router
+
+
+for _bot, _d in sorted(GRAEL.items()):
+    _at, _to = tuple(_d['at']), tuple(_d['to'])
+    _how, _st, _io, _r = grael_walk(_d, 4)
+    eq(WR.engine_path(_r.walkable, _at, _to, 1, WR.search_dist(_at, _to)), None, _bot + ': the engine gives up at 512 nodes')
+    ok(WR.engine_path(_r.walkable, _at, _to, 1, WR.search_dist(_at, _to), nodes_max=2048), _bot + ': the map has the way')
+    eq((_how, W.cheb(_io.pos, _to) <= 1), ('foot', True), _bot + ': short legs from its own tile get there (%s)' % _st['routes'])
+    eq((_st['routes']['leg_splits'], _st['routes'].get('leg_waits')), (4, None), _bot + ': four retreats, four new plans, no wait')
+    ok(set(_io.jumped) == {1} and not any(c.startswith('campaign go') for c in _io.cmds), _bot + ': on foot, step by step')
+    _rep = W.route_report(_st, 'R')
+    eq([(b['why'], b['from'], b['to']) for b in _rep['route_blocks']], [('too long', list(_at), list(_to))] * 4, _bot + ': the report names each leg')
+    _legs = [_at] + [tuple(p) for p in _rep['route_legs']['last']]
+    ok(_rep['route_legs']['done'] == len(_legs) - 1 >= 2 and all(W.cheb(a, b) <= WR.LEG for a, b in zip(_legs, _legs[1:])),
+       _bot + ': the legs done, in order: %s' % _legs)
+    ok(grael_walk(_d, 4, fixes=0)[0] == 'no path', _bot + ': the fault reproduced without the mended legs')
+    ok(grael_walk(_d, 99)[1]['routes']['planned'] <= W.LEG_FIXES + W.REPLANS, _bot + ': a bot pushed back for ever stops')
+
+
+class StairIO(GapIO):
+    """a retreat to `back` each of the first `pushes` times the bot asks for the floor below"""
+    async def helper(self, command, kind, wait=4.0):
+        if self.pushes and command.startswith('path toward') and command.endswith(' 8') and self.pos[2] == 7:
+            self.pushes, self.pos = self.pushes - 1, (4, 5, 7)
+        return await super().helper(command, kind, wait)
+
+
+def stair_walk(pushes, fixes=W.LEG_FIXES):
+    router = WR.Router.from_grid({(x, 5, 7) for x in range(21)} | {(x, 5, 8) for x in range(20, 41)}, [((21, 5, 7), 'down')])
+    io, state, old_fixes = StairIO(router, (2, 5, 7)), W.new_state([], {}), W.LEG_FIXES
+    io.pushes, W.ROUTES['router'], W.LEG_FIXES = pushes, router, fixes
+    try:
+        return asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=38, y=5, z=8), 1)), state
+    finally:
+        W.ROUTES['router'], W.LEG_FIXES = None, old_fixes
+
+
+_how, _st = stair_walk(4)
+eq((_how, [b['why'] for b in W.route_report(_st, 'R')['route_blocks']]), ('foot', ['off the stair'] * 4), 'pushed off the stair: back to it and down')
+eq(stair_walk(4, fixes=0)[0], 'another floor', 'the walk gave out there before')
+
+
+class TakenIO(GapIO):
+    """another player on `tile` until `until` (a monster beside the bot is the fight wait's, O1011)"""
+    def __init__(self, router, at, tile, until, who='player'):
+        super().__init__(router, at, creatures={tile})
+        self.tile, self.until, self.who = tile, until, who
+
+    def close_in(self):
+        pass
+
+    async def sleep(self, s):
+        await super().sleep(s)
+        if self.clock >= self.until:
+            self.creatures.discard(self.tile)
+
+    async def helper(self, command, kind, wait=4.0):
+        r = await super().helper(command, kind, wait)
+        return dict(r, who=self.who) if r.get('creature') else r
+
+
+def taken_walk(until, fixes=W.LEG_FIXES, wide=()):
+    router = WR.Router.from_grid({(x, 5, 7) for x in range(31)} | set(wide))
+    io, state, old_fixes = TakenIO(router, (2, 5, 7), (6, 5, 7), until), W.new_state([], {}), W.LEG_FIXES
+    W.ROUTES['router'], W.LEG_FIXES = router, fixes
+    try:
+        return asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=30, y=5), 1)), state, io
+    finally:
+        W.ROUTES['router'], W.LEG_FIXES = None, old_fixes
+
+
+_how, _st, _io = taken_walk(12.0)
+eq(_how, 'foot', 'a tile taken for a moment: a short wait and on (%s)' % _st['routes'])
+_b = [b for b in W.route_report(_st, 'R')['route_blocks'] if b['why'] == 'taken']   # the first entry: it moved up to the player
+ok(_b and all((b['why'], b['tile'], b['who']) == ('taken', [6, 5, 7], 'player') for b in _b), 'the report names who stood where: %s' % _b)
+eq(taken_walk(12.0, fixes=0)[0], 'no path', 'the walk gave up at once before')
+_how, _st, _io = taken_walk(10 ** 9)
+ok(_how != 'foot' and _st['routes']['leg_waits'] <= W.LEG_FIXES and _io.clock < 180, 'a tile taken for good: the waits are bounded (%s, %d s)' % (_how, _io.clock))
+ok(any('O1261' in l for l in W.report_lines(_st)), 'the report has the line of the mended legs')
 
 
 if FAILS:

@@ -94,6 +94,10 @@ PACK_PROBE = 30.0      # O1015: after this long look for a way forward even with
 PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seconds
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
+LEG_FIXES = 30         # O1261: legs of one walk mended after "no path": planned again from the bot's own tile, or waited for
+LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for now (the route on the map is open)
+LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
+LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
@@ -2023,7 +2027,8 @@ async def walk_foot(io, ex, state, region):
         how = 'unexpected start'
         if region['id'] == 'story':
             io.step_events = {}
-            state.get('route_end', {}).pop(ex.name, None)
+            for kept in ('route_end', 'route_legs', 'route_blocks'):
+                state.get(kept, {}).pop(ex.name, None)
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
@@ -2123,6 +2128,8 @@ async def walk_foot(io, ex, state, region):
                           'tree': state.get('tree', [])[trees:]})
         if not ok and region['id'] == 'story' and ex.name in state.get('route_end', {}):
             result['last_route_obstacle'] = state['route_end'][ex.name]
+        if region['id'] == 'story':
+            result.update(route_report(state, ex.name))
         state.pop('pending_supplies', None)
         if region['id'] == 'story' and io.alive():
             await xp_note(io, state)
@@ -2340,6 +2347,7 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
                          'supplies': state.pop('pending_supplies', {})}
                 if name in state.get('route_end', {}):
                     extra['last_route_obstacle'] = state['route_end'][name]
+                extra.update(route_report(state, name))
                 row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
                     name, io.now() - watch['at'], extra=extra)
             state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
@@ -2748,6 +2756,74 @@ async def pack_beside(io, router, at):
     return False
 
 
+def leg_open(router, at, wp):
+    """O1261: the tiles of the engine's own search from `at` to within a tile of `wp` on the empty map, or None when it gives up (its 512
+    nodes): then the leg is too long for the place the bot stands on, else something the map does not know closes it"""
+    return TWR.engine_path(router.walkable, tuple(at), tuple(wp), 1, TWR.search_dist(at, wp))
+
+
+async def leg_blocker(io, tiles):
+    """O1261: the first of `tiles` taken in game -> {'tile', 'who'} ('monster', 'player', 'npc', or why a step is refused), or None. The
+    helper tells the kind of the creature, not its name"""
+    for p in tiles:
+        r = await io.helper('tile %d %d %d' % tuple(p), 'tile', ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            continue
+        why = TE.step_obstacle(TE.pos_of(r.get('pos')), r)   # its own `pos`: a tile further on is no stale leg
+        if why in ('occupied', 'solid', 'missing ground'):
+            return {'tile': list(p), 'who': r.get('who') or why}
+    return None
+
+
+def leg_done(state, name, wp):
+    """O1261: the legs a walk finished, in order, for the report row of its target: the count and the last LEGS_KEPT waypoints"""
+    d = state.setdefault('route_legs', {}).setdefault(name, {'done': 0, 'last': []})
+    d['done'] += 1
+    d['last'] = (d['last'] + [list(wp)])[-LEGS_KEPT:]
+
+
+async def mend_leg(io, state, router, name, at, left, wp, spots, avoid):
+    """O1261: a leg ended "no path" though the map has a way. Run 52066290664: five bots on the way to Grael. A retreat had put three of
+    them off the waypoint their next leg was cut from; the goal 12 to 26 tiles off was past the engine's 512 nodes, and the walk
+    aimed at it until its plans ran out. `at`: where the bot stands now, `left`: where the leg began.
+    -> True: plan again from the bot's own tile (short legs the engine finds from there), at once when the leg was too long or the bot
+    moved, after a short wait when something stands in the way; False: this spot had its LEG_WAITS"""
+    rs = route_stats(state)
+    note = {'bot': name, 'from': list(at), 'to': list(wp)}
+    tiles = leg_open(router, at, wp)
+    if tiles is None or at != left:
+        note['why'] = 'off the stair' if at[2] != wp[2] else 'too long' if tiles is None else 'moved'
+        rs['leg_splits'] = rs.get('leg_splits', 0) + 1
+    else:
+        n = spots.get(at, 0) + 1
+        if n > LEG_WAITS:
+            return False
+        spots[at] = n
+        note['why'] = 'taken'
+        by = await leg_blocker(io, tiles)
+        if by:
+            note.update(by)
+            if n > 1:   # still there after a wait: the next plan goes round it (a plan with no way round forgets it again)
+                avoid.add(tuple(by['tile']))
+        note['wait'] = n * LEG_WAIT
+        rs['leg_waits'] = rs.get('leg_waits', 0) + 1
+        await io.sleep(n * LEG_WAIT)
+    kept = state.setdefault('route_blocks', {}).setdefault(name, [])
+    kept.append(note)
+    del kept[:-LEGS_KEPT]
+    return True
+
+
+def route_report(state, name):
+    """O1261: what a report row says of the walk of `name`: the legs done in order and the legs that ended "no path" with their cause"""
+    out = {}
+    if state.get('route_legs', {}).get(name):
+        out['route_legs'] = state['route_legs'][name]
+    if state.get('route_blocks', {}).get(name):
+        out['route_blocks'] = state['route_blocks'][name]
+    return out
+
+
 async def wait_pack(io, state, router, wp=None):
     """O1011: the bot stays where it stands while monsters are beside it (it fights them: the rotation, the helper's aim; chase stays
     off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'progress' through a gap, 'still' or 'fled'"""
@@ -2811,6 +2887,7 @@ async def walk_route(io, ex, state, t, near):
     how = 'far'
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
+    fixes, spots = 0, {}   # O1261
     pack_at = None
     best_distance = None
     while k < plans:
@@ -2872,6 +2949,8 @@ async def walk_route(io, ex, state, t, near):
                 return how
             if fled_since(io, started):
                 return 'fled'
+            if how == 'foot':
+                leg_done(state, ex.name, wp)
             if how != 'foot':
                 at = await where(io)
                 if how == 'no path' and door is None and at == leg_at:
@@ -2880,6 +2959,7 @@ async def walk_route(io, ex, state, t, near):
                         return 'fled'
                     at = await where(io)
                 if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:
+                    leg_done(state, ex.name, wp)
                     how = 'foot'
                     continue
                 # O1008: where the route walk of this bot gave out, kept for the row of a failing try
@@ -2914,10 +2994,21 @@ async def walk_route(io, ex, state, t, near):
                         return 'fled'
                     if got == 'progress':
                         packs = 0  # the next waypoint is a different fight; PACK_MAX still bounds the route
+                        leg_done(state, ex.name, wp)
                         how = 'foot'
                         continue
                     plans += 1
                     packs = packs + 1 if got == 'still' else 0
+                    break
+                # the stair of the next floor is asked for from beside it: a retreat can have put the bot off it too
+                off_stair = (how == 'another floor' and i and at is not None and at[2] == wps[i - 1][2] != wp[2]
+                             and cheb(at, wps[i - 1]) > WP_NEAR)
+                if ((how == 'no path' and door is None and at is not None and at[2] == wp[2] or off_stair) and fixes < LEG_FIXES
+                        and await mend_leg(io, state, router, ex.name, at, leg_at, wp, spots, avoid)):
+                    if not io.alive() or fled_since(io, started):
+                        return 'fled'
+                    fixes += 1
+                    plans += 1   # its own bound (LEG_FIXES), not one of REPLANS
                     break
                 # A retreat can put the waypoint out of reach after a long advance.
                 # Only a new best distance earns a replan, within the shared route cap.
@@ -3724,6 +3815,9 @@ def report_lines(state, server_errors=0):
         out.append('routes (O988): %d planned, %d walked, %d with no way on the map, %d replans, %d doors opened, %d walks on the '
                    'plain legs after a route, %d reached by the plain legs where the map had no way (router misread)' % (
                        rs['planned'], rs['walked'], rs['none'], rs['replans'], rs['doors'], rs['plain'], rs['misread']))
+        if rs.get('leg_splits') or rs.get('leg_waits'):
+            out.append('walk (O1261): %d leg(s) with no path planned again from where the bot stood, %d short wait(s) for a taken tile' % (
+                rs.get('leg_splits', 0), rs.get('leg_waits', 0)))
     else:
         out.append('routes (O988): none (no map router: the plain legs of `path toward`)')
     out.append('walk (O995): chase off %d time(s), %d flee(s) walked back from, %d step(s) onto a hole or portal sent again, '
