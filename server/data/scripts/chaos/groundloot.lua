@@ -24,7 +24,7 @@
 --
 -- What is never revealed: tiles outside the player's view or on another floor, items in a house the player does not
 -- own, and the contents of a corpse the player may not open (another player's kill outside the party, the same rule
--- as the loot channel: ChaosLootFilter.canLoot). Picking an item up is not done here: the client moves it with the
+-- as the loot channel: ChaosLootFilter.canLoot). A bag whose loot flew out (loot_explosion.lua) gets no row (O1247). Picking an item up is not done here: the client moves it with the
 -- normal move packet, so the engine checks range (walking there first), capacity, room, the corpse owner and every move
 -- rule (Player:onMoveItem, season isolation) itself; "raise" only reorders a pile (see below).
 -- Ground items have no owner in this engine and are never cleaned on a timer (cleanMap only runs from /clean or the
@@ -131,7 +131,11 @@ local function describeTile(player, pos)
 		local itemType = item:getType()
 		local s = tile:getThingIndex(item)
 		if corpseOf(item) then
-			if F.canLoot and F.canLoot(player, item) then
+			-- a bag whose loot flew out has no label (O1247): the flying items lie in it until they land, so the label counted
+			-- the same drop a second time and stayed over the bag
+			local LE = ChaosLootExplosion
+			local flew = LE and LE.isExploded and LE.isExploded(item)
+			if not flew and F.canLoot and F.canLoot(player, item) then
 				local infos = {}
 				for _, inside in ipairs(item:getItems() or {}) do
 					infos[#infos + 1] = F.itemInfo(inside)
