@@ -339,7 +339,7 @@ shows the progress. The card text says which set it counts for. Every class can 
 - **Every monster has loot.** Each monster's loot list was checked, and the ones that dropped nothing got tables of
   their own, modelled on monsters like them: coins, gems and a small chance at themed gear.
 - **Autoloot, the loot filter, auto seller, bank and stash** so you spend your time hunting, not walking. Legendary and
-  better, set pieces, uniques and cards always fly to the ground for you to pick up.
+  better, set pieces and uniques fly to the ground for you to pick up, unless you tick them in the bag's settings. Cards always fly.
 
 ### Item sets and charms
 
