@@ -3143,6 +3143,8 @@ jobs:
           python3 -I server/tools/backup_offsite_test.py
           # Linux kit crash alert (B14: start-server.sh calls chaos_crashlog.sh and restarts within 7 s)
           python3 -I server/tools/kit_crash_alert_test.py
+          # Linux kit restore (--kit DIR starts temporary MariaDB without networking and shuts it down on exit)
+          python3 -I server/tools/restore_kit_test.py
 
       - name: Client update manifest (unsigned dry run over the overlay)
         if: env.CI_ALL == 'true'
