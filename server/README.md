@@ -12960,6 +12960,34 @@ attempt's and `cut_attempts` has the three of the new one. A bot in the temple s
 "its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
 three long legs for the test.
 
+### Story bots that step back round one spot (O1266)
+
+Local run of 2026-12-28 (act I, 45 min): a Warrior spent 34 min round one tile of the Campos de Varn and a Mystic 17 min in the Minas
+Rachadas. Both kept gaining levels, so the stuck watch saw progress. Nothing of the game was changed for this; what was measured lies with the bot:
+
+- **Warrior, levels 15 to 18:** it stepped back at 72 to 84 % health with 5 to 12 monsters on it that took 0.4 to 4 health a second. The
+  chase is off on a story walk (O995) and the helper gives a target only to a bot that has none, so it stood beside its target in about a
+  tenth of the looks. Its rest asked for 70 % mana, which it never had, and ran the full 60 s.
+- **Mystic and Ranger:** they stepped back at full health and 67 to 100 % mana, from the number of monsters alone.
+
+What the bot does now:
+
+- **Target.** Once a look a melee class takes a monster beside it, else the nearest that aims at it (`melee_aim`). A class that fights from
+  afar takes the nearest that aims at it when its target is out of view (`ranged_aim`).
+- **Chase.** A melee class chases only during the fight wait, at most `STORY_KITE_LEASH` 8 tiles from where the fight began. The steps join the trail.
+- **Retreat and rest of a melee class.** It does not step back above `STORY_PACK_POOL` health, and rests for its health only.
+- **Health potions.** A bot that rests drinks them up to 80 % health.
+- **The same spot.** After `PRESS_AFTER` 3 retreats within `PRESS_TILES` 24 tiles and `PRESS_SPAN` 600 s it no longer steps back from their
+  number alone, and walks on between two fights. A low pool still sends it back.
+- **Stuck.** `held_due`: `STORY_STUCK` 900 s within `HELD_TILES` 24 tiles with no kill credit and no target done ends the row with
+  "stuck: no way made", whatever its level. The hunt for a level the target asks for (`level_gate`) is left out.
+- **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
+
+**The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and
+the monsters near (name, level, health, distance, on the bot) as it began and as its rest ended, and every cause the rest did not end well.
+A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
+target stood, percent of the looks). The helper (v97) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
+
 ### World walk on a wide stair (O1017)
 
 In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.
