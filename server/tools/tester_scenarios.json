@@ -13494,9 +13494,9 @@
   },
   "campaign": {
    "actions": [
-    "go",
     "inst",
-    "instgo"
+    "instgo",
+    "go"
    ],
    "client": [
     "game_campaign"

@@ -614,6 +614,38 @@ local function campaignTour(view, done)
       goals.hide()
       return 'the Journal closed: the waiting hint shows'
     end},
+    -- the waypoint map (O1210) with a character half way through Terra: the whole world, a hunt chosen close by, the
+    -- filters, a hunt not discovered
+    {'waypoint_map', function()
+      if goals.close then goals.close() elseif journal() then journal():hide() end
+      local names = {{'prologo', 'Prólogo'}, {'ato1', 'Ato I'}, {'ato2', 'Ato II'}, {'ato3', 'Ato III'}, {'ato4', 'Ato IV'}}
+      local acts, zones, rows = {}, {}, {}
+      for i, n in ipairs(names) do acts[i] = {n = cp(n[2]), c = i < 4 and 'terra' or 'ceu'} end
+      acts[6] = {n = cp('Capítulo I: Costa Partida'), c = 'confins', g = 1}
+      for i, z in ipairs({{'brenmoor_em_chamas', 1, 1, 5, 'Brenmoor em Chamas'}, {'estrada_das_cinzas', 1, 5, 10, 'Estrada das Cinzas'},
+          {'poco_de_brenmoor', 1, 10, 15, 'Poço de Brenmoor'}, {'campos_de_varn', 2, 15, 35, 'Campos de Varn'},
+          {'minas_rachadas', 2, 24, 48, 'Minas Rachadas'}, {'vilas_dizimadas', 2, 35, 55, 'Vilas Dizimadas'},
+          {'fortaleza_do_dizimo', 2, 55, 80, 'Fortaleza do Dízimo'}, {'suburbios_de_ostenvale', 3, 80, 110, 'Subúrbios de Ostenvale'},
+          {'catacumbas_da_brasa_negra', 3, 110, 140, 'Catacumbas da Brasa Negra'}, {'catedral_de_ostenvale', 3, 140, 180},
+          {'escadaria_partida', 4, 180, 195}, {'jardins_do_firmamento', 4, 195, 220}, {'casas_dos_servos', 4, 220, 240},
+          {'muralhas_da_cidadela', 5, 240, 260}, {'saloes_do_coro', 5, 260, 285}, {'salao_do_coro', 5, 285, 300},
+          {'costa_do_sal', 6, 400, 440}, {'covas_da_engrenagem', 6, 430, 465}}) do
+        zones[i] = {z = z[1], k = z[2], lo = z[3], hi = z[4], b = (z[1] == 'fortaleza_do_dizimo' or z[1] == 'poco_de_brenmoor') and 1 or nil}
+        if z[5] then rows[#rows + 1] = {z = z[1], n = cp(z[5]), a = acts[z[2]].n, lo = z[3], hi = z[4]} end
+      end
+      feed(131, {action = 'map', data = {lv = 118, here = 'ostenvale', acts = acts, zones = zones,
+        cities = {{c = 'brenmoor', n = 'Brenmoor'}, {c = 'ostenvale', n = 'Ostenvale'}, {c = 'o_mirante', n = 'O Mirante'}}}})
+      feed(131, {action = 'list', data = {city = 'Ostenvale', rows = rows}})
+      return 'the whole world'
+    end},
+    {'waypoint_map_mine', function()
+      modules.game_campaign.toMine()
+      return 'the place of the character'
+    end},
+    {'waypoint_map_locked', function()
+      modules.game_campaign.choose('jardins_do_firmamento')
+      return 'a hunt not discovered'
+    end},
   }
   local i = 0
   local function step()
@@ -950,7 +982,7 @@ local function waypointTour(view, done)
     waitFor(campaignWindow, 15000, function(w)
       local rows = {}
       for _, r in ipairs(w.zoneList:getChildren()) do
-        if r.go then rows[#rows + 1] = r end
+        if r.level then rows[#rows + 1] = r end
       end
       holdStill(view, 'waypoint_window', ('the waypoint window, %d zones'):format(#rows), function()
         local row = rows[1]
@@ -960,7 +992,8 @@ local function waypointTour(view, done)
           return later(L.GAP_MS, done)
         end
         local from = me():getPosition()
-        signalcall(row.go.onClick, row.go)
+        signalcall(row.onClick, row)
+        modules.game_campaign.travel()
         waitFor(function() return L.dist(me():getPosition(), from) > 8 end, 10000, function()
           local p = me():getPosition()
           log(('waypoint travel to %d,%d,%d'):format(p.x, p.y, p.z))
