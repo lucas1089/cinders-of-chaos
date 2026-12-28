@@ -249,9 +249,10 @@ end
 
 -- a reroll (2026-10-15, bounty rerolls bought with Candlemarks): another monster for an accepted contract `c`, same
 -- band, slot, type and elite tier, picked by the board's own rules (the count too), never a name of `avoid` (lower case
--- names: the band's board and the player's other contracts) nor c's own monster. nil when nothing else fits.
-function B.rerollContract(c, cfg, pool, avoid, rand)
-	local band = c and cfg.bands[c.band]
+-- names: the band's board and the player's other contracts) nor c's own monster. nil when nothing else fits. `from`: the band the monster and the
+-- kills are picked for, when it is not c's own (B.swaps).
+function B.rerollContract(c, cfg, pool, avoid, rand, from)
+	local band = c and cfg.bands[from or c.band]
 	if not band then
 		return nil
 	end
@@ -303,6 +304,137 @@ function B.rerollContract(c, cfg, pool, avoid, rand)
 	return nc
 end
 
+-- O1262: the act of a place: the zone copy that holds it, else the nearest one (the land between the zones: a character is not sent into the
+-- wilds of a chapter it has not opened). zones: campaign_core.lua idx.zones, {act, copies = {{box = {x1, y1, x2, y2}}}}
+function B.actFinder(zones)
+	local boxes = {}
+	for _, zone in ipairs(zones or {}) do
+		for _, cp in ipairs(zone.copies or {}) do
+			local b = cp.box
+			boxes[#boxes + 1] = {b[1], b[2], b[3], b[4], zone.act}
+		end
+	end
+	return function(x, y)
+		local near, act
+		for i = 1, #boxes do
+			local b = boxes[i]
+			local dx, dy = math.max(b[1] - x, x - b[3], 0), math.max(b[2] - y, y - b[4], 0)
+			local d = dx * dx + dy * dy
+			if not near or d < near then
+				near, act = d, b[5]
+				if d == 0 then
+					break
+				end
+			end
+		end
+		return act
+	end
+end
+
+-- where the monsters of a spawn file live: {lower case name -> {[act] = entries}}, actAt(x, y) -> an act's id. The entries of B.mapSpawns
+function B.mapActs(text, actAt)
+	local out, cx, cy = {}, nil, nil
+	local function num(a, key)
+		return tonumber(a:match("%s" .. key .. '%s*=%s*"(%-?%d+)"'))
+	end
+	for tag, a in tostring(text or ""):gmatch("<(%a+)(%s[^>]*)>") do
+		if tag == "spawn" then
+			cx, cy = num(a, "centerx"), num(a, "centery")
+		elseif tag == "monster" and cx and cy then
+			local name = a:match('%sname%s*=%s*"([^"]+)"')
+			if name and (num(a, "spawntime") or 0) <= B.MAX_SPAWNTIME then
+				name = name:gsub("&%a+;", XML):lower()
+				local act = actAt(cx + (num(a, "x") or 0), cy + (num(a, "y") or 0))
+				if act then
+					out[name] = out[name] or {}
+					out[name][act] = (out[name][act] or 0) + 1
+				end
+			end
+		end
+	end
+	return out
+end
+
+-- the pool of a character who may enter only some acts: isOpen(act) -> boolean; the spawn counts are those of the open acts
+function B.openPool(pool, acts, isOpen)
+	local out = {hunt = {}, bosses = {}}
+	for list, need in pairs({hunt = B.MIN_SPAWNS, bosses = 1}) do
+		for _, e in ipairs(pool[list] or {}) do
+			local n, where = 0, acts[e.name:lower()]
+			for act, count in pairs(where or {}) do
+				if isOpen(act) then
+					n = n + count
+				end
+			end
+			if not where then
+				n = e.spawns or 0 -- not in the spawn file: nothing says it is closed
+			end
+			if n >= need then
+				local copy = {}
+				for k, v in pairs(e) do
+					copy[k] = v
+				end
+				copy.spawns = n
+				table.insert(out[list], copy)
+			end
+		end
+	end
+	return out
+end
+
+-- a contract like c with an open monster: the same band, slot, type and elite tier when one fits; else a hunt for a boss; else the same from the
+-- nearest lower band that has one (its monsters and kill counts; the reward stays that of c's band). nil when nothing fits
+function B.openContract(c, cfg, open, used, rand)
+	local kinds = {c}
+	if c.type == "boss" then
+		kinds[2] = {}
+		for k, v in pairs(c) do
+			kinds[2][k] = v
+		end
+		kinds[2].type = "hunt"
+	end
+	for from = c.band, 1, -1 do
+		for _, like in ipairs(kinds) do
+			local nc = B.rerollContract(like, cfg, open, used, rand, from)
+			if nc then
+				return nc
+			end
+		end
+	end
+end
+
+-- the contracts of a board whose monster is not in `open` (B.openPool), each with the one a character gets in its place: {[key] = contract}.
+-- B.openContract finds it, no monster twice on what the character sees. contract.closed names the board's monster; {none = true}: nothing fits.
+-- It depends only on the day, the pool and the open acts: giving a contract up and taking it again gives the same one.
+function B.swaps(board, cfg, open)
+	local isOpen = {}
+	for _, list in ipairs({open.hunt, open.bosses}) do
+		for _, e in ipairs(list) do
+			isOpen[e.name:lower()] = true
+		end
+	end
+	local out, used = {}, {}
+	for _, band in ipairs(board.bands) do
+		for _, c in ipairs(band.contracts) do
+			used[c.name:lower()] = true
+		end
+	end
+	for bi, band in ipairs(board.bands) do
+		for _, c in ipairs(band.contracts) do
+			if not isOpen[c.name:lower()] then
+				local rand = B.rng(board.day * 37 + bi * 6151 + c.slot * 104729)
+				local nc = B.openContract(c, cfg, open, used, rand)
+				if nc then
+					nc.closed = c.name
+					used[nc.name:lower()] = true
+				end
+				out[c.key] = nc or {none = true, closed = c.name}
+			end
+		end
+	end
+	return out
+end
+
 -- the contract a player really holds: the board's `c`, or after a reroll (entry e names another monster) a copy with
 -- that monster (find(name) -> its pool entry, for the look and level) and the entry's count
 function B.overrideOf(c, e, find)
@@ -310,8 +442,12 @@ function B.overrideOf(c, e, find)
 		return c
 	end
 	local mon = find and find(e.monster) or nil
-	local nc = contractOf(c.band, c.slot, c.type, mon or {name = e.monster, level = c.level, look = 0})
-	nc.tier = c.tier
+	local kind = c.type
+	if kind == "boss" and mon and B.isBoss and not B.isBoss(e.monster) then
+		kind = "hunt" -- a boss in a closed zone became a hunt (B.swaps)
+	end
+	local nc = contractOf(c.band, c.slot, kind, mon or {name = e.monster, level = c.level, look = 0})
+	nc.tier = kind == "elite" and c.tier or nil
 	nc.count = e.required or c.count
 	nc.rerolled = true
 	return nc
