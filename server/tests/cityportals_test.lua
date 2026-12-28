@@ -454,6 +454,25 @@ do
 	table.insert(Tile(Position(spots.raid.x, 900, 7)).items, item)
 	eq(X.place({kind = "raid", aid = 47702}), 0, "its tile taken: no portal somewhere else")
 	eq(X.place({kind = "hunt", aid = 47703}), 0, "a kind the court has no tile for: none")
+
+	-- the roulettes' hall: its two portals are on the map; the server only names them
+	local hall = {gate = {x = 950, y = 900, z = 7}, back = {x = 951, y = 910, z = 8}}
+	ChaosPlace = {get = function(name) return name == "portal.roulettes" and hall or nil end}
+	was = #created
+	eq(X.registerFixed(), 2, "the portals to and from the roulettes")
+	eq(#created, was, "none made: the map has them")
+	eq(#cfg.fixed, 2, "a way in and a way back")
+	for _, row in ipairs(cfg.fixed) do
+		local p = X.placed[C.key(hall[row.field])]
+		check(p ~= nil and p.item == row.item and p.aid == row.aid, row.field .. ": remembered")
+		eq(X.kindOf(row.aid), row.kind, row.field .. ": its look text")
+		local k = cfg.kinds[row.kind]
+		check(pt[k.name] and pt[k.text] and pt[k.label] and #k.label <= 24, row.field .. ": both languages")
+		eq(looks[row.item], nil, row.field .. ": a look no portal of the court wears")
+		check(styles[row.item], row.field .. ": a portal of the current pair")
+	end
+	ChaosPlace = {get = function() return nil end}
+	eq(X.registerFixed(), 0, "a world without the hall: none")
 	ChaosPlace = before
 end
 

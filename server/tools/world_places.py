@@ -60,6 +60,8 @@ NEEDS = [
     ('portal.court', 'two rows of 5 portals, 4 tiles apart and 5 between the rows, on a paved square off the streets of '
      'the main city', 'every portal of the systems, one look each (O1216: {spots = {name = pos}}; without it the portals '
      'stand by the temples of cityportals_config.lua)', 'cityportals.lua, descent.lua, raid.lua'),
+    ('portal.roulettes', 'the hall under the main city\'s square, 35 x 15 tiles, a portal on the square and one back',
+     'the two portals of the roulettes\' hall (O1216: {gate = pos, back = pos}; their goals are on the map)', 'cityportals.lua'),
     ('portal.descent.main', '1 free tile with a clear 3 x 3 front, in or beside the main temple',
      'the Ember Descent portal (a portal gallery of 12 alcoves, about 25 x 6 tiles along the temple front, holds it and '
      'the city portals of cityportals_config.lua)', 'descent.lua'),
@@ -99,14 +101,14 @@ NEEDS = [
      'the Great Brazier of the community goal (O987: community_config.lua brazier.pos; townId is another city on a world)',
      'community.lua'),
     ('roulette.*', 'a lever with a walkable free tile beside it and its strip of 5-14 free tiles side by side, on the main '
-     'city\'s plaza', 'the five base roulettes (O987): {lever = pos, strip = {pos, ...}}; patch_roulette.py makes the base '
+     'city\'s plaza or in their hall under it', 'the five base roulettes (O987): {lever = pos, strip = {pos, ...}}; patch_roulette.py makes the base '
      'scripts read the strip (data/lib/chaos_place.lua positions)', 'base roulette scripts, place_marks.lua'),
     ('mainquest.*', 'none: the old main quest rests on a campaign map (mainquest_config.lua campaign.replaced)',
      'the visit and hunting marks of the old main quest steps (18 places); the campaign act quests replace them',
      'mainquest.lua, questguide.lua'),
 ]
 # the campaign generator gives these rows in the campaign json `places` (world_campaign.campaign_places, O968)
-CAMPAIGN_GIVES = ('portal.court', 'portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*', 'brazier.main',
+CAMPAIGN_GIVES = ('portal.court', 'portal.roulettes', 'portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*', 'brazier.main',
                   'roulette.*')
 
 

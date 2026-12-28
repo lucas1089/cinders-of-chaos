@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""The look of the campaign world on small hand-made tiles (O1216): the square with a bay for every table, portal and roulette, the Christmas tree hiding
+"""The look of the campaign world on small hand-made tiles (O1216): the square with a bay for every table and portal, the hall of the roulettes, the Christmas tree hiding
 nobody, what shows through a floor, the rock beside an opened way, no flagstone coast. No world is built here."""
 import os
 import re
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,12 +38,12 @@ def test_square():
     """O1216 (owner 2026-12-28: "organize mais bonito ... um do lado do outro, mas separando com paredes, tudo certinho")"""
     for name, main, size in (('the first city', True, SQ.MAIN), ('another city', False, SQ.SIZE)):
         room = (0, 0, size[0] - 1, size[1] - 1, 7)
-        p = SQ.plan(room, main, ROWS if main else ())
-        ok(len(p['tables']) == 7 and len(p['portals']) == (10 if main else 0) and len(p['rolls']) == (5 if main else 0),
+        p = SQ.plan(room, main)
+        ok(len(p['tables']) == 7 and len(p['portals']) == (10 if main else 0) and not p['rolls'] and bool(p['gate']) == main,
            name + ': a place for everything')
-        solid = [q for k in ('lamps', 'posts', 'statues', 'store', 'tables') for q in p[k]] + sorted(p['walls']) + [lv for lv, _s in p['rolls'].values()]
-        strips = [q for _l, st in p['rolls'].values() for q in st]
-        used = solid + strips + list(p['portals'].values()) + [p['landing']]
+        doors = list(p['portals'].values()) + [t for t in (p['gate'],) if t]
+        solid = [q for k in ('lamps', 'posts', 'statues', 'tables') for q in p[k]] + sorted(p['walls'])
+        used = solid + doors + [p['landing']]
         ok(len(used) == len(set(used)), name + ': no tile twice')
         ok(set(used) | set(p['floor']) <= WC.rect_tiles(room), name + ': all of it on the square')
         ok(SQ.reached(p, WC.rect_tiles(room) - set(solid)) == [], name + ': reached on foot: %s' % SQ.reached(p, WC.rect_tiles(room) - set(solid))[:3])
@@ -56,21 +57,69 @@ def test_square():
                         seen.add(q)
                         line.append(q)
             return frozenset(seen)
-        bays = [bay(t) for t in p['tables'] + list(p['portals'].values()) + [lv for lv, _s in p['rolls'].values()]]
+        bays = [bay(t) for t in p['tables'] + doors]
         ok(len(set(bays)) == len(bays), name + ': a bay each')
-        ok(all(WC.portal_art(t) <= bay(t) for t in p['portals'].values()), name + ': a portal is drawn inside its bay')
+        # owner 2026-12-28: "eles não estão centralizados nas salinhas deles, tem que ir 1sqm pra cima e pra esquerda"
+        ok(all((min(q[0] for q in bay(t)) + 1, min(q[1] for q in bay(t)) + 1) == t[:2] and WC.portal_art(t) <= bay(t) | p['walls'] for t in doors),
+           name + ': a portal stands in the middle of its bay')
         for b in set(bays):
             x1, x2, y1 = min(q[0] for q in b), max(q[0] for q in b), min(q[1] for q in b)
             ok(all((x, y1 - 1, 7) in p['walls'] for x in range(x1 - 1, x2 + 2)) and all((x, y, 7) in p['walls'] for x in (x1 - 1, x2 + 1)
                for y in {q[1] for q in b}), name + ': walls behind and on both sides')
             ok(sum((x, y1 - 1, 7) in p['hang'] for x in range(x1, x2 + 1)) == 1, name + ': a hanging on its back wall')
-        for aid, n in ROWS if main else ():
-            lever, strip = p['rolls'][aid]
-            ok(strip == [(lever[0] + 1 + i, lever[1], 7) for i in range(n)], name + ': %d is a straight line of %d from its lever' % (aid, n))
-    ok(SQ.plan((0, 0, 17, 10, 7), False) is None and SQ.plan((0, 0, 38, 21, 7), True) is None, 'no room, no square')
+    ok(SQ.plan((0, 0, 17, 10, 7), False) is None and SQ.plan((0, 0, SQ.MAIN[0] - 2, 21, 7), True) is None, 'no room, no square')
     for theme in ('earth', 'sky', 'hell'):
         walls = SQ.art(theme, PAIR)[0]
         ok(set(walls) >= {'horizontal', 'vertical', 'corner', 'pole'}, theme + ': a whole wall brush')
+
+
+def test_prizes():
+    """what a roulette shows is what it drops: every id and count from its own pool, every kind of prize among the first"""
+    scripts = os.path.join(HERE, '..', 'data', 'scripts', 'chaos')
+    shown = SQ.prizes()
+    ok(sorted(shown) == sorted(WC.ROULETTE_ITEMS), 'prizes for all five roulettes: %s' % sorted(shown))
+    held = {}
+    for name in SQ.POOLS:
+        with open(os.path.join(scripts, name), encoding='utf-8') as fh:
+            text = fh.read()
+        pool = {int(m.group(1)): (int(m.group(2) or 1), re.search(r'kind = "(\w+)"', m.group(0)).group(1))
+                for m in re.finditer(r'\{id = (\d+),[^\n]*?(?:count = \{\d+, (\d+)\})?[^\n]*?kind = "\w+"\}', text)}
+        for aid in re.search(r'actionIds = \{([\d, ]+)\}', text).group(1).split(','):
+            held[int(aid)] = pool
+    for aid, rows in sorted(shown.items()):
+        pool = held[aid]
+        ok(len(rows) >= WC.ROULETTE_ITEMS[aid][1] and len({i for i, _n in rows}) == len(rows), '%d: enough prizes, none twice' % aid)
+        ok(all(i in pool for i, _n in rows), '%d: every prize on show is in its pool: %s' % (aid, [i for i, _n in rows if i not in pool][:4]))
+        kinds = {k for _n, k in pool.values()}
+        ok({pool[i][1] for i, _n in rows[:len(kinds)] if i in pool} == kinds, '%d: one prize of every kind first' % aid)
+
+
+def test_hall():
+    """O1216 (owner 2026-12-28: "faça uma sala com elas, com exemplo do que elas dropam mostrado atrás delas")"""
+    shown = SQ.prizes()
+    p = SQ.hall(0, 0, 8, ROWS, shown)
+    ok(p and sorted(p['rolls']) == sorted(WC.ROULETTE_ITEMS), 'the five roulettes in the hall')
+    strips = [q for _l, st in p['rolls'].values() for q in st]
+    solid = [q for k in ('lamps', 'posts', 'statues') for q in p[k]] + sorted(p['walls']) + sorted(p['shown']) + [lv for lv, _s in p['rolls'].values()]
+    used = solid + strips + [p['gate'], p['landing']]
+    ok(len(used) == len(set(used)) and set(used) | set(p['floor']) == WC.rect_tiles((0, 0, SQ.HALL[0] - 1, SQ.HALL[1] - 1, 8)), 'no tile twice, none past the walls')
+    ok(SQ.reached(p, set(p['floor']) - set(solid)) == [], 'every lever and the way back reached on foot')
+    for aid, n in ROWS:
+        lever, strip = p['rolls'][aid]
+        ok(strip == [(lever[0] + 1 + i, lever[1], 8) for i in range(n)], '%d is a straight line of %d from its lever' % (aid, n))
+        ok(all(p['shown'].get((x, y - 1, z)) in shown[aid] for x, y, z in strip), '%d: a prize of its own behind every tile of its strip' % aid)
+    ok(SQ.hall(0, 0, 8, ROWS[:4], shown) is None and SQ.hall(0, 0, 8, ROWS, {}) is None, 'no hall without its roulettes or prizes')
+
+
+def test_portal_on_the_map():
+    """a portal of any look counts as a way, and a pile on show keeps its count in the map file"""
+    t = floor(1, 1, 3, 1)
+    t[(1, 1, 7)]['items'] = [(SQ.GATE, dict(aid=SQ.GATE_AID, tele=(3, 1, 7)))]
+    t[(2, 1, 7)]['items'] = [(2160, dict(aid=SQ.SHOWN_AID, count=25))]
+    ok(((1, 1, 7), (3, 1, 7)) in WG.map_edges(t, set(t), (1, 2, 1387, 3, 4, 5)), 'the golden portal is a way')
+    data = WG.world_otbm(t, {}, {}, [], 'x', 's', 'h')
+    ok(struct.pack('<HBHBB', 2160, PC.ATTR_ACTION, SQ.SHOWN_AID, WG.ATTR_COUNT, 25) in data, 'the pile and its action id')
+    ok(struct.pack('<HBHBHHB', SQ.GATE, PC.ATTR_ACTION, SQ.GATE_AID, PC.ATTR_TELE, 3, 1, 7) in data, 'the portal and its goal')
 
 
 ROOM = (0, 0, WC.TPROOM_MAIN[0] - 1, WC.TPROOM_MAIN[1] - 1, 7)
@@ -122,6 +171,25 @@ def test_city_objects():
             places[key] = bad
             ok(any(word in m for m in WC.object_faults(world)), name + ': object_faults sees "%s"' % word)
         places[key] = was
+        # the hall: under the square, prizes nobody takes, a portal each way
+        hall = WC.hall_plan(res['hall_at'])
+        gate, back = (tuple(places['portal.roulettes'][k][c] for c in 'xyz') for k in ('gate', 'back'))
+        ok(gate == WC.square_plan(res, True)['gate'] and back == hall['gate'] and back[2] == gate[2] + 1, name + ': the portals of the hall')
+        for t, to, a in ((gate, hall['landing'], SQ.GATE_AID), (back, (gate[0], gate[1] + 1, gate[2]), SQ.BACK_AID)):
+            ok((SQ.GATE, dict(aid=a, tele=to)) in world['tiles'][t]['items'] and to in world['walk'], name + ': %s leads to %s' % (t, to))
+        t = sorted(hall['shown'])[0]
+        items = world['tiles'][t]['items']
+        for change, word in (([items[0], (items[1][0], {})], 'can be taken'), (items[:1], 'the square holds')):
+            world['tiles'][t]['items'] = change
+            ok(any(word in m for m in WC.object_faults(world)), name + ': object_faults sees "%s"' % word)
+        world['tiles'][t]['items'] = items
+        world['tiles'][gate]['items'], was = [(SQ.GATE, dict(tele=(1, 1, 7)))], world['tiles'][gate]['items']
+        ok(any('does not lead' in m for m in WC.object_faults(world)), name + ': object_faults sees a portal to nowhere')
+        world['tiles'][gate]['items'] = was
+        # another room under the city: the hall goes beside it, off its view
+        spot = WC.hall_spot(res, {(20, 5, 8): {}})
+        ok(spot and not (spot[0] - WC.HALL_CLEAR <= 20 < spot[0] + SQ.HALL[0] + WC.HALL_CLEAR and
+                         spot[1] - WC.HALL_CLEAR <= 5 < spot[1] + SQ.HALL[1] + WC.HALL_CLEAR), name + ': off another room: %s' % (spot,))
 
 
 def test_portal_court():
@@ -178,6 +246,7 @@ def test_craft():
     bad('the floor at', sorted(p['floor'])[0], ground=4526)
     gap = (LANDING[0], LANDING[1] + 2, 7)
     shut = {(LANDING[0] + i, y, 7) for i in (0, 1) for y in (6, 13)} | {(x, 13, 7) for x in range(40)}
+    shut &= walk
     walk -= shut
     ok(any('is not reached' in m for m in faults()), 'square_faults sees a way that is shut')
     walk |= shut
@@ -279,6 +348,33 @@ def test_opened():
     ok(WC.open_cleared(s, m, walk, set(), blocked, block) == set(), 'nothing opened, nothing turned')
 
 
+def test_opened_between_floors():
+    """a thin wall of rock between two floors that have no edge with each other: the way opened beside it joins them"""
+    m = {(x, y, 7): dict(ground=3152, items=[], flags=0) for x in range(30) for y in range(12)}
+    s = WG.Surface(m, set(m), [], PAIR, stock=True)
+    f = s.family((0, 0, 7))
+    other = next(g for g in s.families if s.walkable.get(g, True) and not s.bordered(f, g) and isinstance(s.families[g]['grounds'][0][0], int))
+    for (x, y, _z), t in m.items():
+        t['ground'] = WCN.MOUNTAIN if x == 20 else s.families[other]['grounds'][0][0] if x > 20 else 3152
+    walk = {k for k, t in m.items() if t['ground'] != WCN.MOUNTAIN}
+    s = WG.Surface(m, walk, [], PAIR, stock=True)
+    for k in sorted(m):
+        s.lay(k)
+    WCN.cover_mountain(s, m, {7})
+    block = {i for k in walk for i, _a in m[k]['items']}
+    blocked = {k for k in walk if any(i in block for i, _a in m[k]['items'])}
+    walk -= blocked
+    ok(not WC.world_faults(m, walk, s, {7})['unbordered'][0], 'the rock parts the two floors')
+    q = {(19, 5, 7), (19, 6, 7)}
+    for k in q:
+        m[k]['items'] = []
+    walk |= q
+    turned = WC.open_cleared(s, m, walk, q, blocked, block)
+    got = WC.world_faults(m, walk, s, {7})
+    ok(turned and not got['unbordered'][0], 'no floor meets another without an edge: %s' % (got['unbordered'],))
+    ok(q <= walk, 'the way stays open')
+
+
 def test_coast():
     kinds = {b: WCN.coast_kind_of(b) for b in ('cave', 'crypt', 'mountain', 'forest', 'desert')}
     ok(set(kinds.values()) == {'sand'}, 'the water of a land zone has a beach, no stone pavement: %s' % kinds)
@@ -297,7 +393,7 @@ def test_underground():
     ok(not WC.world_faults(m, walk, s, {7}, view=True)['view_black'][0], 'no black left round the cave')
 
 
-for f in (test_underground, test_square, test_city_objects, test_portal_court, test_craft, test_districts, test_tree, test_sent_map_portal, test_floors, test_opened, test_coast):
+for f in (test_underground, test_square, test_prizes, test_hall, test_portal_on_the_map, test_city_objects, test_portal_court, test_craft, test_districts, test_tree, test_sent_map_portal, test_floors, test_opened, test_opened_between_floors, test_coast):
     f()
 print('campaign_look_test: %d checks, %d failure(s)' % (COUNT[0], len(FAILS)))
 sys.exit(1 if FAILS else 0)

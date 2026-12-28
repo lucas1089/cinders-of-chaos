@@ -69,6 +69,7 @@ PROFILE_DIR = os.path.join(HERE, 'areaplan', 'world_profiles')
 SCHEMA_ID = 'chaos-world/1'
 
 ATTR_HOUSEDOOR = 14          # OTBM item attribute: the door id of a house door (u8)
+ATTR_COUNT = 15               # and the count of a pile (u8)
 T_HOUSETILE, T_TOWNS, T_TOWN = 14, 12, 13
 
 # ---- the themes: biomes of our catalogue (areaplan_build.lua catalogue) and the words that pick themed monsters
@@ -1014,7 +1015,7 @@ def map_edges(tiles, walk, ids):
     edges = []
     moves = {hole, ladder, portal, up_n, up_w}
     # only the tiles that move a player, in the same order (sorting a whole campaign world took seconds a call)
-    for k in sorted(k for k, t in tiles.items() if t['ground'] == down_g or any(i in moves for i, _a in t['items'])):
+    for k in sorted(k for k, t in tiles.items() if t['ground'] == down_g or any(i in moves or a.get('tele') for i, a in t['items'])):
         t = tiles[k]
         x, y, z = k
         if t['ground'] == down_g:
@@ -1022,7 +1023,7 @@ def map_edges(tiles, walk, ids):
             bi = {i for i, _a in below['items']} if below else set()
             edges.append((k, (x, y + 1, z + 1) if up_n in bi else (x + 1, y, z + 1) if up_w in bi else (x, y, z + 1)))
         for iid, a in t['items']:
-            if iid == portal and a.get('tele'):
+            if a.get('tele'):
                 edges.append((k, tuple(a['tele'])))
             elif iid == hole:
                 edges.append((k, (x, y, z + 1)))
@@ -1081,6 +1082,8 @@ def world_otbm(tiles, house_of, doors, towns, desc, spawn_name, house_name):
             if attrs.get('tele'):
                 x, y, z = attrs['tele']
                 p += bytes([PC.ATTR_TELE]) + struct.pack('<HHB', x, y, z)
+            if attrs.get('count', 1) > 1:       # a pile on show (campaign_square.py)
+                p += bytes([ATTR_COUNT, attrs['count']])
             if attrs.get('depot'):
                 p += bytes([PC.ATTR_DEPOT]) + struct.pack('<H', attrs['depot'])
             if (k, iid) in doors:

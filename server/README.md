@@ -47599,7 +47599,7 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
 - **The square of bays** (owner: "coloque os tps somente na cidade principal", "deixe todas as tables juntas, numa área de craft",
   "um do lado do outro, mas separando com paredes"). `campaign_square.py` plans the paved square north of the plaza: rows of bays with a
   back wall, side walls, a floor and a hanging of their own. Every city has a bay for each of its seven crafting tables. The first city
-  has a bay for each of the ten portals of `cityportals_config.lua` and a lane for each of the five roulettes too, with an avenue of coal
+  has a bay for each of the ten portals of `cityportals_config.lua` too, each portal in the middle of its bay, with an avenue of coal
   basins between the two halves, bushes and statues. The walls follow the land (brick, sky stone, dark stone).
   - The server laid the portals round every temple. The world names a tile for each now (place `portal.court`), and each has a look of
     its own (`court.looks`). A world without the place keeps the portals round the temples.
@@ -47608,6 +47608,16 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
   - No rock of the city's edge stands in the square, and a traveller arrives on its avenue. `square_faults` refuses anything that is not
     in the plan, a table without its piece, and a bay no one reaches on foot. `court_faults` refuses a portal over another or an object.
   - The portal of a map sent from the Forge keeps off the square.
+- **The hall of the roulettes** (owner: "coloque um tp para uma área de roletas, e lá faça uma sala com elas, com exemplo do que elas dropam
+  mostrado atrás delas"). A golden portal in the last bay of the square leads to a hall one floor below, and one like it leads back.
+  Every roulette has a bay: the lever, its strip, and behind the strip a counter with prizes of its own.
+  - `campaign_square.py` `prizes()` reads the pools of the four roulette configs and shows one prize of every kind in turn, none twice.
+    A prize taken out of a pool leaves the counter with the next world.
+  - The prizes carry the action id 47860 of the belt (`roulette_belt.lua`): nobody moves, uses or trades them.
+  - Both portals are on the map with their goal (action ids 47861 and 47862, place `portal.roulettes`). `cityportals_config.lua` `fixed` gives
+    them a label, an effect and a look text in both languages.
+  - `hall_spot` looks for free rock under the square, `HALL_CLEAR` tiles away from any other room. `square_faults` holds the hall too: a prize
+    that can be taken, a portal that leads elsewhere, a lever no one reaches.
 - **A house for Warden Ysolde** (owner: "npc no meio do nada"), in all seven cities: prefab `post_arms.json`, she stands in the paved yard
   before its door. The planner's prefab field `yard` (0-7 rows) keeps that ground open.
 - **No object in a house.** A roulette strip ran through a building. `object_faults` refuses a bent strip and an object in a building.
@@ -47621,6 +47631,7 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
   the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
   check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
   right (`shows_through`). `world_faults` no longer excuses an opened way.
+  Two floors with no edge between them can meet where the rock between them is gone: the smaller patch takes the ground of the other.
 - Copy 0 of a hunt may differ from its copies by the few tiles beside a way opened from the land (`opened_round`).
 - Tests: `campaign_look_test.py` (hand-made tiles, no build), `area_plan_buildings_test.py`, `cityportals_test.lua`, `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
   `campaign_test.lua`, `campaign_engine_test.lua`, `world_npc_test.lua`; client `flat_items_patch_test.py`, `groundfx_test.lua`.
@@ -47894,11 +47905,11 @@ objects scripts create at runtime.
 - four dummies near the other corner.
 
 The main city also gets the five roulettes: a lever and a straight strip of 14, 12, 12, 5 and 5 free tiles beside it, a
-lane each on that square (O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+bay each in the hall under that square (O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 
-**World places.** `roulette.<action id>` holds `{lever, strip}` and `brazier.main` a ring spot of the main city.
+**World places.** `roulette.<action id>` holds `{lever, strip}`, `portal.roulettes` the two portals of their hall and `brazier.main` a ring spot of the main city.
 `patch_roulette.py` wraps each base roulette's `roulettePositions` in `ChaosPlace.positions("roulette.<id>", "strip",
 {...})`, so a world gives its strip and the base map keeps its own. `community_config.lua` reads `brazier.main`.
 `place_marks_config.lua` `findMax` is 8 (seven cities with crafting tables).

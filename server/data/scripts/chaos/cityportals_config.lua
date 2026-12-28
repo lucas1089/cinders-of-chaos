@@ -45,6 +45,10 @@ return {
 			text = "Open while the Haunted Harvest lasts: step in to reach the cursed village (levels 450-650). Its exit portal leads to your temple."},
 		siege = {name = "Guild Siege Portal", effect = "CONST_ME_YELLOW_RINGS", label = "Guild Siege",
 			text = "Open while a guild siege runs: members of a signed-up guild step in to reach their base. The base's exit portal leads to your temple."},
+		roulettes = {name = "Roulette Hall Portal", effect = "CONST_ME_YELLOW_RINGS", label = "Roulettes",
+			text = "Step in to reach the hall of the five roulettes, each with prizes of its own on show. Its exit portal leads back here."},
+		roulettes_back = {name = "Roulette Hall Exit", effect = "CONST_ME_YELLOW_RINGS", label = "Back to the City",
+			text = "Step in to go back to the square of the city, beside the portal you came through."},
 	},
 
 	-- world-places: old-map-only guard:cityportals_core.lua {
@@ -102,6 +106,13 @@ return {
 			harvest = 29632, -- the poison green gate
 			siege = 29630, -- the golden gate
 		},
+	},
+
+	-- O1216: portals the generated world builds itself, with their goal on the map (campaign_square.py): only the label,
+	-- the effect and the look text come from here. The world place holds {[field] = {x, y, z}}
+	fixed = {
+		{place = "portal.roulettes", field = "gate", kind = "roulettes", aid = 47861, item = 29634},
+		{place = "portal.roulettes", field = "back", kind = "roulettes_back", aid = 47862, item = 29634},
 	},
 
 	-- the last resort on any map: the first free tile (ground, nothing on it, no teleport, stairs or house)

@@ -9,6 +9,7 @@
 --                                  On a world with a portal court (O1216, cityportals_config.lua `court`) the portal stands
 --                                  on its court tile only, with its own look, whatever towns and item say
 --   ChaosCityPortals.inCourt()     the court's spots {[spot] = {x, y, z}}, or nil
+--   ChaosCityPortals.registerFixed()   the portals the world's map holds itself (config `fixed`), for their labels
 --   ChaosCityPortals.remove(aid)   remove every registered portal with that action id (a gate that closes); count
 --   ChaosCityPortals.register(kind, aid, pos, town, title)   remember a portal placed by other means (title: a proper
 --                                  name for this one portal's look text, e.g. a hunting area and its levels)
@@ -115,6 +116,23 @@ function X.register(kind, aid, pos, town, title, item)
 	X.aids[aid] = kind
 	X.placed[C.key(pos)] = {x = pos.x, y = pos.y, z = pos.z, kind = kind, aid = aid, town = town,
 		item = item or C.cfg().item, title = title}
+end
+
+-- the portals the generated world holds itself (config `fixed`): remembered, never made -> how many
+function X.registerFixed()
+	if not ChaosPlace then
+		pcall(dofile, "data/lib/chaos_place.lua")
+	end
+	local n = 0
+	for _, row in ipairs(C.cfg().fixed or {}) do
+		local place = ChaosPlace and ChaosPlace.get and ChaosPlace.get(row.place)
+		local p = type(place) == "table" and place[row.field]
+		if type(p) == "table" and p.x then
+			X.register(row.kind, row.aid, p, nil, nil, row.item)
+			n = n + 1
+		end
+	end
+	return n
 end
 
 -- the one portal of a kind in the court: found again, else put there

@@ -2192,6 +2192,12 @@ return {
 		["Your Town Portal takes you out of the hideout."] = "Seu Town Portal leva você para fora do hideout.",
 		-- City portals: the look text (cityportals_config.lua, cityportals_fx.lua)
 		["Hideout Portal"] = "Portal do Hideout",
+		["Roulette Hall Portal"] = "Portal do Salão das Roletas",
+		["Roulettes"] = "Roletas",
+		["Step in to reach the hall of the five roulettes, each with prizes of its own on show. Its exit portal leads back here."] = "Entre para ir ao salão das cinco roletas, cada uma com prêmios dela em exposição. O portal de saída traz você de volta para cá.",
+		["Roulette Hall Exit"] = "Saída do Salão das Roletas",
+		["Back to the City"] = "Voltar à cidade",
+		["Step in to go back to the square of the city, beside the portal you came through."] = "Entre para voltar à praça da cidade, ao lado do portal por onde você veio.",
 		["Step in to enter your own hideout. Its exit portal brings you back to this spot."] =
 			"Entre para ir ao seu hideout. O portal de saída dele traz você de volta a este lugar.",
 		["Guild Hall Portal"] = "Portal do Guild Hall",

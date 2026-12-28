@@ -295,10 +295,10 @@ def portal_spot(world, city, taken):
     import world_gen as WG
     walk, tiles, start = world['walk'], world['tiles'], tuple(city['landing'])
     busy = [tuple(p['at']) for p in city['tp_portals']] + list(taken) + [start, tuple(city['temple'])]
-    # O1216: nor on the city's objects: the strips of the roulettes are open floor and may lie round the arrival
+    # O1216: nor on the city's objects: a strip of a roulette is open floor
     cam = world.get('campaign') or {}
     busy += sorted(WC.object_tiles(cam.get('objects') or ()))
-    # nor on the square with the bays of the tables, the portals and the roulettes
+    # nor on the square with the bays of the tables and the portals
     square = next((WC.square_tiles(a['res']) for a in world['areas'] if a['id'] == city.get('area')), set())
     seen, line = {start}, [start]
     for t in line:
