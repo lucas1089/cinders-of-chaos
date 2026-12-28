@@ -1,4 +1,4 @@
--- The search of the Settings window (client_chaos_options, O1256), pure parts: the entries one page gives (from the rows
+-- The search of the Settings window (client_chaos_options, O1260), pure parts: the entries one page gives (from the rows
 -- of OptionsMirror.plan) and the match of a query against them. A query matches without case or accents when each of its
 -- words is in the entry; the name counts first, then the page and section, then the tooltip and a combo box's choices.
 -- Tested by optionssearch_test.lua.
