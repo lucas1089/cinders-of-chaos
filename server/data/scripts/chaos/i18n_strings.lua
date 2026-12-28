@@ -9513,8 +9513,8 @@ return {
 			"Os dois addons, visual masculino e feminino",
 		["Store-bound, no weight: holds the loot when your backpack is full, %d slots"] =
 			"Preso à loja, sem peso: guarda o loot quando a sua mochila está cheia, %d espaços",
-		["Legendary and better, set pieces, uniques and cards always fly to the ground"] =
-			"Lendário ou melhor, peças de set, únicos e cartas sempre voam para o chão",
+		["Legendary and better, set pieces and uniques fly to the ground unless you tick them in its settings"] =
+			"Lendário ou melhor, peças de set e únicos voam para o chão, a não ser que você os marque nas configurações dela",
 		["In an instance it takes them too"] =
 			"Numa instância ela também os guarda",
 		["Brotherhood outfit and addons, Cinderhoof mount, title Emberkin, Arboreal transmog"] =
