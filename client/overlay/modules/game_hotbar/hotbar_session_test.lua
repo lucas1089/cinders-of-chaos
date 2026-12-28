@@ -331,6 +331,44 @@ do
   layout(1280, 0, 190)
 end
 
+-- O1205: a right click on a slot's number or edge opens the slot's own menu, once; the layout menu keeps the handle, the
+-- gear and the ends of the bar
+do
+  local frame, layoutMenus, slotMenus = frameOf(), 0, {}
+  local base = g_ui.createWidget
+  g_ui.createWidget = function(style, parent)
+    if style ~= 'PopupMenu' then return base(style, parent) end
+    layoutMenus = layoutMenus + 1
+    return { addOption = function() end, addSeparator = function() end, display = function() end }
+  end
+  g_window = g_window or {}
+  local basePos = g_window.getMousePosition
+  g_window.getMousePosition = function() return { x = 0, y = 0 } end
+  local s = ChaosHotbar.getSettings()
+  local m = HotbarLogic.metrics({ count = s.count, scale = s.scale, globes = s.globes })
+  frame._p.x, frame._p.y = 200, 600
+  for i, id in ipairs({ 'handle', 'gearButton', 'chatButton' }) do
+    local w = frame:getChildById(id)
+    w._p.x, w._p.y, w._p.width, w._p.height = 200 + m.bodyX + i, 600 + m.bodyTop, 1, 1
+  end
+  local slot2 = ChaosHotbar.slotButton(2)
+  slot2._p.x, slot2._p.y = 200 + m.slotsX + m.pitch + 4, 600 + m.slotY + 4
+  slot2.onMouseRelease = function(b, _, button) slotMenus[#slotMenus + 1] = { b, button } end
+  local function click(x, y) return frame.onMouseRelease(frame, { x = 200 + x, y = 600 + y }, MouseRightButton) end
+  local middle = m.slotsX + m.pitch + m.slot / 2
+  check(click(middle, m.keyY + m.keyH - 1) == true and #slotMenus == 1 and slotMenus[1][1] == slot2
+        and slotMenus[1][2] == MouseRightButton and layoutMenus == 0, 'O1205: the number of slot 2 opens its own menu')
+  click(m.slotsX + m.pitch, m.slotY)
+  check(#slotMenus == 2 and layoutMenus == 0, 'O1205: so does the edge of its frame')
+  click(middle, m.slotY + m.slot / 2)
+  check(#slotMenus == 2 and layoutMenus == 0, 'O1205: on the button the menu it opened itself stays')
+  click(m.bodyX + 1, m.bodyTop)
+  click(m.bodyX + 2, m.bodyTop)
+  click(m.bodyX + 5, m.slotY + 5)
+  check(#slotMenus == 2 and layoutMenus == 3, 'O1205: the handle, the gear and the end of the bar open the layout menu')
+  g_ui.createWidget, g_window.getMousePosition, slot2.onMouseRelease = base, basePos, nil
+end
+
 -- O558: the Q and E sockets have a ring drawn over the base button (a square), above the bar and below the key box and the
 -- cooldown number; the other slots have none
 do
