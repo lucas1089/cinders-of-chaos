@@ -235,7 +235,9 @@ local function inventory(p, h)
     local c, key, loot = bag.currentBag()
     local title = refreshTabs(key)
     lootView = loot
-    if c ~= last then page, last = 0, c end
+    -- by id and page key: a loot sends the same bag again as a new object, and the page turned to stays (O1213)
+    local shown = c and c:getId() .. '/' .. tostring(key)
+    if shown ~= last then page, last = 0, shown end
     local cap = c and c:getCapacity() or 0
     local pages = math.max(1, math.ceil(cap / n))
     page = math.max(0, math.min(pages - 1, page))

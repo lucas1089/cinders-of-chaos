@@ -61,7 +61,7 @@ local player = setmetatable({}, { __index = function() return function() return 
 g_game = { isOnline = function() return online end, getLocalPlayer = function() return player end }
 dofile(dir .. '../game_bagpanel/bagpanel_core.lua')
 local bagSize, gear, slots, toggled, placed = 62, {}, {}, 0, 0
-local c = { getCapacity = function() return bagSize end, getItemsCount = function() return 22 end, getName = function() return 'Bag' end }
+local c = { getId = function() return 0 end, getCapacity = function() return bagSize end, getItemsCount = function() return 22 end, getName = function() return 'Bag' end }
 modules = {
   game_bagpanel = { BagPanelCore = BagPanelCore, currentBag = function() return c, 'main' end, goldText = function() return '1,234' end,
     updateGearSlot = function(_, _, id) gear[id] = true end, updateBagSlot = function(_, _, i) slots[i] = true end },
@@ -101,6 +101,12 @@ hiddenWhile(function() option = false onOption('fixedPanel') end, function() opt
 slots = {}
 p.onMouseWheel(p, nil, 2)
 eq(slots[0], nil, 'the wheel turns the page') eq(next(slots) ~= nil, true, 'to the next cells')
+-- a loot sends the same bag again as a new object (O1213)
+local again = {}
+for k, v in pairs(c) do again[k] = v end
+c, slots = again, {}
+run()
+eq(next(slots) ~= nil, true, 'the bag sent again is drawn') eq(slots[0], nil, 'on the page turned to')
 p.onMouseWheel(p, nil, MouseWheelUp)
 eq(slots[0], true, 'and back')
 for _, w in ipairs(p.kids) do if w.onClick and w.style ~= 'ChaosKitButton' then w.onClick() end end

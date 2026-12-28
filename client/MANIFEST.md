@@ -6558,6 +6558,15 @@ While the restore runs the saved list is kept. Option "Remember open backpacks" 
 patch 0187; without it the option counts as on). `ChaosLayout.Containers.openPath(steps, at)` opens the containers of a
 Find my item result (`game_stash`) and flashes the slot. Not tried in a client run.
 
+**A loot is no open (O1213, owner 2026-12-28: "algumas vezes o inventário abre sozinho").** After an auto loot, Organize or a
+sale the server sends each open container that changed whole again (src-patch `0054`). The client gets a new `Container` on
+the same id: `onOpen(new, old)`, then the old one's `onClose`. The layout took it for an open, and the old one's close wiped
+the name of the bag still open: the Inventory opened by itself and showed "0 / 0". Now such a packet keeps the name
+(`ChaosLayout.Containers.isRefresh`: same id, same item, no open asked), `game_bagpanel` only draws again, and
+`game_cinderspanels` / `game_sidepanel` keep the page turned to. A new listener of `Container.onOpen` that acts on an open
+by the player asks `isRefresh` first. Test: `game_bagpanel/bagrefresh_test.lua` (both modules on a fake engine). Not tried in a
+running client.
+
 **A container window always opens (O485, base patch `0191`, owner 2026-11-11).** A chest "had no space": the red line was the
 client's (`addToPanels` closed a new window when no side panel had room and said "There is no available space."), not the
 bag's. Now `onContainerOpen` asks `addToPanels(window, 'always')`: with room it is as before; without room the pure

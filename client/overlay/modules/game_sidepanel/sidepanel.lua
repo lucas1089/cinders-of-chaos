@@ -87,7 +87,9 @@ local function refresh()
   view.level:setText(tostring(player:getLevel()))
   view.gold:setText(b.goldText())
   local c, key, loot = b.currentBag()
-  if c ~= lastBag then page, lastBag = 0, c end
+  -- by id and page key: a loot sends the same bag again as a new object, and the page turned to stays (O1213)
+  local shown = c and c:getId() .. '/' .. tostring(key)
+  if shown ~= lastBag then page, lastBag = 0, shown end
   local cells = #view.cells
   local cap = c and c:getCapacity() or 0
   local pages
