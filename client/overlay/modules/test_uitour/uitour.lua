@@ -924,6 +924,44 @@ end
 
 local language
 
+-- the search of the Settings window (O1260), as a player types it: the results, a result opened on its page, nothing found
+local function settingsSearchTour(view, done)
+  closeStrayWindows()
+  local options = modules.client_chaos_options
+  options.openSettings('general')
+  local window = rootWidget:recursiveGetChildById('settingsWindow')
+  local edit = window:recursiveGetChildById('searchEdit')
+  local function results()
+    local body = window:recursiveGetChildById('pageSearch'):getChildById('body')
+    return body:getChildren()
+  end
+  local queries = ChaosLocale.lang == 'pt-BR' and { 'musica', 'ambiente', 'tela cheia', 'fps', 'texto', 'painel', 'zzzz' }
+    or { 'music', 'ambient', 'shadow', 'fps', 'text', 'panel', 'zzzz' }
+  local i = 0
+  local function step()
+    i = i + 1
+    local query = queries[i]
+    if not query then
+      options.escape() -- out of the search
+      assert(window:isVisible() and edit:getText() == '', 'Escape did not leave the search first')
+      options.escape()
+      assert(not window:isVisible(), 'the second Escape did not close the window')
+      return later(L.GAP_MS, done)
+    end
+    edit:setText(query)
+    local rows = results()
+    for _, row in ipairs(rows) do log(('search %s: %s | %s'):format(query, row.name:getText(), row.path:getText())) end
+    assert((#rows == 0) == (query == 'zzzz'), 'search ' .. query .. ': ' .. #rows .. ' results')
+    holdStill(view, 'settings_search_' .. i, query, function()
+      if #rows == 0 then return step() end
+      signalcall(rows[1].onClick, rows[1])
+      assert(edit:getText() == '', 'a result leaves the search')
+      later(200, function() holdStill(view, 'settings_found_' .. i, query, step) end)
+    end)
+  end
+  later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -939,6 +977,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.number_font then return numberFontTour(view, done) end
   if cfg.only and cfg.only.bothud_preview then return botHudTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
+  if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
