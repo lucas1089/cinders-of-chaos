@@ -82,9 +82,28 @@ local function runHook(key, name)
 end
 
 -- ---------------------------------------------------------------- mirrored pages (General, Graphics, Interface)
+-- the samples of the number font option in the font and colour of the choice, drawn again only when it changes (O1204)
+local function drawNumberPreview(b)
+  local mode = b.base.currentIndex
+  local ds = modules and modules.game_damagescatter
+  if b.shown == mode or not ds or not ds.numberFontPreview then return end
+  local rows, hint = ds.numberFontPreview(mode)
+  b.mirror:destroyChildren()
+  for _, r in ipairs(rows) do
+    local cell = g_ui.createWidget('SetNumberCell', b.mirror)
+    if r.font then cell.number:setFont(r.font) end
+    cell.number:setColor(r.colour)
+    cell.number:setText(r.text)
+    cell.caption:setText(tr(r.label))
+  end
+  b.hint:setText(tr(hint))
+  b.shown = mode
+end
+
 local function refreshOne(b)
   local src, m = b.base, b.mirror
   if not alive(src) or not alive(m) then return end
+  if b.kind == 'preview' then return drawNumberPreview(b) end
   if b.kind == 'check' then
     m:setChecked(src:isChecked())
     m:setText(textOf(src))
@@ -167,6 +186,10 @@ local function makeRow(key, r, parent, list)
     end
     if tip then ctl:setTooltip(tip) row.label:setTooltip(tip) end
     bind(list, c.kind, src, ctl, row.label, r.label and r.label.widget or nil)
+    if M.hasPreview(c) then
+      local preview = g_ui.createWidget('SetNumberPreview', parent)
+      list[#list + 1] = { kind = 'preview', base = src, mirror = preview, hint = g_ui.createWidget('SetPara', parent) }
+    end
   elseif r.kind == 'check' then
     local src = r.item.widget
     local box = g_ui.createWidget('SetCheck', parent)

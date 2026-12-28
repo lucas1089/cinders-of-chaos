@@ -332,6 +332,14 @@ L.FONT_OPTION = 'numberFont'
 -- the combo box texts, in the order of FONT_MODES (tr() keys; pt-BR in client_chaos_locale/pt_br.lua)
 L.FONT_MODE_NAMES = { 'Pixel, by type', 'Pixel, one font', 'Pixel, large', 'Classic fonts' }
 
+-- what sets each mode apart, the line under the preview of the Settings window (tr() keys, O1204)
+L.FONT_MODE_HINTS = {
+  'Each kind of number has its own font and colours.',
+  'Every number in the small damage font: only the colour tells them apart.',
+  'Every number in the big font of the critical hits.',
+  'The plain fonts from before the pixel numbers.',
+}
+
 -- The font mode from the option value (an index 1..4, a mode name, or nil when the client has no base patch 0235) and
 -- the O877 switch of g_settings (`legacyPixel`, read only when the option is missing: off gives classic).
 function L.fontMode(value, legacyPixel)
@@ -363,14 +371,14 @@ function L.styleForMode(fontMode, typeId, mode, colour, exists)
 end
 
 -- The preview row of the option: a sample of each kind of number (text, type, mode, the server's palette colour).
--- Numbers only, so the row reads the same in every language.
+-- The base row shows the numbers only; the Settings window writes the label (a tr() key) under each (O1204).
 L.PREVIEW = {
-  { text = '1234', typeId = 0, mode = 21, colour = 180 }, -- a plain hit (red)
-  { text = '2580', typeId = 1, mode = 21, colour = 180 }, -- a critical hit
-  { text = '350', typeId = 0, mode = 23, colour = 30 },   -- a heal
-  { text = '120', typeId = 4, mode = 41, colour = 5 },    -- mana
-  { text = '45', typeId = 2, mode = 21, colour = 30 },    -- a poison tick
-  { text = '60', typeId = 2, mode = 21, colour = 198 },   -- a burn tick
+  { text = '1234', label = 'Damage', typeId = 0, mode = 21, colour = 180 }, -- a plain hit (red)
+  { text = '2580', label = 'Critical hit', typeId = 1, mode = 21, colour = 180 }, -- a critical hit
+  { text = '350', label = 'Healing', typeId = 0, mode = 23, colour = 30 },   -- a heal
+  { text = '120', label = 'Mana', typeId = 4, mode = 41, colour = 5 },    -- mana
+  { text = '45', label = 'Poison', typeId = 2, mode = 21, colour = 30 },    -- a poison tick
+  { text = '60', label = 'Burn', typeId = 2, mode = 21, colour = 198 },   -- a burn tick
 }
 -- the font the client draws an animated text in when nobody sets one (the stock number font)
 L.STOCK_FONT = 'verdana-11px-rounded'
@@ -388,7 +396,7 @@ function L.previewRows(fontMode, exists)
   for _, s in ipairs(L.PREVIEW) do
     local font, colour = L.styleForMode(fontMode, s.typeId, s.mode, s.colour, exists)
     if not font and (type(exists) ~= 'function' or exists(L.STOCK_FONT)) then font = L.STOCK_FONT end
-    rows[#rows + 1] = { text = s.text, font = font, colour = L.hex(colour or s.colour) }
+    rows[#rows + 1] = { text = s.text, label = s.label, font = font, colour = L.hex(colour or s.colour) }
   end
   return rows
 end

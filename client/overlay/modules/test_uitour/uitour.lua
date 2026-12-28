@@ -393,6 +393,50 @@ local function panelTour(view, done)
   later(1300, step)
 end
 
+-- Explicit opt-in (number_font, O1204): Settings > Interface at the number font, a picture per choice of its combo box. The
+-- player's own choice comes back at the end.
+local function numberFontTour(view, done)
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  modules.client_chaos_options.openSettings('interface')
+  later(1300, function()
+    local body = rootWidget:recursiveGetChildById('pageInterface'):getChildById('body')
+    local preview, combo
+    local function find(w)
+      for _, c in ipairs(w:getChildren()) do
+        if c:getStyleName() == 'SetNumberPreview' then preview = c return end
+        find(c)
+      end
+    end
+    find(body)
+    assert(preview, 'Settings shows no number font preview')
+    for _, row in ipairs(preview:getParent():getChildren()) do
+      if row:getStyleName() == 'SetComboRow' then combo = row.control end
+    end
+    local saved = combo.currentIndex
+    body:ensureChildVisible(preview:getParent())
+    local i, last = 0, nil
+    local function step()
+      i = i + 1
+      if i > #combo.options then
+        combo:setCurrentIndex(saved)
+        modules.client_chaos_options.closeSettings()
+        return done()
+      end
+      combo:setCurrentIndex(i)
+      later(200, function()
+        local look = {}
+        for _, cell in ipairs(preview:getChildren()) do look[#look + 1] = cell.number:getFont() end
+        look = table.concat(look, ' ')
+        assert(#preview:getChildren() == 6 and look ~= last, 'the preview did not change on choice ' .. i)
+        last = look
+        holdStill(view, 'number_font_' .. i, look, step)
+      end)
+    end
+    step()
+  end)
+end
+
 -- Test-only conversation and stock, using the in-game renderer. No messages
 -- or purchase requests are sent to an NPC, and no character data is changed.
 local function npcTour(view, done)
@@ -860,6 +904,7 @@ local function tourView(view, done)
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
   end
+  if cfg.only and cfg.only.number_font then return numberFontTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
