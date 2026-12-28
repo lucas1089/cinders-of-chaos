@@ -49275,6 +49275,12 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **When.** The client says `hello {on}` at login and `set {on}` when its option or level gate changes (rate limited,
   `questguide`). While on, the target goes out at once, then every `checkMs` (2 s) only when it changed. Staff (group 4 and
   up) get no target. Off: nothing is sent.
+- **Another floor (O1207).** A campaign target on another floor of its hunt is reached over the stairs, so the guide names and
+  points at them ("Stairs to the Well Ghoul", "Escada para ..."), and at the target itself once the character is on its floor.
+  Deep in a hunt with the target elsewhere it leads back up. `world_campaign.py` `zone_stairs` writes each hunt's stairs into
+  the campaign data, `install_world.py` hands them to `data/lib/chaos_campaign.lua`, `campaign_core.lua` `K.wayTo` picks the
+  one. A world built before O1207 has no stairs in its data: the guide points straight at the target, as before. Needs a World
+  release and its install, and a server update.
 - **Clean.** Positions inside the map (x, y 0-65535, z 0-15), names cut at 60 UTF-8 characters with control characters out.
 - **Tests.** `tests/questguide_test.lua` (server loop, both Lua versions): the opcode, the core on synthetic views and goal
   lists, the engine file on a mocked player, events and sends.

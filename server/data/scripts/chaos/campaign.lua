@@ -478,10 +478,17 @@ local function chapterNames(player)
 	return names
 end
 
--- the target of a step (K.questTarget, a table of its own) with the name in the player's language
+-- the target of a step (K.questTarget, a table of its own) with the name in the player's language; on another floor of a
+-- hunt the target is the stairs that lead there (O1207)
 local function shownTarget(player, target)
 	if target then
 		target.n = Chaos.placeNames(player, target.n)
+		local stairs = K.wayTo(X.idx, player:getPosition(), target.pos)
+		if stairs then
+			local lang = Chaos.lang and Chaos.lang(player) or "en"
+			local nm = ChaosI18n and ChaosI18n.bossName and ChaosI18n.bossName(lang, target.n) or target.n
+			target.pos, target.n = stairs, Chaos.t(player, M.guideStairs, K.midName(nm))
+		end
 	end
 	return target
 end

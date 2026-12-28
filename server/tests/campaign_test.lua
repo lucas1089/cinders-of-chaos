@@ -480,6 +480,26 @@ do
 		check(t and t.pos.y == 40105, "guide: the reach zone in the character's instance")
 		t = T(qi, pro, st[#st], {x = 40110, y = 40210, z = 7})
 		check(t and t.pos.x == 40135 and t.pos.y == 40215 and t.pos.z == 8, "guide: the boss in the character's instance")
+		-- O1207: the boss stands one floor down: the way leads over the stairs, not to the ground above the boss
+		do
+			local dw = deep(d)
+			dw.zones[2].stairs = {{down = {40120, 40020, 7}, up = {40120, 40020, 8}, room = {40115, 40008, 40142, 40025}}}
+			local wi = assert(K.index(dw, cfg))
+			local function way(hx, hy, hz, gx, gy, gz)
+				local p, dir = K.wayTo(wi, {x = hx, y = hy, z = hz}, {x = gx, y = gy, z = gz})
+				return p and string.format("%d,%d,%d %s", p.x, p.y, p.z, dir) or "straight"
+			end
+			eq(way(40130, 40010, 7, 40135, 40015, 8), "40120,40020,7 down", "way: right above the boss, the stairs")
+			eq(way(40050, 40500, 7, 40135, 40015, 8), "40120,40020,7 down", "way: from the city, the stairs")
+			eq(way(40125, 40015, 8, 40135, 40015, 8), "straight", "way: on the boss's floor, the boss")
+			eq(way(40110, 40210, 7, 40135, 40215, 8), "40120,40220,7 down", "way: the stairs of the character's instance")
+			eq(way(40135, 40015, 8, 40060, 40500, 7), "40120,40020,8 up", "way: out of the depth, the stairs up")
+			eq(way(40135, 40015, 8, 40105, 40005, 7), "40120,40020,8 up", "way: up to the open floor of the same hunt")
+			eq(way(40103, 40003, 8, 40135, 40015, 8), "40120,40020,7 down", "way: a cave beside the depth is not the boss's floor")
+			eq(way(40110, 40010, 7, 40060, 40500, 7), "straight", "way: two places on the open floor")
+			check(K.wayTo(qi, {x = 40130, y = 40010, z = 7}, {x = 40135, y = 40015, z = 8}) == nil, "way: a world without stairs data")
+			check(K.wayTo(wi, nil, nil) == nil, "way: no positions")
+		end
 		local a1 = qi.actById.ato1
 		local s1 = K.questSteps(qi, a1, {kills = 5})
 		t = T(qi, a1, s1[1], {x = 40110, y = 40010, z = 7})

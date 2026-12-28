@@ -256,6 +256,7 @@ try:
                  acts=[dict(id='a1', name='Act One', zones=['z1']), dict(id='a2', name='Act "Two"', zones=['z2'])],
                  zones=[dict(id='z1', name='Ash Fields', act='a1', level=[8, 20], start=[OX + 1, OY + 1, Z],
                              boss=dict(name='The Rot King', room=[OX, OY, OX + 4, OY + 4, Z], at=[OX + 2, OY + 2, Z]),
+                             stairs=[dict(down=[OX + 3, OY + 3, Z], up=[OX + 3, OY + 3, Z + 1], room=[OX, OY, OX + 4, OY + 4])],
                              copies=[dict(copy=0, area='z1', dx=0, dy=0, box=[OX, OY, OX + 4, OY + 4], start=[OX + 1, OY + 1, Z],
                                           cap=50, junk='dropped')]),
                         dict(id='z2', name='Varn', act='a2', level=[20, 40], start=[OX + 6, OY + 6, Z],
@@ -296,6 +297,7 @@ try:
         if testskip.which(lj):
             probe = ('local t = dofile(arg[1]); assert(t.world == "new_world"); assert(#t.zones == 2); '
                      'assert(t.zones[1].copies[1].cap == 50); assert(t.gates[1].aid == 47110); '
+                     'local st = t.zones[1].stairs[1]; assert(st.down[3] + 1 == st.up[3] and #st.room == 4); '
                      'assert(t.acts[2].name == \'Act "Two"\'); '
                      'assert(t.entries[1].act == "a2" and t.entries[1].sign_id == 1438 and t.entries[1].tiles == nil); '
                      'assert(t.entries[1].text == \'Act "Two": nível 20-40\'); assert(t.cities[1].tp_portals[1].target == "z1"); '

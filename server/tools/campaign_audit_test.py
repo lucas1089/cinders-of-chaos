@@ -197,6 +197,18 @@ try:
     ok(row_s['onehit'] == 0.95, 'zone row records worst onehit including summons: %s' % row_s['onehit'])
 finally:
     CA.OneHit = orig_oh
+# O1207: the stairs of a hunt for the quest guide are floor changes of the world, and the last ones lead to the boss's floor
+_edges = WG.map_edges(world['tiles'], world['walk'], world['ids'])
+for z_ in cam['zones']:
+    st = z_['stairs']
+    ok(len(st) == z_['floors'] - 1, '%s: %d stairs for %d floors' % (z_['id'], len(st), z_['floors']))
+    for s_ in st:
+        ok(any(e[0] == tuple(s_['down']) and e[1][2] == s_['up'][2] for e in _edges), '%s: %s leads down' % (z_['id'], s_['down']))
+        ok(any(e[0] == tuple(s_['up']) and e[1][2] == s_['down'][2] for e in _edges), '%s: %s leads up' % (z_['id'], s_['up']))
+deep_ = zr['poco_de_brenmoor']
+_at, _low = deep_['boss']['at'], deep_['stairs'][-1]
+ok(_low['up'][2] == _at[2] and _low['room'][0] <= _at[0] <= _low['room'][2] and _low['room'][1] <= _at[1] <= _low['room'][3],
+   'the stairs of the deep boss lead to its floor: %s %s' % (_at, _low))
 ok(zr['trono_sem_rosto']['polish']['arena'] >= CA.ARENA_PIECES, 'the act boss arena holds its pillars and fires')
 ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss arena too')
 b = zr['poco_de_brenmoor']['boss']['room']
