@@ -6322,6 +6322,30 @@ do
 	Tile = function() return nil end
 	talks["!tester"].onSay(tp, "!tester", "campaign go 40500 40500 7 #96")
 	check(last(tp):find('"err":"no free tile there"', 1, true), "campaign go: no tile, said: " .. last(tp))
+	-- O1240 (v97): `campaign guard on | off`: no hit takes health or mana, closed test mode only, gone after a login
+	check(HELPER_VERSION >= 97, "the helper is version 97 or later (O1240: campaign guard)")
+	check(H.parseCampaign("guard on").on == true and H.parseCampaign("GUARD off").on == false and H.parseCampaign("guard") == nil
+		and H.parseCampaign("guard maybe") == nil and H.campaignTestOnly("guard"), "campaign guard: the words")
+	local hp, gm = events.TesterHelperHealth, events.TesterHelperGuardMana
+	local PHYS = COMBAT_PHYSICALDAMAGE or 1
+	local function hit() return (hp.onHealthChange(tp, nil, -50, PHYS, -5, PHYS, 1)), (gm.onManaChange(tp, nil, -40, PHYS, 0, PHYS, 1)) end
+	local wasClosed = closed
+	closed = true
+	local h0, m0 = hit()
+	check(h0 == -50 and m0 == -40, "campaign guard: off by default, the hit lands")
+	talks["!tester"].onSay(tp, "!tester", "campaign guard on #94")
+	check(last(tp):find('"guard":true', 1, true), "campaign guard on: " .. last(tp))
+	h0, m0 = hit()
+	check(h0 == 0 and m0 == 0, "campaign guard on: no health and no mana lost")
+	eq((hp.onHealthChange(tp, nil, 70, COMBAT_HEALING, 0, PHYS, 1)), 70, "campaign guard on: a heal still heals")
+	closed = false
+	h0 = hit()
+	eq(h0, -50, "campaign guard: nothing outside the closed test mode")
+	closed = true
+	talks["!tester"].onSay(tp, "!tester", "campaign guard off #95")
+	h0, m0 = hit()
+	check(h0 == -50 and m0 == -40, "campaign guard off: the hit lands again")
+	closed = wasClosed
 	active = false
 	talks["!tester"].onSay(tp, "!tester", "campaign open #97")
 	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: inert while the campaign does not run on the map")

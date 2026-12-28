@@ -199,6 +199,11 @@ class Bot:
             if w[1] == 'go':
                 self.pos = (int(w[2]), int(w[3]) + 1, int(w[4]))
                 return {'did': 'go', 'pos': list(self.pos)}
+            if w[1] == 'guard':
+                if 'guard' in self.m.broken:
+                    return {'err': 'closed test mode is off'}
+                self.guarded = w[2] == 'on'
+                return {'pos': list(self.pos), 'active': True, 'did': 'guard', 'guard': self.guarded}
             if w[1] in ('seal', 'open'):
                 self.sealed = w[1] == 'seal'
             return {'pos': list(self.pos), 'active': True}
@@ -409,6 +414,52 @@ eq(asyncio.run(dead()), (False, False), 'a bot out of the game stops its region'
 eq(state['rows'][0]['result'], 'skip', 'twice gone in one target: a skip, not a fault of the map')
 
 eq(state['deaths'], 2, 'the second death does not count against the next target')
+
+
+# O1240: a place skipped because the bot fled or died is walked again without damage: confirmed, or a failure of the map
+def rechecked(broken=(), key=None, dead=False):
+    rs = W.plan(world)
+    st = W.new_state(rs, {'A': [r['id'] for r in rs]})
+    for r in rs:
+        for t in r['targets']:
+            W.row(st, t, 'ok')
+    t = next(t for r in rs for t in r['targets'] if t['kind'] == key)
+    st['rows'] = [r for r in st['rows'] if r['key'] != t['key']]
+    W.row(st, t, 'skip', 'the bot fled 3 times in this target')
+    before = W.verdict(st)
+    bot = Bot(Map(broken), 'A')
+    if dead:
+        bot.dead_at = 0.0
+    back = asyncio.run(W.recheck_skips(bot, Ex('A'), st, rs))
+    return st, t, bot, back, before
+
+
+for kind in ('zone', 'cave', 'ladder', 'portal', 'boss'):
+    st, t, gb, back, before = rechecked(key=kind)
+    ok(before[0] == 'PASS' and '0 confirmed by a later walk, 1 not' in before[1][0], 'before the second look the skip counts as not confirmed')
+    eq((back, W.recheck_totals(st)), (True, {'ok': 1, 'fail': 0, 'left': 0}), 'a skipped %s is confirmed (%s)' % (kind, st['recheck']))
+    eq((gb.cmds[0], gb.cmds[-1], gb.world_guard, st['recheck_on']), ('campaign guard on', 'campaign guard off', False, {}),
+       'the guard is on for the second look only')
+    ok(W.verdict(st)[0] == 'PASS' and '1 confirmed by a later walk, 0 not' in W.verdict(st)[1][0], 'the verdict says so')
+    ok(any('1 confirmed, 0 failed, 0 not confirmed' in x for x in W.report_lines(st)), 'the report says so')
+st, t, gb, back, _ = rechecked(broken=('reach',), key='boss')
+eq((st['recheck'][t['key']]['walks'], W.recheck_totals(st)['fail'], W.verdict(st)[0]), (W.RECHECKS, 1, 'FAIL'),
+   'a place no guarded walk reaches: tried twice, then a FAIL')
+st, t, gb, back, _ = rechecked(broken=('guard',), key='zone')
+eq((back, W.recheck_totals(st)['left'], st['recheck'][t['key']]['walks']), (True, 1, 0), 'the guard refused: the place stays not confirmed')
+ok(any('guard refused: closed test mode is off' in x for x in W.report_lines(st)), 'the report names the refusal')
+st, t, gb, back, _ = rechecked(key='zone', dead=True)
+eq((back, st['recheck_on'], W.recheck_totals(st)['left']), (False, {}, 1), 'a bot out of the game frees the place for the next')
+# an unguarded walk of a later round may confirm a skip, never fail it
+rs = W.plan(world)
+st = W.new_state(rs, {})
+t = rs[0]['targets'][0]
+W.row(st, t, 'skip', 'fled')
+W.row(st, t, 'fail', 'x', again=2)
+eq(W.recheck_totals(st), {'ok': 0, 'fail': 0, 'left': 1}, 'a later round without the guard fails nothing')
+W.row(st, t, 'ok', again=3)
+W.row(st, t, 'skip', again=W.RECHECK_ROUND)
+eq(W.recheck_totals(st), {'ok': 1, 'fail': 0, 'left': 0}, 'once confirmed it stays confirmed')
 
 
 async def last_try_death():

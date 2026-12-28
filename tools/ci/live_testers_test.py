@@ -285,6 +285,8 @@ class Report(unittest.TestCase):
         facts = LR.worldwalk_facts(ww)
         self.assertEqual(facts['changed'], ww['changed'])
         self.assertIn('ladder changed from ok to fail in round 3', LR.markdown('worldwalk', {'worldwalk': facts}, [], []))
+        ww['recheck'] = {'city:a:npc:Guia': {'result': None, 'walks': 0}}
+        self.assertIn('0 confirmed, 0 failed, 1 not confirmed', LR.markdown('worldwalk', {'worldwalk': LR.worldwalk_facts(ww)}, [], []))
         ww['rows'][1]['result'] = 'ok'
         with open(os.path.join(state, 'run.json'), 'w') as f:
             json.dump({'worldwalk': ww}, f)

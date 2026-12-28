@@ -188,10 +188,10 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 96
+HELPER_VERSION = 97
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
-T.hits, T.loginAt = T.hits or {}, T.loginAt or {} -- a reload keeps the table of an older version
+T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
 T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit} (the answer `info` carries it)
 T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
@@ -5644,6 +5644,7 @@ function login.onLogin(player)
 	player:registerEvent("TesterHelperDeath")
 	T.ids[player:getId()] = true
 	T.hits[player:getId()] = nil
+	T.guard[player:getId()] = nil
 	T.loginAt[player:getId()] = os.time()
 	if not huntPos(player) then
 		local p = player:getPosition()
@@ -5675,6 +5676,7 @@ login:register()
 local logout = CreatureEvent("TesterHelperLogout")
 function logout.onLogout(player)
 	T.ids[player:getId()] = nil
+	T.guard[player:getId()] = nil
 	T.seq[player:getId()] = nil
 	T.hits[player:getId()] = nil
 	T.loginAt[player:getId()] = nil
@@ -5684,8 +5686,28 @@ logout:type("logout")
 logout:register()
 
 -- ---------------------------------------------------------------- anomalies
+-- O1240: `!tester campaign guard on` (closed test mode only): no hit takes health or mana from this tester until `guard off`, a
+-- logout or the closed mode off. Only the second look of the world walk at a skipped place uses it (tester_worldwalk.recheck_skips)
+function T.guarded(creature, primaryType)
+	return T.guard[creature:getId()] == true and primaryType ~= COMBAT_HEALING and eligible(creature) and closedOn()
+end
+do -- the file is at the 200 locals a Lua chunk may have
+	local guardMana = CreatureEvent("TesterHelperGuardMana")
+	function guardMana.onManaChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+		if T.guarded(creature, primaryType) then
+			return 0, primaryType, 0, secondaryType
+		end
+		return primaryDamage, primaryType, secondaryDamage, secondaryType
+	end
+	guardMana:type("manachange")
+	guardMana:register()
+end
+
 local health = CreatureEvent("TesterHelperHealth")
 function health.onHealthChange(creature, attacker, primaryDamage, primaryType, secondaryDamage, secondaryType, origin)
+	if T.guarded(creature, primaryType) then
+		return 0, primaryType, 0, secondaryType
+	end
 	if primaryType ~= COMBAT_HEALING and eligible(creature) then
 		local raw = H.damageOf(primaryDamage, primaryType, secondaryDamage, secondaryType)
 		-- O970: this event runs before the hit cap events (RF.capLast moves them last): record what lands after the cap
@@ -8302,12 +8324,12 @@ for _, p in ipairs(Game.getPlayers and Game.getPlayers() or {}) do
 	end
 end
 
--- O985 (v68, v79): `!tester campaign [state | seal | open | go X Y Z | act N]`, the campaign world of the whole-world walk (tester_worldwalk.py).
+-- O985 (v68, v79): `!tester campaign [state | seal | open | go X Y Z | act N | guard on|off]`, the campaign world of the whole-world walk (tester_worldwalk.py).
 -- state: the map, whether the campaign data runs (ChaosCampaign.active), the bot's act bits and its "finished" mark; seal / open: that mark off / on
 -- (campaign_config.lua storage +4, the account cache of campaign.lua dropped), so the walk sees an act gate refuse and then let through;
 -- go: the TEST ONLY step to a free tile within 3 of a place (the start of a bot's region), counted by the bot as a fallback; act N (N = 0..6:
 -- Prologue..Act VI): marks every campaign act before N done (acts/bosses bits, prior act waypoints, finished/step/kills cleared) so a story bot
--- starts at act N. seal, open, go and act only in the closed test mode; nothing is answered as live content while the map has no campaign
+-- starts at act N; guard (v97): see T.guarded. seal, open, go, act and guard only in the closed test mode; nothing is answered as live content while the map has no campaign
 function commands.campaign(player, arg)
 	local want, usage = H.parseCampaign(arg)
 	if not want then
@@ -8356,6 +8378,17 @@ function commands.campaign(player, arg)
 		end
 		print(string.format("[tester-helper] campaign %s for %s (TEST ONLY)", want.what, player:getName()))
 		tell(player, "campaign", state({did = want.what}))
+		return
+	end
+	if want.what == "guard" then
+		T.guard[player:getId()] = want.on or nil
+		if want.on then
+			player:registerEvent("TesterHelperGuardMana")
+		else
+			player:unregisterEvent("TesterHelperGuardMana")
+		end
+		print(string.format("[tester-helper] campaign guard %s for %s (TEST ONLY)", want.on and "on" or "off", player:getName()))
+		tell(player, "campaign", state({did = "guard", guard = want.on}))
 		return
 	end
 	if want.what == "reach" then
