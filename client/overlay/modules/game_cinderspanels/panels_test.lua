@@ -42,7 +42,7 @@ g_ui = {createWidget=function(style, parent)
 end}
 KeyBinds = {hotkeyIsUsed=function(_, key) return used[key] end}
 dofile(dir .. '../game_bagpanel/bagpanel_core.lua')
-local c = {getCapacity=function() return 62 end, getItemsCount=function() return 22 end, getName=function() return 'Bag' end}
+local c = {getId=function() return 0 end, getCapacity=function() return 62 end, getItemsCount=function() return 22 end, getName=function() return 'Bag' end}
 modules = {
   game_interface={getRootPanel=function() return game end},
   game_console={isChatEnabled=function() return chat end},
@@ -74,6 +74,13 @@ assert(press('I') and windows[2].edge == AnchorRight and not windows[1].dead)
 assert(#slots==40 and slots[1]==0 and slots[40]==39)
 for _, b in ipairs(inventory) do if b.text == '>' then b.onClick() end end
 assert(#slots==62 and slots[41]==40 and slots[62]==61)
+-- a loot sends the same bag again as a new object: the page turned to stays (O1213)
+local again = {}
+for k, v in pairs(c) do again[k] = v end
+c, slots = again, {}
+scheduled()
+assert(slots[1] == 40, 'page 2 stays after a loot')
+slots = {}
 local b = modules.game_bagpanel
 local selected, tabs = 'main', {}
 b.desktopTabs = function() return tabs end
