@@ -769,6 +769,29 @@ do
 	check(g and g.n == "Ash Fields", "the wisp points at the hunt of the band")
 	L.pos = Position(100, 100, 7)
 	check(X.guideTarget(L) == nil, "standing there: nowhere")
+	-- O1207: the act boss one floor down: the wisp points at the stairs first, at the boss on its own floor
+	do
+		local z1 = X.idx.zoneById.z1
+		local wasAt, wasLv, wasStep = z1.boss.at, L.level, bit(L, ST.step)
+		z1.boss.at = {x = 107, y = 107, z = 8}
+		z1.stairs = {{down = {x = 98, y = 98, z = 7}, up = {x = 98, y = 98, z = 8}, room = {95, 95, 110, 110}}}
+		L.level = 30
+		L.storage[ST.base + ST.step] = 4
+		for _, w in ipairs({{"en", "Stairs to the Rot King"}, {"pt-BR", "Escada para "}}) do
+			Chaos.setLang(L, w[1])
+			L.pos = Position(107, 107, 7)
+			local s = X.guideTarget(L)
+			check(s and s.pos.x == 98 and s.pos.y == 98 and s.pos.z == 7, w[1] .. ": above the boss the wisp points at the stairs")
+			eq(s and s.n:sub(1, #w[2]), w[2], w[1] .. ": the stairs named")
+			L.pos = Position(100, 100, 8)
+			s = X.guideTarget(L)
+			check(s and s.pos.x == 107 and s.pos.z == 8 and not s.n:find(w[2], 1, true), w[1] .. ": on the boss's floor the boss itself")
+		end
+		Chaos.setLang(L, "en")
+		z1.boss.at, z1.stairs, L.level = wasAt, {}, wasLv
+		L.storage[ST.base + ST.step] = wasStep
+		L.pos = Position(100, 100, 7)
+	end
 	-- the tracker: a welcome row on the goals opcode with the step's text and the place
 	local row
 	for i = #sent, 1, -1 do

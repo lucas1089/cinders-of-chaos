@@ -115,7 +115,14 @@ function K.index(data, cfg, skip)
 		end
 		local zone = {id = z.id, name = z.name or z.id, act = z.act, hub = z.hub, index = i, start = K.pos(z.start),
 			level = type(z.level) == "table" and {tonumber(z.level[1]) or 0, tonumber(z.level[2]) or 0} or {0, 0},
-			copies = {}, byCopy = {}}
+			copies = {}, byCopy = {}, stairs = {}}
+		for _, s in ipairs(type(z.stairs) == "table" and z.stairs or {}) do
+			local down, up, r = K.pos(s.down), K.pos(s.up), s.room
+			if down and up and type(r) == "table" and #r >= 4 then
+				zone.stairs[#zone.stairs + 1] = {down = down, up = up,
+					room = {tonumber(r[1]), tonumber(r[2]), tonumber(r[3]), tonumber(r[4])}}
+			end
+		end
 		if type(z.boss) == "table" and type(z.boss.name) == "string" then
 			local room = z.boss.room
 			zone.boss = {name = z.boss.name, at = K.pos(z.boss.at)}
@@ -1066,6 +1073,47 @@ function K.questTarget(idx, act, step, here, hold)
 		if zone.boss and zone.boss.name == step.name and zone.boss.at then
 			return {pos = inCopy(zone, zone.boss.at), n = step.name}
 		end
+	end
+	return nil
+end
+
+-- O1207: a target on another floor of a hunt -> the stairs that lead there, else nil (the target itself is right). The
+-- zone's stairs (world_campaign.py zone_stairs): down = the tile that leads down, up = the tile below that leads back up,
+-- room = the box of the zone's floor under it (a cave between two hunts lies on the same floor, outside it). A character
+-- outside the target's hunt is led to the first stairs, one deep in a hunt out of it first
+function K.wayTo(idx, here, goal)
+	here, goal = K.pos(here), K.pos(goal)
+	if not here or not goal then
+		return nil
+	end
+	-- the hunt copy of a position and how many stairs down it lies in it (0 = the hunt's open floor)
+	local function depth(p)
+		local cp = K.copyAt(idx, p)
+		for i, s in ipairs(cp and cp.zone.stairs or {}) do
+			local base = cp.zone.copies[1]
+			local dx, dy = cp.dx - base.dx, cp.dy - base.dy
+			if p.z == s.up.z and inBox({s.room[1] + dx, s.room[2] + dy, s.room[3] + dx, s.room[4] + dy}, p) then
+				return cp, i
+			end
+		end
+		return cp, 0
+	end
+	local function at(cp, p)
+		local base = cp.zone.copies[1]
+		return {x = p.x + cp.dx - base.dx, y = p.y + cp.dy - base.dy, z = p.z}
+	end
+	local cpHere, from = depth(here)
+	local cpGoal, to = depth(goal)
+	if cpHere ~= cpGoal then
+		if from > 0 then
+			return at(cpHere, cpHere.zone.stairs[from].up), "up"
+		end
+		from = 0
+	end
+	if from < to then
+		return at(cpGoal, cpGoal.zone.stairs[from + 1].down), "down"
+	elseif from > to then
+		return at(cpHere, cpHere.zone.stairs[from].up), "up"
 	end
 	return nil
 end

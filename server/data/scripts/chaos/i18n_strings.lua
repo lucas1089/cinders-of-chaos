@@ -10577,6 +10577,7 @@ return {
 		["Quest: slay monsters in %s (%d of %d)."] = "Quest: derrote monstros em %s (%d de %d).",
 		["Quest: reach %s."] = "Quest: chegue a %s.",
 		["Quest: defeat %s."] = "Quest: derrote %s.",
+		["Stairs to %s"] = "Escada para %s",
 		["%s: recommended level %d to %d"] = "%s: nível recomendado %d a %d",
 		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a quest do ato para abrir o caminho.",
 		-- O1038: the level hold, the act rewards, the tracker and Warden Ysolde's campaign lines (campaign_config.lua)
