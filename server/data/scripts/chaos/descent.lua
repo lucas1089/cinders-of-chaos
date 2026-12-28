@@ -830,6 +830,9 @@ local function spawnBoss(run)
 			{shown = name, look = b.looks[th.name], healthMult = DC.bossHealth(C(), aliveCount(run)), damage = b.damage})
 		if m then
 			run.bossId = m:getId()
+			if ChaosMarkMiniboss then
+				ChaosMarkMiniboss(m) -- its own bar (O1220)
+			end
 			run.bossName = name
 			P(run.L.center):sendMagicEffect(CONST_ME_MORTAREA)
 			say(run, "%s rises from the embers!", name)

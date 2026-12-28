@@ -1780,6 +1780,7 @@ Every magic, rare and legendary monster rolls modifiers: magic 1-2, rare 2-3, le
 The server also pushes `info` for tiered monsters to players within about 10 tiles every 15 s (from the monster's own 2.5 s tick), so the client can label them in the world without a query.
 
 The `info` answer also carries `role` (`guardian` for a rift guardian, `omen` for an Omen guardian, read from `ChaosRift.monsterRun` and the run's `bossIds`; absent otherwise) and `level` (`ChaosLoot.monsterLevel`, absent when loot.lua is not loaded). The client picks the bar's look from them (`game_monsterbar/monsterbarstyle.lua`). Both are tested in `tests/monster_tiers_test.lua`.
+O1220: `role` is `miniboss` for a monster a script marked with `ChaosMarkMiniboss(monster)` right after its creation: the Ashborn of the Ashen Rite, the boss of the Ember Descent, the champions of the Champion Hunt and the tales' elites. A new named mini boss calls it too. A boss has no modifiers, so nothing pushed its `info` before it was attacked: the think event `ChaosBossLabel` sends it to the players in view (every 2 s, once in 15 s a player), so its name and small bar have the boss colour from the start.
 
 ## Chaos loot rate caps (`loot.lua`, `loot_config.lua`, details in `data/scripts/chaos/LOOT.md`)
 

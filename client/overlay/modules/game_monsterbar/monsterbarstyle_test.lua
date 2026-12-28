@@ -17,6 +17,10 @@ eq(S.key('boss'), 'boss', 'boss')
 eq(S.key('legendary', 'guardian'), 'guardian', 'a rift guardian (legendary tier) gets the guardian look')
 eq(S.key('boss', 'omen'), 'omen', 'an omen guardian')
 eq(S.key(nil, 'omen'), 'omen', 'an omen guardian without a tier')
+eq(S.key('legendary', 'miniboss'), 'miniboss', 'a mini boss (legendary tier) gets its own look')
+eq(S.key('nemesis'), 'nemesis', 'a nemesis')
+eq(S.title('miniboss', 'Legendary', 'Rot King'), 'Mini Boss Rot King', 'mini boss tag')
+eq(S.title('nemesis', 'Nemesis', 'Rot King'), 'Nemesis Rot King', 'nemesis tag')
 eq(S.key('rare', 'nonsense'), 'rare', 'an unknown role keeps the tier')
 eq(S.key('mythic'), 'normal', 'an unknown tier looks normal')
 eq(S.key(nil, nil), 'normal', 'nothing known yet')
@@ -41,6 +45,44 @@ if root then
     eq(exists(root .. S.mod(key) .. '.png'), true, 'chip ' .. key)
   end
   eq(exists(root .. S.IMAGES .. 'mods/unknown.png'), true, 'chip unknown')
+end
+
+-- O1220: every look but the normal one has a frame of its own, with its art
+local plaques = {}
+for key in pairs(S.STYLES) do
+  for _, mobile in ipairs({ false, true }) do
+    local f = S.frame(key, mobile)
+    if key == 'normal' then
+      eq(f.plaque:find('/kit/', 1, true) ~= nil, true, 'normal: the kit plaque')
+      eq(f.width, mobile and 440 or 360, 'normal: the width of before')
+    else
+      eq(plaques[f.plaque], nil, key .. ': a plaque of its own')
+      plaques[f.plaque] = true
+      if root then
+        eq(exists(root .. f.plaque .. '.png'), true, key .. ' plaque ' .. tostring(mobile))
+        if f.crest then eq(exists(root .. f.crest .. '.png'), true, key .. ' crest') end
+      end
+    end
+    eq(f.marks <= S.MAX_MARKS, true, key .. ': as many notches as the window has')
+  end
+end
+for _, key in ipairs({ 'boss', 'omen' }) do
+  local f = S.frame(key, false)
+  eq(f.width > S.frame('miniboss', false).width and S.frame('miniboss', false).width > S.frame('legendary', false).width,
+    true, key .. ' is wider than a mini boss, a mini boss than a legendary')
+  eq(f.crest ~= nil, true, key .. ' has a crest')
+end
+eq(S.frame('miniboss').crest, nil, 'a mini boss has no crest')
+eq(S.frame('bogus').plaque, S.frame('normal').plaque, 'unknown look: the kit plaque')
+do
+  local f = S.frame('boss', false)
+  eq(S.fitWidth(f, false, 1000), 480, 'room enough')
+  eq(S.fitWidth(f, false, 500), 424, 'a narrow view takes the extra width first')
+  eq(S.fitWidth(f, false, 300), 360, 'never under the base width')
+  eq(S.fitWidth(f, false, nil), 480, 'no view yet')
+  eq(S.markX(1, 3, 400), 100, 'first quarter')
+  eq(S.markX(3, 3, 400), 300, 'last quarter')
+  eq(S.markX(3, 2, 400), nil, 'no third notch on a mini boss')
 end
 
 -- text

@@ -576,6 +576,39 @@ local function slaughterTour(view, done)
   later(1200, step)
 end
 
+-- Test-only looks of the target's health bar (O1220, only=monsterbar_preview): every look with a made-up monster,
+-- nothing asked of the server.
+local function monsterBarTour(view, done)
+  local bar = modules.game_monsterbar
+  local plan = {
+    {'monsterbar_normal', {name = 'Old Splitstone [38]', tier = 'normal', percent = 50, trail = 58}},
+    {'monsterbar_magic', {name = 'Old Splitstone [38]', tier = 'magic', label = 'Magic', percent = 80, mods = {'Blazing'}}},
+    {'monsterbar_rare', {name = 'Old Splitstone [38]', tier = 'rare', label = 'Rare', percent = 50, trail = 58, mods = {'Brutal', 'Swift'}}},
+    {'monsterbar_legendary', {name = 'Old Splitstone [38]', tier = 'legendary', label = 'Legendary', percent = 64, trail = 72,
+      mods = {'Blazing', 'Vampiric', 'Juggernaut'}}},
+    {'monsterbar_miniboss', {name = 'Gorebristle [240]', tier = 'legendary', role = 'miniboss', label = 'Legendary', percent = 72,
+      trail = 80, mods = {'Brutal', 'Stoneskin', 'Ruthless'}}},
+    {'monsterbar_nemesis', {name = 'Ashen Revenant [240]', tier = 'nemesis', label = 'Nemesis', percent = 45, trail = 52,
+      mods = {'Swift', 'Vampiric'}}},
+    {'monsterbar_guardian', {name = 'Rot King [540]', tier = 'legendary', role = 'guardian', label = 'Legendary', percent = 58,
+      trail = 66, mods = {'Venomous', 'Regenerating', 'Bulwark'}}},
+    {'monsterbar_boss', {name = 'Kaelgor the Infernal Warlord [1450]', tier = 'boss', percent = 83, trail = 90}},
+    {'monsterbar_omen', {name = 'Morvane [800]', tier = 'legendary', role = 'omen', percent = 37, trail = 45, mods = {'Shocking', 'Resistant'}}},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then bar.preview(nil) return done() end
+    local ok, err = pcall(bar.preview, shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(err))) end
+    later(900, function() holdStill(view, shot[1], ok and 'made-up monster' or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  later(1200, step)
+end
+
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
 -- then check server positions after prediction and animation have both stopped.
 local function walkTour(view, done)
@@ -812,6 +845,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
+  if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end

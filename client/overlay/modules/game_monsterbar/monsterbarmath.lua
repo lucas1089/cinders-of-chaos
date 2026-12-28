@@ -63,6 +63,12 @@ function M.isOversized(anchor)
   return M.drawScale(anchor, nil, nil) < 1
 end
 
+-- how wide the part of the map panel on screen is
+function M.room(panel, limits)
+  limits = limits or {}
+  return math.min(panel.x + panel.width, limits.right or math.huge) - math.max(panel.x, limits.left or -math.huge)
+end
+
 local function overlaps(a, x, y, w, h)
   return a.x < x + w and x < a.x + a.width and a.y < y + h and y < a.y + a.height
 end

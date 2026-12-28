@@ -34,14 +34,20 @@ local function setWidth(widget, px)
   if px > 0 then widget:setWidth(px) end
 end
 
--- the inside of the health well (monsterbar.otui barBack, 1 px frame each side): its width follows the $mobile size
-local function fillWidth()
-  local back = window and window:getChildById('barBack')
-  local w = back and back:getWidth() or 0
-  return w > 2 and w - 2 or 342
+local frame = S.frame('normal', false) -- the frame of the look on the bar (MonsterBarStyle.frame)
+
+local function isMobile()
+  return g_app and g_app.isMobile and g_app.isMobile() or false
 end
 
-local NAME_MAX = 300 -- widest name box (inside the 360 px card)
+-- the inside of the health well (monsterbar.otui barBack: 8 px of margin and 1 px of frame each side). Read from the bar,
+-- not from the well: the well follows a new width only at the next layout.
+local function fillWidth()
+  local w = window and window:getWidth() or 0
+  return w > 18 and w - 18 or 342
+end
+
+local NAME_SIDE = 30 -- the name box stays this far from the card's ends
 
 local function textWidth(label)
   return label.getTextSize and label:getTextSize().width or label:getWidth()
@@ -74,17 +80,77 @@ local function setMods(mods)
   box:setVisible(box:getChildCount() > 0)
 end
 
+-- the part of the game view that is on screen (MonsterBarMath.screenLimits) and the map panel, nil before the game shows
+local function view()
+  local gi = modules.game_interface
+  local mapPanel = window and window:getParent()
+  local root = gi and gi.getRootPanel and gi.getRootPanel()
+  if not mapPanel or not root then
+    return nil
+  end
+  return mapPanel:getRect(), MonsterBarMath.screenLimits(root:getRect(), function(id)
+    local w = root:getChildById(id)
+    if w and w:isVisible() and w:getWidth() > 0 and w:getHeight() > 0 then
+      return w:getRect()
+    end
+  end)
+end
+
+-- the bar's width for the look and the view, and the notches on it
+local function fitFrame(panel, limits)
+  local room = panel and MonsterBarMath.room(panel, limits) or nil
+  local width = S.fitWidth(frame, isMobile(), room)
+  if window:getWidth() == width then
+    return false
+  end
+  window:setWidth(width)
+  return true
+end
+
+local function placeMarks()
+  for i = 1, S.MAX_MARKS do
+    local mark = window:getChildById('mark' .. i)
+    local x = S.markX(i, frame.marks, fillWidth())
+    mark:setVisible(x ~= nil)
+    if x then
+      mark:setMarginLeft(x) -- the well's 1 px frame and the notch's half width cancel out
+    end
+  end
+end
+
+-- the plaque, the crest, the width and the notches of a look (O1220)
+local function dressFrame(key)
+  frame = S.frame(key, isMobile())
+  local plaque = window:getChildById('plaque')
+  plaque:setImageSource(frame.plaque)
+  plaque:setImageBorderLeft(frame.border)
+  plaque:setImageBorderRight(frame.border)
+  plaque:setHeight(frame.height)
+  plaque:setMarginTop(-frame.rise)
+  plaque:setMarginLeft(-frame.side)
+  plaque:setMarginRight(-frame.side)
+  local crest = window:getChildById('crest')
+  if frame.crest then
+    crest:setImageSource(frame.crest)
+  end
+  crest:setVisible(frame.crest ~= nil)
+  fitFrame(view())
+  placeMarks()
+end
+
 -- the whole bar for `info` = { name, tier, role, label, level, mods } (also used by preview())
 local function paintInfo(info)
   local key = S.key(info.tier, info.role)
   local colors = S.colors(key)
+  dressFrame(key)
+  local nameMax = window:getWidth() - 2 * NAME_SIDE
   window:getChildById('frame'):setBackgroundColor(colors.line)
   local name = window:getChildById('name')
   -- a long title drops its tag (the frame tells the tier); a name too long for the plate is cut with '...'
-  name:setText(S.fitTitle(key, info.label, info.name, measureWith(name), NAME_MAX - PLATE_PAD))
+  name:setText(S.fitTitle(key, info.label, info.name, measureWith(name), nameMax - PLATE_PAD))
   name:setColor(colors.name)
   local plate = window:getChildById('namePlate')
-  fitPlate(plate, name, 120, NAME_MAX)
+  fitPlate(plate, name, 120, nameMax)
   -- no level plate left of the name: the name already ends in the level ("Rat [2]"), the plate showed it twice
   window:getChildById('levelPlate'):setVisible(false)
   window:getChildById('level'):setVisible(false)
@@ -179,24 +245,23 @@ end
 
 -- at the top of the part of the game view that is on screen (MonsterBarMath.place)
 local function place()
-  local gi = modules.game_interface
-  local mapPanel = window and window:getParent()
-  local root = gi and gi.getRootPanel and gi.getRootPanel()
-  if not mapPanel or not root then
+  local panel, limits = view()
+  if not panel then
     return
   end
-  local limits = MonsterBarMath.screenLimits(root:getRect(), function(id)
-    local w = root:getChildById(id)
-    if w and w:isVisible() and w:getWidth() > 0 and w:getHeight() > 0 then
-      return w:getRect()
+  if fitFrame(panel, limits) then
+    placeMarks()
+    if lastPercent then
+      drawHealth(lastPercent)
     end
-  end)
+  end
   local avoid = {}
   local plate = rootWidget:recursiveGetChildById('chaosHud') -- the character plate (game_chaoshud)
   if plate and plate:isVisible() then
     avoid[#avoid + 1] = plate:getRect()
   end
-  local top, offset = MonsterBarMath.place(mapPanel:getRect(), limits, window:getWidth(), window:getHeight(), nil, avoid)
+  local top, offset = MonsterBarMath.place(panel, limits, window:getWidth() + 2 * (frame.gap and frame.side or 0),
+    window:getHeight(), frame.gap, avoid)
   if window:getMarginTop() ~= top then
     window:setMarginTop(top)
   end
@@ -339,6 +404,8 @@ local function onExtendedOpcode(protocol, opcode, buffer)
   labelCreature(g_map.getCreatureById(d.cid), d.tier, d.mods, d.role)
   if current and current:getId() == d.cid then
     paint(current)
+    drawHealth(lastPercent or current:getHealthPercent()) -- the answer can bring another look: another width and place
+    place()
   end
 end
 
