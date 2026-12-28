@@ -3051,23 +3051,18 @@ python3 -I client/tools/sprites/gen_info_lift.py pair62/Tibia.dat pair62/Tibia.s
 Owner request 2026-10-22: "use sprites de rings e necklaces dos nossos assets". The 29 loot bases of rings and
 necklaces (server `data/lib/chaos_jewelry.lua` `J.bases`; server/README.md "Rings and necklaces as gear") get their
 own icons.
-- **Source.** The free fantasy icon set of docs/CREDITS.md (internal label `set35 icons`): its 32 x 32 full sheet
-  (512 x 4384, 16 x 137 cells), Drive file id and md5 in `gen_jewelry_art.py` `SOURCE`. The sheet is its 16 px art
-  doubled pixel for pixel; `build` checks that for each pick, takes the 16 px cell and doubles it with Scale2x
-  (`pack30lib.scale2x`, as the importer does for 16 px art). No colour changed, nothing redrawn. Imported art stays as
-  it is (docs/SPRITE_STYLE.md), so `style_check.py` is not run on it (4 to 9 colours a tile). Each pick is named by
-  sheet row and column in `PICKS` and in `art_import/jewelry_sources.csv`.
+- **Source.** Nine looks are PixelLab pictures (pair 59). The other twenty are drawn by `jewelry_code_art.py` from pair 126 on (below, O1241);
+  up to pair 125 they were cuts of the free icon set of docs/CREDITS.md (internal label `set35 icons`).
 - Things file `art_import/jewelry.csv`: client 38612-38621 the ten rings (life, power, sword, axe, club, healing,
   death, prismatic, temptation, butterfly), 38622-38640 the 19 necklaces (bronze to cobra), in `J.bases` order. Flags
   `copy:<stock client id>` of each base (pickupable, moveable and the rest as before; one phase, so not animated);
-  mode replace with the server id. `gen_jewelry_art.py build --check` (CI) checks the things file, the atlas size and
-  the order, server ids, looks and stock ids against `chaos_jewelry.lua`; with `--src SHEET` it also rebuilds the
-  atlas and compares it pixel for pixel.
+  mode replace with the server id. `gen_jewelry_art.py build --check` (CI) draws the atlas again and compares it and the things
+  file, and the order, server ids, looks and stock ids against `chaos_jewelry.lua`.
 - The server points the 29 items.otb nodes at 38612-38640 (`server/tools/patch_base_jewelry.py`, install step
   `jewelry`; FLAG_ANIMATION cleared on the lightning pendant 7889). `--stock-looks` puts the stock client ids back.
 
 ```
-python3 -I client/tools/sprites/gen_jewelry_art.py build --src SHEET [--preview DIR]
+python3 -I client/tools/sprites/gen_jewelry_art.py build [--preview DIR]
 python3 -I client/tools/sprites/import_art_things.py --ours-dat pair34/Tibia.dat --ours-spr pair34/Tibia.spr --out-dir pair35 \
     --things client/tools/sprites/art_import/jewelry.csv --first-item 38612 --expect-items 38611 --manifest-out jewelry_manifest.csv
 python3 -I client/tools/sprites/check_pair.py pair35/Tibia.dat pair35/Tibia.spr --old pair34/Tibia.dat pair34/Tibia.spr [--new-only]
@@ -4333,7 +4328,7 @@ pictures now (create_image_pro 32 x 32, the themed gear set rings and amulets as
 `jewelry.png` changes in those nine cells only. `redraw_items.py` redraws items 38612, 38614-38617, 38629-38632 in place
 (nine new sprites appended; ids, flags and every other entry unchanged); the server needs nothing (same client ids).
 ```
-python3 -I client/tools/sprites/gen_jewelry_art.py build --src SHEET
+python3 -I client/tools/sprites/gen_jewelry_art.py build
 python3 -I client/tools/sprites/redraw_items.py --dat pair58/Tibia.dat --spr pair58/Tibia.spr --out-dir pair59 --item 38612=CELL.png ... (one per item)
 python3 -I client/tools/sprites/check_pair.py pair59/Tibia.dat pair59/Tibia.spr --old pair58/Tibia.dat pair58/Tibia.spr --allow-changed 'item:38612,38614-38617,38629-38632'
 ```
@@ -10291,10 +10286,28 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 126: twenty rings and necklaces drawn again (O1241; built 2026-12-28; `PAIR_ASSETS` 126; windows-assets d21d9524 (owner 2026-12-28, card "Aprovar as 19 e publicar"))
+
+Owner 2026-12-28, on a capture of the Foxtail amulet: "arte do amuleto muito ruim", then "Aprovar e refazer as 19" for the others of the same set.
+
+- **Content.** Pair 125 with twenty items redrawn in place: 38613, 38618-38628, 38633-38640. Each shows what its name says: a fox tail, a skull,
+  an apple, a butterfly, a crescent moon, a dragon's eye, a cobra. Ids, flags and names stay, so the server needs no gate.
+- **Art.** `client/tools/sprites/jewelry_code_art.py` draws them, 32 x 32, alpha 0 or 255, light from the top left, a dark outline round each part.
+  No picture is read. All twenty pass `craft_check.py check --kind item`.
+- **Build.** `gen_jewelry_art.py pair P125/Tibia.dat P125/Tibia.spr OUT`, then `gen_jewelry_art.py live`. The next Forge lot is pair 127. md5: dat
+  bc70351edee4f2ae9ae0bbc3e1d060dc (17,324,981 bytes), spr eba8ffdf2821f9935bc0d415eafce377 (1,791,367,127 bytes, 20 sprites appended).
+- **Archive**: the pair 125 recipe with `--mtime='2026-12-28 00:00:00Z'`: 218,866,800 bytes, sha256
+  8d84c6a417d7ad215a2f5a2e167672657b4f78858d9569f8ff2ac35bec90d0f2; read back to the md5s above.
+- **Checks run here**: the 86 run lines of the live-pair job. The five pair tables of the client carry the new md5, and the minimap swatches of
+  the jewels are made again.
+- **Left.** Not seen in a client yet. Owner steps: a client package, then admin app Comandos > "Par do cliente" > Gravar 126, then the server
+  update.
+- **Tests**: `gen_jewelry_art_test.py` (the drawings, the atlas, the live check on a fake pair; CI uses the fx venv).
+
 ## Pair 125 (O1172; built 2026-12-26; `PAIR_ASSETS` 125; windows-assets 7d5ed44b (owner 2026-12-26 "pode montar e publicar o par 125"))
 
 - **Content.** Pair 124 plus the lot 125 of `art_import/forge_objects/objects.json`: the 135 pieces of the land of rot and the blighted crypt
-  (O1170), items 48613-48747. The next Forge lot is pair 126, items from 48748, outfits from 3799.
+  (O1170), items 48613-48747. The next Forge lot is pair 127 (126 is the jewelry, O1241), items from 48748, outfits from 3799.
 - **Build.** `forge_objects.py build P124/Tibia.dat P124/Tibia.spr OUT`, then `live`. md5: dat e61fd7f5e06aaa079607025752f90dbd
   (17,324,981 bytes), spr 29722cffceece17556ecd2be2e8a164f (1,791,334,795 bytes).
 - **Side limit.** The build stopped at the blight matron, 8 x 8 tiles: the size byte of an item or outfit is 32 x the longer side, so 7 tiles is
