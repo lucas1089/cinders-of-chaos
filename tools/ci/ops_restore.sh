@@ -480,20 +480,21 @@ wait_kit_online() {
 	sudo tail -n 30 "$KIT/logs/server.log" "$KIT/logs/mariadb.err" "$KIT/logs/database-setup.log" 2>/dev/null || true
 	return 1
 }
+kit_sock() { sudo sh -c 'tr -d "\r\n" < "$1"' _ "$KIT/run/socket.txt"; }
 kit_sql() {
 	local sock
-	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	sock=$(kit_sock)
 	sudo -u chaos "$KIT/mariadb/bin/mariadb" --no-defaults --socket="$sock" -u chaos --batch --skip-column-names --default-character-set=utf8mb4 "$@"
 }
 kit_rows() {
 	local sock
-	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	sock=$(kit_sock)
 	sudo -u chaos mysqldump --no-defaults --socket="$sock" -u chaos --no-create-info --skip-triggers --compact --skip-extended-insert --hex-blob --default-character-set=utf8mb4 "$@" \
 		| LC_ALL=C sort
 }
 kit_fingerprint() {
 	local db=$1 dir=$2 sock
-	sock=$(sudo tr -d '\r\n' < "$KIT/run/socket.txt")
+	sock=$(kit_sock)
 	rm -rf "$dir"
 	mkdir -p "$dir"
 	kit_rows "$db" accounts > "$dir/contas"
