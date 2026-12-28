@@ -10,7 +10,7 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 104,
+  "opcode": 105,
   "out": 27,
   "passive": 148,
   "place": 15,
@@ -15786,6 +15786,25 @@
     "referral"
    ]
   },
+  "revealMap": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_revealmap"
+   ],
+   "dataKeys": [],
+   "files": [
+    "revealmap.lua"
+   ],
+   "opcode": 142,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "revealmap"
+   ]
+  },
   "rift": {
    "actions": [
     "query"
@@ -19035,6 +19054,16 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "revealmap": {
+   "files": [
+    "revealmap.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "revealMap"
+   ],
+   "talkactions": []
   },
   "reward_sparkle": {
    "files": [

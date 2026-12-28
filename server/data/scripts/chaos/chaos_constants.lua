@@ -641,6 +641,11 @@ Chaos.storage.pvpOptIn = 7103330
 -- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel
 -- branches; tests/freestep_test.lua checks it); no storage, no table
 ChaosOpcodes.walkRules = 112
+-- The whole map explored in the beta (O1219; revealmap.lua, client game_revealmap): client -> server hello, server -> client
+-- state {on, name?, sha256?, size?} (the file of tools/gen_revealed_map.py on the site). 142 was free in the reference
+-- server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (141 left to a parallel
+-- branch; tests/revealmap_test.lua checks it); no storage, no table
+ChaosOpcodes.revealMap = 142
 -- Campaign gates, copies and waypoints (O965, new map phase 1 part C; client game_campaign, the waypoint window;
 -- campaign.lua, campaign_core.lua, campaign_config.lua): opcode 131 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (130, the lowest free one, left to the parallel

@@ -492,6 +492,13 @@
 #   botmap-status               key=value lines: bots (entries in data/chaos_botlive, live and stale), stale, map (yes|no), built,
 #                               floors, size_mb, folder, page (the staff page's address from CHAOS_SITE_URL; the admin app opens it).
 #                               Read only
+#   revealmap-build [--force]   the whole map explored in the beta (O1219, server/README.md "Map revealed in the beta (O1219)"): makes
+#                               the installed world into one explored minimap file, CHAOS_SITE_DIR/revealmap/<hash>.otmm, and
+#                               writes data/chaos_revealmap.json, which the running server reads within a minute (no restart). The
+#                               same world makes nothing again (--force does). With beta_config.lua `enabled` or `revealMap` off it
+#                               deletes both instead. chaos_update.sh, the update of the Linux kit and world-install / world-revert
+#                               run it by themselves. First line revealmap=built|current|off; needs python3 with numpy
+#   revealmap-status            key=value lines: switch (on|off, beta_config.lua), file (yes|no), name, size_mb, tiles, built. Read only
 #   minievent-status            the scheduled mini-events (O829) as key=value lines from data/chaos_minievents.json (the server
 #                               writes it every minute): file, fresh (written in the last 3 minutes), age_s, enabled, now, running
 #                               (kind or none; then name, phase, ends, participants, staff), next and next_1..next_6 (when, kind,
@@ -655,6 +662,7 @@
 # CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh; on the Linux kit CHAOS_KIT_STATE/state), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
+# For revealmap-* (O1219): CHAOS_SITE_DIR.
 # For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
 # group), CHAOS_PAYWORKER_LOG /var/log/chaos/payworker.log, CHAOS_SITE_DIR /var/www/chaos, CHAOS_SITE_ENV.
@@ -4752,6 +4760,10 @@ PY
     printf '%s\n' "$wout"
     [ -z "$wsout" ] || printf '%s\n' "$wsout"
     [ "$wrc" -eq 0 ] && [ "$wsrc" -eq 0 ] || exit 1
+    # the beta's explored map follows the installed world (O1219); a failure is named and changes nothing else
+    if [ "$wrc" -eq 0 ] && [ -d "$(setting CHAOS_SITE_DIR /var/www/chaos)" ]; then
+      CHAOS_CTL_NO_SUDO=1 "$SELF" revealmap-build 2>&1 || echo "revealmap=failed"
+    fi
     [ "$wsrv" != start-failed ] || exit 1
     exit 0
     ;;
@@ -6410,6 +6422,53 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
     rm -f "$BMSTATE/pointer.new"
     echo "botmap-built: $bmdest"
     CHAOS_CTL_NO_SUDO=1 "$SELF" botmap-status | grep -E '^page=' || true
+    ;;
+  revealmap-build|revealmap-status)
+    rmsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
+    rmout="$rmsite/revealmap" rmptr="$SERVER/data/chaos_revealmap.json" rmcfg="$SERVER/data/scripts/chaos/beta_config.lua"
+    rmswitch=off
+    if grep -qE '^[[:space:]]*enabled = true' "$rmcfg" 2>/dev/null && grep -qE '^[[:space:]]*revealMap = true' "$rmcfg" 2>/dev/null; then rmswitch=on; fi
+    if [ "$cmd" = revealmap-status ]; then
+      [ $# -eq 0 ] || die "revealmap-status takes no arguments"
+      echo "switch=$rmswitch"
+      python3 -I - "$rmptr" "$rmout" <<'PY'
+import json, os, re, sys, time
+try:
+    d = json.load(open(sys.argv[1]))
+    name = d['name'] if re.fullmatch(r'[0-9a-f]{32}\.otmm', d['name']) else ''
+    there = bool(name) and os.path.getsize(os.path.join(sys.argv[2], name)) == d['size']
+    row = (name, '%.1f' % (d['size'] / 1e6), d['tiles'], time.strftime('%F %T', time.localtime(int(d['built']))))
+except (OSError, ValueError, TypeError, KeyError):
+    there, row = False, ('', '', '', '')
+print('file=%s\nname=%s\nsize_mb=%s\ntiles=%s\nbuilt=%s' % (('yes' if there else 'no',) + row))
+PY
+      exit 0
+    fi
+    rmargs=()
+    case "${1:-}" in
+      "") ;;
+      --force) rmargs=(--force); shift ;;
+    esac
+    [ $# -eq 0 ] || die "revealmap-build [--force]"
+    if [ "$rmswitch" = off ]; then
+      rm -f "$rmptr"
+      if [ -d "$rmout" ]; then
+        find "$rmout" -maxdepth 1 -type f -name '*.otmm' -delete
+        rmdir "$rmout" 2>/dev/null || true
+      fi
+      echo "revealmap=off"
+      exit 0
+    fi
+    rmtool="$REPO/server/tools/gen_revealed_map.py"
+    [ -f "$rmtool" ] || die "no $rmtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    [ -d "$rmsite" ] || die "no site folder $rmsite (CHAOS_SITE_DIR)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    python3 -I -c 'import numpy' 2>/dev/null || die "revealmap-needs-numpy: the map file needs python3 with numpy (apt install python3-numpy)"
+    mkdir -p "$rmout" || die "cannot create $rmout"
+    chmod 0755 "$rmout"
+    python3 -I "$rmtool" "$SERVER" --out "$rmout" --pointer "$rmptr" ${rmargs[@]+"${rmargs[@]}"} ||
+      die "revealmap-build: gen_revealed_map.py failed; the file in use is unchanged"
+    chown "$(stat -c %U "$SERVER" 2>/dev/null || echo root)" "$rmptr" 2>/dev/null || true
     ;;
   minievent-status)
     [ $# -eq 0 ] || die "minievent-status takes no arguments"

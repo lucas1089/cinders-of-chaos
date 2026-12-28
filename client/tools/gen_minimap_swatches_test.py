@@ -174,6 +174,16 @@ os.remove(tmp)
 committed = g.read_ids()
 check(len(committed) > 1000 and committed[0] >= 100, 'the committed ids.txt has the map\'s item types')
 
+# colours.txt, the flat minimap colours for the revealed map (O1219)
+text = g.format_colours(items)
+check('101 51' in text.split('\n') and '102 192' in text.split('\n'), 'a colour of the pair is a row')
+check('# items to %d' % (99 + len(items)) in text, 'the last item is named')
+check(g.check_colours(text, items) == [], 'the text it writes is current')
+check(g.check_colours(text, items + [thing(1, 1, [1], {'minimap': 7})]) == [], 'items a later pair adds do not make it stale')
+check(g.check_colours(text.replace('101 51', '101 52'), items) != [], 'a changed colour is found')
+check(g.check_colours(text, items[:-1]) != [], 'a shorter pair is found')
+check(g.check_colours('101 51\n', items) != [], 'a text without its last item is refused')
+
 if fails:
     print(fails, 'failure(s)')
     sys.exit(1)
