@@ -191,7 +191,7 @@ PartyFinderWantCombo < ChaosKitComboBox
   $mobile:
     width: 56
 
-// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
 PartyFinderWantComboPopupMenu < ChaosKitComboBoxPopupMenu
 
 PartyFinderWantComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton

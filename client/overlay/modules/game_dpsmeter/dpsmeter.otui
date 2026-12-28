@@ -31,7 +31,7 @@ DpsHeadClose < ChaosKitCloseButton
 
 DpsSegCombo < ChaosKitComboBox
 
-// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
 DpsSegComboPopupMenu < ChaosKitComboBoxPopupMenu
 
 DpsSegComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton

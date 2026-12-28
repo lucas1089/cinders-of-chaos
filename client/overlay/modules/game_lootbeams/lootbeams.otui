@@ -22,7 +22,7 @@ LootBeamsRowCombo < ChaosKitComboBox
   anchors.right: parent.right
   margin-left: 120
 
-// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1213)
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
 LootBeamsRowComboPopupMenu < ChaosKitComboBoxPopupMenu
 
 LootBeamsRowComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton

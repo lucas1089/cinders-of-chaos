@@ -182,7 +182,7 @@ do
   end
 end
 
--- every combo box style has the list a click opens (O1213, owner 2026-12-28: a click on "Glow on gear from" did nothing).
+-- every combo box style has the list a click opens (O1230, owner 2026-12-28: a click on "Glow on gear from" did nothing).
 -- UIComboBox.onMousePress creates "<style name>PopupMenu" ("PopupScrollMenu" with menu-scroll) and the list
 -- "<that style>Button". A style made from ChaosKitComboBox does not inherit those names: without its own two the click
 -- fails with "is not a defined style" and no list opens.
