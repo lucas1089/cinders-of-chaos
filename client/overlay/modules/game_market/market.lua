@@ -1472,7 +1472,7 @@ local function watchLanguage(fn)
   local locale = rawget(_G, 'ChaosLocale')
   if locale and locale.watch then locale.watch('game_market', fn) end
 end
--- the five tabs: each as wide as its text, so the wallet line on the right keeps its room. Also run by a language switch
+-- the five tabs are each as wide as their text. Also run by a language switch
 -- in game (ChaosLocale.watch): the longer pt-BR names were cut in the widths of the English ones (O1097)
 local TAB_NAMES = { 'Browse', 'Sell', 'My Offers', 'History', 'Buy Orders' } -- tr('Browse') tr('Sell') tr('My Offers') tr('History') tr('Buy Orders')
 local function nameTabs()
