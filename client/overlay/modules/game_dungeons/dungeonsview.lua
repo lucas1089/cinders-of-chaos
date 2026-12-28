@@ -505,7 +505,7 @@ V.LAYOUTS = {
     detailTop = 8, detailBottom = 8,
     banner = 64, bannerClip = { x = 120, y = 18, width = 725, height = 64 }, bannerScrim = 52,
     chips = 20, chipsTop = 6, heading = 16, headingTop = 6, tilesTop = 2,
-    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 6, queueBar = 46,
+    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 12, queueBar = 46,
   },
   medium = {
     window = 670, width = 960, rail = 190, group = 190, rowMargin = 6,
@@ -513,7 +513,7 @@ V.LAYOUTS = {
     detailTop = 8, detailBottom = 8,
     banner = 52, bannerClip = { x = 120, y = 24, width = 725, height = 52 }, bannerScrim = 52,
     chips = 20, chipsTop = 6, heading = 0, headingTop = 0, tilesTop = 6,
-    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 6, queueBar = 46,
+    tile = 138, tileIcon = true, iconTop = 18, iconHeight = 42, reqTop = 12, queueBar = 46,
   },
   short = {
     window = 480, width = 940, rail = 124, group = 124, rowMargin = 4,
@@ -521,7 +521,7 @@ V.LAYOUTS = {
     detailTop = 4, detailBottom = 4,
     banner = 28, bannerClip = { x = 120, y = 36, width = 725, height = 28 }, bannerScrim = 28,
     chips = 0, chipsTop = 0, heading = 0, headingTop = 0, tilesTop = 2,
-    tile = 92, tileIcon = false, iconTop = 14, iconHeight = 0, reqTop = 2, queueBar = 40,
+    tile = 92, tileIcon = false, iconTop = 14, iconHeight = 0, reqTop = 8, queueBar = 40,
   },
 }
 
