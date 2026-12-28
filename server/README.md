@@ -40376,8 +40376,11 @@ asks Claude what each message is, keeps a bug list and helps write patch notes. 
   bot posts the rows of `discord_bot/announcements.json` in the announcements channel (`announce_core.py`; time America/Sao_Paulo).
   Only texts the owner approved go in: `announce_core_test.py` holds each by its digest. State in the `meta` table of the bugs store
   (`announce:ID`, `announce_at:ID`): "sending" is written before the send, so no post goes out twice; more than 60 minutes late it
-  does not go out and the owner gets a DM. `/anuncios lista | mudar | cancelar`. Pictures are not supported. `discord-bot install`
-  copies the file and restarts the bot. Not run on the live server yet.
+  does not go out and the owner gets a DM. `/anuncios lista | mudar | cancelar`. `discord-bot install`
+  copies the files and restarts the bot. **Cards (O1202)**, owner 2026-12-27: the post of 27/12 went out as text only. A row's
+  `card` names a picture of `discord_bot/cards/`, attached to the text; `announce_core_test.py` holds its digest. A card that cannot
+  be read stops the post (DM, tried again), never the text alone. The bot needs Anexar arquivos in the channel. The picture of 28/12
+  is the campaign card of the 14h media kit, 01/01 and 03/01 are of the site's promo kit.
 - **Suggestions (O1096).** Owner 2026-12-23: "Faça o bot do Discord também ver a aba de sugestões. Mesmo esquema de bugs." The
   suggestions channel goes through the same reading as the bugs (`bot.py` `read_message`: screenshots, tag history, one at a time, failed
   messages read again) with its own prompt, schema and store (`suggest_core.py`, `CHAOS_BOT_DATA/suggestions.sqlite3`: `suggestions`,
