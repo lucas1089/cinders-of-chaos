@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 104,
   "out": 27,
-  "passive": 148,
+  "passive": 149,
   "place": 15,
   "staff": 24
  },
@@ -19527,6 +19527,15 @@
   },
   "tales_campaign": {
    "files": [],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "tales_tracker": {
+   "files": [
+    "tales_tracker.lua"
+   ],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

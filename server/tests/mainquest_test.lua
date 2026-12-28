@@ -1336,4 +1336,34 @@ do
 	eq(#W.npcMarks(mp), 0, "done: none")
 end
 
+-- O1206, owner 2026-12-28: the gold "!" over the monsters the open step asks for
+do
+	local mp = newPlayer(66, 3000)
+	eq(#W.questMobs(mp), 0, "not started: none")
+	mp.store[key("state")] = cfg.states.active
+	local kills, bosses, others = 0, 0, 0
+	for i, st in ipairs(cfg.steps) do
+		mp.store[key("step")] = i
+		local rule, boss = ChaosMainQuestCore.killRule(cfg, i), false
+		for _, cond in ipairs(st.conds) do boss = boss or cond.c == "boss" end
+		local got = W.questMobs(mp)
+		if boss then
+			bosses = bosses + 1
+			eq(got[1], cfg.boss.name, st.key .. ": the boss")
+		elseif rule and rule.mode == "kill" then
+			kills = kills + 1
+			eq(table.concat(got, ","), table.concat(rule.cond.mons or {}, ","), st.key .. ": the monsters of the step")
+			mp.level = st.level - 1
+			eq(#W.questMobs(mp), 0, st.key .. ": below the level a kill does not count")
+			mp.level = 3000
+		elseif not rule then
+			others = others + 1
+			eq(#got, 0, st.key .. ": no monster")
+		end
+	end
+	check(kills > 0 and bosses > 0 and others > 0, "kill, boss and other steps seen")
+	mp.store[key("state")] = cfg.states.done
+	eq(#W.questMobs(mp), 0, "done: none")
+end
+
 print(string.format("mainquest_test: %d checks ok", checks))

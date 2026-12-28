@@ -117,5 +117,99 @@ eq(M.place(rect, 1, 32, { x = 500, y = 10 }, 8, 0, 2), nil, 'above the map: hidd
 ok(M.place(rect, 1, 32, { x = 108, y = 400 }, 8, 0, 2), 'at the edge: still drawn')
 ok(M.TICK_MS <= 50, 'follows every few frames')
 
+-- O1206, owner 2026-12-28: the gold "!" over the monsters the open quest steps ask for
+do
+  local mobs = M.parseMobs({ list = { 'Ghoul', 'Vael Ashmourn', 7, '' } })
+  ok(M.mobMarked(mobs, 'Ghoul') and M.mobMarked(mobs, 'ghoul'), 'a quest monster, without case')
+  ok(M.mobMarked(mobs, 'Ghoul [25]'), 'the level suffix is not part of the name')
+  ok(not M.mobMarked(mobs, 'Ghoul Shaman') and not M.mobMarked(mobs, 'Rat'), 'whole names only')
+  ok(not M.mobMarked(M.parseMobs(nil), 'Ghoul'), 'no list: none')
+  local any = M.parseMobs({ list = { '*' } })
+  ok(M.mobMarked(any, 'Rat [3]'), 'a step that counts every monster')
+  local state = { ['ghoul'] = 'ready' }
+  local seen = { [3] = { name = 'Ghoul [25]', mob = true }, [1] = { name = 'Rat', mob = true }, [2] = { name = 'Ghoul' } }
+  local list = M.wanted(state, seen, mobs)
+  ok(#list == 2 and list[1].id == 2 and list[1].mark == 'ready', 'an NPC takes the mark of the NPC list')
+  ok(list[2].id == 3 and list[2].mark == 'new', 'the monster takes the gold !')
+  ok(#M.wanted({}, { [1] = { name = 'Vael Ashmourn' } }, any) == 0, 'an NPC is no quest monster')
+  ok(M.image(M.MOB_MARK) ~= nil, 'the mark has a picture')
+end
+
+-- npcmarks.lua on a fake engine: a monster is marked, a summon is not, the reset forgets
+do
+  local handlers, widgets, queue = {}, {}, {}
+  local function creature(id, name, kind)
+    local c = { id = id, name = name, kind = kind }
+    function c:getId() return self.id end
+    function c:getName() return self.name end
+    function c:isNpc() return self.kind == 2 end
+    function c:isMonster() return self.kind == 1 or self.kind == 3 or self.kind == 4 end
+    function c:getType() return self.kind end
+    function c:getPosition() return { x = 100 + self.id, y = 100, z = 7 } end
+    function c:isWalking() return false end
+    function c:isRemoved() return false end
+    function c:getOutfit() return { type = 1 } end
+    return c
+  end
+  local map = {}
+  function map:getVisibleDimension() return { width = 15, height = 11 } end
+  function map:getRect() return { x = 0, y = 0, width = 480, height = 352 } end
+  function map:getCameraPosition() return { x = 100, y = 100, z = 7 } end
+  local me = creature(0, 'Me', 0)
+  local env = setmetatable({
+    NpcMarkMath = M, ThingCategoryCreature = 1, Creature = {},
+    modules = { game_interface = { getMapPanel = function() return map end } },
+    g_game = { isOnline = function() return true end, getLocalPlayer = function() return me end },
+    g_map = { getSpectators = function() return {} end },
+    g_things = { getThingType = function() return nil end },
+    g_ui = { createWidget = function()
+      local w = { dead = false }
+      function w:isDestroyed() return self.dead end
+      function w:destroy() self.dead = true end
+      function w:setImageSource(s) self.image = s end
+      function w:setSize() end
+      function w:setPosition() end
+      function w:show() end
+      function w:hide() end
+      function w:raise() end
+      widgets[#widgets + 1] = w
+      return w
+    end },
+    connect = function(_, h) handlers = h end, disconnect = function() end,
+    scheduleEvent = function(f) queue[#queue + 1] = f return f end,
+    removeEvent = function(f) for i = #queue, 1, -1 do if queue[i] == f then table.remove(queue, i) end end end,
+  }, { __index = _G })
+  local path = 'client/overlay/modules/game_mapmarkers/npcmarks.lua'
+  local chunk
+  if setfenv then
+    chunk = setfenv(assert(loadfile(path)), env)
+  else
+    chunk = assert(loadfile(path, 't', env))
+  end
+  chunk()
+  local N = env.NpcMarks
+  local function live()
+    local f = table.remove(queue, 1)
+    if f then f() end
+    local n = 0
+    for _, w in ipairs(widgets) do if not w.dead then n = n + 1 end end
+    return n
+  end
+  N.init(true)
+  handlers.onAppear(creature(1, 'Ghoul [25]', 1))
+  handlers.onAppear(creature(2, 'Ghoul', 3))
+  handlers.onAppear(creature(3, 'Rat', 1))
+  ok(live() == 0, 'no quest monster yet')
+  N.onMobs({ list = { 'Ghoul' } })
+  ok(live() == 1, 'one mark: the wild Ghoul, not the summon, not the Rat')
+  ok(widgets[#widgets].image == M.image('new'), 'the gold !')
+  handlers.onDisappear(creature(1, 'Ghoul [25]', 1))
+  ok(live() == 0, 'gone with its monster')
+  handlers.onAppear(creature(4, 'Ghoul', 1))
+  ok(live() == 1, 'the next one is marked')
+  N.reset()
+  ok(live() == 0, 'the reset clears')
+end
+
 print(string.format('npcmarkmath_test: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

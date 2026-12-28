@@ -654,6 +654,26 @@ local function eqName(a, b)
 	return a and b and tostring(a):lower() == tostring(b):lower()
 end
 
+-- the monsters the open steps ask for (poi.lua marks them on the client): the names of every kill step, the shown name
+-- of an elite step
+function M.questMobs(stateOf)
+	local out = {}
+	if M.cfg().enabled == false then
+		return out
+	end
+	for _, t in ipairs(M.tales()) do
+		local state = stateOf(t)
+		local kill, elite = M.current(t, state, "kill"), M.current(t, state, "elite")
+		for _, name in ipairs(kill and kill.monsters or {}) do
+			out[#out + 1] = name
+		end
+		if elite and elite.name then
+			out[#out + 1] = elite.name
+		end
+	end
+	return out
+end
+
 function M.matches(step, typeName, shownName)
 	if step and step.kind == "elite" then
 		-- only the shown name: a plain monster of the same type does not count

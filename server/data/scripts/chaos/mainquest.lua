@@ -1075,6 +1075,31 @@ ChaosPoi = ChaosPoi or {}
 ChaosPoi.markSources = ChaosPoi.markSources or {}
 ChaosPoi.markSources.mainquest = W.npcMarks
 
+-- the monsters the open step asks for (poi.lua mob sources: the gold "!" over them); the same rules as W.creditKill
+function W.questMobs(player)
+	local c = C()
+	if not c or not c.enabled or W.replaced(player) or staff(player) or get(player, "state") ~= c.states.active then
+		return {}
+	end
+	local i = get(player, "step")
+	local step = c.steps[i]
+	if not step or player:getLevel() < step.level then
+		return {}
+	end
+	for _, cond in ipairs(step.conds) do
+		if cond.c == "boss" then
+			return {c.boss.name}
+		end
+	end
+	local rule = K.killRule(c, i)
+	if not rule or (rule.mode ~= "kill" and K.heldCount(c, player, rule.step.key) >= math.max(1, math.floor(rule.cond.target))) then
+		return {}
+	end
+	return rule.cond.mons or {}
+end
+ChaosPoi.mobSources = ChaosPoi.mobSources or {}
+ChaosPoi.mobSources.mainquest = W.questMobs
+
 -- ---------------------------------------------------------------- events
 if CreatureEvent then
 	local login = CreatureEvent("ChaosMainQuestLogin")
