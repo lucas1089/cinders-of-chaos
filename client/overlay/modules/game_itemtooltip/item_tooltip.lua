@@ -347,6 +347,10 @@ local function chipRows(panel, y, chips)
       chip:setColor(color(chips[i].color))
       chip:resize(widths[i], 16)
       if chips[i].low then try(chip.setBorderColor, chip, C.lowEdge) end
+      if chips[i].hero then
+        try(chip.setBorderColor, chip, C.heroEdge)
+        try(chip.setBackgroundColor, chip, C.heroFill)
+      end
       x = x + widths[i] + gap
     end
     y = y + 16 + 4
@@ -391,6 +395,7 @@ local function buildPanel(tip, extra, heading)
   end
   if card.slotLine then y = centredRow(panel, y, { text = card.slotLine, color = C.dim }) end
   if card.level then y = centredRow(panel, y, { text = card.level, color = C.dim }) end
+  if #card.classChips > 0 then y = chipRows(panel, y + 3, card.classChips) end
   for _, f in ipairs(card.flags) do y = centredRow(panel, y, f) end
 
   -- blocks, a divider before each

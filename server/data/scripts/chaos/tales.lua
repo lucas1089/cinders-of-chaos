@@ -105,6 +105,12 @@ ChaosPoi.questSources = ChaosPoi.questSources or {}
 ChaosPoi.questSources.tales = T.questGoals
 ChaosPoi.markSources = ChaosPoi.markSources or {}
 ChaosPoi.markSources.tales = T.npcMarks
+-- the quest monsters: the gold "!" over what the open steps ask for
+function T.questMobs(player)
+	return M.questMobs(stateFn(player))
+end
+ChaosPoi.mobSources = ChaosPoi.mobSources or {}
+ChaosPoi.mobSources.tales = T.questMobs
 
 -- keep the character on the visit watch list while one of its tales waits for a visit; a new wait shows the place
 function T.rewatch(player)

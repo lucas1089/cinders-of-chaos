@@ -555,6 +555,13 @@ do
 		eq(K.npcMarks(qi, pro, st, #st)[1].mark, "progress", "marks: the boss step, grey ?")
 		eq(#K.npcMarks(qi, pro, st, #st + 1), 0, "marks: past the last step, none")
 		eq(#K.npcMarks(qi, qi.actById.ato5, K.questSteps(qi, qi.actById.ato5, Q), 1), 0, "marks: an act with no giver, none")
+		-- the gold "!" over the monsters of a step (O1251, owner 2026-12-28)
+		local kill
+		for _, s in ipairs(st) do kill = kill or (s.kind == "kill" and s) end
+		eq(#K.questMobs(qi, nil, "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: no step, none")
+		eq(#K.questMobs(qi, kill, "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: a kill step outside its zone, none")
+		eq(K.questMobs(qi, st[#st], "Boss", {x = 1, y = 1, z = 7})[1], "Boss", "quest monsters: the act boss")
+		eq(#K.questMobs(qi, st[1], "Boss", {x = 1, y = 1, z = 7}), 0, "quest monsters: a talk step, none")
 		eq(#K.npcMarks(qi, nil, st, 1), 0, "marks: no act, none")
 	end
 	eq(K.currentAct(qi, 0).id, "prologo", "a new character plays the prologue")
@@ -576,6 +583,7 @@ do
 	i, done, fin = K.questAdvance(pro, st, {step = 4, kills = 0, bosses = 2}, probe)
 	check(i == 4 and not fin, "another act's boss bit does not count")
 	check(K.killCounts(qi, st[2], {x = 40005, y = 40005, z = 7}), "a kill in the zone's copy counts")
+	eq(K.questMobs(qi, st[2], "Boss", {x = 40005, y = 40005, z = 7})[1], "*", "quest monsters: every monster inside the zone")
 	check(not K.killCounts(qi, st[2], {x = 40105, y = 40005, z = 7}), "a kill in another zone does not")
 	check(not K.killCounts(qi, st[3], {x = 40005, y = 40005, z = 7}), "a kill on a step that is no kill step does not")
 	for _, x in ipairs(st) do

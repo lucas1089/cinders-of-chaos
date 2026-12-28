@@ -957,6 +957,21 @@ function K.killCounts(idx, step, p)
 	return cp ~= nil and cp.zone == step.zone
 end
 
+-- the monsters a step asks for (the gold "!" over them): every monster while the character stands inside a copy of a kill
+-- step's zone (any of them counts), the act boss on the way to it
+function K.questMobs(idx, step, bossName, p)
+	if not step then
+		return {}
+	end
+	if step.kind == "kill" then
+		return K.killCounts(idx, step, p) and {"*"} or {}
+	end
+	if (step.kind == "reach" or step.kind == "boss") and bossName then
+		return {bossName}
+	end
+	return {}
+end
+
 -- the message of a step: text key of cfg.messages and its arguments. hold (K.levelHold): the step waits for a level
 function K.questLine(step, kills, hold)
 	if hold then

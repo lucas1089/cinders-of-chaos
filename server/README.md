@@ -798,7 +798,7 @@ collision check") and be added here.
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
-| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
+| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads) and `mobmarks` (O1251: the quest monsters); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
 | 155 | `itemFinder` | `itemfinder.lua` | `game_itemfinder` | answers through `Chaos.sendChunked` |
 | 154 | `deathRecap` | `deathrecap.lua` (fed by `combatlog.lua`) | `game_deathrecap` | history and recaps through `Chaos.sendChunked` |
 | 156 | `tileBars` | `tilebars.lua` (bars set by `battleground.lua`, `professions.lua`, `invasion.lua`) | `game_tileoverlays` | server -> client bars over map positions, client -> server `hello` |
@@ -818,7 +818,7 @@ collision check") and be added here.
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
 | 174 | `emberCache` | `embercache.lua` | `game_embercache` | client -> server `open` / `close` / `get`, server -> client `state` (see "Ember Cache, Daily Spark and the day book") |
 | 176 | `candlemarks` | `candlemarks.lua`, Osric the Chandler's NPC script | `game_candlemarks` | client -> server `open` / `buy {k}`; server -> client `hud` (every minute), `state` through `Chaos.sendChunked`, `result`, `npc` (see "Candlemarks") |
-| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals") |
+| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals"); `tales` from `tales_tracker.lua` (O1251) |
 | 163 | `nemesis` | `nemesis.lua` | `game_nemesis` | client -> server `get`, server -> client `state` (see "Nemesis") |
 | 164 | `fxOwner` | `fxowner.lua` (the client's wish), `data/lib/chaos_fx_owner.lua` (the marks; wrappers installed by `data/spells/chaos/_supports.lua`) | `game_effectopacity` | client -> server `hello {need}`, server -> client `marks {b, m}` only to a client that asked (O567, README "Effect owner marks") |
 | 123 | `questGuide` | `questguide.lua` (rules `questguide_core.lua`, numbers `questguide_config.lua`) | `game_questguide` | client -> server `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` or `target {}` only while on (O890, README "Quest guide wisp (O890)") |
@@ -27032,6 +27032,19 @@ Choose your ascended class (0/1). The quest's stages and storages (7101000 block
 - Seen in a client (2026-11-26, V16): a level 1500 Mystic sees the four steps; "ascension" at the Ascendant Oracle marks
   the Calling Done.
 
+## Side quests in the quest tracker (`tales_tracker.lua`, `tales_tracker_core.lua`, client `game_goals`, O1251)
+
+Owner 2026-12-28 (pt-BR): "as side quests não estão aparecendo no feed". The tracker had the main quest, the goals, the ascension
+and the spell quest; nothing ever sent it the tales of the Archivist, so a tale in progress was only in the Quest Log.
+
+- **Rows.** One per tale in progress: the step without its list of monsters, the count of a kill step, and in the tooltip the
+  tale's name and the whole step. A visit or elite step with a place marks it on the map with a click. With no tale in progress, the
+  next chapter of the story when the character can take it now. At most 12 rows are sent; the client shows 3 and counts the rest.
+- **Protocol.** No new opcode: the goals opcode 178 carries `tales {rows = [{key, title, hint, progress, target, state, where}]}`
+  (empty rows hide the section). An older client ignores it.
+- **Refresh.** As the ascension tracker: a 3 s sweep that sends only what changed, and the whole list when the client asks for `tracker`.
+- Tests: `tests/tales_tracker_test.lua`, client `goalsview_test.lua`. Not run on a live server or in a client.
+
 ## Line spell quests (`spellquest.lua`, `spellquest_core.lua`, `spellquest_config.lua`, `spellquest_tracker*.lua`)
 
 Phases 1 to 5 of the 21 line spells (design: three quests per class line at level 500 attack, 800 buff, 1200 ultimate).
@@ -33600,6 +33613,22 @@ O415 (above) stay the system; this adds what the usual convention has and they l
   `tests/ascension_quest_test.lua`, `tests/mainquest_test.lua` (the keeper's marks, none on a campaign map),
   `tests/campaign_test.lua` (`K.npcMarks`), client `game_mapmarkers/npcmarkmath_test.lua` (`progress`, the bob). Not run
   on a live server or in a client.
+
+### Quest monsters: the gold "!" over what a quest asks for (O1251)
+
+Owner 2026-12-28 (pt-BR): "coloque exclamações amarelas em monstros de quest". The marks above stood over NPCs only.
+
+- **Protocol.** Opcode 153, action `mobmarks {list = [name]}`: the monsters of the open steps, the whole list, sent with the NPC marks
+  and only when it changed. `"*"` alone means every monster in view. An older client ignores it. At most `poi_config.lua` `marks.mobs` names.
+- **Sources** (`ChaosPoi.mobSources`, `poi_core.lua` `P.mergeMobs`):
+  - tales (`M.questMobs`): the monsters of a kill step, the elite of an elite step;
+  - main quest (`W.questMobs`): the monsters of the open step under the same rules as its count, and Vael Ashmourn;
+  - campaign acts (`X.questMobs`): inside a zone whose step counts any kill, every monster; on the way to the boss, the act boss.
+- **Not marked.** The line spell quests (any monster of a level) and the ascension proof (any rare or legendary) name no monster.
+- **Client** (`npcmarks.lua`): matched by the shown name without its level suffix, never over a player's summon. A monster a system
+  renamed is not matched. The option is now "Quest marks over NPCs and monsters".
+- **Tests.** `tests/npcmarks_test.lua`, `tales_tracker_test.lua`, `mainquest_test.lua`, `campaign_test.lua`, client `npcmarkmath_test.lua`
+  (also `npcmarks.lua` on a fake engine). Not run on a live server or in a client.
 
 ### Hunt teleports on the map (O568) (`poi.lua` action `huntports`, `hunt_teleports_core.lua` `H.ports`, client `game_mapmarkers` `huntports.lua`)
 Owner, 2026-11-14 (pt-BR): "coloque um marcador no mapa onde estão os teleports das hunts. pra saber onde voltar".

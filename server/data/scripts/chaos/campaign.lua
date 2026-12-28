@@ -595,6 +595,20 @@ ChaosPoi = ChaosPoi or {}
 ChaosPoi.markSources = ChaosPoi.markSources or {}
 ChaosPoi.markSources.campaign = X.npcMarks
 
+-- the monsters of the current act's open step (poi.lua mob sources)
+function X.questMobs(player)
+	if not X.active() or not X.questsOn() then
+		return {}
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return {}
+	end
+	return K.questMobs(X.idx, stepsOf(act)[math.max(1, storage(player, ST.step))], X.idx.actBoss[act.id], player:getPosition())
+end
+ChaosPoi.mobSources = ChaosPoi.mobSources or {}
+ChaosPoi.mobSources.campaign = X.questMobs
+
 -- a monster killed inside a copy of the current kill step's zone counts for one character
 local function countKill(player, target)
 	local act = K.currentAct(X.idx, actMask(player))

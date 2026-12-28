@@ -5,10 +5,12 @@
 // rule, held by the header test). Output alpha is 1 for every explored pixel; the explored edge keeps its soft fade.
 // The waves are anchored to the world: u_Params.xy is the tile of the block's corner modulo 256, u_Params.z the zoom in px per
 // tile, and every wave number is a whole number of cycles over 256 tiles, so a wave runs on over the seam between two blocks.
+// u_Color.a is the opacity of the widget that draws the map (DrawQueue::setOpacity): the map overlay fades its map with it.
 // Written for this server; vertex stage chaos_minimap_vertex.frag.
 uniform sampler2D u_Tex0;
 uniform float u_Time;
 uniform vec4 u_Params;
+uniform vec4 u_Color;
 varying vec2 v_TexCoord;
 
 void main()
@@ -29,5 +31,5 @@ void main()
     float pulse = 0.5 + 0.5 * sin(t * 3.1 + tile.x * k * 8.0 + tile.y * k * 4.0);
     c.rgb *= 1.0 + lava * 0.18 * pulse;
     c.rgb += lava * pulse * vec3(0.05, 0.015, 0.0);
-    gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), clamp(a / 0.9, 0.0, 1.0));
+    gl_FragColor = vec4(clamp(c.rgb, 0.0, 1.0), clamp(a / 0.9, 0.0, 1.0) * u_Color.a);
 }
