@@ -287,15 +287,31 @@ local function giveStack(player, id, count)
 	end
 end
 
+-- O1253: a row is dropped only once its items are saved with the character. The row's id and time go into two storages, saved in one
+-- transaction with the items and the gold (player:save(), as market.lua does). A crash before the save leaves the row and a character without
+-- the items: they come at the next login. A crash after it leaves the row and a character who carries its mark: only the row goes.
+local MARK_ID, MARK_AT = Chaos.storage.slaughterPay, Chaos.storage.slaughterPay + 1
+
+-- the character is saved, then the row dropped; false: the row stays and the next X.deliver tries again
+local function settle(player, row)
+	if not Chaos.saveCharacter(player) then
+		log(string.format("%s was not saved: row %d stays", player:getName(), row.id))
+		return false
+	end
+	return db.query(string.format("DELETE FROM `%s` WHERE `id` = %d", T_PAY, row.id)) and true or false
+end
+
 -- every waiting row of an online, living character
 function X.deliver(player)
 	if not player or player:getHealth() <= 0 then
 		return 0
 	end
-	local rows = Chaos.select(string.format("SELECT `id`, `wave`, `keep`, `gold`, `items` FROM `%s` WHERE `player_id` = %d ORDER BY `id`",
-		T_PAY, player:getGuid()), {{"id", "n"}, {"wave", "n"}, {"keep", "n"}, {"gold", "n"}, {"items", "s"}})
+	local rows = Chaos.select(string.format("SELECT `id`, `wave`, `keep`, `gold`, `items`, `created_at` FROM `%s` WHERE `player_id` = %d ORDER BY `id`",
+		T_PAY, player:getGuid()), {{"id", "n"}, {"wave", "n"}, {"keep", "n"}, {"gold", "n"}, {"items", "s"}, {"created_at", "n"}})
 	for _, row in ipairs(rows) do
-		if db.query(string.format("DELETE FROM `%s` WHERE `id` = %d", T_PAY, row.id)) then -- before the items: never twice
+		if player:getStorageValue(MARK_ID) ~= row.id or player:getStorageValue(MARK_AT) ~= row.created_at then -- not given yet
+			player:setStorageValue(MARK_ID, row.id)
+			player:setStorageValue(MARK_AT, row.created_at)
 			local ok, items = pcall(json.decode, row.items)
 			items = ok and type(items) == "table" and items or {}
 			if row.gold > 0 then
@@ -322,6 +338,9 @@ function X.deliver(player)
 			end
 			player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "Slaughtering Grounds, wave %d: %s gold in your bank and %d item(s).",
 				row.wave, Chaos.num and Chaos.num(player, row.gold) or row.gold, given))
+		end
+		if not settle(player, row) then
+			break -- one mark: the next row waits until this one is settled
 		end
 	end
 	return #rows
