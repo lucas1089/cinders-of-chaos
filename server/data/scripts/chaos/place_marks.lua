@@ -133,6 +133,16 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 		return
 	end
 	local msg = Chaos.decode(buffer)
+	if msg and msg.action == "pz" and ChaosPzBorder then -- the edge of the protection zone (O1216, pz_border.lua)
+		if Chaos.limited and Chaos.limited(player, "placemarks.pz", ChaosPzBorder.config.limitMs) then
+			return
+		end
+		local ok, err = pcall(ChaosPzBorder.ask, player, msg.data)
+		if not ok then
+			print("[pz_border] " .. tostring(err))
+		end
+		return
+	end
 	if not msg or msg.action ~= "hello" then
 		return
 	end

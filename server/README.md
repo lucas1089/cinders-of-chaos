@@ -790,7 +790,7 @@ collision check") and be added here.
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
-| 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
+| 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)"); both ways `pz {z, k}` (O1216, see "Edge of the protection zone (O1216)") |
 | 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
 | 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
@@ -49207,6 +49207,22 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   item in a bag, copies, a missing id, `find` held to the roulette configs and the crafting table ids),
   `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`, `tests/cityportals_test.lua`;
   client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server or on the live map.
+
+## Edge of the protection zone (O1216) (`data/scripts/chaos/pz_border.lua`, `pz_border_core.lua`, `pz_border_config.lua`; client `game_placemarks` `pzborder.lua`)
+
+- **Owner 2026-12-28:** "sempre mostre até onde vai a pz perto de cada waypoint/tp". The client draws a pale green line on
+  the floor where the protection zone ends near every waypoint and teleport. It has no option: it is always on.
+- **Opcode 129, action `pz`.** The client does not know which tiles are a protection zone, so it asks for squares of
+  16 x 16 tiles round the player: `pz {z, k = [[cx, cy], ...]}`, at most 6 a message, one message each 200 ms, none
+  farther than 40 tiles. The answer is `pz {z, k = [[cx, cy, [i, mask, ...]], ...]}`: `i` is `dy * 16 + dx`, the mask names
+  the sides where the zone ends (1 up, 2 right, 4 down, 8 left). An empty square is answered too.
+- **What is an edge.** A side of a protection zone tile whose neighbour is a tile outside the zone, within 24 tiles of a
+  waypoint or teleport on the same floor. A side nobody can walk through (a wall, water) has no line. One blocked tile
+  on the edge, such as a rock, does not break it. The anchors are teleport items (`TILESTATE_TELEPORT`), the campaign's
+  seals (action id 47131) and the base waypoints (7000 to 7017).
+- **Read from the live map**, kept 120 s. No map change, no new world, no install step. An old client asks nothing. A new
+  client on an old server gets no answer and draws nothing.
+- **Tests:** `tests/pz_border_test.lua`, client `game_placemarks/pzborder_test.lua`.
 
 ## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
 
