@@ -184,10 +184,11 @@ end
 
 -- what the chest asks at a level: {total = activities in all, open = activities of the character (unlocked, or done
 -- anyway), need = how many open the chest, bonusNeed = how many give the bonus roll (nil: none at this level)}
-function K.targets(st, cfg, level)
+-- closed (O1192): {activity key = true} the story of the character still holds back
+function K.targets(st, cfg, level, closed)
 	local total, open = #cfg.activities, 0
 	for _, a in ipairs(cfg.activities) do
-		if num(level, 1) >= a.level or K.isDone(st, cfg, a.key) then
+		if (num(level, 1) >= a.level and not (closed and closed[a.key])) or K.isDone(st, cfg, a.key) then
 			open = open + 1
 		end
 	end
@@ -198,8 +199,8 @@ function K.targets(st, cfg, level)
 end
 
 -- {chest = true when the chest is due now, bonus = true when the bonus roll is due now}; nothing is changed
-function K.due(st, cfg, level)
-	local t = K.targets(st, cfg, level)
+function K.due(st, cfg, level, closed)
+	local t = K.targets(st, cfg, level, closed)
 	local n = K.doneCount(st, cfg)
 	return {chest = st.chest ~= 1 and n >= t.need, bonus = st.bonus ~= 1 and t.bonusNeed ~= nil and n >= t.bonusNeed}
 end
@@ -247,12 +248,12 @@ end
 -- the state payload: {week = {endsIn}, acts = [{k, done 0/1, open 0/1, lv}], got, need, bonusNeed, chest = {given, gold,
 -- it = [{cid, n, name}]}, bonus = {given, lo, hi (the gold of its options)}, chests}
 -- itemInfo(id) -> client id, name
-function K.view(st, cfg, t, level, itemInfo)
-	local tg = K.targets(st, cfg, level)
+function K.view(st, cfg, t, level, itemInfo, closed)
+	local tg = K.targets(st, cfg, level, closed)
 	local acts = {}
 	for _, a in ipairs(cfg.activities) do
 		acts[#acts + 1] = {k = a.key, done = K.isDone(st, cfg, a.key) and 1 or 0,
-			open = (num(level, 1) >= a.level or K.isDone(st, cfg, a.key)) and 1 or 0, lv = a.level}
+			open = ((num(level, 1) >= a.level and not (closed and closed[a.key])) or K.isDone(st, cfg, a.key)) and 1 or 0, lv = a.level}
 	end
 	local function items(list)
 		local out = {}

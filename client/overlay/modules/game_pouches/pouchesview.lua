@@ -58,6 +58,18 @@ function V.isLootPouch(clientId, lockFlag, ids)
   return clientId == ids.loot and (tonumber(lockFlag) or 0) ~= 0
 end
 
+-- the menu entry "Organize into the pouches" (O1196): on the worn backpack (inventory slot 3) and on a pouch that takes items; the
+-- Loot Bag takes none
+function V.canOrganize(clientId, isContainer, pos, lockFlag, ids)
+  if not isContainer then return false end
+  if type(pos) == 'table' and pos.x == 65535 and pos.y == 3 then return true end
+  if type(ids) ~= 'table' or (tonumber(lockFlag) or 0) == 0 then return false end
+  for _, kind in ipairs({ 'orbs', 'gems', 'keys', 'runes' }) do
+    if ids[kind] and ids[kind] ~= 0 and ids[kind] == clientId then return true end
+  end
+  return false
+end
+
 -- the name of a store pouch for the bag panel's page tooltip (O557, seen in a client 2026-11-25: the Loot Bag, the Rift
 -- Key Pouch and the Orbs Pouch read "Bag 1/2/3"; the client has no name for their items): the server's title of the kind
 -- whose client id the item has, only with the lock flag of a pouch (a stock bag of the same look is no pouch). nil else.

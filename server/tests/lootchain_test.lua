@@ -232,13 +232,13 @@ local function kill(p, contents)
 	return corpse, made
 end
 
--- 1. the defaults (coins only): gear Rare and below, supplies, orbs and junk stay in the bag; Legendary flies
+-- 1. the defaults: orbs and materials go to the backpack; gear Rare and below, supplies and junk stay in the bag; Legendary flies
 local p = newPlayer(1)
 local corpse, it = kill(p, {{2400, 1, {rarity = 1}}, {7618, 3}, {29856, 2}, {2401, 1, {rarity = 4}}, {2402, 1, {rarity = 5}},
 	{3976, 4}, {2392, 1, {rarity = 3}}})
 eq(where(it[1], corpse, p), "bag", "Common gear: stays in bag by default")
 eq(where(it[2], corpse, p), "bag", "potions: stay in bag by default")
-eq(where(it[3], corpse, p), "bag", "orbs: stay in bag by default")
+eq(where(it[3], corpse, p), "backpack", "orbs: to the backpack by default, no pouch needed (O1195)")
 eq(where(it[4], corpse, p), "bag", "Rare: stays in bag by default")
 eq(where(it[5], corpse, p), "bag", "Legendary: back in the bag for the explosion")
 eq(where(it[6], corpse, p), "bag", "junk: stays in the bag (the fallback)")
@@ -252,6 +252,13 @@ ok(not F.allowsAutoLoot(p, it[4], corpse), "allowsAutoLoot refuses Rare under co
 local killMsg
 for _, s in ipairs(sent) do
 	if s.action == "kill" then killMsg = s end
+end
+do -- O1195: the essences, socket runes, tree jewels, vault keys and gems are materials: to the backpack too
+	local pm = newPlayer(77)
+	local corpseM, mats = kill(pm, {{60001, 1}, {60031, 1}, {60401, 1}, {51923, 1}})
+	for i, name in ipairs({"an essence", "a socket rune", "a tree jewel", "a vault key"}) do
+		eq(where(mats[i], corpseM, pm), "backpack", name .. ": to the backpack by default")
+	end
 end
 ok(killMsg and #killMsg.data.items == 7, "the loot row lists every item of the kill")
 eq(p:getStorageValue(Chaos.storage.shopRarityAutoloot), -1, "no store unlock was needed")

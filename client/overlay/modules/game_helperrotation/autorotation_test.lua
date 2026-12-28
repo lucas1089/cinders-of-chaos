@@ -501,15 +501,23 @@ do
   eq(table.concat(A.variantNames(4), ','), 'single,pack,alt,alt2', 'the Warrior has single, pack and the two alternatives (O873)')
   -- Thief line (O982): Caltrop Scatter and Shadow Cut Cross give the Thief a pack set of its own; O1123: with the 2 s rule on the
   -- default set three rotations are left without a second alternative (it exists only when there are fewer than three)
-  eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,mines', 'the Thief has single, pack, an alternative and mines')
+  eq(table.concat(A.variantNames(11), ','), 'single,pack,alt,alt2,mines', 'the Thief has single, pack, two alternatives (O1198) and mines')
   -- O474: the Lich's default set moved with the dot rule (Soul Rot x1.5, Blightbrand x1.25), so a one target set now differs from it
   -- O982: the Necromancer line's new spells give the Lich a pack set of its own too
   eq(table.concat(A.variantNames(21), ','), 'single,pack,alt,alt2', 'the Lich has one target (it had none before O474), a pack set (O982) and the alternatives')
   eq(#A.variantNames(999), 0, 'an unknown class has none')
-  -- O982: the Warrior line's new spells made the Warrior's pack set the default one at 500, so the order is read at 400
-  local at500 = A.variantsAt(4, 400)
-  eq(#at500, 3, 'three variants of the Warrior at 400'); eq(at500[1].name, 'single', 'in the choice order'); eq(at500[2].name, 'pack', 'then pack')
-  eq(at500[3].name, 'alt', 'then the alternative (O873)')
+  -- O1198: with the even cooldowns the Warrior's pack set is the default one from 260 on, so the order is read at every class
+  eq(#A.variantsAt(4, 400), 2, 'the Warrior at 400: one target and the alternative beside the default')
+  local rank, full = {}, 0
+  for i, n in ipairs(D.variants.names) do rank[n] = i end
+  for id in pairs(D.variants.classes) do
+    for level = 100, 1000, 100 do
+      local list = A.variantsAt(id, level)
+      if #list >= 3 then full = full + 1 end
+      for i = 2, #list do ok(rank[list[i - 1].name] < rank[list[i].name], 'in the choice order: ' .. id .. ' at ' .. level) end
+    end
+  end
+  ok(full >= 10, 'three variants or more at some levels: ' .. full)
 end
 
 -- O873 (owner 2026-12-05: "muitas builds"): every class offers at least three presets at 500 and 1000, the default and two

@@ -57,7 +57,7 @@ local H = ChaosTesterHelperCore
 H.STORAGE = 7102900 -- Chaos.storage.tester (chaos_constants.lua; the test checks they agree)
 H.MARK = "[tester-helper]"
 H.ANOMALY = "[tester-anomaly]"
-H.COMMANDS = {town = true, depot = true, summons = true, party = true, chest = true, shop = true, hunt = true, info = true, enter = true, places = true, bag = true, spellquest = true, waystone = true, riftrun = true, pet = true, unique = true, fists = true, blades = true, give = true, closed = true, raid = true, dungeon = true, path = true, siege = true, guildboss = true, rift = true, tower = true, descent = true, trial = true, ascended = true, omen = true, bounty = true, mainquest = true, nemesis = true, daily = true, chronicle = true, vael = true, goblin = true, invasion = true, journey = true, pvp = true, boss = true, pocket = true, wsmap = true, ascend = true, gather = true, pinnacle = true, gear = true, loadout = true, food = true, buffs = true}
+H.COMMANDS = {town = true, depot = true, summons = true, party = true, chest = true, shop = true, hunt = true, info = true, enter = true, places = true, bag = true, spellquest = true, waystone = true, riftrun = true, pet = true, unique = true, fists = true, blades = true, give = true, closed = true, raid = true, dungeon = true, path = true, siege = true, guildboss = true, rift = true, tower = true, descent = true, trial = true, ascended = true, omen = true, bounty = true, mainquest = true, nemesis = true, daily = true, chronicle = true, vael = true, goblin = true, invasion = true, journey = true, pvp = true, boss = true, pocket = true, wsmap = true, ascend = true, gather = true, pinnacle = true, gear = true, loadout = true, food = true, buffs = true, xp = true}
 
 -- numbers of the anomaly rules (a hit is "absurd" far above anything the game should do; tune with the report)
 H.limits = {
@@ -3812,7 +3812,7 @@ end
 
 -- O985 (helper v68): `!tester campaign [state | seal | open | go X Y Z | act N]`, the campaign world for the whole-world walk (tester_worldwalk.py):
 -- state = the running map, whether the campaign data is live, the bot's act bits and its "finished" mark; seal / open = the bot's "finished"
--- mark off / on (campaign_config.lua storage +4: an open mark passes every act gate, as an account that finished the campaign does), so the
+-- mark off / on (campaign_config.lua storage +4) and its act bits (+0) none / all (O1201: the later post-campaign acts ask for them), so the
 -- walk sees a gate refuse and then let through; go = the TEST ONLY step to a free tile beside a place of the world (the start of a bot's
 -- region); act N (v79, N = 0..6: Prologue..Act VI) = marks every act before N done (acts/bosses bits, prior waypoints unlocked, finished/step/kills
 -- cleared) so a story bot starts at act N. seal, open, go and act only in the closed test mode
@@ -3870,6 +3870,16 @@ function H.campaignReach(level, idx)
 		if top == 0 or top > level then
 			break
 		end
+		mask = mask + 2 ^ ((tonumber(act.index) or 1) - 1)
+	end
+	return math.floor(mask)
+end
+
+-- O1201 (helper v96): every act bit of the world. `finished` alone opens the first post-campaign act only (campaign_core.lua K.actOpen:
+-- each later one asks for the boss of the act before it), so `campaign open` writes this mask too
+function H.campaignAllActs(idx)
+	local mask = 0
+	for _, act in ipairs(type(idx) == "table" and idx.acts or {}) do
 		mask = mask + 2 ^ ((tonumber(act.index) or 1) - 1)
 	end
 	return math.floor(mask)

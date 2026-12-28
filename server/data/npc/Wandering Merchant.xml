@@ -6,7 +6,7 @@
 	<health now="100" max="100" />
 	<look type="974" head="76" body="59" legs="114" feet="114" addons="3" />
 	<parameters>
-		<parameter key="message_greet" value="Ah, |PLAYERNAME|! Fresh from the broken roads. Ask for a {trade}, I do not stay long." />
+		<parameter key="message_greet" value="Hello, |PLAYERNAME|. I sell rare goods, one of each per person, and leave in a few minutes. Say {trade} to see them." />
 		<parameter key="message_farewell" value="May the shards spare you, |PLAYERNAME|." />
 		<parameter key="message_walkaway" value="Your loss, wanderer." />
 		<parameter key="message_sendtrade" value="Orbs and oddities, found where the world bleeds. One of each per customer, and be quick." />

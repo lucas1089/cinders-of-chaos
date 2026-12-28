@@ -2,7 +2,7 @@
 """The artifact of the live tester run (tools/ci/live_testers.sh, .github/workflows/live-testers.yml, server/README.md "Live tester run in CI").
 
   python3 -I tools/ci/live_testers_report.py build --state DIR --mode guided|checks|worldwalk --secrets-file FILE --out DIR
-      [--tfs-log FILE] [--live-snapshot DIR] [--switches FILE] [--minutes N]
+      [--tfs-log FILE] [--live-snapshot DIR] [--switches FILE] [--minutes N] [--xp-rate N]
   python3 -I tools/ci/live_testers_report.py merge --out DIR JOB_DIR...   (campaign-matrix.yml: the act jobs in one report)
   python3 -I tools/ci/live_testers_report.py progress --state DIR       (tools/ci/story_e2e.sh: the story walkers of a running run)
 
@@ -131,16 +131,25 @@ def worldwalk_facts(d, errors=0):
 
 
 def story_extra(story, deaths):
-    """the test gold of each story bot, the weapon it bought itself (tester_worldwalk.weapon_tally) and every death record (tester_core.death_entry) as Markdown lines; [] when a run has neither.
+    """the attempts and the experience of each story bot (O1190), its test gold, the weapon it bought itself (tester_worldwalk.weapon_tally) and every death record (tester_core.death_entry) as Markdown lines; [] when a run has neither.
     story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
     arms = [(b, v['weapon']) for b, v in story if isinstance(v.get('weapon'), dict)]
-    if not deaths and not arms and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
+    tries = [(b, v) for b, v in story if 'flees' in v]   # a report from before O1190 has none
+    if not deaths and not arms and not tries and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
         return []
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
     import tester_core as TC
     import tester_worldwalk as TWW
     gold = [(b, v['test_gold']) for b, v in story if isinstance(v.get('test_gold'), dict)]
     out = []
+    if tries:
+        out += ['Attempts: a target lost to a last-resort flee or a death is tried again on foot from the temple; a story through with a flee says so.',
+                '', '| bot | flees and attempts |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.flee_text(v))) for b, v in tries]
+        out += ['', 'Experience: what each bot played under and how fast it levelled.', '', '| bot | experience | level waits (levels an hour) |', '|---|---|---|']
+        out += ['| %s | %s | %s |' % (cell(b), cell(TWW.xp_text(v.get('xp')), 500), cell('; '.join(
+            '%s %s to %s: %s' % (str(k).split(':', 2)[-1], lo, hi, pace) for k, lo, hi, pace in (v.get('xp') or {}).get('gates') or []), 500)) for b, v in tries]
+        out += ['']
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']
@@ -165,7 +174,7 @@ def cell(text, width=300):
     return str(text if text is not None else '').replace('|', '\\|').replace('\n', ' ')[:width]
 
 
-def markdown(mode, facts, errors, switches, minutes=None, run=None):
+def markdown(mode, facts, errors, switches, minutes=None, run=None, xp_rate='1'):
     """the report as Markdown (live-testers-report.md and the job summary)"""
     run = run or {}
     out = ['## Live tester run (%s)' % mode, '']
@@ -180,6 +189,8 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
     if bits:
         out += ['; '.join(bits) + '.', '']
     out += ['Systems switched on for this run only: %s.' % (', '.join(switches) if switches else 'none (the shipped switches)'), '']
+    if mode == 'worldwalk':
+        out += ['Experience rate of this test server: x%s%s.' % (xp_rate, '' if xp_rate == '1' else ' (**faster than the game**)'), '']
     if mode == 'guided':
         g = facts.get('guided')
         if not g:
@@ -230,7 +241,8 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None):
                 out.append('')
             if w.get('story'):
                 done = sum(1 for v in w['story'].values() if v.get('done'))
-                out += ['Story walkers: %d of %d through every target.' % (done, len(w['story'])), '',
+                fled = sum(1 for v in w['story'].values() if v.get('done') and v.get('flees'))
+                out += ['Story walkers: %d of %d through every target%s.' % (done, len(w['story']), ', %d of them only after a flee' % fled if fled else ''), '',
                         '| bot | acts | ok | fail | not reached | deaths | retries | stuck | outcome | level | session deaths | room | potions used | last |',
                         '|---|---|---|---|---|---|---|---|---|---|---|---|---|---|']
                 for b, v in sorted(w['story'].items()):
@@ -293,7 +305,7 @@ def write(path, text, secrets):
         f.write(BV.redact(text, secrets))
 
 
-def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches_file='', minutes=None, exit_code=None):
+def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches_file='', minutes=None, exit_code=None, xp_rate='1'):
     """writes the artifact files; returns 0, or 1 when there is no run.json"""
     os.makedirs(out, exist_ok=True)
     secrets = BV.secrets_of(secrets_file, os.path.join(state, 'state.json'))
@@ -324,9 +336,9 @@ def build(state, mode, secrets_file, out, tfs_log='', live_snapshot='', switches
         infrastructure = 'running confirmed' if exit_code is None else 'ok'
     facts['infrastructure'] = infrastructure
     summary = {k: run.get(k) for k in ('started', 'ended', 'logins', 'deaths', 'online_peak') if k in run}
-    md = markdown(mode, facts, errors, switches, minutes, summary)
+    md = markdown(mode, facts, errors, switches, minutes, summary, str(xp_rate or '1'))
     write(os.path.join(out, 'live-testers-report.md'), md, secrets)
-    data = {'infrastructure': infrastructure, 'mode': mode, 'minutes': minutes, 'run': summary, 'switched_on': switches, 'guided': facts.get('guided'), 'checks': facts.get('checks'), 'worldwalk': facts.get('worldwalk'),
+    data = {'infrastructure': infrastructure, 'mode': mode, 'minutes': minutes, 'xp_rate': str(xp_rate or '1'), 'run': summary, 'switched_on': switches, 'guided': facts.get('guided'), 'checks': facts.get('checks'), 'worldwalk': facts.get('worldwalk'),
             'server_errors': [{'count': e['count'], 'key': e['key'], 'lines': e['lines']} for e in errors]}
     write(os.path.join(out, 'live-testers-report.json'), json.dumps(data, indent=1, sort_keys=True) + '\n', secrets)
     write(os.path.join(out, 'server-errors.txt'), errors_text(errors), secrets)
@@ -377,7 +389,11 @@ def merge_facts(reports):
         for name, v in sorted((w.get('story') or {}).items()):
             first = (v.get('acts') or [None])[0]
             a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
-                                        'jobs': []})
+                                        'flees': 0, 'done_after_flee': 0, 'jobs': []})
+            a['xp_rate'] = str((d or {}).get('xp_rate') or '1')
+            a.setdefault('paces', []).extend(p for p in [(v.get('xp') or {}).get('levels_hour')] if p is not None)
+            a['flees'] += int(v.get('flees') or 0)
+            a['done_after_flee'] += 1 if v.get('done') and v.get('flees') else 0
             a['bots'] += 1
             a['done'] += 1 if v.get('done') else 0
             ds = v.get('deaths_session')
@@ -393,6 +409,8 @@ def merge_facts(reports):
             acts.setdefault(label, {'act': label, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
                                     'jobs': [label], 'missing': (d or {}).get('infrastructure') or 'no report'})
     for a in acts.values():
+        paces = sorted(a.pop('paces', []))
+        a['levels_hour'] = paces[len(paces) // 2] if paces else None   # the middle bot's
         a['rate'] = round(a['done'] / a['bots'], 3) if a['bots'] else 0.0
     rows = sorted(acts.values(), key=lambda a: (not isinstance(a['act'], int), str(a['act']) if not isinstance(a['act'], int) else '%02d' % a['act']))
     return {'acts': rows, 'bots': bots, 'death_log': deaths, 'errors': [errors[k] for k in order],
@@ -403,13 +421,20 @@ def merge_facts(reports):
 
 def merge_markdown(m):
     t = m['totals']
+    fled = sum(a.get('done_after_flee', 0) for a in m['acts'])
+    fast = [act_name(a['act']) for a in m['acts'] if a.get('xp_rate', '1') != '1']
     out = ['## Campaign matrix (Mystic story by act)', '',
            '%d jobs, %d bots: **%d through their act** (%.0f %%), %d deaths in the story (%d in the whole session), %d stuck.' % (
                t['jobs'], t['bots'], t['done'], 100.0 * t['done'] / t['bots'] if t['bots'] else 0.0, t['deaths'], t['deaths_session'], t['stuck']), '',
-           '| act | bots | through | rate | targets ok | deaths | session deaths | stuck | note |', '|---|---|---|---|---|---|---|---|---|']
+           '%d of those through came through only after a last-resort flee. Experience: %s.' % (
+               fled, 'x3 in %s, x1 elsewhere' % ', '.join(fast) if fast else 'x1 in every act'), '',
+           '| act | bots | through | rate | after a flee | flees | experience | levels an hour | targets ok | deaths | session deaths | stuck | note |',
+           '|---|---|---|---|---|---|---|---|---|---|---|---|---|']
     for a in m['acts']:
-        out.append('| %s | %d | %d | %.0f %% | %d/%d | %d | %d | %d | %s |' % (
-            cell(act_name(a['act']) if isinstance(a['act'], int) else a['act']), a['bots'], a['done'], 100.0 * a['rate'], a['ok'], a['planned'],
+        pace = a.get('levels_hour')
+        out.append('| %s | %d | %d | %.0f %% | %d | %d | x%s | %s | %d/%d | %d | %d | %d | %s |' % (
+            cell(act_name(a['act']) if isinstance(a['act'], int) else a['act']), a['bots'], a['done'], 100.0 * a['rate'],
+            a.get('done_after_flee', 0), a.get('flees', 0), a.get('xp_rate', '1'), '?' if pace is None else pace, a['ok'], a['planned'],
             a['deaths'], a['deaths_session'], a['stuck'], cell(a.get('missing', ''))))
     out += ['', '### Bots', '', '| job | bot | acts | ok | deaths | retries | stuck | outcome | level | last target |',
             '|---|---|---|---|---|---|---|---|---|---|']
@@ -528,7 +553,7 @@ def main(argv):
         print('build --state DIR --mode guided|checks|worldwalk --secrets-file FILE --out DIR', file=sys.stderr)
         return 2
     return build(state, mode, _arg(argv, '--secrets-file'), out, _arg(argv, '--tfs-log'), _arg(argv, '--live-snapshot'),
-                 _arg(argv, '--switches'), _arg(argv, '--minutes') or None, _arg(argv, '--exit-code') or None)
+                 _arg(argv, '--switches'), _arg(argv, '--minutes') or None, _arg(argv, '--exit-code') or None, _arg(argv, '--xp-rate') or '1')
 
 
 if __name__ == '__main__':

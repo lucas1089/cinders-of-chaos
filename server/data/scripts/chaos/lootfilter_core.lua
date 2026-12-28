@@ -230,9 +230,9 @@ for i, a in ipairs(F.ACTIONS) do
 	ACTION_CODE[a] = i
 end
 
--- Default (owner 2026-12-18): only coins are autolooted by default (gold always goes to the bank);
--- every configurable row stays in the bag ("show") until the player chooses Autoloot, Explode, Sell or Hide.
-F.ROUTE_DEFAULTS = {supplies = "show", materials = "show", orbs = "show", other = "show", common = "show", uncommon = "show",
+-- Default (owner 2026-12-27, O1195: a new player did not know that orbs must be looted): coins go to the bank, orbs and crafting
+-- materials to the backpack, free for everyone; every other row stays in the bag ("show") until the player chooses.
+F.ROUTE_DEFAULTS = {supplies = "show", materials = "loot", orbs = "loot", other = "show", common = "show", uncommon = "show",
 	magic = "show", rare = "show"}
 
 function F.routeDefaults()
@@ -270,10 +270,17 @@ function F.sanitizeRoutes(t)
 	return out
 end
 
--- 3 bits per row in F.ROUTE_ROWS order (0 = default); 8 rows = 24 bits, a positive int32 storage value
+-- 3 bits per row in F.ROUTE_ROWS order (0 = default); 8 rows = 24 bits, plus ROUTE_MARK: saved with the defaults of O1195, a
+-- positive int32 storage value
+local ROUTE_MARK = 16777216 -- 2 ^ 24
+-- every row "show", without the mark: what a save of the display settings alone wrote before O1195 (nobody chose it)
+local OLD_ALL_SHOW = 0
+for i = 0, #F.ROUTE_ROWS - 1 do
+	OLD_ALL_SHOW = OLD_ALL_SHOW + ACTION_CODE.show * 8 ^ i
+end
 function F.packRoutes(routes)
 	routes = F.sanitizeRoutes(routes)
-	local v, mul = 0, 1
+	local v, mul = ROUTE_MARK, 1
 	for _, r in ipairs(F.ROUTE_ROWS) do
 		v = v + ACTION_CODE[routes[r.key]] * mul
 		mul = mul * 8
@@ -283,7 +290,7 @@ end
 
 function F.unpackRoutes(v)
 	v = tonumber(v)
-	if not v or v < 0 or v ~= v then
+	if not v or v < 0 or v ~= v or v == OLD_ALL_SHOW then
 		return F.routeDefaults()
 	end
 	v = math.floor(v)

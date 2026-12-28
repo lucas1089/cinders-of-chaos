@@ -335,6 +335,16 @@ check(ring[1].x == 98 and ring[1].y == 98, "the north-west corner of the first r
 local stones = {{pos = {x = 100, y = 100, z = 7}, city = "c"}}
 check(K.nearStone(stones, {x = 101, y = 99, z = 7}, 1) ~= nil, "near a stone")
 check(K.nearStone(stones, {x = 102, y = 100, z = 7}, 1) == nil, "too far from a stone")
+do -- O1197: a 3 x 3 seal
+	local seal = {pos = {x = 100, y = 100, z = 7}, range = 1}
+	check(K.nearStone({seal}, {x = 101, y = 99, z = 7}, 0) == seal and K.nearStone({seal}, {x = 102, y = 100, z = 7}, 0) == nil,
+		"every tile of the seal is the stone")
+	check(K.nearStone({seal}, {x = 102, y = 100, z = 7}, 1) == seal, "a tile beside the seal is near it")
+	check(K.onStone(seal, {x = 99, y = 101, z = 7}) and not K.onStone(seal, {x = 98, y = 100, z = 7}) and not K.onStone(seal, nil),
+		"on the seal or not")
+	local l = K.placeLabels({exits = {{x = 5, y = 6, z = 7}}}, {seal}, {{at = {x = 1, y = 2, z = 7}, zone = {name = "Campos"}}})
+	check(#l == 3 and l[1].pos.x == 100 and l[2].en == "Campos" and l[3].pt == "Voltar à cidade", "a text over each teleport")
+end
 check(K.nearStone(stones, {x = 100, y = 100, z = 6}, 1) == nil, "another floor")
 
 -- ---------------------------------------------------------------- bosses

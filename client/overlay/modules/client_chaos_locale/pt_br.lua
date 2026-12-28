@@ -2568,6 +2568,7 @@ ChaosLocaleStrings['pt-BR'] = {
   -- game_passivetree/paragon.otui
   ["Paragon"] = "Paragon",
   ["Small, capped bonuses on top of the passive tree. Points come from every level above 1000. Shift-click: 5 points."] = "Bônus pequenos e limitados por cima da árvore passiva. Os pontos vêm de cada nível acima de 1000. Shift+clique: 5 pontos.",
+  ["Unlocks when your story reaches %s"] = "Abre quando a sua história chega: %s",
   ["Unlocks at level 1000"] = "Desbloqueia no nível 1000",
   -- game_passivetree/passivetree.lua
   ["%s points"] = "%s pontos",
@@ -5060,7 +5061,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Mystic, Necromancer and Templar lines: the element your tree favours most deals 11% more. Your other elements (fire, ice, energy, earth, death, holy) deal 15% less."] = "Linhas Místico, Necromante e Templário: o elemento que sua árvore mais favorece causa 11% a mais. Seus outros elementos (fogo, gelo, energia, terra, morte, sagrado) causam 15% a menos.",
   ["Monk and Templar lines: melee hits with bare fists or a one-handed weapon make the target bleed for 40% of the hit over 4 s. Those hits deal 8% less."] = "Linhas Monge e Templário: golpes corpo a corpo com os punhos ou uma arma de uma mão fazem o alvo sangrar por 40% do golpe em 4 s. Esses golpes causam 8% a menos.",
   -- the rotation rites (O873 item 6): Narrow Rite, Echoing Rite
-  ["Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 0% to 37% less, by class."] = "As três magias de ataque da sua classe com a maior recarga voltam 40% mais cedo. Todas as suas magias de ataque causam de 0% a 37% a menos, conforme a classe.",
+  ["Your class's three attack spells with the longest cooldown come back 40% sooner. All your attack spells deal 3% to 33% less, by class."] = "As três magias de ataque da sua classe com a maior recarga voltam 40% mais cedo. Todas as suas magias de ataque causam de 3% a 33% a menos, conforme a classe.",
   ["One heavy attack spell of your class strikes again 1 s after each hit, for 15% to 100% of that hit by class (an echo never echoes). Its cooldown is 40% longer."] = "Uma magia de ataque pesada da sua classe golpeia de novo 1 s depois de cada golpe, com 15% a 100% desse golpe conforme a classe (um eco nunca ecoa). A recarga dela fica 40% maior.",
   ["Focus critical hits also give you a chi (at most one per second)."] = "Críticos do Focus também te dão 1 chi (no máximo um por segundo).",
   -- Codex (game_codex/codextext.lua): tabs, filters, headings and column heads
@@ -7377,6 +7378,10 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Hides the Loot Bag. It stays open: its button shows it again."] = "Esconde a Loot Bag. Ela continua aberta: o botão dela a mostra de novo.",
   ["Puts the items of this page in order: by item, then the bigger stack first."] = "Põe os itens desta página em ordem: por item, depois a pilha maior primeiro.",
   ["Sort"] = "Ordenar",
+  ["Organize"] = "Organizar",
+  ["Organize into the pouches"] = "Organizar nas bolsas",
+  ["Sends the orbs, gems, keys and runes of your backpack to their pouches."] =
+    "Manda os orbes, gemas, chaves e runas da sua mochila para as bolsas deles.",
   ["Pin"] = "Fixar",
   ["Pins the bag shown: it stays open, no other bag replaces it, and it opens again when you log in. Right click a bag button to pin it too."] = "Fixa a bolsa mostrada: ela continua aberta, nenhuma outra bolsa toma o lugar dela e ela abre de novo quando você entra. Clique com o botão direito em uma bolsa para fixá-la também.",
   ["The backpack is always open. Pin a bag or the purse."] = "A mochila fica sempre aberta. Fixe uma bolsa ou a bolsa de compras.",
@@ -8860,6 +8865,11 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Cursed Chest"] = "Baú Amaldiçoado",
   ["%s opened!"] = "%s aberto!",
   ["Your reward is in your backpack."] = "Sua recompensa está na sua mochila.",
+  -- the fixed side panel (game_sidepanel, O1199) and its option (base patch 0274)
+  ["Fixed side panel (equipment, backpack and skills)"] = "Painel lateral fixo (equipamento, mochila e skills)",
+  ["Your equipment, your backpack and your skills always on the screen, under the minimap.\nOn a computer with a game screen of at least 1080 x 600."] = "Seu equipamento, sua mochila e suas skills sempre na tela, embaixo do minimapa.\nNo computador, com uma tela de jogo de pelo menos 1080 x 600.",
+  ["Click: the whole inventory, with the pouches and the purse"] = "Clique: o inventário inteiro, com as bolsas e a carteira",
+  ["%s%% to the next level"] = "Faltam %s%% para o próximo nível",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",

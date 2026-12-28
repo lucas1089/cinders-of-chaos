@@ -40,7 +40,7 @@ F.STOCK = {
   ["drai ira vas sol"] = { id = 34, level = 300, range = 7, needTarget = true, vocations = { 3, mana = 95 }, exhaustion = 9000 }, -- Radiant Shard (258)
   -- Lance of the Grave (client 260, server 35) is retired by the cap (patch_spell_cap.py CAP) and its id 35 is the Chaos spell
   -- Pack Howl's since O332: no fix, the removed-spell rule keeps its entry off the Chaos id (as with Bog Splatter above).
-  ["kah rek sang"] = { id = 37, level = 300, mana = 25, range = 7, vocations = { 4, 8, 14 }, exhaustion = 13000 }, -- Headsman's Hurl (261)
+  ["kah rek sang"] = { id = 37, level = 300, mana = 25, range = 7, vocations = { 4, 8, 14 }, exhaustion = 14000 }, -- Headsman's Hurl (261)
   -- Shatterfrost (client 263, server 40) is retired by the cap too and its id 40 is the Chaos spell Raise Bone Archer's since
   -- O350: no fix, the removed-spell rule keeps its entry off the Chaos id (as with Lance of the Grave above).
   ["drai orr gor"] = { id = 41, level = 300, group = { [1] = 2000 }, vocations = { 1, 10 } }, -- Quakeburst (262/263)
@@ -65,9 +65,9 @@ F.STOCK = {
   ["kah vas"] = { mana = 60 },                                      -- Earthrend: the Warrior line's mana runway
   ["kah"] = { mana = 40 },                                          -- Reaver's Spin
   ["kah ti"] = { mana = 15, exhaustion = 4000 },                    -- Scything Arc (cooldown ladder, 2026-10-20)
-  ["kah gal"] = { mana = 25, exhaustion = 9000 },                  -- Butcher's Gyre (cooldown ladder, 9 s since O176)
-  ["drai vas sol"] = { exhaustion = 7000, mana = 95, level = 20 },             -- Sanctum Burst (cooldown ladder, 7 s since O176; level 20 since O250)
-  ["drai zhul ul"] = { exhaustion = 9000, mana = 100 },                         -- Tempest Fan (cooldown ladder, 9 s since O176)
+  ["kah gal"] = { mana = 25, exhaustion = 10000 },                  -- Butcher's Gyre (cooldown ladder, 10 s since O1198)
+  ["drai vas sol"] = { exhaustion = 8000, mana = 95, level = 20 },             -- Sanctum Burst (cooldown ladder, 8 s since O1198; level 20 since O250)
+  ["drai zhul ul"] = { exhaustion = 10000, mana = 100 },                         -- Tempest Fan (cooldown ladder, 10 s since O1198)
   ["hesh sol"] = { exhaustion = 40000 },                            -- Glare of Dawn
   ["tor ael"] = { exhaustion = 2000 },                              -- Ward of the Mind
   ["drai pyr ul"] = { exhaustion = 4000 },                          -- Cinder Fan

@@ -1974,26 +1974,41 @@ class ExploreIO(JourneyIO):
         if not self.alive():
             return
         if not self.under_attack():
-            self.skirmish_waited = False
+            self.skirmish_waited, self.skirmish_holds = False, 0
             return
         if getattr(self, 'skirmish_waited', False):
             # Matrix 51680016384: Act I died with a median of 16 monsters in tow. A story bot walks on past one wait only while the
             # same few follow it: one more on it, or STORY_TOW steps with STORY_FEW behind it, and it fights again.
             on = self.foes_on()
             self.skirmish_steps = getattr(self, 'skirmish_steps', 0) + 1
-            if not self.story() or on < TC.STORY_FEW or (on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
+            # O1190: with STORY_PACK or more on it no step at all, but for STORY_HOLDS fights in a row that made them no fewer.
+            hold = on >= TC.STORY_PACK and getattr(self, 'skirmish_holds', 0) < TC.STORY_HOLDS
+            if not self.story() or on < TC.STORY_FEW or (
+                    not hold and on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
                 return
         self.skirmish_waited = True
+        before = getattr(self, 'skirmish_left', 0)
         try:
             await self.skirmish()
         finally:
-            self.skirmish_left, self.skirmish_steps = self.foes_on(), 0
+            left = self.foes_on()
+            self.skirmish_holds = getattr(self, 'skirmish_holds', 0) + 1 if left >= max(TC.STORY_PACK, before) else 0
+            self.skirmish_left, self.skirmish_steps = left, 0
+
+    def forget_fight(self):
+        """O1190: after a last-resort flee the bot stands in its temple: the trail, the waits and the retreats of the lost fight are over"""
+        self.__dict__.setdefault('trail', []).clear()
+        self.trail_z = self.fight_from = None
+        self.retreat_times, self.retreat_fail_until = [], 0.0
+        self.skirmish_waited, self.skirmish_left, self.skirmish_steps, self.skirmish_holds = False, 0, 0, 0
+        self.kite_n = 0
+        self.bot.retreat_boxed = None
 
     async def skirmish(self):
         """the wait of finish_skirmish: until the fight signal clears, at most STORY_SKIRMISH seconds (12 outside the story)"""
         for i in range(TC.STORY_SKIRMISH if self.story() else 12):
-            if i >= 12 and self.foes_on() < TC.STORY_FEW:
-                return
+            if i >= 12 and (self.foes_on() < TC.STORY_FEW or not self.bot.in_fight(self.now())):
+                return   # few left, or monsters that aim at it and cannot reach it
             await self.sleep(1.0)
             self.skirmish_seconds = getattr(self, 'skirmish_seconds', 0) + 1
             if not self.alive():
@@ -4109,8 +4124,11 @@ class TesterBot(LT.Bot):
 
     # ------------------------------------------------------------------ O1053: the fight as a good player plays it
     def fight_view(self, now):
-        """the last `!tester foes` answer when it is fresh, else None; asks for the next one every FOES_EVERY seconds in a fight"""
-        if FIGHT['on'] and self.in_fight(now) and now - self.foes_ask >= FOES_EVERY and not self.video():
+        """the last `!tester foes` answer when it is fresh, else None; asks for the next one every FOES_EVERY seconds in a fight, and the
+        campaign's story bot on the road too (O1190): it stops for the monsters that aim at it before the first hit"""
+        args = getattr(self, 'args', None)
+        story = getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False)
+        if FIGHT['on'] and (self.in_fight(now) or story) and now - self.foes_ask >= FOES_EVERY and not self.video():
             self.foes_ask = now
             self.say('!tester foes')
         got = self.helper.get('foes')

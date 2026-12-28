@@ -316,14 +316,49 @@ def spell_table():
     return out
 
 
+@functools.lru_cache(maxsize=None)
+def cooldown_factors():
+    """{spell id: factor} of ChaosSpellFactorConfig.cooldown (O1198): an attack whose cooldown became an even number of seconds deals
+    x new / old. Always on, also where BY_SPELL is off: the states before are modelled with today's cooldowns"""
+    m = re.search(r'\n\tcooldown\s*=\s*\{(.*?)\n\t\}', open(SPELL_FACTOR, encoding='utf-8').read(), re.S)
+    return {int(i): float(f) for i, f in re.findall(r'\[(\d+)\]\s*=\s*([0-9.]+)', m.group(1) if m else '')}
+
+
+@functools.lru_cache(maxsize=None)
+def cooldown_curves():
+    """{vocation id: [(level, factor), ...]} of ChaosSpellFactorConfig.cooldownClass (O1198): on every spell of the class"""
+    m = re.search(r'\n\tcooldownClass\s*=\s*\{(.*?)\n\t\}', open(SPELL_FACTOR, encoding='utf-8').read(), re.S)
+    return {int(v): [(int(a), float(b)) for a, b in re.findall(r'\{(\d+),\s*([0-9.]+)\}', pts)]
+            for v, pts in re.findall(r'(?m)^\t\t\[(\d+)\]\s*=\s*\{(.*)\},', m.group(1) if m else '')}
+
+
+_BEFORE_EVEN = False   # set by reference_gap_rule only: the cooldowns and the damage of before O1198
+_BEFORE_LISTS = {}
+
+
+def before_even(spells):
+    """the spell list with the cooldowns of before O1198 (the factor is new / old cooldown). One copy a list, kept, since
+    analyse() caches by the list's id"""
+    key = tuple(id(s) for s in spells)
+    if key not in _BEFORE_LISTS:
+        out = []
+        for s in spells:
+            f = cooldown_factors().get(s.get('id'))
+            out.append(dict(s, cooldown=int(round(s['cooldown'] / f / 1000.0)) * 1000) if f else s)
+        _BEFORE_LISTS[key] = (spells, out)
+    return _BEFORE_LISTS[key][1]
+
+
 def by_spell(sid, cls, level):
     """the spell factor of spell `sid` for class `cls` at `level` (spell_factor_core.lua F.spellFor; 1 when not listed or off)"""
+    pts = None if _BEFORE_EVEN else cooldown_curves().get(VOC[cls])
+    c = 1.0 if _BEFORE_EVEN else cooldown_factors().get(sid, 1.0) * (interp(pts, level) if pts else 1.0)
     if not BY_SPELL:
-        return 1.0
+        return c
     f = spell_table().get(sid, {}).get(VOC[cls])
     if f is None:
-        return 1.0
-    return interp(f, level) if isinstance(f, list) else f
+        return c
+    return c * (interp(f, level) if isinstance(f, list) else f)
 
 
 def smite_for(cls, level):
@@ -1236,13 +1271,14 @@ Q3_GAIN = (0.06, 0.12)                  # the level 1200 ultimate adds this much
 @contextlib.contextmanager
 def reference_gap_rule():
     """the gap rule of before O1123 (a gap-free set wins from 90% of the best score) while the block runs: for the kits of before
-    the new spells, yardsticks no player has any more (quest_gain, weapon_sim.reference_dps)"""
-    global _REFERENCE_GAP
-    before, _REFERENCE_GAP = _REFERENCE_GAP, 0.90
+    the new spells, yardsticks no player has any more (quest_gain, weapon_sim.reference_dps). O1198: they keep the cooldowns they were
+    measured with too, so call them with before_even(spells)"""
+    global _REFERENCE_GAP, _BEFORE_EVEN
+    before, _REFERENCE_GAP, _BEFORE_EVEN = (_REFERENCE_GAP, _BEFORE_EVEN), 0.90, True
     try:
         yield
     finally:
-        _REFERENCE_GAP = before
+        _REFERENCE_GAP, _BEFORE_EVEN = before
 
 
 def quest_gain(spells, model, cls, level):
@@ -1252,7 +1288,7 @@ def quest_gain(spells, model, cls, level):
     is an ultimate of its own, so with the blocks in the gain would only measure how strong the new spells are.
     O1123: that kit is a yardstick no player has any more, so it keeps the gap rule it was measured with (the 2 s rule on it would
     move the yardstick, not the quest spells; the presets of today's kit hold the rule with and without them: gap_problems)"""
-    spells = [x for x in spells if not x.get('new')]
+    spells = before_even([x for x in spells if not x.get('new')])
     s = []
     with reference_gap_rule():
         for q in (0, 1, 3):
@@ -1307,7 +1343,9 @@ LADDER_STEP = 2000   # ms between two rungs of the first LADDER_FLAT rungs
 # the cooldown of rung 1, 2, 3 ... 10 (ms). O176 (owner 2026-10-24: "diminua o cooldown das magias mais fortes, para aumentar
 # a DPS de todas as classes"): 2, 4, 6 s as before (O94), then one second a rung instead of two: 7, 8 ... 13 s. The strongest
 # rungs lose 25 to 35% (was 12, 14, 16, 18, 20 s: 9, 10, 11, 12, 13 s); a rung stays above the one below it.
-LADDER_COOLDOWNS = (2000, 4000, 6000, 7000, 8000, 9000, 10000, 11000, 12000, 13000)
+# O1198 (owner 2026-12-27): only even numbers, so a cooldown ends with the 2 s group cooldown: 7 -> 8, 9 -> 10, 11 -> 12, 13 -> 14 s; two
+# rungs may share one now. The damage of a moved spell is x new / old (spell_factor_config.lua `cooldown`), its mana stays.
+LADDER_COOLDOWNS = (2000, 4000, 6000, 8000, 8000, 10000, 10000, 12000, 12000, 14000)
 # O474 (2026-11-10): the damage over time rule (side dots 0.30 x the hit, Soul Rot x1.5, Blightbrand x1.25, Martyr's Pyre x1.1) raised the
 # damage per cast of six spells and would have moved seven cooldowns by the ladder (Witchfire Bolt 7 -> 9 s, Falling Pyre 10 -> 11, Soul Rot
 # 11 -> 13, Blightbrand 12 -> 13, Briar Prison 8 -> 7, Tempest Fan 9 -> 8, Crypt Collapse 13 -> 12). A longer wait would take back the gain the
@@ -1324,7 +1362,7 @@ LADDER_HOLD = {
 }
 
 
-QUEST_COOLDOWN = 13000   # a line spell quest attack (level 500) is not ranked: it sits above the ladder at the last rung's 13 s
+QUEST_COOLDOWN = 14000   # a line spell quest attack (level 500) is not ranked: it sits above the ladder at the last rung's 14 s
 
 
 def rung_cooldown(rung):
@@ -1340,7 +1378,7 @@ def ladder(spells, model, level=LADDER_LEVEL):
     spell by its main-target hit). A spell several classes share has one cooldown: the rung most of them give it (a tie:
     the lower). The cooldown of a rung is LADDER_COOLDOWNS (O176). The line spell quest attacks (needlearn="1") are not ranked: they are the last rung of their classes at QUEST_COOLDOWN. Returns ({name: cooldown ms}, {class: [(name, rung, damage)]}, [(name, {class: rung}, rung)])."""
     # O982: the new spells of the class blocks are not ranked: each sits on the fixed rung of its slot (new_spells_config.lua
-    # RUNGS: A1 4 s, A2 7 s, A3 9 s, A4 11 s), the A5 is an ultimate at 45 s; so adding them moves no old spell's cooldown
+    # RUNGS: A1 4 s, A2 8 s, A3 10 s, A4 12 s), the A5 is an ultimate at 45 s; so adding them moves no old spell's cooldown
     fixed = [s for s in spells if s['group'] == 'attack' and s.get('new')]
     attack = [s for s in spells if s['group'] == 'attack' and not s.get('quest') and not s.get('new')]
     quest = [s for s in spells if s['group'] == 'attack' and s.get('quest') and not s.get('ultimate') and not s.get('new')]

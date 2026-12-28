@@ -1,7 +1,7 @@
 -- game_questguide: the quest guide wisp (O890; rules questguide_core.lua, art client/tools/gen_questguide_art.py; server
 -- data/scripts/chaos/questguide.lua; client/MANIFEST.md "game_questguide").
 --
--- A small ember wisp floats a few tiles ahead of the character on the way to the current quest target and an arrow beside
+-- A small ember wisp floats beside the character, one tile ahead on the way to the current quest target and an arrow beside
 -- the character (O1123) points at a target out of view or on another floor, with its name, the distance and the floors.
 --   * the server's target: extended opcode 123, `target {x, y, z, n, s}` (the open main quest step's place, else the first
 --     quest goal of the map markers), asked for with `hello {on}` at the game start and `set {on}` when the option turns it
@@ -94,17 +94,6 @@ local function hideAll()
 end
 
 -- ---------------------------------------------------------------- the loop
-local function walkOffset(player)
-  if player.getWalkOffset then
-    local ok, o = pcall(player.getWalkOffset, player)
-    if ok and type(o) == 'table' and o.x then
-      local s = (g_sprites and g_sprites.spriteSize and g_sprites.spriteSize()) or 32
-      return { x = o.x / s, y = o.y / s }
-    end
-  end
-  return { x = 0, y = 0 }
-end
-
 local function same(a, b)
   return a ~= nil and b ~= nil and a.x == b.x and a.y == b.y and a.z == b.z
 end
@@ -160,14 +149,13 @@ local function tick()
   local keep = mapPanel.isKeepAspectRatioEnabled and mapPanel:isKeepAspectRatioEnabled()
   local rect = C.drawnRect(panelRect, vd, keep)
   local tw = C.tileSize(rect, vd, false)
-  local off = walkOffset(player)
 
-  -- the wisp: the tile ahead on the way, half a tile up so it floats over the floor
+  -- the wisp: the next tile on the way, a little up so it floats over the floor
   local goal = C.goalTile(me, t, findPath(me, t, now))
   if goal and (C.dist(me, t) > 0 or me.z ~= t.z) then
-    local gx, gy = C.tilePoint(rect, vd, false, goal.x - me.x, goal.y - me.y, off)
-    pos = C.glide(pos, { x = gx, y = gy - tw * 0.45 }, dt)
-    local size = math.floor(math.max(18, math.min(48, tw * 0.75)) + 0.5)
+    local gx, gy = C.wispPoint(rect, vd, false, goal.x - me.x, goal.y - me.y)
+    pos = C.glide(pos, { x = gx, y = gy }, dt)
+    local size = C.wispSize(tw)
     wisp:setSize({ width = size, height = size })
     wisp:setImageClip({ x = C.frame(now) * C.WISP, y = 0, width = C.WISP, height = C.WISP })
     wisp:setPosition({ x = math.floor(pos.x - size / 2 + 0.5), y = math.floor(pos.y - size / 2 + C.bob(now) + 0.5) })

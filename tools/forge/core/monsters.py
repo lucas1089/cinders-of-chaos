@@ -86,6 +86,69 @@ def _tables_of(repo: Path, table: str, text: str) -> Dict[Path, str]:
     return {repo / Path(p).resolve().relative_to(root): t for p, t in made.items()}
 
 
+LOOK_PARTS = ("head", "body", "legs", "feet", "addons")
+
+
+def _look_parts(look: Dict[str, Any]) -> Dict[str, int]:
+    """the colours and the item of a look, for its picture"""
+    return dict({k: _to_int(look.get(k), 0) for k in LOOK_PARTS}, item=_to_int(look.get("typeex"), 0))
+
+
+def _base_xml(text: str) -> Dict[str, Any]:
+    """what the list shows of a monster file of the base (tags read one by one: some of these files are no clean XML)"""
+    text = re.sub(r"<!--.*?-->", "", text, flags=re.S)
+
+    def tag(name: str) -> Dict[str, str]:
+        m = re.search(rf"<{name}\b([^>]*)>", text, re.I)
+        return {k.lower(): v for k, v in re.findall(r'([\w-]+)\s*=\s*"([^"]*)"', m[1])} if m else {}
+
+    root, look, level = tag("monster"), tag("look"), tag("level")
+    low = _to_int(level.get("min"), _to_int(level.get("max"), 0))
+    return {
+        "look_type": _to_int(look.get("type"), 0), "look": _look_parts(look), "health": _to_int(tag("health").get("max"), 0),
+        "experience": _to_int(root.get("experience"), 0), "speed": _to_int(root.get("speed"), 0), "race": root.get("race", "").strip(),
+        "level": round((low + _to_int(level.get("max"), low)) / 2),
+    }
+
+
+def _base_lua(text: str) -> Dict[str, Any]:
+    text = re.sub(r"--[^\n]*", "", text)
+
+    def num(key: str) -> int:
+        m = re.search(rf"\b{key}\s*=\s*(\d+)", text)
+        return int(m[1]) if m else 0
+
+    race = re.search(r'\bmonster\.race\s*=\s*"([^"]+)"', text)
+    return {
+        "look_type": num("lookType"), "look": dict({k: num("look" + k.capitalize()) for k in LOOK_PARTS}, item=num("lookTypeEx")),
+        "health": num(r"monster\.maxHealth") or num(r"monster\.health"), "experience": num(r"monster\.experience"), "speed": num(r"monster\.speed"),
+        "race": race[1] if race else "", "level": 0,
+    }
+
+
+def read_base_monsters(base: Optional[Path], names: List[str]) -> Dict[str, Dict[str, Any]]:
+    """name in lower case -> look, health, experience, speed, race and level out of the game's own files (monsters.xml, then lua/)"""
+    mdir = base / "monster" if base else None
+    if mdir is None or not (mdir / "monsters.xml").is_file():
+        return {}
+    out: Dict[str, Dict[str, Any]] = {}
+    want = {n.lower() for n in names}
+    listed = re.sub(r"<!--.*?-->", "", (mdir / "monsters.xml").read_text(encoding="utf-8", errors="ignore"), flags=re.S)
+    for row in re.findall(r"<monster\b([^>]*)>", listed):
+        a = dict(re.findall(r'(\w+)\s*=\s*"([^"]*)"', row))
+        name, rel = a.get("name", "").strip().lower(), a.get("file", "")
+        if name in want and rel and ".." not in rel.split("/") and (mdir / rel).is_file():
+            out[name] = _base_xml((mdir / rel).read_text(encoding="utf-8", errors="ignore"))
+    if want - set(out) and (mdir / "lua").is_dir():
+        for p in sorted((mdir / "lua").rglob("*.lua")):
+            text = p.read_text(encoding="utf-8", errors="ignore")
+            m = re.search(r"""createMonsterType\(\s*(["'])(.+?)\1""", text)
+            name = m[2].strip().lower() if m else ""
+            if name in want and name not in out:
+                out[name] = _base_lua(text)
+    return out
+
+
 def _is_boss_model(model: Dict[str, Any], rel_path: str) -> bool:
     """what the server and gen_boss_names.py call a boss: the flag (a boss's helpers lie in the same folders without it)"""
     return any((f.get("key") or "").lower() == "isboss" and str(f.get("value")) == "1" for f in model.get("flags") or [])
@@ -240,6 +303,7 @@ class MonsterStore:
                     "race": (model["root"].get("race") or "").strip(),
                     "element": _main_element(model),
                     "look_type": _to_int((model.get("look") or {}).get("type"), 0),
+                    "look": _look_parts(model.get("look") or {}),
                     "spawns": pool["spawns"] if pool else 0,
                     "locked_count": len(self.ownership.locked_fields(rel, name)),
                 }
@@ -283,6 +347,7 @@ class MonsterStore:
                     "race": race.group(1) if race else "",
                     "element": race.group(1) if race else "physical",
                     "look_type": int(look.group(1)) if look else 0,
+                    "look": _base_lua(txt)["look"],
                     "spawns": pool["spawns"] if pool else 0,
                     "locked_count": 0,
                 }
@@ -291,7 +356,9 @@ class MonsterStore:
         base_csv = mdir / "base_monster_names.csv"
         if base_csv.is_file():
             with base_csv.open(encoding="utf-8", errors="ignore", newline="") as fh:
-                for row in csv.DictReader(fh):
+                rows = list(csv.DictReader(fh))
+                found = read_base_monsters(base, [(r.get("name") or "").strip() for r in rows if (r.get("kind") or "monster").strip() == "monster"])
+                for row in rows:
                     if (row.get("kind") or "monster").strip() != "monster":
                         continue
                     nm = (row.get("name") or "").strip()
@@ -302,6 +369,7 @@ class MonsterStore:
                     if mid in new_entries:
                         continue
                     pool = self.pool_info.get(nm.lower())
+                    file = found.get(nm.lower()) or {}
                     new_entries[mid] = {
                         "id": mid,
                         "source": "base",
@@ -315,15 +383,16 @@ class MonsterStore:
                         "family": self.families.get(nm.lower(), ""),
                         "category": "hunt" if pool else "other",
                         "is_boss": False,
-                        "level": round(pool["level"]) if pool and pool["level"] else 0,
-                        "health": int(pool["health"]) if pool else 0,
-                        "experience": int(pool["exp"]) if pool else 0,
-                        "speed": 0,
+                        "level": round(pool["level"]) if pool and pool["level"] else file.get("level", 0),
+                        "health": file.get("health") or (int(pool["health"]) if pool else 0),
+                        "experience": file.get("experience") or (int(pool["exp"]) if pool else 0),
+                        "speed": file.get("speed", 0),
                         "max_hit": 0,
                         "expected_gold": 0.0,
-                        "race": "",
+                        "race": file.get("race", ""),
                         "element": "",
-                        "look_type": int(pool["look"]) if pool else 0,
+                        "look_type": file["look_type"] if file else (int(pool["look"]) if pool else 0),  # the installed file: the looks the install steps gave
+                        "look": file.get("look") or _look_parts({}),
                         "spawns": pool["spawns"] if pool else 0,
                         "locked_count": 0,
                     }
@@ -542,7 +611,7 @@ class MonsterStore:
             "model": {
                 "root": {"name": meta["name"], "nameDescription": _make_article_desc(meta["name"]), "race": meta["race"], "experience": str(meta["experience"]), "speed": str(meta["speed"])},
                 "health": {"now": str(meta["health"]), "max": str(meta["health"])},
-                "look": {"type": str(meta["look_type"]) if meta["look_type"] else ""},
+                "look": dict({k: str(meta["look"][k]) for k in LOOK_PARTS}, type=str(meta["look_type"] or ""), typeex=str(meta["look"]["item"] or "")),
                 "flags": [],
                 "attacks": [],
                 "defenses": {"armor": "", "defense": "", "spells": []},
@@ -565,6 +634,12 @@ class MonsterStore:
                 "fire_resist_percent": self.ownership.fire_resist_percent,
             },
         }
+
+    def picture_of(self, monster: str) -> Optional[Dict[str, int]]:
+        """what draws a monster, by its id or its name: {type, head, body, legs, feet, addons, item}"""
+        with self._lock:
+            e = self.entries.get(monster) or next((r for r in self.entries.values() if r["name"].lower() == monster.lower()), None)
+        return dict(e["look"], type=e["look_type"]) if e else None
 
     def validate_monster(self, monster_id: str, model: Dict[str, Any], orig_model: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         errors: List[Dict[str, str]] = []

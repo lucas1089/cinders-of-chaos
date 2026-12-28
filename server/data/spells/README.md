@@ -5514,3 +5514,23 @@ levels whose default set of the Auto rotation left 3 to 5 s without a cast, beca
 - **Poison spread.** Contagion, Venom Spiral and four uniques reach **5** tiles (was 2), so ranged monsters behind their summons get it.
 - **No jump.** Backstab Rush is a cut of 3 tiles to the target: it hits what stands on the way and the caster stays. Shadow Step (Ninja)
   and Wind Path Blade (Samurai) still move the caster.
+
+## Even cooldowns (O1198, a player's request, owner 2026-12-27; computed, not measured)
+
+An attack locks the other attacks for 2 s. A cooldown of 7, 9, 11 or 13 s ended in the middle of a lock, so the spell always waited one
+more second. Those four are **8, 10, 12 and 14 s** now, on 121 attack spells: 117 of `spells_chaos.xml` and 4 stock ones
+(`spell_timings.csv`). The ladder is 2, 4, 6, 8, 8, 10, 10, 12, 12, 14 s, a quest attack waits 14 s, a new spell 4 / 8 / 10 / 12 s.
+
+- **Why up and not down.** Three ways were computed. Rounding up keeps the best set of 471 of the 567 class and level cases, rounding
+  down of 213, a mix of 314.
+- **The spell.** It hits x new / old (`spell_factor_config.lua` `cooldown`: 1.143, 1.111, 1.091 or 1.077), so its damage a second stays.
+  Its mana stays as it was: a dearer spell too made the casters drain up to 19% more a minute.
+- **The class.** Cooldowns that end together let a class fit its strong spells better, which alone made the classes up to 24% stronger.
+  `cooldownClass` holds one curve a class that takes it back: the score of the best set (1 target + 0.25 x 5 targets) is within 1% of before
+  at all 567 cases.
+- **Yardsticks.** The kit of before the new spells, which the quest spells and the auto attacks of bows and wands are sized against, is no
+  player's kit: it keeps the cooldowns it was measured with (`rotation_sim.py` `before_even`), so neither moved.
+- **The models.** `class_dps_model.py` does not read `cooldownClass`: with it a class stands where it stood. Three limits moved because a spell of a set changed place: the wolves' share of the Beastmaster at 750 (0.60 to 0.62), the far spells of
+  the Warrior and Templar lines (0.50 to 0.52, 0.66 to 0.73, since the
+  Sentinel's best set holds Sanctuary Quake, a blast of radius 3; owner to review). `hitCurve` was derived again (0.1%).
+- **What to check.** The ladder test holds every rung to a multiple of 2 s; so does `server/tests/attack_kit_test.lua` for every attack.

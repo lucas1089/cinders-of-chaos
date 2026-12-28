@@ -53,7 +53,8 @@ for key, it in pairs(LN.items) do
 	it.key = key
 end
 eq(count(byId), 200, "nature: 200 pieces")
-local STOCK = {[3610] = true, [3611] = true, [3612] = true, [3613] = true, [3614] = true, [1356] = true, [1357] = true,
+-- the dead wood of the swamps and the ash rocks (O1194) stand where the wall banners lay
+local STOCK = {[36182] = true, [36238] = true, [36190] = true, [36166] = true, [9419] = true, [9420] = true, [3610] = true, [3611] = true, [3612] = true, [3613] = true, [3614] = true, [1356] = true, [1357] = true,
 	[1358] = true}
 local BLOCK = {nat_lava = true, nat_redlava = true, nat_blackwater = true, nat_greenwater = true, nat_deepwater = true,
 	nat_coldwater = true}
@@ -149,7 +150,10 @@ eq(N.themes.swamp_bog.rock, "nat_blackwater", "swamp: round black water")
 eq(N.themes.lava_field.rock, "nat_redlava", "lava field: round the red lava sea")
 local unused = {}
 for id, it in pairs(byId) do
-	if it.group == "decor" and not used[id] then
+	-- O1194: the banners hang on walls; on the floor they read as towels in the way (a player on Discord), so no list holds one
+	if it.key:find("banner", 1, true) then
+		ok(not used[id], "nature: a wall banner lies on the floor: " .. it.key)
+	elseif it.group == "decor" and not used[id] then
 		unused[#unused + 1] = it.key
 	end
 end

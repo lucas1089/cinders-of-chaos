@@ -353,6 +353,18 @@ function X.payAct(player, act)
 	return rw
 end
 
+-- O1192: has the story of this character come to an act (the act before it done, or the account finished the campaign)?
+-- An act this map does not have holds nothing back. Walking there early does not count.
+function X.reachedAct(player, actId)
+	local act = X.idx and X.idx.actById[actId]
+	local prev = act and X.idx.acts[act.index - 1]
+	return prev == nil or K.actDone(X.idx, actMask(player), prev.id) or X.accountDone(player)
+end
+
+function X.actName(player, actId)
+	return K.actLabel(X.idx.actById[actId], Chaos.lang and tostring(Chaos.lang(player)):sub(1, 2) == "pt")
+end
+
 -- the act done: its bit (the gate after it), its reward (O1038, with quests on), the campaign finished after the last act
 function X.completeAct(player, act)
 	local mask = actMask(player)
@@ -361,6 +373,9 @@ function X.completeAct(player, act)
 		say(player, true, M.actDone, X.idx.actBoss[act.id] or act.name)
 		if X.questsOn() and not act.post then
 			try("reward", X.payAct, player, act)
+		end
+		if ChaosUnlocks and ChaosUnlocks.run then -- O1192: the content of the next act opens
+			try("unlocks", ChaosUnlocks.run, player)
 		end
 	end
 	if act == X.idx.lastAct and storage(player, ST.finished) < 1 then
@@ -1012,9 +1027,28 @@ local function stoneFree(pos)
 	return standable(pos)
 end
 
+-- O1197: a 3 x 3 waypoint seal of the map (a city's plaza, the start of a hunt): every tile of it opens the window
+local function useSeal(spot, city)
+	local range = cfg.stone.sealRange
+	for dy = -range, range do
+		for dx = -range, range do
+			local tile = Tile(P({x = spot.x + dx, y = spot.y + dy, z = spot.z}))
+			local ground = tile and tile:getGround()
+			if ground then
+				ground:setActionId(cfg.aid.waypoint)
+			end
+		end
+	end
+	X.stones[#X.stones + 1] = {pos = spot, city = city, range = range}
+	return true
+end
+
 local function placeStone(city)
 	local spot = city.waypoint
-	if not spot and city.temple then
+	if spot then
+		return useSeal(spot, city)
+	end
+	if city.temple then
 		for _, s in ipairs(K.stoneSpots(city.temple, cfg.stone.minRange, cfg.stone.maxRange)) do
 			local tile = Tile(P(s))
 			local old = tile and teleportOn(tile, cfg.aid.waypoint)
@@ -1058,6 +1092,20 @@ function X.writeSign(g)
 	end
 	print("[ChaosCampaign] act entry " .. tostring(g.id) .. ": no sign at " .. K.key(g.sign))
 	return false
+end
+
+-- O1197 (owner 2026-12-27): every teleport of the campaign map says where it leads (place_marks.lua sends the texts)
+function X.placeLabels()
+	if not (X.active() and X.idx) then
+		return {}
+	end
+	local portals = {}
+	for _, city in ipairs(X.idx.cities) do
+		for _, tp in ipairs(city.portals) do
+			portals[#portals + 1] = tp
+		end
+	end
+	return K.placeLabels(X.idx, X.stones, portals)
 end
 
 function X.setup()
@@ -1110,10 +1158,18 @@ function X.setup()
 			print("[ChaosCampaign] " .. city.id .. ": no free tile for the waypoint stone")
 		end
 	end
+	for _, zone in ipairs(idx.zones) do
+		for _, cp in ipairs(zone.copies) do
+			if cp.waypoint and useSeal(cp.waypoint, idx.cityById[zone.hub]) then
+				n.stones = n.stones + 1
+			end
+		end
+	end
 	print(string.format("[ChaosCampaign] %s: %d acts, %d zones, %d gates, %d room portals, %d waypoint stones", tostring(idx.world),
 		#idx.acts, #idx.zones, n.gates, n.portals, n.stones))
 	-- the places of the stones and of each zone's first start, one line each: the UI tour video walks to them (tools/ci/ui_tour.sh)
-	for _, st in ipairs(X.stones) do
+	for i = 1, math.min(#X.stones, #idx.cities) do -- the cities' only
+		local st = X.stones[i]
 		print(string.format("[ChaosCampaign] stone %s at %d,%d,%d", tostring(st.city and st.city.id), st.pos.x, st.pos.y, st.pos.z))
 	end
 	for _, zone in ipairs(idx.zones) do
@@ -1245,6 +1301,10 @@ local function onStep(creature, item, position, fromPosition)
 	local aid = item and item:getActionId() or 0
 	if aid == cfg.aid.waypoint then
 		local stone = K.nearStone(X.stones, position, 0)
+		-- a step from one tile of the seal to the next, or an arrival by teleport: only walking onto it opens the window
+		if stone and (stone.range or 0) > 0 and (K.onStone(stone, fromPosition) or not K.beside(position, fromPosition)) then
+			return true
+		end
 		try("stone", X.sendList, player, stone and stone.city)
 		return true
 	end

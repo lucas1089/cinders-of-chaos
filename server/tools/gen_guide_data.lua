@@ -149,6 +149,17 @@ function Guide.levelOf(card, unlockByKey)
 	return nil
 end
 
+-- O1192: an entry the story opens says its act
+local ROMAN = {"I", "II", "III", "IV", "V", "VI"}
+function Guide.actText(e, pt)
+	if not e.act then
+		return ""
+	end
+	local act = assert(ROMAN[tonumber(e.act:match("^ato(%d)$"))], "unlocks_config.lua " .. e.key .. ": act")
+	return pt and (" Abre quando a sua história chega ao Ato " .. act .. ", ou no nível " .. e.late .. ".")
+		or (" It opens when your story reaches Act " .. act .. ", or at level " .. e.late .. ".")
+end
+
 -- everything both files need: cards with level and menu, the steps, the level groups, the unlock entries
 function Guide.build(cards, unlocks, menu, G)
 	local unlockByKey, cardByKey = {}, {}
@@ -209,7 +220,7 @@ function Guide.build(cards, unlocks, menu, G)
 		end
 		out.unlocks[#out.unlocks + 1] = {key = e.key, level = e.level, menu = e.menu, card = card,
 			title = {en = e.title[1], pt = e.title[2]},
-			why = {en = e.why[1][1] .. " " .. e.why[2][1], pt = e.why[1][2] .. " " .. e.why[2][2]}}
+			why = {en = e.why[1][1] .. " " .. e.why[2][1] .. Guide.actText(e, false), pt = e.why[1][2] .. " " .. e.why[2][2] .. Guide.actText(e, true)}}
 	end
 	return out
 end

@@ -333,6 +333,17 @@ for _, name in ipairs(names) do
 				end
 			end
 			rec.keywords = seen
+			-- O1193: the greeting says the job first, in both languages, and the words of the pt-BR one are heard too
+			local pt = ChaosI18n.text("pt-BR", rec.params.message_greet)
+			if name ~= "Archivist Maelis" and pt ~= rec.params.message_greet then
+				local n = 0
+				for kw in pt:gmatch("{([^}]+)}") do
+					n = n + 1
+					local okA, why = answered(ChaosI18n.npcWords(kw), shop)
+					check(okA, name .. ": the pt-BR greeting offers {" .. kw .. "} and the script does not answer it (" .. tostring(why) .. ")")
+				end
+				check(n >= 1, name .. ": the pt-BR greeting offers a word")
+			end
 		end
 	end
 end

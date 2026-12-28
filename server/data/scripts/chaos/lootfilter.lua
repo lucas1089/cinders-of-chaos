@@ -200,6 +200,26 @@ local function sets()
 				materialSet[m.id] = true
 			end
 		end
+		-- O1195: the essences and socket runes, the tree jewels and the vault keys go with the materials
+		local okC, craft = pcall(dofile, "data/lib/chaos_craftlayer_config.lua")
+		if okC and type(craft) == "table" then
+			for i = 0, #craft.essences.families * #craft.essences.tiers - 1 do
+				materialSet[craft.firstEssence + i] = true
+			end
+			for i = 0, #craft.runes.list - 1 do
+				materialSet[craft.firstRune + i] = true
+			end
+		end
+		local okJ, jewels = pcall(dofile, "data/scripts/chaos/tree_jewels_config.lua")
+		if okJ and type(jewels) == "table" then
+			for i = 0, #jewels.kinds * #jewels.grades - 1 do
+				materialSet[jewels.firstItem + i] = true
+			end
+		end
+		local okK, vault = pcall(dofile, "data/scripts/chaos/vaultkeys_config.lua")
+		for _, k in ipairs(okK and type(vault) == "table" and vault.keys or {}) do
+			materialSet[k.id] = true
+		end
 		local lc = ChaosLootConfig
 		for _, e in ipairs(lc and lc.currency and lc.currency.entries or {}) do
 			if e.id then

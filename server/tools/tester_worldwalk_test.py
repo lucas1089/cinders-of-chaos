@@ -4567,6 +4567,134 @@ eq(W.retry_story(dict(rows=[dict(result='fail', reason='died in combat', deaths=
                  acts, SimpleNamespace(died=True)), False, 'whole walk recovery limit')
 
 
+# O1190: a last-resort flee is a new attempt from the temple, in the same session
+def flee_story(plan, targets=3, cut=None):
+    """one story walk; plan {step: what each attempt at that target ends in: 'flee', 'die' or 'ok'} -> (outcome, state, bot, region)"""
+    b = Bot(Map(), 'Fleer')
+    b.died, b.deaths_total, b.level, b.health, b.last_resort, b.forgot = False, 0, 40, 100, None, 0
+    b.alive = lambda: not b.died
+    b.walked, b.trips, b.starts = [], [], []
+
+    def forget():
+        b.forgot += 1
+    b.forget_fight = forget
+    marks = [W.target('act:ato1:%d' % i, 'zone', 'act:ato1', (1000 + i, 1000, 7), 'hunt', act_index=1, step=i + 1,
+                      **({'shop': {'n': 'Veyra', 'enough': (1, 1)}} if i == 0 else {})) for i in range(targets)]
+    region = dict(id='story', kind='story', name='test', acts=[1, 1], start=b.pos, targets=marks)
+    state = W.new_state([region], {})
+    left = {k: list(v) for k, v in plan.items()}
+    old = W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock
+
+    async def leg(io, ex, st, t, near):
+        io.walked.append(t['step'])
+        io.starts.append(io.pos)
+        what = (left.get(t['step']) or ['ok']).pop(0) if left.get(t['step']) else 'ok'
+        if what == 'flee':
+            io.last_resort, io.pos = (io.clock, 'boxed'), region['start']   # keep_alive: `!tester town`, once a target
+            if cut:
+                cut(io)
+            return 'fled'
+        if what == 'die':
+            io.died, io.deaths_total = True, io.deaths_total + 1
+            return 'gone'
+        io.pos = t['x'], t['y'], t['z']
+        return 'foot'
+
+    async def buy(io, ex, st, shop, record):
+        io.trips.append((io.pos, shop.get('n'), shop.get('enough')))
+        return 'foot'
+
+    async def stock(*args):
+        return (100, 500)
+
+    async def earned(*args):
+        return 'foot'
+    try:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = leg, earned, buy, stock
+        return asyncio.run(W.story_walk(b, b, state, region)), state, b, region
+    finally:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = old
+
+
+def folded(got):
+    run = W.new_state([], {})
+    return W.story_fold(run, {'state': got[1], 'region': got[3], 'outcome': got[0]}, 'Fleer', got[2].deaths_total, 40), run
+
+
+got = flee_story({2: ['flee', 'ok']})
+out, st, b, reg = got
+eq((out, b.walked, [r['result'] for r in st['rows']]), ('done', [1, 2, 2, 3], ['ok'] * 3), 'a flee: the same target again, then the rest of the story')
+eq((b.starts[2], b.trips[1], b.forgot), (reg['start'], (reg['start'], 'Veyra', None), 1),
+   'from the temple, after a purchase at the apothecary of the act (this target names none), the lost fight forgotten')
+eq((st['teleports'], [c for c in b.cmds if c.startswith('campaign ') and c != 'campaign state']), (0, []), 'on foot: no step back, no quest reset')
+entry, run = folded(got)
+eq([entry[k] for k in ('done', 'flees', 'flee_retries', 'death_retries', 'attempts', 'retries', 'deaths')], [True, 1, 1, 0, 4, 0, 0],
+   'the flee and the attempt have counts of their own')
+ok(W.flee_text(entry).startswith('THROUGH ONLY AFTER A FLEE: 1 last-resort flee(s)'), 'a story through with a flee says so: ' + W.flee_text(entry))
+run['planned'] = 3
+eq(W.verdict(run), ('PASS', ['every one of 3 target(s) ok or a named skip, the console clean; 1 last-resort flee(s) on the way']), 'and the verdict too')
+ok(any(l.startswith('attempts of Fleer: THROUGH ONLY AFTER A FLEE') for l in W.report_lines(run)), 'and the text report')
+
+out, st, b, reg = got = flee_story({2: ['flee'] * 50})
+eq((out, b.walked), ('failed', [1] + [2] * (1 + W.STORY_FLEES)), 'the same target lost again and again: STORY_FLEES walks back, then the walk ends')
+last = st['rows'][-1]
+eq((last['result'], len(last['attempts']), W.flees_of(st['rows'])), ('fail', W.STORY_FLEES, W.STORY_FLEES + 1), 'one row with every attempt')
+eq([a.get('attempts') for a in last['attempts']], [None] * W.STORY_FLEES, 'the attempts are a flat list')
+ok(last['tries'] == 1 + W.STORY_FLEES and [a['tries'] for a in last['attempts']] == [1] * W.STORY_FLEES, 'each with its own numbers, the row with the sums')
+ok(last['secs'] >= sum(a['secs'] for a in last['attempts']) and all(a['secs'] >= 0 for a in last['attempts']), 'the seconds too')
+entry = folded(got)[0]
+eq((entry['done'], entry['flees'], entry['attempts'], entry['not_reached']), (False, 3, 4, 1), 'the report counts the flees of a failed story')
+ok('THROUGH' not in W.flee_text(entry), 'which is not through')
+
+n = W.STORY_WALK_FLEES // W.STORY_FLEES + 1
+out, st, b, reg = flee_story({i + 1: ['flee'] * W.STORY_FLEES + ['ok'] for i in range(n + 1)}, n + 1)
+eq((out, st['flee_retries'], b.walked[-1]), ('failed', W.STORY_WALK_FLEES, n), 'the walk has a limit of its own, over all its targets')
+out, st, b, reg = flee_story({2: ['flee', 'die']})
+eq((out, st['retry_pending'], st['rows'][-1]['deaths'], len(st['rows'][-1]['attempts'])), ('recovering', True, 1, 1), 'a death after a flee still waits for the login')
+out, st, b, reg = flee_story({2: ['flee', 'ok']}, cut=lambda io: setattr(io, 'run_ended', lambda: True))
+eq((b.walked, st.get('retry_row'), out), ([1, 2], None, 'ended'), 'the end of the run: no new attempt')
+eq((W.retry_flee(dict(rows=[dict(result='fail', reason='last-resort flee (boxed)')], teleports=1), dict(id='story'), SimpleNamespace()),
+    W.retry_flee(dict(rows=[dict(result='fail', reason='no path')], teleports=0), dict(id='story'), SimpleNamespace()),
+    W.retry_flee(dict(rows=[dict(result='fail', reason='last-resort flee (boxed)')], teleports=0), dict(id='foot'), SimpleNamespace())),
+   (False, False, False), 'only a flee of the story, on foot')
+
+# the rest in the temple: at least FLEE_WAIT, until the pools are back, at most FLEE_REST_MAX
+rested = SimpleNamespace(health=30, clock=0.0, last_resort=(0, 'boxed'), alive=lambda: True, now=lambda: rested.clock, run_ended=lambda: False)
+
+
+async def heal(s, step=0):
+    rested.clock += s
+    rested.health += rested.gain
+rested.sleep = heal
+for rested.gain, rested.health, rested.clock, want in ((100, 30, 0.0, W.FLEE_WAIT), (2, 30, 0.0, 25.0), (0, 30, 0.0, W.FLEE_REST_MAX)):
+    asyncio.run(W.flee_rest(rested))
+    eq((rested.clock, rested.last_resort), (want, None), 'the rest after a flee')
+
+# O1190: the experience a walk played under
+class XpBot(Bot):
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'xp':
+            self.clock += 1800
+            self.cmds.append(command)
+            return self.said.pop(0)
+        return await super().helper(command, kind, wait)
+
+
+xb, st = XpBot(Map(), 'Xp'), {}
+xb.said = [dict(level=80, stage=60, kills=10, base=1000, got=1500, events=[dict(name='Blood Moon', xp=1.5)]), dict(err='late'),
+           dict(level=90, stage=50, kills=60, base=6000, got=9000, events=[dict(name='Loot Frenzy', xp=1)]),
+           dict(level=100, stage=40, kills=110, base=11000, got=16000, events={})]
+for _ in range(4):
+    asyncio.run(W.xp_note(xb, st))
+gate = {'key': 'act:ato2:reach', 'result': 'ok', 'supplies': {'level_gate': {'from': 80, 'to': 100, 'secs': 1800}},
+        'attempts': [{'supplies': {'level_gate': {'from': 80, 'to': 80, 'secs': 60}}}]}
+xp = W.xp_fold(st['xp'], [gate])
+eq((xp['levels_hour'], xp['kills_hour'], xp['mult'], xp['per_kill'], xp['stage']), (13.3, 67, 1.45, 100, [60, 40]), 'the pace of the walk and what a kill gave')
+eq((xp['gates'], xp['events']), ([['act:ato2:reach', 80, 100, 40.0]], {'Blood Moon': 1.5, 'Loot Frenzy': 1}), 'each level wait and the bonuses of both days')
+ok('Blood Moon x1.5, Loot Frenzy (no experience); engine rate x60 to x40; level 80 to 100, 13.3 levels an hour' in W.xp_text(xp), W.xp_text(xp))
+eq((W.xp_fold(None, []), W.xp_text(None)), (None, 'not read'), 'an old helper: not read, never 0')
+
+
 class FarHunt(Bot):
     """a shield bot on a kill step far from Veyra: every tile walked and every kill drinks from one bag, every purchase costs gold, so the
     whole of a hunt, the way, the purchase and the way back run through story_credit. `rate`: potions a tile; `per_kill`; `loot`: gold a kill"""

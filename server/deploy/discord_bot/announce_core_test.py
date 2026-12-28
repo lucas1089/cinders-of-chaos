@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -18,6 +19,14 @@ APPROVED = {
     '2026-12-28': '5fc062e4c177abeb',
     '2027-01-01': 'a8d9a3327b5dcf02',
     '2027-01-03': '73142a9eaa7883ae',
+}
+
+# the card of each post, by name and digest; the post of 2026-12-27 went out as text only before the bot had cards
+CARDS = {
+    '2026-12-27': None,
+    '2026-12-28': ('campanha.pt-BR.jpg', 'ff6dc3361d1d6578'),
+    '2027-01-01': ('beta.pt-BR.jpg', 'af048c694ebbc10d'),
+    '2027-01-03': ('templar.pt-BR.jpg', '1b7a83a622e7e369'),
 }
 
 
@@ -34,6 +43,14 @@ assert channel == 1565390840992366663
 for p in posts:
     assert p['at'].hour == 18 and p['at'].minute == 0, p['id']
     assert hashlib.sha256(p['text'].encode()).hexdigest()[:16] == APPROVED[p['id']], 'text not approved: ' + p['id']
+    data = ac.read_card(p)
+    assert (data and (p['card'], hashlib.sha256(data).hexdigest()[:16])) == CARDS[p['id']], 'card: ' + p['id']
+assert sorted(os.listdir(ac.CARDS)) == sorted(c[0] for c in CARDS.values() if c), 'a card no post uses'
+assert refused(ac.read_card, {'card': 'missing.jpg'})
+with tempfile.TemporaryDirectory() as tmp:
+    with open(os.path.join(tmp, 'x.jpg'), 'wb') as f:
+        f.write(b'not a picture')
+    assert refused(ac.read_card, {'card': 'x.jpg'}, tmp)
 assert [p['id'] for p in posts] == sorted(APPROVED)
 
 s = core.Store()
@@ -58,13 +75,14 @@ assert ac.plan(s, posts, DT(2026, 12, 29, 20, 15)) == ([], [])
 ac.move(s, posts, b['id'], '2026-12-30 18:00', now)
 assert ac.plan(s, posts, DT(2026, 12, 30, 18, 0)) == ([b], [])
 text = ac.list_text(s, posts, channel)
-assert '30/12/2026 18:00, agendado' in text and 'confira no canal' in text and len(text) < 2000
+assert '30/12/2026 18:00, agendado, com card' in text and 'confira no canal' in text and len(text) < 2000
 good = {'channel': '12345', 'posts': [{'id': 'a', 'at': '2026-12-27 18:00', 'text': ['x']}]}
 assert ac.parse(json.dumps(good))[0] == 12345
 for bad in ('{', '[]', '{"channel": "x", "posts": []}', '{"channel": "12345"}'):
     assert refused(ac.parse, bad), bad
-for k, v in (('id', 'A b'), ('at', '27 dez'), ('text', []), ('text', ['x' * 2001])):
+for k, v in (('id', 'A b'), ('at', '27 dez'), ('text', []), ('text', ['x' * 2001]), ('card', '../bot.jpg'),
+             ('card', 'a.exe'), ('card', '')):
     assert refused(ac.parse, json.dumps(dict(good, posts=[dict(good['posts'][0], **{k: v})]))), k
 assert refused(ac.parse, json.dumps(dict(good, posts=good['posts'] * 2))) and refused(ac.load, '/nonexistent')
-assert core.missing_permissions({'view_channel'}, 'announce') == ['Enviar mensagens']
+assert core.missing_permissions({'view_channel'}, 'announce') == ['Enviar mensagens', 'Anexar arquivos']
 print('announce_core_test: ok')

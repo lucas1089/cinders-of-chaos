@@ -136,6 +136,65 @@ function CampaignTalkLines(player, cc)
 	return {q.talk[a] or q.talkDone, q.talkHint}
 end
 
+-- O1193: the campaign's data in this Lua state (campaign.lua reads the same file in the main one): the step a character is on, where it
+-- is and what the act pays. nil: no campaign on this map
+local campaignIdx
+if campaignCfg then
+	local function read()
+		dofile("data/scripts/chaos/campaign_core.lua")
+		local data = dofile(campaignCfg.dataFile)
+		if ChaosCampaignCore.forMap(data, configManager.getString(configKeys.MAP_NAME)) then
+			return ChaosCampaignCore.index(data, campaignCfg)
+		end
+	end
+	local okI, idx = pcall(read)
+	campaignIdx = okI and idx or nil
+end
+
+local function goldOf(row)
+	local okE, e = pcall(dofile, "data/scripts/chaos/embercache_config.lua")
+	local points = okE and type(e) == "table" and e.income
+	if not points or not ChaosMainQuestCore or not ChaosMainQuestCore.income then
+		return 0
+	end
+	return math.floor(ChaosMainQuestCore.income(points, row.level) * (tonumber(row.mins) or 0) / 60 / 100 + 0.5) * 100
+end
+
+-- the sentences of the open act step: {where and what, the pay}, or nil
+function CampaignBrief(player, idx)
+	idx = idx or campaignIdx
+	local B = campaignCfg and campaignCfg.quests.brief
+	if not idx or not B then
+		return nil
+	end
+	local st = campaignCfg.storage
+	local function get(name) return math.max(0, tonumber(player:getStorageValue(st.base + st[name])) or 0) end
+	if get("finished") >= 1 then
+		return nil
+	end
+	local K = ChaosCampaignCore
+	local b = K.brief(idx, campaignCfg.quests, {mask = get("acts"), step = get("step"), kills = get("kills"), level = player:getLevel()}, goldOf)
+	if not b then
+		return nil
+	end
+	local lang = ChaosI18n.langOf(player)
+	local args = b.args
+	if b.key == "boss" then
+		args = {K.midName(ChaosI18n.bossName(lang, args[1]))}
+	end
+	local label = K.actLabel(b.act, lang == "pt-BR")
+	local out = {ChaosI18n.text(lang, B[b.key], label, (table.unpack or unpack)(args))}
+	if b.pay and b.pay.gold > 0 then
+		local items = {}
+		for _, it in ipairs(b.pay.items) do
+			local okN, name = pcall(function() return ItemType(it[1]):getName() end)
+			items[#items + 1] = it[2] .. "x " .. (okN and name ~= "" and name or tostring(it[1]))
+		end
+		out[2] = ChaosI18n.text(lang, B.pay, ChaosI18n.num(b.pay.gold, lang), table.concat(items, ", "))
+	end
+	return out
+end
+
 local function questTalk(cid, player, msg)
 	local K = ChaosMainQuestCore
 	local c = K and K.cfg and K.cfg()
@@ -164,7 +223,19 @@ local function questTalk(cid, player, msg)
 		npcHandler:say(K.fill(K.text(c.ysolde.take, lang), vars), cid)
 		return true
 	end
-	local camp = state < 0 and CampaignTalkLines(player) or nil
+	local brief = state < 0 and CampaignBrief(player) or nil
+	local camp = brief and {brief[1], brief[2], t(cid, campaignCfg.quests.talkHint)} or state < 0 and CampaignTalkLines(player) or nil
+	if brief then
+		-- O1193: the picture of the act last, the instructions first
+		local story = CampaignTalkLines(player)
+		for _, line in ipairs(camp) do
+			npcHandler:say(line, cid)
+		end
+		if story and story[1] then
+			npcHandler:say(t(cid, story[1]), cid)
+		end
+		return true
+	end
 	if camp then
 		for _, line in ipairs(camp) do
 			npcHandler:say(t(cid, line), cid)
@@ -244,5 +315,17 @@ local function creatureSayCallback(cid, type, msg)
 end
 
 npcHandler:setCallback(CALLBACK_MESSAGE_DEFAULT, creatureSayCallback)
+if key == "vigil" then
+	-- O1193: she greets with the quest itself: where to go, what to do there, what it pays, then the other words
+	npcHandler:setCallback(CALLBACK_GREET, function(cid)
+		local player = Player(cid)
+		local okB, brief = pcall(function() return player and CampaignBrief(player) end)
+		if okB and brief then
+			local B = campaignCfg.quests.brief
+			npcHandler:setMessage(MESSAGE_GREET, t(cid, B.hello) .. table.concat(brief, " ") .. " " .. t(cid, B.menu))
+		end
+		return true
+	end)
+end
 ChaosI18n.npcMessages(npcHandler) -- the XML's greet / farewell / walk away / trade lines in the player's language
 npcHandler:addModule(FocusModule:new())

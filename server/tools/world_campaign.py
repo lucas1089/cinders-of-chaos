@@ -70,6 +70,8 @@ SPAWN_ROW_MAX = 60             # monsters of one spawn row (areaplan/schema.json
 DENSITY_LOW = 3.2             # monsters a 100 walkable tiles off the camp under this: the zone's packs grow (phase 2;
 DENSITY_PASSES = 3            # at most this many growth passes
 DENSITY_GOAL = 3.9            # audit_hunts.py SPARSE 3.0, PACKED 6.0) to about this
+LANDING_CLEAR = 7             # O1187: no monster of a zone stands this close (either axis) to where a stair sets a player
+                              # down: half the client's screen of 15 x 11 (area_plan_core.SCREEN), so no arrival is met
 STEP_CEILING = 1.9            # a zone's monsters below this x the level of the zone before (the danger step is 2.0)
 ZONE_MAX = 30                 # the middle room, the arena and the ruins' square of a campaign zone: at most this many tiles
 RUINS_SIDE = 38               # the ruins' square of a zone
@@ -330,6 +332,15 @@ SHOP_NPCS = (
 )
 SHOP_PATHWARDEN = ('Pathwarden', 'wandering_paths', 'lore', 5334, 'Guia das Sendas Errantes', 'Wandering Paths Guide',
                    'wandering_paths_config.lua')
+# O1194 (a player on Discord, owner 2026-12-27: "tons of NPC names", "thrown to the right"): the first city shows a new character only
+# what it needs. MENU_NPCS: the menu opens the same window (Bank, Boss Spawns, Supply Stash, House, Services), or it is
+# talk only (Dorrin): they stand from the second city on. FIRST_PLAZA: the stalls of the first levels stand on the first city's
+# plaza beside the temple, the rest (content from level 15 to the second city) in its market
+# npc -> (the menu's entry, the first city that may hold it: 1 the second, where the houses are; 2 the third, so the second city's
+# market does not take the whole crowd)
+MENU_NPCS = {'Halvard Deedkeeper': ('House', 1), 'Cassian Auric': ('Bank', 1), 'Vessa Hollowmark': ('Boss Spawns', 2),
+             'Tavish Coldhand': ('Supply Stash', 2), 'Pell Ashmere': ('Services', 2), 'Dorrin Alewright': ('', 2)}
+FIRST_PLAZA = ('Veyra the Apothecary', 'Loot Buyer', 'Archivist Maelis', 'Warden Ysolde')
 STALL_SIZE = [6, 6]           # stall_*.json: a 4 x 4 room (back row, keeper, counter, the customers' row)
 STALL_DOOR = 's'              # the door and its sign on the south wall: the south and east walls show under the roof
 # NPCs that stand on an open post of the market square, not in a stall: npc -> reason. A stall's 1-tile door funnels a
@@ -374,6 +385,12 @@ def npc_home(levels, start):
     return home
 
 
+def shop_home(levels, npc, start):
+    """the city of a "level" NPC: npc_home, an NPC of MENU_NPCS never in the first city (O1194)"""
+    home = npc_home(levels, start)
+    return max(home, min(MENU_NPCS[npc][1], len(levels) - 1)) if npc in MENU_NPCS else home
+
+
 def stall_id(npc):
     return 'stall_' + re.sub(r'[^a-z0-9]+', '_', npc.lower()).strip('_')
 
@@ -384,7 +401,7 @@ def city_shop_rows(levels, ci, wandering_paths=False):
     rows = [SHOP_PATHWARDEN] if wandering_paths else []
     lv = npc_levels()
     return rows + [r for r in SHOP_NPCS if r[1] == 'all' or
-                   (r[1] == 'level' and npc_home(levels, lv.get(r[0], (1, ''))[0]) == ci)]
+                   (r[1] == 'level' and shop_home(levels, r[0], lv.get(r[0], (1, ''))[0]) == ci)]
 
 
 def sign_text(row):
@@ -392,9 +409,16 @@ def sign_text(row):
     return '%s\n%s' % (row[4], row[5])
 
 
-def add_market(plan, rows, big):
+def add_market(plan, rows, big, first=False):
     """the market zone of a city plan and a stall per row (O1030). A large city's market lies north of its teleport
-    room (big_city_plan keeps that slot free of quarters), a small one's beside its plaza on a side no quarter takes"""
+    room (big_city_plan keeps that slot free of quarters), a small one's beside its plaza on a side no quarter takes.
+    first: the first city, whose FIRST_PLAZA stalls stand on the plaza (O1194)"""
+    if first and not big:
+        for r in rows:
+            if r[0] in FIRST_PLAZA and r[0] not in OPEN_POSTS:
+                plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='plaza',
+                                              size=list(STALL_SIZE), door=STALL_DOOR))
+        rows = market_rows(rows, True)
     if not rows:
         return plan
     byid = {z['id']: z for z in plan['zones']}
@@ -431,6 +455,11 @@ def add_market(plan, rows, big):
         plan['buildings'].append(dict(id=stall_id(r[0]), kind='shop', prefab='stall_' + r[2], zone='market',
                                       size=list(STALL_SIZE), door=STALL_DOOR))
     return plan
+
+
+def market_rows(rows, first):
+    """the rows that take a place in a city's market: in the first city not the FIRST_PLAZA ones (O1194)"""
+    return [r for r in rows if not (first and r[0] in FIRST_PLAZA)]
 
 
 def clear_market(res, client_pair):
@@ -687,7 +716,7 @@ def fit_markets(spec):
             ci += 1
             if city.get('houses', 4) > SMALL_CITY_HOUSES:
                 continue
-            parts = market_parts(city_shop_rows(levels, ci, bool(city.get('wandering_paths'))))
+            parts = market_parts(market_rows(city_shop_rows(levels, ci, bool(city.get('wandering_paths'))), ci == 0))
             mw, mh = market_size(max(len(p) for p in parts))
             pw, ph = city.get('plaza', [40, 40])
             w, h = city['size']
@@ -861,6 +890,69 @@ def hunt_density(res, boss_name=None):
     tiles = sum(1 for t in res['walk'] if not (res['tiles'].get(t, {}).get('flags', 0) & PC.FLAG_PZ))
     n = sum(1 for e in spawn_entries(res) if not boss_name or e[3].lower() != boss_name.lower())
     return 100.0 * n / tiles if tiles else 0.0
+
+
+def landings_of(res):
+    """the tiles the stairs, holes and ladders between the floors of an area set a player down on"""
+    return sorted({tuple(b) for l in res.get('links') or () for _a, b in l['edges']})
+
+
+def near_landing(t, landings, r=LANDING_CLEAR):
+    return any(t[2] == q[2] and max(abs(t[0] - q[0]), abs(t[1] - q[1])) <= r for q in landings)
+
+
+def landing_crowd(res):
+    """[(monster, tile, landing)] of the monsters inside LANDING_CLEAR of a landing, the boss left out (its room is its own)"""
+    ends = landings_of(res)
+    return [(e[3], e[:3], q) for e in spawn_entries(dict(res, boss=None)) for q in ends if near_landing(e[:3], [q])]
+
+
+def clear_landings(res):
+    """O1187: the packs round the landings of the stairs go to the open ground of the same floor that is farthest from every
+    other pack, so a player who comes down or up has a screen of peace and the zone keeps its monsters. A floor with no
+    such ground keeps the pack where it was and the audit says so. -> packs moved"""
+    ends = landings_of(res)
+    if not ends:
+        return 0
+    near = ((0, 0),) + tuple(C.D8)
+    pz = {t for t in res['walk'] if res['tiles'].get(t, {}).get('flags', 0) & PC.FLAG_PZ}
+    held = {tuple(res['arrival'])} | {tuple(t) for l in res['links'] for e in l['edges'] for t in e}
+    room = res['zrect'].get('boss')
+
+    def stands(x, y, z):
+        return [t for t in ((x + dx, y + dy, z) for dx, dy in near) if t in res['walk']]
+
+    def crowds(s):
+        return any(near_landing(e[:3], ends) for e in spawn_entries(dict(res, spawns=[s], boss=None)))
+
+    def free(t):
+        # a whole pack fits, off the landings, the camp, the entry and the boss room
+        return t not in held and len(stands(*t)) == 9 and not any(near_landing(q, ends) or q in pz for q in stands(*t)) and \
+            not (t[2] == res['arrival'][2] and max(abs(t[0] - res['arrival'][0]), abs(t[1] - res['arrival'][1])) < 4) and \
+            not (room and t[2] == room[4] and room[0] <= t[0] <= room[2] and room[1] <= t[1] <= room[3])
+    go = [s for s in res['spawns'] if crowds(s)]
+    if not go:
+        return 0
+    stay = [(s['x'], s['y'], s['z']) for s in res['spawns'] if not crowds(s)]
+    if res.get('boss'):
+        stay.append((res['boss']['x'], res['boss']['y'], res['boss']['z']))
+    gap = {}
+    for t in sorted(t for t in res['walk'] if t[2] in {s['z'] for s in go}):
+        if free(t):
+            gap[t] = min([(t[0] - q[0]) ** 2 + (t[1] - q[1]) ** 2 for q in stay if q[2] == t[2]] or [1 << 30])
+    moved = 0
+    for s in go:
+        spots = [t for t in gap if t[2] == s['z'] and gap[t] >= 4]
+        if not spots:
+            continue
+        at = max(spots, key=lambda t: (gap[t], -t[1], -t[0]))
+        s['x'], s['y'] = at[0], at[1]
+        moved += 1
+        for t in gap:
+            if t[2] == at[2]:
+                gap[t] = min(gap[t], (t[0] - at[0]) ** 2 + (t[1] - at[1]) ** 2)
+    res['spawn_xml'] = PC.spawn_xml(res['spawns'], res.get('boss'), res.get('npcs') or [], res['walk'])
+    return moved
 
 
 def denser(plan, factor):
@@ -1169,6 +1261,7 @@ def _compile_zone_task(cz, box, z0, zb, kind, seed, mlist, entry, exit_, landing
             except WG.WorldError as e:
                 warns.append('zone %s: the denser packs did not compile (%s)' % (cz['id'], str(e)[:120]))
                 break
+        clear_landings(res)
         polish = dict(look=look_polish(plan, res), arena=arena_polish(res, cont_theme) if boss_m else 0,
                       embers=embers(res, cont_theme, WG.sub_seed(seed, cz['id'] + ':embers')))
         relay, cleared = set(), set()
@@ -1333,7 +1426,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 plan = big_city_plan(city, '%s_city' % city['id'], boxes[city['id']], z0, cb,
                                      WG.sub_seed(spec['_seed'], city['id'] + ':city'), min(houses, CORE_HOUSES), shops)
             add_market(plan, city_shop_rows(clevels, town - 1, bool(city.get('wandering_paths'))),
-                       houses > SMALL_CITY_HOUSES)
+                       houses > SMALL_CITY_HOUSES, first=town == 1)
             bx = boxes[city['id']]
             w = (bx[2] - bx[0] + 1) * (bx[3] - bx[1] + 1)
             cspecs.append(dict(act=act, city=city, cb=cb, town=town))
@@ -1950,6 +2043,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         left = surf.sweep(client_pair, everywhere=True)
         if left:
             W('%d orphan border piece(s) left in the copies' % left)
+    drop_city_exits(conts, by_id, tiles)
     # ================================================================================== the portal rooms
     for ci, rec in enumerate(conts):
         for crec in rec['cities']:
@@ -1977,8 +2071,10 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 portals.append(dict(cont=rec['id'], city=crec['id'], kind=kind, at=list(t), to=list(dest), target=name))
             crec['tp_portals'] = [p for p in portals if p.get('city') == crec['id']]
     world_npcs = place_city_npcs(spec, conts, by_id, tiles, walk, E)
+    seals = place_waypoints(conts, by_id, tiles, walk, world_npcs, E)
     bfoot.update(tuple(p) for rec in conts for crec in rec['cities'] for p in crec.get('post_floor') or ())
     world_objects, object_places = place_city_objects(conts, by_id, tiles, walk, world_npcs, E)
+    world_objects = seals + world_objects
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
             if not any(i == HOLE for i, _a in tiles[hole]['items']):
@@ -2101,6 +2197,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
         for crec in rec['cities']:
             cities_out.append(dict(id=crec['id'], name=crec['name'], cont=rec['id'], act=crec['act'], town=crec['town'],
                                    temple=list(crec['temple']), landing=list(crec['landing']), area=crec['area'],
+                                   waypoint=list(crec['waypoint']) if crec.get('waypoint') else None,
                                    districts=crec['districts'], serves=crec['serves'], houses=crec['houses'],
                                    tp_portals=crec['tp_portals'], npcs=crec['npcs'], shops=crec.get('shops', [])))
     post_acts = {a['id'] for c in camp['continents'] for a in c['acts'] if a.get('post')}
@@ -2121,11 +2218,13 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                       land_density=knobs['land_density'], land_tiles=land, land_walkable=walk_land, land_spawns=land_spawns,
                       caves=len(caves), on_foot=on_foot, sealed=False,
                       roads=sum(r['tiles'] for rec in conts for r in rec['roads']))
+    world_objects = world_objects + place_zone_waypoints(zones_out, tiles, walk, E)
     campaign = dict(acts=acts, zones=zones_out, gates=[],
                     entries=[{k: v for k, v in g.items() if k != 'tiles'} for g in entries],
                     cities=cities_out, waypoints=waypoints, npcs=npcs_out, shops=shops_out, hunt_teleport_room=False,
                     places=dict(campaign_places(cities_out, zones_out, tiles, walk, keep=object_tiles(world_objects)),
                                 **object_places), objects=world_objects, stairs=stairs_out, continuous=continuous,
+                    exits=exit_rows(areas, tiles),
                     missing_bosses=missing_bosses(spec), gate_block=list(GATE_ACTION_BLOCK), min_xy=CAMPAIGN_MIN)
     for m in object_faults(dict(campaign=campaign, tiles=tiles, walk=walk, areas=areas)):
         E('city objects: %s' % m)
@@ -2134,6 +2233,123 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                 doors=doors, towns=towns, portals=portals, travel=[], qa=qa, gaps=gaps, ids=ids, land=land,
                 client_pair=client_pair, features=feat, npcs=world_npcs, campaign=campaign, door_ids=door_ids,
                 faults={k: v[0] for k, v in faults.items()})
+
+
+def drop_city_exits(conts, by_id, tiles):
+    """O1197: the exit portal of a city's own area led to the town's temple a few steps away and said nothing: it goes. The
+    waypoint stone (campaign.lua) is the one teleport of the square. A district's exit stays, it leads back to the city."""
+    n = 0
+    for rec in conts:
+        for crec in rec['cities']:
+            res = by_id[crec['area']]['res']
+            ex = res.get('exit')
+            if not ex:
+                continue
+            at = tuple(ex['at'])
+            for t in {id(q): q for q in (tiles.get(at), res['tiles'].get(at)) if q}.values():
+                keep = [it for it in t['items'] if it[1].get('aid') != ex['aid']]
+                n += len(keep) != len(t['items'])
+                t['items'] = keep
+            res['exit'] = None
+    return n
+
+
+WAYPOINT_SEAL = 36985   # our waypoint seal (owner_decor.csv): 3 x 3, walkable, drawn up and left of its tile
+SEAL_DOOR = 2           # tiles a seal keeps off a door
+SEAL_NPC = 4            # tiles between the middle of a seal and an NPC at least
+SEAL_START = 5          # tiles between a hunt's start and its seal at most (campaign_config.lua startRadius)
+
+
+def seal_tiles(crec):
+    """the 3 x 3 tiles of a city's waypoint seal, [] without one"""
+    w = crec.get('waypoint')
+    return [(w[0] + dx, w[1] + dy, w[2]) for dy in (-1, 0, 1) for dx in (-1, 0, 1)] if w else []
+
+
+def place_waypoints(conts, by_id, tiles, walk, world_npcs, E):
+    """O1197 (owner 2026-12-27: "Deixe um waypoint. Use um sprite bem óbvio"): one waypoint seal on the plaza of every city, the
+    free 3 x 3 nearest to the plaza's middle, off the doors, off the talk ring of every NPC and off the tiles the servers' placers use round the temple. The
+    middle goes to crec['waypoint'] (campaign.lua makes the nine tiles open the travel window) -> the city object rows"""
+    out = []
+    for rec in conts:
+        for crec in rec['cities']:
+            cres = by_id[crec['area']]['res']
+            pz = cres['zrect']['plaza']
+            z = pz[4]
+            mx, my = (pz[0] + pz[2]) / 2, (pz[1] + pz[3]) / 2
+            temple = crec['temple']
+            doors = [d for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ()) if d[2] == z]
+
+            npcs = [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
+
+            def fits(c):
+                if any(_cheb(c, n) < SEAL_NPC for n in npcs):
+                    return False
+                for t in seal_tiles(dict(waypoint=c)):
+                    tile = tiles.get(t)
+                    if t not in walk or not tile or tile['items'] or not tile.get('flags', 0) & PC.FLAG_PZ:
+                        return False
+                    if max(abs(t[0] - temple[0]), abs(t[1] - temple[1])) < TEMPLE_CLEAR:
+                        return False
+                    if any(max(abs(t[0] - d[0]), abs(t[1] - d[1])) < SEAL_DOOR for d in doors):
+                        return False
+                return True
+            spots = [(x, y, z) for y in range(pz[1] + 2, pz[3] - 1) for x in range(pz[0] + 2, pz[2] - 1)]
+            spots.sort(key=lambda c: (abs(c[0] - mx) + abs(c[1] - my), c[1], c[0]))
+            got = next((c for c in spots if fits(c)), None)
+            if got is None:
+                E('%s: no free 3 x 3 on the plaza for the waypoint' % crec['area'])
+                continue
+            crec['waypoint'] = got
+            at = (got[0] + 1, got[1] + 1, z)
+            tiles[at]['items'].append((WAYPOINT_SEAL, {}))
+            out.append(dict(city=crec['id'], kind='waypoint', item=WAYPOINT_SEAL, aid=0, at=list(at),
+                            strip=[list(t) for t in seal_tiles(crec)]))
+    return out
+
+
+def zone_seal_spot(start, tiles, walk):
+    """the middle of the seal beside a start: the nearest free 3 x 3, else (a start under leaves and pebbles) the walkable one with the
+    least loose decoration, which the seal covers; never a tile with an id, a floor change or a portal. None without one"""
+    ring = sorted(((dx, dy) for dx in range(-SEAL_START, SEAL_START + 1) for dy in range(-SEAL_START, SEAL_START + 1)
+                   if max(abs(dx), abs(dy)) >= 2), key=lambda d: (max(abs(d[0]), abs(d[1])), abs(d[0]) + abs(d[1]), d[1], d[0]))
+    best = None
+    for dx, dy in ring:
+        c = (start[0] + dx, start[1] + dy, start[2])
+        nine = seal_tiles(dict(waypoint=c))
+        if not all(t in walk and WG.free(tiles, t) and not any(a for _i, a in tiles[t]['items']) for t in nine):
+            continue
+        loose = sum(len(tiles[t]['items']) for t in nine)
+        if best is None or loose < best[0]:
+            best = (loose, c)
+        if not loose:
+            break
+    return best and best[1]
+
+
+def place_zone_waypoints(zones, tiles, walk, E):
+    """O1197 (owner 2026-12-27: "Todos os waypoints serão com ele"): the same seal at the start of every copy of every hunt, the free
+    3 x 3 nearest to the start and beside it (an arrival does not land on it), inside the start area that unlocks the
+    waypoint. The middle goes to the copy's record -> the object rows"""
+    out = []
+    for z in zones:
+        for cp in z['copies']:
+            got = zone_seal_spot(cp['start'], tiles, walk)
+            if got is None:
+                E('%s: no free 3 x 3 beside the start for the waypoint' % cp['area'])
+                continue
+            cp['waypoint'] = list(got)
+            at = (got[0] + 1, got[1] + 1, got[2])
+            tiles[at]['items'].append((WAYPOINT_SEAL, {}))
+            out.append(dict(city=None, zone=z['id'], copy=cp['copy'], kind='waypoint', item=WAYPOINT_SEAL, aid=0, at=list(at),
+                            strip=[list(t) for t in seal_tiles(dict(waypoint=got))]))
+    return out
+
+
+def exit_rows(areas, tiles):
+    """O1197: the exit portals left in the world, for the text over them (campaign.lua placeLabels)"""
+    return sorted(list(e['at']) for e in (a['res'].get('exit') for a in areas)
+                  if e and any(a.get('aid') == e['aid'] for _i, a in (tiles.get(tuple(e['at'])) or {'items': ()})['items']))
 
 
 # ================================================================================================= NPCs
@@ -2409,6 +2625,7 @@ def ground_spawns(areas, tiles, walk, reached, ways=()):
         if not res.get('spawns') and not res.get('boss'):
             continue
         good = {t for t in res['walk'] if t in walk and t in reached}
+        ends = landings_of(res) if a['kind'] == 'zone' else []
 
         def stands(s, on):
             spots = [t for t in ((s['x'] + dx, s['y'] + dy, s['z']) for dx, dy in near) if t in on]
@@ -2425,6 +2642,8 @@ def ground_spawns(areas, tiles, walk, reached, ways=()):
             for dx, dy in ring:
                 t = (s['x'] + dx, s['y'] + dy, s['z'])
                 if t not in good or t in ways or t in taken - mine or tiles[t]['flags'] & PC.FLAG_PZ:
+                    continue
+                if near_landing(t, ends, LANDING_CLEAR + 1):    # O1187: the pack's other monsters stand a tile round it
                     continue
                 q = dict(s, x=t[0], y=t[1])
                 n = sum(1 for u in stands(q, good) if u not in taken or u in mine)
@@ -3091,7 +3310,7 @@ def post_ring(at, ring=POST_RING):
     return [(at[0] + dx, at[1] + dy, at[2]) for dy in range(-ring, ring + 1) for dx in range(-ring, ring + 1) if dx or dy]
 
 
-def open_post(cres, tiles, walk, used):
+def open_post(cres, tiles, walk, used, plaza=False):
     """the spot of an OPEN_POSTS NPC: a tile of a market zone (else of the plaza) whose POST_RING ring is walkable, empty
     and off every building, NPC_GAP from every NPC spot; the one nearest the zone's middle -> the tile or None"""
     foot = set()
@@ -3100,6 +3319,8 @@ def open_post(cres, tiles, walk, used):
         foot.update(tuple(k) for k in b.get('outside') or ())
     zr = cres['zrect']
     zones = sorted(z for z in zr if z == 'market' or z.startswith('market_')) + ['plaza']
+    if plaza:
+        zones = ['plaza'] + zones[:-1]       # O1194: the first city's quest giver stands where a new character comes out
     for zid in zones:
         if zid not in zr:
             continue
@@ -3178,7 +3399,7 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
             for row in city_shop_rows(city_levels(spec), crec['town'] - 1, crec['wandering_paths']):
                 npc = row[0]
                 if npc in OPEN_POSTS:
-                    at = open_post(cres, tiles, walk, used)
+                    at = open_post(cres, tiles, walk, used, plaza=crec['town'] == 1)
                     if at is None:
                         E('%s: no open post on the market or the plaza for the NPC %s' % (crec['area'], npc))
                         continue
@@ -3300,7 +3521,7 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E):
             busy = [tuple(p['at']) for p in crec['tp_portals']] + [tuple(crec['landing']), tuple(crec['temple'])] \
                 + [tuple(n['at']) for n in crec['npcs']] + [tuple(n['at']) for n in world_npcs if n.get('city') == crec['id']]
             doors = [tuple(d) for r in cres['buildings'] for d in list(r['door']) + list(r.get('outside') or ())]
-            busy = [b for b in busy if b[2] == z]
+            busy = [b for b in busy + seal_tiles(crec) if b[2] == z]
             placed = []
 
             def free_tile(t):
@@ -3619,6 +3840,9 @@ def npc_level_faults(world, levels=None):
     cam = world['campaign']
     levels = npc_levels() if levels is None else levels
     lv_of = {c['id']: city_level_of(cam, c) for c in cam.get('cities') or ()}
+    order = sorted(set(lv_of.values()))       # O1194: an NPC the menu covers stands in a later city
+    levels = {n: (max(s, order[min(MENU_NPCS[n][1], len(order) - 1)]) if order and n in MENU_NPCS else s, src)
+              for n, (s, src) in levels.items()}
     where = {}
     for c in cam.get('cities') or ():
         for sh in c.get('shops') or ():
