@@ -206,7 +206,8 @@ class Live(unittest.TestCase):
         import datspr
         pair = self.pair()
         lua = ('\teffects = {\n\t\tnsf_long = {id = 1},\n\t\tnsf_spark = {id = 2},\n%s\t},\n\tmissiles = {\n\t\tnsf_shot = {id = 1},\n\t},\n')
-        old = N.LIST, N.SENT, CC.load_bar, datspr.Dat, datspr.Spr
+        old = N.LIST, N.SENT, CC.load_bar, datspr.Dat, datspr.Spr, N.DOOR
+        N.DOOR = None
         with tempfile.TemporaryDirectory() as d:
             try:
                 N.LIST, N.SENT = os.path.join(d, 'l.csv'), os.path.join(d, 's.lua')
@@ -232,7 +233,42 @@ class Live(unittest.TestCase):
                 self.assertEqual(rc, 1)
                 self.assertIn('effect 3: fails and is not on the list: empty', out)
             finally:
-                N.LIST, N.SENT, CC.load_bar, datspr.Dat, datspr.Spr = old
+                N.LIST, N.SENT, CC.load_bar, datspr.Dat, datspr.Spr, N.DOOR = old
+
+
+class Layers(unittest.TestCase):
+    """a table the door loads over the pack table swaps a figure: the new id is measured too"""
+
+    def test_swapped_figure(self):
+        import craft_check as CC
+        import datspr
+        pair = T.FakePair().add('e', {(0, 0): [T.shaded(r=11)] * 8}).add('e', {(0, 0): [T.dots(0)]})
+        files = {'pack.lua': '\teffects = {\n\t\tnsf_a = {id = 1},\n\t},\n\tmissiles = {\n\t},\n',
+                 'door.lua': 'pcall(dofile, "data/lib/more.lua")\n-- "data/lib/gone_ids.lua"\n',
+                 'more.lua': 'pcall(dofile, "data/lib/new_ids.lua")\n',
+                 'new_ids.lua': '\tpair = 122,\n\teffects = {\n\t\tnsf_a = {id = 2},\n\t},\n'}
+        old = N.LIST, N.SENT, N.DOOR, N.PAIR, CC.load_bar, datspr.Dat, datspr.Spr
+        with tempfile.TemporaryDirectory() as d:
+            try:
+                for n, text in dict(files, **{'l.csv': N.list_text({})}).items():
+                    with open(os.path.join(d, n), 'w', encoding='utf-8', newline='\n') as f:
+                        f.write(text)
+                N.LIST, N.SENT, N.DOOR = (os.path.join(d, n) for n in ('l.csv', 'pack.lua', 'door.lua'))
+                CC.load_bar, datspr.Dat, datspr.Spr = lambda: {'kinds': {'effect': {'check': {}}}}, lambda _p: pair, lambda _p: pair
+                N.PAIR = 121
+                self.assertEqual(N.sent_now(), {('effect', 1): {'a'}})
+                N.PAIR = 122
+                self.assertEqual(N.sent_now(), {('effect', 1): {'a'}, ('effect', 2): {'a'}})
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    self.assertEqual(N.main(['live', 'DAT', 'SPR']), 1)
+                self.assertIn('effect 2: fails and is not on the list', out.getvalue())
+            finally:
+                N.LIST, N.SENT, N.DOOR, N.PAIR, CC.load_bar, datspr.Dat, datspr.Spr = old
+
+    def test_the_real_door(self):
+        names = {os.path.basename(p) for p in N.door_tables(N.DOOR)}
+        self.assertLessEqual({'chaos_spellcraft4_spell_ids.lua', 'chaos_mega5_fx_ids.lua'}, names)
 
 
 class Committed(unittest.TestCase):
@@ -248,9 +284,9 @@ class Committed(unittest.TestCase):
         self.assertIn('spells/chaos/samurai/falling_petal_counter.lua', new)
 
     def test_accepted_only_by_the_owner(self):
-        # the owner's decisions of 2026-12-22; an id joins this line only with a new one of theirs
+        # the owner's decisions of 2026-12-22 and 2026-12-26 (9779, Hollow Momentum); an id joins this line only with a new one of theirs
         entries, _bad = N.read_list(N.read(N.LIST))
-        effects = (7503, 7522, 7536, 7626, 8761, 8998, 9009, 9010, 9011, 9013)
+        effects = (7503, 7522, 7536, 7626, 8761, 8998, 9009, 9010, 9011, 9013, 9779)
         missiles = (269, 277, 279, 283, 294, 299, 301, 330, 338, 339, 353)
         self.assertEqual({k for k, e in entries.items() if e['status'] == 'accepted'},
                          {('effect', i) for i in effects} | {('missile', i) for i in missiles})

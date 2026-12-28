@@ -17809,8 +17809,17 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   on a generated world. A band with no boss of the pool on the map gets a hunt in its place. A spawn file that is missing, empty, unreadable or
   without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
   the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
-  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. The board does not look at what the character has opened: Acts I to VI are open on foot, but the Confins are sealed by a
-  boss each, and most contracts of level 500 and more name a monster of the Confins. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
+  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
+- **Closed zones (O1262, owner 2026-12-28).** The board is the same for everyone. A contract whose monster lives only in acts the character may
+  not enter yet (the chapters of the Confins, `campaign_core.lua` `K.actOpen`) is another one for that character, free: no reroll is spent. The
+  window shows it before it is taken and says so once a day in a line of text; the `board` message names the board's monster in `closed`, for a
+  client that marks it. `B.openContract` picks, in this order: an open monster of the band with the same type and elite tier; a hunt for a boss;
+  the same from the nearest lower band that has one, with the reward of the contract's own band. When nothing is open at all, taking it is
+  refused with the reason. The pick depends only on the day and on the acts that are open, so giving it up and taking it again gives the same
+  one. A bought reroll stays in open acts too. `B.mapActs` reads once, at the startup, in which act each monster lives; the land between the
+  zones counts as the nearest zone's act. Contracts already taken stay. Computed over a year: with no chapter open 36% / 90% / 100% of the
+  contracts of levels 300 / 500 / 800 are closed, and all of those of level 800 come from the band below. Below level 300 none is. Tests:
+  `tests/bounty_zones_test.lua` (`stats` prints the figures).
 - **Accepting and progress.** Up to 3 contracts at once (`maxActive`); finished ones free the slot but cannot be taken
   again that day; Abandon drops one (progress lost). A kill counts for the players who made it (last hit and most damage,
   a summon's kill for its master) and for their party members within 30 tiles on the same floor (`partyRange`); each

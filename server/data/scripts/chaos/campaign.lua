@@ -130,6 +130,8 @@ local function actMask(player)
 	return storage(player, ST.acts)
 end
 
+X.actMask = actMask -- the acts whose boss the character killed (bounty.lua, O1262)
+
 local function waypointValues(player)
 	local v = {}
 	for i = 0, ST.waypointKeys - 1 do
