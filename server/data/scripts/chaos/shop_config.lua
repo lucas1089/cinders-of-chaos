@@ -485,7 +485,7 @@ local cfg = {
 				-- scrolls bought earlier keep working (shop_services.lua)
 				-- store pouches (pouches.lua, pouches_config.lua): items, one of each per character, store-bound
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "loot", icon = 32081, cost = 250, name = "Loot Bag",
-					description = "Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground."},
+					description = "Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces and uniques fly to the ground unless you tick them in its settings."},
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "orbs", icon = 32082, cost = 200, name = "Orbs Pouch",
 					description = "100 slots, store-bound. Collects orbs, whetstones, rune shards and gems while carried (no gems with a Gem Pouch)."},
 				{kind = "service", service = "pouch", accountDiscount = 50, pouch = "keys", icon = 32083, cost = 150, name = "Rift Key Pouch",

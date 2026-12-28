@@ -682,8 +682,9 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_support_runes_art.py icons --check
           python3 -I client/tools/sprites/gen_support_runes_art_test.py
           python3 -I server/tools/install_supports_test.py
-          # the jewelry looks of pair 35 (icon set picks): things file, atlas size and chaos_jewelry.lua bases agree
+          # the 29 ring and necklace looks (nine PixelLab pictures, twenty drawn by code, O1241): atlas, things file and chaos_jewelry.lua bases agree
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art.py build --check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_jewelry_art_test.py
           # the owner's art of pair 26 (monster looks, wings, decoration): sheets, things file and picks match the spec
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_owner_art.py build --check
           python3 -I client/tools/sprites/gen_owner_art_test.py
@@ -4445,16 +4446,44 @@ jobs:
         with:
           path: chaos
 
-      - name: Check out the live pair (read only)
+      - name: Check out the base server (read only)
         uses: actions/checkout@v4
         with:
           ref: windows-assets
           path: assets
           sparse-checkout: |
-            things
             server
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
+
+      - name: Check out the live pair (read only)
+        uses: actions/checkout@v4
+        with:
+          ref: windows-assets
+          path: assets-pair
+          sparse-checkout: |
+            things
+            SHA256SUMS.parts
+          sparse-checkout-cone-mode: true
+
+      # a pull request is held to the pair it declares, so a pair published for one pull request does not turn the others red;
+      # a push to main is held to the published tip, so main stays red until it declares that pair (O1265). Only a commit of
+      # the history of windows-assets is taken
+      - name: A pull request takes the pair it declares
+        run: |
+          set -euo pipefail
+          ref=$(python3 -I chaos/server/tools/client_pair.py assets-ref "$GITHUB_EVENT_NAME")
+          cd assets-pair
+          if [ "$ref" != windows-assets ] && [ "$ref" != "$(git rev-parse HEAD)" ]; then
+            tip=$(git rev-parse HEAD)
+            git fetch --quiet --no-tags --unshallow --filter=blob:none origin refs/heads/windows-assets
+            if ! git merge-base --is-ancestor "$ref" "$tip"; then
+              echo "::error::PAIR_ASSETS_COMMIT $ref of server/tools/client_pair.py is not a commit of windows-assets"
+              exit 1
+            fi
+            git checkout --quiet --detach "$ref"
+          fi
+          git log -1 --format='pair of windows-assets %h: %s'
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
       - name: Every engine src-patch applies to the real base server, waiting list of 0106, missiles of 0107 and melee skill of 0108 compiled and run
@@ -4496,9 +4525,10 @@ jobs:
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |
           set -euo pipefail
-          # the step above checked the sums of every file of assets/
+          (cd assets-pair && sha256sum --ignore-missing -c SHA256SUMS.parts)
           mkdir -p "$RUNNER_TEMP/pair"
-          cat assets/things/things-1098.tar.xz.part* | xz -d | tar -xf - -C "$RUNNER_TEMP/pair"
+          cat assets-pair/things/things-1098.tar.xz.part* | xz -d | tar -xf - -C "$RUNNER_TEMP/pair"
+          python3 -I chaos/server/tools/client_pair.py assets-check "$RUNNER_TEMP/pair/Tibia.dat"
           python3 -m venv /tmp/fxenv
           /tmp/fxenv/bin/pip install --quiet pillow==12.3.0 numpy==2.5.3
           bash chaos/tools/ci/apt_install.sh luajit
@@ -4620,6 +4650,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_idle_breath.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The effect, missile and item fixes of the pair 121 audits sit at their ids (fix_fx_p122.py live, pair 122, O1034; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/fix_fx_p122.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # The 29 ring and necklace looks sit at their ids (gen_jewelry_art.py live, O1241; the twenty drawn ones pending until pair 126)
+          /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_jewelry_art.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The Crimson Lich and the Stormguard sit at their ids (gen_banana_monsters.py live, pair 118, O948; pending before)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_banana_monsters.py live "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # The seventeen recoloured donor monsters sit at their ids (gen_donor2_monsters.py live, pair 122, O1062; pending before)

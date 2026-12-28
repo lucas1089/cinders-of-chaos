@@ -1,33 +1,28 @@
 #!/usr/bin/env python3
-"""The looks of the 29 jewelry loot bases (10 rings, 19 necklaces; server/data/lib/chaos_jewelry.lua `J.bases`), cut
-from a free icon set and written as the 32 px atlas art_import/jewelry.png (29 x 1 tiles, in `look` order) and the
-things file art_import/jewelry.csv that import_art_things.py appends (pair 35, client ids 38612..38640; client/MANIFEST.md
-"Jewelry looks (pair 35)").
+"""The looks of the 29 jewelry loot bases (10 rings, 19 necklaces; server/data/lib/chaos_jewelry.lua `J.bases`) as the
+32 px atlas art_import/jewelry.png (29 x 1 tiles, in `look` order) and the things file art_import/jewelry.csv
+(client ids 38612..38640; client/MANIFEST.md "Jewelry looks (pair 35)").
 
-python3 -I gen_jewelry_art.py build [--src SHEET] [--check] [--preview DIR]
+python3 -I gen_jewelry_art.py build [--check] [--preview DIR]
+python3 -I gen_jewelry_art.py pair DAT SPR OUT     # pair 125 with the looks of CODE redrawn in place (redraw_items.py)
+python3 -I gen_jewelry_art.py live DAT SPR         # the pair draws the 29 looks (CODE: pending while PAIR_ASSETS < 126)
 
-Owner request 2026-10-22: "use sprites de rings e necklaces dos nossos assets". The source is the free fantasy icon set
-of docs/CREDITS.md (internal label `set35 icons`, the 32 x 32 full sheet: 16 x 137 cells of 32 px; Drive file id and
-md5 in SOURCE). That sheet is its 16 px art doubled pixel for pixel (checked: every 2 x 2 block is one colour), so each
-pick takes the 16 px cell (every other pixel) and doubles it with Scale2x (pack30lib.scale2x, as the importer does for
-16 px art): no colour is changed, nothing is traced or redrawn. Imported art stays as it is (docs/SPRITE_STYLE.md),
-so `style_check.py` is not run on it. Nine looks (PIXELLAB, owner 2026-11-02) are PixelLab pictures committed as
-art_import/jewelry_pixellab/<server id>.png instead; `--check` compares their atlas cells even without --src.
+Nine looks (PIXELLAB, owner 2026-11-02) are PixelLab pictures committed as art_import/jewelry_pixellab/<server id>.png.
+The other twenty (CODE) are drawn by jewelry_code_art.py (O1241, owner 2026-12-28 "arte do amuleto muito ruim"): the
+cuts of a free icon set they wore since pair 35 did not show what the item's name says. Ids, flags and names stay.
 
-`build --src SHEET` cuts the picks of PICKS and writes the atlas and the things file. `build --check` (CI) compares the
-things file with PICKS and chaos_jewelry.lua (server id, client id, name, order) and the atlas's size; with --src it
-also rebuilds the atlas and compares it pixel for pixel. Writes nothing then. `--preview DIR` writes the looks at 4x
+`build` writes the atlas and the things file, no source sheet is needed. `build --check` (CI) compares both with the
+committed files, and PICKS with chaos_jewelry.lua (server id, client id, order). `--preview DIR` writes the looks at 4x
 on a light and a dark ground. Deterministic.
 
 Flags: `copy:<stock client id>` (the base item's own look of pair 34: pickupable, moveable and the rest as before);
 mode replace with the server id, so the importer's manifest maps the stock item to its new look. The server points
-the items.otb nodes at them (server/tools/patch_base_jewelry.py, install step `jewelry`).
-"""
-import argparse, csv, hashlib, io, os, re, sys
+the items at the new looks with server/tools/patch_base_jewelry.py (install step `jewelry`)."""
+import argparse, csv, io, os, re, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 from PIL import Image
-import pack30lib as P
+import jewelry_code_art
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(HERE)))
@@ -36,49 +31,48 @@ ATLAS = os.path.join(ART, 'jewelry.png')
 THINGS = os.path.join(ART, 'jewelry.csv')
 LIB = os.path.join(ROOT, 'server', 'data', 'lib', 'chaos_jewelry.lua')
 FIRST_CLIENT_ID = 38612   # after the last item of pair 34 (38611)
-CELL = 32                 # the sheet's grid; the art is 16 px doubled
-SOURCE = {'drive_id': '1ngMAdCvwGdehhd5RrR1BloVNY6ZhoeZt', 'md5': 'bd6c96e2e925372fe655d16b4d69d91f',
-          'size': (512, 4384)}
 
-# server id, things name, sheet row, sheet column, stock client id (flags copied from it)
+# server id, things name, stock client id (flags copied from it)
 PICKS = (
-    (2168, 'life ring', None, None, 3052),         # PIXELLAB: silver band, green heart
-    (2166, 'power ring', 115, 4, 3050),            # gold band, ruby
-    (2207, 'sword ring', None, None, 3091),        # PIXELLAB: steel band, sword crest
-    (2208, 'axe ring', None, None, 3092),          # PIXELLAB: bronze band, axe crest
-    (2209, 'club ring', None, None, 3093),         # PIXELLAB: dark iron band, garnet
-    (2214, 'ring of healing', None, None, 3098),   # PIXELLAB: white gold band, pink gem
-    (6300, 'death ring', 115, 5, 6299),            # violet band, green gem
-    (18408, 'prismatic ring', 136, 10, 16114),     # gold band, blue gem
-    (28691, 'ring of temptation', 136, 9, 26035),  # gold signet, red stone
-    (26808, 'butterfly ring', 136, 12, 24152),     # gold band, blue gem cluster
-    (2172, 'bronze amulet', 115, 7, 3056),         # copper chain, green drop
-    (2200, 'protection amulet', 129, 0, 3084),     # leather cord, green stone
-    (2161, 'strange talisman', 129, 1, 3045),      # cord, bone charm
-    (2170, 'silver amulet', 115, 10, 3054),        # silver chain, amber drop
-    (2201, 'dragon necklace', 115, 8, 3085),       # copper chain, red drop
-    (2198, 'elven amulet', 136, 7, 3082),          # gold chain, blue drop
-    (2199, 'garlic necklace', 129, 2, 3083),       # bead string
-    (7887, 'terra amulet', None, None, 814),       # PIXELLAB: bronze chain, emerald in leaves
-    (7888, 'glacier amulet', None, None, 815),     # PIXELLAB: silver chain, ice crystal
-    (7889, 'lightning pendant', None, None, 816),  # PIXELLAB: gold chain, lightning bolt
-    (7890, 'magma amulet', None, None, 817),       # PIXELLAB: dark chain, magma drop
-    (24851, 'onyx pendant', 136, 6, 22195),        # gold loop, dark beads
-    (15403, 'necklace of the deep', 136, 0, 13990),  # blue chain, gold drop
-    (18402, 'gill necklace', 136, 2, 16108),       # blue chain, gold clasp
-    (18407, 'prismatic necklace', 115, 9, 16113),  # copper chain, blue drop
-    (27652, 'exotic amulet', 136, 4, 24996),       # gold chain, amber stone
-    (26807, 'foxtail amulet', 136, 3, 24151),      # blue chain, gold claws
-    (27251, 'rainbow necklace', 136, 1, 24595),    # blue chain, gold claws and gem
-    (27215, 'cobra amulet', 136, 5, 24559),        # gold chain, blue gem
+    (2168, 'life ring', 3052),              # PIXELLAB: silver band, green heart
+    (2166, 'power ring', 3050),             # CODE: gold, big ruby
+    (2207, 'sword ring', 3091),             # PIXELLAB: steel band, sword crest
+    (2208, 'axe ring', 3092),               # PIXELLAB: bronze band, axe crest
+    (2209, 'club ring', 3093),              # PIXELLAB: dark iron band, garnet
+    (2214, 'ring of healing', 3098),        # PIXELLAB: white gold band, pink gem
+    (6300, 'death ring', 6299),             # CODE: iron, skull with green eyes
+    (18408, 'prismatic ring', 16114),       # CODE: silver, stone of six colours
+    (28691, 'ring of temptation', 26035),   # CODE: gold, red apple
+    (26808, 'butterfly ring', 24152),       # CODE: gold, blue butterfly
+    (2172, 'bronze amulet', 3056),          # CODE: bronze disc with a star
+    (2200, 'protection amulet', 3084),      # CODE: blue shield, silver cross
+    (2161, 'strange talisman', 3045),       # CODE: cord, bone triangle, violet eye
+    (2170, 'silver amulet', 3054),          # CODE: crescent moon, blue gem
+    (2201, 'dragon necklace', 3085),        # CODE: dragon's eye
+    (2198, 'elven amulet', 3082),           # CODE: silver chain, leaf
+    (2199, 'garlic necklace', 3083),        # CODE: cord, bulbs
+    (7887, 'terra amulet', 814),            # PIXELLAB: bronze chain, emerald in leaves
+    (7888, 'glacier amulet', 815),          # PIXELLAB: silver chain, ice crystal
+    (7889, 'lightning pendant', 816),       # PIXELLAB: gold chain, lightning bolt
+    (7890, 'magma amulet', 817),            # PIXELLAB: dark chain, magma drop
+    (24851, 'onyx pendant', 22195),         # CODE: gold, black stone
+    (15403, 'necklace of the deep', 13990), # CODE: blue chain, shell and pearl
+    (18402, 'gill necklace', 16108),        # CODE: cord, fin
+    (18407, 'prismatic necklace', 16113),   # CODE: silver chain, stone of six colours
+    (27652, 'exotic amulet', 24996),        # CODE: gold chain, three feathers
+    (26807, 'foxtail amulet', 24151),       # CODE: gold chain, fox tail
+    (27251, 'rainbow necklace', 24595),     # CODE: beads of six colours
+    (27215, 'cobra amulet', 24559),         # CODE: gold cobra, green belly
 )
 # Owner 2026-11-02 ("a arte do necklace nao tem nada a ver com um necklace"; "substitua esses"; "se baseie mais nos outros
 # itens que ficaram"; "aprovo as joias"): the sheet's loose gems, round eye, chain links and bare bands read as no necklace
 # or ring. These nine looks are PixelLab pictures (create_image_pro 32 x 32, our own prompts, the themed gear set rings and
 # amulets as the style image), committed as art_import/jewelry_pixellab/<server id>.png and used as they are (only the
 # colour under fully transparent pixels is cleared). Job id and the recut candidate: art_import/jewelry_sources.csv.
+# The other twenty are CODE since pair 126 (O1241).
 PIXELLAB_DIR = os.path.join(ART, 'jewelry_pixellab')
 PIXELLAB = (2168, 2207, 2208, 2209, 2214, 7887, 7888, 7889, 7890)
+CODE = tuple(jewelry_code_art.ART)   # drawn by code
 HEADER = ['key', 'cat', 'kind', 'name', 'atlas', 'x', 'y', 'w', 'h', 'patterns', 'phases', 'flags', 'mode',
           'server_id', 'extra']
 
@@ -99,7 +93,7 @@ def things_text():
     out = io.StringIO()
     w = csv.writer(out, lineterminator='\n')
     w.writerow(HEADER)
-    for k, (sid, name, _r, _c, stock) in enumerate(PICKS):
+    for k, (sid, name, stock) in enumerate(PICKS):
         w.writerow(['jewelry_%d' % sid, 'item', 'look', name, 'jewelry', k * 32, 0, 1, 1, 1, 1, 'copy:%d' % stock,
                     'replace', sid, ''])
     return out.getvalue()
@@ -117,28 +111,9 @@ def pixellab_tile(sid):
     return a
 
 
-def cut(sheet):
-    """the atlas (32 x 29*32 RGBA) from the full 32 px sheet and the PixelLab looks"""
-    if sheet.shape[1] != SOURCE['size'][0] or sheet.shape[0] != SOURCE['size'][1]:
-        raise ArtError('sheet %dx%d, expected %dx%d' % ((sheet.shape[1], sheet.shape[0]) + SOURCE['size']))
-    tiles = []
-    for sid, _n, r, c, _s in PICKS:
-        if sid in PIXELLAB:
-            tiles.append(pixellab_tile(sid))
-            continue
-        cell = sheet[r * CELL:(r + 1) * CELL, c * CELL:(c + 1) * CELL]
-        half = cell[0::2, 0::2]
-        if not (half.repeat(2, 0).repeat(2, 1) == cell).all():
-            raise ArtError('cell %d,%d (%d) is not 16 px art doubled' % (r, c, sid))
-        if set(np.unique(half[..., 3])) - {0, 255}:
-            raise ArtError('cell %d,%d (%d) has soft alpha' % (r, c, sid))
-        half = half.copy()
-        half[half[..., 3] == 0] = 0
-        t = P.scale2x(half)
-        if not t[..., 3].any():
-            raise ArtError('cell %d,%d (%d) is empty' % (r, c, sid))
-        tiles.append(t)
-    return np.concatenate(tiles, axis=1)
+def atlas_picture():
+    """the atlas (32 x 29*32 RGBA)"""
+    return np.concatenate([pixellab_tile(p[0]) if p[0] in PIXELLAB else jewelry_code_art.tile(p[0]) for p in PICKS], axis=1)
 
 
 def check_spec():
@@ -147,16 +122,13 @@ def check_spec():
     lib = lib_bases()
     if [s for s, _l, _k in lib] != [p[0] for p in PICKS]:
         out.append('PICKS and chaos_jewelry.lua J.bases name other server ids or another order')
-    if [k for _s, _l, k in lib] != [p[4] for p in PICKS]:
+    if [k for _s, _l, k in lib] != [p[2] for p in PICKS]:
         out.append('PICKS and chaos_jewelry.lua J.bases name other stock client ids')
     want = list(range(FIRST_CLIENT_ID, FIRST_CLIENT_ID + len(PICKS)))
     if [l for _s, l, _k in lib] != want:
         out.append('chaos_jewelry.lua looks are not %d..%d in order' % (want[0], want[-1]))
-    cells = [(p[2], p[3]) for p in PICKS if p[0] not in PIXELLAB]
-    if any((p[2] is None) != (p[0] in PIXELLAB) for p in PICKS):
-        out.append('a pick has no sheet cell but is no PIXELLAB look, or the other way round')
-    if len(set(cells)) != len(cells):
-        out.append('two picks share a cell')
+    if sorted(PIXELLAB + CODE) != sorted(p[0] for p in PICKS):
+        out.append('PIXELLAB and CODE do not name every pick once')
     return out
 
 
@@ -185,62 +157,87 @@ def preview(atlas, outdir):
     print('preview', p)
 
 
-def load_sheet(path):
-    data = open(path, 'rb').read()
-    md5 = hashlib.md5(data).hexdigest()
-    if md5 != SOURCE['md5']:
-        raise ArtError('%s: md5 %s, expected %s' % (path, md5, SOURCE['md5']))
-    return np.array(Image.open(io.BytesIO(data)).convert('RGBA'))
+def client_id(sid):
+    return FIRST_CLIENT_ID + [p[0] for p in PICKS].index(sid)
 
 
-def main():
+def redraw(dat, spr, out):
+    """the pair with the CODE looks in place: ids, flags and every other thing stay (redraw_items.py proves it)"""
+    import redraw_items
+    with tempfile.TemporaryDirectory() as tmp:
+        args = ['--dat', dat, '--spr', spr, '--out-dir', out]
+        for sid in CODE:
+            png = os.path.join(tmp, '%d.png' % sid)
+            Image.fromarray(jewelry_code_art.tile(sid), 'RGBA').save(png)
+            args += ['--item', '%d=%s' % (client_id(sid), png)]
+        return redraw_items.main(args)
+
+
+def live(dat, spr, assets=None):
+    """problems of a pair: a look that is not the atlas cell. The CODE looks wait for client_pair.PAIR_JEWELRY"""
+    from datspr import Dat, Spr
+    import import_donor_things as idt
+    import import_art_things as iat
+    sys.path.insert(0, os.path.join(ROOT, 'server', 'tools'))
+    import client_pair
+    assets = client_pair.PAIR_ASSETS if assets is None else assets
+    pending = assets < client_pair.PAIR_JEWELRY
+    items = {t.id: t for t in idt.parse_dat(Dat(dat).data, idt.OUR_KINDS)['item']}
+    sprites, out = Spr(spr), []
+    for sid, name, _stock in PICKS:
+        if pending and sid in CODE:
+            continue
+        t = items.get(client_id(sid))
+        ids = [i for g in t.groups for i in g['sprites']] if t else []
+        want = pixellab_tile(sid) if sid in PIXELLAB else jewelry_code_art.tile(sid)
+        have = sprites.sprite(ids[0]) if len(ids) == 1 else None
+        if have is None or not np.array_equal(have, iat.decoded(want)):
+            out.append('item %d (%s) is not the picture of the atlas' % (client_id(sid), name))
+    if pending:
+        print('live: %d looks pending, they join pair %d, PAIR_ASSETS is %d' % (len(CODE), client_pair.PAIR_JEWELRY, assets))
+    return out
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('cmd', choices=['build'])
-    ap.add_argument('--src', default=None, help='the 32 px full sheet of the icon set')
-    ap.add_argument('--check', action='store_true', help='compare with the committed files, write nothing')
-    ap.add_argument('--preview', default=None, help='a folder for jewelry.png at 4x')
-    a = ap.parse_args()
+    sub = ap.add_subparsers(dest='cmd', required=True)
+    b = sub.add_parser('build')
+    b.add_argument('--check', action='store_true', help='compare with the committed files, write nothing')
+    b.add_argument('--preview', default=None, help='a folder for jewelry.png at 4x')
+    for name in ('pair', 'live'):
+        c = sub.add_parser(name)
+        c.add_argument('dat')
+        c.add_argument('spr')
+        if name == 'pair':
+            c.add_argument('out')
+    a = ap.parse_args(argv)
+    if a.cmd == 'pair':
+        return redraw(a.dat, a.spr, a.out)
+    if a.cmd == 'live':
+        bad = live(a.dat, a.spr)
+        print('\n'.join(bad) or 'live: ok')
+        return 1 if bad else 0
     bad = check_spec()
-    for b in bad:
-        print('spec:', b)
+    for x in bad:
+        print('spec:', x)
     if bad:
         return 1
     things = things_text()
     try:
-        atlas = cut(load_sheet(a.src)) if a.src else None
+        atlas = atlas_picture()
     except ArtError as e:
         print('error:', e)
         return 1
     if a.check:
-        ok = True
+        stale = []
         if not os.path.exists(THINGS) or open(THINGS, encoding='utf-8').read() != things:
-            print('stale:', os.path.relpath(THINGS, HERE))
-            ok = False
-        if not os.path.exists(ATLAS):
-            print('missing:', os.path.relpath(ATLAS, HERE))
-            ok = False
-        else:
-            have = np.array(Image.open(ATLAS).convert('RGBA'))
-            if have.shape != (32, 32 * len(PICKS), 4):
-                print('atlas size %s, expected 32 x %d' % (have.shape[:2], 32 * len(PICKS)))
-                ok = False
-            elif atlas is not None and not np.array_equal(have, atlas):
-                print('stale:', os.path.relpath(ATLAS, HERE))
-                ok = False
-            else:
-                try:
-                    for k, p in enumerate(PICKS):
-                        if p[0] in PIXELLAB and not np.array_equal(have[:, k * 32:(k + 1) * 32], pixellab_tile(p[0])):
-                            print('stale: %s cell %d (jewelry_pixellab/%d.png)' % (os.path.relpath(ATLAS, HERE), k, p[0]))
-                            ok = False
-                except ArtError as e:
-                    print('error:', e)
-                    ok = False
-        print('jewelry looks up to date' if ok else 'run: python3 -I gen_jewelry_art.py build --src SHEET')
-        return 0 if ok else 1
-    if atlas is None:
-        print('build needs --src SHEET (the 32 px full sheet, md5 %s)' % SOURCE['md5'])
-        return 2
+            stale.append(THINGS)
+        if not os.path.exists(ATLAS) or not np.array_equal(np.array(Image.open(ATLAS).convert('RGBA')), atlas):
+            stale.append(ATLAS)
+        for path in stale:
+            print('stale:', os.path.relpath(path, HERE))
+        print('run: python3 -I gen_jewelry_art.py build' if stale else 'jewelry looks up to date')
+        return 1 if stale else 0
     with open(ATLAS, 'wb') as f:
         f.write(png_bytes(atlas))
     with open(THINGS, 'w', encoding='utf-8', newline='') as f:
