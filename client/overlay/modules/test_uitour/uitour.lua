@@ -451,6 +451,7 @@ local function storeHover(view, done)
       log('store hover: no card')
       return done()
     end
+    hideCards() -- before the hover: closing the How it works card at the picture would take the tooltip with it
     local leave = hoverOver(card)
     later(900, function()
       holdStill(view, 'cinders_store_hover', (tostring(card:getTooltip()):gsub('%s+', ' ')), function()

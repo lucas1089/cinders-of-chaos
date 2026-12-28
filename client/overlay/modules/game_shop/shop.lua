@@ -1323,7 +1323,8 @@ function addOffer(category, data, sel, parent, hero)
   end
   -- and what the offer is (O1242); a history line's text is on the card already
   local about = sel and tostring(data["description"] or '') or ''
-  card:setTooltip((cost and tr('%s (%s coins)', title, comma_value(cost)) or title) .. (about ~= '' and '\n' .. about or ''))
+  local shown = data["parts"] and tr(title) or title
+  card:setTooltip((cost and tr('%s (%s coins)', shown, comma_value(cost)) or shown) .. (about ~= '' and '\n' .. about or ''))
   if hero then
     card.sub:setText(tostring(data["description"] or ''))
   elseif sel then
