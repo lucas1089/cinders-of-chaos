@@ -7050,6 +7050,11 @@ patches show, behind `pcall` and `nil` guards. Check it in a build before it shi
   `--preview OUT.png` draws the bar with and without globes and the chat skin). `game_hotbar/images/hotbar_*.png`: body (nine-slice,
   border 20), slot and ready slot (44), key box (nine-slice, 4), detached circular socket and ring (56, `L.SOCKET_GAP = 16`, transparent outside the circle, adopted base bar background cleared), open and closed caps left and right, gem,
   handle, unread dot, chat and gear button sheets (3 states of 22); `game_floatchat/images/chat_*.png`: border (nine-slice, 10), icons; `game_chatpanel/images/chatpanel_handle.png`: the grip tab of the classic chat (3 states of 64 x 14).
+- Right click (O1205, owner 2026-12-28): a slot answers over its whole column (frame edge, key box, half the gap on each side,
+  down to the bottom of the bar; the Q and E sockets with their ring) and opens its own menu, the base one (Assign Spell,
+  Object, Text, Hotkey, Clear Action). Before, only the 36 px button did, and the edge, the number and the gap opened the
+  layout menu. The layout menu is on the grip, the gear and chat buttons and the ends of the bar; a left click on the gear
+  opens Layout options. Rule: `HotbarLogic.slotAt` (`hotbar_test.lua`), the glue in `hotbar_session_test.lua`.
 - Default potions (2026-12-18): once per hotkey set (`g_settings` node `chaos_hotbar_potions`), empty slot `1.13` (Q) defaults to Everfull Health Potion (`38645`, `UseOnYourself`) and empty slot `1.14` (E) defaults to Everfull Mana Potion (`38649`, `UseOnYourself`), preserving any existing player assignment.
 - pt-BR: 34 keys in `client_chaos_locale/pt_br.lua` (check_locales).
 
