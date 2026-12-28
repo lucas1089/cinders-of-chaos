@@ -1910,7 +1910,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Also pick up gear from"] = "Pegar também equipamento a partir de",
   -- game_lootfilter: the lean loot chain (O869)
   ["What happens to each drop (free)"] = "O que acontece com cada drop (grátis)",
-  ["Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards always explode."] = "Autoloot: vai para a mochila. Explodir: voa para o chão com um feixe. Mostrar / Esconder: fica na sacola de loot (Esconder escurece). Vender: vendido na hora, o ouro vai para o banco. O ouro é sempre recolhido; Lendário ou melhor, peças de set, únicos e cartas sempre explodem.",
+  ["Autoloot: into your backpack. Explode: flies to the ground with a beam. Show / Hide: stays in the loot bag (Hide dims it). Sell: sold at once, the gold to your bank. Gold is always taken; Legendary and better, set pieces, uniques and cards explode. A Loot Bag you carry takes what you tick in its settings, except from a row set to Hide, Explode or Sell."] = "Autoloot: vai para a mochila. Explodir: voa para o chão com um feixe. Mostrar / Esconder: fica na sacola de loot (Esconder escurece). Vender: vendido na hora, o ouro vai para o banco. O ouro é sempre recolhido; Lendário ou melhor, peças de set, únicos e cartas explodem. A Loot Bag que você carrega pega o que você marca nas configurações dela, menos o que estiver em Esconder, Explodir ou Vender.",
   ["A loot filter code: paste one and press Import, or press Export to copy yours."] = "Um código de filtro de loot: cole um e aperte Importar, ou aperte Exportar para copiar o seu.",
   ["Paste a loot filter code first."] = "Cole um código de filtro de loot primeiro.",
   ["Loot filter code copied: %s"] = "Código de filtro de loot copiado: %s",
@@ -2818,6 +2818,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Saved on your character at once."] = "Salvo no seu personagem na hora.",
   -- game_pouches/pouchesview.lua
   ["You have a %s. It collects while you carry it (backpack or a bag inside it)."] = "Você tem uma %s. Ela recolhe enquanto você a carrega (na mochila ou em uma bolsa dentro dela).",
+  ["Until you change a box here, your Loot Filter decides what the %s takes."] = "Até você mudar uma opção aqui, quem decide o que a %s pega é o seu Filtro de Loot.",
   ["You have no %s yet: Store > Convenience. These rules are kept for when you do."] = "Você ainda não tem uma %s: Store > Convenience. Estas regras ficam guardadas para quando tiver.",
   -- game_professions/professions.lua
   ["%s\nTool: %s\n%s gathered in total"] = "%s\nFerramenta: %s\n%s coletados no total",
