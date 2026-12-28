@@ -14908,10 +14908,10 @@
   "lootfilter": {
    "actions": [
     "peek",
+    "set",
     "take",
     "sound",
     "reset",
-    "set",
     "preset",
     "open",
     "export",
