@@ -188,7 +188,7 @@ Android client (O313) and Unity client (O433, `unity/`): on hold since 2026-12-0
  The clicks on the minimap (Ctrl+left for the quest guide, Alt+left and the middle button for a party mark) are taken in front of the base minimap's own release handler, which walks on a left click and ends the signal; Ctrl+Shift+left and the end of a drag stay the base's (`mapmarkers_test.lua`).
 | game_typing | extended opcode 153, action `typing` (server `signals.lua`); `game_mapmarkers` owns the opcode and passes the message on | none | The writing sign (O1117): three dots over a player who writes in the local chat (`typing_core.lua`, `typing_core_test.lua`; art `tools/gen_mapmarker_art.py`). On by default, a check box in Settings > Layout; off, the client neither shows nor tells |
 | game_gamepad | none (client only) | base patch 0271 (`g_client.gamepadState`) | Game controller (O1118, section below): `gamepad_core.lua` the rules (`gamepad_core_test.lua` in CI, with the engine file on a fake engine), `gamepad.lua`, the Controller page of Settings. Without the patch or on a phone it does nothing |
-| game_questguide | extended opcode 123 (JSON: client `hello {on}` / `set {on}`, server `target {x, y, z, n, s}` or `target {}`; server `questguide.lua`) | base patch 0232 for the two options; works without it (on below level 50) | Quest guide wisp (O890): a small ember wisp floats a few tiles ahead of the character toward the main quest step, the first quest goal or a map marker the player picked (Ctrl+click on the minimap). The way is the client's own `g_map.findPath`; with no path (off the known map, another floor) the wisp floats in a line and an arrow beside the character shows the name and the distance, with an up / down mark. It also asks for the target at any level while game_mapmarkers shows the quest objective on the minimap (on by default), and tells it when the target changes. See "Quest guide wisp (O890)". |
+| game_questguide | extended opcode 123 (JSON: client `hello {on}` / `set {on}`, server `target {x, y, z, n, s}` or `target {}`; server `questguide.lua`) | base patch 0232 for the two options; works without it (on below level 50) | Quest guide wisp (O890): a small ember wisp floats beside the character, one tile ahead, toward the main quest step, the first quest goal or a map marker the player picked (Ctrl+click on the minimap). The way is the client's own `g_map.findPath`; with no path (off the known map, another floor) the wisp floats in a line and an arrow beside the character shows the name and the distance, with an up / down mark. It also asks for the target at any level while game_mapmarkers shows the quest objective on the minimap (on by default), and tells it when the target changes. See "Quest guide wisp (O890)". |
 | game_minimapsync | none (client only) | base patch 0096 (the layout restore goes on after a failing window; without it the module still puts the minimap back). Reads `game_minimap`'s `minimapWidget`, `minimapWindow`, `fullmapView` and calls its `move`, `toggleFullMap`, `updateFloorImage`; `g_game` onGameStart / onMapKnown / onTeleport / onDeath / onGameEnd | The minimap ("Map View") window after a death, a respawn or a far teleport, see "Minimap after a death". Logic `minimapsync_logic.lua`, tested by `minimapsync_logic_test.lua` (also checks patch 0096). Not run in a client |
 | game_sidepanelfit | none (client only) | none. Reads `game_interface`'s `getRootPanel` and the panels `horizontalRightPanel` / `horizontalLeftPanel`, and `client_settings.getOption` | The right and left horizontal panel take only the height of their shown windows, and none with the option off, see "Horizontal panels" |
 | game_walkpad | none (client only) | none. Phones only (`g_app.isMobile()`). Finds the pad widget `keypad` that base module `client_mobile` creates and hooks it; settings keys `chaosWalkPadX` / `chaosWalkPadY` in g_settings | Movable walking pad: a 34 px handle in the pad's top left corner. Drag it and the whole pad follows (clamped inside the screen); release saves the place as a fraction of the free room. Double tap the handle: back to the default (left edge, above the health orb). Walking (O400, owner 2026-11-04: one tap walked far): the module takes the pad's touches from `client_mobile` (disconnects its `onKeypadTouchPress` / `onKeypadTouchRelease` / `onKeypadTouchMove`, gives them back on unload): a tap is one step, a hold walks on after 280 ms (`WalkPadLogic.HOLD_MS`) asking for a step every 40 ms, the lift stops at once and, after a hold, drops the step `game_walking` queued; the pointer knob follows the finger as before. Base patch `0184` ends a touch Android cancels, so a lost lift no longer walks on. Pure rules `walkpad_logic.lua`, tested by `walkpad_test.lua` (luajit and lua5.3). No base patch. Not run on a phone: check that the pad walks, that the handle moves it, that it stays after a restart and that a double tap resets it |
@@ -3051,23 +3051,18 @@ python3 -I client/tools/sprites/gen_info_lift.py pair62/Tibia.dat pair62/Tibia.s
 Owner request 2026-10-22: "use sprites de rings e necklaces dos nossos assets". The 29 loot bases of rings and
 necklaces (server `data/lib/chaos_jewelry.lua` `J.bases`; server/README.md "Rings and necklaces as gear") get their
 own icons.
-- **Source.** The free fantasy icon set of docs/CREDITS.md (internal label `set35 icons`): its 32 x 32 full sheet
-  (512 x 4384, 16 x 137 cells), Drive file id and md5 in `gen_jewelry_art.py` `SOURCE`. The sheet is its 16 px art
-  doubled pixel for pixel; `build` checks that for each pick, takes the 16 px cell and doubles it with Scale2x
-  (`pack30lib.scale2x`, as the importer does for 16 px art). No colour changed, nothing redrawn. Imported art stays as
-  it is (docs/SPRITE_STYLE.md), so `style_check.py` is not run on it (4 to 9 colours a tile). Each pick is named by
-  sheet row and column in `PICKS` and in `art_import/jewelry_sources.csv`.
+- **Source.** Nine looks are PixelLab pictures (pair 59). The other twenty are drawn by `jewelry_code_art.py` from pair 126 on (below, O1241);
+  up to pair 125 they were cuts of the free icon set of docs/CREDITS.md (internal label `set35 icons`).
 - Things file `art_import/jewelry.csv`: client 38612-38621 the ten rings (life, power, sword, axe, club, healing,
   death, prismatic, temptation, butterfly), 38622-38640 the 19 necklaces (bronze to cobra), in `J.bases` order. Flags
   `copy:<stock client id>` of each base (pickupable, moveable and the rest as before; one phase, so not animated);
-  mode replace with the server id. `gen_jewelry_art.py build --check` (CI) checks the things file, the atlas size and
-  the order, server ids, looks and stock ids against `chaos_jewelry.lua`; with `--src SHEET` it also rebuilds the
-  atlas and compares it pixel for pixel.
+  mode replace with the server id. `gen_jewelry_art.py build --check` (CI) draws the atlas again and compares it and the things
+  file, and the order, server ids, looks and stock ids against `chaos_jewelry.lua`.
 - The server points the 29 items.otb nodes at 38612-38640 (`server/tools/patch_base_jewelry.py`, install step
   `jewelry`; FLAG_ANIMATION cleared on the lightning pendant 7889). `--stock-looks` puts the stock client ids back.
 
 ```
-python3 -I client/tools/sprites/gen_jewelry_art.py build --src SHEET [--preview DIR]
+python3 -I client/tools/sprites/gen_jewelry_art.py build [--preview DIR]
 python3 -I client/tools/sprites/import_art_things.py --ours-dat pair34/Tibia.dat --ours-spr pair34/Tibia.spr --out-dir pair35 \
     --things client/tools/sprites/art_import/jewelry.csv --first-item 38612 --expect-items 38611 --manifest-out jewelry_manifest.csv
 python3 -I client/tools/sprites/check_pair.py pair35/Tibia.dat pair35/Tibia.spr --old pair34/Tibia.dat pair34/Tibia.spr [--new-only]
@@ -4333,7 +4328,7 @@ pictures now (create_image_pro 32 x 32, the themed gear set rings and amulets as
 `jewelry.png` changes in those nine cells only. `redraw_items.py` redraws items 38612, 38614-38617, 38629-38632 in place
 (nine new sprites appended; ids, flags and every other entry unchanged); the server needs nothing (same client ids).
 ```
-python3 -I client/tools/sprites/gen_jewelry_art.py build --src SHEET
+python3 -I client/tools/sprites/gen_jewelry_art.py build
 python3 -I client/tools/sprites/redraw_items.py --dat pair58/Tibia.dat --spr pair58/Tibia.spr --out-dir pair59 --item 38612=CELL.png ... (one per item)
 python3 -I client/tools/sprites/check_pair.py pair59/Tibia.dat pair59/Tibia.spr --old pair58/Tibia.dat pair58/Tibia.spr --allow-changed 'item:38612,38614-38617,38629-38632'
 ```
@@ -10290,10 +10285,28 @@ projectiles. Only the oblique 32 px renders are read: the game's own angle and s
   `game_chaosshaders/bossfxlist_test.lua` in the client loop (files, alpha writes, the server's order, registration);
   `check_shaders.py` compiles the nine.
 
+## Pair 126: twenty rings and necklaces drawn again (O1241; built 2026-12-28; `PAIR_ASSETS` 126; windows-assets d21d9524 (owner 2026-12-28, card "Aprovar as 19 e publicar"))
+
+Owner 2026-12-28, on a capture of the Foxtail amulet: "arte do amuleto muito ruim", then "Aprovar e refazer as 19" for the others of the same set.
+
+- **Content.** Pair 125 with twenty items redrawn in place: 38613, 38618-38628, 38633-38640. Each shows what its name says: a fox tail, a skull,
+  an apple, a butterfly, a crescent moon, a dragon's eye, a cobra. Ids, flags and names stay, so the server needs no gate.
+- **Art.** `client/tools/sprites/jewelry_code_art.py` draws them, 32 x 32, alpha 0 or 255, light from the top left, a dark outline round each part.
+  No picture is read. All twenty pass `craft_check.py check --kind item`.
+- **Build.** `gen_jewelry_art.py pair P125/Tibia.dat P125/Tibia.spr OUT`, then `gen_jewelry_art.py live`. The next Forge lot is pair 127. md5: dat
+  bc70351edee4f2ae9ae0bbc3e1d060dc (17,324,981 bytes), spr eba8ffdf2821f9935bc0d415eafce377 (1,791,367,127 bytes, 20 sprites appended).
+- **Archive**: the pair 125 recipe with `--mtime='2026-12-28 00:00:00Z'`: 218,866,800 bytes, sha256
+  8d84c6a417d7ad215a2f5a2e167672657b4f78858d9569f8ff2ac35bec90d0f2; read back to the md5s above.
+- **Checks run here**: the 86 run lines of the live-pair job. The five pair tables of the client carry the new md5, and the minimap swatches of
+  the jewels are made again.
+- **Left.** Not seen in a client yet. Owner steps: a client package, then admin app Comandos > "Par do cliente" > Gravar 126, then the server
+  update.
+- **Tests**: `gen_jewelry_art_test.py` (the drawings, the atlas, the live check on a fake pair; CI uses the fx venv).
+
 ## Pair 125 (O1172; built 2026-12-26; `PAIR_ASSETS` 125; windows-assets 7d5ed44b (owner 2026-12-26 "pode montar e publicar o par 125"))
 
 - **Content.** Pair 124 plus the lot 125 of `art_import/forge_objects/objects.json`: the 135 pieces of the land of rot and the blighted crypt
-  (O1170), items 48613-48747. The next Forge lot is pair 126, items from 48748, outfits from 3799.
+  (O1170), items 48613-48747. The next Forge lot is pair 127 (126 is the jewelry, O1241), items from 48748, outfits from 3799.
 - **Build.** `forge_objects.py build P124/Tibia.dat P124/Tibia.spr OUT`, then `live`. md5: dat e61fd7f5e06aaa079607025752f90dbd
   (17,324,981 bytes), spr 29722cffceece17556ecd2be2e8a164f (1,791,334,795 bytes).
 - **Side limit.** The build stopped at the blight matron, 8 x 8 tiles: the size byte of an item or outfit is 32 x the longer side, so 7 tiles is
@@ -11376,6 +11389,9 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   blend, so the effects behind a hit flipped as hits came and went. Now the additive ranges nest, and the HD effects of the batch
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
+- **Flicker of the frames fixed (O1206, owner 2026-12-28, "os efeitos em hd ficam piscando", base patch 0275)**: the frame of the
+  sheet came from the sprite's timer, which goes back at every phase of the sprite, so a sheet started again and again and never
+  reached its end. It has a clock of its own now. Test: `client/tools/hdfx_clock_patch_test.py`.
 - **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
   231 rows are `keep` for them: 229 purchased effects of `chaos_new_spell_pack_ids.lua` (four since the swaps of 2026-12-22: 7944, 7991,
   8012, 8303), and effect 483 and missile 131, which only new spells send. 4,216 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
@@ -11498,8 +11514,9 @@ None of them was run in a client: the engine calls follow the base modules they 
   (server/README.md "Quest guide wisp (O890)"). A map marker the player picks wins until it is reached or cleared:
   Ctrl+click a point on the minimap or the full map (`game_mapmarkers` `onPick`), or Ctrl+click an empty tile there.
   The same place again clears it. `modules.game_questguide.pick(pos, name)` and `clear()` are the entry points.
-- **Way.** `g_map.findPath` from the character to the target, cached per tile pair, at most every 400 ms. The wisp sits 3
-  tiles along the path. No path: it floats 3 tiles in a line toward the target, past the arrow.
+- **Way.** `g_map.findPath` from the character to the target, cached per tile pair, at most every 400 ms. The wisp sits
+  one tile along the path, beside the character (owner 2026-12-28, O1206; three tiles before), a diagonal step as near as a straight one. No path: it floats one tile in
+  a line toward the target, between the character and the arrow. It is placed from the character as drawn, so it walks along.
 - **Arrow.** Target out of view on this floor: an arrow two tiles from the character, on the side of the target, the name and the
   distance in tiles beside it (O1123; until then on the edge of the game view, where a player did not see it). A small view
   keeps it inside. The picture is drawn at twice its size from 40 px a tile. Another floor: the arrow on the target tile when in
