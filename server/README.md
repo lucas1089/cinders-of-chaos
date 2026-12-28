@@ -7715,7 +7715,7 @@ autoloot list is needed.
 
 | Pouch | Item id (look) | Slots | Coins | Collects |
 |---|---|---|---|---|
-| Loot Bag | 32081 (client 38608: a leather sack, gold coins spilling) | 500 (paged), weightless | 250 | all the basic loot of your kills by default (its rules, below, can narrow it); never Legendary and up, set pieces, uniques or cards: they fly (O749, "Hybrid loot (O749)"); the Auto Seller sells what is in it |
+| Loot Bag | 32081 (client 38608: a leather sack, gold coins spilling) | 500 (paged), weightless | 250 | all the basic loot of your kills by default (its rules, below, can narrow it); by default never Legendary and up, set pieces, uniques or cards: they fly (O749, "Hybrid loot (O749)"); the Auto Seller sells what is in it. Rules the player saved do take them outside instances too, cards aside (O1214, "Hybrid loot (O749)") |
 | Orbs Pouch | 32082 (client 38609: a violet pouch with a glowing orb) | 100 (was 40) | 200 | every orb (the currency orbs 29851-29859, Erasure, Gilding, Sockets, Unmaking, orbs v2, the Whetstone, every `loot_config.lua` currency entry), rune shards (32051) and gems (32001-32035), the gems only while no Gem Pouch is carried |
 | Rift Key Pouch | 32083 (client 38610: an iron strongbox, gold key, key ring) | 100 (was 30) | 150 | Rift Keys (item 10155 with action id 47401; tier and modifiers kept), Omen Keys (32072) and omen fragments (32071) |
 | Gem Pouch | 32095 (the stock jewelled backpack's own look, no new sprite) | 100 | 150 | gems (32001-32035) only |
@@ -35446,7 +35446,7 @@ the heal number is the game's own (green for health, blue for mana). A pickup so
   the same floor. The curve: 0% at 60% of max or more, 35% at 30%, 50% at 10% (linear between, flat below); plus a flat 3% for
   rare, 5% legendary, 10% boss monsters (`flat`), whatever the bars; at most 60% (`maxChance`). A character with under 30
   maximum mana gets no mana globe (and no flat chance for it).
-- **The pickup.** 18% of the maximum health or mana (`healthPct`, `manaPct`). Health goes through `doTargetCombat` with
+- **The pickup.** 25% of the maximum health or mana (`healthPct`, `manaPct`; 18% before O1218, owner 2026-12-28). Health goes through `doTargetCombat` with
   `COMBAT_HEALING`, as the Everfull potions do, so the passive tree's Healing and the PvP healing rule apply to it; mana adds
   the stored tree Healing percent (`potions_config.lua storage.healingPct`, 7102481). 15 s on the ground (`lifetimeMs`).
 - **Anti-abuse.** Per killer and kind: no new globe for 5 s (`cooldownMs`), at most 2 of a kind on the ground (`maxAlive`).
@@ -35483,7 +35483,7 @@ Not run live: the glue's engine calls (`Tile`, `Game.createItem`, `MoveEvent`, `
 ones other scripts here use, but this has only run against the mock.
 
 **To check live.** Run the install step and restart. Take a character to 25% health, kill monsters (raise the chance with
-`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 18%; a second character outside the party
+`globes_config.lua` for a test): a red globe glows on the corpse, a step heals 25%; a second character outside the party
 cannot take it; wait 15 s and it fades; a character in the arena gets none. Force an ember with `/blessing roll` (simulation
 only) or many kills of rare monsters: the ember shows the blessing's name when looked at.
 
@@ -41383,6 +41383,12 @@ Rarity Autoloot on. The store sells convenience for the basics only. Roadmap O74
   the loot filter does not hold them back, the base autoloot list and the Auto Seller as before; the Rarity Autoloot floor stays at Rare). What no pouch takes
   stays in the loot bag with the corpse beam. Outside an instance the O749 rule stays: they fly. With `inInstances = true` they would fly there too, and the
   rule holds there again. Asked without a corpse the rule cannot see the place and holds.
+* **The player's saved Loot Bag rules win (O1214, owner 2026-12-28 "autoloot não está funcionando").** The Loot Bag's window offers unique items and gear from
+  a rarity, and the rule above kept every one of them out of the bag, so a bag set to them stayed empty. When the owner carries a Loot Bag with a free slot
+  and has saved its rules (storage 7100107, `P.rulesSaved`), an item the rules take (`P.claims`) is looted even if it must fly, and even if its loot
+  filter row says Show. A row set to Hide, Explode or Sell keeps its action. Cards have no box in the window and always fly. A full bag claims nothing, so
+  the drop flies. Never saved: everything as before, and the window says that the Loot Filter decides (`settings` sends `saved`). Asked at 2.5 (the snapshot)
+  and 2.7 (`collect`) only, through `PO.claimCtx`. Test: `tests/lootchain_test.lua` part 9, with the real `pouches.lua` in the chain.
 * **Rarity Autoloot.** The floor goes up to Rare (`F.LOOT_FROM_MAX` 4; the presets Hunter and Strict pick up Rare); a floor saved above Rare reads as Rare. Client
   `game_lootfilter`: the selector lists Common to Rare, the tooltip says Legendary and up fly (pt-BR in `pt_br.lua`). Unity `LootFilterRules.LootFromMax`.
 * **Gold.** Unchanged: every coin of an owned kill goes to the bank at 2.6. The explosion's gold path only sees late coins (see the explosion's "Gold").
