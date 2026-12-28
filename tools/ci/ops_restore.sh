@@ -517,6 +517,7 @@ check "kit: primeira partida como chaos (start-server.sh)" wait_kit_online 0
 KIT_DB_PASS=$(sudo sed -n 's/^CHAOS_DB_PASS=//p' "$KIT/chaos.env")
 CHAOS_DB_PASS=$KIT_DB_PASS sudo --preserve-env=CHAOS_DB_PASS python3 -I server/tools/install_all.py "$SERVER" --only sql \
 	--db chaos --db-host 127.0.0.1 --db-port 3307 --db-user chaos | tail -n 6
+kit_sql chaos -e "DELETE FROM players; DELETE FROM accounts;"
 kit_sql chaos < tools/ci/ops_seed.sql
 kit_fingerprint chaos "$WORK/kit-live"
 
