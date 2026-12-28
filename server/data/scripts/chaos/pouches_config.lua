@@ -52,7 +52,8 @@ ChaosPouchesConfig = {
 			collects = "the basics of your kills' loot, as its rules pick (Loot Filter > Loot Bag)",
 			description = "Store item: cannot be traded, sold or dropped. A bottomless bag: the basics of your kills' loot go " ..
 				"into it while you carry it, its contents weigh nothing, and the Auto Seller sells what is in it. Legendary and " ..
-				"better, set pieces, uniques and cards always fly to the ground. In an instance it takes them too."},
+				"better, set pieces and uniques fly to the ground until you save rules that take them; cards always fly. " ..
+				"In an instance it takes them all."},
 		orbs = {id = 32082, sourceId = 9775, clientId = 38609, oldClientId = 33651,
 			capacity = 100, weight = 100, title = "Orbs Pouch", article = "an",
 			name = "orbs pouch", plural = "orbs pouches",
