@@ -303,7 +303,9 @@ sudo systemctl enable --now chaos-server chaos-clientservices chaos-backup.timer
   server package starts it on 127.0.0.1 itself (`start-server.sh`). Without it the client hides the login screen's bar.
 - `chaos-helpai.service` (optional, not in the `enable` line above): Ember, the Help channel assistant
   (`server/tools/helpai.py`, server/README.md "Help channel assistant"). It answers players' questions in the Help
-  channel through the model API, paid per use with a monthly budget (`server/tools/helpai_config.json`). The key goes in
+  channel through the model API, paid per use with a monthly budget (`server/tools/helpai_config.json`). Turn it on in
+  the admin app: Comandos > Ações rápidas > Discord e pagamentos > Ember, a IA do canal Help > Ligar (shell:
+  `sudo chaos-ctl.sh help-ai on`, which writes the unit with the real paths). By hand: the key goes in
   its own file, never in `/etc/chaos/chaos.env` (the game server reads that one):
   ```
   sudo install -m 600 -o root -g root /dev/null /etc/chaos/helpai.env

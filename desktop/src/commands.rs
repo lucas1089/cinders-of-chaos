@@ -332,6 +332,7 @@ const BOT_SET_P: &[Param] = &[
     ),
     secret("value", "Valor (vazio remove)"),
 ];
+const HELP_AI_P: &[Param] = &[secret("value", "Chave da API da Anthropic (vazio remove)")];
 const PAY_SET_P: &[Param] = &[
     choice(
         "key",
@@ -511,6 +512,11 @@ pub static ACTIONS: &[Action] = &[
     act(Discord, "Bot do Discord", "Parar", "discord-bot stop").ask().t(60),
     act(Discord, "Bot do Discord", "Logs", "discord-bot logs 80").t(40),
     act(Discord, "Bot do Discord", "Levar patch notes ao jogo", "discord-bot patchnotes").t(60),
+    act(Discord, "Ember, a IA do canal Help", "Estado", "help-ai status").t(40),
+    act(Discord, "Ember, a IA do canal Help", "Ligar", "help-ai on").ask().t(600).h("Usa a chave do bot do Discord se não houver outra. Cada pergunta custa uma fração de centavo de dólar; o teto é US$ 20 por mês."),
+    act(Discord, "Ember, a IA do canal Help", "Desligar", "help-ai off").ask().t(60).h("O canal Help segue funcionando sem a IA. A chave fica salva."),
+    act(Discord, "Ember, a IA do canal Help", "Guardar chave", "help-ai set-key").p(HELP_AI_P).t(60).h("Só se o bot do Discord não tiver chave. Vai pelo stdin e fica só na VPS."),
+    act(Discord, "Ember, a IA do canal Help", "Logs", "help-ai logs 80").t(40),
     // ---- Testers
     act(Testers, "Testers", "Iniciar (reinicia o servidor)", "testers start {n} {m} --checks --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
     act(Testers, "Testers", "Iniciar com árvore de talentos", "testers start {n} {m} --keystones --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),

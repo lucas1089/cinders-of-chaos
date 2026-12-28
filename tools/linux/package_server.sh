@@ -70,6 +70,7 @@ install -m 0644 "$REPO/server/tools/clientservices.py" "$OUT/server/tools/client
 install -m 0644 "$REPO/server/tools/helpai.py" "$OUT/server/tools/helpai.py"
 install -m 0644 "$REPO/server/tools/helpai_config.json" "$OUT/server/tools/helpai_config.json"
 install -m 0644 "$REPO/website/overlay/plugins/chaos/wiki/wiki_data.json" "$OUT/server/tools/wiki_data.json"
+install -m 0644 "$REPO/website/overlay/plugins/chaos/guide/guide_data.json" "$OUT/server/tools/guide_data.json"
 # security: our own RSA login key and the VPS hardening (docs/SECURITY_CHECKLIST.md)
 install -m 0644 "$REPO/server/tools/rsa_key.py" "$OUT/server/tools/rsa_key.py"
 install -m 0755 "$REPO/tools/linux/harden_vps.sh" "$OUT/harden_vps.sh"

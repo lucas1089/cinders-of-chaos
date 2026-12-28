@@ -70,7 +70,8 @@ Login screen services
 Help channel assistant
   Ember answers players' questions in the Help channel ("?question", "Ember, question", or a line that ends in "?")
   from the game's own wiki data, through the model API (paid per use; a monthly budget stops it). Off until you
-  give it a key. To turn it on, in this folder:
+  turn it on: admin app, Comandos > Acoes rapidas > Discord e pagamentos > Ember > Ligar, or
+  chaos-ctl.sh help-ai on. Without either (never both: one Ember is enough), in this folder:
     python3 -m venv helpai-venv && helpai-venv/bin/pip install anthropic
     add CHAOS_ANTHROPIC_API_KEY=<your key> to chaos.env (keep chaos.env mode 600), then ./stop-server.sh and
     ./start-server.sh -d. "Help channel assistant on" is printed; its log is logs/helpai.log (no names, no
