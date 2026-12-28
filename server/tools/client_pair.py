@@ -304,8 +304,11 @@ PAIR_REDRAW = 124   # pair 123 plus three monster outfits redrawn over the poses
 PAIR_ROT = 125   # pair 124 plus the 135 pieces of the land of rot and the blighted crypt, items from 48613, drawn by code (O1170, owner
                     # 2026-12-26 "Tente reproduzir esses mapas"; client/tools/sprites/gen_rot_realms.py), the lot 125 of
                     # art_import/forge_objects/objects.json. Built 2026-12-26.
-PAIR_ASSETS = 125
-PAIR_ASSETS_DAT_MD5 = 'e61fd7f5e06aaa079607025752f90dbd'
+PAIR_JEWELRY = 126   # pair 125 plus twenty rings and necklaces drawn again by code, in place, items 38612-38640 (O1241, owner 2026-12-28
+                    # "arte do amuleto muito ruim"; client/tools/sprites/gen_jewelry_art.py). No server gate: ids and flags stay.
+                    # Built 2026-12-28.
+PAIR_ASSETS = 126
+PAIR_ASSETS_DAT_MD5 = 'bc70351edee4f2ae9ae0bbc3e1d060dc'
 
 
 def parse(text):
