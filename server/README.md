@@ -12432,8 +12432,8 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 `!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
-**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
-portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
+**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only the waypoint
+window or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 
 **The story bot's own weapon.** In run 51402979877 all 161 deaths had the starting wand in the hand. From level 40, at each visit to the
 Gambler, the bot now looks at the weapon first (`tester_worldwalk.py story_weapon`): the strongest one its class's spells can use, bought
@@ -17718,7 +17718,7 @@ may be scaled by the server's own monster level system.
 ## Bounty board (`bounty.lua`, `bounty_core.lua`, `bounty_config.lua`, `bounty_pool.lua`, `tools/gen_bounty_pool.py`)
 
 Daily rotating "kill X" contracts that pay gold and orbs (roadmap item 10). Client: `client/overlay/modules/game_bounty`
-(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309),
+(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309, +1 the last bought reroll given back),
 table `chaos_bounty` (`sql/chaos.sql`). It is separate from the base server's task system (`scripts/customs/tasks`,
 opcode 92, storages 187613+): no shared storage, opcode or event; its kills count for both.
 
@@ -17739,6 +17739,16 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   it is idempotent and `--csv FILE` lists every spawned monster with the reason it was taken or left out. At the first
   roll the script drops pool monsters this server does not know (logged as `[ChaosBounty] N pool monster(s) ...`).
   The pool in the repo was generated from the test server's map with the late-game spawns: 708 hunt monsters, 30 bosses.
+- **On a generated world (O1250).** The committed pool is the base map's and every install copies it back, so on the campaign world a contract
+  mostly named a monster that lives nowhere (95 % of them at levels 8-49, over a year of rolls). While a generated world is the running map
+  (`ChaosPlace.installed()`), `bounty.lua` reads `data/world/<mapName>-spawn.xml` once as the scripts load and keeps only the pool monsters in
+  it, with that map's spawn counts (`B.mapSpawns`, `B.onMap`: hunts 6 entries, bosses 1, no respawn above four hours). Rolls and rerolls use that
+  pool. `bounty_pool.lua` stays whole, since the rifts, the Descent and the loot tables read it too: do not shrink it with `spawn-data --write`
+  on a generated world. A band with no boss of the pool on the map gets a hunt in its place. A spawn file that is missing, empty, unreadable or
+  without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
+  the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
+  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. The board does not look at what the character has opened: Acts I to VI are open on foot, but the Confins are sealed by a
+  boss each, and most contracts of level 500 and more name a monster of the Confins. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
 - **Accepting and progress.** Up to 3 contracts at once (`maxActive`); finished ones free the slot but cannot be taken
   again that day; Abandon drops one (progress lost). A kill counts for the players who made it (last hit and most damage,
   a summon's kill for its master) and for their party members within 30 tiles on the same floor (`partyRange`); each
@@ -45504,8 +45514,8 @@ that its last tile is the tile the missile is sent to, so the middle of the pict
   missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
 - **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
   `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 22 figures: 269 274
-  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
-  Static Orb sends the 443, 1 x 1, with no offset.
+  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. From pair 122
+  Static Orb keeps this figure and its offset (owner 2026-12-26).
 - **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
   (`C.TWO_SENDS`) and the other 21 fly the plain line, as before. So the Lua may go out before the engine.
 - **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
@@ -47214,7 +47224,7 @@ What is laid:
   Action ids: block 47110-47129. The server locks them later; no Lua here.
 - A city per act that names one: temple, depot, shops, houses round a plaza, a portal room.
   Up to 12 houses: the O855 city plan. More: a core of seven quarters of 4 houses plus districts of eight quarters (32 houses).
-  The districts join the core by portals both ways. - The portal room of a city leads to every copy of the first zone of each act it serves.
+  The districts joined the core by portals both ways until O1216; they are reached on foot. - The portal room of a city leads to every copy of the first zone of each act it serves.
   An act without a city is served by the last city before it. Each zone's exit portal goes back to its hub.
   There is no endgame teleport room with a portal per hunt (owner 2026-12-11).
 - `wandering_paths: true` on a city records an NPC spot on its plaza: the Guia das Sendas of the Sendas Errantes system (`npcs`, kind `wandering_paths`). The server system comes later.
@@ -47599,18 +47609,74 @@ A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles we
   `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
 - The map changes: a World release and an install of the world are needed.
 
+## Map, waypoint and edge fixes (O1216) (`tools/world_campaign.py`, `tools/world_continent.py`, `campaign_core.lua`, `areaplan/world/lua/world_npc.lua`)
+
+Owner 2026-12-28, playing: photos of nine places of the campaign world.
+
+- **NPC talk in one language.** `world_npc.lua` puts the city of an English talk through `ChaosI18n.placeText`: "Brenmoor Camp".
+- **The waypoint seal** is drawn with the floor (client base patch `0276`), and only its middle tile opens the window (`K.opens`).
+- **The seal of a hunt works.** `install_world.py` dropped the `waypoint` of a zone's copies, so no seal of a hunt opened anything on the
+  server. It is copied now. The window of a hunt has a row that leads back to the city (`K.cityRow`).
+- **One way to travel.** The square north of the plaza had a portal to each copy of each hunt, and each hunt an exit portal beside its seal.
+  The waypoint reaches every hunt and every copy, so both are gone. The quarters of a city are reached on foot, so their portals are gone
+  too (`district_faults` holds the way).
+- **The square of bays** (owner: "coloque os tps somente na cidade principal", "deixe todas as tables juntas, numa área de craft",
+  "um do lado do outro, mas separando com paredes"). `campaign_square.py` plans the paved square north of the plaza: rows of bays with a
+  back wall, side walls, a floor and a hanging of their own. Every city has a bay for each of its seven crafting tables. The first city
+  has a bay for each of the ten portals of `cityportals_config.lua` too, each portal in the middle of its bay, with an avenue of coal
+  basins between the two halves, bushes and statues. The walls follow the land (brick, sky stone, dark stone).
+  - The server laid the portals round every temple. The world names a tile for each now (place `portal.court`), and each has a look of
+    its own (`court.looks`). A world without the place keeps the portals round the temples.
+  - Three tables are drawn by two items: `CRAFT_PARTS` lays the second one two tiles west. The place marks and the quest guide find the
+    tables by action id, so they follow.
+  - No rock of the city's edge stands in the square, and a traveller arrives on its avenue. `square_faults` refuses anything that is not
+    in the plan, a table without its piece, and a bay no one reaches on foot. `court_faults` refuses a portal over another or an object.
+  - The portal of a map sent from the Forge keeps off the square.
+- **The hall of the roulettes** (owner: "coloque um tp para uma área de roletas, e lá faça uma sala com elas, com exemplo do que elas dropam
+  mostrado atrás delas"). A golden portal in the last bay of the square leads to a hall one floor below, and one like it leads back.
+  Every roulette stands in the middle of a bay: a dark band with the lever in its middle, and a counter with prizes of its own at the back wall.
+  The items of a spin run over the band from west to east and pass the lever by, so nothing lies on it (`tests/roulette_belt_test.lua`).
+  A free row stays between the counter and the strip, because a spin clears every item with the action id 47860 a tile round its strip.
+  - `campaign_square.py` `prizes()` reads the pools of the four roulette configs and shows one prize of every kind in turn, none twice.
+    A prize taken out of a pool leaves the counter with the next world.
+  - The prizes carry the action id 47860 of the belt (`roulette_belt.lua`): nobody moves, uses or trades them.
+  - Both portals are on the map with their goal (action ids 47861 and 47862, place `portal.roulettes`). `cityportals_config.lua` `fixed` gives
+    them a label, an effect and a look text in both languages.
+  - `hall_spot` looks for free rock under the square, `HALL_CLEAR` tiles away from any other room. `square_faults` holds the hall too: a prize
+    that can be taken, a portal that leads elsewhere, a lever no one reaches.
+- **A house for Warden Ysolde** (owner: "npc no meio do nada"), in all seven cities: prefab `post_arms.json`, she stands in the paved yard
+  before its door. The planner's prefab field `yard` (0-7 rows) keeps that ground open.
+- **No object in a house.** A roulette strip ran through a building. `object_faults` refuses a bent strip and an object in a building.
+- **The Christmas tree hides nobody.** Its picture covers 6 x 6 tiles up and to the left (`tree_cover`). `campaign_places` takes a place where
+  that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
+- **The black at the edge of the sea and round the caves.** The engine sends 14 x 10 tiles round the player and one more on two sides; the
+  fill went 8 x 6. `VIEW_X`, `VIEW_Y` are 16 and 12 (a mountain square is drawn by the tile south-east of it). A cave far below the sea
+  counted as shown through it, so the black over it stayed (`shows_through`). Every floor a player walks is filled (`seen_floors`):
+  the caves, and the dungeons under the sky on floor 6.
+- **Beach at the water.** The coast of a mountain, cave or crypt zone was flagstone with a rock shore. It is sand now (`COAST_OF`).
+  A beach made by the coast's mend beside a mountain is sand too (`band_kind_of`).
+- **Black squares and cut edges inside the land.** Two causes. `reopen_blocked` takes the edge piece off a tile to keep a way open and left
+  the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
+  check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
+  right (`shows_through`). `world_faults` no longer excuses an opened way.
+  Two floors with no edge between them can meet where the rock between them is gone: the smaller patch takes the ground of the other.
+- Copy 0 of a hunt may differ from its copies by the few tiles beside a way opened from the land (`opened_round`).
+- Tests: `campaign_look_test.py` (hand-made tiles, no build), `area_plan_buildings_test.py`, `cityportals_test.lua`, `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
+  `campaign_test.lua`, `campaign_engine_test.lua`, `world_npc_test.lua`; client `flat_items_patch_test.py`, `groundfx_test.lua`.
+- Install order: the server update first, then a World release and its install. The seal's drawing needs a new client package.
+
 ## One obvious waypoint, and a text over every teleport (O1197) (`tools/world_campaign.py` `place_waypoints`, `campaign_core.lua` `K.placeLabels`)
 
 Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypoint. Use um sprite bem óbvio de waypoint".
 
 - **One teleport on the plaza.** The planner's exit portal of a city led to the temple a few steps away: `drop_city_exits` takes it off.
 - **The waypoint is the 3 x 3 waypoint seal** (item 36985, our art), laid on the free place nearest to the middle of the plaza. The city
-  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the nine tiles, so any of them opens the
-  travel window; a step within the seal does not open it again. A map built before has no `waypoint` and keeps the forcefield near the temple.
+  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the middle tile (O1216; the nine tiles before),
+  so a step on the middle opens the travel window. A map built before has no `waypoint` and keeps the forcefield near the temple.
 - **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
-  serão com ele". Walking onto any seal opens the world map window with the list; an arrival by teleport does not.
-- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint, each portal of the portal rooms (its hunt), each way
-  back to the city (`exits` of the campaign data).
+  serão com ele". Walking onto the middle of any seal (O1216) opens the world map window with the list; an arrival by teleport does not.
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint (O1216 took off the portals to
+  the hunts, back from them and to the quarters).
 - **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
   decoration kits hold no lever.
 - Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
@@ -47863,15 +47929,15 @@ objects scripts create at runtime.
 - its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
   and reader and `world_gen.py` carry it);
 - a mailbox near the depot door;
-- the seven crafting tables near the plaza corner farthest from the temple;
+- the seven crafting tables, a bay each on the paved square north of the plaza (`campaign_square.py`, O1216);
 - four dummies near the other corner.
 
-The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip
-with the fewest turns. Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+The main city also gets the five roulettes: a lever in the middle of a straight strip of 14, 12, 12, 6 and 6 free tiles, a
+bay each in the hall under that square (O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 
-**World places.** `roulette.<action id>` holds `{lever, strip}` and `brazier.main` a ring spot of the main city.
+**World places.** `roulette.<action id>` holds `{lever, strip}`, `portal.roulettes` the two portals of their hall and `brazier.main` a ring spot of the main city.
 `patch_roulette.py` wraps each base roulette's `roulettePositions` in `ChaosPlace.positions("roulette.<id>", "strip",
 {...})`, so a world gives its strip and the base map keeps its own. `community_config.lua` reads `brazier.main`.
 `place_marks_config.lua` `findMax` is 8 (seven cities with crafting tables).
@@ -50456,8 +50522,10 @@ for more changes before pair 122.
   bloom or a revive halo on an attack, a halberd swing as a cone or wave. Every pick was cut and looked at locally.
   `data/spells/spellcraft4_spell_overrides.csv` holds the hand rows (`keep` keeps the O993 pick). Out:
   `data/spells/spellcraft4_spell_fx.csv` and `data/lib/chaos_spellcraft4_spell_ids.lua`.
-- **Result.** 23 of 240 names: 11 tiles, 3 buffs, 2 auras, 2 debuffs, 2 hits, 1 heal, 1 area, 1 missile. By line:
-  Monk 6, Mystic 5, Thief 4, Templar 3, Warrior 3, Necromancer 2. No cone or beam: no Vol. 4 set beat its O993 set.
+- **Sent back.** Owner 2026-12-26: Static Orb, Enfeeble, Censer Flare and Cloak of the Guild keep their O993 pick (`keep` rows),
+  and the four Vol. 4 picks they had go to no other name (`RETIRED` in the tool).
+- **Result.** 19 of 240 names: 11 tiles, 3 buffs, 2 hits, 1 aura, 1 debuff, 1 heal. By line:
+  Monk 6, Mystic 4, Thief 3, Templar 2, Warrior 3, Necromancer 1. No cone or beam: no Vol. 4 set beat its O993 set.
 - **Below pair 122 nothing changes.** `chaos_new_spell_fx.lua` reads the Vol. 4 table only while `C.ON4`
   (`chaosClientPair` >= `C.PAIR4` 122). Below it the file is never loaded and every name sends its O993 pick, byte for
   byte. A cone or wave keeps its O993 plain alt. `C.SC4 = false` is a test switch.

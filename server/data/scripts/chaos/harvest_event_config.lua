@@ -89,11 +89,11 @@ C.shop = {
 C.ambient = {everySeconds = 15, effects = {"CONST_ME_BATS", "CONST_ME_POFF", "CONST_ME_MORTAREA", "CONST_ME_SMALLCLOUDS"}}
 
 -- the client calendar (ChaosEvents.dynamic) while open
-C.calendar = {name = "Haunted Harvest", description = "A cursed harvest village opens its gates: Harvest Portals next to the temples."}
+C.calendar = {name = "Haunted Harvest", description = "A cursed harvest village opens its gates: Harvest Portals in the main city."}
 
 -- every message, in English; pt-BR in i18n_strings.lua (tests/i18n_test.lua checks)
 C.messages = {
-	opened = "The Haunted Harvest has begun! Harvest Portals stand next to the temples.",
+	opened = "The Haunted Harvest has begun! Harvest Portals stand in the main city.",
 	closed = "The Haunted Harvest is over. The village sleeps until next year.",
 	shut = "The Haunted Harvest is not open now.",
 	testers = "The Haunted Harvest is the players' event: the testers stay out of it.",

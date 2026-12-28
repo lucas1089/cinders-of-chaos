@@ -855,6 +855,7 @@ local function closePortals()
 			pos:sendMagicEffect(CONST_ME_POFF)
 		end
 	end
+	ChaosCityPortals.remove(C().aid.enter) -- O1216: one of the portal court wears a look of its own
 	state.portals = {}
 	state.portalsOpen = false
 end
@@ -1358,7 +1359,7 @@ function W.start(index, opts)
 		startedAt = os.time(), spawnAt = os.time() + c.gatherSeconds, portalsUntil = os.time() + c.portalMinutes * 60}
 	state = W.state
 	local n = openPortals()
-	announce(ChaosI18n.msg("WORLD BOSS: %s Portals are open next to the temples for %d minutes (level %d+). The boss appears in %d seconds.",
+	announce(ChaosI18n.msg("WORLD BOSS: %s Portals are open in the main city for %d minutes (level %d+). The boss appears in %d seconds.",
 		ChaosI18n.msg(b.intro), c.portalMinutes, c.minLevel, c.gatherSeconds), true)
 	if n == 0 then
 		print("[Chaos world boss] no portal spot found (Game.getTowns / portalPositions)")
@@ -1403,7 +1404,7 @@ function W.status()
 	end
 	local b = bossCfg()
 	if state.phase == "gather" then
-		return string.format("%s appears in %d seconds. Portals are next to the temples.", b.name, math.max(0, state.spawnAt - os.time()))
+		return string.format("%s appears in %d seconds. Portals are in the main city.", b.name, math.max(0, state.spawnAt - os.time()))
 	elseif state.phase == "fight" then
 		local boss = Monster(state.bossId)
 		local pct = boss and math.floor(boss:getHealth() * 100 / boss:getMaxHealth()) or 0
@@ -1738,7 +1739,7 @@ function schedule.onThink(interval)
 		if not warned[key] and now >= W.nextAt - m * 60 and now < W.nextAt then
 			warned[key] = true
 			local b = c.bosses[W.pickBoss(#c.bosses, c.mode, Game.getStorageValue(c.rotationStorage))]
-			announce(ChaosI18n.msg("A world boss awakens in %d minute(s)%s! Portals will open next to the temples.", m,
+			announce(ChaosI18n.msg("A world boss awakens in %d minute(s)%s! Portals will open in the main city.", m,
 				c.mode == "rotation" and (": " .. b.name) or ""), m == (c.warnMinutes or {})[1])
 		end
 	end
