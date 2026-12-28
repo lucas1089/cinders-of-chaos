@@ -3,11 +3,16 @@
 -- game_bagpanel (the page chosen there: backpack, a bag in it, a pouch), so a move, a use, a drag and a drop are the
 -- bag panel's own. The inventory window and the side dock show the same bag bigger and take its place while they are open.
 -- Options > Interface > "Fixed side panel" (option fixedPanel, base patch 0274; on by default).
+-- O1219 (owner 2026-12-28: "coloque uma seta pra puxar ele e um ícone de pin pra deixar ele fixo"): a tab at the panel's left
+-- edge. The arrow pulls it out of the screen's edge and puts it back; the pin is the option: pinned it stays out.
 local S = FixedSidePanelCore
 local TICK_MS = 300
+local SLIDE_MS = 25
 local MUTED, AMBER, LIGHT = '#b5a68e', '#ec8233', '#f0e4d0'
 local panel, tickEvent, view, built
 local page, lastBag = 0, nil
+local handle, slideEvent, cover
+local st -- the arrow and the pin: S.start
 local lastMini -- the minimap hides while a window is open: the panel keeps its place
 
 local function alive(w) return w and not w:isDestroyed() end
@@ -168,12 +173,98 @@ local function build(l)
   panel:setHeight(l.height)
 end
 
-local function hide()
-  if alive(panel) and panel:isVisible() then
-    panel:hide()
-    local goals = modules.game_goals
-    if goals and goals.placeTracker then pcall(goals.placeTracker) end
+-- what stands beside the panel takes its new place
+local function tellNeighbours()
+  local goals = modules.game_goals
+  if goals and goals.placeTracker then pcall(goals.placeTracker) end
+  local notices = modules.game_chaosnotify
+  if notices and notices.repositionNotifications then pcall(notices.repositionNotifications) end
+end
+
+local function setMargin(margin)
+  panel:setMarginRight(margin)
+  handle:setMarginRight(S.handleMargin(margin))
+end
+
+local function stopSlide()
+  if slideEvent then removeEvent(slideEvent) slideEvent = nil end
+end
+
+local function rest()
+  stopSlide()
+  setMargin(st.out and S.EDGE or -S.WIDTH)
+  panel:setVisible(st.out)
+end
+
+local function slide()
+  stopSlide()
+  local margins, i = S.slide(st.out), 0
+  panel:show()
+  local function step()
+    slideEvent, i = nil, i + 1
+    if not alive(panel) or not alive(handle) then return end
+    if i >= #margins then return rest() end
+    setMargin(margins[i])
+    slideEvent = scheduleEvent(step, SLIDE_MS)
   end
+  step()
+end
+
+local function drawHandle()
+  handle.arrow:getChildById('glyph'):setImageClip(st.out and '0 16 16 16' or '0 0 16 16')
+  handle.arrow:setTooltip(st.out and tr('Put the side panel away') or tr('Pull the side panel out: equipment, backpack and skills'))
+  handle.pin:setVisible(st.out)
+  handle.pin:setTooltip(st.pinned and tr('Pinned: the panel stays open.\nClick to let it close by itself.')
+    or tr('Click to pin: the panel stays open.\nWithout the pin it closes when the mouse leaves it.'))
+  local glyph = handle.pin:getChildById('glyph')
+  glyph:setImageColor(st.pinned and AMBER or MUTED)
+  glyph:setRotation(st.pinned and 0 or 45)
+end
+
+local function hide()
+  if not cover then return end
+  cover = nil
+  stopSlide()
+  if alive(panel) then panel:hide() end
+  if alive(handle) then handle:hide() end
+  tellNeighbours()
+end
+
+-- after a change of st: keep it, slide, draw
+local function changed(was)
+  g_settings.set(S.TUCKED_KEY, S.tucked(st))
+  g_tooltip.hide() -- its text changes, or the button slides away from under the mouse
+  update()
+  if cover and was ~= st.out then slide() end
+end
+
+local function onArrow()
+  local was = st.out
+  S.pull(st)
+  changed(was)
+end
+
+local function onPin()
+  local was, pinned = st.out, not st.pinned
+  S.setPinned(st, pinned, true)
+  modules.client_settings.setOption('fixedPanel', pinned)
+  changed(was)
+end
+
+local function makePanel(game)
+  panel = g_ui.createWidget('FixedSidePanel', game)
+  handle = g_ui.createWidget('FixedSideHandle', game)
+  handle.arrow, handle.pin = handle:getChildById('arrow'), handle:getChildById('pin')
+  local map = game:getChildById('gameMapPanel')
+  for _, w in ipairs({ handle, panel }) do
+    w.chaosNoMirror = true
+    -- over the map, under every other piece of the game screen
+    if map then game:moveChildToIndex(w, math.min(game:getChildCount(), game:getChildIndex(map) + 1)) end
+    w:addAnchor(AnchorTop, 'parent', AnchorTop)
+    w:addAnchor(AnchorRight, 'parent', AnchorRight)
+  end
+  panel.onMouseWheel = function(_, _, direction) return turn(direction == MouseWheelUp and -1 or 1) end
+  handle.arrow.onClick, handle.pin.onClick = onArrow, onPin
 end
 
 -- shows, places and fills the panel, or hides it
@@ -181,9 +272,9 @@ function update()
   local root = g_ui.getRootWidget()
   local game = modules.game_interface.getRootPanel()
   local player = g_game.getLocalPlayer()
-  if not game or not player then return hide() end
+  if not game or not player or not st then return hide() end
   local screen = game:getRect()
-  if not S.shows({ option = option(), phone = g_app.isMobile(), online = g_game.isOnline(), width = root:getWidth(),
+  if not S.shows({ phone = g_app.isMobile(), online = g_game.isOnline(), width = root:getWidth(),
       height = root:getHeight(), inventory = inventoryOpen(), covered = covered() }) then
     return hide()
   end
@@ -198,56 +289,68 @@ function update()
   local l = S.layout(at.room)
   if not l then return hide() end
   local new = not alive(panel)
-  if new then
-    panel = g_ui.createWidget('FixedSidePanel', game)
-    panel.chaosNoMirror = true
-    local map = game:getChildById('gameMapPanel')
-    -- over the map, under every other piece of the game screen
-    if map then game:moveChildToIndex(panel, math.min(game:getChildCount(), game:getChildIndex(map) + 1)) end
-    panel:addAnchor(AnchorTop, 'parent', AnchorTop)
-    panel:addAnchor(AnchorRight, 'parent', AnchorRight)
-    panel:setMarginRight(S.EDGE)
-    panel.onMouseWheel = function(_, _, direction) return turn(direction == MouseWheelUp and -1 or 1) end
-  end
+  if new then makePanel(game) end
   local shape = l.rows .. '/' .. tostring(l.skills)
   if new or built ~= shape then
     build(l)
     built = shape
   end
   panel:setMarginTop(at.y - screen.y)
-  local was = panel:isVisible()
-  panel:show()
-  refresh()
-  if new or not was then
-    local goals = modules.game_goals
-    if goals and goals.placeTracker then pcall(goals.placeTracker) end
-  end
+  handle:setMarginTop(at.y - screen.y)
+  handle:show()
+  drawHandle()
+  if not slideEvent then rest() end
+  if st.out then refresh() end
+  local now = S.covers(screen, at.y, st.out, st.out and l.height or handle:getHeight())
+  local moved = not cover or cover.x ~= now.x
+  cover = now
+  if moved then tellNeighbours() end
 end
 
--- the panel's rect while it shows, for what else stands at the right edge (game_goals, game_chaosdock, game_chaosnotify)
-function rect() return visibleRect(panel) end
+-- what the panel and its tab cover while they show, for what else stands at the right edge (game_goals, game_chaosdock,
+-- game_chaosnotify)
+function rect() return cover end
 
 function dockRect(mini) return S.dockRect(mini, rect()) end
+
+-- the mouse left a panel that is not pinned: it goes back
+local function watchMouse()
+  if not cover or not st.out or st.pinned then return end
+  local pos = g_window.getMousePosition()
+  local busy = panel:containsPoint(pos) or handle:containsPoint(pos) or g_mouse.isPressed(MouseLeftButton)
+  if S.leave(st, busy, TICK_MS) then changed(true) end
+end
 
 local function tick()
   tickEvent = scheduleEvent(tick, TICK_MS)
   update()
+  watchMouse()
 end
 
 local function onGameStart()
   if tickEvent then removeEvent(tickEvent) end
+  st = S.start(option(), g_settings.getBoolean(S.TUCKED_KEY, false))
   tickEvent = scheduleEvent(tick, TICK_MS)
 end
 
 local function onGameEnd()
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
+  stopSlide()
   if alive(panel) then panel:destroy() end
+  if alive(handle) then handle:destroy() end
+  handle, cover, st = nil, nil, nil
   panel, view, built, lastBag, lastMini, page = nil, nil, nil, nil, nil, 0
 end
 
 -- base patch 0274
 function onOption(id)
-  if id == 'fixedPanel' and g_game.isOnline() then scheduleEvent(update, 1) end
+  if id ~= 'fixedPanel' or not g_game.isOnline() then return end
+  scheduleEvent(function()
+    if not st or st.pinned == option() then return end -- the pin itself set it
+    local was = st.out
+    S.setPinned(st, option())
+    changed(was)
+  end, 1)
 end
 
 function init()

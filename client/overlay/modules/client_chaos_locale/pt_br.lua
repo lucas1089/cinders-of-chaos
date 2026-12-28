@@ -9075,6 +9075,11 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Your equipment, your backpack and your skills always on the screen, under the minimap.\nOn a computer with a game screen of at least 1080 x 600."] = "Seu equipamento, sua mochila e suas skills sempre na tela, embaixo do minimapa.\nNo computador, com uma tela de jogo de pelo menos 1080 x 600.",
   ["Click: the whole inventory, with the pouches and the purse"] = "Clique: o inventário inteiro, com as bolsas e a carteira",
   ["%s%% to the next level"] = "Faltam %s%% para o próximo nível",
+  -- its arrow and its pin (O1219)
+  ["Put the side panel away"] = "Recolher o painel lateral",
+  ["Pull the side panel out: equipment, backpack and skills"] = "Puxar o painel lateral: equipamento, mochila e skills",
+  ["Pinned: the panel stays open.\nClick to let it close by itself."] = "Fixado: o painel fica aberto.\nClique para ele fechar sozinho.",
+  ["Click to pin: the panel stays open.\nWithout the pin it closes when the mouse leaves it."] = "Clique para fixar: o painel fica aberto.\nSem o pin, ele fecha quando o mouse sai dele.",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",
