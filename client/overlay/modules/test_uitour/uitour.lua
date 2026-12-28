@@ -449,11 +449,15 @@ local function hoverOver(w)
     if not w:isDestroyed() then signalcall(w.onHoverChange, w, false) end
     g_window.getMousePosition = real
   end
+end
+
 -- the first visible widget under `root` that `test` takes
 local function findWidget(root, test)
   for _, w in ipairs(root:recursiveGetChildren()) do
     if w:isVisible() and test(w) then return w end
   end
+end
+
 -- pictures of the hover on the cards of the open NPC shop: a rune, a tool, an armour (the server answers with the tooltip)
 local function tradeHovers(view, done)
   local names = {{'cinders_trade_hover_rune', 'Dispel Rune'}, {'cinders_trade_hover_tool', 'Rope'},
@@ -469,14 +473,18 @@ local function tradeHovers(view, done)
     if not card then
       log('fail no card ' .. n[2])
       return step()
+    end
     local leave = hoverOver(card)
     later(1500, function()
       holdStill(view, n[1], 'hover ' .. n[2], function()
         leave()
         later(400, step)
+      end)
     end)
   end
   step()
+end
+
 -- the store with the pointer on its first card
 local function storeHover(view, done)
   if not topBar() or not topBar().runRaw then return done() end
@@ -486,6 +494,7 @@ local function storeHover(view, done)
     if not card then
       log('store hover: no card')
       return done()
+    end
     hideCards() -- before the hover: closing the How it works card at the picture would take the tooltip with it
     local leave = hoverOver(card)
     later(900, function()
@@ -493,7 +502,11 @@ local function storeHover(view, done)
         leave()
         closeStrayWindows()
         done()
+      end)
     end)
+  end)
+end
+
 -- Test-only conversation and stock, using the in-game renderer. No messages
 -- or purchase requests are sent to an NPC, and no character data is changed.
 local function npcTour(view, done)
@@ -798,6 +811,7 @@ end
 -- nothing asked of the server.
 local function monsterBarTour(view, done)
   local bar = modules.game_monsterbar
+  local plan = {
     {'monsterbar_normal', {name = 'Old Splitstone [38]', tier = 'normal', percent = 50, trail = 58}},
     {'monsterbar_magic', {name = 'Old Splitstone [38]', tier = 'magic', label = 'Magic', percent = 80, mods = {'Blazing'}}},
     {'monsterbar_rare', {name = 'Old Splitstone [38]', tier = 'rare', label = 'Rare', percent = 50, trail = 58, mods = {'Brutal', 'Swift'}}},
@@ -811,11 +825,21 @@ local function monsterBarTour(view, done)
       trail = 66, mods = {'Venomous', 'Regenerating', 'Bulwark'}}},
     {'monsterbar_boss', {name = 'Kaelgor the Infernal Warlord [1450]', tier = 'boss', percent = 83, trail = 90}},
     {'monsterbar_omen', {name = 'Morvane [800]', tier = 'legendary', role = 'omen', percent = 37, trail = 45, mods = {'Shocking', 'Resistant'}}},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
     if not shot then bar.preview(nil) return done() end
     local ok, err = pcall(bar.preview, shot[2])
     if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(err))) end
     later(900, function() holdStill(view, shot[1], ok and 'made-up monster' or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
   later(1200, step)
+end
+
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
 -- then check server positions after prediction and animation have both stopped.
 local function walkTour(view, done)
