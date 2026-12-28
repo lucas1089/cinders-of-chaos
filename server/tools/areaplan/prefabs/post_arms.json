@@ -1,0 +1,22 @@
+{
+  "kind": "shop",
+  "note": "O1216: the house of a quest giver who stands in front of it (the Warden): weapon lockers on the back wall, an anvil, weapons on the wall, and a yard before the door for her and the crowd round her.",
+  "width": [7, 9],
+  "height": [6, 7],
+  "stats": "O1216: chosen by us: as deep as a trade stall (stall_arms.json); 7 wide, so the yard before it holds the NPC and two free tiles on every side",
+  "door_side": "s",
+  "door_width": 1,
+  "wall": "st_stone",
+  "floor": "flagstone",
+  "roof": true,
+  "pz": true,
+  "yard": 6,
+  "features": [
+    {"type": "shelf_row", "dx": 0, "dy": 0, "length": "full", "family": "locker"}
+  ],
+  "slots": [
+    {"dx": 0, "dy": 2, "family": "anvil", "role": "floor"},
+    {"dx": 1, "dy": 0, "family": "weapon_rack", "role": "hang", "wall": "back"},
+    {"dx": 0, "dy": 2, "family": "torch", "role": "hang", "wall": "left"}
+  ]
+}

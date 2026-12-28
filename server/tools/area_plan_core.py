@@ -1159,6 +1159,63 @@ def tile_reach_back(walk, goal, teleports=()):
     return seen
 
 
+class Parts(object):
+    """the reach on foot of a big map without a set of tiles per start (O1216: the full campaign world was killed for memory at
+    this step): walk cut into its connected parts (8 neighbours, both ways), one number per tile on walk's own keys, and the
+    teleports as ways from part to part. reach(starts) holds the tiles tile_reach(walk, start, (), teleports) reaches from
+    any of them, back(goal) those of tile_reach_back"""
+
+    def __init__(self, walk):
+        self.of = of = dict.fromkeys(walk, -1)
+        self.n = 0
+        for s in walk:
+            if of[s] >= 0:
+                continue
+            of[s] = i = self.n
+            self.n += 1
+            stack = [s]
+            while stack:
+                x, y, z = stack.pop()
+                for n in ((x, y - 1, z), (x + 1, y - 1, z), (x + 1, y, z), (x + 1, y + 1, z), (x, y + 1, z),
+                          (x - 1, y + 1, z), (x - 1, y, z), (x - 1, y - 1, z)):    # D8
+                    if of.get(n, 0) < 0:
+                        of[n] = i
+                        stack.append(n)
+
+    def _spread(self, starts, pairs):
+        ways = {}
+        for a, b in pairs:
+            if a in self.of and b in self.of:
+                ways.setdefault(self.of[a], set()).add(self.of[b])
+        got = {self.of[s] for s in starts if s in self.of}
+        todo = list(got)
+        while todo:
+            for q in ways.get(todo.pop(), ()):
+                if q not in got:
+                    got.add(q)
+                    todo.append(q)
+        return Reach(self.of, got)
+
+    def reach(self, starts, teleports=()):
+        return self._spread(starts, dict(teleports).items())
+
+    def back(self, goal, teleports=()):
+        return self._spread((goal,), ((b, a) for a, b in dict(teleports).items()))
+
+
+class Reach(object):
+    """the tiles of some parts of a map: `tile in reach`, and the tiles one by one"""
+
+    def __init__(self, of, parts):
+        self.of, self.parts = of, parts
+
+    def __contains__(self, t):
+        return self.of.get(t, -1) in self.parts
+
+    def __iter__(self):
+        return (t for t, i in self.of.items() if i in self.parts)
+
+
 def openings(walk, rect, z):
     """the ways into a rectangle on floor z: groups (8 neighbours) of walkable tiles just outside it that touch a
     walkable tile inside it"""

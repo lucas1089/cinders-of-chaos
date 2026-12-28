@@ -667,7 +667,7 @@ function G.buyHall(player, from)
 	G.logRow(gid, player, "hall", free and 0 or H.cost, 0, slot, string.format("bought the guild hall (slot %d, %s)", slot,
 		free and "free for the testers" or (from == "bank" and "guild bank" or "own gold")))
 	G.furnish(gid)
-	G.tellGuild(gid, string.format("%s bought a guild hall for %s! Enter it through the portal next to the temple.",
+	G.tellGuild(gid, string.format("%s bought a guild hall for %s! Enter it through the portal in the main city.",
 		player:getName(), G.nameOf(gid)))
 	if free then
 		return true, "Your guild owns a guild hall now (free for the test guilds)."

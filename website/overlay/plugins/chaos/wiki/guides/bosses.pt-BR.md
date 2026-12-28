@@ -5,7 +5,7 @@ Conteúdo de grupo com horário marcado: chefes do mundo, a raid semanal, os des
 ## Chefes do mundo
 
 ::: if worldboss.on
-São {{worldboss.count}} [chefes do mundo](wiki:boss:world), um a cada {{worldboss.interval}} horas: {{worldboss.times}} (horário do servidor). Portais abrem ao lado dos templos. Nível {{worldboss.minLevel}} ou mais, até {{worldboss.maxPlayers}} jogadores. Sua pontuação soma dano, cura nos outros e dano aguentado. Quem pontua bem ganha ouro, orbes e uma chance de item de chefe.
+São {{worldboss.count}} [chefes do mundo](wiki:boss:world), um a cada {{worldboss.interval}} horas: {{worldboss.times}} (horário do servidor). Portais abrem na cidade principal. Nível {{worldboss.minLevel}} ou mais, até {{worldboss.maxPlayers}} jogadores. Sua pontuação soma dano, cura nos outros e dano aguentado. Quem pontua bem ganha ouro, orbes e uma chance de item de chefe.
 ::: end
 
 ## A raid semanal

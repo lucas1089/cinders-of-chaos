@@ -72,6 +72,27 @@ check(t and t:find("Rootbound", 1, true), "the keeper tells of the quest")
 t = W.answer(keeper, "salão", {}, "pt")
 check(t and t:find("Terra Hall", 1, true), "the keeper tells of the hall")
 
+-- O1216: the world keeps its places in pt-BR; an English reader hears the English names (owner 2026-12-28: "This is the
+-- temple of Acampamento de Brenmoor")
+eq(W.places("Acampamento de Brenmoor", "en"), "Acampamento de Brenmoor", "no language table: the text as it came")
+dofile("data/scripts/chaos/i18n_core.lua")
+local camp = {role = "temple", continent = "Acampamento de Brenmoor",
+	job = {en = "I keep the altar of Acampamento de Brenmoor.", pt = "Eu guardo o altar de Acampamento de Brenmoor."},
+	greet = {en = "I am the priest of Acampamento de Brenmoor.", pt = "Sou o sacerdote de Acampamento de Brenmoor."}}
+eq(W.answer(camp, "town", {}, "en"), "This is the temple of Brenmoor Camp. Those who fall here wake at this altar.",
+	"the temple names the town in English")
+eq(W.answer(camp, "cidade", {}, "pt"),
+	"Este é o templo de Acampamento de Brenmoor. Quem cai aqui desperta neste altar.", "and in pt-BR as before")
+eq(W.answer(camp, "job", {}, "en"), "I keep the altar of Brenmoor Camp.", "the job in English")
+local fields = {role = "tproom", hunts = {{name = "Campos de Varn", level = {15, 35}}}}
+for _, asked in ipairs({"varn's fields", "campos de varn"}) do
+	t = W.answer(fields, asked, {}, "en")
+	check(t and t:find("Varn's Fields", 1, true), "a hunt answers to both names: " .. asked)
+end
+local ferry = {role = "travel", destinations = {{name = "Acampamento de Brenmoor", x = 1, y = 1, z = 7}}}
+t = W.answer(ferry, "brenmoor camp", {}, "en")
+check(t and t:find("{Brenmoor Camp}", 1, true), "a passage asked by its English name")
+
 local guide = {role = "guide"}
 for _, w in ipairs({"bank", "shop", "travel", "quest", "hunt", "banco", "loja", "missão", "caça"}) do
 	local g = W.answer(guide, w, {}, w:find("[^%w]") and "pt" or "en")
@@ -147,6 +168,11 @@ check(healed[1] == 60 and r:find("feridas", 1, true), "the priest heals the miss
 current = mkPlayer({fight = true, hp = 10})
 r = say(cb, "heal")
 check(#healed == 1 and r:find("fight is over", 1, true), "no heal in a fight")
+
+local _cb, greetCamp = load(camp)
+current = mkPlayer({})
+greetCamp(1)
+eq(messages[MESSAGE_GREET], "I am the priest of Brenmoor Camp.", "the greeting names the town in English")
 
 cb = load({role = "banker", job = "j"})
 current = mkPlayer({})
