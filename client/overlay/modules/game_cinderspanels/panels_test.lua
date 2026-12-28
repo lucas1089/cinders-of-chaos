@@ -8,7 +8,7 @@ local scheduled, launched, used = nil, nil, { C = true, M = true }
 local windows, slots, inventory = {}, {}, {}
 KeyboardNoModifier, KeyboardShiftModifier = 0, 4
 KeyCodeDescs = {}
-for _, k in ipairs({'C', 'I', 'V', 'P', 'K', 'J', 'U', 'L', 'M', 'G', 'B', 'O', 'Escape', 'X'}) do KeyCodeDescs[k] = k end
+for _, k in ipairs({'C', 'I', 'V', 'P', 'K', 'J', 'U', 'L', 'M', 'G', 'B', 'O', 'Y', 'H', 'Escape', 'X'}) do KeyCodeDescs[k] = k end
 AnchorLeft, AnchorRight, AnchorTop = 1, 2, 3
 function tr(t) return t end
 function connect(o, t) for k, fn in pairs(t) do o[k] = fn end end
@@ -224,11 +224,13 @@ do
   init()
   assert(press('V') and isOpen('I') and press('V') and not isOpen('I'), 'V opens and closes the inventory')
   assert(not press('X'), 'a letter with no window is left alone')
-  for k, entry in pairs({K='Spellbook', J='Main Quest', U='Main Quest', L='Quest Log', B='Store', G='Rift Atlas', O='Options'}) do
+  for k, entry in pairs({K='Spellbook', J='Main Quest', U='Main Quest', L='Quest Log', B='Store', G='Rift Atlas', O='Options', Y='Salvage', H='Helper'}) do
     launched = nil
     assert(press(k) and launched == entry, k .. ' opens ' .. entry)
   end
   assert(press('I') and press('K') and isOpen('I'), 'the Spellbook stands beside the inventory')
+  assert(press('Y') and launched == 'Salvage' and isOpen('I'), 'Salvage stands beside the inventory (O1219)')
+  assert(press('H') and launched == 'Helper' and isOpen('I'), 'the Helper stands beside the inventory (O1219)')
   assert(press('L') and not isOpen('I'), 'the Quest Log opens alone')
   -- the map stays hidden under a panel, so the panels close first; hiding it leaves them
   local map = false
@@ -247,15 +249,26 @@ do
   assert(press('K') and front.child == nil, 'the search box does not keep the focus')
   modules.client_chaos_topbar.ChaosTopBar.runRaw = run
   assert(press('J') and launched == 'Main Quest', 'from one window to the next')
+  front = window('craftingWindow')
+  launched = nil
+  assert(press('Y') and launched == 'Salvage', 'Y reaches Salvage again from its own window, which closes it')
+  front = window('helperWindow')
+  assert(press('H') and launched == 'Helper', 'H reaches the Helper again from its own window')
+  front.child = editor
+  assert(not press('H'), 'a text field of the Helper keeps the letter')
   front = window('settingsWindow')
   assert(not press('J') and press('O'), 'the settings window answers its own letter only')
   front = window('someDialog')
   assert(not press('J'), 'a dialog keeps the keys')
   front = nil
   -- the letter on the card of the menu
-  assert(keyOf('Inventory') == 'I' and keyOf('Main Quest') == 'J' and keyOf('Spellbook') == 'K' and keyOf('Guild') == nil)
+  assert(keyOf('Inventory') == 'I' and keyOf('Main Quest') == 'J' and keyOf('Spellbook') == 'K' and keyOf('Salvage') == 'Y' and keyOf('Helper') == 'H' and keyOf('Guild') == nil)
   used = {K=true}
   assert(keyOf('Spellbook') == 'Shift+K' and not press('K') and press('K', 4), 'a key of the player wins')
+  used = {H=true}
+  assert(keyOf('Helper') == 'Shift+H' and not press('H') and press('H', 4), 'H given to a spell keeps that use')
+  used = {Y=true}
+  assert(keyOf('Salvage') == 'Shift+Y' and not press('Y') and press('Y', 4), 'Y given to a spell keeps that use')
   chat = true assert(keyOf('Inventory') == nil) chat = false
   mobile = true assert(keyOf('Inventory') == nil and not press('V')) mobile = false
   terminate()
