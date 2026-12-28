@@ -4454,24 +4454,34 @@ jobs:
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
 
-      # a pull request is held to the pair it declares, so a pair published for one pull request does not turn the others red;
-      # a push to main is held to the published tip, so main stays red until it declares that pair (O1265)
-      - name: Which commit of windows-assets holds the pair
-        id: pairref
-        run: |
-          set -euo pipefail
-          ref=$(python3 -I chaos/server/tools/client_pair.py assets-ref "$GITHUB_EVENT_NAME")
-          echo "ref=$ref" >> "$GITHUB_OUTPUT"
-
       - name: Check out the live pair (read only)
         uses: actions/checkout@v4
         with:
-          ref: ${{ steps.pairref.outputs.ref }}
+          ref: windows-assets
           path: assets-pair
           sparse-checkout: |
             things
             SHA256SUMS.parts
           sparse-checkout-cone-mode: true
+
+      # a pull request is held to the pair it declares, so a pair published for one pull request does not turn the others red;
+      # a push to main is held to the published tip, so main stays red until it declares that pair (O1265). Only a commit of
+      # the history of windows-assets is taken
+      - name: A pull request takes the pair it declares
+        run: |
+          set -euo pipefail
+          ref=$(python3 -I chaos/server/tools/client_pair.py assets-ref "$GITHUB_EVENT_NAME")
+          cd assets-pair
+          if [ "$ref" != windows-assets ] && [ "$ref" != "$(git rev-parse HEAD)" ]; then
+            tip=$(git rev-parse HEAD)
+            git fetch --quiet --no-tags --unshallow --filter=blob:none origin refs/heads/windows-assets
+            if ! git merge-base --is-ancestor "$ref" "$tip"; then
+              echo "::error::PAIR_ASSETS_COMMIT $ref of server/tools/client_pair.py is not a commit of windows-assets"
+              exit 1
+            fi
+            git checkout --quiet --detach "$ref"
+          fi
+          git log -1 --format='pair of windows-assets %h: %s'
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
       - name: Every engine src-patch applies to the real base server, waiting list of 0106, missiles of 0107 and melee skill of 0108 compiled and run

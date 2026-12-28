@@ -266,7 +266,7 @@ with tempfile.TemporaryDirectory() as d:
     C.PAIR_ASSETS_DAT_MD5 = declared
 with open(os.path.join(HERE, '..', '..', '.github', 'workflows', 'ci.yml'), encoding='utf-8') as f:
     job = re.split(r'\n  (?=[a-z][a-z-]*:\n)', f.read().split('\n  live-pair:\n', 1)[1])[0]
-order = [job.find(x) for x in ('client_pair.py assets-ref "$GITHUB_EVENT_NAME"', 'ref: ${{ steps.pairref.outputs.ref }}', 'cat assets-pair/things/',
+order = [job.find(x) for x in ('client_pair.py assets-ref "$GITHUB_EVENT_NAME"', 'git merge-base --is-ancestor "$ref" "$tip"', 'git checkout --quiet --detach "$ref"', 'cat assets-pair/things/',
                               'client_pair.py assets-check "$RUNNER_TEMP/pair/Tibia.dat"', 'run_parallel.py --name live-pair')]
 check(-1 not in order and order == sorted(order), 'the live-pair job takes the pair of the event and checks it before the rest: %s' % order)
 check('continue-on-error' not in job and 'cat assets/things' not in job, 'no way round that check')

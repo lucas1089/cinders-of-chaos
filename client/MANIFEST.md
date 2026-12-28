@@ -8378,7 +8378,7 @@ change together: `PAIR_ASSETS` (the number), `PAIR_ASSETS_DAT_MD5` and `PAIR_ASS
 4. Merge it as soon as it is green. Until then `main` is red in "Live sprite pair" and the daily update builds no package.
 5. A client package, the pair recorded on the server (server/README.md "Client pair guard"), the server update.
 
-What CI checks: on a pull request the job "Live sprite pair" takes the pair from `PAIR_ASSETS_COMMIT`, so a pair published for
+What CI checks: on a pull request the job "Live sprite pair" takes the pair from `PAIR_ASSETS_COMMIT` (a commit of `windows-assets`, else it fails), so a pair published for
 one pull request does not turn the others red. On a push to `main` it takes the tip of `windows-assets`, the pair the Windows
 package ships, and fails while `main` declares another one. Both hold `Tibia.dat` to `PAIR_ASSETS_DAT_MD5` before any other
 check. The base server of the job comes from the tip in both cases. Tests: `server/tools/client_pair_test.py`.
