@@ -37,6 +37,7 @@ HANG_WALLS = ('back', 'front', 'left', 'right')
 GAP = 2                     # free tiles kept between two buildings
 OPEN_SHARE = 0.75           # O740: the walkable share of an open kind's patch (the rest keeps its trees and stones)
 SIZE_LIMITS = (5, 21)
+YARD_MAX = 7                # O1216: rows a prefab may keep free before its door wall
 _cache = {}
 
 
@@ -134,6 +135,9 @@ def prefab_problems(pf, mats=None, fams=None, kit_groups=None):
             out.append('%s: no wall family %r' % (kind, pf.get('wall')))
         if pf.get('floor') not in mats['families']:
             out.append('%s: no floor family %r' % (kind, pf.get('floor')))
+    yard = pf.get('yard', 0)
+    if not isinstance(yard, int) or isinstance(yard, bool) or not 0 <= yard <= YARD_MAX or (yard and is_open):
+        out.append('%s: yard must be 0-%d rows, on a walled kind' % (kind, YARD_MAX))
     npc = pf.get('npc')
     if npc and not all(a in npc for a in ('dx', 'dy', 'role')):
         out.append('%s: npc needs dx, dy and role' % kind)
@@ -204,6 +208,8 @@ def layout(pf, w, h, side, extra_slots=(), door_width=None):
     inside = [(t[0] - d[0], t[1] - d[1]) for t in doors]
     out = dict(W=W, H=H, iw=iw, ih=ih, side=side, dw=dw, c0=c0, door=doors, outside=outside, inside=inside, walls=walls,
                floor=floor, items=[], reach=[], npc=None, conflicts=[], dropped=[])
+    if pf.get('yard'):          # O1216: open ground before the door wall, as wide as the building
+        out['yard'] = [rel(fx, h - 1 + k) for k in range(1, pf['yard'] + 1) for fx in range(w)]
     claimed = {}
 
     def facing_of(vec):
@@ -552,6 +558,10 @@ def site_ok(bx, by, lay, z, buildable, walk, zone_rect, blocked, reach0):
     for t in _rect_tiles(bx - 1, by - 1, lay['W'] + 2, lay['H'] + 2):      # the ring round it: no wall against the rim
         if not (bx <= t[0] < bx + lay['W'] and by <= t[1] < by + lay['H']) and not buildable((t[0], t[1], z)):
             return 'stands against rock, water or the rim at %s' % ((t[0], t[1], z),)
+    for o in lay.get('yard', ()):
+        t = (bx + o[0], by + o[1])
+        if not (x1 <= t[0] <= x2 and y1 <= t[1] <= y2) or (t[0], t[1], z) in blocked or not buildable((t[0], t[1], z)):
+            return 'has no free ground for its yard at %s' % ((t[0], t[1], z),)
     for o in lay['outside']:
         a = (bx + o[0], by + o[1], z)
         if a not in walk:
@@ -704,6 +714,10 @@ def place_all(plan, zrect, walk, tiles, special, corridor, arrival, origin, mats
                     ruin=b.get('ruin', plan.get('ruin', 0)), cellar_fn=cellar_fn, border_ids=border_ids)
         for t in _rect_tiles(bx - GAP, by - GAP, lay['W'] + 2 * GAP, lay['H'] + 2 * GAP):
             blocked[(t[0], t[1], zz)] = 'building %s' % bid
+        for t in rec.get('yard', ()):
+            for dx in (-1, 0, 1):
+                for dy in (-1, 0, 1):
+                    blocked.setdefault((t[0] + dx, t[1] + dy, zz), 'the yard of %s' % bid)
         res['records'].append(rec)
     return res
 
@@ -769,6 +783,13 @@ def stamp(b, pf, lay, bx, by, z, tiles, walk, mats, kit, fams, rng, wall_name, f
         rec['features'].append(dict(what=it['what'], family=it['family'], at=a, id=iid, block=blk))
     if lay['npc']:
         rec['npc'] = A(lay['npc'])
+    if lay.get('yard'):         # O1216: the yard keeps its ground and border pieces, its trees and stones go
+        rec['yard'] = [A(t) for t in lay['yard']]
+        for a in rec['yard']:
+            tiles[a]['items'] = [it for it in tiles[a]['items'] if it[0] in border_ids]
+            walk.add(a)
+        res['prot'].update(rec['yard'])
+        res['special'].update(rec['yard'])
     n_up = len(levels['levels']) - 1 if levels else 0
     if ruin and not is_open and not n_up:
         _ruin(rec, lay, A, tiles, walk, under, floors, brush, kit, fams, ruin, (bx, by, z))

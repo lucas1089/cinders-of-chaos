@@ -208,7 +208,7 @@ def campaign_table(c):
         rec = _pick(z, ('id', 'name', 'act', 'hub', 'level', 'start', 'floors'))
         if isinstance(z.get('boss'), dict):
             rec['boss'] = _pick(z['boss'], ('name', 'room', 'at'))
-        rec['copies'] = [_pick(cp, ('copy', 'area', 'dx', 'dy', 'box', 'start', 'cap')) for cp in z['copies']]
+        rec['copies'] = [_pick(cp, ('copy', 'area', 'dx', 'dy', 'box', 'start', 'waypoint', 'cap')) for cp in z['copies']]
         zones.append(rec)
     cities = []
     for ci in c.get('cities') or []:

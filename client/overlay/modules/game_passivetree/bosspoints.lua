@@ -16,7 +16,7 @@ local function tooltipOf(data)
     tr('They are already in the points counter above: spend them on any node of the tree.'),
     tr('When the tree is full, a boss point becomes a Paragon point.'),
     tr('Where to get them:'),
-    tr('- World bosses: the event every 6 hours (portals by the temples, level 300).'),
+    tr('- World bosses: the event every 6 hours (portals in the main city, level 300).'),
     tr('- Pocket bosses: a private copy any time, Adventure > Boss Spawns (daily charges).'),
     tr('- The Trial Warden: win your Ascension Trial (level 100).'),
     tr('- The others: their spawns in Adventure > Boss Spawns.'),
