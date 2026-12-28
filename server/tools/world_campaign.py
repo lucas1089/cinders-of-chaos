@@ -3711,7 +3711,7 @@ def square_faults(city, res, tiles, walk, client_pair, main, theme='earth'):
             return ['%s: no hall of the roulettes' % city['id']]
         allowed[p['gate']] = {SQ.GATE}
         levers = {lever: {ROULETTE_ITEMS[a][0]} for a, (lever, _s) in h['rolls'].items()}
-        out += ['the hall: ' + m for m in SQ.faults(h, tiles, walk, theme, client_pair, {**levers, h['gate']: {SQ.GATE}})]
+        out += ['the hall: ' + m for m in SQ.faults(h, tiles, walk, theme, client_pair, {**levers, h['gate']: {SQ.GATE}}, border)]
         for t, to in ((p['gate'], h['landing']), (h['gate'], (p['gate'][0], p['gate'][1] + 1, p['gate'][2]))):
             if not any(i == SQ.GATE and tuple(a.get('tele') or ()) == to for i, a in tiles[t]['items']) or to not in walk:
                 out.append('the portal at %s does not lead to %s' % (t, to))

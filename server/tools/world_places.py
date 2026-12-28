@@ -60,7 +60,7 @@ NEEDS = [
     ('portal.court', 'two rows of 5 portals, 4 tiles apart and 5 between the rows, on a paved square off the streets of '
      'the main city', 'every portal of the systems, one look each (O1216: {spots = {name = pos}}; without it the portals '
      'stand by the temples of cityportals_config.lua)', 'cityportals.lua, descent.lua, raid.lua'),
-    ('portal.roulettes', 'the hall under the main city\'s square, 35 x 15 tiles, a portal on the square and one back',
+    ('portal.roulettes', 'the hall under the main city\'s square, 37 x 18 tiles, a portal on the square and one back',
      'the two portals of the roulettes\' hall (O1216: {gate = pos, back = pos}; their goals are on the map)', 'cityportals.lua'),
     ('portal.descent.main', '1 free tile with a clear 3 x 3 front, in or beside the main temple',
      'the Ember Descent portal (a portal gallery of 12 alcoves, about 25 x 6 tiles along the temple front, holds it and '

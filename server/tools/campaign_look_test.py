@@ -107,7 +107,12 @@ def test_hall():
     for aid, n in ROWS:
         lever, strip = p['rolls'][aid]
         ok(strip == [(lever[0] + 1 + i, lever[1], 8) for i in range(n)], '%d is a straight line of %d from its lever' % (aid, n))
-        ok(all(p['shown'].get((x, y - 1, z)) in shown[aid] for x, y, z in strip), '%d: a prize of its own behind every tile of its strip' % aid)
+        # owner 2026-12-28: "coloque as roletas no meio"
+        row = [lever] + strip
+        free = {(x, y, 8) for x in range(row[0][0] - 1, row[-1][0] + 2) for y in (lever[1] - 1, lever[1] + 1)} | {(row[0][0] - 1, lever[1], 8), (row[-1][0] + 1, lever[1], 8)}
+        ok(free <= set(p['floor']) - set(solid) and {(row[0][0] - 2, lever[1], 8), (row[-1][0] + 2, lever[1], 8)} <= p['walls'],
+           '%d stands in the middle of its bay, a free tile all round' % aid)
+        ok(all(p['shown'].get((x, y - 2, z)) in shown[aid] for x, y, z in strip), '%d: a prize of its own behind every tile of its strip' % aid)
     ok(SQ.hall(0, 0, 8, ROWS[:4], shown) is None and SQ.hall(0, 0, 8, ROWS, {}) is None, 'no hall without its roulettes or prizes')
 
 

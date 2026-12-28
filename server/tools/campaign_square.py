@@ -34,7 +34,7 @@ GATE_AID = 47861    # cityportals_config.lua `fixed`: the labels and the look te
 BACK_AID = 47862
 SHOWN_AID = 47860   # roulette_belt.lua R.AID: nobody moves, uses or trades an item that carries it
 CASE = 1617         # the counter the prizes lie on (building_families.json)
-HALL = (35, 15)     # the hall: the two short strips beside the longest, the two others below them
+HALL = (37, 18)     # the hall: the two short strips beside the longest, the two others below them
 POOLS = ('boss_roulette_config.lua', 'roulette_exercise_config.lua', 'roulette_premium_config.lua', 'roulette_crystal_config.lua')
 # kind of bay -> (floor family, group of the hanging, its row in the group)
 LOOK = dict(portal=('tiles', 'tapestry_h', 5), craft=('marble', 'tapestry_h', 3), roulette=('tiles', 'tapestry_h', 4),
@@ -129,7 +129,7 @@ def prizes(scripts=None):
 def hall(ox, oy, z, rolls, shown):
     """the hall of the roulettes with its corner at ox, oy. rolls: [(action id, strip length)]; shown: prizes().
     -> a plan like plan()'s, None when the roulettes do not fit. A bay from its back wall down: the counter with the prizes,
-    the strip with the lever at its west end, the floor before it"""
+    a free row, the lever and the strip in the middle (owner 2026-12-28: "coloque as roletas no meio"), a free row"""
     w, h = HALL
     out = _blank()
 
@@ -141,20 +141,22 @@ def hall(ox, oy, z, rolls, shown):
     if len(rows) != 5:
         return None
     big, two, small = rows[0], rows[1:3], rows[3:]
-    for (aid, length), x, y, wide in [(small[0], 0, 0, 7), (big, 8, 0, 17), (small[1], 26, 0, 7), (two[0], 0, 6, 14), (two[1], 19, 6, 14)]:
-        if length + 2 > wide or not shown.get(aid):
+    for (aid, length), x, y, wide in [(small[0], 0, 0, 8), (big, 9, 0, 17), (small[1], 27, 0, 8), (two[0], 0, 7, 15), (two[1], 20, 7, 15)]:
+        if length + 3 > wide or not shown.get(aid):
             return None
-        f = _row(out, at, x, y, 'roulette', 1, 2, wide)[0]
-        s = f + (wide - length - 2 + 1) // 2
-        out['rolls'][aid] = (at(s, y + 2), [at(s + 1 + i, y + 2) for i in range(length)])
-        first = f + max(0, (wide - len(shown[aid])) // 2)
-        for i, row in enumerate(shown[aid][:wide]):
-            out['shown'][at(first + i, y + 1)] = row
+        f = _row(out, at, x, y, 'roulette', 1, 4, wide)[0]
+        s = f + (wide - length - 1) // 2
+        out['rolls'][aid] = (at(s, y + 3), [at(s + 1 + i, y + 3) for i in range(length)])
+        out['floor'].update({at(s + i, y + 3): 'hall' for i in range(length + 1)})      # the strip shows on the bay's floor
+        n = min(len(shown[aid]), wide)
+        n -= (wide - n) % 2      # as many free tiles west of the prizes as east of them
+        for i, row in enumerate(shown[aid][:n]):
+            out['shown'][at(f + (wide - n) // 2 + i, y + 1)] = row
     out['walls'] |= {at(x, y) for x in range(w) for y in (0, h - 1)} | {at(x, y) for x in (0, w - 1) for y in range(h)}
     out['statues'] += [at(x, h - 2) for x in (1, 14, w - 15, w - 2)]
-    out['lamps'] += [at(8, 3), at(26, 3), at(15, 9), at(19, 9)]      # where a bay's wall ends, off every counter
+    out['lamps'] += [at(9, 5), at(27, 5), at(16, 12), at(20, 12)]      # where a bay's wall ends, off every counter
     out['gate'] = at(w // 2 + 1, h - 3)
-    out['landing'] = at(w // 2, h - 6)
+    out['landing'] = at(w // 2, h - 7)
     for t in out['walls']:
         out['floor'].pop(t, None)
     return out
