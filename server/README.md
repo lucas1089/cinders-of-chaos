@@ -791,7 +791,7 @@ collision check") and be added here.
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
 | 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
-| 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
+| 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `map {lv, here, acts, zones, cities}` (O1210) / `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
 | 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
 | 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
@@ -47269,6 +47269,12 @@ A waypoint stone (magic forcefield, action id 47131) stands beside each city tem
 Stepping on it opens the window (opcode 131, `list`): the unlocked zones by act, levels.
 Travel (`go`) needs the player within 1 tile of a stone and out of a fight. It goes to the least full copy's start.
 An account that finished the campaign (any character killed the last act's boss, storage 7101034, read from the database and kept 5 minutes) may start at the first zone of any act (owner 2026-12-11). Those rows are marked in the window.
+
+**World map (O1210, owner 2026-12-28: the full screen window of his picture).** Just before `list` the server sends `map`: `lv` the
+character's level, `here` the zone or city it stands in, `acts` in their order with their continent, `zones` (id, act, levels, boss mark)
+and `cities` with their names. A zone not discovered is sent by id and levels only; its name comes with `list`, once it is open.
+The client draws every place, locks the undiscovered ones, filters by act and level and travels as before (`go`, `instgo`).
+At a stone or a seal `inst` and `instgo` answer for the zone asked, not for the one underfoot. An older client ignores `map`.
 
 **Staff.** `/campanha` (group 4+): players in every copy of every zone.
 

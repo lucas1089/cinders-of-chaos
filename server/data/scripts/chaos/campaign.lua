@@ -794,7 +794,7 @@ function X.instancesTick()
 end
 
 -- where a player may pick an instance: the start area of a zone (-> zone, copy) or a waypoint stone or seal (-> nil, nil,
--- true); false when neither. z: the zone asked for. O1204: a hunt's own seal (O1197) lies in its start area, so there
+-- true); false when neither. z: the zone asked for. O1210: a hunt's own seal (O1197) lies in its start area, so there
 -- another zone picked in the waypoint window counts as asked at the stone, not as the zone under the feet
 local function pickerSpot(player, z)
 	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
@@ -864,7 +864,7 @@ end
 -- ---------------------------------------------------------------- the waypoint window
 function X.sendList(player, city)
 	local done = X.accountDone(player)
-	-- the world map first (O1204): a message of its own, so neither grows past one packet; an older client skips it
+	-- the world map first (O1210): a message of its own, so neither grows past one packet; an older client skips it
 	local map, cp = K.mapRows(X.idx), K.copyAt(X.idx, K.pos(player:getPosition()))
 	map.acts, map.cities = Chaos.placeNames(player, map.acts, {n = true}), Chaos.placeNames(player, map.cities, {n = true})
 	map.lv, map.here = levelOf(player), cp and cp.zone.id or city and city.id or nil

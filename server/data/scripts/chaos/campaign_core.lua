@@ -639,7 +639,7 @@ function K.waypointRows(idx, isUnlocked, accountDone)
 	return rows
 end
 
--- the world map of the waypoint window (O1204): every act, zone and city in the order of the campaign. A zone carries no
+-- the world map of the waypoint window (O1210): every act, zone and city in the order of the campaign. A zone carries no
 -- name, so the client cannot show the name of one the character has not found: the names come with waypointRows.
 -- -> {acts = {{n, c = continent, g}}, zones = {{z, k = act number, lo, hi, b = 1 when a boss lives there}}, cities = {{c, n}}}
 function K.mapRows(idx)

@@ -22,37 +22,8 @@ local list = { city = 'Ostenvale', rows = {
   'junk', { n = 'no id' },
   { z = 'trono', n = 'Trono sem Rosto', a = 'Ato V', lo = 400, hi = 400, s = 1 } } }
 
-eq(P(V.title(list)), 'Waypoints of Ostenvale', 'title with the city')
-eq(P(V.title({})), 'Waypoints', 'title without a city')
-eq(P(V.title(nil)), 'Waypoints', 'title of nothing')
-
-local rows = V.rows(list)
-eq(#rows, 5, 'two act headings, three zones, junk dropped')
-eq(rows[1].kind, 'act', 'an act heading first')
-eq(rows[1].text, 'Prólogo', 'its name')
-eq(rows[2].kind, 'zone', 'then the zone')
-eq(rows[2].z, 'chamas', 'zone id')
-eq(rows[2].name, 'Brenmoor em chamas', 'zone name')
-eq(P(rows[2].level), 'Levels 1-5', 'level band')
-ok(not rows[2].skip, 'not a skip row')
-eq(rows[3].kind, 'zone', 'one heading per act')
-eq(rows[4].text, 'Ato V', 'the next act heading')
-eq(P(rows[5].level), 'Level 400', 'a one-level band')
-ok(rows[5].skip, 'open by the account skip')
-
 eq(V.skipLine(list), nil, 'no skip line')
 eq(P(V.skipLine({ skip = 1 })), 'Your account finished the campaign: every act start is open.', 'skip line')
-eq(V.emptyLine(list), nil, 'not empty')
-ok(V.emptyLine({ rows = {} }) ~= nil, 'empty hint')
-ok(V.emptyLine(nil) ~= nil, 'empty hint without data')
-
-local long = { rows = {} }
-for i = 1, 300 do long.rows[i] = { z = 'z' .. i, n = string.rep('x', 200), a = 'A', lo = -5, hi = 'x' } end
-local lr = V.rows(long)
-eq(#lr, V.MAX_ROWS, 'rows capped')
-eq(#lr[2].name, V.MAX_TEXT, 'long names cut')
-eq(P(lr[2].level), 'Level 0', 'bad numbers become 0')
-
 local text, colour = V.message({ text = 'ok', ok = true })
 eq(text, 'ok', 'message text')
 eq(colour, V.COLOR_OK, 'ok colour')
@@ -79,28 +50,132 @@ eq(ir[3].colour, V.COLOR_LOW, 'low colour')
 eq(ir[4].colour, V.COLOR_HIGH, 'an unknown crowd shows as high')
 eq(#V.instanceRows(nil), 0, 'no rows of nothing')
 
--- O1052: the two tabs of the waypoints
-do
-  local L = { rows = {
-    { z = 'chamas', n = 'Brenmoor em chamas', a = 'Prólogo', lo = 1, hi = 5 },
-    { z = 'costa', n = 'Costa Partida', a = 'Capítulo I', lo = 400, hi = 450, g = 1 },
-    { z = 'fenda', n = 'Fenda Rubra', a = 'Capítulo I', lo = 550, hi = 600, g = 1 } } }
-  local t = V.tabs(L)
-  eq(#t, 2, 'two tabs when both groups have rows')
-  eq(t[1].key .. ',' .. t[2].key, 'journey,reaches', 'the journey first')
-  eq(t[2].count, 2, 'the reaches count')
-  local r = V.rows(L, 'reaches')
-  eq(#r, 3, 'one act heading and two zones in the reaches')
-  eq(r[1].text, 'Capítulo I', 'the chapter heading')
-  eq(#V.rows(L, 'journey'), 2, 'the journey keeps the campaign rows')
-  eq(#V.rows(L), 5, 'no tab: every row')
-  eq(V.pickTab(L, 'reaches'), 'reaches', 'the asked tab')
-  eq(V.pickTab(L, nil), 'journey', 'the default tab')
-  local only = { rows = { { z = 'costa', n = 'Costa Partida', a = 'Capítulo I', lo = 400, hi = 450, g = 1 } } }
-  eq(#V.tabs(only), 1, 'one tab alone')
-  eq(V.pickTab(only, 'journey'), 'reaches', 'a tab with no rows falls to the one filled')
-  eq(#V.tabs({ rows = {} }), 1, 'an empty list: the journey tab only')
-  ok(V.emptyLine(L, 'reaches') == nil, 'no empty line on a filled tab')
+do -- the instance combo of the bar: automatic, then every other open instance
+  local o = V.instanceOptions(inst)
+  eq(#o, 4, 'automatic and the three instances the player is not in')
+  eq(o[1].c, nil, 'automatic names no instance')
+  eq(o[2].c, 1, 'the second instance')
+  eq(P(o[2].text), '2: Some players', 'its text')
+  eq(#V.instanceOptions(nil), 1, 'before the answer: automatic only')
+end
+
+-- ---------------------------------------------------------------- the world map (O1210)
+local map = { lv = 118, here = 'ostenvale',
+  acts = { { n = 'Prologue', c = 'terra' }, { n = 'Act II', c = 'terra' }, { n = 'Chapter I', c = 'confins', g = 1 } },
+  zones = { { z = 'chamas', k = 1, lo = 1, hi = 5 }, { z = 'poco', k = 1, lo = 10, hi = 15, b = 1 },
+    { z = 'suburbios', k = 2, lo = 80, hi = 110 }, { z = 'catacumbas', k = 2, lo = 110, hi = 140 },
+    { z = 'costa', k = 3, lo = 400, hi = 440 }, 'junk', { z = 'noact', k = 9 }, { z = 'chamas', k = 1 } },
+  cities = { { c = 'ostenvale', n = 'Ostenvale' } } }
+local open = { rows = { { z = 'chamas', n = 'Brenmoor em chamas', a = 'Prologue', lo = 1, hi = 5 }, 'junk', { n = 'no id' },
+  { z = 'suburbios', n = 'Outskirts', a = 'Act II', lo = 80, hi = 110, s = 1 } } }
+local m = V.build(map, open)
+eq(#m.entries, 5, 'every zone of the world once, junk dropped')
+eq(m.open .. '/' .. m.total, '2/5', 'found of all')
+eq(#m.acts, 3, 'the acts in their order')
+eq(m.acts[2].text, 'Act II', 'an act by its name')
+local e = V.find(m, 'poco')
+ok(not e.open and e.name == nil and e.boss, 'an undiscovered hunt: no name, its boss mark')
+eq(V.name(e), 'Undiscovered', 'what the window calls it')
+eq(P(V.short(e)), 'Lv. 10-15', 'its level still shows')
+eq(P(V.long(e)), 'Levels 10-15', 'in words in the bar')
+eq(P(V.mark(e)), 'Boss', 'the boss mark')
+eq(V.name(V.find(m, 'chamas')), 'Brenmoor em chamas', 'an open hunt by name')
+ok(V.find(m, 'suburbios').skip, 'open by the account')
+eq(V.find(m, 'nowhere'), nil, 'no such place')
+
+-- the default: the hunt of the character's level when open, else the nearest under it, never the place underfoot
+eq(V.default(m), 'suburbios', 'catacumbas is not open: the hunt under it')
+open.rows[#open.rows + 1] = { z = 'catacumbas', n = 'Catacombs', a = 'Act II', lo = 110, hi = 140 }
+eq(V.default(V.build(map, open)), 'catacumbas', 'the hunt that holds level 118')
+map.here = 'catacumbas'
+local there = V.build(map, open)
+eq(V.default(there), 'suburbios', 'not the place the character stands at')
+eq(P(V.mark(V.find(there, 'catacumbas'))), 'You are here', 'its row says so')
+eq(V.default(V.build(map, { rows = {} })), nil, 'nothing open: nothing chosen')
+map.here = 'ostenvale'
+
+-- the filters
+local function count(act, band)
+  local acts, n = 0, 0
+  for _, l in ipairs(V.lines(m, act, band)) do
+    if l.kind == 'act' then acts = acts + 1 else n = n + 1 end
+  end
+  return acts .. ',' .. n
+end
+eq(count(), '3,5', 'no filter: every act and hunt')
+eq(V.lines(m)[1].text, 'Prologue', 'an act heading first')
+eq(count('act:Act II'), '1,2', 'one act')
+eq(count(nil, 'mine'), '1,1', 'my level: 118')
+eq(count(nil, '1'), '2,3', 'levels 1-100')
+eq(count('act:Prologue', '3'), '0,0', 'both filters')
+eq(P(V.emptyLine(m, {})), 'No destination passes these filters.', 'the filters leave nothing')
+ok(P(V.emptyLine(V.build(nil, nil), {})):find('No waypoint is open yet', 1, true), 'nothing known at all')
+eq(V.emptyLine(m, V.lines(m)), nil, 'a filled list')
+for _, b in ipairs(V.BANDS) do ok(#P(V.bandText(b)) > 0, 'a text for the band ' .. b.key) end
+
+do -- a hunt's seal: the way back to the city, no level, no instances
+  local s = V.build(map, { rows = { { z = 'city:ostenvale', n = 'Ostenvale', a = 'City', c = 1 }, open.rows[1] } })
+  local c = s.entries[1]
+  ok(c.city and c.open and c.id == 'city:ostenvale' and c.pin == 'ostenvale', 'the city row, on the pin of the city')
+  eq(V.short(c), nil, 'no level')
+  eq(s.total, 5, 'a city is no destination to discover')
+  eq(V.default(s), 'chamas', 'a hunt is chosen before the city')
+  eq(V.lines(s)[1].text, 'City', 'its heading')
+end
+
+do -- a server from before O1210: no map, the open hunts only
+  local old = V.build(nil, open)
+  eq(#old.entries, 3, 'the rows of the list')
+  eq(old.open .. '/' .. old.total, '3/3', 'all of them open')
+  local long = { rows = {} }
+  for i = 1, 300 do long.rows[i] = { z = 'z' .. i, n = string.rep('x', 200), a = 'A', lo = -5, hi = 'x' } end
+  long = V.build(nil, long)
+  eq(#long.entries, V.MAX_ROWS, 'rows capped')
+  eq(#long.entries[1].name, V.MAX_TEXT, 'long names cut')
+  eq(P(V.short(long.entries[1])), 'Lv. 0', 'bad numbers become 0')
+end
+
+-- the geometry
+eq(V.fit(2048, 1280, 1024, 700), 0.5, 'the whole world in the view')
+eq(V.clampZoom(0.1, 0.5), 0.5, 'never smaller than the world')
+eq(V.clampZoom(9, 0.5), V.MAX_ZOOM, 'nor bigger than the biggest zoom')
+eq(V.clampPan(50, 2000, 1000), 0, 'no gap at the left')
+eq(V.clampPan(-5000, 2000, 1000), -1000, 'no gap at the right')
+eq(V.clampPan(-5000, 600, 1000), 200, 'a small picture in the middle')
+local pan = V.zoomPan(-300, 1, 1.25, 400)
+eq((400 - pan) / 1.25, 700, 'the map point under the mouse stays')
+eq(V.centre(700, 1, 1000), -200, 'a point in the middle')
+eq(V.spaced('CEU'), 'C E U', 'spaced capitals')
+
+do -- the names on the map never meet and the chosen one always wins
+  local items = {}
+  for i = 1, 40 do items[i] = { x = 60 + (i - 1) % 8 * 70, y = 40 + math.floor((i - 1) / 8) * 50, r = 14, w = 90, h = 24, p = 3 } end
+  items[20].p = 0
+  local at = V.labels(items, 640, 320)
+  ok(at[20], 'the chosen name shows')
+  local shown, bad = {}, 0
+  for i, a in ipairs(at) do if a then shown[#shown + 1] = { a.x, a.y, a.x + 90, a.y + 24, i } end end
+  for i, a in ipairs(shown) do
+    for j = i + 1, #shown do
+      local b = shown[j]
+      if a[1] < b[3] and a[3] > b[1] and a[2] < b[4] and a[4] > b[2] then bad = bad + 1 end
+    end
+    for k, it in ipairs(items) do
+      if k ~= a[5] and a[5] ~= 20 and a[1] < it.x + 14 and a[3] > it.x - 14 and a[2] < it.y + 14 and a[4] > it.y - 14 then bad = bad + 1 end
+    end
+  end
+  eq(bad, 0, 'no name over a name or a pin')
+  ok(#shown > 5, 'and several show')
+end
+
+do -- the drawn places (gen_waymap_art.py): on the picture, an icon, a named continent
+  dofile(here .. 'waymap_data.lua')
+  local W, n = CampaignWaymap, 0
+  for id, p in pairs(W.places) do
+    n = n + 1
+    ok(p.x > 0 and p.x < W.w and p.y > 0 and p.y < W.h and p.i >= 0 and p.i < 64 and V.CONTINENTS[p.c], 'the place of ' .. id)
+  end
+  ok(n >= 60, 'every zone and city has a place')
 end
 
 print(string.format('campaignview_test: %d checks, %d failures', checks, failures))

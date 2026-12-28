@@ -466,7 +466,7 @@ local list = sent[#sent]
 check(list and list.opcode == 131 and list.action == "list", "the stone opens the window")
 check(list and list.data.city == "Hold" and #list.data.rows == 1 and list.data.rows[1].z == "z1" and list.data.skip == nil,
 	"the list: the city and the unlocked zone only")
-do -- O1204: the world map comes just before the list
+do -- O1210: the world map comes just before the list
 	local map = sent[#sent - 1]
 	check(map and map.opcode == 131 and map.action == "map", "the world map before the list")
 	eq(#map.data.zones, #X.idx.zones, "every zone of the world on it")
@@ -1112,7 +1112,7 @@ do
 	eq(#sent, before + 2, "two tiles away is no step")
 	stepOn(w, {x = cp.waypoint.x + 1, y = cp.waypoint.y, z = cp.waypoint.z}, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
 	check(#sent == before + 4 and sent[#sent].action == "list", "walking onto it opens the window")
-	-- O1204: on a hunt's own seal the instances of ANOTHER zone of the window can be asked (the zone underfoot answered)
+	-- O1210: on a hunt's own seal the instances of ANOTHER zone of the window can be asked (the zone underfoot answered)
 	local here, other = X.idx.zones[1], X.idx.zones[2]
 	w.pos = Position(here.copies[1].start.x, here.copies[1].start.y, here.copies[1].start.z)
 	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "inst", data = {z = other.id}})

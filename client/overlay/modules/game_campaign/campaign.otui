@@ -1,100 +1,211 @@
-// Campaign waypoint window (game_campaign, O965), on the kit (docs/UI_DESIGN_SYSTEM.md). Opened by the server when the
-// character steps on a city waypoint stone. Title left, the kit X right (the only close). One heading a act, one row a
-// zone (name, level band, Travel). Bottom: the account skip line and the server's answer. Every hex is a token of
-// client/tools/gen_ui_kit.py.
+// Campaign waypoint window (game_campaign, O965; the full screen world map since O1210). Opened by the server when the
+// character steps on a city waypoint stone or a hunt's seal. Left: the destinations found, the two filters and the list by
+// act. Right: the world map (client/tools/gen_waymap_art.py) with a pin a place, the zoom buttons and the bar of the chosen
+// destination. Every hex is a token of client/tools/gen_ui_kit.py.
 
-CampaignTab < ChaosKitTab
-  width: 150
-  margin-right: 4
-
-CampaignActRow < ChaosKitHeading
-  height: 22
-  margin-top: 4
-  text-align: left
+CampaignActRow < UIWidget
+  height: 26
   phantom: true
+
+  ChaosKitHeading
+    id: name
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-left: 4
+    margin-bottom: 4
+    color: #ec8233
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitSeparator
+    anchors.left: name.right
+    anchors.right: parent.right
+    anchors.verticalCenter: name.verticalCenter
+    margin-left: 8
+    margin-right: 4
 
 CampaignZoneRow < ChaosKitRow
-  height: 30
-  margin-bottom: 2
+  height: 40
+  margin-bottom: 1
   focusable: false
-  phantom: true
   $mobile:
-    height: 38
+    height: 46
+
+  UIWidget
+    id: icon
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    margin-left: 6
+    size: 32 32
+    image-source: /images/waymap/icons32
+    phantom: true
 
   ChaosKitLabel
     id: name
-    anchors.left: parent.left
-    anchors.right: level.left
-    anchors.verticalCenter: parent.verticalCenter
-    margin-left: 6
+    anchors.left: icon.right
+    anchors.right: parent.right
+    anchors.top: parent.top
+    margin-left: 8
+    margin-right: 4
+    margin-top: 4
+    height: 16
     text-align: left
+    phantom: true
+    $mobile:
+      margin-top: 7
 
   ChaosKitLabelMuted
     id: level
-    anchors.right: inst.left
-    anchors.verticalCenter: parent.verticalCenter
-    margin-right: 8
-    width: 96
-    text-align: right
+    anchors.left: name.left
+    anchors.top: name.bottom
+    text-auto-resize: true
+    phantom: true
 
-  ChaosKitButton
-    id: inst
-    anchors.right: go.left
-    anchors.verticalCenter: parent.verticalCenter
-    margin-right: 4
-    width: 84
-    !text: tr('Instances')
-    !tooltip: tr('Pick a busier or a quieter instance of this zone')
-    $mobile:
-      height: 32
+  ChaosKitLabelMuted
+    id: mark
+    anchors.left: level.right
+    anchors.top: level.top
+    margin-left: 8
+    text-auto-resize: true
+    phantom: true
 
-  ChaosKitButton
-    id: go
-    anchors.right: parent.right
-    anchors.verticalCenter: parent.verticalCenter
-    margin-right: 4
-    width: 84
-    !text: tr('Travel')
-    $mobile:
-      height: 32
+CampaignPin < UIWidget
+  anchors.top: parent.top
+  anchors.left: parent.left
+  image-source: /images/waymap/pins
+  focusable: false
+  phantom: false
+  change-cursor-image: true
+  cursor: pointer
 
-ChaosKitMainWindow
+  UIWidget
+    id: icon
+    anchors.centerIn: parent
+    image-source: /images/waymap/icons32
+    phantom: true
+
+CampaignPinLabel < UILabel
+  anchors.top: parent.top
+  anchors.left: parent.left
+  font: chaos-outline-11px
+  color: #f0e4d0
+  text-align: center
+  text-auto-resize: true
+  phantom: true
+
+CampaignContinentLabel < UILabel
+  anchors.top: parent.top
+  anchors.left: parent.left
+  font: chaos-splash-20px
+  color: #b5a68e
+  text-auto-resize: true
+  phantom: true
+
+UIWindow
   id: campaignWindow
-  size: 520 460
-  !text: tr('Waypoints')
+  anchors.fill: parent
+  background-color: #0c0a08
+  draggable: false
+  opacity: 1
   @onEscape: modules.game_campaign.hide()
-  $mobile:
-    size: 640 500
 
-  ChaosKitCloseButton
-    @onClick: modules.game_campaign.hide()
-
-  // O1052: The Journey (the campaign's acts) and The Reaches (the post-campaign hunts); hidden while one tab alone
-  Panel
-    id: tabBar
+  UIWidget
+    id: side
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    height: 30
-    layout:
-      type: horizontalBox
+    anchors.bottom: parent.bottom
+    width: 288
+    background-color: #161310
+    focusable: false
 
-  ChaosKitPanel
-    id: listPanel
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: skipLabel.top
-    margin-bottom: 6
-    padding: 4
+  UIWidget
+    id: sideEdge
+    anchors.top: side.top
+    anchors.bottom: side.bottom
+    anchors.left: side.right
+    width: 2
+    background-color: #7c3a0f
+    phantom: true
+
+  ChaosKitHeading
+    id: kicker
+    anchors.top: side.top
+    anchors.left: side.left
+    margin-top: 14
+    margin-left: 16
+    color: #ec8233
+    !text: tr('CINDERS OF CHAOS')
+    text-auto-resize: true
+    phantom: true
+
+  UILabel
+    id: titleLabel
+    anchors.top: kicker.bottom
+    anchors.left: kicker.left
+    margin-top: 2
+    font: chaos-splash-20px
+    color: #f0e4d0
+    !text: tr('Waypoints')
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitLabelSecondary
+    id: foundLabel
+    anchors.top: titleLabel.bottom
+    anchors.left: kicker.left
+    margin-top: 6
+    !text: tr('Destinations found')
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitLabel
+    id: foundCount
+    anchors.top: foundLabel.top
+    anchors.right: side.right
+    margin-right: 16
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitProgressBar
+    id: foundBar
+    anchors.top: foundLabel.bottom
+    anchors.left: side.left
+    anchors.right: side.right
+    margin-top: 4
+    margin-left: 16
+    margin-right: 16
+    height: 8
+    phantom: true
+
+  ChaosKitComboBox
+    id: actCombo
+    anchors.top: foundBar.bottom
+    anchors.left: side.left
+    margin-top: 10
+    margin-left: 12
+    width: 130
+    $mobile:
+      height: 32
+
+  ChaosKitComboBox
+    id: levelCombo
+    anchors.top: actCombo.top
+    anchors.right: side.right
+    margin-right: 12
+    width: 130
+    $mobile:
+      height: 32
 
   UIScrollArea
     id: zoneList
-    anchors.top: listPanel.top
-    anchors.left: listPanel.left
+    anchors.top: actCombo.bottom
+    anchors.left: side.left
     anchors.right: listScroll.left
-    anchors.bottom: listPanel.bottom
-    margin: 4
+    anchors.bottom: skipLabel.top
+    margin-top: 6
+    margin-left: 10
+    margin-right: 4
+    margin-bottom: 6
     layout:
       type: verticalBox
     vertical-scrollbar: listScroll
@@ -102,38 +213,205 @@ ChaosKitMainWindow
 
   ChaosKitScrollBar
     id: listScroll
-    anchors.top: listPanel.top
-    anchors.right: listPanel.right
-    anchors.bottom: listPanel.bottom
-    margin: 3
-    step: 30
+    anchors.top: zoneList.top
+    anchors.right: side.right
+    anchors.bottom: zoneList.bottom
+    margin-right: 6
+    step: 41
     pixels-scroll: true
 
   ChaosKitEmptyHint
     id: emptyHint
-    anchors.top: listPanel.top
-    anchors.left: listPanel.left
-    anchors.right: listPanel.right
+    anchors.top: zoneList.top
+    anchors.left: zoneList.left
+    anchors.right: zoneList.right
     margin-top: 40
-    margin-left: 20
-    margin-right: 20
+    margin-left: 10
+    margin-right: 10
     height: 60
     text-wrap: true
 
   ChaosKitLabelSecondary
     id: skipLabel
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: messageLabel.top
-    margin-bottom: 4
-    height: 32
+    anchors.left: side.left
+    anchors.right: side.right
+    anchors.bottom: side.bottom
+    margin-left: 14
+    margin-right: 14
+    margin-bottom: 6
+    height: 0
     text-wrap: true
     text-align: topLeft
 
-  ChaosKitCaption
+  UIWidget
+    id: map
+    anchors.top: parent.top
+    anchors.left: sideEdge.right
+    anchors.right: parent.right
+    anchors.bottom: bar.top
+    clipping: true
+    focusable: false
+    draggable: true
+    background-color: #0c0a08
+
+    UIWidget
+      id: canvas
+      anchors.top: parent.top
+      anchors.left: parent.left
+      size: 1024 640
+      image-source: /images/waymap/world
+      phantom: true
+
+  ChaosKitPanel
+    id: whereBox
+    anchors.top: map.top
+    anchors.left: map.left
+    margin-top: 12
+    margin-left: 12
+    size: 120 26
+    phantom: true
+
+    ChaosKitLabel
+      id: text
+      anchors.centerIn: parent
+      text-auto-resize: true
+      phantom: true
+
+  ChaosKitCloseButton
+    id: closeX
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin-top: 12
+    margin-right: 12
+    @onClick: modules.game_campaign.hide()
+
+  ChaosKitButton
+    id: mineButton
+    anchors.left: map.left
+    anchors.bottom: map.bottom
+    margin-left: 12
+    margin-bottom: 12
+    width: 120
+    !text: tr('My position')
+    @onClick: modules.game_campaign.toMine()
+    $mobile:
+      height: 36
+
+  ChaosKitButton
+    id: zoomIn
+    anchors.left: mineButton.right
+    anchors.top: mineButton.top
+    margin-left: 6
+    width: 30
+    padding: 0
+    text: +
+    !tooltip: tr('Zoom in (mouse wheel)')
+    @onClick: modules.game_campaign.zoom(1)
+    $mobile:
+      size: 40 36
+
+  ChaosKitButton
+    id: zoomOut
+    anchors.left: zoomIn.right
+    anchors.top: mineButton.top
+    margin-left: 4
+    width: 30
+    padding: 0
+    text: -
+    !tooltip: tr('Zoom out (mouse wheel)')
+    @onClick: modules.game_campaign.zoom(-1)
+    $mobile:
+      size: 40 36
+
+  ChaosKitButton
+    id: worldButton
+    anchors.left: zoomOut.right
+    anchors.top: mineButton.top
+    margin-left: 6
+    width: 80
+    !text: tr('World')
+    !tooltip: tr('Show the whole world')
+    @onClick: modules.game_campaign.toWorld()
+    $mobile:
+      height: 36
+
+  UILabel
     id: messageLabel
-    anchors.left: parent.left
+    anchors.right: map.right
+    anchors.left: worldButton.right
+    anchors.verticalCenter: mineButton.verticalCenter
+    margin-left: 10
+    margin-right: 12
+    height: 16
+    font: chaos-outline-11px
+    text-align: right
+    phantom: true
+
+  UIWidget
+    id: bar
+    anchors.left: sideEdge.right
     anchors.right: parent.right
     anchors.bottom: parent.bottom
+    height: 60
+    background-color: #161310
+    border-width-top: 1
+    border-color-top: #7c3a0f
+    focusable: false
+
+  UIWidget
+    id: barIcon
+    anchors.left: bar.left
+    anchors.verticalCenter: bar.verticalCenter
+    margin-left: 14
+    size: 32 32
+    image-source: /images/waymap/icons32
+    phantom: true
+
+  ChaosKitDisplay
+    id: barName
+    anchors.left: barIcon.right
+    anchors.right: instLabel.left
+    anchors.top: bar.top
+    margin-top: 9
+    margin-left: 10
+    margin-right: 8
+    height: 22
+    text-align: left
+    phantom: true
+
+  ChaosKitLabelMuted
+    id: barLine
+    anchors.left: barName.left
+    anchors.right: barName.right
+    anchors.top: barName.bottom
     height: 16
-    text-align: center
+    text-align: left
+    phantom: true
+
+  ChaosKitPrimaryButton
+    id: travel
+    anchors.right: bar.right
+    anchors.verticalCenter: bar.verticalCenter
+    margin-right: 14
+    size: 110 32
+    !text: tr('Travel')
+    @onClick: modules.game_campaign.travel()
+
+  ChaosKitComboBox
+    id: instCombo
+    anchors.right: travel.left
+    anchors.verticalCenter: bar.verticalCenter
+    margin-right: 12
+    width: 200
+    !tooltip: tr('Pick a busier or a quieter instance of this zone')
+    $mobile:
+      height: 32
+
+  ChaosKitLabelSecondary
+    id: instLabel
+    anchors.right: instCombo.left
+    anchors.verticalCenter: bar.verticalCenter
+    margin-right: 8
+    !text: tr('Instance')
+    text-auto-resize: true
+    phantom: true

@@ -320,7 +320,7 @@ rows = K.waypointRows(idx, opened({chamas = true}), true)
 check(#rows == 3 and rows[1].z == "chamas" and rows[1].s == nil and rows[2].z == "varn" and rows[2].s == 1 and
 	rows[3].z == "trono" and rows[3].s == 1, "the account skip adds the first zone of every act")
 
-do -- the world map (O1204): every zone, none by name
+do -- the world map (O1210): every zone, none by name
 	local map = K.mapRows(idx)
 	check(#map.acts == #idx.acts and #map.zones == #idx.zones and #map.cities == #idx.cities, "the whole world on the map")
 	check(map.zones[1].z == "chamas" and map.zones[1].k == 1 and map.zones[1].lo == 1 and map.zones[1].hi == 5, "a zone's row")
