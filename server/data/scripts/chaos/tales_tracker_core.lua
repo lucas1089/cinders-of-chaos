@@ -23,6 +23,7 @@ function K.rows(stateOf, countOf, level, lang)
 	if M.cfg().enabled == false then
 		return out
 	end
+	lang = M.lang(nil, lang) -- "pt-BR" and "pt" are one language to the tales
 	for _, t in ipairs(M.tales()) do
 		local state = M.state(t, stateOf(t))
 		local step = state >= 1 and state <= #t.steps and t.steps[state] or nil
