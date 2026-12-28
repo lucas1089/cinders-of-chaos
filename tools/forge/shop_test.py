@@ -79,7 +79,7 @@ class ShopTest(unittest.TestCase):
         self.assertEqual(said[0], said[1])
 
     def test_change(self) -> None:
-        front = {"count": 6, "pct": 15, "sales": [SALE], "new": [], "retired": self.o["front"]["retired"] + ["wings:12"], "pool": [k for k in self.o["front"]["pool"] if k != "wings:9"] + ["wings:3"]}
+        front = {"count": 6, "pct": 15, "sales": [SALE], "new": [], "retired": self.o["front"]["retired"] + ["wings:12"], "pool": [k for k in self.o["front"]["pool"] if k not in ("wings:9", "mount:141")] + ["wings:3"]}  # mount:141 out: its tags are read below, and some weeks draw it as Featured
         body = {"prices": {"outfit:1299": 700, "wings:9": 310, "unlock:cosmetic_foot_ember": 210}, "front": front}
         out = self.s.play(body)
         self.assertEqual(out["rules"], [])
