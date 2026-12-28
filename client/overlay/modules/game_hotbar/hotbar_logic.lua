@@ -123,15 +123,19 @@ function L.ring(m, socketX)
            covers = m.window <= m.button and m.socket >= m.button and pad >= 0 }
 end
 
--- the right-click menu of the bar (layout options) opens only off the slots: a slot's own menu (game_actionbar Assign
--- Spell / Object / Text / Hotkey) returns nothing from its mouse release, so the release went on to the frame, whose
--- layout menu took the slot menu's place (owner 2026-12-18). `rects` are the slot buttons' rects (x, y, width, height).
-function L.menuOffSlots(pos, rects)
-  if type(pos) ~= 'table' then return false end
-  for _, r in ipairs(rects or {}) do
-    if pos.x >= r.x and pos.x < r.x + r.width and pos.y >= r.y and pos.y < r.y + r.height then return false end
+-- which slot a right click means (O1205, owner 2026-12-28): the base button covers 36 of a slot's 44 px and nothing of its
+-- key box, so a click on the slot's edge, on its number or between two slots opened the layout menu. A slot is its whole
+-- column now, from the top of the bar's body to its bottom, half the gap on each side. `x`, `y` are from the bar's left and
+-- top edge, `list` the cells (kind, x). nil off the slots (the ends of the bar, the globes, over the body): the layout menu.
+function L.slotAt(x, y, list, m)
+  x, y = num(x), num(y)
+  if not x or not y or y < m.bodyTop or y >= m.height then return nil end
+  for i, c in ipairs(list or {}) do
+    local isSlot = c.kind == 'slot'
+    local left = c.x - (isSlot and m.gap / 2 or 0)
+    if x >= left and x < left + (isSlot and m.pitch or m.socket) then return i end
   end
-  return true
+  return nil
 end
 
 -- The round chat and gear buttons over the right end of the bar: size, top (from the bar's top edge) and the right
