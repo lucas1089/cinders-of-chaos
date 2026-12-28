@@ -64155,7 +64155,7 @@
 									"Loot Bag",
 									"250",
 									"Convenience",
-									"Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces, uniques and cards always fly to the ground."
+									"Store-bound, no weight: holds the loot when your backpack is full, 500 slots. The Auto Seller sells it. Legendary and better, set pieces and uniques fly to the ground unless you tick them in its settings."
 								],
 								[
 									"Orbs Pouch",
