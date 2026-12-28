@@ -12974,7 +12974,9 @@ What the bot does now:
 
 - **Target.** Once a look a melee class takes a monster beside it, else the nearest that aims at it (`melee_aim`). A class that fights from
   afar takes the nearest that aims at it when its target is out of view (`ranged_aim`).
-- **Chase.** A melee class chases only during the fight wait, at most `STORY_KITE_LEASH` 8 tiles from where the fight began. The steps join the trail.
+- **Chase.** A melee class chases only during the fight wait, at most `CHASE_LEASH` 5 tiles from where the fight began, and then walks back to
+  that tile (`chase_home`). In the first live run with the chase (8 tiles, no way back) the Warrior drifted 14 tiles off its way in a minute, into
+  a nest of 27 Orc Spearmen that its route passes by.
 - **Retreat and rest of a melee class.** It does not step back above `STORY_PACK_POOL` health. Its rest ends at
   `FOOT_BACK_HEALTH` whatever is at it (`rest_over`). Any other class ends its rest with full pools and at most 3 monsters on it.
 - **Health potions.** A melee class that rests drinks them up to 80 % health. In the story it drinks at 75 % and casts its heal spell at 50 %

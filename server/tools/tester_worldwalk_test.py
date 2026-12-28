@@ -5245,8 +5245,8 @@ class _Chaser(_WorldwalkRetreatProbe):
 
 
 for _role, _pulls, _on, _off, _trail in (
-        ('melee', [(1, 0), (1, 1), (0, 0)], (103, 100, 7), (105, 101, 7), [(1, 1), (1, 0)]),
-        ('melee', [(1, 0)] * 12, (103, 100, 7), (111, 100, 7), [(1, 0)] * 8),
+        ('melee', [(1, 0), (1, 1), (0, 0)], (103, 100, 7), (105, 101, 7), [(-1, -1), (-1, 0)]),
+        ('melee', [(1, 0)] * 12, (103, 100, 7), (108, 100, 7), [(-1, 0)] * 5),
         ('shield', [], None, None, [])):
     _c = _Chaser()
     _c.role, _c.pulls, _c.trail, _c.hit_at = _role, list(_pulls), [], _c.clock
@@ -5254,8 +5254,13 @@ for _role, _pulls, _on, _off, _trail in (
     if _on is None:
         ok(not hasattr(_c, 'switches'), 'a class that fights from afar never turns the chase on')
         continue
-    eq((_c.switches[0], _c.switches[-1][0], _c.last_pos, _c.fight_home), ((True, _on), False, _off, None), 'the chase of %d steps' % len(_pulls))
-    eq(_c.trail, _trail, 'its steps are the way back')
+    eq((_c.switches[0], _c.switches[-1], _c.fight_home), ((True, _on), (False, _off), None), 'the chase of %d steps ends at the leash' % len(_pulls))
+    eq((_c.sent, _c.server_pos, _c.last_pos, _c.trail), (_trail, _on, _on, []), '... and it walks back to its way, on foot')
+# the way back blocked: it stays there with the rest of its trail, and the log says so
+_c = _Chaser(tile_fn=lambda dest, bot: {'creature': 'monster'} if dest == (104, 100, 7) else {})
+_c.role, _c.pulls, _c.trail, _c.hit_at, _c.step_events = 'melee', [(1, 0)] * 3, [(0, 1)], _c.clock, {}
+asyncio.run(_c.finish_skirmish())
+eq((_c.last_pos, _c.trail, _c.step_events.get('off its way after a chase')), ((105, 100, 7), [(0, 1), (1, 0), (1, 0)], 1), 'the way back blocked')
 
 # three retreats round one spot: no fourth from their number alone, and it walks on between two fights
 _here, _spots = (100, 100, 7), [(0.0, (90, 100, 7)), (60.0, (100, 110, 7)), (120.0, (110, 95, 7))]

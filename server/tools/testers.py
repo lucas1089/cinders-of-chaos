@@ -2025,6 +2025,7 @@ class ExploreIO(JourneyIO):
             await self._skirmish()
         finally:
             await self.chase_fight(False)
+            await self.chase_home()
             fights = self.__dict__.setdefault('fight_spots', [])   # O1266 (TC.press_on)
             fights.append((self.now(), at, self.now() - began))
             del fights[:-60]
@@ -2033,13 +2034,13 @@ class ExploreIO(JourneyIO):
 
     async def chase_fight(self, on):
         """O1266: a melee class of the story follows its target while it waits in a fight, as a player's chase does; off again before the next step
-        (O995: the chase pulled the walkers off their way), and off at TC.STORY_KITE_LEASH tiles from where the fight began. Its steps join the
+        (O995: the chase pulled the walkers off their way), and off at TC.CHASE_LEASH tiles from where the fight began. Its steps join the
         trail, so a retreat still knows the way back. The Warrior of the local run of 2026-12-28 stood 34 min among archers it never reached"""
         bot = self.bot
         if on:
             if self.story() and not getattr(self, 'retreating', False) and self.alive() and getattr(bot, 'last_pos', None) and (
                     hasattr(bot, 'mana_role') and bot.mana_role() == 'melee'):
-                self.fight_home = bot.last_pos
+                self.fight_home, self.chase_steps = bot.last_pos, []
                 await self.chase(True)
         elif self.fight_home is not None:
             self.fight_home = None
@@ -2056,10 +2057,31 @@ class ExploreIO(JourneyIO):
         steps, trail = TC.king_steps(was, here), self.__dict__.setdefault('trail', [])
         if not steps:
             trail.clear()
+            self.chase_steps = []   # a jump: no way back known
         trail.extend(steps)
+        self.chase_steps = self.chase_steps + steps
         del trail[:-TC.FOOT_RETREAT_STEPS * 2]
         bot.last_pos = here
         self._sync_trail_z(here)
+
+    chase_steps = []   # the steps of the chase of this fight; a retreat forgets them
+
+    async def chase_home(self):
+        """O1266: back from a chase to the tile of its way where the fight began, so that the next fight does not begin farther off"""
+        steps, self.chase_steps = self.chase_steps, []
+        if not steps or not self.alive() or getattr(self, 'retreating', False):
+            return
+        back = TC.foot_retreat_steps(steps, len(steps))
+        self.retreating = True   # walk(): no wait, no retreat and no trail entry on these steps
+        try:
+            gone, _ = await self.walk(back)
+        finally:
+            self.retreating = False
+        if gone:
+            trail = self.__dict__.setdefault('trail', [])
+            del trail[-gone:]
+        if gone < len(back):
+            self.step_note('off its way after a chase', getattr(self.bot, 'last_pos', None))
 
     async def _skirmish(self):
         for i in range((TC.PRESS_SKIRMISH if self.melee_press() else TC.STORY_SKIRMISH) if self.story() else 12):
@@ -2072,9 +2094,9 @@ class ExploreIO(JourneyIO):
             if not self.under_attack():
                 self.skirmish_waited = False
                 return
-            if self.fight_home is not None and i % 2:
+            if self.fight_home is not None:
                 await self.chase_seen()
-                if self.fight_home and TWW.cheb(self.bot.last_pos, self.fight_home) >= TC.STORY_KITE_LEASH:
+                if self.fight_home and TWW.cheb(self.bot.last_pos, self.fight_home) >= TC.CHASE_LEASH:
                     await self.chase_fight(False)
             if await self.retreat_if_due() or self.walk_halt():
                 return   # supplies low: the walk stops at its next step (walk_halt), no wait in the pack
@@ -2145,7 +2167,7 @@ class ExploreIO(JourneyIO):
             await self.chase_fight(False)
             back = TC.foot_retreat_steps(trail)
             start = getattr(bot, 'last_pos', None)
-        self.retreating = True
+        self.retreating, self.chase_steps = True, []
         note = TC.retreat_note(why, start, bot, self.foes_now(), now)   # O1266
         gone, again = 0, 0
         taken = []

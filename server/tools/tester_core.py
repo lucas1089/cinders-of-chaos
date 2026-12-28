@@ -725,6 +725,9 @@ PRESS_POOL = 40       # percent mana down to which a shield bot that presses on 
 #                       Mystic of the Minas went 10 tiles on and 10 back at 50 to 55 % for 13 min, its potions filling the shield each time
 PRESS_SKIRMISH = 20   # a melee class that presses on fights this many seconds where it stands (else STORY_SKIRMISH) ...
 PRESS_TOW = 12        # ... and walks this many steps before the next such fight (else STORY_TOW), while its health is over STORY_PACK_POOL
+CHASE_LEASH = 5       # tiles from its way a melee class chases; after the fight it walks back to its way (ExploreIO.chase_home). With 8 tiles anew
+#                       from the start of each fight the Warrior of the live run of 2026-12-28 was 14 tiles off its way after a minute, in a nest
+#                       of 27 archers that its route passes by
 PRESS_AFTER = 3       # retreats on one spot (PRESS_TILES) within PRESS_SPAN seconds after which it no longer steps back from their number alone
 PRESS_TILES = 24
 PRESS_SPAN = 600.0
