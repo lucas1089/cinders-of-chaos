@@ -1363,6 +1363,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/hdfx_glow_patch_test.py
 
+      - name: HD effects play once from start to end (base patch 0275, owner bug 2026-12-28)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/hdfx_clock_patch_test.py
+
       - name: HD effects without flicker, nested glow and batch split (C++; headers from base patch 0243)
         if: env.CI_ALL == 'true'
         run: |
