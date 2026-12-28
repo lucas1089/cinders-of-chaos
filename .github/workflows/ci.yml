@@ -1696,6 +1696,8 @@ jobs:
 
       - name: Held keys keep the diagonal (base patch 0277, O1232)
         run: python3 -I client/tools/held_diagonal_patch_test.py
+      - name: Dragging the passive tree without a layout pass (base patch 0278, O1233; needs g++)
+        run: python3 -I client/tools/pan_patch_test.py
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
         run: |

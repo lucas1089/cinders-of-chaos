@@ -1571,12 +1571,7 @@ function panTreeTo(node)
 	if not view or not node or not node.x then
 		return
 	end
-	local x = math.max(-LIMIT_X / 4, math.min(LIMIT_X / 4, -node.x * SCALE))
-	local y = math.max(-LIMIT_Y / 4, math.min(LIMIT_Y / 4, -node.y * SCALE))
-	for _, child in pairs(view:getChildren()) do
-		child:setMarginLeft(x)
-		child:setMarginTop(y)
-	end
+	TreePan.placeAll(view, TreePan.clamp(-node.x * SCALE, -node.y * SCALE, LIMIT_X / 4, LIMIT_Y / 4))
 end
 
 -- viewother.lua: show another character's tree (data = {name, cls, line, vocation, nodes, masteries}) or, with nil,
@@ -1922,17 +1917,10 @@ function getOrbitType(orbit, dist, nodeId)
 	return orbitType
 end
 
+local dragGrab = nil
+
 function onDragEnter(widget, mousePos)
-	local childCount = widget.getChildCount(widget)
-
-	for i = 1, childCount, 1 do
-		local child = widget.getChildByIndex(widget, i)
-		child.hotSpot = {
-			x = mousePos.x - child.getMarginLeft(child),
-			y = mousePos.y - child.getMarginTop(child)
-		}
-	end
-
+	dragGrab = TreePan.grab(background, mousePos) -- treepan.lua
 	return true
 end
 
@@ -1941,34 +1929,9 @@ function onDragLeave(widget)
 end
 
 function onDragMove(widget, mousePos, mouseMoved)
-	local childCount = widget.getChildCount(widget)
-
-	for i = 1, childCount, 1 do
-		local child = widget.getChildByIndex(widget, i)
-		local offsetX = mousePos.x - child.hotSpot.x
-		local offsetY = mousePos.y - child.hotSpot.y
-
-		if offsetX < -LIMIT_X/4 then
-			offsetX = -LIMIT_X/4
-		end
-
-		if offsetY < -LIMIT_Y/4 then
-			offsetY = -LIMIT_Y/4
-		end
-
-		if LIMIT_X/4 < offsetX then
-			offsetX = LIMIT_X/4
-		end
-
-		if LIMIT_Y/4 < offsetY then
-			offsetY = LIMIT_Y/4
-		end
-
-		child.setMarginLeft(child, offsetX)
-		child.setMarginTop(child, offsetY)
+	if dragGrab then
+		TreePan.drag(widget, dragGrab, mousePos, LIMIT_X / 4, LIMIT_Y / 4)
 	end
-
-	return
 end
 
 -- Info & Bonuses as tall as its lines, up to the search bar (TreeToolbar.statsHeight). The style's 300 (240 under
@@ -2433,10 +2396,8 @@ function updateZoom()
 	if view and zoomFrom and zoomFrom > 0 then
 		local ratio = SCALE / zoomFrom
 		for _, child in pairs(view:getChildren()) do
-			local x = math.max(-LIMIT_X / 4, math.min(LIMIT_X / 4, child:getMarginLeft() * ratio))
-			local y = math.max(-LIMIT_Y / 4, math.min(LIMIT_Y / 4, child:getMarginTop() * ratio))
-			child:setMarginLeft(x)
-			child:setMarginTop(y)
+			TreePan.place(child, TreePan.clamp(child:getMarginLeft() * ratio, child:getMarginTop() * ratio,
+				LIMIT_X / 4, LIMIT_Y / 4))
 		end
 	end
 	updateLocal()

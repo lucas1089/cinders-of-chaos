@@ -590,6 +590,7 @@ python3 -I client/tools/windowsize_patch_test.py   # window sizes as a share of 
 python3 -I client/tools/fixedpanel_patch_test.py   # fixed side panel (O1199, base patch 0274, game_sidepanel): the equipment, the backpack and the skills under the minimap on a computer, option in Options > Interface, on by default, its arrow and pin (O1219); sidepanel_core_test.lua and sidepanel_test.lua in the client loop; client/MANIFEST.md "Fixed side panel (O1199)"
 python3 -I client/tools/flat_items_patch_test.py   # flat items under the creatures (O1216, base patch 0276, game_groundfx): g_map.setGroundItem draws the waypoint seal with the floor; compiles the added lines with stubs, the real Tile functions with BASE_TREE=DIR
 python3 -I client/tools/held_diagonal_patch_test.py   # two held direction keys keep walking the diagonal (O1232, base patch 0277): the repeat of a held key puts its direction back after Ctrl, a key pressed with a modifier held or a change of focus; the walk functions of before and after on a fake keyboard, in luajit and lua5.3
+python3 -I client/tools/pan_patch_test.py   # dragging the passive tree without a layout pass (O1233, base patch 0278, widget:panTo): the patch code compiled with stubs gives the rects of a full layout; game_passivetree/treepan_test.lua in the client loop
 ```
 
 Every `.lua` must parse in Lua 5.3 and LuaJIT. Run Python tools with `-I`.
