@@ -1,9 +1,9 @@
 Module
   name: game_campaign
-  description: Campaign waypoints - the zones a character opened, travel to the least full copy (server campaign.lua, extended opcode 131); opened by a city waypoint stone
+  description: Campaign waypoints - a full screen world map with every zone, travel to an instance of the opened ones (server campaign.lua, extended opcode 131); opened by a city waypoint stone
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ campaignview, campaign ]
+  scripts: [ waymap_data, campaignview, campaign ]
   dependencies:
     - client_chaos_theme
     - game_interface

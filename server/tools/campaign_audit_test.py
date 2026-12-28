@@ -197,6 +197,23 @@ try:
     ok(row_s['onehit'] == 0.95, 'zone row records worst onehit including summons: %s' % row_s['onehit'])
 finally:
     CA.OneHit = orig_oh
+# O1207: the stairs of a hunt for the quest guide are floor changes of the world, and the last ones lead to the boss's floor
+_edges = WG.map_edges(world['tiles'], world['walk'], world['ids'])
+for z_ in cam['zones']:
+    st = z_['stairs']
+    ok(len(st) == z_['floors'] - 1, '%s: %d stairs for %d floors' % (z_['id'], len(st), z_['floors']))
+    for s_ in st:
+        ok(any(e[0] == tuple(s_['down']) and e[1][2] == s_['up'][2] for e in _edges), '%s: %s leads down' % (z_['id'], s_['down']))
+        ok(any(e[0] == tuple(s_['up']) and e[1][2] == s_['down'][2] for e in _edges), '%s: %s leads up' % (z_['id'], s_['up']))
+deep_ = zr['poco_de_brenmoor']
+_boss = deep_['boss']
+_was, _low = _boss['at'], deep_['stairs'][-1]
+_boss['at'] = [_low['room'][0], _low['room'][1], _low['up'][2]]
+ok(CA.guide_fault(deep_) is None, 'a boss on the floor the stairs lead to is reached by the guide')
+_boss['at'] = [_low['room'][2] + 1, _low['room'][1], _low['up'][2]]
+ok(CA.guide_fault(deep_), 'a boss off that floor fails')
+_boss['at'] = _was
+ok(all(CA.guide_fault(z_) is None for z_ in cam['zones']), 'the guide reaches every boss of the small world')
 ok(zr['trono_sem_rosto']['polish']['arena'] >= CA.ARENA_PIECES, 'the act boss arena holds its pillars and fires')
 ok(zr['poco_de_brenmoor']['polish']['arena'] >= CA.ARENA_PIECES, 'a deep boss arena too')
 b = zr['poco_de_brenmoor']['boss']['room']

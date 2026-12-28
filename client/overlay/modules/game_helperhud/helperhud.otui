@@ -2,14 +2,14 @@
 // one or two cards of rows (icon | module | value) at the top centre of the map. The rows are built once and
 // reused; helperhud.lua sizes the cards from the rows shown.
 ChaosBotHudRow < Panel
-  height: 15
+  height: 18
   phantom: true
   focusable: false
   visible: false
 
   UIWidget
     id: rowIcon
-    size: 13 13
+    size: 16 16
     anchors.verticalCenter: parent.verticalCenter
     anchors.left: parent.left
     image-source: /images/ui/helper
@@ -22,7 +22,7 @@ ChaosBotHudRow < Panel
     anchors.verticalCenter: parent.verticalCenter
     anchors.left: rowIcon.right
     margin-left: 6
-    font: verdana-8px-rounded
+    font: verdana-11px-rounded
     color: #e8e8e8
     phantom: true
 
@@ -32,12 +32,12 @@ ChaosBotHudRow < Panel
     anchors.left: rowName.right
     anchors.right: parent.right
     margin-left: 4
-    font: verdana-8px-rounded
+    font: verdana-11px-rounded
     color: #9fb2bd
     phantom: true
 
 ChaosBotHudCard < Panel
-  height: 78
+  height: 83
   background-color: #100c0cc4
   border-width: 1
   border-color: #5a3a29
@@ -84,7 +84,7 @@ ChaosBotHud < Panel
     margin-left: 6
     !text: tr('Bot HUD')
     color: #f4f4f4
-    font: verdana-8px-rounded
+    font: verdana-11px-rounded
     phantom: true
 
   Label
@@ -94,7 +94,7 @@ ChaosBotHud < Panel
     margin-right: 2
     text-auto-resize: true
     color: #44ad25
-    font: verdana-8px-rounded
+    font: verdana-11px-rounded
     phantom: true
 
   ChaosBotHudCard

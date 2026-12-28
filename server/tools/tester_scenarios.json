@@ -10,9 +10,9 @@
  ],
  "counts": {
   "closed": 15,
-  "opcode": 104,
+  "opcode": 105,
   "out": 27,
-  "passive": 148,
+  "passive": 150,
   "place": 15,
   "staff": 24
  },
@@ -13494,9 +13494,9 @@
   },
   "campaign": {
    "actions": [
-    "go",
     "inst",
-    "instgo"
+    "instgo",
+    "go"
    ],
    "client": [
     "game_campaign"
@@ -14780,7 +14780,9 @@
     "game_itemtooltip"
    ],
    "dataKeys": [
-    "items"
+    "cid",
+    "items",
+    "name"
    ],
    "files": [
     "item_tooltip.lua"
@@ -15499,7 +15501,8 @@
   },
   "placeMarks": {
    "actions": [
-    "hello"
+    "hello",
+    "pz"
    ],
    "client": [
     "game_placemarks"
@@ -15784,6 +15787,25 @@
    },
    "systems": [
     "referral"
+   ]
+  },
+  "revealMap": {
+   "actions": [
+    "hello"
+   ],
+   "client": [
+    "game_revealmap"
+   ],
+   "dataKeys": [],
+   "files": [
+    "revealmap.lua"
+   ],
+   "opcode": 142,
+   "out": false,
+   "skip": [],
+   "skipWhy": {},
+   "systems": [
+    "revealmap"
    ]
   },
   "rift": {
@@ -18845,6 +18867,15 @@
    ],
    "why": "the Marches, the testers' own instance (closed test mode)"
   },
+  "pz_border": {
+   "files": [
+    "pz_border.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
   "pz_guard": {
    "files": [
     "chaos_constants.lua"
@@ -19035,6 +19066,16 @@
    "opcodes": [],
    "talkactions": [],
    "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "revealmap": {
+   "files": [
+    "revealmap.lua"
+   ],
+   "kind": "opcode",
+   "opcodes": [
+    "revealMap"
+   ],
+   "talkactions": []
   },
   "reward_sparkle": {
    "files": [
@@ -19527,6 +19568,15 @@
   },
   "tales_campaign": {
    "files": [],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "tales_tracker": {
+   "files": [
+    "tales_tracker.lua"
+   ],
    "kind": "passive",
    "opcodes": [],
    "talkactions": [],

@@ -98,6 +98,12 @@ local function keyOf(c)
   return ok and key or nil
 end
 
+-- the server sent an open container again after a loot, Organize or a sale; the player opened nothing (O1213)
+local function isRefresh(c)
+  local k = ChaosLayout and ChaosLayout.Containers
+  return k ~= nil and k.isRefresh ~= nil and k.isRefresh(c)
+end
+
 local function containers()
   local out = {}
   for _, c in pairs(g_game.getContainers() or {}) do
@@ -765,6 +771,7 @@ local function onOpen(c, previous)
   local kind, slot = C.classify(keyOf(c))
   if not kind then return end
   hideStock(c)
+  if isRefresh(c) then return M.refresh() end
   local cid = c:getId()
   if kind == 'purse' then purseCid = cid end
   local loot = false

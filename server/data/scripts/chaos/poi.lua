@@ -27,6 +27,11 @@
 --                                                                       huntports = true, which a client that does not
 --                                                                       know the action never sends;
 --                                                                       ChaosHuntTeleportsCore.ports)
+--                     mobmarks {list = [name]}                         (the quest monsters of the open steps, "*" for every
+--                                                                       monster in view; the whole list when it changes,
+--                                                                       with npcmarks = true)
+-- Quest monsters: ChaosPoi.mobSources[name] = fn(player) -> {monster names} or {"*"} (tales.lua, mainquest.lua,
+-- campaign.lua); poi_core.lua P.mergeMobs.
 -- Mark sources (O415): ChaosPoi.markSources[name] = fn(player) -> {{npc = name, mark = "new" | "ready" | "locked"}}
 -- (tales.lua, spellquest.lua, ascension_quest.lua); poi_core.lua P.mergeMarks / P.markDiff.
 -- Quest sources (O410): a quest system registers ChaosPoi.addQuestSource(name, fn); fn(player) -> entries of P.goals
@@ -57,6 +62,9 @@ I.goalSent = I.goalSent or {} -- creature id -> hash of the goal list last sent
 I.markSources = I.markSources or {} -- name -> fn(player) -> {{npc, mark}} (O415, the marks over NPC heads)
 I.markWatch = I.markWatch or {} -- creature id -> true while the client draws the NPC marks
 I.markSent = I.markSent or {} -- creature id -> the marks last sent {[lower case name] = {n, m}}
+
+I.mobSources = I.mobSources or {} -- name -> fn(player) -> monster names of the open quest steps
+I.mobSent = I.mobSent or {} -- creature id -> the names last sent, joined
 
 function I.addQuestSource(name, fn)
 	I.questSources[name] = fn
@@ -212,6 +220,29 @@ local function marksOf(player)
 	return I.mergeMarks(entries, cfg)
 end
 
+-- the monsters the open quest steps of this character ask for, from every source
+local function mobsOf(player)
+	local lists = {}
+	for name, fn in pairs(I.mobSources) do
+		local ok, list = pcall(fn, player)
+		if ok then
+			lists[#lists + 1] = list
+		else
+			print("[Chaos poi] mob source " .. name .. ": " .. tostring(list))
+		end
+	end
+	return I.mergeMobs(lists, cfg)
+end
+
+local function sendMobs(player, force)
+	local id, list = player:getId(), mobsOf(player)
+	local sig = table.concat(list, "|")
+	if force or I.mobSent[id] ~= sig then
+		I.mobSent[id] = sig
+		Chaos.send(player, OPCODE, "mobmarks", {list = list})
+	end
+end
+
 -- sent as a difference ({set = [{n, m}], clear = [name]}); `force` (hello) sends the whole list as a full reset
 local function sendMarks(player, force)
 	local id = player:getId()
@@ -224,6 +255,7 @@ local function sendMarks(player, force)
 		I.markSent[id] = now
 		Chaos.send(player, OPCODE, "npcmarks", {full = force == true, set = set, clear = clear})
 	end
+	sendMobs(player, force)
 end
 I.sendMarks = sendMarks
 
@@ -419,7 +451,7 @@ function logout.onLogout(player)
 	I.seen[guid], I.dirty[guid] = nil, nil
 	I.watch[player:getId()] = nil
 	I.goalSent[player:getId()] = nil
-	I.markWatch[player:getId()], I.markSent[player:getId()] = nil, nil
+	I.markWatch[player:getId()], I.markSent[player:getId()], I.mobSent[player:getId()] = nil, nil, nil
 	return true
 end
 logout:type("logout")
@@ -443,7 +475,7 @@ function ext.onExtendedOpcode(player, opcode, buffer)
 			I.markWatch[id] = true
 			sendMarks(player, true)
 		else
-			I.markWatch[id], I.markSent[id] = nil, nil
+			I.markWatch[id], I.markSent[id], I.mobSent[id] = nil, nil, nil
 		end
 	end
 	-- O568: the hunt teleports on the map are their own switch too (a static list, sent when it is turned on)

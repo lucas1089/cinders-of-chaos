@@ -140,12 +140,15 @@ We do not sell personal data. We only share what is needed with:
 - **Discord announcements:** our public Discord channels show game news with character names: records, first kills,
   boss kills, levels 500 and 1000, and Character Bazaar auctions (name, level, class and price). This is information
   the website already shows publicly.
+- **Help channel assistant (Anthropic):** when the assistant Ember is on, your question in the game's Help channel goes to
+  Anthropic, which writes the answer. Only the text of the question and the language are sent, never the character name,
+  the account or the IP address. Do not write personal data in that channel.
 - **Authorities:** when the law or a court order requires it.
 
 ## 6. International transfers
 
-Some of these services are located or store data outside Brazil, such as Google, PayPal and Discord, in the United
-States. Hosting and attack protection are in [PAÍS DA HOSPEDAGEM]. These transfers follow the LGPD (art. 33), with the
+Some of these services are located or store data outside Brazil, such as Google, PayPal, Discord and Anthropic, in
+the United States. Hosting and attack protection are in [PAÍS DA HOSPEDAGEM]. These transfers follow the LGPD (art. 33), with the
 safeguards it requires, such as the providers' contractual clauses.
 
 ## 7. Cookies

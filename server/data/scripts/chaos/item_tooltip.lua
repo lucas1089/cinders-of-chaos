@@ -15,6 +15,10 @@
 -- the engine has open for this player and visible map tiles next to the player is ever read.
 -- Every request spends one token per item from a budget of ChaosItemTooltip.config.bucketSize, refilled at
 -- bucketPerSecond; a request over the budget is dropped (the client asks again on the next hover).
+-- An item of an NPC's shop (O1242) is in no container: the trade window asks on its own opcode, ChaosOpcodes.npcCurrency.
+--   client -> server  tip {cid, name}        the look and the name of the card, as the shop packet gave them
+--   server -> client  tip {cid, name, tip}   the tooltip of a new, plain copy; tip = false when the item is not known
+-- It spends one token of the same budget.
 -- Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
@@ -63,6 +67,7 @@ end
 
 local T = ChaosItemTooltip
 local OPCODE = ChaosOpcodes.itemTooltip or 242
+local SHOP_OPCODE = ChaosOpcodes.npcCurrency or 113
 local budget = {} -- player id -> {tokens, at}
 
 local function nowMs()
@@ -257,17 +262,15 @@ function T.viewTip(player, item, tip, pos)
 	return tip
 end
 
-local function answer(player, data)
-	local list = type(data.items) == "table" and data.items or {}
-	local n = math.min(#list, T.config.maxItems)
-	if n == 0 then
-		return
-	end
+-- one token per item from the player's budget; false: the request is dropped
+local function allowed(player, n)
 	local pid = player:getId()
 	budget[pid] = budget[pid] or {}
-	if not T.allow(budget[pid], nowMs(), n) then
-		return
-	end
+	return T.allow(budget[pid], nowMs(), n)
+end
+
+-- what T.build needs to know about the viewer
+local function viewerOf(player)
 	local equipped = equippedIds(player)
 	-- the viewer's worn set pieces (itemsets.lua): the set block of a piece's tooltip
 	local setState = ChaosItemSets and ChaosItemSets.stateOf and ChaosItemSets.stateOf(player) or nil
@@ -312,6 +315,47 @@ local function answer(player, data)
 			over = {chance = t.chanceCapped or nil, amount = t.amountCapped or nil}
 		end
 	end
+	return {equippedIds = equipped, wielder = wielder, setState = setState, over = over}
+end
+
+-- the tooltip of one item for the viewer into row.tip; false when it could not be built
+local function tipInto(player, item, viewer, pos, wants, row)
+	local attrs
+	if item.getClientAttributes then
+		local okA, a = pcall(item.getClientAttributes, item)
+		attrs = okA and a or nil
+	end
+	local ok, tip = pcall(T.build, item, {equippedIds = viewer.equippedIds, attrs = attrs, wielder = viewer.wielder,
+		setState = viewer.setState, over = viewer.over})
+	if not ok then
+		print("[item_tooltip] " .. tostring(tip))
+		return false
+	end
+	T.viewTip(player, item, tip, pos)
+	-- the Codex page of a unique or set piece: right-click > Open in Codex (T.codexId, O467)
+	if type(tip) == "table" and type(tip.unique) == "table" then
+		tip.codex = T.codexId(item:getId(), ChaosUniqueById, tip.unique.set)
+	end
+	-- the display scale of the item's level requirement (display_scale_core.lua DS.itemTip)
+	storyDecorate(player, item, tip, wants, row) -- O875, before the display scale copy
+	row.tip = (ChaosDisplayScale and ChaosDisplayScale.itemTip and ChaosDisplayScale.itemTip(tip) or tip)
+	-- where it comes from (itemfinder.lua F.brief): the first two sources, the expected effort, a token price
+	if ChaosItemFinder and ChaosItemFinder.brief and type(row.tip) == "table" then
+		local okb, b = pcall(ChaosItemFinder.brief, item:getId())
+		if okb and b then
+			row.tip.src = srcIn(player, b)
+		end
+	end
+	return true
+end
+
+local function answer(player, data)
+	local list = type(data.items) == "table" and data.items or {}
+	local n = math.min(#list, T.config.maxItems)
+	if n == 0 or not allowed(player, n) then
+		return
+	end
+	local viewer = viewerOf(player)
 	local out, wants = {}, {}
 	for i = 1, n do
 		local req = type(list[i]) == "table" and list[i] or {}
@@ -325,35 +369,7 @@ local function answer(player, data)
 				item = nil
 			end
 		end
-		if item then
-			local attrs
-			if item.getClientAttributes then
-				local ok, a = pcall(item.getClientAttributes, item)
-				attrs = ok and a or nil
-			end
-			local ok, tip = pcall(T.build, item, {equippedIds = equipped, attrs = attrs, wielder = wielder, setState = setState,
-				over = over})
-			if ok then
-				T.viewTip(player, item, tip, req.pos)
-				-- the Codex page of a unique or set piece: right-click > Open in Codex (T.codexId, O467)
-				if type(tip) == "table" and type(tip.unique) == "table" then
-					tip.codex = T.codexId(item:getId(), ChaosUniqueById, tip.unique.set)
-				end
-				-- the display scale of the item's level requirement (display_scale_core.lua DS.itemTip)
-				storyDecorate(player, item, tip, wants, row) -- O875, before the display scale copy
-				row.tip = (ChaosDisplayScale and ChaosDisplayScale.itemTip and ChaosDisplayScale.itemTip(tip) or tip)
-				-- where it comes from (itemfinder.lua F.brief): the first two sources, the expected effort, a token price
-				if ChaosItemFinder and ChaosItemFinder.brief and type(row.tip) == "table" then
-					local okb, b = pcall(ChaosItemFinder.brief, item:getId())
-					if okb and b then
-						row.tip.src = srcIn(player, b)
-					end
-				end
-			else
-				row.gone = true
-				print("[item_tooltip] " .. tostring(tip))
-			end
-		else
+		if not item or not tipInto(player, item, viewer, req.pos, wants, row) then
 			row.gone = true
 		end
 		out[#out + 1] = row
@@ -362,23 +378,58 @@ local function answer(player, data)
 	Chaos.send(player, OPCODE, "tips", {items = out})
 end
 
+-- O1242: the tooltip of an item an NPC sells or buys: a new copy that is given to nobody
+local function answerShop(player, data)
+	if type(data.name) ~= "string" or #data.name > T.SHOP_NAME_MAX or not tonumber(data.cid) or not allowed(player, 1) then
+		return
+	end
+	local row, wants = {cid = tonumber(data.cid), name = data.name}, {}
+	local id = T.shopItemId(data.cid, data.name, ItemType, ItemType)
+	if id then
+		-- count 0: an empty vessel and full charges; a stackable item is one piece
+		local item = Game.createItem(id, ItemType(id):isStackable() and 1 or 0)
+		if item and tipInto(player, item, viewerOf(player), nil, wants, row) then
+			storyMarket(player, wants)
+		end
+	end
+	row.tip = row.tip or false
+	Chaos.send(player, SHOP_OPCODE, "tip", row)
+end
+
 local ext = CreatureEvent("ChaosItemTooltipExtended")
 function ext.onExtendedOpcode(player, opcode, buffer)
 	if opcode ~= OPCODE then
 		return
 	end
 	local msg = Chaos.decode(buffer)
-	if not msg or msg.action ~= "get" or type(msg.data) ~= "table" then
-		return
+	if msg and msg.action == "get" and type(msg.data) == "table" then
+		answer(player, msg.data)
 	end
-	answer(player, msg.data)
 end
 ext:type("extendedopcode")
 ext:register()
 
+-- the shop's opcode needs a handler of its own: the dispatch files a handler under its upvalue OPCODE (chaos_constants.lua)
+do
+local OPCODE = SHOP_OPCODE
+local shopExt = CreatureEvent("ChaosItemTooltipShop")
+function shopExt.onExtendedOpcode(player, opcode, buffer)
+	if opcode ~= OPCODE then
+		return
+	end
+	local msg = Chaos.decode(buffer)
+	if msg and msg.action == "tip" and type(msg.data) == "table" then
+		answerShop(player, msg.data)
+	end
+end
+shopExt:type("extendedopcode")
+shopExt:register()
+end
+
 local login = CreatureEvent("ChaosItemTooltipLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosItemTooltipExtended")
+	player:registerEvent("ChaosItemTooltipShop")
 	player:registerEvent("ChaosItemTooltipLogout")
 	return true
 end

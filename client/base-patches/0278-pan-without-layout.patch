@@ -1,0 +1,65 @@
+--- a/src/framework/luafunctions.cpp
++++ b/src/framework/luafunctions.cpp
+@@ -719,6 +719,7 @@
+     g_lua.bindClassMemberFunction<UIWidget>("setMarginRight", &UIWidget::setMarginRight);
+     g_lua.bindClassMemberFunction<UIWidget>("setMarginBottom", &UIWidget::setMarginBottom);
+     g_lua.bindClassMemberFunction<UIWidget>("setMarginLeft", &UIWidget::setMarginLeft);
++    g_lua.bindClassMemberFunction<UIWidget>("panTo", &UIWidget::panTo);
+     g_lua.bindClassMemberFunction<UIWidget>("setPadding", &UIWidget::setPadding);
+     g_lua.bindClassMemberFunction<UIWidget>("setPaddingHorizontal", &UIWidget::setPaddingHorizontal);
+     g_lua.bindClassMemberFunction<UIWidget>("setPaddingVertical", &UIWidget::setPaddingVertical);
+--- a/src/framework/ui/uiwidget.cpp
++++ b/src/framework/ui/uiwidget.cpp
+@@ -1025,6 +1025,33 @@
+     return true;
+ }
+ 
++// Chaos (O1233): dragging a panel of 1400 widgets with setMarginLeft / setMarginTop laid every one of them out again, twice
++// a mouse move, with a geometry event each. The panel keeps its size, so everything in it moves by the same pixels: panTo
++// moves the rects and nothing else. For a widget placed by its left / top or centre anchors; its margins are the new
++// ones, so a later layout pass gives the same rects. No onGeometryChange (no size changes and no neighbour moves).
++void UIWidget::panTo(int left, int top)
++{
++    const Point delta(left - m_margin.left, top - m_margin.top);
++    if(m_destroyed || (delta.x == 0 && delta.y == 0))
++        return;
++
++    m_margin.left = left;
++    m_margin.top = top;
++
++    const Point mousePos = g_window.getMousePosition();
++    const bool wasUnderMouse = containsPoint(mousePos);
++    translateTree(delta);
++    if(wasUnderMouse || containsPoint(mousePos))
++        g_ui.updateHoveredWidget();
++}
++
++void UIWidget::translateTree(const Point& delta)
++{
++    m_rect.translate(delta);
++    for(const UIWidgetPtr& child : m_children)
++        child->translateTree(delta);
++}
++
+ void UIWidget::setStyle(const std::string& styleName)
+ {
+     OTMLNodePtr styleNode = g_ui.getStyle(styleName);
+--- a/src/framework/ui/uiwidget.h
++++ b/src/framework/ui/uiwidget.h
+@@ -147,6 +147,7 @@
+     void setParent(const UIWidgetPtr& parent);
+     void setLayout(const UILayoutPtr& layout);
+     bool setRect(const Rect& rect);
++    void translateTree(const Point& delta);
+     void setStyle(const std::string& styleName);
+     void setStyleFromNode(const OTMLNodePtr& styleNode);
+     void setEnabled(bool enabled);
+@@ -404,6 +405,8 @@
+     void setMarginRight(int margin) { m_margin.right = margin; updateParentLayout(); }
+     void setMarginBottom(int margin) { m_margin.bottom = margin; updateParentLayout(); }
+     void setMarginLeft(int margin) { m_margin.left = margin; updateParentLayout(); }
++    // Chaos (O1233): both margins at once by moving the widget and all it holds, with no layout pass
++    void panTo(int left, int top);
+     void setPadding(int padding) { m_padding.top = m_padding.right = m_padding.bottom = m_padding.left = padding; updateLayout(); }
+     void setPaddingHorizontal(int padding) { m_padding.right = m_padding.left = padding; updateLayout(); }
+     void setPaddingVertical(int padding) { m_padding.bottom = m_padding.top = padding; updateLayout(); }

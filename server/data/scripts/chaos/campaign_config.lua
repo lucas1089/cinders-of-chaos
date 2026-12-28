@@ -162,6 +162,7 @@ return {
 		qKill = "Quest: slay monsters in %s (%d of %d).",
 		qReach = "Quest: reach %s.",
 		qBoss = "Quest: defeat %s.",
+		guideStairs = "Stairs to %s", -- the quest guide's name of a target on another floor of a hunt (O1207)
 		qHold = "Quest: reach level %d before %s. Hunt in %s meanwhile.",
 		qHoldNo = "Quest: reach level %d before %s.",
 		reward = "Act reward: %s gold to your bank.",

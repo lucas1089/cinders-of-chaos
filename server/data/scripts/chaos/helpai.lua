@@ -131,12 +131,11 @@ function HA.onHelpSpeak(player, talkType, message)
 		local guid = player:getGuid()
 		local allowed, reason, wait = H.allow(HA.state, cfg, guid, now, os.date("!%Y-%m-%d", now))
 		if not allowed then
-			if explicit then
-				if reason == "cooldown" then
-					HA.after(player, H.text(cfg, lang, "cooldown", cfg.cooldownSeconds or 20, math.max(1, math.ceil(wait or 1))))
-				else
-					HA.after(player, H.text(cfg, lang, reason == "day" and "day" or reason == "pending" and "pending" or "busy"))
-				end
+			-- told for a plain question too: a player who asks must see why no answer comes
+			if reason == "cooldown" then
+				HA.after(player, H.text(cfg, lang, "cooldown", cfg.cooldownSeconds or 30, math.max(1, math.ceil(wait or 1))))
+			else
+				HA.after(player, H.text(cfg, lang, reason == "day" and "day" or reason == "pending" and "pending" or "busy"))
 			end
 			return
 		end
@@ -200,7 +199,7 @@ function HA.poll()
 					end
 				end
 				done = done + 1
-			elseif a.status == "limit" or p.explicit then
+			elseif a.status == "limit" or a.status == "busy" or p.explicit then
 				local key = a.status == "limit" and "busy" or a.status
 				tell(player, H.text(cfg, p.lang, key))
 			end

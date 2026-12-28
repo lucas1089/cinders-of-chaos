@@ -13,6 +13,8 @@ Styles (game_monsterbar/monsterbarstyle.lua picks one from the server's tier and
   boss       crimson: bone horns rising from skull caps, blood hairline
   guardian   a rift guardian: the boss look with violet rift shards behind the horns and violet eyes
   omen       an Omen guardian: obsidian band, pale gold crescents around a violet omen eye, violet hairline
+  miniboss   a named mini boss (bar only): weathered iron, skull caps with red eyes
+  nemesis    a Nemesis (bar only): dark crimson iron, skull caps with pink eyes
 
 Files (sizes are the layout of monsterbar.otui):
   frame_<style>.png  420x58: the band, the socket and the end caps; the socket window x 38..381, y 30..45 is
@@ -20,6 +22,10 @@ Files (sizes are the layout of monsterbar.otui):
   fill_<style>.png   344x16: the health fill (blood red for every style, a sheen in the style's colour)
   trail.png          344x16: the recent damage, drawn under the fill and shrinking after it
   plaque_<style>.png 48x22 9-slice (border 10 left / right, 6 top / bottom): the name and level plates
+  bar_<style>.png    88x76 (bar_<style>_mobile.png 88x88) 3-slice along x, border 40: the forged plaque behind the
+                     card in the look of the style (O1220; every style but normal). monsterbar.otui draws these;
+                     frame_, fill_ and plaque_ are the bar of before the UI kit
+  crest_<style>.png  96x32: the emblem over the middle of a boss's bar (boss, guardian, omen)
   mods/<key>.png     26x26: modifier chips (keys of ChaosMods in server monster_tiers.lua, plus `unknown`)
 
 House rules this follows (client_chaos_theme, gen_skin.py, gen_buff_icons.py): blackened iron lit from the top left,
@@ -454,6 +460,143 @@ def chip(key):
     return bi.frame(bi.paint(bi.plate('debuff', rr[0]), c.grid(), rr), 'debuff')
 
 
+# ---------------------------------------------------------------- the forged plaque per style (O1220)
+# The bar of the UI kit is a card on a forged plaque (gen_ui_kit.py forge_plaque). A normal monster keeps that plaque; every
+# other look has one of its own metal with a cap on each end, and the bosses a crest over the middle:
+#   bar_<style>.png / bar_<style>_mobile.png  a 3-slice along x with ends of BAR_END, BAR_RISE px taller than the kit plaque
+#                                             above and below it (the horns and the crowns), drawn at the widget's height
+#   crest_<style>.png                         CREST_W x CREST_H, its foot on the card's top edge
+BAR_END = 40          # the end: 22 px of cap past the kit plaque's 18
+BAR_RISE = 6
+BAR_MID = 8
+CREST_W, CREST_H = 96, 32
+MINIBOSS, NEMESIS = 'miniboss', 'nemesis'
+STYLES[MINIBOSS] = dict(line=hexc('#d8a878'), gem=(sk.BLOOD, sk.BLOOD_L), tint=sk.IRON, sheen=hexc('#ff9a70'), base=sk.BLOOD)
+STYLES[NEMESIS] = dict(line=hexc('#ec6a8a'), gem=(hexc('#8a1238'), hexc('#ff9ab4')), tint=hexc('#2a1a20'),
+                       sheen=hexc('#ff9ab4'), base=sk.BLOOD)
+BARS = ['magic', 'rare', 'legendary', MINIBOSS, NEMESIS, 'guardian', 'boss', 'omen']
+CRESTS = ['guardian', 'boss', 'omen']
+# the metal of the plaque: the kit iron's light and dark moved to this colour
+BAR_METAL = {'magic': '#4a6ea8', 'rare': '#b08a3c', 'legendary': '#b8602a', MINIBOSS: '#8c7a68', NEMESIS: '#8a3a50',
+             'guardian': '#7a4a9a', 'boss': '#a03428', 'omen': '#5a4488'}
+
+
+def _seed(style):
+    return 500 + BARS.index(style) * 17
+
+
+def kit_plaque(style, h):
+    """the kit's plaque in the style's metal, the trim lines of the middle in the style's colour"""
+    kit = _load('gen_ui_kit')
+    a = np.asarray(kit.forge_plaque(h).convert('RGBA')).astype(np.float32) / 255
+    lum = a[..., :3].max(axis=2, keepdims=True)
+    metal = hexc(BAR_METAL[style])
+    a[..., :3] = np.where(lum > 0.08, np.clip(metal * (0.25 + lum * 1.25), 0, 1), a[..., :3])
+    # a bright line one pixel inside the plaque's top and bottom edge
+    E = kit.PLAQUE_END
+    line = STYLES[style]['line']
+    for y in (6, h - 7):
+        a[y, E:-E, :3] = 0.02
+    for y in (7, h - 8):
+        a[y, E:-E, :3] = line
+    for y in (8, h - 9):
+        a[y, E:-E, :3] = line * 0.55
+    return a
+
+
+def bar(style, h):
+    """the plaque of a style for a kit plaque of height h"""
+    st, seed = STYLES[style], _seed(style)
+    caps = np.zeros((H, W, 4), np.float32)          # the caps on the canvas of frame(), then cut out
+    if style == 'omen':
+        crescents(caps, seed)
+    if style == 'guardian':
+        shards(caps, seed)
+    if style in ('boss', 'guardian'):
+        horns(caps, seed)
+    if style == 'legendary':
+        flames(caps, seed)
+    cap_plate(st, seed + 3, caps, dark=0.8 if style == 'omen' else 1.0)
+    if style == 'rare':
+        filigree(caps, sk.gold_albedo, seed)
+        caps[:CAP_Y - 17] = 0                        # the curls' far strokes stand alone past the plaque
+        caps[CAP_Y + 18:] = 0
+    if style in ('boss', 'guardian', MINIBOSS, NEMESIS):
+        skulls(caps, st['gem'][1], seed)
+    elif style == 'omen':
+        omen_eyes(caps)
+    else:
+        gems(st, caps)
+    caps = harden(caps)
+    TH, TW = h + 2 * BAR_RISE, 2 * BAR_END + BAR_MID
+    out = np.zeros((TH, TW, 4), np.float32)
+    plate = kit_plaque(style, h)
+    off = BAR_END - (plate.shape[1] - BAR_MID) // 2
+    sk.over(out, plate, off, BAR_RISE)
+    top = TH // 2 - CAP_Y                            # the cap's middle on the plaque's middle
+    for x, src in ((0, caps[:, :BAR_END]), (TW - BAR_END, caps[:, W - BAR_END:])):
+        y0 = max(0, -top)
+        n = min(H - y0, TH - max(0, top))
+        sk.over(out, src[y0:y0 + n], x, max(0, top))
+    return harden(out)
+
+
+def crest(style):
+    """the emblem over the middle of a boss's bar: a horned skull on an iron plate, or the omen's eye in its crescent"""
+    st, cx = STYLES[style], CREST_W / 2
+    m_ = lambda fn: sk.mask_draw(CREST_W, CREST_H, fn)
+    out = np.zeros((CREST_H, CREST_W, 4), np.float32)
+    iron = sk.mat_iron(CREST_H, CREST_W, _seed(style) + 5, tone=1.1, tint=hexc(BAR_METAL[style]) * 0.55)
+    # the wings of the plate, down to the card's edge
+    wings = m_(lambda d, s: [d.polygon([((cx + k * x) * s, y * s) for x, y in
+                             ((0, 19), (16, 21), (30, 24), (46, 31), (0, 31))], fill=255) for k in (-1, 1)])
+    p = piece(wings, iron, height_scale=2.6, blur=1.0, spec=0.5)
+    edge = np.clip(wings - sk.gauss(wings, 0.8), 0, 1)
+    sk.blend_rgb(p, st['line'], np.clip(edge * 2.2, 0, 1) * 0.9)
+    sk.over(out, p)
+    if style == 'omen':
+        def moon(d, s):
+            d.ellipse([(cx - 17) * s, -2 * s, (cx + 17) * s, 30 * s], fill=255)
+            d.ellipse([(cx - 13) * s, -12 * s, (cx + 13) * s, 23 * s], fill=0)
+        sk.over(out, piece(m_(moon), np.ones((CREST_H, CREST_W, 3), np.float32) * hexc('#e2cf98'), height_scale=2.2, blur=0.8,
+                           spec=0.8, outline=1.0))
+        eye = m_(lambda d, s: d.polygon([((cx + x) * s, (15 + y) * s) for x, y in
+                                         ((-12, 0), (-5, -6), (5, -6), (12, 0), (5, 6), (-5, 6))], fill=255))
+        sk.over(out, piece(eye, np.ones((CREST_H, CREST_W, 3), np.float32) * hexc('#2a1838'), height_scale=1.6, blur=0.6,
+                           spec=0.3, outline=1.0))
+        put(out, sk.gem(4.6, *st['gem']), cx, 15)
+        out[11:19, int(cx) - 1:int(cx) + 1, :3] = 0.03
+        return harden(out)
+
+    def horn(d, s):
+        for k in (-1, 1):
+            outer = sk.bezier((cx + k * 6, 16), (cx + k * 22, 20), (cx + k * 31, 12), (cx + k * 30, 0))
+            inner = sk.bezier((cx + k * 30, 0), (cx + k * 25, 9), (cx + k * 18, 11), (cx + k * 6, 7))
+            d.polygon([(x * s, y * s) for x, y in outer + inner], fill=255)
+    m = m_(horn)
+    xx = np.abs(np.arange(CREST_W, dtype=np.float32)[None, :] + 0.5 - cx) * np.ones((CREST_H, 1), np.float32)
+    rings = (np.sin(xx * 1.1) > 0.55).astype(np.float32) * 0.35
+    alb = np.ones((CREST_H, CREST_W, 3), np.float32) * BONE * (1 - rings)[..., None]
+    sk.over(out, piece(m, alb, height_scale=2.4, blur=1.0, spec=0.35, shin=8, outline=1.0))
+
+    def skull(d, s):
+        d.ellipse([(cx - 11) * s, 3 * s, (cx + 11) * s, 23 * s], fill=255)
+        d.rounded_rectangle([(cx - 7) * s, 18 * s, (cx + 7) * s, 30 * s], radius=2 * s, fill=255)
+    sk.over(out, piece(m_(skull), np.ones((CREST_H, CREST_W, 3), np.float32) * BONE, height_scale=2.4, blur=1.2, spec=0.3,
+                       shin=8, outline=1.0))
+    c, hole, eye = int(cx), np.array(sk.IRON_D * 0.4), st['gem'][1]
+    for x0 in (c - 8, c + 2):                        # the eyes, slanted: a brow line over each
+        out[12:18, x0:x0 + 6, :3] = hole
+        out[14:17, x0 + 2:x0 + 4, :3] = eye
+        out[14, x0 + 2, :3] = np.clip(eye * 1.4 + 0.2, 0, 1)
+    out[12, c - 8:c - 5, :3] = BONE * 0.8
+    out[12, c + 5:c + 8, :3] = BONE * 0.8
+    out[19:22, c - 1:c + 1, :3] = hole               # the nose
+    for tx in range(-6, 7, 3):                       # the teeth
+        out[25:29, c + tx - 1 if tx > 0 else c + tx, :3] = hole
+    return harden(out)
+
+
 # ---------------------------------------------------------------- output
 def build():
     files = {}
@@ -462,6 +605,12 @@ def build():
         files['fill_%s.png' % s] = sk.to_img(fill(s))
         files['plaque_%s.png' % s] = plaque(s)
     files['trail.png'] = sk.to_img(trail())
+    kit = _load('gen_ui_kit')
+    for s in BARS:
+        files['bar_%s.png' % s] = sk.to_img(bar(s, kit.PLAQUE_H['plaque']))
+        files['bar_%s_mobile.png' % s] = sk.to_img(bar(s, kit.PLAQUE_H['plaque_mobile']))
+    for s in CRESTS:
+        files['crest_%s.png' % s] = sk.to_img(crest(s))
     for k in MODS:
         files['mods/%s.png' % k] = chip(k)
     return files

@@ -1403,7 +1403,7 @@ do
 			ok(offer.kind == "service" or offer.kind == "unlock", key .. ": a per-character kind")
 		end
 	end
-	eq(n, 18, "18 offers: 5 pouches, the ration, the Infinite Scroll of Identify (O1176), Auto Seller, 10 Everfull tiers (Rarity Autoloot retired, O868)")
+	eq(n, 18, "18 offers: 5 pouches, the ration, Auto Identify (O1204), Auto Seller, 10 Everfull tiers (Rarity Autoloot retired, O868)")
 	for _, key in ipairs({"service:pouch:loot", "service:pouch:orbs", "service:pouch:keys", "service:pouch:gems", "service:pouch:runes", "service:storeFood",
 			"service:identify", "unlock:autoSeller", "service:everfullUpgrade:32268", "service:everfullUpgrade:32270"}) do
 		ok(Shop.byKey[key] and Shop.byKey[key].accountDiscount == 50, key .. " has the discount")

@@ -846,6 +846,7 @@ function X.lootAll(player)
 		X.release(item) -- before the move: it stacks with its like in the backpack
 		local ok = (ChaosPouches and ChaosPouches.stow and ChaosPouches.stow(player, item)) or intoBags(player, item)
 		if ok then
+			if ChaosIdentify and ChaosIdentify.auto then ChaosIdentify.auto(player) end -- O1204
 			took = took + 1
 			if kill then
 				kills[tonumber(kill)] = true

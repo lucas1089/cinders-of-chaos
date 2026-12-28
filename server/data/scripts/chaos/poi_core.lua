@@ -377,6 +377,31 @@ function P.mergeMarks(entries, cfg)
 	return out
 end
 
+-- ---------------------------------------------------------------- marks over quest monsters (O1251, owner 2026-12-28)
+-- The quest systems name the monsters the open steps of a character ask for (poi.lua asks them through
+-- ChaosPoi.mobSources): lists of names, "*" for a step that counts every monster round the character. -> the sorted
+-- list without doubles (names compared without case), at most cfg.marks.mobs names; "*" alone when any source says it
+function P.mergeMobs(lists, cfg)
+	local max = cfg and cfg.marks and cfg.marks.mobs or 120
+	local seen, out = {}, {}
+	for _, list in ipairs(lists or {}) do
+		for _, name in ipairs(type(list) == "table" and list or {}) do
+			if name == "*" then
+				return {"*"}
+			end
+			if type(name) == "string" and name ~= "" and not seen[lower(name)] then
+				seen[lower(name)] = true
+				out[#out + 1] = name
+			end
+		end
+	end
+	table.sort(out, function(a, b) return lower(a) < lower(b) end)
+	for i = #out, max + 1, -1 do
+		out[i] = nil
+	end
+	return out
+end
+
 -- what changed from the marks last sent to the marks now: set = [{n, m}] (new or changed), clear = [name] (gone)
 function P.markDiff(old, new)
 	local set, clear = {}, {}

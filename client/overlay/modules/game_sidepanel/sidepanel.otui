@@ -25,3 +25,45 @@ FixedSideCell < UIItem
     image-clip: 0 0 36 36
   $disabled:
     color: #5e5348
+
+// the tab at the panel's left edge (O1219): the arrow pulls the panel out and puts it back, the pin keeps it out.
+// sidepanel.lua sets the cells, the pin's tint and turn, and the tooltips
+FixedSideHandle < UIWidget
+  id: fixedSideHandle
+  size: 20 76
+  focusable: false
+
+  ChaosKitButton
+    id: arrow
+    size: 20 48
+    padding: 0
+    text: ''
+    focusable: false
+    anchors.top: parent.top
+    anchors.left: parent.left
+
+    UIWidget
+      id: glyph
+      size: 16 16
+      anchors.centerIn: parent
+      image-source: /images/chaos/kit/chevron_side
+      image-clip: 0 0 16 16
+      phantom: true
+
+  ChaosKitButton
+    id: pin
+    size: 20 24
+    padding: 0
+    text: ''
+    focusable: false
+    anchors.top: arrow.bottom
+    anchors.left: parent.left
+    margin-top: 4
+
+    UIWidget
+      id: glyph
+      size: 20 20
+      anchors.centerIn: parent
+      image-source: /modules/client_chaos_topbar/images/glyphs_mark
+      image-clip: 0 80 20 20
+      phantom: true

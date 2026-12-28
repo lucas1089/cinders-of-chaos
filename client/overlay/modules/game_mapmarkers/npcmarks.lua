@@ -6,13 +6,15 @@
 -- dialogue's bubble), so it follows the NPC and the camera while either walks, is hidden on another floor and when the
 -- NPC leaves the screen, and costs nothing while no marked NPC is in view. Switched by the setting `npcmarks` of the map
 -- marker settings (mapmarkers.lua setNpcMarks). O1031: a grey "?" for a quest in progress and a soft bob of the marks
--- (M.bob: 1.5 art pixels, once a second).
+-- (M.bob: 1.5 art pixels, once a second). Quest monsters (O1251, owner 2026-12-28): the gold "!" also over the monsters an open
+-- quest step asks for (action mobmarks, M.mobMarked), never over a player's summon.
 NpcMarks = {}
 local N = NpcMarks
 local M = NpcMarkMath
 
 local state = {}      -- NPC name (lower case) -> mark kind, from the server
-local creatures = {}  -- creature id -> {name, creature}: the NPCs the client knows
+local mobs = {}       -- the quest monsters, from the server (M.parseMobs)
+local creatures = {}  -- creature id -> {name, creature, mob}: the NPCs and monsters the client knows
 local widgets = {}    -- creature id -> widget
 local tracks = {}     -- creature id -> {pos, from}: the last step of a creature (its walk offset)
 local enabled = true
@@ -96,7 +98,7 @@ local function tick()
   end
   local map = mapPanel()
   local player = g_game.getLocalPlayer()
-  local list = M.wanted(state, creatures)
+  local list = M.wanted(state, creatures, mobs)
   if not map or not player or #list == 0 then
     hideAll()
     -- nothing to follow now: appearing creatures and server messages start the tick again
@@ -151,11 +153,25 @@ local function wake()
   if enabled and not tickEvent then tickEvent = scheduleEvent(tick, 0) end
 end
 
--- ---------------------------------------------------------------- the NPCs of the screen
+-- ---------------------------------------------------------------- the NPCs and monsters of the screen
+-- a player's summon (creature types 3 and 4, as game_targetguard) is nobody's quest monster
+local function kindOf(creature)
+  if creature:isNpc() then return 'npc' end
+  if not creature:isMonster() then return nil end
+  local kind = creature.getType and creature:getType() or nil
+  if kind == 3 or kind == 4 then return nil end
+  return 'mob'
+end
+
+local function track(creature)
+  local kind = kindOf(creature)
+  if not kind then return false end
+  creatures[creature:getId()] = { name = creature:getName() or '', creature = creature, mob = kind == 'mob' }
+  return true
+end
+
 local function onAppear(creature)
-  if not creature:isNpc() then return end
-  creatures[creature:getId()] = { name = creature:getName() or '', creature = creature }
-  wake()
+  if track(creature) then wake() end
 end
 
 local function onDisappear(creature)
@@ -171,7 +187,7 @@ local function scan()
   local player = g_game.getLocalPlayer()
   if not player then return end
   for _, c in ipairs(g_map.getSpectators(player:getPosition(), false) or {}) do
-    if c:isNpc() then creatures[c:getId()] = { name = c:getName() or '', creature = c } end
+    track(c)
   end
 end
 
@@ -179,6 +195,15 @@ end
 -- action npcmarks {full, set = [{n, m}], clear = [n]}
 function N.onMessage(data)
   M.apply(state, M.parse(data))
+  if enabled then
+    scan()
+    wake()
+  end
+end
+
+-- action mobmarks {list = [name]}
+function N.onMobs(data)
+  mobs = M.parseMobs(data)
   if enabled then
     scan()
     wake()
@@ -201,7 +226,7 @@ function N.setBob(on)
 end
 
 function N.reset()
-  state, creatures, tracks = {}, {}, {}
+  state, mobs, creatures, tracks = {}, {}, {}, {}
   if tickEvent then removeEvent(tickEvent) tickEvent = nil end
   clearWidgets()
 end

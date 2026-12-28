@@ -140,11 +140,15 @@ Não vendemos dados pessoais. Compartilhamos apenas o necessário com:
 - **Anúncios no Discord:** os canais públicos do nosso Discord mostram notícias do jogo com nomes de personagens:
   recordes, primeiras vitórias, mortes de chefes, níveis 500 e 1000 e leilões do Bazar de Personagens (nome, nível,
   classe e preço). São informações que o site já mostra publicamente.
+- **Assistente do canal Help (Anthropic):** quando a assistente Ember está ligada, a sua pergunta no canal Help do jogo
+  vai para a Anthropic, que gera a resposta. Vão só o texto da pergunta e o idioma, nunca o nome do personagem, a conta
+  ou o IP. Não escreva dados pessoais nesse canal.
 - **Autoridades:** quando a lei ou uma ordem judicial exigir.
 
 ## 6. Transferência internacional
 
-Alguns desses serviços ficam ou guardam dados fora do Brasil, como o Google, o PayPal e o Discord, nos Estados Unidos.
+Alguns desses serviços ficam ou guardam dados fora do Brasil, como o Google, o PayPal, o Discord e a Anthropic, nos
+Estados Unidos.
 A hospedagem e a proteção contra ataques ficam em [PAÍS DA HOSPEDAGEM]. Essas transferências seguem a LGPD (art. 33),
 com as garantias que ela exige, como cláusulas contratuais dos próprios fornecedores.
 

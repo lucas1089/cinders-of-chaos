@@ -673,6 +673,9 @@ if CreatureEvent then
 			if ChaosSpellQuestTracker and ChaosSpellQuestTracker.sent then
 				ChaosSpellQuestTracker.sent[player:getId()] = nil -- and the spell quest rows
 			end
+			if ChaosTalesTracker and ChaosTalesTracker.sent then
+				ChaosTalesTracker.sent[player:getId()] = nil -- and the tales in progress (the side quests)
+			end
 			if ChaosWelcomePath and ChaosWelcomePath.forget then
 				pcall(ChaosWelcomePath.forget, player) -- and the welcome path's (O370)
 			end

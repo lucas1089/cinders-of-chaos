@@ -337,6 +337,40 @@ open({ row(potion, 'strong health potion', 3.5, 30, 0) }, 500, {})
 eq(find('currencyLabel').text, 'Currency: Gold Coin', 'the next shop is gold again'); eq(find('balanceLabel').text, 'Gold: 500', 'and its gold')
 press(win, 'Escape')
 
+-- O1242: hovering a card shows the item's own tooltip with the price under it, asked on opcode 113
+local asked, plate, plain, hides = {}, nil, nil, 0
+JSONS = nil
+json.encode = function(t) return t end
+g_game.getProtocolGame = function() return { sendExtendedOpcode = function(_, op, t) asked[#asked + 1] = { op, t } end } end
+g_tooltip = { displayText = function(t) plain = t end, hide = function() plain = nil end }
+modules.game_itemtooltip = { showTip = function(w, key, tip, extra) plate = { w = w, key = key, tip = tip, extra = extra } end,
+  hideTip = function(w) if plate and plate.w == w then plate = nil hides = hides + 1 end end }
+local function hover(name, on) card(name).onHoverChange(card(name), on) end
+local runeRows = { row(potion, 'magic wall rune', 0.7, 35, 0), row(mana, 'mana potion', 3.5, 50, 10) }
+open(runeRows, 1000, { { mana, 2 } })
+find('buyTab').onClick()
+hover('Magic Wall Rune', true); eq(#asked, 0, 'not at once'); runEvents()
+eq(#asked, 1, 'one request'); eq(asked[1][1], 113, 'on the shop opcode'); eq(asked[1][2].action, 'tip', 'action')
+eq(asked[1][2].data.cid, 100, 'the look'); eq(asked[1][2].data.name, 'magic wall rune', 'the name as the server sent it')
+eq(plain, 'Magic Wall Rune\nPrice 35, 0.70 oz', 'the plain text until the answer comes')
+opcodes[113](nil, 113, { action = 'tip', data = { cid = 100, name = 'magic wall rune', tip = { name = 'Magic Wall Rune', desc = 'A wall.' } } })
+eq(plain, nil, 'the plain text goes'); eq(plate.tip.desc, 'A wall.', 'the item tooltip'); eq(plate.w, card('Magic Wall Rune'), 'on the card')
+eq(plate.extra[1].text, 'Price 35', 'with the price')
+hover('Magic Wall Rune', false); eq(plate, nil, 'gone with the pointer')
+hover('Magic Wall Rune', true); eq(plate ~= nil, true, 'known: at once'); runEvents(); eq(#asked, 1, 'and not asked again'); eq(plain, nil, 'no second plate')
+hover('Magic Wall Rune', false)
+-- an answer for a card the pointer left shows nothing; an item the server does not know keeps the plain text
+hover('Mana Potion', true); runEvents(); hover('Mana Potion', false); eq(plain, nil, 'the plain text is taken down')
+opcodes[113](nil, 113, { action = 'tip', data = { cid = 101, name = 'mana potion', tip = false } }); eq(plate, nil, 'nothing on the screen')
+hover('Mana Potion', true); runEvents(); eq(#asked, 2, 'not asked again'); eq(plain, 'Mana Potion\nPrice 50, 3.50 oz', 'the plain text')
+-- the other tab makes new cards: nothing stays behind; the Sell cards have the tooltip too
+find('sellTab').onClick(); eq(plain, nil, 'a tab change takes the text down')
+hover('Mana Potion', true); runEvents(); eq(plain, 'Mana Potion\nPrice 10, 3.50 oz', 'the price of the sale')
+opcodes[113](nil, 113, { action = 'tip', data = { cid = 101, name = 'mana potion', tip = { name = 'Mana Potion' } } })
+eq(plate.extra[1].text, 'Price 10', 'Sell shows it too')
+press(win, 'Escape'); eq(plate, nil, 'closing the shop takes the plate down')
+opcodes[113](nil, 113, { action = 'tip', data = { cid = 101, name = 'mana potion', tip = {} } }); eq(plate, nil, 'an answer after the shop closed')
+
 -- unloading gives everything back
 terminate()
 eq(trade.show, baseShow, 'show is the base\'s again'); eq(connected[g_game].onOpenNpcTrade, baseOpen, 'its handlers are connected again')
