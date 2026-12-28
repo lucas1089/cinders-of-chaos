@@ -52,5 +52,23 @@ ok(GroundFx.apply(nil, ids, true) == false, 'no map')
 local bad = {setGroundEffect = function() error('boom') end}
 ok(GroundFx.apply(bad, ids, true) == true, 'a failing call is caught')
 
+-- O1216: the waypoint seal is drawn with the floor (base patch 0276), by init and terminate; an old client is left alone
+local items = {}
+local both = {setGroundEffect = function() end, setGroundItem = function(id, on) items[id] = on end}
+ok(GroundFx.applyItems({setGroundEffect = function() end}, GroundFx.ITEMS, true) == false, 'a client without setGroundItem')
+ok(GroundFx.applyItems(nil, GroundFx.ITEMS, true) == false, 'no map for the items')
+g_map = both
+init()
+ok(items[33985] == true, 'the seal lies under the creatures')
+terminate()
+ok(items[33985] == false, 'and is given back at the end')
+g_map = nil
+local wc = io.open(dir .. '../../../../server/tools/world_campaign.py', 'r')
+if wc then
+  local server = tonumber(wc:read('*a'):match('\nWAYPOINT_SEAL = (%d+)'))
+  wc:close()
+  ok(server and items[server - 3000] == false, 'the seal of the world generator (server id - 3000)')
+end
+
 print(string.format('groundfx: %d checks, %d failed', checks, fails))
 if fails > 0 then os.exit(1) end

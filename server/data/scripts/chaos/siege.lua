@@ -283,7 +283,7 @@ function S.join(player)
 	db.query(string.format("INSERT INTO `%s` (`siege_at`, `guild_id`, `guild_name`, `signed_by`, `signed_at`) VALUES (%d, %d, %s, %d, %d)",
 		T_SIGNUPS, at, info.guildId, db.escapeString(info.guildName), player:getGuid(), os.time()))
 	log(string.format("%s signed up %s for %s", player:getName(), info.guildName, S.whenText(at)))
-	return true, ChaosI18n.msg("%s is signed up for the guild siege on %s (%d guild(s) so far). Members enter through the portals next to the temples when it starts.",
+	return true, ChaosI18n.msg("%s is signed up for the guild siege on %s (%d guild(s) so far). Members enter through the portals in the main city when it starts.",
 		info.guildName, ChaosI18n.msg(S.whenText(at)), info.count + 1)
 end
 
@@ -513,6 +513,7 @@ local function closePortals()
 			pos:sendMagicEffect(CONST_ME_POFF)
 		end
 	end
+	ChaosCityPortals.remove(cfg.aid.enter) -- O1216: one of the portal court wears a look of its own
 	state.portals = {}
 	state.portalsOpen = false
 end
@@ -893,7 +894,7 @@ local function beginMatch(token)
 	end
 	announce(function(lang)
 		return ChaosI18n.text(lang, "GUILD SIEGE: the gates are open! %d minutes to hold the Chaos Obelisk and strike down your enemies.%s",
-			math.max(1, math.floor((state.matchSeconds or cfg.matchMinutes * 60) / 60)), cfg.lateJoin and ChaosI18n.text(lang, " The portals next to the temples stay open.") or "")
+			math.max(1, math.floor((state.matchSeconds or cfg.matchMinutes * 60) / 60)), cfg.lateJoin and ChaosI18n.text(lang, " The portals in the main city stay open.") or "")
 	end, true)
 end
 
@@ -1060,7 +1061,7 @@ local function begin(forced, side, at, guilds, times)
 			names[#names + 1] = g.name
 		end
 	end
-	announce(ChaosI18n.msg("GUILD SIEGE: %s march on the Chaos Obelisk! Members (level %d+): enter through the portals next to the temples. The gates open in %d seconds.",
+	announce(ChaosI18n.msg("GUILD SIEGE: %s march on the Chaos Obelisk! Members (level %d+): enter through the portals in the main city. The gates open in %d seconds.",
 		table.concat(names, ", "), cfg.minLevel, gather), true)
 	if #waiting > 0 then
 		local w = {}
@@ -1157,7 +1158,7 @@ function S.status(lang, viewer, staff)
 	end
 	local mark = (staff and state.side == "tester") and "(testers) " or ""
 	if state.phase == "gather" then
-		return mark .. T("The guild siege is gathering: the gates open in %d seconds. Portals are next to the temples.",
+		return mark .. T("The guild siege is gathering: the gates open in %d seconds. Portals are in the main city.",
 			math.max(0, state.matchAt - os.time()))
 	elseif state.phase == "match" then
 		local parts = {}
@@ -1307,7 +1308,7 @@ function S.sendInfo(player, open)
 				or T("%d seconds", cfg.gatherSeconds), cfg.matchMinutes),
 			T("The guild leader or a vice-leader signs up in the Guild Siege window; the guild needs %d members. Up to %d guilds per arena, %d arenas.",
 				cfg.minMembers, cfg.perBracket, cfg.maxBrackets),
-			T("Members (level %d+) enter through the portals next to the temples. Multi-clienting characters cannot take part.", cfg.minLevel),
+			T("Members (level %d+) enter through the portals in the main city. Multi-clienting characters cannot take part.", cfg.minLevel),
 			T("%d points per enemy struck down, %d per second for the guild with the most members on the obelisk (a tie contests it).",
 				cfg.points.kill, cfg.points.holdPerSecond),
 			T("No real deaths: no skulls, frags, experience or item loss. A downed player wakes up in the guild's base."),
@@ -1557,7 +1558,7 @@ function exit.onStepIn(creature, item, position, fromPosition)
 	if not player then
 		return true
 	end
-	sendOut(player, part(player), active() and "You left the siege. A portal next to the temple takes you back while it is open." or nil)
+	sendOut(player, part(player), active() and "You left the siege. A portal in the main city takes you back while it is open." or nil)
 	return true
 end
 exit:type("stepin")

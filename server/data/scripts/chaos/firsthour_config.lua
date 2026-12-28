@@ -103,9 +103,9 @@ return {
 			pt = "Nível 250: a Prova de Vocação Cruel e os chefes de bolso das ilhas. Os Conquest Tokens de cada chefe compram os "
 				.. "únicos que você já viu."},
 		{key = "worldboss", level = 300,
-			en = "Level 300: world bosses every 6 hours, portals by the temples. The first kill of each major boss gives a passive "
+			en = "Level 300: world bosses every 6 hours, portals in the main city. The first kill of each major boss gives a passive "
 				.. "point. Hunts for your level: %s.",
-			pt = "Nível 300: chefes de mundo a cada 6 horas, portais perto dos templos. A primeira morte de cada grande chefe dá um "
+			pt = "Nível 300: chefes de mundo a cada 6 horas, portais na cidade principal. A primeira morte de cada grande chefe dá um "
 				.. "ponto passivo. Caçadas do seu nível: %s."},
 		{key = "merciless", level = 400,
 			en = "Level 400: the Merciless Vocation Trial; clear the Ember Descent and use your first Orb of Grafting.",

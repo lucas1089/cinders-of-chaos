@@ -154,7 +154,7 @@ Chaos.select = function(q)
 	end
 	return {}
 end
-ChaosCityPortals = {register = function() end, place = function() return 1, {{x = 32371, y = 32241, z = 7}} end}
+ChaosCityPortals = {register = function() end, remove = function() return 0 end, place = function() return 1, {{x = 32371, y = 32241, z = 7}} end}
 leaderboards = 0
 ChaosLeaderboard = {record = function() leaderboards = leaderboards + 1 end}
 dofile("data/scripts/chaos/testers_core.lua")
