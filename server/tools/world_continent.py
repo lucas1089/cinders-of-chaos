@@ -1058,6 +1058,18 @@ def border_pieces_all(client_pair):
     return out
 
 
+def band_kind_of(tiles, k):
+    """O1216: the coast kind a new beach tile takes: shore_kind, but the rock coast only beside a rock beach. A mountain
+    beside it counts rock for the water's edge alone: it gave a grey pavement at the sea (owner 2026-12-28)"""
+    kind = shore_kind(tiles, k)
+    if kind != 'rock':
+        return kind
+    near = [(tiles.get((k[0] + dx, k[1] + dy, k[2])) or {}).get('beach') for dx, dy in D8]
+    if 'rock' in near:
+        return kind
+    return next((c for c in WG.COAST_KINDS if c in near), 'sand')
+
+
 def shore_set_of(tiles, k, shore):
     """the shore set {name: id} of water tile k: its coast kind's (O980), else the O739 sand set of cfg"""
     kind = shore_kind(tiles, k) if tiles[k].get('sea') or any(
@@ -1197,7 +1209,7 @@ def coast_mend(tiles, walk, floors, sea_ground, rounds=12, keep=()):
                 if b not in walk or not solid(b) or b in keep:
                     break
                 if tiles[b]['ground'] not in band:
-                    kind = shore_kind(tiles, b)
+                    kind = band_kind_of(tiles, b)
                     if kind not in art:
                         break
                     tiles[b] = dict(tiles[b], ground=art[kind]['ground'], beach=kind)

@@ -386,6 +386,23 @@ def test_opened_between_floors():
 def test_coast():
     kinds = {b: WCN.coast_kind_of(b) for b in ('cave', 'crypt', 'mountain', 'forest', 'desert')}
     ok(set(kinds.values()) == {'sand'}, 'the water of a land zone has a beach, no stone pavement: %s' % kinds)
+    # O1216: the mend widened a thin beach beside a mountain with the rock coast, a grey pavement at the water (photo 14)
+    deep = WCN.shore_sets(WG.audit_cfg(116))[1]
+    sea = sorted(deep)[0]
+    art = WG.coast_art()
+    m, walk = {}, set()
+    for x in range(-2, 10):
+        for y in range(-2, 12):
+            wet, hill = y < 3 + (x // 3) % 2, x >= 5
+            m[(x, y, 7)] = dict(ground=sea if wet else WCN.MOUNTAIN if hill else 351, items=[], flags=0)
+            if wet:
+                m[(x, y, 7)]['sea'] = 1
+            elif not hill:
+                walk.add((x, y, 7))
+    WCN.coast_mend(m, walk, {7}, sea)
+    laid = {t['beach'] for t in m.values() if t.get('beach')}
+    ok(laid == {'sand'} and not any(t['ground'] == art['rock']['ground'] for t in m.values()),
+       'a beach made beside a mountain is sand: %s' % laid)
 
 
 def test_underground():
@@ -394,6 +411,7 @@ def test_underground():
          for x in range(-4, 17) for y in range(-4, 17)}
     walk = {(x, y, 8) for x in range(4, 9) for y in range(4, 9)}
     ok(WC.seen_floors(walk, {7}) == {7, 8} and WC.seen_floors({(0, 0, 7)}, {7}) == {7}, 'the floors under the ground are read too')
+    ok(WC.seen_floors({(0, 0, 7), (0, 0, 6)}, {5, 7}) == {5, 6, 7}, 'a dungeon under the sky (floor 6) is read too')
     s = WG.Surface(m, walk, [], 116, stock=True)
     before = WC.world_faults(m, walk, s, {7}, view=True)['view_black'][0]
     new = WC.fill_view_black(s, m, walk, {}, [], [], WC.seen_floors(walk, {7}), None)

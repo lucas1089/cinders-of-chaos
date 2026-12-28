@@ -2945,9 +2945,9 @@ VIEW_X, VIEW_Y = 16, 12
 
 def seen_floors(walk, floors):
     """the floors whose black is filled: the continents' own and, O1216 (owner 2026-12-28, "ainda há muitos titles pretos
-    espalhados pelo mapa"), every floor under the ground a player walks: a cave's rock was nine tiles wide and a wide window
-    showed the black past it"""
-    return set(floors) | {z for z in {k[2] for k in walk} if z > 7}
+    espalhados pelo mapa"), every floor a player walks: a cave's rock was nine tiles wide and a wide window showed the black
+    past it, and so did the dungeons under the sky (floor 6)"""
+    return set(floors) | {k[2] for k in walk}
 
 
 def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):

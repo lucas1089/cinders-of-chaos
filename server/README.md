@@ -47627,8 +47627,10 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
   that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
 - **The black at the edge of the sea and round the caves.** The engine sends 14 x 10 tiles round the player and one more on two sides; the
   fill went 8 x 6. `VIEW_X`, `VIEW_Y` are 16 and 12 (a mountain square is drawn by the tile south-east of it). A cave far below the sea
-  counted as shown through it, so the black over it stayed (`shows_through`). The floors under the ground are filled too (`seen_floors`).
+  counted as shown through it, so the black over it stayed (`shows_through`). Every floor a player walks is filled (`seen_floors`):
+  the caves, and the dungeons under the sky on floor 6.
 - **Beach at the water.** The coast of a mountain, cave or crypt zone was flagstone with a rock shore. It is sand now (`COAST_OF`).
+  A beach made by the coast's mend beside a mountain is sand too (`band_kind_of`).
 - **Black squares and cut edges inside the land.** Two causes. `reopen_blocked` takes the edge piece off a tile to keep a way open and left
   the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
   check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
