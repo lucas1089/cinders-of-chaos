@@ -106,13 +106,16 @@ def test_hall():
     ok(SQ.reached(p, set(p['floor']) - set(solid)) == [], 'every lever and the way back reached on foot')
     for aid, n in ROWS:
         lever, strip = p['rolls'][aid]
-        ok(strip == [(lever[0] + 1 + i, lever[1], 8) for i in range(n)], '%d is a straight line of %d from its lever' % (aid, n))
-        # owner 2026-12-28: "coloque as roletas no meio"
-        row = [lever] + strip
-        free = {(x, y, 8) for x in range(row[0][0] - 1, row[-1][0] + 2) for y in (lever[1] - 1, lever[1] + 1)} | {(row[0][0] - 1, lever[1], 8), (row[-1][0] + 1, lever[1], 8)}
-        ok(free <= set(p['floor']) - set(solid) and {(row[0][0] - 2, lever[1], 8), (row[-1][0] + 2, lever[1], 8)} <= p['walls'],
+        ok(strip == [(strip[0][0] + i, lever[1] - 1, 8) for i in range(n)] and lever[0] == strip[(n - 1) // 2][0], '%d is a straight line of %d, the lever before its middle' % (aid, n))
+        # owner 2026-12-28: "coloque as roletas no meio", "alavanca aqui"
+        (x1, y, _z), x2 = strip[0], strip[-1][0]
+        free = {(i, j, 8) for i in range(x1 - 1, x2 + 2) for j in range(y - 1, y + 3)} - {lever}
+        side = next(k for k in range(1, 9) if (x1 - k, y, 8) in p['walls'])
+        ok(free <= set(p['floor']) - set(solid) and (x2 + side, y, 8) in p['walls'],
            '%d stands in the middle of its bay, a free tile all round' % aid)
         ok(all(p['shown'].get((x, y - 2, z)) in shown[aid] for x, y, z in strip), '%d: a prize of its own behind every tile of its strip' % aid)
+    # roulette_belt.lua clears every item with the action id of the show a tile round a strip
+    ok(not any((x + i, y + j, z) in p['shown'] for x, y, z in strips for i in (-1, 0, 1) for j in (-1, 0, 1)), 'no spin sweeps a prize off a counter')
     ok(SQ.hall(0, 0, 8, ROWS[:4], shown) is None and SQ.hall(0, 0, 8, ROWS, {}) is None, 'no hall without its roulettes or prizes')
 
 

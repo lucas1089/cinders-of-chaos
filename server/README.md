@@ -47610,7 +47610,8 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
   - The portal of a map sent from the Forge keeps off the square.
 - **The hall of the roulettes** (owner: "coloque um tp para uma área de roletas, e lá faça uma sala com elas, com exemplo do que elas dropam
   mostrado atrás delas"). A golden portal in the last bay of the square leads to a hall one floor below, and one like it leads back.
-  Every roulette stands in the middle of a bay, a free tile all round it, and a counter with prizes of its own at the back wall.
+  Every roulette stands in the middle of a bay: the strip, the lever before its middle, and a counter with prizes of its own at the back wall.
+  A free row stays between the counter and the strip, because a spin clears every item with the action id 47860 a tile round its strip.
   - `campaign_square.py` `prizes()` reads the pools of the four roulette configs and shows one prize of every kind in turn, none twice.
     A prize taken out of a pool leaves the counter with the next world.
   - The prizes carry the action id 47860 of the belt (`roulette_belt.lua`): nobody moves, uses or trades them.
