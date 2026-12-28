@@ -385,14 +385,29 @@ eq(L.usesAnchors(panelWith('UIHorizontalLayout')), false, 'box layout: no anchor
 eq(L.usesAnchors(panelWith(nil)), false, 'no layout: no anchors')
 eq(L.usesAnchors(nil), false, 'no panel')
 
--- the layout menu only off the slots: a right click on a slot keeps the slot's own menu
-local slotRects = { { x = 100, y = 500, width = 36, height = 36 }, { x = 140, y = 500, width = 36, height = 36 } }
-eq(L.menuOffSlots({ x = 110, y = 510 }, slotRects), false, 'right click on slot 1: its own menu')
-eq(L.menuOffSlots({ x = 175, y = 535 }, slotRects), false, 'right click on the last pixel of slot 2')
-eq(L.menuOffSlots({ x = 137, y = 510 }, slotRects), true, 'between the slots: the layout menu')
-eq(L.menuOffSlots({ x = 110, y = 490 }, slotRects), true, 'on the frame above: the layout menu')
-eq(L.menuOffSlots({ x = 110, y = 510 }, {}), true, 'no slots: the layout menu')
-eq(L.menuOffSlots(nil, slotRects), false, 'no position: no menu')
+-- O1205: a right click anywhere on a slot's column is that slot's (its edge, its key box, the gap); the rest is the layout menu
+for _, scale in ipairs({ 75, 80, 100, 125 }) do
+  for _, globes in ipairs({ true, false }) do
+    local m = L.metrics({ count = 8, scale = scale, globes = globes })
+    local list = { { kind = 'potion', x = m.socketLX } }
+    for n = 1, 8 do list[#list + 1] = { kind = 'slot', x = m.slotsX + (n - 1) * m.pitch } end
+    list[#list + 1] = { kind = 'utility', x = m.socketRX }
+    local tag = scale .. (globes and ' globes' or '')
+    local two = list[3]
+    eq(L.slotAt(two.x + m.slot / 2, m.slotY + m.slot / 2, list, m), 3, 'the middle of slot 2 at ' .. tag)
+    eq(L.slotAt(two.x, m.slotY, list, m), 3, 'the corner of the frame of slot 2 at ' .. tag)
+    eq(L.slotAt(two.x + m.slot / 2, m.keyY + m.keyH - 1, list, m), 3, 'the number under slot 2 at ' .. tag)
+    eq(L.slotAt(two.x + m.slot / 2, m.height - 1, list, m), 3, 'the body under slot 2 at ' .. tag)
+    for x = list[2].x, list[9].x + m.slot - 1 do
+      eq(L.slotAt(x, m.slotY + 1, list, m) ~= nil, true, 'no hole between the slots, x ' .. x .. ' at ' .. tag)
+    end
+    eq(L.slotAt(m.socketLX + 1, m.slotY + 5, list, m), 1, 'the Q socket at ' .. tag)
+    eq(L.slotAt(m.socketRX + m.socket - 1, m.slotY + 5, list, m), 10, 'the E socket at ' .. tag)
+    eq(L.slotAt(m.bodyX + 1, m.slotY + 5, list, m), nil, 'the end of the body: the layout menu at ' .. tag)
+    eq(L.slotAt(two.x + 5, m.bodyTop - 1, list, m), nil, 'over the body: the layout menu at ' .. tag)
+  end
+end
+eq(L.slotAt(nil, nil, {}, L.metrics({})), nil, 'no position: no slot')
 
 if fails == 0 then print('hotbar_test: ok') end
 os.exit(fails == 0 and 0 or 1)
