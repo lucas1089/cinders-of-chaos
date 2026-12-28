@@ -5663,7 +5663,11 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         for bf in bot.py bot_core.py suggest_core.py announce_core.py announcements.json claude_client.py changes_export.py requirements.txt .env.example; do
           [ -f "$bsrc/$bf" ] || die "no $bsrc/$bf (update the repository checkout first: update-apply)"
         done
-        ls "$bsrc"/cards/*.jpg >/dev/null 2>&1 || die "no $bsrc/cards (update the repository checkout first: update-apply)"
+        bcards=()  # the pictures of the scheduled posts (O1202)
+        for bf in "$bsrc"/cards/*.jpg "$bsrc"/cards/*.png; do
+          if [ -f "$bf" ]; then bcards+=("cards/${bf##*/}"); fi
+        done
+        [ "${#bcards[@]}" -gt 0 ] || die "no $bsrc/cards (update the repository checkout first: update-apply)"
         [ -f "$REPO/server/deploy/$BOTUNIT.service" ] || die "no $REPO/server/deploy/$BOTUNIT.service"
         [[ $BOTUSER =~ ^[a-z][a-z0-9_-]{1,30}$ ]] || die "bad CHAOS_BOT_USER"
         command -v "$BOTPY" >/dev/null 2>&1 || die "python3-not-found"
@@ -5687,9 +5691,7 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         install -d -m 0755 "$(dirname "$BOTLOG")" "$(dirname "$BOTENV")" || die "cannot create the log or settings folder"
         bchanged=0
         install -d -m 0755 "$BOTDIR/app/cards" || die "cannot create $BOTDIR/app/cards"
-        # cards/: the pictures of the scheduled posts (O1202)
-        for bf in bot.py bot_core.py suggest_core.py announce_core.py announcements.json claude_client.py changes_export.py \
-                  $(cd "$bsrc" && ls cards/*.jpg cards/*.png 2>/dev/null); do
+        for bf in bot.py bot_core.py suggest_core.py announce_core.py announcements.json claude_client.py changes_export.py "${bcards[@]}"; do
           if ! cmp -s "$bsrc/$bf" "$BOTDIR/app/$bf"; then
             install -m 0644 "$bsrc/$bf" "$BOTDIR/app/$bf" || die "cannot install $bf"
             bchanged=1
