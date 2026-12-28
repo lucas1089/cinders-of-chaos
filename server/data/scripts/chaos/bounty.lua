@@ -2,7 +2,8 @@
 --
 -- Every day at Chaos.bountyConfig.rollHour the board rolls 4 contracts per level band (hunt, hunt, elite, boss), the
 -- same for everyone: the roll is seeded from the date (bounty_core.lua), so a restart gives the same board. Monsters
--- come from bounty_pool.lua (tools/gen_bounty_pool.py: only monsters that spawn on the loaded map).
+-- come from bounty_pool.lua (tools/gen_bounty_pool.py: the monsters that spawn on the base map); on a generated world only
+-- those its spawn file holds (O1250, mapPool).
 -- A player sees the band of their level and the ones next to it, accepts up to maxActive contracts; kills count when
 -- the player made the kill (last hit or most damage, summons for their master) or a party member within partyRange
 -- did. A finished contract pays at once: gold to the bank, Orbs of Upheaval and Fate to the backpack (inbox when full),
@@ -103,6 +104,43 @@ local function filterPool(raw)
 	return pool
 end
 
+-- O1250: bounty_pool.lua is made from the base map and every install copies it back, so a generated world (the campaign's) asked for monsters
+-- it does not have: 95 % of the contracts of levels 8-49. There the pool keeps only what the world's own spawn file holds. The file
+-- bounty_pool.lua stays whole: the rifts, the Descent and the loot tables read it too. A spawn file that is missing, empty, unreadable or
+-- without a monster for some level band changes nothing, and the console says so.
+B.mapCounts = nil -- {lower case name -> spawn entries} once the loaded map cut the pool
+
+local function mapPool(pool)
+	if not (ChaosPlace and ChaosPlace.installed and ChaosPlace.installed()) then
+		return pool
+	end
+	local file = "?"
+	local ok, cut, why, counts = pcall(function()
+		file = "data/world/" .. configManager.getString(configKeys.MAP_NAME) .. "-spawn.xml"
+		local f = io.open(file, "rb")
+		if not f then
+			return nil, "cannot be opened"
+		end
+		local text = f:read("*a")
+		f:close()
+		local found, entries = B.mapSpawns(text)
+		if entries == 0 then
+			return nil, "names no monster"
+		end
+		local kept, band = B.onMap(cfg, pool, found)
+		return kept, band and ("has no contract monster for " .. band), found
+	end)
+	if not ok or not cut then
+		print(string.format("[ChaosBounty] WARNING: %s %s: the contracts keep the whole pool, also monsters this map may not have",
+			file, ok and why or "failed: " .. tostring(cut)))
+		return pool
+	end
+	B.mapCounts = counts
+	print(string.format("[ChaosBounty] %d of %d pool monsters spawn on this map", #cut.hunt + #cut.bosses, #pool.hunt + #pool.bosses))
+	return cut
+end
+local boardPool = mapPool(rawPool) -- read once, as the scripts load, not at the first roll with players online
+
 -- names of every pool monster (they get the death event when they spawn)
 B.names = {}
 for _, list in ipairs({rawPool.hunt or {}, rawPool.bosses or {}}) do
@@ -117,7 +155,7 @@ function B.board()
 	local day = B.day(os.time(), cfg)
 	if not B.current or B.current.day ~= day then
 		if not B.pool then
-			B.pool, B.poolByName = filterPool(rawPool), nil
+			B.pool, B.poolByName = filterPool(boardPool), nil
 		end
 		B.current = B.roll(day, cfg, B.pool)
 	end
@@ -131,7 +169,8 @@ function B.poolEntry(name)
 	end
 	if not B.poolByName then
 		B.poolByName = {}
-		for _, list in ipairs({B.pool.hunt or {}, B.pool.bosses or {}}) do
+		-- the whole pool: a contract finished before the map cut the pool still shows its monster (O1250)
+		for _, list in ipairs({rawPool.hunt or {}, rawPool.bosses or {}, B.pool.hunt or {}, B.pool.bosses or {}}) do
 			for _, e in ipairs(list) do
 				B.poolByName[e.name:lower()] = e
 			end
@@ -176,6 +215,28 @@ local function weekDone(guid, week)
 	return n
 end
 
+-- O1250: a contract accepted before this map cut the pool, for a monster the map does not have, becomes the contract today's board has in
+-- its place. The kills made so far stay (one is left to do at least). A monster that came from a bought reroll gives the reroll back.
+local function replaceImpossible(player, e, c, day)
+	if not B.mapCounts or e.status ~= 0 or type(e.monster) ~= "string" or B.mapCounts[e.monster:lower()] then
+		return
+	end
+	local old = e.monster
+	if not B.wholeBoard or B.wholeBoard.day ~= day then
+		B.wholeBoard = B.roll(day, cfg, filterPool(rawPool)) -- the board of the day as it was with the whole pool
+	end
+	local was = B.wholeBoard.byKey[e.key]
+	if was and was.name:lower() ~= old:lower() then
+		player:setStorageValue(cfg.rerollStorage, rerollsOf(player) + 1)
+	end
+	e.monster, e.required, e.progress = c.name, c.count, math.min(e.progress, c.count - 1)
+	db.asyncQuery(string.format("UPDATE `%s` SET `monster` = %s, `required` = %d, `progress` = %d WHERE `player_id` = %d AND " ..
+		"`day` = %d AND `contract` = %s AND `status` = 0", TABLE, db.escapeString(e.monster), e.required, e.progress, player:getGuid(), day,
+		db.escapeString(e.key)))
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
+		"%s does not live in this world. Your bounty is now: %d x %s. Your kills still count.", old, c.count, c.name))
+end
+
 local function loadPlayer(player)
 	local guid = player:getGuid()
 	local day = B.day(os.time(), cfg)
@@ -189,7 +250,11 @@ local function loadPlayer(player)
 		entries[row.contract] = {key = row.contract, day = day, monster = row.monster, progress = row.progress,
 			required = row.required, status = row.status, mc = row.mc}
 		local c = B.board().byKey[row.contract] -- rolls it when this is the first login of the server (O1168)
-		if c and row.status == 0 and type(row.monster) == "string" and row.monster:lower() ~= c.name:lower() then
+		local e = entries[row.contract]
+		if c then
+			replaceImpossible(player, e, c, day)
+		end
+		if c and e.status == 0 and type(e.monster) == "string" and e.monster:lower() ~= c.name:lower() then
 			B.anyReroll = true -- a rerolled contract: kills of monsters off the board count too (B.onKill)
 		end
 	end
