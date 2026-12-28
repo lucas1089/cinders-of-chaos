@@ -2252,6 +2252,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Bye"] = "Sair",
   -- game_orbexchange/orbexchange.lua
   ["%s exchange   Bank: %s gold"] = "Troca %s   Banco: %s de ouro",
+  ["Eternal exchange   Bank: %s gold"] = "Troca Eterna   Banco: %s de ouro",
   ["Standard"] = "Padrão",
   ["Eternal"] = "Eterno",
   ["%s\nYou carry %s."] = "%s\nVocê tem %s.",
