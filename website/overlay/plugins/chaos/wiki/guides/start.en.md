@@ -28,7 +28,7 @@ Every new character lives in Cinderhold, the biggest city. Everything is close t
 - The great purple teleport, five steps north of the temple, leads to the teleport room: a portal to a hunt of every level.
 - The stash, two banks and the shops.
 - The market of the teleport room (the great purple teleport north of the temple leads there): every service of the game in its stall. The Loot Buyer, who buys what you find, the Material Broker, the Gambler, the Conquest and Candlemark vendors, the Ascendant Oracle and the Keeper of Trials.
-- The portal gallery along the temple's south wall: the portals to your hideout, the guild hall, the Ember Descent, the raid, the Memorial, the Ashen Chronicle and the events, each with its destination in orange letters over it.
+- The portal court of the main city, all in one place: the portals to your hideout, the guild hall, the Ember Descent, the raid, the Memorial, the Ashen Chronicle and the events, each with its destination in orange letters over it.
 - Death, the Town Portal spell and the temple scroll all bring you back to this temple.
 
 ## The first levels

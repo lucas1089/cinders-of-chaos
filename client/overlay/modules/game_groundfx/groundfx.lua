@@ -4,6 +4,20 @@
 -- and draws them as before.
 GroundFx = {}
 
+-- items that lie flat on the floor, drawn under the creatures too (base patch 0276, g_map.setGroundItem): the waypoint seal
+-- (client id; server 36985, server/tools/world_campaign.py WAYPOINT_SEAL). It is one 3 x 3 item held by its south east tile, so
+-- it covered a player on its middle (O1216, owner 2026-12-28). A client without the patch draws it as before.
+GroundFx.ITEMS = { 33985 }
+
+function GroundFx.applyItems(map, ids, on)
+  if type(map) ~= 'table' and type(map) ~= 'userdata' then return false end
+  if type(map.setGroundItem) ~= 'function' then return false end
+  for _, id in ipairs(ids or {}) do
+    pcall(map.setGroundItem, id, on and true or false)
+  end
+  return true
+end
+
 -- registers (on = true) or clears (on = false) every id on map; false when the map has no ground effect API
 function GroundFx.apply(map, ids, on)
   if type(map) ~= 'table' and type(map) ~= 'userdata' then return false end
@@ -25,8 +39,10 @@ end
 
 function init()
   GroundFx.apply(g_map, GroundFx.ids(), true)
+  GroundFx.applyItems(g_map, GroundFx.ITEMS, true)
 end
 
 function terminate()
   GroundFx.apply(g_map, GroundFx.ids(), false)
+  GroundFx.applyItems(g_map, GroundFx.ITEMS, false)
 end

@@ -21,16 +21,18 @@ class Caught(Exception):
 
 
 class Cities(dict):
-    """what the city compiles answer here: a teleport room of one tile at the city's own place"""
+    """what the city compiles answer here: a square at the city's own place, open only where a traveller arrives"""
 
     def __init__(self, items):
         super().__init__()
         self.at = {it[0]: it[4][2] if it[0][0] == 'city' else None for it in items}
 
     def __missing__(self, key):
+        import campaign_square as SQ
         x1, y1, x2, y2 = self.at[key]
-        t = ((x1 + x2) // 2, (y1 + y2) // 2, 7)
-        return {'id': key[2]}, {'zrect': {'tproom': (t[0], t[1], t[0], t[1], 7)}, 'walk': {t}}, set(), set()
+        x, y = (x1 + x2) // 2, (y1 + y2) // 2
+        room = (x, y, x + SQ.MAIN[0] - 1, y + SQ.MAIN[1] - 1, 7)
+        return {'id': key[2]}, {'zrect': {'tproom': room}, 'walk': {SQ.landing(room, main) for main in (True, False)}}, set(), set()
 
 
 def caught(WC, WG, spec):
@@ -170,7 +172,7 @@ def zones(spec, want, WG, WC, AU):
         if cz.get('boss'):
             b = res.get('boss')
             boss = {'name': cz['boss'], 'at': [b['x'], b['y'], b['z']] if b else None, 'missing': z['boss'] is None, 'room': list(room) if room else None, 'spawn': z['boss'] is not None}
-        rec = dict(id=cz['id'], act=act['id'], cont='c', level=cz['level'], biome=z['biome'], size=cz['size'], floors=plan['floors'], monsters=sorted(set(z['monsters'])), boss=boss, polish=polish, players_per_copy=players,
+        rec = dict(id=cz['id'], act=act['id'], cont='c', level=cz['level'], biome=z['biome'], size=cz['size'], floors=plan['floors'], monsters=sorted(set(z['monsters'])), boss=boss, start=list(res['arrival']), stairs=WC.zone_stairs(res), polish=polish, players_per_copy=players,
                    spawn_target=target, spawns_per_copy=len(res['spawns']), monsters_per_copy=sum(s['count'] for s in res['spawns']), copies=[{'area': cz['id'], 'reached': True}] * copies, capacity=copies * players)
         world = dict(client_pair=spec.get('client_pair'), tiles={**res['frame'], **res['tiles']}, areas=[dict(id=cz['id'], res=res, plan=plan)], conts=[], qa=[],
                      campaign=dict(zones=[rec], acts=[dict(id=a, zones=[z_['id'] for z_ in next(x for x in acts.values() if x['id'] == a)['zones']]) for a in order]))

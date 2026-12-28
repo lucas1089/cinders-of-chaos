@@ -123,7 +123,7 @@ eq(first.opacity, 0.55, 'a card the player cannot afford is greyed'); eq(first:g
 eq(ui.list.kids[3].opacity, 1, 'the others are not')
 eq(ui.list.kids[2]:getChildById('metaLabel').text, '120.00 oz', 'weight, no owned count when none')
 eq(ui.list.kids[3]:getChildById('metaLabel').text, '3.50 oz  |  Owned: 5', 'weight and owned count')
-eq(first.tooltip, 'Mana Potion\nPrice 5,000, 3.50 oz', 'tooltip with the exact price')
+eq(first.plainTip, 'Mana Potion\nPrice 5,000, 3.50 oz', 'plain text with the exact price'); eq(first.priceTip, 'Price 5,000', 'the price line')
 eq(ui.emptyLabel.visible, false, 'the empty note is hidden')
 -- a long name is cut on the card and whole in the tooltip
 eq(V.clip('Light Magic Missile Rune Of The Deep', 22), 'Light Magic Missile...', 'clipped'); eq(V.clip('Rope', 22), 'Rope', 'short stays')

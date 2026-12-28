@@ -601,6 +601,12 @@ return {
 			"Novos sorteios de bounty: %d. Use um em um contrato aceito no Bounty Board.",
 		["You have no bounty reroll."] = "Você não tem novo sorteio de bounty.",
 		["No other monster fits this contract."] = "Nenhum outro monstro serve para este contrato.",
+		["%d contracts of today ask for monsters of zones you have not opened. Your board shows the ones you get instead, for free."] =
+			"%d contratos de hoje pedem monstros de zonas que você ainda não abriu. Seu quadro mostra os que você recebe no lugar, de graça.",
+		["%s lives in a zone you have not opened, and no other monster fits this contract."] =
+			"%s vive em uma zona que você ainda não abriu, e nenhum outro monstro serve para este contrato.",
+		["%s does not live in this world. Your bounty is now: %d x %s. Your kills still count."] =
+			"%s não vive neste mundo. Seu contrato agora é: %d x %s. Os abates que você já fez continuam valendo.",
 		["Bounty rerolled: now %d x %s."] = "Bounty sorteado de novo: agora %d x %s.",
 		["Kill task rerolls: %d. Use one on the task board of the Bestiary."] =
 			"Novos sorteios de kill task: %d. Use um no quadro de tasks do Bestiary.",
@@ -927,11 +933,11 @@ return {
 		["The world boss event was stopped by the staff."] = "O evento do chefe de mundo foi interrompido pela equipe.",
 		["%s was not defeated in time and withdraws. The world boss event is over."] =
 			"%s não foi derrotado a tempo e se retira. O evento do chefe de mundo acabou.",
-		["WORLD BOSS: %s Portals are open next to the temples for %d minutes (level %d+). The boss appears in %d seconds."] =
-			"CHEFE DE MUNDO: %s Os portais estão abertos ao lado dos templos por %d minutos (nível %d+). O chefe aparece em %d segundos.",
+		["WORLD BOSS: %s Portals are open in the main city for %d minutes (level %d+). The boss appears in %d seconds."] =
+			"CHEFE DE MUNDO: %s Os portais estão abertos na cidade principal por %d minutos (nível %d+). O chefe aparece em %d segundos.",
 		["The world boss portals have closed."] = "Os portais do chefe de mundo se fecharam.",
-		["A world boss awakens in %d minute(s)%s! Portals will open next to the temples."] =
-			"Um chefe de mundo desperta em %d minuto(s)%s! Portais vão abrir ao lado dos templos.",
+		["A world boss awakens in %d minute(s)%s! Portals will open in the main city."] =
+			"Um chefe de mundo desperta em %d minuto(s)%s! Portais vão abrir na cidade principal.",
 
 		-- invasions and world events (invasion.lua, worldevents.lua)
 		["Wave %d of %d: %s leads the last assault on %s!"] = "Onda %d de %d: %s lidera o último ataque a %s!",
@@ -2192,6 +2198,12 @@ return {
 		["Your Town Portal takes you out of the hideout."] = "Seu Town Portal leva você para fora do hideout.",
 		-- City portals: the look text (cityportals_config.lua, cityportals_fx.lua)
 		["Hideout Portal"] = "Portal do Hideout",
+		["Roulette Hall Portal"] = "Portal do Salão das Roletas",
+		["Roulettes"] = "Roletas",
+		["Step in to reach the hall of the five roulettes, each with prizes of its own on show. Its exit portal leads back here."] = "Entre para ir ao salão das cinco roletas, cada uma com prêmios dela em exposição. O portal de saída traz você de volta para cá.",
+		["Roulette Hall Exit"] = "Saída do Salão das Roletas",
+		["Back to the City"] = "Voltar à cidade",
+		["Step in to go back to the square of the city, beside the portal you came through."] = "Entre para voltar à praça da cidade, ao lado do portal por onde você veio.",
 		["Step in to enter your own hideout. Its exit portal brings you back to this spot."] =
 			"Entre para ir ao seu hideout. O portal de saída dele traz você de volta a este lugar.",
 		["Guild Hall Portal"] = "Portal do Guild Hall",
@@ -4340,8 +4352,8 @@ return {
 			"%s de ouro, obrigado. Chegue mais perto.",
 		["Scouts swear the %s is massing near %s. Trouble between %s and %s, server time, if they are right."] =
 			"Batedores juram que %s está se juntando perto de %s. Encrenca entre %s e %s, horário do servidor, se estiverem certos.",
-		["The old priests whisper that %s stirs. The portals by the temples should open between %s and %s, server time."] =
-			"Os velhos sacerdotes sussurram que %s desperta. Os portais junto aos templos devem abrir entre %s e %s, horário do servidor.",
+		["The old priests whisper that %s stirs. The portals in the main city should open between %s and %s, server time."] =
+			"Os velhos sacerdotes sussurram que %s desperta. Os portais na cidade principal devem abrir entre %s e %s, horário do servidor.",
 		["A trapper swore he saw a %s near %s. If he is right, it shows itself between %s and %s, server time."] =
 			"Um caçador jurou ter visto um %s perto de %s. Se ele estiver certo, aparece entre %s e %s, horário do servidor.",
 		["a great beast"] =
@@ -4414,10 +4426,10 @@ return {
 		["Open while the Haunted Harvest lasts: step in to reach the cursed village (levels 450-650). Its exit portal leads to your temple."] =
 			"Aberto enquanto durar a Haunted Harvest: entre para chegar à vila amaldiçoada (níveis 450-650). O portal de saída leva ao seu templo.",
 		["Haunted Harvest"] = "Haunted Harvest",
-		["A cursed harvest village opens its gates: Harvest Portals next to the temples."] =
-			"Uma vila de colheita amaldiçoada abre seus portões: Portais da Colheita ao lado dos templos.",
-		["The Haunted Harvest has begun! Harvest Portals stand next to the temples."] =
-			"A Haunted Harvest começou! Os Portais da Colheita estão ao lado dos templos.",
+		["A cursed harvest village opens its gates: Harvest Portals in the main city."] =
+			"Uma vila de colheita amaldiçoada abre seus portões: Portais da Colheita na cidade principal.",
+		["The Haunted Harvest has begun! Harvest Portals stand in the main city."] =
+			"A Haunted Harvest começou! Os Portais da Colheita estão na cidade principal.",
 		["The Haunted Harvest is over. The village sleeps until next year."] =
 			"A Haunted Harvest acabou. A vila dorme até o ano que vem.",
 		["The Haunted Harvest is not open now."] = "A Haunted Harvest não está aberta agora.",
@@ -5589,8 +5601,8 @@ return {
 			"Ouro insuficiente.",
 		["The purchase failed; the gold was returned."] =
 			"A compra falhou; o ouro foi devolvido.",
-		["%s bought a guild hall for %s! Enter it through the portal next to the temple."] =
-			"%s comprou um guild hall para %s! Entre pelo portal ao lado do templo.",
+		["%s bought a guild hall for %s! Enter it through the portal in the main city."] =
+			"%s comprou um guild hall para %s! Entre pelo portal da cidade principal.",
 		["Your guild owns a guild hall now. The first week's rent is paid; next rent: %s gold."] =
 			"Sua guild agora tem um guild hall. O aluguel da primeira semana está pago; próximo aluguel: %s de ouro.",
 		["The guild bank does not hold enough gold."] =
@@ -6648,15 +6660,15 @@ return {
 		["Thursday"] = "Quinta",
 		["Friday"] = "Sexta",
 		["Saturday"] = "Sábado",
-		["%s is signed up for the guild siege on %s (%d guild(s) so far). Members enter through the portals next to the temples when it starts."] =
-			"%s está inscrita no cerco de guilds de %s (%d guild(s) até agora). Os membros entram pelos portais ao lado dos templos quando ele começar.",
+		["%s is signed up for the guild siege on %s (%d guild(s) so far). Members enter through the portals in the main city when it starts."] =
+			"%s está inscrita no cerco de guilds de %s (%d guild(s) até agora). Os membros entram pelos portais da cidade principal quando ele começar.",
 		["%s is no longer signed up for the guild siege."] = "%s não está mais inscrita no cerco de guilds.",
-		["GUILD SIEGE: %s march on the Chaos Obelisk! Members (level %d+): enter through the portals next to the temples. The gates open in %d seconds."] =
-			"CERCO DE GUILDS: %s marcham sobre o Chaos Obelisk! Membros (nível %d+): entrem pelos portais ao lado dos templos. Os portões abrem em %d segundos.",
+		["GUILD SIEGE: %s march on the Chaos Obelisk! Members (level %d+): enter through the portals in the main city. The gates open in %d seconds."] =
+			"CERCO DE GUILDS: %s marcham sobre o Chaos Obelisk! Membros (nível %d+): entrem pelos portais da cidade principal. Os portões abrem em %d segundos.",
 		["No room in this siege for: %s."] = "Não há vaga neste cerco para: %s.",
 		["GUILD SIEGE: the gates are open! %d minutes to hold the Chaos Obelisk and strike down your enemies.%s"] =
 			"CERCO DE GUILDS: os portões estão abertos! %d minutos para segurar o Chaos Obelisk e abater os seus inimigos.%s",
-		[" The portals next to the temples stay open."] = " Os portais ao lado dos templos continuam abertos.",
+		[" The portals in the main city stay open."] = " Os portais na cidade principal continuam abertos.",
 		["%d. %s %d (%d kills)"] = "%d. %s %d (%d abates)",
 		["Arena %d: "] = "Arena %d: ",
 		["%s wins! "] = "%s vence! ",
@@ -6680,16 +6692,16 @@ return {
 		["Next guild siege: %s (in %s). Signed up (%d/%d): %s.%s"] =
 			"Próximo cerco de guilds: %s (em %s). Inscritas (%d/%d): %s.%s",
 		[" Sign-ups are closed."] = " As inscrições estão encerradas.",
-		["The guild siege is gathering: the gates open in %d seconds. Portals are next to the temples."] =
-			"O cerco de guilds está reunindo: os portões abrem em %d segundos. Os portais ficam ao lado dos templos.",
+		["The guild siege is gathering: the gates open in %d seconds. Portals are in the main city."] =
+			"O cerco de guilds está reunindo: os portões abrem em %d segundos. Os portais ficam na cidade principal.",
 		["The guild siege is on (%s left): %s."] = "O cerco de guilds está em andamento (restam %s): %s.",
 		["The guild siege is ending."] = "O cerco de guilds está acabando.",
 		["Every %s at %02d:%02d server time: %s of gathering, then a %d-minute war for the Chaos Obelisk."] =
 			"Toda semana, %s às %02d:%02d, horário do servidor: %s de reunião, depois uma guerra de %d minutos pelo Chaos Obelisk.",
 		["The guild leader or a vice-leader signs up in the Guild Siege window; the guild needs %d members. Up to %d guilds per arena, %d arenas."] =
 			"O líder ou um vice-líder da guild inscreve a guild na janela de Cerco de Guilds; a guild precisa de %d membros. Até %d guilds por arena, %d arenas.",
-		["Members (level %d+) enter through the portals next to the temples. Multi-clienting characters cannot take part."] =
-			"Os membros (nível %d+) entram pelos portais ao lado dos templos. Personagens em multi-client não podem participar.",
+		["Members (level %d+) enter through the portals in the main city. Multi-clienting characters cannot take part."] =
+			"Os membros (nível %d+) entram pelos portais da cidade principal. Personagens em multi-client não podem participar.",
 		["%d points per enemy struck down, %d per second for the guild with the most members on the obelisk (a tie contests it)."] =
 			"%d pontos por inimigo abatido, %d por segundo para a guild com mais membros no obelisco (um empate o deixa em disputa).",
 		["No real deaths: no skulls, frags, experience or item loss. A downed player wakes up in the guild's base."] =
@@ -6699,8 +6711,8 @@ return {
 		["This gate is not yours."] = "Este portão não é seu.",
 		["You are still recovering."] = "Você ainda está se recuperando.",
 		["The siege is over."] = "O cerco acabou.",
-		["You left the siege. A portal next to the temple takes you back while it is open."] =
-			"Você saiu do cerco. Um portal ao lado do templo leva você de volta enquanto estiver aberto.",
+		["You left the siege. A portal in the main city takes you back while it is open."] =
+			"Você saiu do cerco. Um portal na cidade principal leva você de volta enquanto estiver aberto.",
 		-- Charms (charms.lua, charms_core.lua, charms_config.lua)
 		["That is not a charm."] = "Isso não é um charm.",
 		["The charm does not fit inside the grid there."] = "O charm não cabe na grade ali.",
@@ -7853,8 +7865,8 @@ return {
 			"Nenhum chefe de mundo ativo. O próximo é às %s%s.",
 		["No world boss is active."] =
 			"Nenhum chefe de mundo ativo.",
-		["%s appears in %d seconds. Portals are next to the temples."] =
-			"%s aparece em %d segundos. Os portais ficam ao lado dos templos.",
+		["%s appears in %d seconds. Portals are in the main city."] =
+			"%s aparece em %d segundos. Os portais ficam na cidade principal.",
 		["%s is fighting (%d%% health, %d minutes left).%s"] =
 			"%s está lutando (%d%% de vida, faltam %d minutos).%s",
 		[" Portals are open."] =
@@ -8901,10 +8913,12 @@ return {
 		["Ruined"] =
 			"Arruinado",
 		-- unidentified items (O1176)
-		["Unidentified: use a Scroll of Identify on it."] =
-			"Não identificado: use um Pergaminho de Identificação nele.",
-		["Unidentified: use a Scroll of Identify on it"] =
-			"Não identificado: use um Pergaminho de Identificação nele",
+		["Unidentified: use a Scroll of Identify."] =
+			"Não identificado: use um Pergaminho de Identificação.",
+		["Unidentified: use a Scroll of Identify"] =
+			"Não identificado: use um Pergaminho de Identificação",
+		["Unidentified: use a Scroll of Identify on it."] = -- the text on items that dropped before O1204
+			"Não identificado: use um Pergaminho de Identificação.",
 		["This item is unidentified. Use a Scroll of Identify on it first."] =
 			"Este item não foi identificado. Use um Pergaminho de Identificação nele primeiro.",
 		["This scroll belongs to another character."] =
@@ -8913,21 +8927,24 @@ return {
 			"Você não carrega nada para identificar.",
 		["Identified: %s."] =
 			"Identificado: %s.",
-		["This drop is unidentified: its modifiers are rolled when you identify it. Here are %d Scrolls of Identify; Veyra the Apothecary sells more."] =
-			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Aqui estão %d Pergaminhos de Identificação; Veyra the Apothecary vende mais.",
-		["This drop is unidentified: its modifiers are rolled when you identify it. Veyra the Apothecary sells Scrolls of Identify."] =
-			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Veyra the Apothecary vende Pergaminhos de Identificação.",
-		["Infinite Scroll of Identify"] =
-			"Pergaminho Infinito de Identificação",
-		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
-			"O Pergaminho Infinito de Identificação está em: %s. Use-o para identificar tudo o que você carrega.",
-		["Identifies every item you carry at once, as often as you like."] =
-			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
-		["Never used up."] = "Nunca acaba.",
-		["Use it to identify the items in your backpack, the best first: one scroll an item. With it on one item, it identifies that item."] =
-			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item. Usado sobre um item, identifica aquele item.",
-		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
-			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
+		["Unidentified item"] = "Item não identificado",
+		["This item came unidentified: its modifiers are rolled when you identify it. Right-click a Scroll of Identify in your backpack and choose Use: it identifies the items you carry, the best first, one scroll each."] =
+			"Este item veio não identificado: os modificadores são sorteados quando você o identifica. Clique com o botão direito em um Pergaminho de Identificação da mochila e escolha Usar: ele identifica os itens que você carrega, o melhor primeiro, um pergaminho por item.",
+		["You got %d scrolls."] = "Você ganhou %d pergaminhos.",
+		["Veyra the Apothecary sells it in the city for %d gold."] =
+			"Veyra the Apothecary vende na cidade por %d de ouro.",
+		["Auto Identify"] = "Identificação Automática",
+		["Auto Identify is on: unidentified items are identified as soon as you pick them up."] =
+			"A Identificação Automática está ativa: itens não identificados são identificados assim que você os pega.",
+		["Your Infinite Scroll of Identify is now Auto Identify: unidentified items are identified as soon as you pick them up."] =
+			"O seu Pergaminho Infinito de Identificação virou a Identificação Automática: itens não identificados são identificados assim que você os pega.",
+		["One per character."] = "Um por personagem.",
+		["Permanent: identifies every unidentified item as soon as you pick it up."] =
+			"Permanente: identifica todo item não identificado assim que você o pega.",
+		["Use it to identify the items in your backpack, the best first: one scroll an item."] =
+			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item.",
+		["Replaced by Auto Identify: it goes away at your next login."] =
+			"Trocado pela Identificação Automática: some no seu próximo login.",
 		["Corrupted"] =
 			"Corrompido",
 		["Prefixes:"] =
@@ -10566,6 +10583,7 @@ return {
 		["Quest: slay monsters in %s (%d of %d)."] = "Quest: derrote monstros em %s (%d de %d).",
 		["Quest: reach %s."] = "Quest: chegue a %s.",
 		["Quest: defeat %s."] = "Quest: derrote %s.",
+		["Stairs to %s"] = "Escada para %s",
 		["%s: recommended level %d to %d"] = "%s: nível recomendado %d a %d",
 		["%s is defeated. Finish the act's quest to open the way."] = "%s foi derrotado. Termine a quest do ato para abrir o caminho.",
 		-- O1038: the level hold, the act rewards, the tracker and Warden Ysolde's campaign lines (campaign_config.lua)
@@ -10615,6 +10633,8 @@ return {
 		["%s is defeated: the next act is open to you."] = "%s foi derrotado: o próximo ato está aberto para você.",
 		["You finished the campaign. Your other characters may start at any act from a city waypoint."] =
 			"Você terminou a campanha. Seus outros personagens podem começar em qualquer ato pelo ponto de passagem de uma cidade.",
+		["City"] = "Cidade",
+		["You are back in %s."] = "Você voltou para %s.",
 		["Stand on a city waypoint to travel."] = "Fique sobre o ponto de passagem de uma cidade para viajar.",
 		["You cannot travel during a fight."] = "Você não pode viajar durante uma luta.",
 		["That waypoint is not open to you."] = "Esse ponto de passagem não está aberto para você.",
@@ -10736,5 +10756,88 @@ return {
 		["Wave %d: a boss walks in!"] = "Onda %d: um chefe entrou!",
 		["Time is up: the wave was not cleared."] = "O tempo acabou: a onda não foi vencida.",
 		["The grounds close for you: you keep all the loot."] = "O seu tempo nos campos acabou: você fica com todo o saque.",
+		-- what a plain item is for (data/lib/chaos_item_uses.lua, O1242)
+		["It grows with your level and magic level."] = "Aumenta com o seu nível e o seu nível mágico.",
+		["Only some classes can use it."] = "Só algumas classes podem usar.",
+		["Deals ice damage in a large area."] = "Causa dano de gelo em uma área grande.",
+		["Deals fire damage in a large area."] = "Causa dano de fogo em uma área grande.",
+		["Deals earth damage in a large area."] = "Causa dano de terra em uma área grande.",
+		["Deals energy damage in a large area."] = "Causa dano de energia em uma área grande.",
+		["Deals earth damage in a small area."] = "Causa dano de terra em uma área pequena.",
+		["Deals physical damage in a small area."] = "Causa dano físico em uma área pequena.",
+		["Deals fire damage to one target."] = "Causa dano de fogo em um alvo.",
+		["Deals energy damage to one target."] = "Causa dano de energia em um alvo.",
+		["Deals ice damage to one target."] = "Causa dano de gelo em um alvo.",
+		["Deals earth damage to one target."] = "Causa dano de terra em um alvo.",
+		["Deals death damage to one target."] = "Causa dano de morte em um alvo.",
+		["Deals holy damage to one target."] = "Causa dano sagrado em um alvo.",
+		["Leaves a field of energy on one square."] = "Deixa um campo de energia em um quadrado.",
+		["Covers nine squares with fields of energy."] = "Cobre nove quadrados com campos de energia.",
+		["Raises a line of energy fields."] = "Levanta uma linha de campos de energia.",
+		["Leaves a field of fire on one square."] = "Deixa um campo de fogo em um quadrado.",
+		["Covers nine squares with fields of fire."] = "Cobre nove quadrados com campos de fogo.",
+		["Raises a line of fire fields."] = "Levanta uma linha de campos de fogo.",
+		["Leaves a field of poison on one square."] = "Deixa um campo de veneno em um quadrado.",
+		["Covers nine squares with fields of poison."] = "Cobre nove quadrados com campos de veneno.",
+		["Raises a line of poison fields."] = "Levanta uma linha de campos de veneno.",
+		["It hurts whoever steps on it."] = "Fere quem pisar nele.",
+		["They hurt whoever steps on them."] = "Eles ferem quem pisar neles.",
+		["Sets one target on fire: it burns over time."] = "Põe fogo em um alvo: ele queima aos poucos.",
+		["Raises a magic wall on one square."] = "Levanta uma parede mágica em um quadrado.",
+		["Nobody can pass until it fades."] = "Ninguém passa até ela sumir.",
+		["Grows thick plants on one square."] = "Faz crescer plantas fechadas em um quadrado.",
+		["Nobody can pass until they wither."] = "Ninguém passa até elas murcharem.",
+		["Slows one target for a while."] = "Deixa um alvo lento por um tempo.",
+		["Removes a magic field from the ground."] = "Remove um campo mágico do chão.",
+		["Cures poison."] = "Cura o veneno.",
+		["Heals you or another player and removes paralysis."] = "Cura você ou outro jogador e tira a paralisia.",
+		["Heals you or another player for a large amount and removes paralysis."] = "Cura muita vida sua ou de outro jogador e tira a paralisia.",
+		["Raises a corpse as a skeleton that fights for you."] = "Levanta um cadáver como um esqueleto que luta por você.",
+		["Makes a monster fight on your side."] = "Faz um monstro lutar do seu lado.",
+		["It costs mana."] = "Gasta mana.",
+		["Makes you look like the item you use it on for a while."] = "Deixa você com a aparência do item em que usar, por um tempo.",
+		["Destroys the loose items on a square next to you."] = "Destrói os itens soltos em um quadrado ao seu lado.",
+		["A rune with no spell in it."] = "Uma runa sem magia.",
+		["Crafting tables turn it into other runes."] = "As mesas de criação a transformam em outras runas.",
+		["Restores a little health."] = "Recupera um pouco de vida.",
+		["Restores health."] = "Recupera vida.",
+		["Restores mana."] = "Recupera mana.",
+		["Restores a large amount of health."] = "Recupera muita vida.",
+		["Restores a large amount of mana."] = "Recupera muita mana.",
+		["Restores a large amount of health and mana."] = "Recupera muita vida e muita mana.",
+		["Food: you recover health and mana over time for %d seconds."] = "Comida: você recupera vida e mana aos poucos por %d segundos.",
+		["Climbs out of a hole at a rope spot, and pulls up what lies in a hole below."] = "Sobe onde há um ponto de corda e puxa o que está em um buraco abaixo.",
+		["Opens loose stone piles and holes in the ground."] = "Abre montes de pedra solta e buracos no chão.",
+		["Breaks thin ground and opens the way down."] = "Quebra o chão fino e abre o caminho para baixo.",
+		["Catches fish in the water."] = "Pesca na água.",
+		["It needs worms."] = "Precisa de minhocas.",
+		["Bait for the fishing rod."] = "Isca para a vara de pescar.",
+		["Set it on the ground: it hurts whoever steps on it."] = "Arme no chão: fere quem pisar.",
+		["Tells the time."] = "Mostra as horas.",
+		["Turns fruit into juice."] = "Transforma frutas em suco.",
+		["It needs an empty vial."] = "Precisa de um frasco vazio.",
+		["Its time runs only while you wear it."] = "O tempo só passa enquanto você o usa.",
+		["Makes you invisible while you wear it."] = "Deixa você invisível enquanto o usa.",
+		["Raises your fist fighting while you wear it."] = "Aumenta sua luta com punhos enquanto você o usa.",
+		["Damage takes your mana before your health while you wear it."] = "O dano gasta sua mana antes da vida enquanto você o usa.",
+		["You recover health and mana faster while you wear it."] = "Você recupera vida e mana mais rápido enquanto o usa.",
+		["You recover health and mana much faster while you wear it."] = "Você recupera vida e mana muito mais rápido enquanto o usa.",
+		["You walk faster while you wear it."] = "Você anda mais rápido enquanto o usa.",
+		["Raises your sword fighting while you wear it."] = "Aumenta sua luta com espada enquanto você o usa.",
+		["Raises your axe fighting while you wear it."] = "Aumenta sua luta com machado enquanto você o usa.",
+		["Raises your club fighting while you wear it."] = "Aumenta sua luta com clava enquanto você o usa.",
+		["Drink does not make you drunk while you wear it."] = "A bebida não embriaga você enquanto o usa.",
+		["If you die wearing it, your items stay with you and the amulet is used up."] = "Se você morrer com ele, seus itens ficam com você e o amuleto é gasto.",
+		["It does not work with a red or black skull."] = "Não funciona com caveira vermelha ou preta.",
+		["Gives light."] = "Dá luz.",
+		["It burns down with time."] = "Gasta com o tempo.",
+		["An instrument: use it to play a few notes."] = "Um instrumento: use para tocar algumas notas.",
+		["Holds a liquid, such as water."] = "Guarda um líquido, como água.",
+		["You can write on it."] = "Dá para escrever nele.",
+		["Write the name and the town of the player on it, then your message, and put it in a mailbox."] = "Escreva o nome e a cidade do jogador, depois a mensagem, e ponha em uma caixa de correio.",
+		["Write the name and the town of the player on it and put it in a parcel."] = "Escreva o nome e a cidade do jogador e ponha em um pacote.",
+		["Put items and a label with a name and a town in it, then put it in a mailbox."] = "Ponha itens e uma etiqueta com nome e cidade, depois deixe em uma caixa de correio.",
+		["Decoration for your house."] = "Decoração para a sua casa.",
+		["Holds up to %d items."] = "Guarda até %d itens.",
 	},
 }

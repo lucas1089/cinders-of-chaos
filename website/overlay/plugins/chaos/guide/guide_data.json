@@ -432,7 +432,7 @@
 			"menu": null,
 			"rows": [
 				{"id": "what", "text": {"en": "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", "pt-BR": "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."}},
-				{"id": "who", "text": {"en": "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 500 gold, and your first drop brings a few.", "pt-BR": "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 500 de ouro, e o seu primeiro item traz alguns."}}
+				{"id": "who", "text": {"en": "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 50 gold, and your first drop brings a few. Auto Identify, in the store, does it as soon as you pick an item up.", "pt-BR": "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 50 de ouro, e o seu primeiro item traz alguns. A Identificação Automática, da loja, faz isso assim que você pega o item."}}
 			]
 		},
 		"itemfinder": {

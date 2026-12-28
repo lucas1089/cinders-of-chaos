@@ -22,7 +22,7 @@ class Identify(unittest.TestCase):
     def setUp(self):
         self.items = T.read_config()
         self.scroll, self.infinite = self.items
-        self.base = otb(item_node(self.scroll['sourceId'], 11510, FLAG_STACKABLE), item_node(self.infinite['sourceId'], 46722))
+        self.base = otb(item_node(self.scroll['sourceId'], 11510, FLAG_STACKABLE), item_node(self.infinite['sourceId'], 46722, FLAG_USEABLE))
 
     def by(self, data):
         return {k[2]: k for k in scan(data)[0]}
@@ -34,9 +34,14 @@ class Identify(unittest.TestCase):
         new, _, done = T.patch_otb(self.base, self.items)
         by = self.by(new)
         self.assertEqual((by[60421][3], by[60422][3], len(done)), (11510, 46722, 2))
-        self.assertTrue(by[60421][5] & FLAG_STACKABLE and by[60421][5] & FLAG_USEABLE)
+        self.assertTrue(by[60421][5] & FLAG_STACKABLE)
+        # a plain use, never "use with": the client looks 11510 and 46722 ask for no target
+        self.assertFalse(by[60421][5] & FLAG_USEABLE or by[60422][5] & FLAG_USEABLE)
         self.assertFalse(by[60422][5] & FLAG_STACKABLE)
         self.assertEqual(T.patch_otb(new, self.items)[0], new)
+        # an install of before O1204 has the flag: the next one takes it off
+        old = otb(item_node(self.scroll['sourceId'], 11510, FLAG_STACKABLE), item_node(60421, 11510, FLAG_STACKABLE | FLAG_USEABLE))
+        self.assertFalse(self.by(T.patch_otb(old, self.items)[0])[60421][5] & FLAG_USEABLE)
 
     def test_missing_source_and_taken_id(self):
         only = otb(item_node(self.scroll['sourceId'], 11510, FLAG_STACKABLE))

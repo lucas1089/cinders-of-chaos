@@ -63,12 +63,22 @@ eq(s.twoColumns, true, 'five rows two columns')
 eq(s.rowsPerColumn, 3, 'three per column')
 eq(s.cardWidth, 257, 'half card')
 eq(s.valueWidth, 257 - L.CARD_INSET - L.ROW_LABEL_INSET, 'value width')
-eq(s.cardHeight, 8 + 3 * 15 + 2, 'card height')
+eq(s.cardHeight, 8 + 3 * 18 + 2, 'card height')
 s = L.layout('Compact', 7)
 eq(s.twoColumns, false, 'compact one column')
 eq(s.rowsPerColumn, 7, 'compact rows')
 eq(L.layout('Bogus', 1).width, 520, 'unknown size is Normal')
 eq(L.layout('Wide', 20).rowsPerColumn, L.MAX_ROWS, 'rows capped')
+
+-- the .otui row agrees with the numbers above, in the client's body font (the 8 px one could not be read, O1215)
+local f = assert(io.open(dir .. 'helperhud.otui', 'rb'))
+local otui = f:read('*a')
+f:close()
+eq(tonumber(otui:match('ChaosBotHudRow < Panel%s+height: (%d+)')), L.ROW_HEIGHT, 'row height of the .otui')
+local icon = tonumber(otui:match('id: rowIcon%s+size: (%d+)'))
+local name = tonumber(otui:match('id: rowName%s+width: (%d+)'))
+eq(icon + 6 + name + 4, L.ROW_LABEL_INSET, 'label inset of the .otui')
+for font in otui:gmatch('font: (%S+)') do eq(font, 'verdana-11px-rounded', 'HUD font') end
 
 -- top margin: below the menu bar when it covers the top of the map
 eq(L.topMargin(0, 0, nil), 12, 'no bar: 12 px')

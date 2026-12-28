@@ -1372,12 +1372,12 @@ eq((len(hio.killed), (30, 5, 7) in hio.creatures), (2, True), 'replica: two kill
 # the bot among a pack: every tile beside it taken but one, the way out blocked
 ring = {(4 + dx, 5 + dy, 7) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)}
 preg = [{'id': 'act:p', 'start': (4, 5, 7), 'targets': [W.target('act:p:zone:far', 'zone', 'act:p', (35, 5, 7), 'Past the pack')]}]
-real_waits = W.PACK_WAITS
-W.PACK_WAITS = 0
+real_waits, real_fixes = W.PACK_WAITS, W.LEG_FIXES
+W.PACK_WAITS, W.LEG_FIXES = 0, 0   # neither the fight wait nor the mended legs of O1261
 try:
     got = W.walk_offline(pr, preg, creatures=set(ring))
 finally:
-    W.PACK_WAITS = real_waits
+    W.PACK_WAITS, W.LEG_FIXES = real_waits, real_fixes
 ok(got[0]['result'] != 'ok' and got[0]['ended'] == [4, 5, 7], 'the fault reproduced: no fight wait, the walk gives out in the pack (%s)'
    % got[0])
 got = W.walk_offline(pr, preg, creatures=set(ring))
@@ -2666,6 +2666,7 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+eq([t['shop']['shield_reserve'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [500, 1200], 'O1261: the shield reserve of the prologue and of Act I')
 # The Well Ghoul and the walk to Ysolde consumed all 300 mana potions in run 51693635214.
 for bank, room, orders in [(8448, 200, [100, 28]), (2000, 200, []), (2049, 200, []),
                             (2050, 200, [1]), (8448, 80, [80]), (50000, 300, [100, 100])]:
@@ -2722,13 +2723,13 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100,
     eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
-for bank, slots, role, end in [(62000, 5, 'shield', 800), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
+for bank, slots, role, end in [(62000, 9, 'shield', 1200), (62000, 5, 'shield', 1000), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
                                (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
     shopper.bag = dict(slots=slots, free=1708600, bank=bank)
-    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
+    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 1201, 100)]
     report = {}
     asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
     eq(report.get('after', report['before']), (100, end), 'the whole reserve before the gear budget, with GEAR_KEEP left')
@@ -4264,6 +4265,8 @@ try:
     eq((summary['not_reached'], summary['fail'], summary['potions']),
        (1, 0, {'first': [100, 99], 'last': [100, 65], 'bought': [0, 100], 'used': [0, 134], 'open': True}),
        'a timeout preserves measured supplies and still skips the target')
+    eq([(r['result'], r['route_blocks'], r['last_route_obstacle'], r['route_legs']['done']) for r in st['rows']], [('skip', [], None, 0)],
+       'O1261: a row cut by the clock has the route fields, empty when no leg gave out')
 
     old_camp = W.camp_supplies
     try:
@@ -4837,6 +4840,16 @@ _, _rec = _far.run(far_step(_CAMPOS))
 eq([(a > 312, b >= 0, c, d > 400) for (a, b), (c, d) in [_far.log or ((0, 0), (0, 0))]], [(True, True, 800, True)], 'left with the way paid, came back full: %r' % (_far.log,))
 eq([(r['kills'] > 0, r['gain'] >= W.RESTOCK_POTIONS) for r in (_rec.get('far_trips') or [])], [(True, True)], 'the row says why it left')
 
+# O1261: the Act I reserve of 1,200: more left at the hunt after a trip, and the hunt at Minas ends (with 800 the potions ran out)
+for _name, _at, _mana, _old in [('Campos', _CAMPOS, 498, 'foot'), ('Minas', _MINAS, 425, 'credit shield potions out')]:
+    _left = []
+    for _reserve in (800, 1200):
+        _far = FarHunt(_at, _mana, 10 ** 6, per_kill=16)
+        _how, _rec = _far.run(far_step(_at, _reserve))
+        eq((_how, _far.dry_tiles), (_old if _reserve == 800 else 'foot', 0), '%s with a reserve of %d' % (_name, _reserve))
+        _left.append(_far.log[1][1] if _far.log else 0)   # held back at the hunt
+    ok(_left[1] >= _left[0] + 350, '%s: back at the hunt with %s' % (_name, _left))
+
 # Minas: a full 800 is back with about 431, 22 over the count that sends it home. Correct and nearly useless: TRIP_MAX ends it.
 _far = FarHunt(_MINAS, 425, 10 ** 6, per_kill=4, need=10 ** 6)
 _how, _rec = _far.run(far_step(_MINAS))
@@ -5050,6 +5063,174 @@ for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the sho
     _far.kills = 30
     _rows = road_walk(_far, _road[1:])
     ok((_want in _rows[0]['reason'] and _far.tiles == 0) if _want else _far.tiles > 200, 'leaving Campos with %d: %r' % (_mana, _rows[0]['reason']))
+
+
+# O1261: run 52066290664, act I on the way to Grael. A retreat put the bot on `at` while its next waypoint was `to`: past the engine's 512
+# nodes. tester_worldwalk_grael.json: the walkable tiles of the campaign map round the three pairs
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tester_worldwalk_grael.json'), encoding='utf-8') as _f:
+    GRAEL = json.load(_f)
+
+
+class PushedIO(GapIO):
+    """each of the first `pushes` plans is for a waypoint cut from a tile the bot no longer stands on: a retreat put it back on `back`"""
+    def __init__(self, router, at, pushes):
+        super().__init__(router, at)
+        self.back, self.pushes, self.jumped, self.live = tuple(at), pushes, [], None
+
+    async def helper(self, command, kind, wait=4.0):
+        if self.live and self.pos == self.back and command == 'path toward %d %d %d' % self.live:
+            self.clock += WRP.HELPER_SECS
+            return {'pos': list(self.pos), 'err': 'no path'}
+        return await super().helper(command, kind, wait)
+
+    async def walk(self, steps):
+        for dx, dy in steps:
+            self.jumped.append(max(abs(dx), abs(dy)))
+        return await super().walk(steps)
+
+
+def grael_walk(d, pushes, fixes=W.LEG_FIXES):
+    x0, y0, z = d['origin']
+    router = WR.Router.from_grid({(x0 + i, y0 + j, z) for j, line in enumerate(d['rows']) for i, c in enumerate(line) if c == '.'})
+    io, to = PushedIO(router, d['at'], pushes), tuple(d['to'])
+    if W.cheb(io.back, to) > WRP.TOWARD_NEAR:   # Aao: the helper also tries nearer tiles on the line; live had no way to those either
+        io.live = to
+    plan_route, old_fixes = W.plan_route, W.LEG_FIXES
+
+    async def stale(router, here, goal, near, avoid=None):
+        path, wps = await plan_route(router, here, goal, near, avoid)
+        if io.pushes > 0:
+            io.pushes, io.pos = io.pushes - 1, io.back
+            return [to], [to]   # the pairs were recorded after approach_blocked_leg had tried: nothing left of the leg for it
+        return path, wps
+    state = W.new_state([], {})
+    W.plan_route, W.LEG_FIXES, W.ROUTES['router'] = stale, fixes, router
+    try:
+        how = asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=to[0], y=to[1], z=to[2]), 1))
+    finally:
+        W.plan_route, W.LEG_FIXES, W.ROUTES['router'] = plan_route, old_fixes, None
+    return how, state, io, router
+
+
+for _bot, _d in sorted(GRAEL.items()):
+    _at, _to = tuple(_d['at']), tuple(_d['to'])
+    _how, _st, _io, _r = grael_walk(_d, 4)
+    eq(WR.engine_path(_r.walkable, _at, _to, 1, WR.search_dist(_at, _to)), None, _bot + ': the engine gives up at 512 nodes')
+    ok(WR.engine_path(_r.walkable, _at, _to, 1, WR.search_dist(_at, _to), nodes_max=2048), _bot + ': the map has the way')
+    eq((_how, W.cheb(_io.pos, _to) <= 1), ('foot', True), _bot + ': short legs from its own tile get there (%s)' % _st['routes'])
+    eq((_st['routes']['leg_splits'], _st['routes'].get('leg_waits')), (4, None), _bot + ': four retreats, four new plans, no wait')
+    ok(set(_io.jumped) == {1} and not any(c.startswith('campaign go') for c in _io.cmds), _bot + ': on foot, step by step')
+    _rep = W.route_report(_st, 'R')
+    eq([(b['why'], b['from'], b['to']) for b in _rep['route_blocks']], [('too long', list(_at), list(_to))] * 4, _bot + ': the report names each leg')
+    _legs = [_at] + [tuple(p) for p in _rep['route_legs']['last']]
+    ok(_rep['route_legs']['done'] == len(_legs) - 1 >= 2 and all(W.cheb(a, b) <= WR.LEG for a, b in zip(_legs, _legs[1:])),
+       _bot + ': the legs done, in order: %s' % _legs)
+    ok(grael_walk(_d, 4, fixes=0)[0] == 'no path', _bot + ': the fault reproduced without the mended legs')
+    ok(grael_walk(_d, 99)[1]['routes']['planned'] <= W.LEG_FIXES + W.REPLANS, _bot + ': a bot pushed back for ever stops')
+
+
+class StairIO(GapIO):
+    """a retreat to `back` each of the first `pushes` times the bot asks for the floor below"""
+    async def helper(self, command, kind, wait=4.0):
+        if self.pushes and command.startswith('path toward') and command.endswith(' 8') and self.pos[2] == 7:
+            self.pushes, self.pos = self.pushes - 1, (4, 5, 7)
+        return await super().helper(command, kind, wait)
+
+
+def stair_walk(pushes, fixes=W.LEG_FIXES):
+    router = WR.Router.from_grid({(x, 5, 7) for x in range(21)} | {(x, 5, 8) for x in range(20, 41)}, [((21, 5, 7), 'down')])
+    io, state, old_fixes = StairIO(router, (2, 5, 7)), W.new_state([], {}), W.LEG_FIXES
+    io.pushes, W.ROUTES['router'], W.LEG_FIXES = pushes, router, fixes
+    try:
+        return asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=38, y=5, z=8), 1)), state
+    finally:
+        W.ROUTES['router'], W.LEG_FIXES = None, old_fixes
+
+
+_how, _st = stair_walk(4)
+eq((_how, [b['why'] for b in W.route_report(_st, 'R')['route_blocks']]), ('foot', ['off the stair'] * 4), 'pushed off the stair: back to it and down')
+eq(stair_walk(4, fixes=0)[0], 'another floor', 'the walk gave out there before')
+
+
+class TakenIO(GapIO):
+    """another player on `tile` until `until` (a monster beside the bot is the fight wait's, O1011)"""
+    def __init__(self, router, at, tile, until, who='player'):
+        super().__init__(router, at, creatures={tile})
+        self.tile, self.until, self.who = tile, until, who
+
+    def close_in(self):
+        pass
+
+    async def sleep(self, s):
+        await super().sleep(s)
+        if self.clock >= self.until:
+            self.creatures.discard(self.tile)
+
+    async def helper(self, command, kind, wait=4.0):
+        r = await super().helper(command, kind, wait)
+        return dict(r, who=self.who) if r.get('creature') else r
+
+
+def taken_walk(until, fixes=W.LEG_FIXES, wide=()):
+    router = WR.Router.from_grid({(x, 5, 7) for x in range(31)} | set(wide))
+    io, state, old_fixes = TakenIO(router, (2, 5, 7), (6, 5, 7), until), W.new_state([], {}), W.LEG_FIXES
+    W.ROUTES['router'], W.LEG_FIXES = router, fixes
+    try:
+        return asyncio.run(W.walk_route(io, Ex('R'), state, far_target(x=30, y=5), 1)), state, io
+    finally:
+        W.ROUTES['router'], W.LEG_FIXES = None, old_fixes
+
+
+_how, _st, _io = taken_walk(12.0)
+eq(_how, 'foot', 'a tile taken for a moment: a short wait and on (%s)' % _st['routes'])
+_b = [b for b in W.route_report(_st, 'R')['route_blocks'] if b['why'] == 'taken']   # the first entry: it moved up to the player
+ok(_b and all((b['why'], b['tile'], b['who']) == ('taken', [6, 5, 7], 'player') for b in _b), 'the report names who stood where: %s' % _b)
+eq(taken_walk(12.0, fixes=0)[0], 'no path', 'the walk gave up at once before')
+_how, _st, _io = taken_walk(10 ** 9)
+ok(_how != 'foot' and _st['routes']['leg_waits'] <= W.LEG_FIXES and _io.clock < 180, 'a tile taken for good: the waits are bounded (%s, %d s)' % (_how, _io.clock))
+ok(any('O1261' in l for l in W.report_lines(_st)), 'the report has the line of the mended legs')
+
+
+# O1261: the clock, a stuck watch or a cut ends the target: its row keeps where the walk gave out and why (QA review of #1047)
+_blocks = [{'bot': 'R', 'from': [5, 5, 7], 'to': [12, 5, 7], 'why': 'taken', 'tile': [6, 5, 7], 'who': 'player', 'wait': 3.0}]
+_two = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': (0, 5, 7), 'targets': [dict(far_target(x=30 + i), key='act:x:%d' % i) for i in range(2)]}
+for _end in ('clock', 'cut'):
+    _st = W.new_state([_two], {})
+    _st.update(current='act:x:0', route_blocks={'R': _blocks}, route_end={'R': [[5, 5, 7], [12, 5, 7], 'no path']},
+               route_legs={'R': {'done': 1, 'last': [[5, 5, 7]]}})
+    if _end == 'cut':
+        W.story_cut(_st, _two, 'R')
+    W.story_fold(W.new_state([], {}), {'state': _st, 'region': _two, 'outcome': 'ended'}, 'R')
+    _r, _next = _st['rows']
+    eq((_r['result'], _r['route_blocks'], _r['last_route_obstacle'], _r['route_legs']['done']),
+       ('skip' if _end == 'clock' else 'fail', _blocks, [[5, 5, 7], [12, 5, 7], 'no path'], 1), _end + ': the row keeps the route')
+    ok('route_blocks' not in _next, _end + ': a target the bot never set out for has none')
+# the clock ends the new attempt after a flee or a death: the row has the first attempt's route and, beside it, the cut one's
+_first = [[1, 5, 7], [9, 5, 7], 'no path']
+for _why, _walks in (('last-resort flee (boxed)', True), ('died on the way', True), ('last-resort flee (boxed)', False)):
+    _st = W.new_state([_two], {})
+    _st.update(current='act:x:0', route_blocks={'R': [dict(_blocks[0], why='too long')]}, route_end={'R': _first})
+    W.row(_st, _two['targets'][0], 'fail', _why, 'R', extra=W.route_report(_st, 'R'))
+    _st['retry_pending'] = True
+
+    async def _clock(io, ex, state, region, task, stuck, poll):
+        if _walks:
+            state.setdefault('route_blocks', {})['R'] = _blocks
+            state.setdefault('route_end', {})['R'] = [[5, 5, 7], [12, 5, 7], 'no path']
+        return 'ended'
+    _watch, W._story_watch = W._story_watch, _clock
+    try:
+        eq(asyncio.run(W.story_try(SimpleNamespace(), SimpleNamespace(name='R'), _st, _two)), 'ended', 'the clock ends the new attempt')
+    finally:
+        W._story_watch = _watch
+    W.story_fold(W.new_state([], {}), {'state': _st, 'region': _two, 'outcome': 'ended'}, 'R')
+    _r = _st['rows'][0]
+    eq((_r['reason'], _r['route_blocks'][0]['why'], _r['last_route_obstacle']), (_why, 'too long', _first), 'the attempt before keeps its own route')
+    eq([(a['route_blocks'], a['last_route_obstacle']) for a in _r['cut_attempts']],
+       [(_blocks, [[5, 5, 7], [12, 5, 7], 'no path']) if _walks else ([], None)], 'the cut attempt has its own, never a copy of the one before')
+eq([W.story_end_note(o) for o in ('done', 'failed', 'ended', 'stuck', 'cut', 'refused', None)],
+   ['its story is through'] + ['its story ended (%s)' % o for o in ('failed', 'ended', 'stuck', 'cut', 'refused', 'no outcome')],
+   'only a bot that did every target is through its story')
 
 
 if FAILS:

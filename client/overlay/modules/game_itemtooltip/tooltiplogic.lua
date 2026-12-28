@@ -1196,8 +1196,8 @@ function L.extraGroups(tip)
   return groups
 end
 
--- the requirement chips: [{text, color, low}] (level in rust red while the player is below it, magic level, one chip
--- per class)
+-- the requirement chips: [{text, color, low}] (level in rust red while the player is below it, magic level); the classes
+-- stand under the name (L.classChips)
 function L.reqChips(req, ctx)
   local C = L.COLORS
   local chips = {}
@@ -1207,10 +1207,20 @@ function L.reqChips(req, ctx)
     chips[#chips + 1] = { text = tr('Level %d', req.level), color = low and C.red or C.text, low = low }
   end
   if req.magic then chips[#chips + 1] = { text = tr('Magic level %d', req.magic), color = C.text } end
-  if type(req.voc) == 'string' then
-    for name in req.voc:gmatch('[^,]+') do
-      name = name:gsub('^%s+', ''):gsub('%s+$', '')
-      if name ~= '' then chips[#chips + 1] = { text = L.classText(name), color = C.text } end
+  return chips
+end
+
+-- the classes that can wear the item, one chip each, in the head of the card under its name (O1251, owner 2026-12-28: at the
+-- bottom, grey, beside the level, nobody saw them): [{text, color, hero}]. "all classes" and "no class" are plain chips
+function L.classChips(req)
+  local C = L.COLORS
+  local chips = {}
+  if type(req) ~= 'table' or type(req.voc) ~= 'string' then return chips end
+  for name in req.voc:gmatch('[^,]+') do
+    name = name:gsub('^%s+', ''):gsub('%s+$', '')
+    if name ~= '' then
+      local class = name ~= 'all classes' and name ~= 'no class'
+      chips[#chips + 1] = { text = L.classText(name), color = class and C.gold or C.text, hero = class }
     end
   end
   return chips
@@ -1264,7 +1274,8 @@ end
 
 -- the whole card of a tip. ctx = {level = the player's level, alt = Alt is held (the "Drops from" row and the chance line show)}
 -- {title, titleColor, kind (caps), kindColor, level (the dim line), slotLine, flags = [{text, color}],
---  stats = {tiles, extra = [parts]} | nil, mods = [group] | nil, extras = [group] | nil, chips = [chip], foot = [row]}
+--  stats = {tiles, extra = [parts]} | nil, mods = [group] | nil, extras = [group] | nil, chips = [chip],
+--  classChips = [chip], foot = [row]}
 function L.card(tip, ctx)
   local C = L.COLORS
   local card = { title = L.title(tip.name), titleColor = L.titleColor(tip), flags = {}, chips = {}, foot = {} }
@@ -1298,6 +1309,7 @@ function L.card(tip, ctx)
   local extras = L.extraGroups(tip)
   if #extras > 0 then card.extras = extras end
   card.chips = L.reqChips(tip.req, ctx)
+  card.classChips = L.classChips(tip.req)
   local rune = L.supportInfo(tip.desc)
   local hints
   if rune then

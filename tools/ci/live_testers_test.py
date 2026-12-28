@@ -304,7 +304,7 @@ class Report(unittest.TestCase):
         death = {'bot': 'Tester Aka', 'level': 37, 'target': 'act:b:kill', 'pos': [1, 2, 7], 'health': 5, 'maxHealth': 400, 'mana': 0,
                  'maxMana': 900, 'worn': [{'slot': 'armor', 'id': 3, 'name': 'Robe'}], 'potions': [{'id': 1, 'name': 'mana potion', 'n': 4}],
                  'near': 4, 'onMe': 3, 'foes': 6, 'by': [['Ghoul', 3, 210]], 'source': 'server'}
-        bot = {'acts': [1, 1], 'planned': 2, 'ok': 1, 'fail': 1, 'deaths': 1, 'retries': 0, 'stuck': 0, 'outcome': 'failed', 'level': 37,
+        bot = {'class': 'Ranger', 'acts': [1, 1], 'planned': 2, 'ok': 1, 'fail': 1, 'deaths': 1, 'retries': 0, 'stuck': 0, 'outcome': 'failed', 'level': 37,
                'done': False, 'last': {'key': 'act:b:kill', 'result': 'fail', 'reason': 'died in combat'}, 'test_gold': gold,
                'weapon': {'result': 'none', 'looks': 2, 'line': 'level 114: none better found (3 weapon(s) seen, 0 for the class)'}}
         state, job, out = (os.path.join(self.tmp, n) for n in ('s-gold', 'act-1', 'matrix-gold'))
@@ -325,6 +325,9 @@ class Report(unittest.TestCase):
             self.assertIn('| %s | none | 2 | level 114: none better found (3 weapon(s) seen, 0 for the class) |' % who, text)
             self.assertIn('| %s | 37 | act:b:kill | at 1,2,7; health 5/400, mana 0/900; wore armor Robe; potions 4 mana potion; 4 monsters near, '
                           '3 on it, 6 in view; hit by Ghoul 3x 210 (server) |' % who, text)
+        text = read(os.path.join(out, 'campaign-matrix-report.md'))
+        self.assertIn('## Campaign matrix (Ranger story by act)', text)
+        self.assertIn('| act-1 | Tester Aka | Ranger | 1-1 | 1/2 |', text)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
         self.assertEqual((m['death_log'][0]['job'], m['bots'][0]['test_gold']['total']), ('act-1', 81725))
 
@@ -659,7 +662,7 @@ class Workflow(unittest.TestCase):
         # Item 16: one job per story act, 15 Mystic bots each, the report job merges the acts
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
         for line in ('act: ${{ fromJSON(needs.plan.outputs.acts) }}', 'LT_STORY_ACT: ${{ matrix.act }}', 'LT_STORY_END: ${{ matrix.act }}',
-                     'UL_TESTER_CLASSES: Mystic', 'LT_ONLY: story', 'UL_WORLD: campaign', 'default: "0,1,2,3,4,5,6"', 'default: "15"',
+                     'UL_TESTER_CLASSES: ${{ inputs.classes }}', 'default: "Mystic"', 'LT_ONLY: story', 'UL_WORLD: campaign', 'default: "0,1,2,3,4,5,6"', 'default: "15"',
                      'timeout-minutes: 360', 'live_testers_report.py merge --out out', 'pattern: act-*', 'fail-fast: false'):
             self.assertIn(line, wf)
         self.assertIn('--story-act "$LT_STORY_ACT"', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
@@ -672,14 +675,18 @@ class Workflow(unittest.TestCase):
         if bash_runs():
             plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
             with tempfile.TemporaryDirectory() as folder:
-                def check(acts, minutes='240', rate='1'):
-                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS='15', CM_MINUTES=minutes, CM_XP_RATE=rate, GITHUB_OUTPUT=os.path.join(folder, 'o'))
+                def check(acts, minutes='240', rate='1', classes='Mystic', bots='15'):
+                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS=bots, CM_MINUTES=minutes, CM_XP_RATE=rate, CM_CLASSES=classes, GITHUB_OUTPUT=os.path.join(folder, 'o'))
                     return subprocess.run(['bash', '-c', plan], env=env, capture_output=True, text=True).returncode
                 self.assertEqual(check('0,1,2,3,4,5,6'), 0)
                 self.assertEqual(check('2,2'), 1, 'an act twice: two artifacts of one name')
                 self.assertEqual(check('0,1', '270'), 0)
                 self.assertEqual(check('0,1', '271'), 1)
                 self.assertEqual([check('2', rate=r) for r in ('3', '2', '30', '')], [0, 1, 1, 1])
+                self.assertEqual([check('1', classes=c) for c in ('Warrior', 'Ranger,Warrior', 'Mystic,Warrior,Ranger')], [0, 0, 0])
+                self.assertEqual([check('1', classes=c) for c in ('', 'Monk', 'Warrior,', 'Warrior, Ranger', 'Ranger,Ranger')], [1] * 5)
+                self.assertEqual([check('1', classes='Mystic,Warrior,Ranger', bots=b) for b in ('2', '3')], [1, 0])
+                check('0,1')
                 self.assertIn('acts=[0,1]', read(os.path.join(folder, 'o')))
         e2e = read(os.path.join(REPO, 'tools', 'ci', 'story_e2e.sh'))
         self.assertIn('-gt 1440 ]', e2e)   # testers.py --minutes stops at 1440

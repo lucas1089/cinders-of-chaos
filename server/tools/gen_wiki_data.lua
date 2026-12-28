@@ -817,7 +817,7 @@ function W.bossEntries(D)
 			table.concat(scheduleHours(wb), ", "), wb.minLevel, wb.maxPlayers),
 		sections = {
 			{h = "The event", p = {
-				string.format("Portals open next to the temples; the boss appears %s later and leaves after %s if it is still alive. %s",
+				string.format("Portals open in the main city; the boss appears %s later and leaves after %s if it is still alive. %s",
 					seconds(wb.gatherSeconds), seconds(wb.fightMinutes * 60), wb.mode == "rotation" and "The bosses take turns." or "The boss is random."),
 				string.format("Level %d or more; at most %d players in the lobby and the arena. No player-vs-player damage inside.", wb.minLevel,
 					wb.maxPlayers),

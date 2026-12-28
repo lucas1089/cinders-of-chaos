@@ -332,6 +332,7 @@ const BOT_SET_P: &[Param] = &[
     ),
     secret("value", "Valor (vazio remove)"),
 ];
+const HELP_AI_P: &[Param] = &[secret("value", "Chave da API da Anthropic (vazio remove)")];
 const PAY_SET_P: &[Param] = &[
     choice(
         "key",
@@ -453,6 +454,8 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Mapa", "Conferir mundo gerado", "world-install {world}").p(WORLD_P).t(900).h("Só lê (O963): todas as conferências do mundo (mapa, casas, grades das instâncias, auditorias) sem gravar nada; o servidor continua ligado."),
     act(Game, "Mapa", "Instalar mundo gerado", "world-install {world} --write").p(WORLD_P).ask().live(Live::Restarts).t(1200).h("Para o servidor, copia o mundo (backups em world-backups), troca o mapName e deixa o servidor DESLIGADO: rode Itens das casas e, pelo shell da VPS, o wipe antes de ligar (O963)."),
     act(Game, "Mapa", "Voltar ao mapa anterior", "world-revert --write").ask().live(Live::Restarts).t(600).h("Para o servidor, volta o mapName ao mapa de antes do mundo e liga o servidor de novo se estava ligado; os arquivos do mundo ficam (O963)."),
+    act(Game, "Mapa", "Mapa revelado: estado", "revealmap-status").t(30).h("Só lê (O1254): se o mapa inteiro está revelado para todos no beta e de quando é o arquivo."),
+    act(Game, "Mapa", "Montar o mapa revelado", "revealmap-build --force").t(600).h("Refaz o arquivo do mapa inteiro explorado, sem reiniciar o jogo. A atualização do servidor e a instalação de um mundo já fazem isso."),
     act(Game, "Mapa", "Publicar áreas com imagens", "areas-publish --pictures").ask().t(600).h("Também uma imagem de cada área: precisa de numpy, Pillow e dos sprites na VPS (O765)."),
     act(Game, "Mapa", "Ver dados de spawn", "spawn-data").t(300).h("Só compara (O765): o quadro de caçadas (bounty) e o bestiário refeitos do mapa carregado contra os instalados. Nada é gravado."),
     act(Game, "Mapa", "Gravar dados de spawn", "spawn-data --write").ask().live(Live::Restart).t(600).h("Grava o quadro de caçadas, o bestiário e os marcadores do mapa feitos do mapa carregado (O765). Vale no próximo reinício; Atualizar servidor volta à cópia do repositório."),
@@ -511,6 +514,11 @@ pub static ACTIONS: &[Action] = &[
     act(Discord, "Bot do Discord", "Parar", "discord-bot stop").ask().t(60),
     act(Discord, "Bot do Discord", "Logs", "discord-bot logs 80").t(40),
     act(Discord, "Bot do Discord", "Levar patch notes ao jogo", "discord-bot patchnotes").t(60),
+    act(Discord, "Ember, a IA do canal Help", "Estado", "help-ai status").t(40),
+    act(Discord, "Ember, a IA do canal Help", "Ligar", "help-ai on").ask().t(600).h("Usa a chave do bot do Discord se não houver outra. Cada pergunta custa uma fração de centavo de dólar; o teto é US$ 20 por mês."),
+    act(Discord, "Ember, a IA do canal Help", "Desligar", "help-ai off").ask().t(60).h("O canal Help segue funcionando sem a IA. A chave fica salva."),
+    act(Discord, "Ember, a IA do canal Help", "Guardar chave", "help-ai set-key").p(HELP_AI_P).t(60).h("Só se o bot do Discord não tiver chave. Vai pelo stdin e fica só na VPS."),
+    act(Discord, "Ember, a IA do canal Help", "Logs", "help-ai logs 80").t(40),
     // ---- Testers
     act(Testers, "Testers", "Iniciar (reinicia o servidor)", "testers start {n} {m} --checks --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),
     act(Testers, "Testers", "Iniciar com árvore de talentos", "testers start {n} {m} --keystones --restart 300").p(TESTERS_P).ask().live(Live::Restarts).t(180),

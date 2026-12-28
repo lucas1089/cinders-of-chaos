@@ -130,6 +130,8 @@ local function actMask(player)
 	return storage(player, ST.acts)
 end
 
+X.actMask = actMask -- the acts whose boss the character killed (bounty.lua, O1262)
+
 local function waypointValues(player)
 	local v = {}
 	for i = 0, ST.waypointKeys - 1 do
@@ -478,10 +480,17 @@ local function chapterNames(player)
 	return names
 end
 
--- the target of a step (K.questTarget, a table of its own) with the name in the player's language
+-- the target of a step (K.questTarget, a table of its own) with the name in the player's language; on another floor of a
+-- hunt the target is the stairs that lead there (O1207)
 local function shownTarget(player, target)
 	if target then
 		target.n = Chaos.placeNames(player, target.n)
+		local stairs = K.wayTo(X.idx, player:getPosition(), target.pos)
+		if stairs then
+			local lang = Chaos.lang and Chaos.lang(player) or "en"
+			local nm = ChaosI18n and ChaosI18n.bossName and ChaosI18n.bossName(lang, target.n) or target.n
+			target.pos, target.n = stairs, Chaos.t(player, M.guideStairs, K.midName(nm))
+		end
 	end
 	return target
 end
@@ -594,6 +603,20 @@ end
 ChaosPoi = ChaosPoi or {}
 ChaosPoi.markSources = ChaosPoi.markSources or {}
 ChaosPoi.markSources.campaign = X.npcMarks
+
+-- the monsters of the current act's open step (poi.lua mob sources)
+function X.questMobs(player)
+	if not X.active() or not X.questsOn() then
+		return {}
+	end
+	local act = K.currentAct(X.idx, actMask(player))
+	if not act then
+		return {}
+	end
+	return K.questMobs(X.idx, stepsOf(act)[math.max(1, storage(player, ST.step))], X.idx.actBoss[act.id], player:getPosition())
+end
+ChaosPoi.mobSources = ChaosPoi.mobSources or {}
+ChaosPoi.mobSources.campaign = X.questMobs
 
 -- a monster killed inside a copy of the current kill step's zone counts for one character
 local function countKill(player, target)
@@ -793,19 +816,26 @@ function X.instancesTick()
 	end
 end
 
--- where a player may pick an instance: the start area of a zone (-> zone, copy) or a city waypoint stone (-> nil, nil,
--- true); false when neither
-local function pickerSpot(player)
+-- what is open to a character at a stone: its own waypoints and the first hunts of the city (K.openAt)
+local function openAt(player, stone)
+	return K.openAt(X.idx, stone and stone.city, isUnlocked(player), X.accountDone(player), actMask(player))
+end
+
+-- where a player may pick an instance: the start area of a zone (-> zone, copy) or a waypoint stone or seal (-> nil, nil,
+-- the stone); nil when neither. z: the zone asked for. O1210: a hunt's own seal (O1197) lies in its start area, so there
+-- another zone picked in the waypoint window counts as asked at the stone, not as the zone under the feet
+local function pickerSpot(player, z)
 	local zone, cp = K.startArea(X.idx, player:getPosition(), cfg.startRadius)
-	if zone then
+	local stone = K.nearStone(X.stones, player:getPosition(), cfg.useRange)
+	if zone and not (stone and type(z) == "string" and z ~= zone.id and X.idx.zoneById[z:sub(1, 64)]) then
 		return zone, cp
 	end
-	return nil, nil, K.nearStone(X.stones, player:getPosition(), cfg.useRange) ~= nil
+	return nil, nil, stone
 end
 
 -- the picker list of the zone the player stands at (or of zone id z at a stone)
 function X.sendInstances(player, z)
-	local zone, cp, stone = pickerSpot(player)
+	local zone, cp, stone = pickerSpot(player, z)
 	if not zone and stone and type(z) == "string" then
 		zone = X.idx.zoneById[z:sub(1, 64)]
 	end
@@ -826,11 +856,11 @@ function X.pickInstance(player, d)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
-	local zone, cp, stone = pickerSpot(player)
+	local zone, cp, stone = pickerSpot(player, d.z)
 	if not zone and stone and type(d.z) == "string" then
 		zone = X.idx.zoneById[d.z:sub(1, 64)]
 		if zone then
-			local okZ, why, boss = K.canGo(X.idx, zone.id, isUnlocked(player), X.accountDone(player), actMask(player))
+			local okZ, why, boss = K.canGo(X.idx, zone.id, openAt(player, stone), X.accountDone(player), actMask(player))
 			if not okZ then
 				return msg(player, false, why == "sealed" and M.sealed or M.closed, boss or "?")
 			end
@@ -860,10 +890,21 @@ function X.pickInstance(player, d)
 end
 
 -- ---------------------------------------------------------------- the waypoint window
-function X.sendList(player, city)
+function X.sendList(player, stone)
 	local done = X.accountDone(player)
+	local city = stone and stone.city
+	local rows = K.waypointRows(X.idx, openAt(player, stone), done)
+	local back = K.cityRow(stone, Chaos.t(player, M.city))
+	if back then
+		table.insert(rows, 1, back)
+	end
+	-- the world map first (O1210): a message of its own, so neither grows past one packet; an older client skips it
+	local map, cp = K.mapRows(X.idx), K.copyAt(X.idx, K.pos(player:getPosition()))
+	map.acts, map.cities = Chaos.placeNames(player, map.acts, {n = true}), Chaos.placeNames(player, map.cities, {n = true})
+	map.lv, map.here = levelOf(player), cp and cp.zone.id or city and city.id or nil
+	send(player, "map", map)
 	send(player, "list", {city = Chaos.placeNames(player, city and city.name or ""), skip = done and 1 or nil,
-		rows = Chaos.placeNames(player, K.waypointRows(X.idx, isUnlocked(player), done), {n = true, a = true})})
+		rows = Chaos.placeNames(player, rows, {n = true, a = true})})
 end
 
 function X.go(player, zoneId)
@@ -874,7 +915,14 @@ function X.go(player, zoneId)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
-	local zone, why, boss = K.canGo(X.idx, zoneId, isUnlocked(player), X.accountDone(player), actMask(player))
+	local city = K.cityOf(stone, zoneId)
+	if city then
+		player:getPosition():sendMagicEffect(cfg.effects.go)
+		player:teleportTo(P(city.temple))
+		P(city.temple):sendMagicEffect(cfg.effects.go)
+		return msg(player, true, M.toCity, city.name)
+	end
+	local zone, why, boss = K.canGo(X.idx, zoneId, openAt(player, stone), X.accountDone(player), actMask(player))
 	if not zone then
 		if why == "sealed" then
 			return msg(player, false, M.sealed, boss or "?")
@@ -1027,19 +1075,14 @@ local function stoneFree(pos)
 	return standable(pos)
 end
 
--- O1197: a 3 x 3 waypoint seal of the map (a city's plaza, the start of a hunt): every tile of it opens the window
-local function useSeal(spot, city)
-	local range = cfg.stone.sealRange
-	for dy = -range, range do
-		for dx = -range, range do
-			local tile = Tile(P({x = spot.x + dx, y = spot.y + dy, z = spot.z}))
-			local ground = tile and tile:getGround()
-			if ground then
-				ground:setActionId(cfg.aid.waypoint)
-			end
-		end
+-- O1197: a 3 x 3 waypoint seal of the map (a city's plaza, the start of a hunt); O1216: its middle tile opens the window
+local function useSeal(spot, city, hunt)
+	local tile = Tile(P(spot))
+	local ground = tile and tile:getGround()
+	if ground then
+		ground:setActionId(cfg.aid.waypoint)
 	end
-	X.stones[#X.stones + 1] = {pos = spot, city = city, range = range}
+	X.stones[#X.stones + 1] = {pos = spot, city = city, range = cfg.stone.sealRange, hunt = hunt}
 	return true
 end
 
@@ -1160,7 +1203,7 @@ function X.setup()
 	end
 	for _, zone in ipairs(idx.zones) do
 		for _, cp in ipairs(zone.copies) do
-			if cp.waypoint and useSeal(cp.waypoint, idx.cityById[zone.hub]) then
+			if cp.waypoint and useSeal(cp.waypoint, idx.cityById[zone.hub], zone) then
 				n.stones = n.stones + 1
 			end
 		end
@@ -1301,11 +1344,9 @@ local function onStep(creature, item, position, fromPosition)
 	local aid = item and item:getActionId() or 0
 	if aid == cfg.aid.waypoint then
 		local stone = K.nearStone(X.stones, position, 0)
-		-- a step from one tile of the seal to the next, or an arrival by teleport: only walking onto it opens the window
-		if stone and (stone.range or 0) > 0 and (K.onStone(stone, fromPosition) or not K.beside(position, fromPosition)) then
-			return true
+		if not stone or K.opens(stone, position, fromPosition) then
+			try("stone", X.sendList, player, stone)
 		end
-		try("stone", X.sendList, player, stone and stone.city)
 		return true
 	end
 	if aid == cfg.aid.portal then

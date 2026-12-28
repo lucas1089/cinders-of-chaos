@@ -3,7 +3,7 @@
 # (sellable; empty = keep the category the table found). price: a fixed gold price for a plain copy (empty = the rules).
 # Quest items: base server items a quest needs, dropped by its boss (by id: the base names are not ours).
 id,category,price,note
-60421,supply,,scroll of identify (O1176)
+60421,supply,20,"scroll of identify (O1176; Veyra asks 50, O1204)"
 60422,store,,infinite scroll of identify (O1176)
 2320,quest,,quest item (base quest boss drop)
 2348,quest,,quest item (base quest boss drop)

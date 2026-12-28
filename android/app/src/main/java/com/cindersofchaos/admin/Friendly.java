@@ -180,6 +180,13 @@ final class Friendly {
             return "Áreas publicadas. Endereço para o fetch-areas.bat: " + (u.find() ? u.group(1) : "veja os detalhes")
                     + "  (copie pelo botão de copiar do resultado)";
         }
+        if (t.contains("revealmap-needs-numpy")) {
+            return "A VPS precisa de python3 com numpy para montar o mapa revelado: apt install python3-numpy, e toque em Montar agora de novo.";
+        }
+        if (t.startsWith("revealmap=")) {
+            return t.startsWith("revealmap=off") ? "Mapa revelado desligado no beta_config.lua: cada jogador vê só o que explorou."
+                    : "Mapa revelado pronto. Cada jogador recebe na próxima entrada no jogo.";
+        }
         if (t.contains("botmap-needs-pillow")) {
             return "A VPS precisa de python3 com numpy e Pillow para desenhar o mapa: apt install python3-numpy python3-pil, e toque em Montar o mapa de novo.";
         }

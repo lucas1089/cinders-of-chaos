@@ -53939,7 +53939,7 @@
 						{
 							"h": "The event",
 							"p": [
-								"Portals open next to the temples; the boss appears 2 min later and leaves after 45 min if it is still alive. The bosses take turns.",
+								"Portals open in the main city; the boss appears 2 min later and leaves after 45 min if it is still alive. The bosses take turns.",
 								"Level 300 or more; at most 40 players in the lobby and the arena. No player-vs-player damage inside.",
 								"Your score is your damage on the boss plus the healing you did on others and the damage you survived (tanking counts half)."
 							]
@@ -64194,10 +64194,10 @@
 									"Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."
 								],
 								[
-									"Infinite Scroll of Identify",
+									"Auto Identify",
 									"200",
 									"Service",
-									"Identifies every item you carry at once, as often as you like. Never used up. Store-bound."
+									"Permanent: identifies every unidentified item as soon as you pick it up. One per character."
 								],
 								[
 									"Backpack of Holding",

@@ -115,7 +115,14 @@ function K.index(data, cfg, skip)
 		end
 		local zone = {id = z.id, name = z.name or z.id, act = z.act, hub = z.hub, index = i, start = K.pos(z.start),
 			level = type(z.level) == "table" and {tonumber(z.level[1]) or 0, tonumber(z.level[2]) or 0} or {0, 0},
-			copies = {}, byCopy = {}}
+			copies = {}, byCopy = {}, stairs = {}}
+		for _, s in ipairs(type(z.stairs) == "table" and z.stairs or {}) do
+			local down, up, r = K.pos(s.down), K.pos(s.up), s.room
+			if down and up and type(r) == "table" and #r >= 4 then
+				zone.stairs[#zone.stairs + 1] = {down = down, up = up,
+					room = {tonumber(r[1]), tonumber(r[2]), tonumber(r[3]), tonumber(r[4])}}
+			end
+		end
 		if type(z.boss) == "table" and type(z.boss.name) == "string" then
 			local room = z.boss.room
 			zone.boss = {name = z.boss.name, at = K.pos(z.boss.at)}
@@ -639,6 +646,24 @@ function K.waypointRows(idx, isUnlocked, accountDone)
 	return rows
 end
 
+-- the world map of the waypoint window (O1210): every act, zone and city in the order of the campaign. A zone carries no
+-- name, so the client cannot show the name of one the character has not found: the names come with waypointRows.
+-- -> {acts = {{n, c = continent, g}}, zones = {{z, k = act number, lo, hi, b = 1 when a boss lives there}}, cities = {{c, n}}}
+function K.mapRows(idx)
+	local out = {acts = {}, zones = {}, cities = {}}
+	for i, act in ipairs(idx.acts) do
+		out.acts[i] = {n = act.name, c = act.cont, g = act.post and 1 or nil}
+	end
+	for i, zone in ipairs(idx.zones) do
+		out.zones[i] = {z = zone.id, k = idx.actById[zone.act].index, lo = zone.level[1], hi = zone.level[2],
+			b = zone.boss and 1 or nil}
+	end
+	for i, city in ipairs(idx.cities) do
+		out.cities[i] = {c = city.id, n = city.name}
+	end
+	return out
+end
+
 -- may the character travel to this zone from a waypoint? -> zone, or nil and the reason ("closed" | "sealed", boss)
 function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
 	local zone = type(zoneId) == "string" and idx.zoneById[zoneId:sub(1, 64)] or nil
@@ -654,6 +679,35 @@ function K.canGo(idx, zoneId, isUnlocked, accountDone, mask)
 		return nil, "sealed", boss
 	end
 	return zone
+end
+
+-- O1216 (owner 2026-12-28, 16 hunt portals in one teleport room): the first zone of every act a city serves is open at the
+-- city's waypoint from the start, as its portals were; the acts themselves ask what they always asked. isUnlocked(zone)
+-- -> the same question with those zones in it
+function K.openAt(idx, city, isUnlocked, accountDone, mask)
+	local start = {}
+	for _, id in ipairs(city and city.serves or {}) do
+		local zone = idx.firstZoneOfAct[id]
+		if zone and K.actOpen(idx, id, mask, accountDone) then
+			start[zone] = true
+		end
+	end
+	return function(zone)
+		return start[zone] == true or isUnlocked(zone)
+	end
+end
+
+-- the way back to the city in the window of a hunt's seal: the row, and the city a "go" of that row names (or nil).
+-- stone = {pos, city, hunt = zone}; only the city of that very seal
+K.CITY_ROW = "city:"
+function K.cityRow(stone, label)
+	local city = stone and stone.hunt and stone.city or nil
+	return city and city.temple and {z = K.CITY_ROW .. city.id, n = city.name, a = label, c = 1} or nil
+end
+
+function K.cityOf(stone, z)
+	local row = K.cityRow(stone)
+	return row and row.z == z and stone.city or nil
 end
 
 -- the stone spots round a city temple: rings from minRange to maxRange, each ring north side first, west to east
@@ -676,6 +730,19 @@ function K.onStone(s, p)
 	p = K.pos(p)
 	local r = s.range or 0
 	return p ~= nil and s.pos.z == p.z and math.abs(s.pos.x - p.x) <= r and math.abs(s.pos.y - p.y) <= r
+end
+
+-- O1216 (owner 2026-12-28: "é ativado onde o personagem está na foto", on a corner of the seal): only the middle tile of a
+-- seal opens the window, and only a step onto it from a tile beside it does (an arrival by teleport does not). A made
+-- stone (one tile) opens as it is
+function K.opens(stone, position, fromPosition)
+	if not stone then
+		return false
+	end
+	if (stone.range or 0) == 0 then
+		return true
+	end
+	return K.same(stone.pos, K.pos(position)) and not K.same(stone.pos, K.pos(fromPosition)) and K.beside(position, fromPosition)
 end
 
 -- one step apart, on the same floor?
@@ -915,6 +982,21 @@ function K.killCounts(idx, step, p)
 	return cp ~= nil and cp.zone == step.zone
 end
 
+-- the monsters a step asks for (the gold "!" over them): every monster while the character stands inside a copy of a kill
+-- step's zone (any of them counts), the act boss on the way to it
+function K.questMobs(idx, step, bossName, p)
+	if not step then
+		return {}
+	end
+	if step.kind == "kill" then
+		return K.killCounts(idx, step, p) and {"*"} or {}
+	end
+	if (step.kind == "reach" or step.kind == "boss") and bossName then
+		return {bossName}
+	end
+	return {}
+end
+
 -- the message of a step: text key of cfg.messages and its arguments. hold (K.levelHold): the step waits for a level
 function K.questLine(step, kills, hold)
 	if hold then
@@ -991,6 +1073,47 @@ function K.questTarget(idx, act, step, here, hold)
 		if zone.boss and zone.boss.name == step.name and zone.boss.at then
 			return {pos = inCopy(zone, zone.boss.at), n = step.name}
 		end
+	end
+	return nil
+end
+
+-- O1207: a target on another floor of a hunt -> the stairs that lead there, else nil (the target itself is right). The
+-- zone's stairs (world_campaign.py zone_stairs): down = the tile that leads down, up = the tile below that leads back up,
+-- room = the box of the zone's floor under it (a cave between two hunts lies on the same floor, outside it). A character
+-- outside the target's hunt is led to the first stairs, one deep in a hunt out of it first
+function K.wayTo(idx, here, goal)
+	here, goal = K.pos(here), K.pos(goal)
+	if not here or not goal then
+		return nil
+	end
+	-- the hunt copy of a position and how many stairs down it lies in it (0 = the hunt's open floor)
+	local function depth(p)
+		local cp = K.copyAt(idx, p)
+		for i, s in ipairs(cp and cp.zone.stairs or {}) do
+			local base = cp.zone.copies[1]
+			local dx, dy = cp.dx - base.dx, cp.dy - base.dy
+			if p.z == s.up.z and inBox({s.room[1] + dx, s.room[2] + dy, s.room[3] + dx, s.room[4] + dy}, p) then
+				return cp, i
+			end
+		end
+		return cp, 0
+	end
+	local function at(cp, p)
+		local base = cp.zone.copies[1]
+		return {x = p.x + cp.dx - base.dx, y = p.y + cp.dy - base.dy, z = p.z}
+	end
+	local cpHere, from = depth(here)
+	local cpGoal, to = depth(goal)
+	if cpHere ~= cpGoal then
+		if from > 0 then
+			return at(cpHere, cpHere.zone.stairs[from].up), "up"
+		end
+		from = 0
+	end
+	if from < to then
+		return at(cpGoal, cpGoal.zone.stairs[from + 1].down), "down"
+	elseif from > to then
+		return at(cpHere, cpHere.zone.stairs[from].up), "up"
 	end
 	return nil
 end

@@ -541,7 +541,7 @@ function K.status(e, ctx)
 			if a.phase == "gather" and a.spawnAt and a.spawnAt > now then
 				return {st = "scheduled", at = a.spawnAt, text = "Portals open: the boss appears soon"}
 			end
-			return {st = "alive", text = "Event running: portals at every temple"}
+			return {st = "alive", text = "Event running: portals in the main city"}
 		end
 		if wb.enabled == false or not wb.nextAt then
 			return {st = "ondemand", text = "Started by the staff only (schedule off)", short = "Staff event"}

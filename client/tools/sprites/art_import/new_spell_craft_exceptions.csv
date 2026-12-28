@@ -9,6 +9,7 @@ effect,9009,ranger_pin_loop,290 Pinning Shot,accepted,,change=0.405 noise=55.082
 effect,9010,templar_fury_eyes,433 Righteous Fury,accepted,,change=0.114 fade_last=0.98 noise=51.146 phases=24 tail_dither=0.006
 effect,9011,necromancer_calcify,388 Calcify,accepted,,change=0.086 dither=0.002 fade_last=0.986 noise=52.797 phases=24 tail_dither=0.005
 effect,9013,necromancer_enfeeble,371 Enfeeble,accepted,,change=0.335 dither=0.002 fade_last=0.91 phases=24 tail_dither=0.002
+effect,9779,monk_hollow_orbit,406 Hollow Momentum,accepted,,change=0.247 colour_density=0.009 fade_last=0.964 phases=24
 missile,269,ranger_black_bolt,296 Execution Bolt,accepted,nw,art_h=42 art_w=42 dither=0.04 semi_share=0.338
 missile,269,ranger_black_bolt,296 Execution Bolt,accepted,ne,art_h=42 art_w=42 dither=0.009 semi_share=0.33
 missile,269,ranger_black_bolt,296 Execution Bolt,accepted,se,art_h=42 art_w=42 dither=0.04 semi_share=0.31

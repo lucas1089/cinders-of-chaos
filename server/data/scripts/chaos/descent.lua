@@ -139,6 +139,7 @@ local function giveStack(player, id, count)
 end
 
 local function giveEx(player, item)
+	if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(player, item) end -- O1204: the first one is explained
 	if player:addItemEx(item, false) ~= RETURNVALUE_NOERROR then
 		local inbox = player:getInbox()
 		if inbox then
@@ -830,6 +831,9 @@ local function spawnBoss(run)
 			{shown = name, look = b.looks[th.name], healthMult = DC.bossHealth(C(), aliveCount(run)), damage = b.damage})
 		if m then
 			run.bossId = m:getId()
+			if ChaosMarkMiniboss then
+				ChaosMarkMiniboss(m) -- its own bar (O1220)
+			end
 			run.bossName = name
 			P(run.L.center):sendMagicEffect(CONST_ME_MORTAREA)
 			say(run, "%s rises from the embers!", name)
@@ -2145,6 +2149,15 @@ end
 
 function X.placePortals()
 	local cfg = C()
+	if not ChaosCityPortals then
+		pcall(dofile, "data/scripts/chaos/cityportals.lua")
+	end
+	-- O1216: a world with a portal court holds it there, and nowhere else
+	if ChaosCityPortals and ChaosCityPortals.inCourt and ChaosCityPortals.inCourt() then
+		local made
+		made, X.portals = ChaosCityPortals.place({kind = "descent", aid = cfg.aid.portal, log = log})
+		return made
+	end
 	local placed = 0
 	for _, townId in ipairs(cfg.portal.townIds) do
 		local town = Town(townId)
@@ -2208,9 +2221,6 @@ function X.placePortals()
 		end
 	end
 	-- the look text and the effect of a city portal (cityportals.lua, cityportals_fx.lua)
-	if not ChaosCityPortals then
-		pcall(dofile, "data/scripts/chaos/cityportals.lua")
-	end
 	if ChaosCityPortals then
 		for _, p in ipairs(X.portals) do
 			ChaosCityPortals.register("descent", cfg.aid.portal, p)

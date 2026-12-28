@@ -492,6 +492,13 @@
 #   botmap-status               key=value lines: bots (entries in data/chaos_botlive, live and stale), stale, map (yes|no), built,
 #                               floors, size_mb, folder, page (the staff page's address from CHAOS_SITE_URL; the admin app opens it).
 #                               Read only
+#   revealmap-build [--force]   the whole map explored in the beta (O1254, server/README.md "Map revealed in the beta (O1254)"): makes
+#                               the installed world into one explored minimap file, CHAOS_SITE_DIR/revealmap/<hash>.otmm, and
+#                               writes data/chaos_revealmap.json, which the running server reads within a minute (no restart). The
+#                               same world makes nothing again (--force does). With beta_config.lua `enabled` or `revealMap` off it
+#                               deletes both instead. chaos_update.sh, the update of the Linux kit and world-install / world-revert
+#                               run it by themselves. First line revealmap=built|current|off; needs python3 with numpy
+#   revealmap-status            key=value lines: switch (on|off, beta_config.lua), file (yes|no), name, size_mb, tiles, built. Read only
 #   minievent-status            the scheduled mini-events (O829) as key=value lines from data/chaos_minievents.json (the server
 #                               writes it every minute): file, fresh (written in the last 3 minutes), age_s, enabled, now, running
 #                               (kind or none; then name, phase, ends, participants, staff), next and next_1..next_6 (when, kind,
@@ -562,6 +569,16 @@
 #   oauth-test                  for each provider with keys: its token endpoint with a made-up code (the secret to curl on
 #                               stdin): invalid_grant = the id and the secret are right (google=ok | fail invalid_client),
 #                               then GET SITE/chaos_oauth.php?a=providers (site=200 ok providers=...); exit 1 when one fails
+#   help-ai [status]            Ember, the AI of the Help channel (server/README.md "Help channel assistant"): key=value
+#                               lines (runs, key_set=yes|no, never the key, unit state, state on|budget|off|silent from
+#                               helpai.alive, questions and usd of the month), "@log" the last lines
+#   help-ai on                  idempotent: the key (its own file, else copied from the Discord bot's settings, else
+#                               no-key), a venv with the pinned SDK, chaos-helpai.service with the real paths, started and
+#                               enabled with the game's unit; again after a change of the unit file
+#   help-ai off                 stops and disables it; the key stays
+#   help-ai set-key             the Anthropic API key on stdin (one line, never printed, never on a command line) into
+#                               /etc/chaos/helpai.env (mode 600, root); empty removes it. A running Ember restarts
+#   help-ai logs [N]            the last N (default 60, at most 500) lines of its log, keys masked
 #   discord-bot [status]        the Discord bot for bug reports and patch notes (server/deploy/discord_bot/, README.md pt-BR;
 #                               server/README.md "Discord bot"): key=value lines (installed, user, unit state, env_file mode,
 #                               set_NAME=yes|no for each required setting, never a value, db size), "@log" the last lines
@@ -655,6 +672,9 @@
 # CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh; on the Linux kit CHAOS_KIT_STATE/state), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
+# For help-ai: CHAOS_HELPAI_ENV /etc/chaos/helpai.env, CHAOS_HELPAI_VENV $CHAOS_ROOT/helpai-venv, CHAOS_HELPAI_LOG
+# /var/log/chaos/helpai.log, CHAOS_BOT_ENV, CHAOS_BOT_PYTHON.
+# For revealmap-* (O1254): CHAOS_SITE_DIR.
 # For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
 # group), CHAOS_PAYWORKER_LOG /var/log/chaos/payworker.log, CHAOS_SITE_DIR /var/www/chaos, CHAOS_SITE_ENV.
@@ -687,7 +707,8 @@ CHAOS_SERVER_USER_STATE CHAOS_SERVER_USER_LOG CHAOS_BOT_USER CHAOS_BOT_ENV CHAOS
 CHAOS_BOT_PYTHON CHAOS_BALANCE_DIR CHAOS_PAY_ENV CHAOS_PAY_USER CHAOS_PAY_GROUP CHAOS_PAYWORKER_LOG \
 CHAOS_ENGINE_TOKEN_FILE CHAOS_GITHUB_TOKEN_FILE CHAOS_BOTLIVE_DIR CHAOS_BOTMAP_STATE CHAOS_AUTOUPDATE_STATE \
 CHAOS_CF_ENV CHAOS_CF_STATE CHAOS_CF_WEB_PORTS CHAOS_FAILSAFE_CONF CHAOS_WATCHDOG_STATE CHAOS_DEPLOY_STATE \
-CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP CHAOS_WORLDS_DIR CHAOS_R2_ENV "
+CHAOS_OAUTH_ENV CHAOS_OAUTH_USER CHAOS_OAUTH_GROUP CHAOS_WORLDS_DIR CHAOS_R2_ENV \
+CHAOS_HELPAI_ENV CHAOS_HELPAI_VENV CHAOS_HELPAI_LOG "
 declare -A CFG=()
 # KEY=VALUE, optional "" or '' around the value, # comments; a value is a path or a unit name (no spaces, no $ or `)
 read_conf() {
@@ -1319,6 +1340,32 @@ bot_sync_now() {
   [ -d "$bsite/plugins/chaos/assets" ] && sd+=(--site-launcher "$bsite/plugins/chaos/assets/launcher")
   python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}" --state "$FSDEPLOY"
 }
+
+# ---- Ember, the AI of the Help channel (help-ai commands; server/tools/helpai.py)
+HAUNIT=chaos-helpai
+HAENV=$(setting CHAOS_HELPAI_ENV /etc/chaos/helpai.env)
+HAVENV=$(setting CHAOS_HELPAI_VENV "$ROOT/helpai-venv")
+HALOG=$(setting CHAOS_HELPAI_LOG /var/log/chaos/helpai.log)
+helpai_has_key() { grep -q '^CHAOS_ANTHROPIC_API_KEY=[^[:space:]]' "$HAENV" 2>/dev/null; }
+# the kit's start-server.sh runs Ember itself when chaos.env has the key: a second one would take its questions
+helpai_kit_key() { [ -n "$KIT" ] && grep -Eq '^[[:space:]]*(export[[:space:]]+)?CHAOS_ANTHROPIC_API_KEY=[^[:space:]]' "$ENVFILE" 2>/dev/null; }
+# the key ($1, empty removes it) into $HAENV; the other lines stay; mode 600; the key is on no command line
+helpai_write_key() {
+  local tmp
+  install -d -m 0755 "$(dirname "$HAENV")" || return 1
+  tmp=$(mktemp "$HAENV.XXXXXX") || return 1
+  chmod 0600 "$tmp" || { rm -f "$tmp"; return 1; }
+  if ! { grep -v '^CHAOS_ANTHROPIC_API_KEY=' "$HAENV" 2>/dev/null || true
+         [ -z "$1" ] || printf 'CHAOS_ANTHROPIC_API_KEY=%s\n' "$1"; } > "$tmp"; then rm -f "$tmp"; return 1; fi
+  mv -f -- "$tmp" "$HAENV" || { rm -f "$tmp"; return 1; }
+}
+# the unit with the real paths, the server's user and the game's unit name; helpai_unit_text USER GROUP TOOLS_DIR
+helpai_unit_text() {
+  sed -e "s#/opt/chaos/helpai-venv#$HAVENV#g; s#/opt/chaos/repo/server/tools#$3#g; s#/opt/chaos/server#$SERVER#g" \
+      -e "s#/etc/chaos/helpai.env#$HAENV#g; s#/var/log/chaos/helpai.log#$HALOG#g; s#chaos-server\.service#${UNIT%.service}.service#g" \
+      -e "s#^User=chaos\$#User=$1#; s#^Group=chaos\$#Group=$2#" "$REPO/server/deploy/$HAUNIT.service"
+}
+helpai_json() { sed -n "s/.*\"$2\": *\"\{0,1\}\([A-Za-z0-9.-]*\).*/\1/p" "$SERVER/$1" 2>/dev/null | head -n 1; }
 
 # ---- Discord announcements (discord-* commands): CHAOS_DISCORD_WEBHOOK_<CHANNEL> lines of $DENV, mode 600
 DENV=$(setting CHAOS_DISCORD_ENV /etc/chaos/discord.env)
@@ -4752,6 +4799,10 @@ PY
     printf '%s\n' "$wout"
     [ -z "$wsout" ] || printf '%s\n' "$wsout"
     [ "$wrc" -eq 0 ] && [ "$wsrc" -eq 0 ] || exit 1
+    # the beta's explored map follows the installed world (O1254); a failure is named and changes nothing else
+    if [ "$wrc" -eq 0 ] && [ -d "$(setting CHAOS_SITE_DIR /var/www/chaos)" ]; then
+      CHAOS_CTL_NO_SUDO=1 "$SELF" revealmap-build 2>&1 || echo "revealmap=failed"
+    fi
     [ "$wsrv" != start-failed ] || exit 1
     exit 0
     ;;
@@ -5626,6 +5677,132 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
         ;;
     esac
     ;;
+  help-ai)
+    # Ember, the AI of the Help channel. The key lives only in $HAENV (mode 600, root): it comes in on stdin or is copied
+    # from the Discord bot's settings, is never put on a command line and never printed.
+    sub=${1:-status}
+    [ $# -eq 0 ] || shift
+    case $sub in
+      status)
+        [ $# -eq 0 ] || die "help-ai status (no arguments)"
+        if helpai_kit_key; then echo "runs=kit"; elif [ -f "$SYSD/$HAUNIT.service" ]; then echo "runs=unit"; else echo "runs=no"; fi
+        if helpai_has_key || helpai_kit_key; then echo key_set=yes; else echo key_set=no; fi
+        if bot_has ANTHROPIC_API_KEY; then echo bot_key=yes; else echo bot_key=no; fi
+        echo "unit_enabled=$(systemctl is-enabled "$HAUNIT" 2>/dev/null | head -n 1 || true)"
+        echo "unit_active=$(systemctl is-active "$HAUNIT" 2>/dev/null | head -n 1 || true)"
+        hat=$(helpai_json helpai.alive t); hast=$(helpai_json helpai.alive state)
+        if [[ $hat =~ ^[0-9]{1,12}$ ]] && [ $(($(date +%s) - hat)) -le 30 ]; then echo "state=${hast:-silent}"; else echo "state=silent"; fi
+        echo "month=$(helpai_json helpai.usage.json month)"
+        echo "questions=$(helpai_json helpai.usage.json questions)"
+        echo "usd=$(helpai_json helpai.usage.json usd)"
+        echo "@log"
+        if [ -r "$HALOG" ]; then tail -n 8 "$HALOG" | bot_redact; else echo "(no $HALOG yet)"; fi
+        ;;
+      on)
+        [ $# -eq 0 ] || die "help-ai on (no arguments)"
+        helpai_kit_key && die "kit-key: $ENVFILE has CHAOS_ANTHROPIC_API_KEY, so start-server.sh runs Ember already; take that line out and restart the server to use this command"
+        [ -d "$SERVER" ] || die "no server folder $SERVER"
+        hareq="$REPO/server/deploy/discord_bot/requirements.txt"
+        { [ -f "$REPO/server/deploy/$HAUNIT.service" ] && [ -f "$hareq" ]; } || die "no $HAUNIT.service or requirements.txt in $REPO (update the repository checkout first: update-apply)"
+        # the kit has its copy beside the server, brought up to date by every server update
+        hatools="$SERVER/tools"
+        [ -f "$hatools/helpai.py" ] || hatools="$REPO/server/tools"
+        [ -f "$hatools/helpai.py" ] || die "no helpai.py in $SERVER/tools or $REPO/server/tools"
+        for hp in "$SERVER" "$HAVENV" "$HAENV" "$HALOG" "$hatools"; do
+          [[ $hp =~ ^/[A-Za-z0-9._/@+-]+$ ]] || die "a path with unusual characters: $hp"
+        done
+        if ! helpai_has_key; then
+          hakey=$(sed -n 's/^ANTHROPIC_API_KEY=\([^[:space:]]*\)[[:space:]]*$/\1/p' "$BOTENV" 2>/dev/null | tail -n 1)
+          if [ -z "$hakey" ] || ! bot_value_ok ANTHROPIC_API_KEY "$hakey"; then
+            unset hakey
+            die "no-key: no Anthropic API key here nor in the Discord bot's settings. Save one with help-ai set-key"
+          fi
+          helpai_write_key "$hakey" || { unset hakey; die "cannot write $HAENV"; }
+          unset hakey
+          echo "key: copied from the Discord bot's settings"
+        else
+          echo "key: already saved"
+        fi
+        hauser=$(systemctl show "$UNIT" -p User --value 2>/dev/null | head -n 1)
+        [ -n "$hauser" ] || hauser=$(stat -c %U "$SERVER" 2>/dev/null)
+        { [[ $hauser =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] && id "$hauser" >/dev/null 2>&1; } || die "no user for Ember (the owner of $SERVER)"
+        hagroup=$(id -gn "$hauser") || die "no group for $hauser"
+        command -v "$BOTPY" >/dev/null 2>&1 || die "python3-not-found"
+        # the SDK at the versions pinned for the Discord bot; made again when they change
+        if [ ! -x "$HAVENV/bin/python3" ] || ! cmp -s "$hareq" "$HAVENV/requirements.installed"; then
+          if ! "$BOTPY" -c 'import venv, ensurepip' >/dev/null 2>&1; then
+            if command -v apt-get >/dev/null 2>&1; then
+              echo "installing python3-venv (apt-get)"
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -q python3-venv >/dev/null 2>&1 || true
+            fi
+            "$BOTPY" -c 'import venv, ensurepip' >/dev/null 2>&1 || die "python3-venv-missing: apt-get install python3-venv"
+          fi
+          "$BOTPY" -m venv "$HAVENV" || die "could not create the virtualenv in $HAVENV"
+          "$HAVENV/bin/pip" install --disable-pip-version-check --quiet -c "$hareq" anthropic || die "pip install failed (is the VPS online?)"
+          install -m 0644 "$hareq" "$HAVENV/requirements.installed" || die "cannot record the requirements"
+          echo "library: installed"
+        else
+          echo "library: already installed"
+        fi
+        install -d -m 0755 "$(dirname "$HALOG")" || die "cannot create the log folder"
+        hatmp=$(mktemp) || die "mktemp failed"
+        helpai_unit_text "$hauser" "$hagroup" "$hatools" > "$hatmp" || { rm -f "$hatmp"; die "cannot build the unit"; }
+        if ! cmp -s "$hatmp" "$SYSD/$HAUNIT.service"; then
+          install -m 0644 "$hatmp" "$SYSD/$HAUNIT.service" || { rm -f "$hatmp"; die "cannot install the unit"; }
+          systemctl daemon-reload || { rm -f "$hatmp"; die "daemon-reload failed"; }
+          echo "unit: installed (user $hauser)"
+        else
+          echo "unit: already installed"
+        fi
+        rm -f "$hatmp"
+        systemctl reenable "$HAUNIT" >/dev/null 2>&1 || die "could not enable $HAUNIT"
+        systemctl restart "$HAUNIT" || die "Ember did not start (help-ai logs)"
+        sleep "${CHAOS_HELPAI_WAIT:-4}"
+        if [ "$(systemctl is-active "$HAUNIT" 2>/dev/null | head -n 1)" != active ]; then
+          echo "@log"
+          tail -n 8 "$HALOG" 2>/dev/null | bot_redact
+          die "Ember stopped right after the start (the log above says why)"
+        fi
+        echo "help-ai on: ok. Ask in the Help channel to test, for example: ?como faço a ascensão"
+        ;;
+      off)
+        [ $# -eq 0 ] || die "help-ai off (no arguments)"
+        helpai_kit_key && die "kit-key: start-server.sh runs Ember with the key in $ENVFILE; put CHAOS_HELPAI=0 there and restart the server"
+        [ -f "$SYSD/$HAUNIT.service" ] || { echo "help-ai off: it was not installed"; exit 0; }
+        systemctl disable --now "$HAUNIT" >/dev/null 2>&1 || die "could not stop $HAUNIT"
+        echo "help-ai off: ok (the Help channel works without the AI; the key stays saved)"
+        ;;
+      set-key)
+        [ $# -eq 0 ] || die "help-ai set-key (the key on stdin, empty removes it)"
+        haval=""
+        IFS= read -r -t 30 -n 400 haval; harc=$?
+        [ "$harc" -le 128 ] || die "no value on stdin (timed out)"
+        haval=${haval%$'\r'}
+        hax=""
+        if IFS= read -r -t 2 -n 1 hax && [ -n "$hax" ]; then unset haval; die "one line only on stdin; nothing changed"; fi
+        haval=${haval#"${haval%%[![:space:]]*}"}
+        haval=${haval%"${haval##*[![:space:]]}"}
+        if [ -n "$haval" ] && ! bot_value_ok ANTHROPIC_API_KEY "$haval"; then
+          unset haval
+          die "that value does not look like an Anthropic API key (sk-ant-...); nothing changed"
+        fi
+        if [ -z "$haval" ]; then haword=removed; else haword=saved; fi
+        helpai_write_key "$haval" || { unset haval; die "cannot write $HAENV"; }
+        unset haval
+        echo "key: $haword"
+        if [ "$(systemctl is-active "$HAUNIT" 2>/dev/null | head -n 1)" = active ]; then
+          systemctl restart "$HAUNIT" || die "restart failed"
+          echo "Ember was running: restarted"
+        fi
+        ;;
+      logs)
+        [ $# -le 1 ] || die "help-ai logs [N]"
+        n=$(lines_arg "${1:-60}") || exit 1
+        if [ -r "$HALOG" ]; then tail -n "$n" "$HALOG" | bot_redact; else echo "(no $HALOG yet)"; fi
+        ;;
+      *) die "help-ai status | on | off | set-key (stdin) | logs [N]" ;;
+    esac
+    ;;
   discord-bot)
     # the Discord bot for bug reports and patch notes. Secrets live only in $BOTENV (mode 600, root); they come in on
     # stdin (set), are never put on a command line and never printed (status shows yes/no, logs mask tokens and keys).
@@ -6410,6 +6587,53 @@ print("pbkdf2-sha256$%d$%s$%s" % (n, base64.b64encode(salt).decode(), base64.b64
     rm -f "$BMSTATE/pointer.new"
     echo "botmap-built: $bmdest"
     CHAOS_CTL_NO_SUDO=1 "$SELF" botmap-status | grep -E '^page=' || true
+    ;;
+  revealmap-build|revealmap-status)
+    rmsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
+    rmout="$rmsite/revealmap" rmptr="$SERVER/data/chaos_revealmap.json" rmcfg="$SERVER/data/scripts/chaos/beta_config.lua"
+    rmswitch=off
+    if grep -qE '^[[:space:]]*enabled = true' "$rmcfg" 2>/dev/null && grep -qE '^[[:space:]]*revealMap = true' "$rmcfg" 2>/dev/null; then rmswitch=on; fi
+    if [ "$cmd" = revealmap-status ]; then
+      [ $# -eq 0 ] || die "revealmap-status takes no arguments"
+      echo "switch=$rmswitch"
+      python3 -I - "$rmptr" "$rmout" <<'PY'
+import json, os, re, sys, time
+try:
+    d = json.load(open(sys.argv[1]))
+    name = d['name'] if re.fullmatch(r'[0-9a-f]{32}\.otmm', d['name']) else ''
+    there = bool(name) and os.path.getsize(os.path.join(sys.argv[2], name)) == d['size']
+    row = (name, '%.1f' % (d['size'] / 1e6), d['tiles'], time.strftime('%F %T', time.localtime(int(d['built']))))
+except (OSError, ValueError, TypeError, KeyError):
+    there, row = False, ('', '', '', '')
+print('file=%s\nname=%s\nsize_mb=%s\ntiles=%s\nbuilt=%s' % (('yes' if there else 'no',) + row))
+PY
+      exit 0
+    fi
+    rmargs=()
+    case "${1:-}" in
+      "") ;;
+      --force) rmargs=(--force); shift ;;
+    esac
+    [ $# -eq 0 ] || die "revealmap-build [--force]"
+    if [ "$rmswitch" = off ]; then
+      rm -f "$rmptr"
+      if [ -d "$rmout" ]; then
+        find "$rmout" -maxdepth 1 -type f -name '*.otmm' -delete
+        rmdir "$rmout" 2>/dev/null || true
+      fi
+      echo "revealmap=off"
+      exit 0
+    fi
+    rmtool="$REPO/server/tools/gen_revealed_map.py"
+    [ -f "$rmtool" ] || die "no $rmtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    [ -d "$rmsite" ] || die "no site folder $rmsite (CHAOS_SITE_DIR)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    python3 -I -c 'import numpy' 2>/dev/null || die "revealmap-needs-numpy: the map file needs python3 with numpy (apt install python3-numpy)"
+    mkdir -p "$rmout" || die "cannot create $rmout"
+    chmod 0755 "$rmout"
+    python3 -I "$rmtool" "$SERVER" --out "$rmout" --pointer "$rmptr" ${rmargs[@]+"${rmargs[@]}"} ||
+      die "revealmap-build: gen_revealed_map.py failed; the file in use is unchanged"
+    chown "$(stat -c %U "$SERVER" 2>/dev/null || echo root)" "$rmptr" 2>/dev/null || true
     ;;
   minievent-status)
     [ $# -eq 0 ] || die "minievent-status takes no arguments"

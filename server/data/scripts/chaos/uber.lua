@@ -108,6 +108,7 @@ local function inCombat(player)
 end
 
 local function giveEx(player, item)
+	if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(player, item) end -- O1204: the first one is explained
 	if player:addItemEx(item, false) ~= RETURNVALUE_NOERROR then
 		local inbox = player:getInbox()
 		if inbox then

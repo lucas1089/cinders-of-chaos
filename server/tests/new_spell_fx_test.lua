@@ -342,12 +342,12 @@ do
 	end
 	newEngine = true
 
-	-- the offset goes with the figure that is sent, not with the name of the spell: pair 122 gives Static Orb the 1 x 1 443
+	-- owner 2026-12-26: Static Orb keeps its pair 121 figure from pair 122 on too, with its offset
 	C.ON4 = true
 	C.register()
 	local w, n = cast(100, 200, 105, 203, "nsf_mystic_static_orb")
-	eq(w .. " " .. n, "100,200,105,203,443 100,200,105,203,5", "pair 122: Static Orb on the plain line")
-	eq(size[443], "1x1", "as its art asks")
+	eq(w, "101,201,106,204,340", "pair 122: Static Orb keeps its figure and offset")
+	eq(n, "100,200,105,203,5", "pair 122: its one-byte fallback on the plain line")
 	w = cast(100, 200, 105, 203, "nsf_warrior_shield")
 	eq(w, "101,201,106,204,330", "pair 122: a name that keeps its figure keeps its offset")
 	C.ON4 = false

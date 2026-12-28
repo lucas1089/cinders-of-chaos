@@ -28,10 +28,37 @@ function H.clean(text)
 	return trim(text:gsub("%s+", " "))
 end
 
+-- lower case without the accents of Portuguese, for the first words of a line (UTF-8 in, ASCII letters out)
+local PLAIN = {
+	{"a", {"á", "à", "â", "ã", "Á", "À", "Â", "Ã"}}, {"e", {"é", "ê", "É", "Ê"}}, {"i", {"í", "Í"}},
+	{"o", {"ó", "ô", "õ", "Ó", "Ô", "Õ"}}, {"u", {"ú", "Ú"}}, {"c", {"ç", "Ç"}}
+}
+local function plain(s)
+	s = H.toUtf8(s)
+	for _, row in ipairs(PLAIN) do
+		for _, ch in ipairs(row[2]) do
+			s = s:gsub(ch, row[1])
+		end
+	end
+	return s:lower()
+end
+
+-- does the line begin like a question ("como faço ...", "where is ...")? Whole words only
+function H.asks(text, askWords)
+	local head = plain(text:sub(1, 60)):gsub("^[^%w]+", "")
+	for _, w in ipairs(askWords or {}) do
+		if head:sub(1, #w) == w and not head:sub(#w + 1, #w + 1):match("%w") then
+			return true
+		end
+	end
+	return false
+end
+
 -- a Help channel line -> the question and whether the player called Ember on purpose; nil and a reason otherwise
 --   "?how do I ascend"          explicit
 --   "Ember, how do I ascend"    explicit (also "Ember: ..." and "@Ember ...")
 --   "how do I ascend?"          automatic, when cfg.autoQuestions and the speaker is below tutor
+--   "how do I ascend"           the same, when the line begins with one of cfg.askWords
 function H.detect(message, cfg, isStaff)
 	local text = H.clean(message)
 	if text == "" then
@@ -46,8 +73,8 @@ function H.detect(message, cfg, isStaff)
 		q, explicit = trim(text:sub(#bot + 2):gsub("^[,:%s]+", "")), true
 	elseif lower:sub(1, #bot) == bot and (text:sub(#bot + 1, #bot + 1)):match("^[,:]$") then
 		q, explicit = trim(text:sub(#bot + 1):gsub("^[,:%s]+", "")), true
-	elseif cfg.autoQuestions and not isStaff and text:sub(-1) == "?" and countWords(text) >= (cfg.autoMinWords or 3)
-			and not text:match("^[!/#@]") then
+	elseif cfg.autoQuestions and not isStaff and countWords(text) >= (cfg.autoMinWords or 3)
+			and not text:match("^[!/#@]") and (text:sub(-1) == "?" or H.asks(text, cfg.askWords)) then
 		q, explicit = text, false
 	else
 		return nil, "not a question"
@@ -87,7 +114,7 @@ function H.allow(state, cfg, guid, now, dayKey)
 		end
 	end
 	local last = state.last[guid]
-	local cd = cfg.cooldownSeconds or 20
+	local cd = cfg.cooldownSeconds or 30
 	if last and now - last < cd then
 		return false, "cooldown", cd - (now - last)
 	end

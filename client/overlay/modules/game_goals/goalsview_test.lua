@@ -372,5 +372,42 @@ do
   eq(src:find("addOption(tr('Skip main quest'), function() send('welcomeSkip') end)", 1, true) ~= nil, true, 'the menu skips')
 end
 
+-- O1251, owner 2026-12-28: the side quests (the Archivist's tales in progress) have a section of the tracker
+do
+  local s = V.new()
+  eq(#s.side, 0, 'no side quest at the start')
+  V.onSide(s, { rows = { { key = 'a', title = 'Slay 40 monsters', progress = 3, target = 40, state = 'open' } } })
+  eq(#s.side, 1, 'the side quests of the server')
+  eq(V.trackerShown(s, true, true, {}), true, 'a side quest alone shows the tracker')
+  eq(V.headColor(s)[1], 'accent.hover', 'the side quests head')
+  eq((V.ascensionLine(s.side[1])):find('3/40', 1, true) ~= nil, true, 'the count of the step')
+  s.tracker = { {}, {}, {} }
+  s.welcome = { {} }
+  eq(V.headColor(s)[1], 'accent', 'the main quest stays first')
+  local take, hidden, total = V.sectionRows(s, nil)
+  eq(take.welcome + take.side + take.tracker, 5, 'every row with room')
+  eq(hidden, 0, 'nothing left out'); eq(total, 5, 'five shown')
+  s.side = { {}, {}, {}, {}, {} }
+  take, hidden, total = V.sectionRows(s, nil)
+  eq(take.side, V.SIDE_MAX, 'many tales: the first ones')
+  eq(hidden, 5 - V.SIDE_MAX, 'the rest counted'); eq(take.tracker, 3, 'the goals keep their rows')
+  eq(total, 1 + V.SIDE_MAX + 3, 'the rows shown')
+  take, hidden = V.sectionRows(s, 3)
+  eq(take.welcome, 1, 'little room: the main quest'); eq(take.side >= 1, true, 'and a side quest')
+  eq(take.welcome + take.side + take.tracker + hidden, 9, 'no row is lost')
+  V.onSide(s, {})
+  eq(#s.side, 0, 'no rows: hidden again')
+  local function read(name)
+    local f = assert(io.open('client/overlay/modules/game_goals/' .. name))
+    local src = f:read('*a')
+    f:close()
+    return src
+  end
+  local lua, otui = read('goals.lua'), read('tracker.otui')
+  eq(lua:find("msg.action == 'tales'", 1, true) ~= nil, true, 'goals.lua takes the message')
+  eq(lua:find('addTrackerRow(tracker.sideRows', 1, true) ~= nil, true, 'and draws the rows')
+  eq(otui:find('id: sideRows', 1, true) ~= nil and otui:find('id: sideTitle', 1, true) ~= nil, true, 'the section exists')
+end
+
 if fails > 0 then print('goalsview_test: ' .. fails .. ' failure(s)'); os.exit(1) end
 print('goalsview_test: ' .. checks .. ' checks OK')

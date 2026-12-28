@@ -98,8 +98,9 @@ local function sideOf(w)
   return side
 end
 
--- windows that keep the place their style gives them (a HUD anchored to the top left corner)
-local KEEP_PLACE = { chaosPerfWindow = true, cindersSheet = true, cindersInventory = true }
+-- windows that keep the place their style gives them (a HUD anchored to the top left corner; the waypoint map, which
+-- fills the screen)
+local KEEP_PLACE = { campaignWindow = true, chaosPerfWindow = true, cindersSheet = true, cindersInventory = true }
 
 local function isMobile()
   return g_app and g_app.isMobile and g_app.isMobile() == true

@@ -18,7 +18,7 @@
   "maxQuestionChars": 200,
   "maxAnswerChars": 900,
   "maxAgeSeconds": 60,
-  "playerCooldownSeconds": 20,
+  "playerCooldownSeconds": 30,
   "playerPerDay": 30,
   "globalPerMinute": 20,
   "globalPerDay": 1500,
