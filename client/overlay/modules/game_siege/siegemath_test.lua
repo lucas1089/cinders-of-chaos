@@ -38,7 +38,7 @@ eq(g1, 'You are not in a guild.', 'no guild line') eq(g2, '', 'the same reason i
 g1, g2 = SiegeMath.guildLines({ guild = 'Ash', members = 2, canJoin = false, joinReason = 'Your guild needs 3 members.' })
 eq(g1, 'Ash - 2 members', 'guild line') eq(g2, 'Your guild needs 3 members.', 'another reason stays')
 g1, g2 = SiegeMath.guildLines({ guild = 'Ash', members = 1, signed = true })
-eq(g1, 'Ash - 1 member, signed up', 'signed') eq(g2, 'Members enter through the portals next to the temples when it starts.', 'signed hint')
+eq(g1, 'Ash - 1 member, signed up', 'signed') eq(g2, 'Members enter through the portals in the main city when it starts.', 'signed hint')
 g1, g2 = SiegeMath.guildLines({ guild = 'Ash', members = 5, canJoin = true, joinReason = 'x' })
 eq(g2, '', 'can join: no reason')
 eq(select(2, SiegeMath.guildLines(nil)), '', 'nil data')

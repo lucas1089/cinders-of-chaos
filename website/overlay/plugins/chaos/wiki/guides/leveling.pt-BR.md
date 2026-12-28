@@ -82,7 +82,7 @@ Um caminho passo a passo para quem está começando: onde caçar em cada faixa d
 
 - **Onde caçar.** Aeliana (280-310), grothar (300-335), fangclaw (305-390), Hollow Crypt (300-400), Wanwick Cloister (370-430), Brinescar Strand (390-450), Rustcog Warrens (420-480), Mossgrave Tangle (450-506) e, perto de 500, Widowmere (480-640).
 ::: if worldboss.on
-- **Chefes do mundo.** Nível {{worldboss.minLevel}}. Um por vez às {{worldboss.times}} (horário do servidor); os portais abrem ao lado dos templos. Veja [Chefes](wiki:guide:bosses).
+- **Chefes do mundo.** Nível {{worldboss.minLevel}}. Um por vez às {{worldboss.times}} (horário do servidor); os portais abrem na cidade principal. Veja [Chefes](wiki:guide:bosses).
 ::: end
 - **Fendas.** Tier 4 no nível {{rift.level4}}, tier 5 no {{rift.level5}}. A partir do tier {{rift.omenMinTier}} aparecem Omens: {{rift.omenKeyCost}} fragmentos fazem uma chave de Omen.
 - **Prova Impiedosa** no nível {{trial.mercilessLevel}}. Nesse nível também vem a primeira Orb of Grafting dos objetivos.

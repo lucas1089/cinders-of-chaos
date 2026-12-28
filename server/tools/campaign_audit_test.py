@@ -279,7 +279,12 @@ for z in cam['zones']:   # O1197: a seal beside the start of every copy, never u
            and any(i == WC.WAYPOINT_SEAL for t in seal for i, _a in world['tiles'][t]['items']), '%s: the seal at the start' % cp['area'])
         ok(not any(a.get('tele') for t in next(x['res'] for x in world['areas'] if x['id'] == cp['area'])['tiles']
                    for _i, a in world['tiles'].get(t, {'items': ()})['items']), '%s: no exit portal beside the seal (O1216)' % cp['area'])
-ok(not [p for c in cam['cities'] for p in c['tp_portals'] if p['kind'] != 'district'], 'no portal to a hunt in a teleport room (O1216)')
+ok(not [p for c in cam['cities'] for p in c['tp_portals']], 'no portal to a hunt or a quarter in a city (O1216)')
+# O1216 (owner 2026-12-28): the portals of the systems in one court of the first city, the tables of every city together
+ok(sorted(pl['portal.court']['spots']) == sorted(k for r in WC.COURT_ROWS for k in r), 'the portal court holds every portal')
+ok(not WC.object_faults(world), 'object_faults is empty on the small world: %s' % WC.object_faults(world)[:3])
+ok(all(len({tuple(o['at']) for o in cam['objects'] if o['city'] == c['id'] and o['kind'] == 'crafting'}
+           & WC.rect_tiles(areas[c['area']]['res']['craft'])) == 7 for c in cam['cities']), 'seven tables in the crafting area of every city')
 ok(all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
 # run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
 _mov = WG.house_movables()
@@ -304,6 +309,10 @@ for i, c in enumerate(cities):
     ok(len(post) == 1 and post[0].get('post') and post[0]['stall'] is None and
        not any(r['id'] == WC.stall_id('Warden Ysolde') for r in areas[c['area']]['res']['buildings']),
        '%s: Warden Ysolde on an open post, no stall' % c['id'])
+    # O1216 (owner: "npc no meio do nada"): in the yard of a house of hers, in line with its door, the sign on it
+    home = next((r for r in areas[c['area']]['res']['buildings'] if r['id'] == post[0].get('house')), None)
+    ok(home is not None and tuple(post[0]['at']) in {tuple(q) for q in home['yard']} and home['door'][0][0] == post[0]['at'][0]
+       and post[0]['sign'], '%s: Warden Ysolde before her house' % c['id'])
     free = [q for q in WC.post_ring(tuple(post[0]['at'])) if q in world['walk'] and WG.plain(world['tiles'], q)]
     ok(len(free) >= WC.POST_OPEN, '%s: %d free tiles round Warden Ysolde (at least %d)' % (c['id'], len(free), WC.POST_OPEN))
 by_city = {c['id']: {sh['npc'] for sh in c['shops']} for c in cities}

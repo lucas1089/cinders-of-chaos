@@ -73,7 +73,7 @@ function SiegeMath.guildLines(data)
   end
   local reason = ''
   if data.signed then
-    reason = tr('Members enter through the portals next to the temples when it starts.')
+    reason = tr('Members enter through the portals in the main city when it starts.')
   elseif not data.canJoin then
     reason = type(data.joinReason) == 'string' and data.joinReason or ''
     local plain = reason:gsub('^%s+', ''):gsub('%s+$', ''):lower()

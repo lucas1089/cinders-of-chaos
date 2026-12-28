@@ -47200,7 +47200,7 @@ What is laid:
   Action ids: block 47110-47129. The server locks them later; no Lua here.
 - A city per act that names one: temple, depot, shops, houses round a plaza, a portal room.
   Up to 12 houses: the O855 city plan. More: a core of seven quarters of 4 houses plus districts of eight quarters (32 houses).
-  The districts join the core by portals both ways. - The portal room of a city leads to every copy of the first zone of each act it serves.
+  The districts joined the core by portals both ways until O1216; they are reached on foot. - The portal room of a city leads to every copy of the first zone of each act it serves.
   An act without a city is served by the last city before it. Each zone's exit portal goes back to its hub.
   There is no endgame teleport room with a portal per hunt (owner 2026-12-11).
 - `wandering_paths: true` on a city records an NPC spot on its plaza: the Guia das Sendas of the Sendas Errantes system (`npcs`, kind `wandering_paths`). The server system comes later.
@@ -47594,20 +47594,33 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
 - **The seal of a hunt works.** `install_world.py` dropped the `waypoint` of a zone's copies, so no seal of a hunt opened anything on the
   server. It is copied now. The window of a hunt has a row that leads back to the city (`K.cityRow`).
 - **One way to travel.** The square north of the plaza had a portal to each copy of each hunt, and each hunt an exit portal beside its seal.
-  The waypoint reaches every hunt and every copy, so both are gone. A city with quarters keeps the portals to them.
-- **The roulettes in one court** (`roulette_court`): five straight strips side by side in that paved square, the arrival tile free. With
-  quarters the court goes to the plaza. No object of a city stands in a building any more. `object_faults` refuses a bent strip, roulettes
-  apart and an object in a building.
+  The waypoint reaches every hunt and every copy, so both are gone. The quarters of a city are reached on foot, so their portals are gone
+  too (`district_faults` holds the way).
+- **The portals of the systems in one court** (owner: "coloque os tps somente na cidade principal"). The server laid the ten portals of
+  `cityportals_config.lua` round every temple. The world names a tile for each in the first city now (`portal_court`, place
+  `portal.court`): two rows in the east half of the paved square north of the plaza. Each has a portal look of its own (`court.looks`).
+  A world without the place keeps the portals round the temples. `court_faults` refuses a portal over another, an object or a building.
+- **The crafting tables together** (owner: "deixe todas as tables juntas, numa área de craft"): seven tables in two rows on that square
+  in every city, a lamp at each corner (`craft_rect`, `craft_spots`). The square is paved and holds no plant. The place marks and the
+  quest guide find the tables by action id, so they follow. Three tables are drawn by two items: `CRAFT_PARTS` lays the second one two
+  tiles west. `craft_faults` refuses a table out of its row, a missing piece, other items and bare ground.
+- **A house for Warden Ysolde** (owner: "npc no meio do nada"), in all seven cities: prefab `post_arms.json`, she stands in the paved yard
+  before its door. The planner's prefab field `yard` (0-7 rows) keeps that ground open.
+- **The roulettes in one court** (`roulette_court`): five straight strips side by side in the west of that paved square, the arrival tile
+  free. No object of a city stands in a building any more. `object_faults` refuses a bent strip, roulettes
+  apart and an object in a building. The portal of a map sent from the Forge keeps off the roulettes and the portal court.
 - **The Christmas tree hides nobody.** Its picture covers 6 x 6 tiles up and to the left (`tree_cover`). `campaign_places` takes a place where
   that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
-- **The black at the edge of the sea.** The engine sends 14 x 10 tiles round the player; the fill went less far. `VIEW_X`, `VIEW_Y` are 15 and 11.
+- **The black at the edge of the sea and round the caves.** The engine sends 14 x 10 tiles round the player and one more on two sides; the
+  fill went 8 x 6. `VIEW_X`, `VIEW_Y` are 16 and 12 (a mountain square is drawn by the tile south-east of it). A cave far below the sea
+  counted as shown through it, so the black over it stayed (`shows_through`). The floors under the ground are filled too (`seen_floors`).
 - **Beach at the water.** The coast of a mountain, cave or crypt zone was flagstone with a rock shore. It is sand now (`COAST_OF`).
 - **Black squares and cut edges inside the land.** Two causes. `reopen_blocked` takes the edge piece off a tile to keep a way open and left
   the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
   check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
   right (`shows_through`). `world_faults` no longer excuses an opened way.
 - Copy 0 of a hunt may differ from its copies by the few tiles beside a way opened from the land (`opened_round`).
-- Tests: `campaign_look_test.py` (hand-made tiles, no build), `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
+- Tests: `campaign_look_test.py` (hand-made tiles, no build), `area_plan_buildings_test.py`, `cityportals_test.lua`, `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
   `campaign_test.lua`, `campaign_engine_test.lua`, `world_npc_test.lua`; client `flat_items_patch_test.py`, `groundfx_test.lua`.
 - Install order: the server update first, then a World release and its install. The seal's drawing needs a new client package.
 
@@ -47621,8 +47634,8 @@ Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypo
   so a step on the middle opens the travel window. A map built before has no `waypoint` and keeps the forcefield near the temple.
 - **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
   serão com ele". Walking onto the middle of any seal (O1216) opens the world map window with the list; an arrival by teleport does not.
-- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint and the portals to a city's quarters (O1216 took off
-  those to the hunts and back).
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint (O1216 took off the portals to
+  the hunts, back from them and to the quarters).
 - **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
   decoration kits hold no lever.
 - Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
@@ -47875,11 +47888,11 @@ objects scripts create at runtime.
 - its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
   and reader and `world_gen.py` carry it);
 - a mailbox near the depot door;
-- the seven crafting tables near the plaza corner farthest from the temple;
+- the seven crafting tables together on the paved square north of the plaza (O1216);
 - four dummies near the other corner.
 
 The main city also gets the five roulettes: a lever and a straight strip of 14, 12, 12, 5 and 5 free tiles beside it, all in one
-court (`roulette_court`, O1216). Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+court on that square (`roulette_court`, O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 

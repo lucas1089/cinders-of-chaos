@@ -250,7 +250,7 @@ local function rumourText(cid, r)
 		return t(cid, "Scouts swear the %s is massing near %s. Trouble between %s and %s, server time, if they are right.",
 			r.what, r.place, lo, hi)
 	elseif r.kind == "worldboss" then
-		return t(cid, "The old priests whisper that %s stirs. The portals by the temples should open between %s and %s, server time.",
+		return t(cid, "The old priests whisper that %s stirs. The portals in the main city should open between %s and %s, server time.",
 			t(cid, tostring(r.what)), lo, hi)
 	end
 	return t(cid, "A trapper swore he saw a %s near %s. If he is right, it shows itself between %s and %s, server time.",

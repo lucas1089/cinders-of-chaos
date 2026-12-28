@@ -6,6 +6,9 @@
 --                                  config's fixed spot), spot? (the key of the town spots; default kind),
 --                                  title? (a proper name shown in the look text)}: one portal per town (temple).
 --                                  Returns placed, positions
+--                                  On a world with a portal court (O1216, cityportals_config.lua `court`) the portal stands
+--                                  on its court tile only, with its own look, whatever towns and item say
+--   ChaosCityPortals.inCourt()     the court's spots {[spot] = {x, y, z}}, or nil
 --   ChaosCityPortals.remove(aid)   remove every registered portal with that action id (a gate that closes); count
 --   ChaosCityPortals.register(kind, aid, pos, town, title)   remember a portal placed by other means (title: a proper
 --                                  name for this one portal's look text, e.g. a hunting area and its levels)
@@ -101,10 +104,45 @@ function X.remove(aid)
 	return n
 end
 
-function X.register(kind, aid, pos, town, title)
+function X.inCourt()
+	if not ChaosPlace then
+		pcall(dofile, "data/lib/chaos_place.lua")
+	end
+	return C.court(C.cfg(), ChaosPlace and ChaosPlace.get)
+end
+
+function X.register(kind, aid, pos, town, title, item)
 	X.aids[aid] = kind
 	X.placed[C.key(pos)] = {x = pos.x, y = pos.y, z = pos.z, kind = kind, aid = aid, town = town,
-		item = C.cfg().item, title = title}
+		item = item or C.cfg().item, title = title}
+end
+
+-- the one portal of a kind in the court: found again, else put there
+local function placeInCourt(spec, court)
+	local cfg = C.cfg()
+	local spot = spec.spot or spec.kind
+	local p, item = court[spot], C.look(cfg, spot, spec.kind)
+	local name = cfg.kinds[spec.kind] and cfg.kinds[spec.kind].name or spec.kind
+	if not p then
+		if spec.log then
+			spec.log("the portal court has no tile for the " .. name)
+		end
+		return 0, {}
+	end
+	local made = 0
+	if not ours(p, item, spec.aid) then
+		local it = C.spotOk(X.facts(p)) and Game.createItem(item, 1, P(p))
+		if not it then
+			if spec.log then
+				spec.log("the tile of the portal court for the " .. name .. " is taken")
+			end
+			return 0, {}
+		end
+		it:setActionId(spec.aid)
+		made = 1
+	end
+	X.register(spec.kind, spec.aid, p, nil, nil, item)
+	return made, {{x = p.x, y = p.y, z = p.z, why = "court"}}
 end
 
 function X.place(spec)
@@ -121,6 +159,10 @@ function X.place(spec)
 	X.aids[spec.aid] = spec.kind
 	X.titles[spec.aid] = spec.title
 	local spot = spec.spot or spec.kind
+	local court = X.inCourt()
+	if court then
+		return placeInCourt(spec, court)
+	end
 	for _, town in ipairs(Game.getTowns() or {}) do
 		local id = town:getId()
 		local t = town:getTemplePosition()
@@ -144,7 +186,7 @@ function X.place(spec)
 				end
 			end
 			if pos then
-				X.register(spec.kind, spec.aid, pos, id)
+				X.register(spec.kind, spec.aid, pos, id, nil, item)
 				positions[#positions + 1] = {x = pos.x, y = pos.y, z = pos.z, town = id, why = pos.why}
 			elseif spec.log then
 				spec.log(string.format("no free tile for the %s next to the temple of town %d", cfg.kinds[spec.kind]

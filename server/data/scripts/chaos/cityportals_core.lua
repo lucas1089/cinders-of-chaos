@@ -15,6 +15,9 @@
 --                                            kind's label through t; nil for a kind without a label
 --   C.key(pos)                               "x,y,z"
 --   C.townOpen(cfg, town)                    may portals stand at this town's temple (false: cfg.noPortalTowns)
+--   C.court(cfg, get)                        the portal court of the running world, {[spot] = {x, y, z}}, or nil (no world, or
+--                                            one built before the court): get(name) reads a world place (ChaosPlace.get)
+--   C.look(cfg, spot, kind)                  the item a portal wears in the court
 --   C.bandTitle(name, band)                  "Sulphur Gallery, levels 215-299" (band {low, high}; one level: "level N")
 ChaosCityPortalsCore = ChaosCityPortalsCore or {}
 local C = ChaosCityPortalsCore
@@ -66,6 +69,20 @@ function C.candidates(cfg, kind, town, temple, offsets)
 		end
 	end
 	return out
+end
+
+function C.court(cfg, get)
+	local place = cfg.court and get and get(cfg.court.place)
+	local spots = type(place) == "table" and place.spots
+	if type(spots) ~= "table" or next(spots) == nil then
+		return nil
+	end
+	return spots
+end
+
+function C.look(cfg, spot, kind)
+	local looks = cfg.court and cfg.court.looks or {}
+	return looks[spot] or looks[kind] or cfg.item
 end
 
 function C.spotOk(f)

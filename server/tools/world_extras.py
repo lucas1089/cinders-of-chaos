@@ -296,7 +296,10 @@ def portal_spot(world, city, taken):
     walk, tiles, start = world['walk'], world['tiles'], tuple(city['landing'])
     busy = [tuple(p['at']) for p in city['tp_portals']] + list(taken) + [start, tuple(city['temple'])]
     # O1216: nor on the city's objects: the strips of the roulettes are open floor and may lie round the arrival
-    busy += sorted(WC.object_tiles((world.get('campaign') or {}).get('objects') or ()))
+    cam = world.get('campaign') or {}
+    busy += sorted(WC.object_tiles(cam.get('objects') or ()))
+    # nor on the portal court, whose portals the server lays at its start (cityportals.lua)
+    busy += sorted(WC.court_tiles(cam.get('places') or {}))
     seen, line = {start}, [start]
     for t in line:
         clear = all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) > 2 for b in busy if b[2] == t[2])

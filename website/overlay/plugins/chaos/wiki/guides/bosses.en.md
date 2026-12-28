@@ -5,7 +5,7 @@ Group content on a schedule: world bosses, the weekly raid, the Ascended challen
 ## World bosses
 
 ::: if worldboss.on
-There are {{worldboss.count}} [world bosses](wiki:boss:world), one every {{worldboss.interval}} hours: {{worldboss.times}} (server time). Portals open next to the temples. Level {{worldboss.minLevel}} or more, up to {{worldboss.maxPlayers}} players. Your score adds up damage, healing on others and damage taken. A good score pays gold, orbs and a chance at boss gear.
+There are {{worldboss.count}} [world bosses](wiki:boss:world), one every {{worldboss.interval}} hours: {{worldboss.times}} (server time). Portals open in the main city. Level {{worldboss.minLevel}} or more, up to {{worldboss.maxPlayers}} players. Your score adds up damage, healing on others and damage taken. A good score pays gold, orbs and a chance at boss gear.
 ::: end
 
 ## The weekly raid

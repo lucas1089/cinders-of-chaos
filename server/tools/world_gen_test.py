@@ -574,7 +574,7 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
     ok([WCN.coast_kind_of(b) for b in ('forest', 'swamp_bog', 'cave', 'crypt', 'snow_field', 'desert', None)] ==
        ['sand', 'earth', 'sand', 'sand', 'snow', 'sand', 'sand'],
        'the coast kind by the biome of the zone; no flagstone at the water (O1216)')
-    ok(WC_.VIEW_X >= 15 and WC_.VIEW_Y >= 11, 'the black is filled as far as the engine sends the map (14 x 10 and one more, O1216)')
+    ok(WC_.VIEW_X >= 16 and WC_.VIEW_Y >= 12, 'the black is filled as far as the engine sends the map (14 x 10, one more, and one for a mountain square, O1216)')
     deep = min(wtake)
     ct = {}
     for x in range(16):
@@ -816,10 +816,11 @@ with tempfile.TemporaryDirectory(prefix='world_gen_test_') as tmp:
                '%s: room for 400 players at once (%d)' % (z['id'], z['capacity']))
             ok(z['spawns_per_copy'] * 2 >= z['players_per_copy'] and all(c['spawns'] == z['spawns_per_copy'] for c in z['copies']),
                '%s: a spawn block per 2 players in every copy (%d blocks)' % (z['id'], z['spawns_per_copy']))
-    # O1216: the waypoint leads to every copy of every hunt; the portal room holds the quarters only, no hunt has an exit portal
-    tp = {(p['kind'], p['target']) for c in cam['cities'] for p in c['tp_portals']}
-    ok(tp == {('district', d['id']) for c in cam['cities'] for d in c['districts']},
-       'the portal room of a city leads to its quarters and to no hunt: %s' % sorted(tp)[:4])
+    # O1216: the waypoint leads to every copy of every hunt and the quarters are reached on foot: no portal in a city, no
+    # exit portal in a hunt or a quarter (the first city's portal court belongs to the server, cityportals.lua)
+    ok(not [p for c in cam['cities'] for p in c['tp_portals']], 'no portal to a hunt or a quarter in a city')
+    ok(not [m for c in cam['cities'] for m in WC.district_faults(c, wc['walk'])], 'every quarter is reached on foot from its city')
+    ok(not [d['id'] for c in cam['cities'] for d in c['districts'] if by[d['id']]['res'].get('exit')], 'no quarter keeps its exit portal')
     ok(not [c['area'] for z in cam['zones'] for c in z['copies'] if by[c['area']]['res'].get('exit')
             or any(a.get('tele') for k in by[c['area']]['res']['tiles'] for _i, a in wc['tiles'].get(k, {'items': ()})['items'])],
        'no copy of a hunt keeps its exit portal: the seal at its start leads back')

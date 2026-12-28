@@ -401,6 +401,62 @@ local plain = mkItem(1387, nil)
 plain.aid = 47999
 eq(onLook(en, plain, nil, 1, "x"), "x", "another forcefield: untouched")
 
+-- O1216: the portal court of a generated world: every portal once, there and nowhere else, each with a look of its own
+do
+	local looks, n = {}, 0
+	local styles = {}
+	for _, s in ipairs(dofile("data/scripts/chaos/townportal_config.lua").styles or {}) do
+		styles[s.item] = true
+	end
+	local spotsWanted = {}
+	for spot in pairs(cfg.towns[2]) do
+		if spot ~= "temple" then
+			spotsWanted[spot] = true
+		end
+	end
+	spotsWanted.descent, spotsWanted.raid = true, true
+	for spot in pairs(spotsWanted) do
+		local id = cfg.court.looks[spot]
+		check(id ~= nil, spot .. ": a look in the court")
+		eq(looks[id], nil, spot .. ": a look no other portal wears")
+		check(next(styles) == nil or styles[id], spot .. ": a portal of the current pair (townportal_config.lua)")
+		looks[id] = spot
+		n = n + 1
+	end
+	eq(n, 10, "ten city portals")
+	check(next(styles) ~= nil, "the styles of townportal_config.lua are read")
+
+	eq(C.court(cfg, nil), nil, "no reader: no court")
+	eq(C.court(cfg, function() return nil end), nil, "a world built before the court")
+	local spots, x = {}, 900
+	for spot in pairs(spotsWanted) do
+		spots[spot] = {x = x, y = 900, z = 7}
+		mkTile(x, 900, 7)
+		x = x + 4
+	end
+	local before = ChaosPlace
+	ChaosPlace = {get = function(name) return name == cfg.court.place and {spots = spots} or nil end}
+	eq(X.inCourt(), spots, "the world's court")
+	local was = #created
+	local got, at = X.place({kind = "hideout", aid = 47700, item = 1387})
+	eq(got, 1, "one Hideout Portal, not one a town")
+	eq(#created, was + 1, "one item")
+	eq(at[1].x, spots.hideout.x, "on its tile of the court")
+	eq(created[#created].id, cfg.court.looks.hideout, "with its own look, whatever the caller's item")
+	eq(X.placed[C.key(spots.hideout)].item, cfg.court.looks.hideout, "the registry holds the look (effect, label, removal)")
+	eq(X.place({kind = "hideout", aid = 47700, item = 1387}), 0, "placed once")
+	-- the town lists do not count: town 1 is the main city of a world
+	eq(X.place({kind = "chronicle", spot = "chronicle_ossuary_stair", aid = 47701, towns = {2}}), 1, "a Chronicle Gate")
+	eq(created[#created].id, cfg.court.looks.chronicle_ossuary_stair, "each gate a look of its own")
+	eq(X.remove(47701), 1, "removed when it closes")
+	local item = mkItem(2148, nil)
+	item.movable = true
+	table.insert(Tile(Position(spots.raid.x, 900, 7)).items, item)
+	eq(X.place({kind = "raid", aid = 47702}), 0, "its tile taken: no portal somewhere else")
+	eq(X.place({kind = "hunt", aid = 47703}), 0, "a kind the court has no tile for: none")
+	ChaosPlace = before
+end
+
 -- the users load the helper and name their kind (source check: one shared helper for every portal near a temple)
 local function src(f)
 	local h = io.open("data/scripts/chaos/" .. f, "r")

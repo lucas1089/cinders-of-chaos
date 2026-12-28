@@ -83,6 +83,27 @@ return {
 	-- Ember Descent portals have their own town lists (raid_config.lua, descent_config.lua portal.townIds).
 	noPortalTowns = {1}, -- Mirewake
 
+	-- O1216 (owner 2026-12-28: "coloque os tps somente na cidade principal. organizando e trocando o sprite de tp pra cada
+	-- coisa"): the portal court of a generated world. Its places name one tile a portal (`place`: {spots = {[kind or spot]
+	-- = {x, y, z}}}, world_campaign.py portal_court). Where a world gives the court, every city portal stands there and
+	-- nowhere else (town lists, noPortalTowns and offsets are not read), each with the look of `looks`: portals of the
+	-- current sprite pair, 3 x 3 with the tile at the lower right (townportal_config.lua uses them too)
+	court = {
+		place = "portal.court",
+		looks = {
+			hideout = 29637, -- the wooden lodge
+			guildhall = 29636, -- the palace with its columns
+			memorial = 29639, -- the star of light
+			chronicle_cinderscar_breach = 29633, -- the purple maze
+			chronicle_ossuary_stair = 29629, -- the old stone gate
+			descent = 29640, -- the gate of fire
+			raid = 29635, -- the demon's mouth
+			worldboss = 29631, -- the blood moon
+			harvest = 29632, -- the poison green gate
+			siege = 29630, -- the golden gate
+		},
+	},
+
 	-- the last resort on any map: the first free tile (ground, nothing on it, no teleport, stairs or house)
 	offsets = {{3, -3}, {-3, -3}, {3, 3}, {-3, 3}, {4, -2}, {-4, -2}, {4, 2}, {-4, 2}, {2, -4}, {-2, -4}, {2, 4}, {-2, 4}},
 }

@@ -57,6 +57,9 @@ DERIVED = ['temple.main', 'town.main', 'invasion.main', 'npc.wandering_paths'] +
 
 # the rooms the world needs: (name pattern, size, purpose, the systems that read it)
 NEEDS = [
+    ('portal.court', 'two rows of 5 portals, 4 tiles apart and 5 between the rows, on a paved square off the streets of '
+     'the main city', 'every portal of the systems, one look each (O1216: {spots = {name = pos}}; without it the portals '
+     'stand by the temples of cityportals_config.lua)', 'cityportals.lua, descent.lua, raid.lua'),
     ('portal.descent.main', '1 free tile with a clear 3 x 3 front, in or beside the main temple',
      'the Ember Descent portal (a portal gallery of 12 alcoves, about 25 x 6 tiles along the temple front, holds it and '
      'the city portals of cityportals_config.lua)', 'descent.lua'),
@@ -103,7 +106,7 @@ NEEDS = [
      'mainquest.lua, questguide.lua'),
 ]
 # the campaign generator gives these rows in the campaign json `places` (world_campaign.campaign_places, O968)
-CAMPAIGN_GIVES = ('portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*', 'brazier.main',
+CAMPAIGN_GIVES = ('portal.court', 'portal.descent.main', 'portal.raid.main', 'xmas.tree', 'gather.*', 'rumour.*', 'brazier.main',
                   'roulette.*')
 
 

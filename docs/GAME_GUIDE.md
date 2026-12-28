@@ -490,7 +490,7 @@ Crafting Bench to open its page.
 
 ### World bosses
 
-Four times a day a portal opens at every temple and one of five colossal bosses waits behind it:
+Four times a day a portal opens in the main city and one of five colossal bosses waits behind it:
 Kaelgor the Infernal Warlord, Skaldra the Rime Queen, the Rotmother, Nyxareth the Void Archon and Vharok the Blood Colossus.
 
 - Each has phases, adds and 15 to 24 million health. It is built for a server, not a party.
@@ -775,7 +775,7 @@ what everyone has contributed this week.
 - **Perks for online members**, small but always on: up to +5% experience and +5% loot, cheaper respecs, a free guild
   hall scroll every day, more Guild Stash space and a guild aura.
 - **Guild bank:** every member can deposit gold; the leader can withdraw it. Every movement is logged.
-- **The guild hall** (from guild level 5): the leader buys it, and members step through the portal next to the temple
+- **The guild hall** (from guild level 5): the leader buys it, and members step through the portal in the main city
   to reach it. Nobody else gets in.
 - **Hall upgrades:** a teleport hub to the hunting grounds, a training room with exercise dummies, a crafting bench,
   a **Guild Stash** shared by the members (with a log of who put in and took out what), a trophy room with your siege
