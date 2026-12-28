@@ -53693,7 +53693,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 400 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 100 monsters of level 400-450 in packs: Gallows Raven, Gibbetwing, Barrow Haunt, Hexwhisker Cat. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 100 monsters of level 400-450 in packs: Gallows Raven, Gibbetwing, Barrow Haunt, Hexwhisker Cat. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (answer the song of the skulls); then it opens and the boss appears.",
 								"Boss: Gaoler Karrow the Keyless (level 500). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 61% to 85%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -53715,7 +53715,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Whoever enters up to level 650 gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -53752,7 +53752,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 700 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 107 monsters of level 700-750 in packs: Webbound Crawler, Shroud Brood, Thornveil Wraith, Gallows Oak, Elite Spider. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 107 monsters of level 700-750 in packs: Webbound Crawler, Shroud Brood, Thornveil Wraith, Gallows Oak, Elite Spider. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (break the nests before they close); then it opens and the boss appears.",
 								"Boss: Ysmera the Shroudmother (level 800). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 52% to 70%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
@@ -53774,7 +53774,7 @@
 						{
 							"h": "Boss chest",
 							"p": [
-								"Every finisher gets the boss chest at the end of a won run, straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
+								"Whoever enters up to level 1000 gets the boss chest at the end of a won run, even after a level won inside; above that the run still counts, but the chest stays shut. It goes straight into the backpack (the inbox when it is full): gold to the bank, pieces of the boss's own gear with at least the rarity below (item find can raise it), at the boss's item level plus the bonus, and orb rolls."
 							],
 							"cols": ["Difficulty", "Gold", "Gear", "Rarity", "Item level", "Orb rolls"],
 							"w": [14, 18, 12, 20, 18, 18],
@@ -53811,7 +53811,7 @@
 							"h": "Overview",
 							"p": [
 								"Generated halls, level 1150 and up, alone (the queue sends one player in). A run lasts 15 min; the speed challenge asks for 6 min.",
-								"1 floor of 104 x 84, 106 monsters of level 1150-1200 in packs: Masque Dancer, Wax Penitent, Black Vixen, Gildguard Revenant, Grave Lantern. The boss room stays shut behind a gate until 85% of them are dead; then it opens and the boss appears.",
+								"1 floor of 104 x 84, 106 monsters of level 1150-1200 in packs: Masque Dancer, Wax Penitent, Black Vixen, Gildguard Revenant, Grave Lantern. The boss room stays shut behind a gate until 85% of them are dead and the mechanism is done (fill the blood basins); then it opens and the boss appears.",
 								"Boss: Cerevane the Waxen Host (level 1250). Its health grows by its own curve, 100% to 225% from difficulty 1 to 6, the other monsters' 59% to 80%; damage, experience, gold and loot follow the difficulty table."
 							]
 						},
