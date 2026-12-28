@@ -13,6 +13,10 @@
 -- the base wrote), Look / Inspect on a right click, sorting, a currency other than gold announced on extended opcode 113
 -- (server data/lib/chaos_npc_currency.lua: the currency's name, icon and the player's balance in it).
 --
+-- Hovering a card shows the item's own tooltip, the plate of the inventory with the price under it (O1242): what it does, its
+-- attributes, who can use it. The window asks on opcode 113, `tip` {cid, name}; the server answers `tip` {cid, name, tip}
+-- (item_tooltip.lua). Without an answer the card shows its plain text: name, price, weight.
+--
 -- Where the data goes: trademodel.lua (cards, limits, totals, the queue), the widgets: tradeview.lua + tradewindow.otui, the
 -- currency and the window geometry: tradewindowlogic.lua. Tests: trademodel_test, tradeview_test, tradewindow_test.
 
@@ -21,6 +25,9 @@ local M = TradeModel
 local V = TradeView
 local OPCODE = 113 -- ChaosOpcodes.npcCurrency (server chaos_constants.lua)
 local MENU_ID = 'npctrade'
+local TIP_DELAY = 60      -- ms of hover before asking the server for the item's tooltip
+local PLAIN_DELAY = 350   -- ms of hover before the plain text, when there is no answer yet
+local TIP_RETRY = 2       -- seconds before a request without an answer is sent again
 
 local window, view, sellAll, session
 local base = {}            -- what was taken from game_npctrade: its functions and the handlers it had connected
@@ -213,6 +220,75 @@ end
 
 local refresh
 
+-- ---------------------------------------------------------------- the item's tooltip on a card
+local hover               -- {w, card, key, ask, plain (events), text (the plain text is on the screen)}
+
+local function tipKey(cid, name) return 'npcshop:' .. tostring(cid) .. ':' .. tostring(name):lower() end
+
+local function clearHover()
+  if not hover then return end
+  local h = hover
+  hover = nil
+  if h.ask then removeEvent(h.ask) end
+  if h.plain then removeEvent(h.plain) end
+  if h.text and g_tooltip and g_tooltip.hide then g_tooltip.hide() end
+  local tt = modules.game_itemtooltip
+  if tt and tt.hideTip then pcall(tt.hideTip, h.w) end
+end
+
+local function showPlain()
+  if not hover or hover.text or not alive(hover.w) then return end
+  if g_tooltip and g_tooltip.displayText then
+    hover.text = true
+    g_tooltip.displayText(hover.w.plainTip)
+  end
+end
+
+-- the item's tooltip when it is known; true when it is on the screen
+local function showItemTip()
+  local tip = hover and st and st.tips[hover.key]
+  local tt = modules.game_itemtooltip
+  if not tip or not alive(hover.w) or not (tt and tt.showTip) then return false end
+  if hover.text then g_tooltip.hide() hover.text = nil end
+  if hover.plain then removeEvent(hover.plain) hover.plain = nil end
+  local ok = pcall(tt.showTip, hover.w, hover.key, tip, { { text = hover.w.priceTip, color = '#e3c04f', sep = true } })
+  return ok
+end
+
+local function askTip()
+  if not hover or not st then return end
+  hover.ask = nil
+  local asked = st.tipAsked[hover.key]
+  if asked and now() - asked < TIP_RETRY then return end
+  local protocol = g_game.getProtocolGame and g_game.getProtocolGame()
+  if not protocol then return end
+  st.tipAsked[hover.key] = now()
+  protocol:sendExtendedOpcode(OPCODE, json.encode({ action = 'tip', data = { cid = itemId(hover.card.item), name = hover.card.item.name } }))
+end
+
+local function onCardHover(w, card, hovered)
+  if not hovered then
+    if hover and hover.w == w then clearHover() end
+    return
+  end
+  clearHover()
+  if not st then return end
+  hover = { w = w, card = card, key = tipKey(itemId(card.item), card.item.name) }
+  if showItemTip() then return end
+  if st.tips[hover.key] == nil then hover.ask = scheduleEvent(askTip, TIP_DELAY) end
+  hover.plain = scheduleEvent(function()
+    if hover then hover.plain = nil end
+    showPlain()
+  end, PLAIN_DELAY)
+end
+
+local function onTip(m)
+  if not st or type(m) ~= 'table' then return end
+  local key = tipKey(m.cid, m.name)
+  st.tips[key] = type(m.tip) == 'table' and m.tip or false
+  if hover and hover.key == key then showItemTip() end
+end
+
 local function selectedCard()
   return st.selectedKey and st.cardsByKey[st.selectedKey] or nil
 end
@@ -226,6 +302,7 @@ refresh = function(rebuild)
   st.cardsByKey = {}
   for _, card in ipairs(all) do st.cardsByKey[card.key] = card end
   if rebuild then
+    clearHover()
     view:setCards(all)
     st.chipSig = nil
   end
@@ -299,6 +376,7 @@ local function toggleFocus(on)
 end
 
 local function hideShop()
+  clearHover()
   if session then session:finish() end
   closeSellAll()
   if alive(window) and window:isVisible() then
@@ -586,6 +664,8 @@ local function relabelShop()
   tabCounts()
   view:setTab(st.tab)
   st.chipSig = nil
+  clearHover()
+  st.tips, st.tipAsked = {}, {} -- the texts of the tooltips are in the language they were asked in
   refresh(true)
 end
 
@@ -595,7 +675,7 @@ local function onOpenNpcTrade(items)
   loadIgnore()
   local p = player()
   st = { tab = M.BUY, items = parseItems(items), owned = {}, money = 0, freeCap = p and p:getFreeCapacity() or 0,
-    search = '', category = 'all', amount = 1, cardsByKey = {}, variants = {} }
+    search = '', category = 'all', amount = 1, cardsByKey = {}, variants = {}, tips = {}, tipAsked = {} }
   -- the player goods come right after this packet: the window waits for them
   session:schedule(showShop)
 end
@@ -627,8 +707,10 @@ local function onInventoryChange()
   if st then refresh() end
 end
 
--- opcode 113: the currency of the shop that opens next, or the balance after a purchase or a sale
+-- opcode 113: the currency of the shop that opens next, or the balance after a purchase or a sale; or an item's tooltip
 local function onCurrency(_, _, buffer)
+  local ok, m = pcall(json.decode, buffer)
+  if ok and type(m) == 'table' and m.action == 'tip' then return onTip(m.data) end
   local spec = L.parseCurrency(buffer, json.decode)
   local what = L.receive(currency, spec, now())
   if what == 'update' and st then refresh() end
@@ -764,6 +846,7 @@ function init()
     trade = doTrade,
     sellAll = openSellAll,
     itemMenu = itemMenu,
+    hover = onCardHover,
     option = function(name, on)
       prefs[name] = on == true
       if name == 'sellEquipped' or name == 'ignoreCapacity' or name == 'bags' then refresh() end
