@@ -43,6 +43,7 @@ import xml.etree.ElementTree as ET
 import area_plan_compile as PC
 import area_plan_core as C
 import campaign_shape as CS
+import campaign_square as SQ
 import world_continent as WCN
 import world_gen as WG
 
@@ -59,10 +60,10 @@ DISTRICT_SIZE = 150           # a district plan's box (phase 2: 200 left wide ro
 QUARTER_KEEP, QUARTER_MOVE = 7, 10   # O1110: a quarter leaves its place in the grid by up to QUARTER_MOVE tiles each way, the
                               # quarters and the plaza at least QUARTER_KEEP apart: streets bend, no town is a chessboard
 STREET_WIDTH = 3              # streets of a large city: plaza to quarter and quarter to neighbouring quarter
-# O1216: the paved square north of a city's plaza holds its crafting tables; the first city's also the roulettes (its west
-# half, the tables under them) and the portal court (its east half)
-TPROOM_SIZE = [19, 11]
-TPROOM_MAIN = [40, 22]
+# O1216: the paved square north of a city's plaza holds its crafting tables; the first city's also the portals of the
+# systems and the roulettes, a bay each (campaign_square.py)
+TPROOM_SIZE = list(SQ.SIZE)
+TPROOM_MAIN = list(SQ.MAIN)
 PLAYERS_PER_COPY = 50         # default players one copy of a zone is made for (the server's cap per copy, later)
 LAST_COPIES = 3               # the last story act (the endgame): 150 players a zone at once, 1 copy of 50 refused the 51st
 POST_COPIES = 3               # O1052: copies of a post-campaign act (150 players a zone at once; instances open by demand)
@@ -568,49 +569,9 @@ def theme_decor(client_pair):
     return out - set(WCN.WALL_IDS) - set(WG.SPECIAL)
 
 
-# O1216 (owner 2026-12-28, "deixe todas as tables juntas, numa área de craft"): the crafting tables of a city stand
-# together on the paved square north of the plaza, off the streets. A table is drawn over 3 x 2 tiles at most, up and left of
-# its tile (CRAFT_PARTS): tables 4 tiles apart, rows 4 apart, a free tile between two tables, two free rows before each row
-CRAFT_COLS = (4, 3, 7)      # tables in a row, best first
-
-
-def craft_size(cols, n):
-    """(width, height) of the paved rectangle for n tables, cols in a row"""
-    return 4 * cols + 1, 4 * -(-n // cols)
-
-
-def craft_spots(rect, n):
-    """the tiles of n tables in the rectangle (x1, y1, x2, y2, z), row by row, a short row in the middle"""
-    x1, y1, x2, _y2, z = rect
-    cols = (x2 - x1) // 4
-    out = []
-    for i in range(n):
-        row, k = divmod(i, cols)
-        short = cols - min(cols, n - row * cols)
-        out.append((x1 + 3 + short * 2 + 4 * k, y1 + 2 + 4 * row, z))
-    return out
-
-
 def rect_tiles(rect, grow=0):
     x1, y1, x2, y2, z = rect
     return {(x, y, z) for x in range(x1 - grow, x2 + grow + 1) for y in range(y1 - grow, y2 + grow + 1)}
-
-
-def craft_lamps(rect):
-    """a lamp at each corner of the crafting area"""
-    x1, y1, x2, y2, z = rect
-    return [(x, y, z) for y in (y1, y2) for x in (x1, x2)]
-
-
-def craft_rect(region):
-    """the crafting area in the middle of a region (x1, y1, x2, y2, z), the first of CRAFT_COLS that fits; None without one"""
-    x1, y1, x2, y2, z = region
-    for cols in CRAFT_COLS:
-        w, h = craft_size(cols, len(CRAFT_ITEMS))
-        if w <= x2 - x1 + 1 and h <= y2 - y1 + 1:
-            x, y = x1 + (x2 - x1 + 1 - w) // 2, y1 + (y2 - y1 + 1 - h) // 2
-            return x, y, x + w - 1, y + h - 1, z
-    return None
 
 
 def pave_city(res, theme, client_pair):
@@ -639,6 +600,9 @@ def pave_city(res, theme, client_pair):
             return False
         return all((i in decor or i in border) and not a for i, a in t['items'])
     ok = {k for k in tiles if can(k)}
+    if 'tproom' in res['zrect']:        # O1216: the square is a full rectangle, no rock of the city's edge in a corner of it
+        ok |= {k for k in rect_tiles(res['zrect']['tproom']) if k in tiles and k not in foot
+               and not any(a for _i, a in tiles[k]['items'])}
     by_foot = {(k[0] + dx, k[1] + dy, k[2]) for k in foot for dx, dy in C.D8}
     street = set()
     yard = {tuple(q) for b in res['buildings'] for q in b.get('yard') or ()}
@@ -1518,9 +1482,9 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
             act, city, cb, ctown = cinfo['act'], cinfo['city'], cinfo['cb'], cinfo['town']
             cplan, cres, _relay, _cleared = res1[('city', ci, city['id'])]
             tp = cres['zrect']['tproom']
-            landing = ((tp[0] + tp[2]) // 2, (tp[1] + tp[3]) // 2, tp[4])
+            landing = SQ.landing(tp, ctown == 1)
             if landing not in cres['walk']:
-                raise WG.WorldError('%s: the teleport room has no walkable middle' % cplan['id'])
+                raise WG.WorldError('%s: the teleport room has no walkable arrival' % cplan['id'])
             crec = dict(id=city['id'], area=cplan['id'], name=city['name'], act=act['id'], cont=ci, town=ctown,
                         landing=landing, districts=[], serves=[], wandering_paths=bool(city.get('wandering_paths')), npcs=[])
             rec['cities'].append(crec)
@@ -2116,7 +2080,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     drop_area_exits(conts, {a['id']: a for a in areas}, tiles)
     # O1216 (owner 2026-12-28, "coloque os tps somente na cidade principal"): no teleport to a hunt, a copy or a quarter in a
     # city: the waypoint opens every hunt (campaign.lua X.enter, X.pickInstance), the quarters are reached on foot
-    # (district_faults). The portals of the systems stand in the first city's court (portal_court)
+    # (district_faults). The portals of the systems stand in the first city's square (campaign_square.py)
     for rec in conts:
         for crec in rec['cities']:
             crec['tp_portals'] = []
@@ -2124,6 +2088,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
     seals = place_waypoints(conts, by_id, tiles, walk, world_npcs, E)
     bfoot.update(tuple(p) for rec in conts for crec in rec['cities'] for p in crec.get('post_floor') or ())
     world_objects, object_places = place_city_objects(conts, by_id, tiles, walk, world_npcs, E, client_pair)
+    bfoot.update(t for rec in conts for crec in rec['cities'] for t in by_id[crec['area']]['res'].get('square') or ())
     world_objects = seals + world_objects
     for rec in conts:
         for hole, ladder, aid in rec['joints']:
@@ -3380,7 +3345,7 @@ def plaza_shown(cities, areas, npcs):
     out = building_feet(res) | set(seal_tiles(c)) | {tuple(p['at']) for p in c.get('tp_portals') or ()}
     out |= {tuple(n['at']) for n in c.get('npcs') or ()} | {tuple(n['at']) for n in npcs if n.get('city') == c['id']}
     out |= {tuple(d) for r in res['buildings'] for d in list(r['door']) + list(r.get('outside') or ())}
-    out |= craft_tiles(res) | {tuple(q) for r in res['buildings'] for q in r.get('yard') or ()}
+    out |= square_tiles(res) | {tuple(q) for r in res['buildings'] for q in r.get('yard') or ()}
     return out | {tuple(c[k]) for k in ('temple', 'landing') if c.get(k)}
 
 
@@ -3615,8 +3580,8 @@ def place_city_npcs(spec, conts, by_id, tiles, walk, E):
 #                 depot chest and inbox: mail, the market, house moves; depot.lua moves an old depot into the stash)
 #   mailbox       2593 (season_config.lua iso.mailboxIds), on the plaza by the depot door
 #   crafting      the base crafting tables (1crafting_mod.lua categoryAIDs; place_marks_config.lua `find` forge): one
-#                 table a category, the item the base map wore for it, together on the paved square north of the plaza
-#                 (craft_rect, craft_spots; O1216)
+#                 table a category, the item the base map wore for it, a bay each on the paved square north of the plaza
+#                 (campaign_square.py; O1216)
 #   dummy         plain exercise dummies 27750 (exercise_config.lua dummies.plain) on the plaza, a protection zone
 #                 (exercise_training.lua trains only from one)
 #   roulette      the five base roulettes (boss_roulette_config.lua and roulette_*_config.lua actionIds;
@@ -3631,12 +3596,8 @@ DUMMIES = 4
 CRAFT_ITEMS = {38820: 26739, 38821: 26620, 38822: 26439, 38823: 29607, 38824: 29613, 38825: 29611, 38826: 29617}
 CRAFT_PARTS = {29607: 29608, 29611: 29608, 29613: 29614}    # O1216: the left piece of a table drawn in two, 2 tiles west
 ROULETTE_ITEMS = {18562: (9825, 14), 18563: (9825, 12), 18564: (9825, 12), 18565: (1945, 5), 18566: (1945, 5)}
-TEMPLE_CLEAR = 5    # a roulette strip keeps this far from the temple tile (the runtime placers' offsets)
-ROULETTE_TRIES = 120  # lever spots tried for the straightest strip
+TEMPLE_CLEAR = 5    # tiles round the temple tile kept free (the runtime placers' offsets)
 OBJECT_GAP = 2      # tiles between two placed objects (a walkable tile always between them)
-COURT_MAX = (15, 9)  # the roulette court is no larger, either way round
-ROULETTE_ROWS = 12  # O1216: rows of the first city's square north of its plaza for the roulettes, the tables below them
-COURT_STEP = 2      # O1216: rows of the roulette court this far apart (a free row to walk between two strips)
 
 
 def _find_aids(kind):
@@ -3665,129 +3626,42 @@ def building_feet(res):
     return {tuple(t) for r in res['buildings'] for t in r['foot']}
 
 
-def craft_tiles(res):
-    """the crafting area of a city with the tile round it"""
-    return rect_tiles(res['craft'], 1) if res.get('craft') else set()
+def square_plan(res, main):
+    """the plan of the square north of a city's plaza (campaign_square.py), None when it does not fit"""
+    rolls = [(aid, ROULETTE_ITEMS[aid][1]) for kind, _w, pairs, _n in required_objects() if kind == 'roulette' for _i, aid in pairs]
+    return SQ.plan(res['zrect']['tproom'], main, rolls if main else ())
 
 
-def craft_faults(city, res, tiles, client_pair, theme='earth'):
-    """[message] of the crafting area (O1216): the tables in their rows on paved ground, nothing else on it but its lamps"""
-    rect = res.get('craft')
-    if not rect:
-        return ['%s: no crafting area' % city['id']]
-    aids = [a for _k, _w, pairs, _n in required_objects() if _k == 'crafting' for _i, a in pairs]
-    spots, out = set(craft_spots(rect, len(aids))), []
-    grounds, lamps = street_grounds(theme, client_pair)
+def square_tiles(res):
+    """the square of a city with the tile round it"""
+    return rect_tiles(res['zrect']['tproom'], 1) if 'tproom' in res['zrect'] else set()
+
+
+def square_faults(city, res, tiles, walk, client_pair, main, theme='earth'):
+    """[message] of the square (O1216): every bay, wall, floor and decoration as planned, the crafting tables in their bays,
+    each whole (CRAFT_PARTS), all of it reached on foot from the arrival"""
+    p = square_plan(res, main)
+    if not p:
+        return ['%s: no room for the square north of the plaza' % city['id']]
+    pairs = {k: v for k, _w, v, _n in required_objects()}
+    out, allowed = [], {}
+    for t, (item, aid) in zip(p['tables'], pairs['crafting']):
+        allowed[t] = {item}
+        if not any(i == item and a.get('aid') == aid for i, a in (tiles.get(t) or dict(items=()))['items']):
+            out.append('no crafting table %d at %s' % (aid, t))
+        if item in CRAFT_PARTS:
+            left = (t[0] - 2, t[1], t[2])
+            allowed[left] = {CRAFT_PARTS[item]}
+            if not any(i == CRAFT_PARTS[item] for i, _a in (tiles.get(left) or dict(items=()))['items']):
+                out.append('the crafting table %d at %s lacks its left piece %d' % (item, t, CRAFT_PARTS[item]))
+    allowed.update({lever: {ROULETTE_ITEMS[a][0]} for a, (lever, _s) in p['rolls'].items()})
     border = WCN.border_pieces_all(client_pair) | WG.surface_border_ids(client_pair)
-    for t in sorted(rect_tiles(rect)):
-        tile = tiles.get(t) or dict(ground=0, items=())
-        if grounds and tile['ground'] not in grounds:
-            out.append('%s: the crafting area is not paved at %s' % (city['id'], t))
-        for i, a in tile['items']:
-            if a.get('aid') in aids and t not in spots:
-                out.append('%s: the crafting table %d at %s is out of its row' % (city['id'], a['aid'], t))
-            elif i in CRAFT_PARTS.values():
-                right = (tiles.get((t[0] + 2, t[1], t[2])) or {}).get('items') or ()
-                if not any(CRAFT_PARTS.get(j) == i for j, _a in right):
-                    out.append('%s: the piece %d at %s has no crafting table' % (city['id'], i, t))
-            elif a.get('aid') not in aids and not (i in (lamps or ()) and t in craft_lamps(rect)) and i not in border:
-                out.append('%s: item %d stands in the crafting area at %s' % (city['id'], i, t))
-        if t in spots and not any(a.get('aid') in aids for _i, a in tile['items']):
-            out.append('%s: the crafting area has no table at %s' % (city['id'], t))
-        for i, _a in tile['items']:
-            left = (tiles.get((t[0] - 2, t[1], t[2])) or {}).get('items') or ()
-            if i in CRAFT_PARTS and not any(j == CRAFT_PARTS[i] for j, _b in left):
-                out.append('%s: the crafting table %d at %s lacks its left piece %d' % (city['id'], i, t, CRAFT_PARTS[i]))
-    return out
-
-
-def court_layouts(rows):
-    """O1216: the ways the roulettes stand together, best first: [{action id: (lever, [strip tile, ...])}] at 0, 0. Rows
-    COURT_STEP apart, the levers in one line and every strip straight from its lever; the two short ones share a row when
-    five rows do not fit; then the same turned (the levers side by side, the strips down)"""
-    rows = sorted(rows, key=lambda r: (-r[1], r[0]))
-
-    def lay(groups):
-        out = {}
-        for y, g in enumerate(groups):
-            x = 0
-            for aid, n in g:
-                out[aid] = ((x, y * COURT_STEP), [(x + 1 + k, y * COURT_STEP) for k in range(n)])
-                x += n + 2
-        return out
-    flat = [lay([[r] for r in rows])]
-    if len(rows) > 2 and rows[-1][1] + rows[-2][1] + 2 <= rows[0][1]:
-        flat.append(lay([[r] for r in rows[:-2]] + [rows[-2:]]))
-    return flat + [{a: ((l[1], l[0]), [(q[1], q[0]) for q in st]) for a, (l, st) in f.items()} for f in flat]
-
-
-def roulette_court(rows, pz, free, ground, anchor, keep=()):
-    """O1216 (owner 2026-12-28, "roletas desorganizadas"): one court for all the roulettes, rows: [(action id, strip length)]
-    -> {action id: (lever, strip)}, {} where no layout of court_layouts() fits. The whole rectangle and the tiles round the
-    levers are free plaza tiles (`free`); of the spots of a layout the one on the most even floor (the fewest tiles of
-    another ground than the court's commonest), then the nearest to `anchor`. No lever and no strip on a tile of `keep`"""
-    z = pz[4]
-    keep = {(t[0], t[1]) for t in keep}
-    ok = {(x, y) for x in range(pz[0] + 1, pz[2]) for y in range(pz[1] + 1, pz[3]) if free((x, y, z))}
-    for lay in court_layouts(rows):
-        cells = {q for l, st in lay.values() for q in [l] + st}
-        w, h = max(q[0] for q in cells) + 1, max(q[1] for q in cells) + 1
-        best = None
-        for y in range(pz[1] + 1, pz[3] - h + 1):
-            for x in range(pz[0] + 1, pz[2] - w + 1):
-                if (x, y) not in ok or not all((x + dx, y + dy) in ok for dy in range(h) for dx in range(w)):
-                    continue
-                if any((x + q[0], y + q[1]) in keep for q in cells):
-                    continue
-                count = {}
-                for dy in range(h):
-                    for dx in range(w):
-                        g = ground((x + dx, y + dy, z))
-                        count[g] = count.get(g, 0) + 1
-                off = w * h - max(count.values())
-                far = abs(2 * x + w - 1 - 2 * anchor[0]) + abs(2 * y + h - 1 - 2 * anchor[1])
-                if best is None or (off, far, y, x) < best:
-                    best = (off, far, y, x)
-        if best:
-            _off, _far, y, x = best
-            return {a: ((x + l[0], y + l[1], z), [(x + q[0], y + q[1], z) for q in st]) for a, (l, st) in lay.items()}
-    return {}
-
-
-# O1216 (owner 2026-12-28, "coloque os tps somente na cidade principal. organizando e trocando o sprite de tp pra cada
-# coisa"): the portals of the systems (cityportals_config.lua `court`: one look each) stand in the first city only, in two
-# rows on the paved square north of its plaza, east of the middle where the street comes in. The ones that always stand
-# are the near row; the far row holds those that open for a while (story areas, events).
-COURT_ROWS = (('chronicle_cinderscar_breach', 'chronicle_ossuary_stair', 'worldboss', 'harvest', 'siege'),
-              ('hideout', 'guildhall', 'memorial', 'descent', 'raid'))
-COURT_GAP = (4, 5)      # tiles from portal to portal: along a row, from row to row (the art covers 3 x 3, up and left)
+    return ['%s: %s' % (city['id'], m) for m in out + SQ.faults(p, tiles, walk, theme, client_pair, allowed, border)]
 
 
 def portal_art(t):
     """the tiles a portal of the court is drawn over (3 x 3 art, its own tile the lower right one)"""
     return {(t[0] - dx, t[1] - dy, t[2]) for dx in range(3) for dy in range(3)}
-
-
-def portal_court(room, free, open_):
-    """{portal: tile} of COURT_ROWS in the east half of the room (x1, y1, x2, y2, z), {} where it does not fit: every tile
-    of each portal and of the row before it (where a player steps from) is free, its art over `open_` tiles (the edge of
-    the paving may lie under it); the block of rows stands in the
-    middle of the room's height, against the middle of the east half"""
-    x1, y1, x2, y2, z = room
-    mid = (x1 + x2) // 2
-    n = max(len(r) for r in COURT_ROWS)
-    w, h = COURT_GAP[0] * (n - 1) + 3, COURT_GAP[1] * (len(COURT_ROWS) - 1) + 4
-    best = None
-    for x in range(mid + 1, x2 - w + 2):
-        for y in range(y1, y2 - h + 2):
-            out = {k: (x + 2 + i * COURT_GAP[0], y + 2 + j * COURT_GAP[1], z)
-                   for j, r in enumerate(COURT_ROWS) for i, k in enumerate(r)}
-            need = set(out.values()) | {(t[0] + dx, t[1] + 1, z) for t in out.values() for dx in (-1, 0)}
-            if all(free(q) for q in need) and all(open_(q) for t in out.values() for q in portal_art(t)):
-                far = (abs(2 * x + w - 1 - (mid + 1 + x2)), abs(2 * y + h - 1 - (y1 + y2)), y, x)
-                if best is None or far < best[0]:
-                    best = (far, out)
-    return best[1] if best else {}
 
 
 def court_tiles(places):
@@ -3847,48 +3721,6 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E, client_pair=Non
                     return False
                 return all(max(abs(t[0] - p[0]), abs(t[1] - p[1])) >= gap for p in placed)
 
-            def on_strip(s):
-                """a strip tile: free and walkable in the plaza, off the NPCs, doors and the other objects"""
-                return (pz[0] + 1 <= s[0] <= pz[2] - 1 and pz[1] + 1 <= s[1] <= pz[3] - 1 and free_tile(s)
-                        and max(abs(s[0] - tp_[0]), abs(s[1] - tp_[1])) >= TEMPLE_CLEAR
-                        and all(max(abs(s[0] - b[0]), abs(s[1] - b[1])) >= 2 for b in busy + doors + placed))
-
-            def strip_path(lever, n, budget=4000):
-                """n strip tiles in a row of side by side tiles (straight where it can, turning round what stands in
-                the way) starting next to the lever, or None"""
-                seen = [0]
-
-                def ok(q, path):
-                    return q != lever and q not in path and on_strip(q)
-
-                def walk_on(path, d):
-                    if len(path) == n:
-                        return list(path)
-                    seen[0] += 1
-                    if seen[0] > budget:
-                        return None
-                    h = path[-1]
-                    for nd in (d, (d[1], d[0]), (-d[1], -d[0])):
-                        q = (h[0] + nd[0], h[1] + nd[1], z)
-                        if ok(q, path):
-                            path.append(q)
-                            r = walk_on(path, nd)
-                            if r:
-                                return r
-                            path.pop()
-                    return None
-                for dx, dy in C.D8:
-                    s0 = (lever[0] + dx, lever[1] + dy, z)
-                    if not ok(s0, ()):
-                        continue
-                    for d in ((1, 0), (0, 1), (-1, 0), (0, -1)):
-                        seen[0] = 0
-                        r = walk_on([s0], d)
-                        if r:
-                            return r
-                return None
-            _g, lamps = street_grounds(rec['theme'], client_pair)
-
             def cands(anchor):
                 ts = [(x, y, z) for x in range(pz[0] + 1, pz[2]) for y in range(pz[1] + 1, pz[3])]
                 ts.sort(key=lambda t: (max(abs(t[0] - anchor[0]), abs(t[1] - anchor[1])), t[1], t[0]))
@@ -3907,44 +3739,34 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E, client_pair=Non
             tp_ = crec['temple']
             corner = max(corners, key=lambda c: (abs(c[0] - tp_[0]) + abs(c[1] - tp_[1]), c[1], c[0]))
             other = (pz[0] + pz[2] - corner[0], corner[1])
-            anchor = (pz[0] + pz[2] - other[0], pz[1] + pz[3] - other[1], z)
-            # the roulettes of the main city stand together (roulette_court): in the paved square north of the plaza, which has
-            # no portal left where the city has no quarter (its middle, the landing, stays free); else on the plaza
-            court = {}
-            room = cres['zrect']['tproom']
-            mid = (room[0] + room[2]) // 2
-            # the crafting tables: the middle of the square, in the first city its south-west quarter
-            tables = req['crafting'][1]
-            cres['craft'] = area = craft_rect((room[0], room[1] + ROULETTE_ROWS, mid, room[3], z) if first else room)
-            spots = craft_spots(area, len(tables)) if area else []
-            if not spots or not all(free_tile(q) for t in spots for q in (t, (t[0] - 2, t[1], z))):
-                E('%s: no room for the crafting area on the square north of the plaza' % crec['area'])
+            # O1216: the square north of the plaza: a bay for every crafting table, in the first city for every portal and
+            # roulette too (campaign_square.py)
+            border = WCN.border_pieces_all(client_pair) | WG.surface_border_ids(client_pair)
+            p = square_plan(cres, first)
+
+            def bare(t):
+                tile = tiles.get(t)
+                return bool(t in walk and tile and tile.get('flags', 0) & PC.FLAG_PZ and t not in indoors and t not in busy
+                            and all(i in border and not a for i, a in tile['items']))
+            used = p and set(SQ.pieces(p, rec['theme'], client_pair)) | {q for _l, st in p['rolls'].values() for q in st}
+            if not p or not all(bare(t) for t in used):
+                E('%s: no room for the square north of the plaza%s' % (crec['area'], ': %s' % sorted(
+                    t for t in used if not bare(t))[:4] if p else ''))
+                p = None
             else:
-                for (item, aid), t in zip(tables, spots):
+                cres['square'] = SQ.lay(p, tiles, walk, rec['theme'], client_pair, border)
+                for (item, aid), t in zip(req['crafting'][1], p['tables']):
                     put('crafting', item, aid, t)
                     if item in CRAFT_PARTS:
                         tiles[(t[0] - 2, t[1], z)]['items'].append((CRAFT_PARTS[item], {}))
-                for t in craft_lamps(area):
-                    if lamps and free_tile(t):
-                        put('craft_lamp', lamps[0], 0, t)
-            if first:
-                rows = [(aid, ROULETTE_ITEMS[aid][1]) for _i, aid in req['roulette'][1]]
-                west = (room[0], room[1], mid, room[1] + ROULETTE_ROWS - 1, z)      # the portal court: the east half
-                court = roulette_court(rows, west, free_tile, lambda t: tiles[t]['ground'],
-                                       ((room[0] + mid) / 2, room[1] + ROULETTE_ROWS / 2), keep=[crec['landing']])
-                court = court or roulette_court(rows, pz, on_strip, lambda t: tiles[t]['ground'], anchor)
-            for lever, strip in court.values():
-                placed += [lever] + strip
-            if first:
-                taken_ = set(placed) | set(busy)
-                spots = portal_court(room, lambda t: free_tile(t) and t not in taken_,
-                                     lambda t: t in walk and t not in taken_ and t not in indoors)
-                if not spots:
-                    E('%s: no room for the portal court north of the plaza' % crec['area'])
-                else:
-                    places['portal.court'] = dict(spots={k: dict(zip('xyz', t)) for k, t in sorted(spots.items())})
+                for item, aid in req['roulette'][1] if first else ():
+                    lever, strip = p['rolls'][aid]
+                    put('roulette', item, aid, lever, strip=[list(q) for q in strip])
+                    places['roulette.%d' % aid] = dict(lever=dict(zip('xyz', lever)), strip=[dict(zip('xyz', q)) for q in strip])
+                if first:
+                    places['portal.court'] = dict(spots={k: dict(zip('xyz', t)) for k, t in sorted(p['portals'].items())})
                     for k in ('descent', 'raid'):
-                        places['portal.%s.main' % k] = list(spots[k])
+                        places['portal.%s.main' % k] = list(p['portals'][k])
             # the mailbox by the depot door
             if depot and depot['door']:
                 d = tuple(depot['door'][0])
@@ -3960,41 +3782,6 @@ def place_city_objects(conts, by_id, tiles, walk, world_npcs, E, client_pair=Non
                     E('%s: no free plaza tile for exercise dummy %d' % (crec['area'], k + 1))
                     break
                 put('dummy', DUMMY, 0, t)
-            # a roulette the court has no room for: a lever of its own and a strip beside it (walkable: the prizes roll on
-            # it), OBJECT_GAP + 1 from the next, round the fourth corner of the plaza
-            if first:
-                for item, aid in req['roulette'][1]:
-                    n = ROULETTE_ITEMS[aid][1]
-                    if aid in court:
-                        t, strip = court[aid]
-                        put('roulette', item, aid, t, strip=[list(s) for s in strip])
-                        places['roulette.%d' % aid] = dict(lever=dict(x=t[0], y=t[1], z=z),
-                                                           strip=[dict(x=s[0], y=s[1], z=z) for s in strip])
-                        continue
-                    got = None
-                    # the straightest strip of the first ROULETTE_TRIES levers that fit, then the nearest
-                    tried = 0
-                    for t in cands(anchor):
-                        if tried >= ROULETTE_TRIES:
-                            break
-                        if fits(t, OBJECT_GAP + 1):
-                            strip = strip_path(t, n)
-                            if strip:
-                                tried += 1
-                                turns = sum(1 for k in range(1, n - 1) if (strip[k][0] - strip[k - 1][0], strip[k][1] - strip[k - 1][1])
-                                            != (strip[k + 1][0] - strip[k][0], strip[k + 1][1] - strip[k][1]))
-                                if got is None or turns < got[2]:
-                                    got = (t, strip, turns)
-                                if turns == 0:
-                                    break
-                    if not got:
-                        E('%s: no free plaza line for the roulette %d (%d tiles)' % (crec['area'], aid, n))
-                        continue
-                    t, strip, _turns = got
-                    put('roulette', item, aid, t, strip=[list(s) for s in strip])
-                    placed.extend(strip)
-                    places['roulette.%d' % aid] = dict(lever=dict(x=t[0], y=t[1], z=z),
-                                                       strip=[dict(x=s[0], y=s[1], z=z) for s in strip])
             first = False
     return objects, places
 
@@ -4009,10 +3796,10 @@ def object_tiles(objects):
 
 
 def court_faults(city, res, places, tiles, walk, objects=()):
-    """[message] of the portal court (O1216): every portal of COURT_ROWS on a free walkable tile of the square north of the
+    """[message] of the portal court (O1216): every portal of campaign_square.PORTALS on a free walkable tile of the square north of the
     first city's plaza, none drawn over another, an object, a building, the seal or a portal of the city"""
     spots = (places.get('portal.court') or {}).get('spots') or {}
-    out = ['%s: the portal court has no tile for %s' % (city['id'], k) for r in COURT_ROWS for k in r if k not in spots]
+    out = ['%s: the portal court has no tile for %s' % (city['id'], k) for r in SQ.PORTALS for k in r if k not in spots]
     x1, y1, x2, y2, z = res['zrect']['tproom']
     busy = building_feet(res) | set(objects) | set(seal_tiles(city)) | {tuple(p['at']) for p in city.get('tp_portals') or ()}
     art = {}
@@ -4049,7 +3836,7 @@ def district_faults(city, walk):
 def object_faults(world):
     """[message]: every object of required_objects() in every city it belongs to (in the city's area, the item with its
     action id, the count), each with a walkable tile beside it and none in a building; the roulettes' strips in the world
-    places, straight, the roulettes together (O1216); the Christmas tree hiding no NPC, object, seal, portal or door"""
+    places, straight; the square as planned (O1216); the Christmas tree hiding no NPC, object, seal, portal or door"""
     out = []
     cam = world['campaign']
     tiles, walk = world['tiles'], world['walk']
@@ -4058,12 +3845,11 @@ def object_faults(world):
     places = cam.get('places') or {}
     for ci, c in enumerate(cities):
         res = by_id[c['area']]['res']
-        out.extend(craft_faults(c, res, tiles, world.get('client_pair'), next(
+        out.extend(square_faults(c, res, tiles, walk, world.get('client_pair'), not ci, next(
             (k['theme'] for k in world.get('conts') or () if k['id'] == c.get('cont')), 'earth')))
         out.extend(district_faults(c, walk))
         own = set(res['tiles'])
         feet = building_feet(res)
-        courts = []
         have = {}
         for t in own:
             tile = tiles.get(t)
@@ -4101,14 +3887,6 @@ def object_faults(world):
                         out.append('%s: the strip of the roulette %d runs into a building' % (c['id'], aid))
                     if len({q[0] for q in strip}) > 1 and len({q[1] for q in strip}) > 1:
                         out.append('%s: the strip of the roulette %d is no straight line' % (c['id'], aid))
-                    courts.append((lever['x'], lever['y'], strip))
-        # O1216: the roulettes stand together, their strips side by side
-        if courts:
-            xs = [q[0] for _x, _y, st in courts for q in st] + [x for x, _y, _s in courts]
-            ys = [q[1] for _x, _y, st in courts for q in st] + [y for _x, y, _s in courts]
-            size = sorted((max(xs) - min(xs) + 1, max(ys) - min(ys) + 1))
-            if size[1] > COURT_MAX[0] or size[0] > COURT_MAX[1]:
-                out.append('%s: the roulettes lie scattered over %d x %d tiles' % (c['id'], size[1], size[0]))
     if cities:
         out.extend(court_faults(cities[0], by_id[cities[0]['area']]['res'], places, tiles, walk, object_tiles(cam.get('objects') or ())))
     tree = places.get('xmas.tree')

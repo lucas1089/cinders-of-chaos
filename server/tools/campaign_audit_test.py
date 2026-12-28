@@ -281,10 +281,10 @@ for z in cam['zones']:   # O1197: a seal beside the start of every copy, never u
                    for _i, a in world['tiles'].get(t, {'items': ()})['items']), '%s: no exit portal beside the seal (O1216)' % cp['area'])
 ok(not [p for c in cam['cities'] for p in c['tp_portals']], 'no portal to a hunt or a quarter in a city (O1216)')
 # O1216 (owner 2026-12-28): the portals of the systems in one court of the first city, the tables of every city together
-ok(sorted(pl['portal.court']['spots']) == sorted(k for r in WC.COURT_ROWS for k in r), 'the portal court holds every portal')
+ok(sorted(pl['portal.court']['spots']) == sorted(k for r in WC.SQ.PORTALS for k in r), 'the portal court holds every portal')
 ok(not WC.object_faults(world), 'object_faults is empty on the small world: %s' % WC.object_faults(world)[:3])
 ok(all(len({tuple(o['at']) for o in cam['objects'] if o['city'] == c['id'] and o['kind'] == 'crafting'}
-           & WC.rect_tiles(areas[c['area']]['res']['craft'])) == 7 for c in cam['cities']), 'seven tables in the crafting area of every city')
+           & set(WC.square_plan(areas[c['area']]['res'], c is cam['cities'][0])['tables'])) == 7 for c in cam['cities']), 'seven tables in the bays of every city')
 ok(all(any(a.get('aid') == 47951 for _i, a in world['tiles'][tuple(e)]['items']) for e in cam['exits']), 'every way back named is a portal of the map')
 # run 50917783128: no moveable item on a house tile (the engine drops it at load: "Moveable item ... in house")
 _mov = WG.house_movables()

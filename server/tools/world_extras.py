@@ -298,12 +298,12 @@ def portal_spot(world, city, taken):
     # O1216: nor on the city's objects: the strips of the roulettes are open floor and may lie round the arrival
     cam = world.get('campaign') or {}
     busy += sorted(WC.object_tiles(cam.get('objects') or ()))
-    # nor on the portal court, whose portals the server lays at its start (cityportals.lua)
-    busy += sorted(WC.court_tiles(cam.get('places') or {}))
+    # nor on the square with the bays of the tables, the portals and the roulettes
+    square = next((WC.square_tiles(a['res']) for a in world['areas'] if a['id'] == city.get('area')), set())
     seen, line = {start}, [start]
     for t in line:
         clear = all(max(abs(t[0] - b[0]), abs(t[1] - b[1])) > 2 for b in busy if b[2] == t[2])
-        if clear and all((t[0] + i, t[1] + j, t[2]) in walk and WG.plain(tiles, (t[0] + i, t[1] + j, t[2]))
+        if clear and t not in square and all((t[0] + i, t[1] + j, t[2]) in walk and WG.plain(tiles, (t[0] + i, t[1] + j, t[2]))
                          and (t[0] + i, t[1] + j, t[2]) not in world['house_of'] for i in (-1, 0, 1) for j in (-1, 0, 1)):
             return t
         for i, j in ((0, -1), (-1, 0), (1, 0), (0, 1)):

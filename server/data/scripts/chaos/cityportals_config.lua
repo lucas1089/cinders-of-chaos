@@ -85,7 +85,7 @@ return {
 
 	-- O1216 (owner 2026-12-28: "coloque os tps somente na cidade principal. organizando e trocando o sprite de tp pra cada
 	-- coisa"): the portal court of a generated world. Its places name one tile a portal (`place`: {spots = {[kind or spot]
-	-- = {x, y, z}}}, world_campaign.py portal_court). Where a world gives the court, every city portal stands there and
+	-- = {x, y, z}}}, campaign_square.py). Where a world gives the court, every city portal stands there and
 	-- nowhere else (town lists, noPortalTowns and offsets are not read), each with the look of `looks`: portals of the
 	-- current sprite pair, 3 x 3 with the tile at the lower right (townportal_config.lua uses them too)
 	court = {

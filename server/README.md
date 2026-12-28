@@ -47596,19 +47596,21 @@ Owner 2026-12-28, playing: photos of nine places of the campaign world.
 - **One way to travel.** The square north of the plaza had a portal to each copy of each hunt, and each hunt an exit portal beside its seal.
   The waypoint reaches every hunt and every copy, so both are gone. The quarters of a city are reached on foot, so their portals are gone
   too (`district_faults` holds the way).
-- **The portals of the systems in one court** (owner: "coloque os tps somente na cidade principal"). The server laid the ten portals of
-  `cityportals_config.lua` round every temple. The world names a tile for each in the first city now (`portal_court`, place
-  `portal.court`): two rows in the east half of the paved square north of the plaza. Each has a portal look of its own (`court.looks`).
-  A world without the place keeps the portals round the temples. `court_faults` refuses a portal over another, an object or a building.
-- **The crafting tables together** (owner: "deixe todas as tables juntas, numa área de craft"): seven tables in two rows on that square
-  in every city, a lamp at each corner (`craft_rect`, `craft_spots`). The square is paved and holds no plant. The place marks and the
-  quest guide find the tables by action id, so they follow. Three tables are drawn by two items: `CRAFT_PARTS` lays the second one two
-  tiles west. `craft_faults` refuses a table out of its row, a missing piece, other items and bare ground.
+- **The square of bays** (owner: "coloque os tps somente na cidade principal", "deixe todas as tables juntas, numa área de craft",
+  "um do lado do outro, mas separando com paredes"). `campaign_square.py` plans the paved square north of the plaza: rows of bays with a
+  back wall, side walls, a floor and a hanging of their own. Every city has a bay for each of its seven crafting tables. The first city
+  has a bay for each of the ten portals of `cityportals_config.lua` and a lane for each of the five roulettes too, with an avenue of coal
+  basins between the two halves, bushes and statues. The walls follow the land (brick, sky stone, dark stone).
+  - The server laid the portals round every temple. The world names a tile for each now (place `portal.court`), and each has a look of
+    its own (`court.looks`). A world without the place keeps the portals round the temples.
+  - Three tables are drawn by two items: `CRAFT_PARTS` lays the second one two tiles west. The place marks and the quest guide find the
+    tables by action id, so they follow.
+  - No rock of the city's edge stands in the square, and a traveller arrives on its avenue. `square_faults` refuses anything that is not
+    in the plan, a table without its piece, and a bay no one reaches on foot. `court_faults` refuses a portal over another or an object.
+  - The portal of a map sent from the Forge keeps off the square.
 - **A house for Warden Ysolde** (owner: "npc no meio do nada"), in all seven cities: prefab `post_arms.json`, she stands in the paved yard
   before its door. The planner's prefab field `yard` (0-7 rows) keeps that ground open.
-- **The roulettes in one court** (`roulette_court`): five straight strips side by side in the west of that paved square, the arrival tile
-  free. No object of a city stands in a building any more. `object_faults` refuses a bent strip, roulettes
-  apart and an object in a building. The portal of a map sent from the Forge keeps off the roulettes and the portal court.
+- **No object in a house.** A roulette strip ran through a building. `object_faults` refuses a bent strip and an object in a building.
 - **The Christmas tree hides nobody.** Its picture covers 6 x 6 tiles up and to the left (`tree_cover`). `campaign_places` takes a place where
   that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
 - **The black at the edge of the sea and round the caves.** The engine sends 14 x 10 tiles round the player and one more on two sides; the
@@ -47888,11 +47890,11 @@ objects scripts create at runtime.
 - its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
   and reader and `world_gen.py` carry it);
 - a mailbox near the depot door;
-- the seven crafting tables together on the paved square north of the plaza (O1216);
+- the seven crafting tables, a bay each on the paved square north of the plaza (`campaign_square.py`, O1216);
 - four dummies near the other corner.
 
-The main city also gets the five roulettes: a lever and a straight strip of 14, 12, 12, 5 and 5 free tiles beside it, all in one
-court on that square (`roulette_court`, O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+The main city also gets the five roulettes: a lever and a straight strip of 14, 12, 12, 5 and 5 free tiles beside it, a
+lane each on that square (O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 
