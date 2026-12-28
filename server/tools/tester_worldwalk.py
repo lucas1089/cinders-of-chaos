@@ -2127,8 +2127,6 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
                           'tree': state.get('tree', [])[trees:]})
-        if not ok and region['id'] == 'story' and ex.name in state.get('route_end', {}):
-            result['last_route_obstacle'] = state['route_end'][ex.name]
         if region['id'] == 'story':
             result.update(route_report(state, ex.name))
         state.pop('pending_supplies', None)
@@ -2346,8 +2344,6 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
                 name = getattr(ex, 'name', '')
                 extra = {'end': list(at) if at else None, 'step_events': dict(getattr(io, 'step_events', {})),
                          'supplies': state.pop('pending_supplies', {})}
-                if name in state.get('route_end', {}):
-                    extra['last_route_obstacle'] = state['route_end'][name]
                 extra.update(route_report(state, name))
                 row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
                     name, io.now() - watch['at'], extra=extra)
@@ -2385,7 +2381,7 @@ def story_cut(state, region, bot='', io=None):
     if t is not None and io is not None:
         fold_walk(state, io, t)   # its retreats until the cut
     if t is not None and t['key'] not in state['done']:
-        row(state, t, 'fail', 'the walk was cut: death or disconnect', bot)
+        row(state, t, 'fail', 'the walk was cut: death or disconnect', bot, extra=route_report(state, bot))
 
 
 def potion_flow(rows):
@@ -2816,13 +2812,16 @@ async def mend_leg(io, state, router, name, at, left, wp, spots, avoid):
 
 
 def route_report(state, name):
-    """O1261: what a report row says of the walk of `name`: the legs done in order and the legs that ended "no path" with their cause"""
-    out = {}
-    if state.get('route_legs', {}).get(name):
-        out['route_legs'] = state['route_legs'][name]
-    if state.get('route_blocks', {}).get(name):
-        out['route_blocks'] = state['route_blocks'][name]
-    return out
+    """O1261: what the story row of the target `name` was on says of its walk, whatever ended it (the clock and a cut too): the legs done in
+    order, the legs that ended "no path" with their cause ([]: none) and the last leg that gave out (None: none did)"""
+    return {'route_legs': state.get('route_legs', {}).get(name) or {'done': 0, 'last': []},
+            'route_blocks': state.get('route_blocks', {}).get(name) or [],
+            'last_route_obstacle': state.get('route_end', {}).get(name)}
+
+
+def story_end_note(outcome):
+    """what a story bot says while it waits in the temple: "through" only when every target is ok (story_outcome 'done')"""
+    return 'its story is through' if outcome == 'done' else 'its story ended (%s)' % (outcome or 'no outcome')
 
 
 async def wait_pack(io, state, router, wp=None):
@@ -3722,7 +3721,10 @@ def not_reached(state, regions, bot=''):
             if r['id'] == 'story' and state['done'].get(t['key']) == 'fail':
                 failed = True
             if t['key'] not in state['done']:
-                row(state, t, 'skip', 'not reached: an earlier target failed' if failed else 'not reached: the run ended first', bot, 0, 0)
+                # the target a story bot was on when the clock ran out: its walk so far, not only "not reached"
+                walked = route_report(state, bot) if r['id'] == 'story' and t['key'] == state.get('current') else None
+                row(state, t, 'skip', 'not reached: an earlier target failed' if failed else 'not reached: the run ended first', bot, 0, 0,
+                    extra=walked)
                 state['done'][t['key']] = 'not reached'
                 left += 1
     state['not_reached'] = state.get('not_reached', 0) + left   # a story run folds each bot's own first (story_fold)

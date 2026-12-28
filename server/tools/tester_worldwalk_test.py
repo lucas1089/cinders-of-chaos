@@ -4214,6 +4214,8 @@ try:
     eq((summary['not_reached'], summary['fail'], summary['potions']),
        (1, 0, {'first': [100, 99], 'last': [100, 65], 'bought': [0, 100], 'used': [0, 134], 'open': True}),
        'a timeout preserves measured supplies and still skips the target')
+    eq([(r['result'], r['route_blocks'], r['last_route_obstacle'], r['route_legs']['done']) for r in st['rows']], [('skip', [], None, 0)],
+       'O1261: a row cut by the clock has the route fields, empty when no leg gave out')
 
     old_camp = W.camp_supplies
     try:
@@ -5136,6 +5138,25 @@ eq(taken_walk(12.0, fixes=0)[0], 'no path', 'the walk gave up at once before')
 _how, _st, _io = taken_walk(10 ** 9)
 ok(_how != 'foot' and _st['routes']['leg_waits'] <= W.LEG_FIXES and _io.clock < 180, 'a tile taken for good: the waits are bounded (%s, %d s)' % (_how, _io.clock))
 ok(any('O1261' in l for l in W.report_lines(_st)), 'the report has the line of the mended legs')
+
+
+# O1261: the clock, a stuck watch or a cut ends the target: its row keeps where the walk gave out and why (QA review of #1047)
+_blocks = [{'bot': 'R', 'from': [5, 5, 7], 'to': [12, 5, 7], 'why': 'taken', 'tile': [6, 5, 7], 'who': 'player', 'wait': 3.0}]
+_two = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': (0, 5, 7), 'targets': [dict(far_target(x=30 + i), key='act:x:%d' % i) for i in range(2)]}
+for _end in ('clock', 'cut'):
+    _st = W.new_state([_two], {})
+    _st.update(current='act:x:0', route_blocks={'R': _blocks}, route_end={'R': [[5, 5, 7], [12, 5, 7], 'no path']},
+               route_legs={'R': {'done': 1, 'last': [[5, 5, 7]]}})
+    if _end == 'cut':
+        W.story_cut(_st, _two, 'R')
+    W.story_fold(W.new_state([], {}), {'state': _st, 'region': _two, 'outcome': 'ended'}, 'R')
+    _r, _next = _st['rows']
+    eq((_r['result'], _r['route_blocks'], _r['last_route_obstacle'], _r['route_legs']['done']),
+       ('skip' if _end == 'clock' else 'fail', _blocks, [[5, 5, 7], [12, 5, 7], 'no path'], 1), _end + ': the row keeps the route')
+    ok('route_blocks' not in _next, _end + ': a target the bot never set out for has none')
+eq([W.story_end_note(o) for o in ('done', 'failed', 'ended', 'stuck', 'cut', 'refused', None)],
+   ['its story is through'] + ['its story ended (%s)' % o for o in ('failed', 'ended', 'stuck', 'cut', 'refused', 'no outcome')],
+   'only a bot that did every target is through its story')
 
 
 if FAILS:

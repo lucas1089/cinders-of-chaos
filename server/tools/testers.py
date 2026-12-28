@@ -11197,9 +11197,9 @@ async def worldwalk_do(self, clock):
             clock['stop'] = True   # every bot is through its story: the run ends
             return outcome
         if mine is not None and not mine.get('home'):
-            # a bot through its story waits in the temple (a protection zone), not in the boss room or at the spot it was stuck on
-            mine['home'] = await self.go_town(clock, 'its story is through: waits in the temple')
-        await self.stroll(clock, WORLDWALK_REST, 'its story is through: waits for the other bots')
+            # a bot whose story ended waits in the temple (a protection zone), not in the boss room or at the spot it was stuck on
+            mine['home'] = await self.go_town(clock, TWW.story_end_note(mine['outcome']) + ': waits in the temple')
+        await self.stroll(clock, WORLDWALK_REST, TWW.story_end_note(mine and mine['outcome']) + ': waits for the other bots')
         return outcome
     if not getattr(self, 'worldwalk_opened', False):
         r = await io.helper('campaign open', 'campaign', TWW.ANSWER)

@@ -12952,8 +12952,11 @@ Now `mend_leg` looks at a leg that ended "no path" on the bot's own floor:
 
 At most `LEG_FIXES` 30 in one walk (the act I route in the replica, with a retreat every 40 to 90 steps, took 17 to 32 over its tries), apart from `REPLANS`. A monster beside the bot is still the fight wait's (O1011). The engine's node limit
 is unchanged and no teleport is used. A story row has `route_legs` (`done`, and the `last` 60 waypoints reached, in order) and `route_blocks`
-(`from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
-the kind of a creature, not its name). The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
+(empty when no leg ended so;
+`from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
+the kind of a creature, not its name). `last_route_obstacle` is the last leg that gave out, or null. All three are in the row whatever ended
+the target: the clock (a skip row) and a cut walk too. A bot in the temple says "its story is through" only when every target is ok, else
+"its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
 three long legs for the test.
 
 ### World walk on a wide stair (O1017)
