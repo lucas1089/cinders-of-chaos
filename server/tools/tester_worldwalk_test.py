@@ -2615,6 +2615,7 @@ for left, bank, arrivals in [(100, 10000, [200, 300]), (125, 8750, [200, 300]),
 
 
 eq([t['shop']['mana_target'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [300, 500], 'extra stock only on the Act I trip')
+eq([t['shop']['shield_reserve'] for t in planned if 'shop' in t and 'enough' not in t['shop']], [500, 1200], 'O1261: the shield reserve of the prologue and of Act I')
 # The Well Ghoul and the walk to Ysolde consumed all 300 mana potions in run 51693635214.
 for bank, room, orders in [(8448, 200, [100, 28]), (2000, 200, []), (2049, 200, []),
                             (2050, 200, [1]), (8448, 80, [80]), (50000, 300, [100, 100])]:
@@ -2671,13 +2672,13 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100,
     eq(_early.bag['bank'], 16365 - sum(_orders) * 50, 'reserve paid from the existing balance')
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
-for bank, slots, role, end in [(62000, 5, 'shield', 800), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
+for bank, slots, role, end in [(62000, 9, 'shield', 1200), (62000, 5, 'shield', 1000), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
                                (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
     shopper.bag = dict(slots=slots, free=1708600, bank=bank)
-    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 801, 100)]
+    shopper.inventory = [(100, 500)] * 2 + [(100, n) for n in range(600, 1201, 100)]
     report = {}
     asyncio.run(W.camp_supplies(shopper, shopper, W.new_state([], {}), planned[6]['shop'], report))
     eq(report.get('after', report['before']), (100, end), 'the whole reserve before the gear budget, with GEAR_KEEP left')
@@ -4785,6 +4786,16 @@ _far = FarHunt(_CAMPOS, 498, 44028, per_kill=16)
 _, _rec = _far.run(far_step(_CAMPOS))
 eq([(a > 312, b >= 0, c, d > 400) for (a, b), (c, d) in [_far.log or ((0, 0), (0, 0))]], [(True, True, 800, True)], 'left with the way paid, came back full: %r' % (_far.log,))
 eq([(r['kills'] > 0, r['gain'] >= W.RESTOCK_POTIONS) for r in (_rec.get('far_trips') or [])], [(True, True)], 'the row says why it left')
+
+# O1261: the Act I reserve of 1,200: more left at the hunt after a trip, and the hunt at Minas ends (with 800 the potions ran out)
+for _name, _at, _mana, _old in [('Campos', _CAMPOS, 498, 'foot'), ('Minas', _MINAS, 425, 'credit shield potions out')]:
+    _left = []
+    for _reserve in (800, 1200):
+        _far = FarHunt(_at, _mana, 10 ** 6, per_kill=16)
+        _how, _rec = _far.run(far_step(_at, _reserve))
+        eq((_how, _far.dry_tiles), (_old if _reserve == 800 else 'foot', 0), '%s with a reserve of %d' % (_name, _reserve))
+        _left.append(_far.log[1][1] if _far.log else 0)   # held back at the hunt
+    ok(_left[1] >= _left[0] + 350, '%s: back at the hunt with %s' % (_name, _left))
 
 # Minas: a full 800 is back with about 431, 22 over the count that sends it home. Correct and nearly useless: TRIP_MAX ends it.
 _far = FarHunt(_MINAS, 425, 10 ** 6, per_kill=4, need=10 ** 6)

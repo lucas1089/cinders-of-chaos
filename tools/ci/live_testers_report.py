@@ -423,7 +423,7 @@ def merge_markdown(m):
     t = m['totals']
     fled = sum(a.get('done_after_flee', 0) for a in m['acts'])
     fast = [act_name(a['act']) for a in m['acts'] if a.get('xp_rate', '1') != '1']
-    out = ['## Campaign matrix (Mystic story by act)', '',
+    out = ['## Campaign matrix (%s story by act)' % (', '.join(sorted({b['class'] for b in m['bots'] if b.get('class')})) or 'Mystic'), '',
            '%d jobs, %d bots: **%d through their act** (%.0f %%), %d deaths in the story (%d in the whole session), %d stuck.' % (
                t['jobs'], t['bots'], t['done'], 100.0 * t['done'] / t['bots'] if t['bots'] else 0.0, t['deaths'], t['deaths_session'], t['stuck']), '',
            '%d of those through came through only after a last-resort flee. Experience: %s.' % (
@@ -436,11 +436,11 @@ def merge_markdown(m):
             cell(act_name(a['act']) if isinstance(a['act'], int) else a['act']), a['bots'], a['done'], 100.0 * a['rate'],
             a.get('done_after_flee', 0), a.get('flees', 0), a.get('xp_rate', '1'), '?' if pace is None else pace, a['ok'], a['planned'],
             a['deaths'], a['deaths_session'], a['stuck'], cell(a.get('missing', ''))))
-    out += ['', '### Bots', '', '| job | bot | acts | ok | deaths | retries | stuck | outcome | level | last target |',
-            '|---|---|---|---|---|---|---|---|---|---|']
+    out += ['', '### Bots', '', '| job | bot | class | acts | ok | deaths | retries | stuck | outcome | level | last target |',
+            '|---|---|---|---|---|---|---|---|---|---|---|']
     for b in sorted(m['bots'], key=lambda b: (b.get('done', False), str(b['job']), str(b['bot']))):
-        out.append('| %s | %s | %s | %d/%d | %d | %d | %d | %s | %s | %s |' % (
-            cell(b['job']), cell(b['bot']), cell('-'.join(str(x) for x in b.get('acts') or [])), int(b.get('ok') or 0), int(b.get('planned') or 0),
+        out.append('| %s | %s | %s | %s | %d/%d | %d | %d | %d | %s | %s | %s |' % (
+            cell(b['job']), cell(b['bot']), cell(b.get('class') or '?'), cell('-'.join(str(x) for x in b.get('acts') or [])), int(b.get('ok') or 0), int(b.get('planned') or 0),
             int(b.get('deaths') or 0), int(b.get('retries') or 0), int(b.get('stuck') or 0), cell(b.get('outcome')), cell(b.get('level')),
             cell('%s %s' % (b.get('last_key') or '', b.get('last_reason') or ''), 160)))
     out += [''] + story_extra([('%s %s' % (b['job'], b['bot']), b) for b in m['bots']],

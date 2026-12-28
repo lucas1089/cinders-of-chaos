@@ -11119,6 +11119,7 @@ def worldwalk_end(bots, results):
         extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
+            extra['class'] = getattr(bot, 'cls', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}

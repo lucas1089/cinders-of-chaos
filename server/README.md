@@ -12431,6 +12431,10 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 `!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
+**Classes (O1261).** The matrix input `classes` takes Mystic (the default), Warrior and Ranger separated by commas and shares them out
+evenly in every job; `story_e2e.sh` takes `E2E_CLASSES`. The Bots table names each bot's class. In Act I a bot with the mana shield (Mystic,
+Ranger) buys up to 1,200 mana potions at the shop, 800 before: 7 bots of runs 52066290664 and 52102121055 stopped with too few for the way back.
+
 **Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
 portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 

@@ -605,7 +605,8 @@ def story_plan(world, start_act=0, end_act=None):
                     departure['shop'].update(shield_reserve=500, prologue=True)
                 elif index == 1:
                     # Run 51680016384: 8 of 15 bots fled for lack of potions, often on the way back for gear.
-                    departure['shop']['shield_reserve'] = 800
+                    # O1261: 800 did not pay for the way back: 4 bots of run 52066290664 and 3 of 52102121055 stopped short of the shop.
+                    departure['shop']['shield_reserve'] = 1200
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
                 if 'gambler' in vendors:   # O1050
