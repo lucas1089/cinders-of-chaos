@@ -1,0 +1,137 @@
+# Chaos: two held direction keys keep walking the diagonal (client/BASE.md "0277"; O1232, owner 2026-12-28 "as vezes, o andar
+# diagonal nao funciona"; modules/game_walking/walking.lua, mods/client_settings/settings.lua; after 0001-0276). Lua only.
+#  * walking.lua: the list of held directions was filled by the key down only, and a held key sends one key down. Ctrl on the
+#    way (a turn), a key pressed with Shift, Ctrl or Alt held, or a change of focus left the list empty or short, and the
+#    character walked straight until both keys went up. The repeat of a held key puts its direction back now.
+#  * settings.lua: "Reset" of the controls page turned the diagonal off; it is on by default since 0190.
+# The first hunk of walking.lua carries the three functions whole: the test runs them from this file.
+# Test: client/tools/held_diagonal_patch_test.py.
+--- a/mods/client_settings/settings.lua
++++ b/mods/client_settings/settings.lua
+@@ -2382,7 +2382,7 @@
+     setTempOption('walkStairsDelay', 0)
+     setTempOption('walkFirstStepDelay', 50)
+     setTempOption('walkCtrlTurnDelay', 0)
+-    setTempOption('smartWalk', false)
++    setTempOption('smartWalk', true) -- Chaos (base patch 0277): the default since 0190
+     setTempOption('chaosFreestep', true) -- Chaos (base patch 0250): continuous walking stays on
+     setTempOption('ctrlCheckBox', true)
+     setTempOption('shiftCheckBox', false)
+--- a/modules/game_walking/walking.lua
++++ b/modules/game_walking/walking.lua
+@@ -493,106 +493,115 @@
+ function stopSmartWalk()
+   smartWalkDirs = {}
+   smartWalkDir = nil
+   nextWalkDir = nil
+   g_game.cancelWalkQueue()
+ end
+ 
+ function changeWalkDir(dir, pop)
+   while table.removevalue(smartWalkDirs, dir) do end
+   if pop then
+     if #smartWalkDirs == 0 then
+       stopSmartWalk()
+       return
+     end
+   else
+     if #smartWalkDirs == 0 then
+       -- Chaos (base-patch 0190): the first key of a chord from standing
+       local player = g_game.getLocalPlayer()
+       if player and not player:isWalking() and m_settings.getOption("smartWalk") then
+         chordUntil = g_clock.millis() + ChordDelay
+       end
+     end
+     table.insert(smartWalkDirs, 1, dir)
+   end
+ 
+   smartWalkDir = smartWalkDirs[1]
+   if m_settings.getOption("smartWalk") and #smartWalkDirs > 1 then
+     for _,d in pairs(smartWalkDirs) do
+       if (smartWalkDir == North and d == West) or (smartWalkDir == West and d == North) then
+         smartWalkDir = NorthWest
+         break
+       elseif (smartWalkDir == North and d == East) or (smartWalkDir == East and d == North) then
+         smartWalkDir = NorthEast
+         break
+       elseif (smartWalkDir == South and d == West) or (smartWalkDir == West and d == South) then
+         smartWalkDir = SouthWest
+         break
+       elseif (smartWalkDir == South and d == East) or (smartWalkDir == East and d == South) then
+         smartWalkDir = SouthEast
+         break
+       end
+     end
+   end
+ 
+   nextWalkDir = smartWalkDir
+   g_game.cancelWalkQueue()
+ end
+ 
+ function smartWalk(dir, ticks)
+   removeEvent(walkEvent)
+   walkEvent = nil
+ 
+   if g_keyboard.getModifiers() == KeyboardNoModifier then
++    -- Chaos (base-patch 0277): a held key that is not in the list walks again: its key down came with Ctrl, Shift or
++    -- Alt held, or a turn or a change of focus emptied the list. A held key sends no second key down, so without
++    -- this the diagonal was gone until both keys went up
++    if not table.contains(smartWalkDirs, dir) then
++      if #smartWalkDirs == 0 and m_settings.getOption("smartWalk") then
++        chordUntil = g_clock.millis() + ChordDelay -- the other held key repeats within this time
++      end
++      changeWalkDir(dir)
++    end
+     -- Chaos (base-patch 0190): wait out the chord window, then walk what is held by then (a diagonal for two keys)
+     local wait = chordUntil - g_clock.millis()
+     if wait > 0 and #smartWalkDirs > 0 then
+       walkEvent = scheduleEvent(function()
+         walkEvent = nil
+         if #smartWalkDirs > 0 then
+           walk(smartWalkDir or smartWalkDirs[1], 0)
+         end
+       end, wait)
+       return true
+     end
+     return walk(smartWalkDir or dir, ticks)
+   end
+ 
+   return true
+ end
+ 
+ function canChangeFloorDown(pos)
+   pos.z = pos.z + 1
+   toTile = g_map.getTile(pos)
+   return toTile and toTile:hasElevation(3)
+ end
+ 
+ function canChangeFloorUp(pos)
+   pos.z = math.max(0, pos.z - 1)
+   toTile = g_map.getTile(pos)
+   return toTile and toTile:isWalkable()
+ end
+ 
+ function onPositionChange(player, newPos, oldPos)
+ end
+ 
+ function onWalk(player, newPos, oldPos)
+   if autoFinishNextServerWalk + 200 > g_clock.millis() then
+     player:finishServerWalking()
+   end
+ end
+ 
+ function onTeleport(player, newPos, oldPos)
+   if not newPos or not oldPos then
+     return
+   end
+   local delay = 0
+   if math.abs(newPos.x - oldPos.x) >= 3 or math.abs(newPos.y - oldPos.y) >= 3 or math.abs(newPos.z - oldPos.z) >= 2 then
+     delay = g_settings.getNumber("walkTeleportDelay")
+   else
+     delay = g_settings.getNumber("walkStairsDelay")
+   end
+ 
+   walkLock = delay > 0 and g_clock.millis() + delay or 0
+ 
+   nextWalkDir = nil
+   g_game.cancelWalkQueue()

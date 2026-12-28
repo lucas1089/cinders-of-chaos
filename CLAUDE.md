@@ -589,6 +589,7 @@ python3 -I client/tools/tooltip_clamp_patch_test.py   # a tooltip flipped left o
 python3 -I client/tools/windowsize_patch_test.py   # window sizes as a share of the screen with a minimum and a maximum (O952, base patch 0247, client_chaos_screenfit/share_logic.lua; share_logic_test.lua in the client loop): patch shape, option in Options > Interface, apply with --fuzz=0
 python3 -I client/tools/fixedpanel_patch_test.py   # fixed side panel (O1199, base patch 0274, game_sidepanel): the equipment, the backpack and the skills under the minimap on a computer, option in Options > Interface, on by default, its arrow and pin (O1219); sidepanel_core_test.lua and sidepanel_test.lua in the client loop; client/MANIFEST.md "Fixed side panel (O1199)"
 python3 -I client/tools/flat_items_patch_test.py   # flat items under the creatures (O1216, base patch 0276, game_groundfx): g_map.setGroundItem draws the waypoint seal with the floor; compiles the added lines with stubs, the real Tile functions with BASE_TREE=DIR
+python3 -I client/tools/held_diagonal_patch_test.py   # two held direction keys keep walking the diagonal (O1232, base patch 0277): the repeat of a held key puts its direction back after Ctrl, a key pressed with a modifier held or a change of focus; the walk functions of before and after on a fake keyboard, in luajit and lua5.3
 ```
 
 Every `.lua` must parse in Lua 5.3 and LuaJIT. Run Python tools with `-I`.
