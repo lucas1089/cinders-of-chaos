@@ -1728,6 +1728,7 @@ def _build_campaign(spec, seed=None, profile=None, client_pair=None, items_xml=N
                                          act=lay['meta'][k]['act']))
                 caves.append(cv['id'])
                 nodes.setdefault((ci, a_idx), []).append(cv['ends'][0][0])
+    WG.close_executor()     # the caves' workers are forks of a process of 3 GB
     for i in range(len(act_order) - 1):
         a, b = act_order[i], act_order[i + 1]
         ca, cb = act_cont[a], act_cont[b]
@@ -2978,7 +2979,7 @@ def view_black(tiles, walk, floors, view=(VIEW_X, VIEW_Y)):
         # the view of every walkable tile: a box sum of the walkable cells (an integral image)
         wm = np.zeros((H + 1, W + 1), dtype=np.int32)
         np.add.at(wm, (w[:, 1] - y0 + 1, w[:, 0] - x0 + 1), 1)
-        ii = wm.cumsum(0).cumsum(1)
+        ii = wm.cumsum(0, dtype=np.int32).cumsum(1, dtype=np.int32)
         r = np.arange(H)
         c = np.arange(W)
         ra, rb = np.clip(r - vy, 0, H), np.clip(r + vy + 1, 0, H)
