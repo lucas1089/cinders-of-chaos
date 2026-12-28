@@ -11371,6 +11371,9 @@ os nossos efeitos em HD, depois a gente corrige os que estiverem pior."
   blend, so the effects behind a hit flipped as hits came and went. Now the additive ranges nest, and the HD effects of the batch
   draw after its range with their row's own `add` (a row of a normal blend is no longer added by the batch). The `blend` column
   of `hd_fx_map.csv` is what the player sees. Tests: `client/tools/chaoshdfxglow_test.cpp`, `hdfx_glow_patch_test.py`.
+- **Flicker of the frames fixed (O1206, owner 2026-12-28, "os efeitos em hd ficam piscando", base patch 0275)**: the frame of the
+  sheet came from the sprite's timer, which goes back at every phase of the sprite, so a sheet started again and again and never
+  reached its end. It has a clock of its own now. Test: `client/tools/hdfx_clock_patch_test.py`.
 - **New spells keep their figures (2026-12-22)**: the 189 new spells (ids 256-444) draw the pair's figure with the option on.
   231 rows are `keep` for them: 229 purchased effects of `chaos_new_spell_pack_ids.lua` (four since the swaps of 2026-12-22: 7944, 7991,
   8012, 8303), and effect 483 and missile 131, which only new spells send. 4,216 rows stay in HD. After a hand row run `gen_hd_fx.py map`: it writes `map.txt` and its sum without the
