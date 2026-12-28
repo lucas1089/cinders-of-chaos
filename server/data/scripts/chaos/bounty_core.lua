@@ -144,6 +144,51 @@ local function contractOf(bandIndex, slot, kind, mon)
 	return c
 end
 
+-- O1250: the monsters of a spawn file (data/world/<mapName>-spawn.xml): {lower case name -> spawn entries}, and how many entries. A respawn
+-- slower than four hours does not count (tools/gen_bounty_pool.py BOSS_MAX_SPAWNTIME: not doable in a day)
+B.MAX_SPAWNTIME = 4 * 3600
+local XML = {["&apos;"] = "'", ["&quot;"] = '"', ["&lt;"] = "<", ["&gt;"] = ">", ["&amp;"] = "&"}
+
+function B.mapSpawns(text)
+	local counts, entries = {}, 0
+	for a in tostring(text or ""):gmatch("<monster(%s[^>]*)>") do
+		local name = a:match('%sname%s*=%s*"([^"]+)"')
+		if name and (tonumber(a:match('%sspawntime%s*=%s*"(%d+)"')) or 0) <= B.MAX_SPAWNTIME then
+			name = name:gsub("&%a+;", XML):lower()
+			counts[name] = (counts[name] or 0) + 1
+			entries = entries + 1
+		end
+	end
+	return counts, entries
+end
+
+-- the pool with only the monsters of B.mapSpawns, each with the spawn count of that map (hunts need minSpawns, as in the generator).
+-- nil and the band's label when a level band would have no monster at all: the caller keeps the pool it has
+B.MIN_SPAWNS = 6
+
+function B.onMap(cfg, pool, counts)
+	local out = {hunt = {}, bosses = {}}
+	for list, need in pairs({hunt = B.MIN_SPAWNS, bosses = 1}) do
+		for _, e in ipairs(pool[list] or {}) do
+			local n = counts[e.name:lower()] or 0
+			if n >= need then
+				local copy = {}
+				for k, v in pairs(e) do
+					copy[k] = v
+				end
+				copy.spawns = n
+				table.insert(out[list], copy)
+			end
+		end
+	end
+	for _, band in ipairs(cfg.bands) do
+		if #candidates(out.hunt, band.pick, 0, {}) == 0 then
+			return nil, B.bandLabel(band)
+		end
+	end
+	return out
+end
+
 function B.rollBand(day, bandIndex, cfg, pool)
 	local band = cfg.bands[bandIndex]
 	local rand = B.rng(day * 31 + bandIndex * 7919)

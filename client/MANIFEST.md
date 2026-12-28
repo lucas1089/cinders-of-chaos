@@ -12308,3 +12308,23 @@ painel fixo pra ligar e desligar nas opções".
 - **Option.** Options > Interface > "Fixed side panel (equipment, backpack and skills)", on by default (base patch 0274).
 - **Tests.** `sidepanel_core_test.lua` (when it shows, the layout at every height, the place), `sidepanel_test.lua` (the module on a fake
   engine), `client/tools/fixedpanel_patch_test.py`.
+
+## Pair 127: the Plague Pit pool and the Caltrop Scatter caltrops (O1252; built 2026-12-28; `PAIR_ASSETS` 127; windows-assets 686ba14c9)
+
+Owner 2026-12-26: the Plague Pit pool covers the 3 x 3 of its damage; the caltrops are bigger, lighter and readable on a dark floor. Owner
+2026-12-28, on the pictures: the caltrops approved, the pool approved with a change at its end, and "Sim, publicar".
+
+- **Content.** Pair 126 plus effects 10443 (pool, 3 x 3) and 10444 (caltrops), made from 10438 and 10440 of the pair itself. Nothing else
+  changes. The last frames of the pool fade evenly, without the dot grid of the source.
+- **Build.** `gen_ground_fix_fx.py build P126/Tibia.dat P126/Tibia.spr OUT`, then `live`. md5: dat e2ecf4c34bb5268bab2094e8317a7a4b
+  (17,328,091 bytes), spr f6ab8635e40dd66717b79bbb71a7b281 (1,792,336,072 bytes, 501 sprites appended). Effects end at 10444, missiles at
+  446, items at 48747, outfits at 3798. A lot of the Forge takes pair 128; one with effects starts at 10445.
+- **Server.** `data/lib/chaos_mega5_fx.lua` answers the two rows only from `chaosClientPair` 127.
+- **Archive**: the pair 125 recipe with `--mtime='2026-12-28 00:00:00Z'` and `xz -9 -T4`: 218,917,296 bytes, sha256
+  14bfab560123a795454505a16a2e0f1b8ecfb3edb69264b9596c8a073b9c69be; parts 00 8f7af082abfd8d2efc0fe798b34b1f17ad8b8b3a4dfe7a7bcd857459c86f175d,
+  01 64da3be23290b84fa6151c7ead5e77906c17741d36bcc6d82b208f956980e9d3, 02 (19,687,856 bytes)
+  7de8d8b98f2b67b727248bfc04e33fa6a9cf48c251146ef989d2619dc3af5050; read back to the md5s above.
+- **Checks run here**: the 87 run lines of the live-pair job on Windows: 86 pass; the minimap swatch check fails here the same way on the
+  published pair 126 (the pixels are equal, the PNG bytes differ by platform). The five pair tables of the client carry the new md5.
+- **Left.** Not seen in a client yet. Owner steps: a client package, then admin app Comandos > "Par do cliente" > Gravar 127, then the server
+  update.
