@@ -15901,7 +15901,11 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 - **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed once its items are
   saved with the character (O1253): the row's id and time go into storages 7104380 / 7104381, in one transaction with the items and the gold
   (`player:save()`), then the row is deleted. A crash in between neither loses the pay nor gives it twice; a failed save keeps the row.
-  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
+  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%.
+- **A crash of the server** (O1255, owner 2026-12-28) pays the last rest, all of it. At every rest each bag is copied into a row of
+  `chaos_slaughter_pending` with `held` = 1; `X.deliver` leaves such a row alone. The end of the run (stop, fall, logout, shutdown) turns that
+  same row into the pay in one statement, so a run never has a copy and a pay. A held row found at a login belongs to a run a crash ended and
+  becomes a pay. What was won after the last rest is lost, a card's item taken at that rest too, and the crashed run is on no ladder.
 - **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
   curses. It is paid at once and is never locked.
 - **The ladders** follow the Tower's 30 day season. Solo and group each have two: the highest wave (ties by time) and the shortest time to
