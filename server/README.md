@@ -12432,6 +12432,10 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 `!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
+**Classes (O1261).** The matrix input `classes` takes Mystic (the default), Warrior and Ranger separated by commas and shares them out
+evenly in every job; `story_e2e.sh` takes `E2E_CLASSES`. The Bots table names each bot's class. In Act I a bot with the mana shield (Mystic,
+Ranger) buys up to 1,200 mana potions at the shop, 800 before: 7 bots of runs 52066290664 and 52102121055 stopped with too few for the way back.
+
 **Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only the waypoint
 window or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 
@@ -12932,6 +12936,30 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 41777,40703,5, in 7-11 s). With it, both walks get through. The whole world without `--spawns`: 143 of 143. With `--spawns`: 142
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
+
+### World walk: a leg the bot no longer stands at the start of (O1261)
+
+Live run 52066290664 (act I): five story bots ended "no path" on the way to Grael. The legs of a route are cut to what the engine's search
+finds from the waypoint before each one (O991, O1011), but a retreat in a fight (O1047) puts the bot back on its trail. Three of the five
+then asked for a waypoint 12, 14 and 26 tiles off. The engine gives up at 512 nodes there and finds the way with 2,048. The other two legs
+(4 and 6 tiles) hold on the empty map: something stood in the way. Each such end took one of the two plans of a walk (`REPLANS`).
+
+Now `mend_leg` looks at a leg that ended "no path" on the bot's own floor:
+
+- **Too long from here**, or the bot moved while it tried: the route is planned again at once from the bot's own tile, so its legs are short
+  enough for the engine again. The same when the next waypoint is on another floor and the bot is no longer beside the stair.
+- **Open on the map**: something is on the way for now. The bot asks `!tester tile` for the tiles of that way, waits 3, 6 and 9 s
+  (`LEG_WAIT`, at most `LEG_WAITS` 3 at one spot) and plans again. After the first wait the plan goes round a tile still taken.
+
+At most `LEG_FIXES` 30 in one walk (the act I route in the replica, with a retreat every 40 to 90 steps, took 17 to 32 over its tries), apart from `REPLANS`. A monster beside the bot is still the fight wait's (O1011). The engine's node limit
+is unchanged and no teleport is used. A story row has `route_legs` (`done`, and the `last` 60 waypoints reached, in order) and `route_blocks`
+(empty when no leg ended so;
+`from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
+the kind of a creature, not its name). `last_route_obstacle` is the last leg that gave out, or null. All three are in the row whatever ended
+the target: the clock (a skip row) and a cut walk too. When the clock ends the new attempt after a flee or a death, the row stays the earlier
+attempt's and `cut_attempts` has the three of the new one. A bot in the temple says "its story is through" only when every target is ok, else
+"its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
+three long legs for the test.
 
 ### World walk on a wide stair (O1017)
 

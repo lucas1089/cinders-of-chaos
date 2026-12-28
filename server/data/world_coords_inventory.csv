@@ -966,3 +966,12 @@ server/tools/hall_ways_back.csv,60,33782,31176,8,base
 server/tools/hall_ways_back.csv,61,34174,31200,10,base
 server/tools/hall_ways_back.csv,62,34180,31288,10,base
 server/tools/rift_layout_model.lua,30,20480,20480,7,grid:rifts
+server/tools/tester_worldwalk_grael.json,2,40682,41907,7,other
+server/tools/tester_worldwalk_grael.json,2,40703,41928,7,other
+server/tools/tester_worldwalk_grael.json,2,40715,41939,7,other
+server/tools/tester_worldwalk_grael.json,46,40514,41724,7,other
+server/tools/tester_worldwalk_grael.json,46,40537,41747,7,other
+server/tools/tester_worldwalk_grael.json,46,40543,41761,7,other
+server/tools/tester_worldwalk_grael.json,94,40385,41684,7,other
+server/tools/tester_worldwalk_grael.json,94,40420,41719,7,other
+server/tools/tester_worldwalk_grael.json,94,40446,41714,7,other

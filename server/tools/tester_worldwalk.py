@@ -94,6 +94,10 @@ PACK_PROBE = 30.0      # O1015: after this long look for a way forward even with
 PACK_POLL = 3.0        # ... looking at the tiles beside it every this many seconds
 PACK_WAITS = 3         # ... waits in one walk that end with monsters still beside the bot; each wait is followed by a plan that
 PACK_MAX = 30          # is not counted in REPLANS, at most PACK_MAX of them (a long route crosses hunt after hunt)
+LEG_FIXES = 30         # O1261: legs of one walk mended after "no path": planned again from the bot's own tile, or waited for
+LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for now (the route on the map is open)
+LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
+LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
 PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
@@ -601,7 +605,8 @@ def story_plan(world, start_act=0, end_act=None):
                     departure['shop'].update(shield_reserve=500, prologue=True)
                 elif index == 1:
                     # Run 51680016384: 8 of 15 bots fled for lack of potions, often on the way back for gear.
-                    departure['shop']['shield_reserve'] = 800
+                    # O1261: 800 did not pay for the way back: 4 bots of run 52066290664 and 3 of 52102121055 stopped short of the shop.
+                    departure['shop']['shield_reserve'] = 1200
                 if 'loot_buyer' in vendors:
                     departure['shop']['buyer'] = vendors['loot_buyer']
                 if 'gambler' in vendors:   # O1050
@@ -2023,7 +2028,8 @@ async def walk_foot(io, ex, state, region):
         how = 'unexpected start'
         if region['id'] == 'story':
             io.step_events = {}
-            state.get('route_end', {}).pop(ex.name, None)
+            for kept in ROUTE_KEPT:
+                state.get(kept, {}).pop(ex.name, None)
         bot_of(io).last_resort = None   # testers.py keep_alive: one last-resort flee a target
         waited = getattr(io, 'skirmish_seconds', 0)
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
@@ -2121,8 +2127,8 @@ async def walk_foot(io, ex, state, region):
                           'step_events': getattr(io, 'step_events', {}),
                           'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
                           'tree': state.get('tree', [])[trees:]})
-        if not ok and region['id'] == 'story' and ex.name in state.get('route_end', {}):
-            result['last_route_obstacle'] = state['route_end'][ex.name]
+        if region['id'] == 'story':
+            result.update(route_report(state, ex.name))
         state.pop('pending_supplies', None)
         if region['id'] == 'story' and io.alive():
             await xp_note(io, state)
@@ -2254,6 +2260,9 @@ async def story_open(io, state, act):
     return False
 
 
+ROUTE_KEPT = ('route_end', 'route_legs', 'route_blocks')   # per bot, of the target it is on (route_report)
+
+
 def finish_retry(state, result):
     """the row of the attempt that went before becomes result['attempts'][-1], each attempt with its own numbers; the row has the sums"""
     prior = state.pop('retry_row')
@@ -2285,6 +2294,8 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
     if state.pop('retry_pending', False):
         prior = state['retry_row'] = state['rows'].pop()
         del state['done'][prior['key']]
+        for kept in ROUTE_KEPT:   # on the prior row already: what is kept from here on is the new attempt's
+            state.get(kept, {}).pop(getattr(ex, 'name', ''), None)
         if fled_row(prior):   # its own count: neither a death nor a leg walked again
             state['flee_retries'] = state.get('flee_retries', 0) + 1
         else:
@@ -2308,6 +2319,8 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
             if prior['key'] in state['done']:
                 finish_retry(state, state['rows'][-1])
             else:   # a timeout or disconnect during recovery cannot erase the death
+                # O1261: nor does the death hide where the cut attempt gave out (QA review of #1047)
+                prior.setdefault('cut_attempts', []).append(route_report(state, getattr(ex, 'name', '')))
                 state['rows'].append(state.pop('retry_row'))
                 state['done'][prior['key']] = 'fail'
         t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
@@ -2338,8 +2351,7 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
                 name = getattr(ex, 'name', '')
                 extra = {'end': list(at) if at else None, 'step_events': dict(getattr(io, 'step_events', {})),
                          'supplies': state.pop('pending_supplies', {})}
-                if name in state.get('route_end', {}):
-                    extra['last_route_obstacle'] = state['route_end'][name]
+                extra.update(route_report(state, name))
                 row(state, t, 'fail', 'stuck: no progress in %d min at %s' % (stuck // 60, ','.join(map(str, at)) if at else '?'),
                     name, io.now() - watch['at'], extra=extra)
             state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
@@ -2376,7 +2388,7 @@ def story_cut(state, region, bot='', io=None):
     if t is not None and io is not None:
         fold_walk(state, io, t)   # its retreats until the cut
     if t is not None and t['key'] not in state['done']:
-        row(state, t, 'fail', 'the walk was cut: death or disconnect', bot)
+        row(state, t, 'fail', 'the walk was cut: death or disconnect', bot, extra=route_report(state, bot))
 
 
 def potion_flow(rows):
@@ -2748,6 +2760,77 @@ async def pack_beside(io, router, at):
     return False
 
 
+def leg_open(router, at, wp):
+    """O1261: the tiles of the engine's own search from `at` to within a tile of `wp` on the empty map, or None when it gives up (its 512
+    nodes): then the leg is too long for the place the bot stands on, else something the map does not know closes it"""
+    return TWR.engine_path(router.walkable, tuple(at), tuple(wp), 1, TWR.search_dist(at, wp))
+
+
+async def leg_blocker(io, tiles):
+    """O1261: the first of `tiles` taken in game -> {'tile', 'who'} ('monster', 'player', 'npc', or why a step is refused), or None. The
+    helper tells the kind of the creature, not its name"""
+    for p in tiles:
+        r = await io.helper('tile %d %d %d' % tuple(p), 'tile', ANSWER)
+        if not isinstance(r, dict) or r.get('err'):
+            continue
+        why = TE.step_obstacle(TE.pos_of(r.get('pos')), r)   # its own `pos`: a tile further on is no stale leg
+        if why in ('occupied', 'solid', 'missing ground'):
+            return {'tile': list(p), 'who': r.get('who') or why}
+    return None
+
+
+def leg_done(state, name, wp):
+    """O1261: the legs a walk finished, in order, for the report row of its target: the count and the last LEGS_KEPT waypoints"""
+    d = state.setdefault('route_legs', {}).setdefault(name, {'done': 0, 'last': []})
+    d['done'] += 1
+    d['last'] = (d['last'] + [list(wp)])[-LEGS_KEPT:]
+
+
+async def mend_leg(io, state, router, name, at, left, wp, spots, avoid):
+    """O1261: a leg ended "no path" though the map has a way. Run 52066290664: five bots on the way to Grael. A retreat had put three of
+    them off the waypoint their next leg was cut from; the goal 12 to 26 tiles off was past the engine's 512 nodes, and the walk
+    aimed at it until its plans ran out. `at`: where the bot stands now, `left`: where the leg began.
+    -> True: plan again from the bot's own tile (short legs the engine finds from there), at once when the leg was too long or the bot
+    moved, after a short wait when something stands in the way; False: this spot had its LEG_WAITS"""
+    rs = route_stats(state)
+    note = {'bot': name, 'from': list(at), 'to': list(wp)}
+    tiles = leg_open(router, at, wp)
+    if tiles is None or at != left:
+        note['why'] = 'off the stair' if at[2] != wp[2] else 'too long' if tiles is None else 'moved'
+        rs['leg_splits'] = rs.get('leg_splits', 0) + 1
+    else:
+        n = spots.get(at, 0) + 1
+        if n > LEG_WAITS:
+            return False
+        spots[at] = n
+        note['why'] = 'taken'
+        by = await leg_blocker(io, tiles)
+        if by:
+            note.update(by)
+            if n > 1:   # still there after a wait: the next plan goes round it (a plan with no way round forgets it again)
+                avoid.add(tuple(by['tile']))
+        note['wait'] = n * LEG_WAIT
+        rs['leg_waits'] = rs.get('leg_waits', 0) + 1
+        await io.sleep(n * LEG_WAIT)
+    kept = state.setdefault('route_blocks', {}).setdefault(name, [])
+    kept.append(note)
+    del kept[:-LEGS_KEPT]
+    return True
+
+
+def route_report(state, name):
+    """O1261: what the story row of the target `name` was on says of its walk, whatever ended it (the clock and a cut too): the legs done in
+    order, the legs that ended "no path" with their cause ([]: none) and the last leg that gave out (None: none did)"""
+    return {'route_legs': state.get('route_legs', {}).get(name) or {'done': 0, 'last': []},
+            'route_blocks': state.get('route_blocks', {}).get(name) or [],
+            'last_route_obstacle': state.get('route_end', {}).get(name)}
+
+
+def story_end_note(outcome):
+    """what a story bot says while it waits in the temple: "through" only when every target is ok (story_outcome 'done')"""
+    return 'its story is through' if outcome == 'done' else 'its story ended (%s)' % (outcome or 'no outcome')
+
+
 async def wait_pack(io, state, router, wp=None):
     """O1011: the bot stays where it stands while monsters are beside it (it fights them: the rotation, the helper's aim; chase stays
     off), up to PACK_WAIT seconds, looking every PACK_POLL. -> 'clear', 'progress' through a gap, 'still' or 'fled'"""
@@ -2811,6 +2894,7 @@ async def walk_route(io, ex, state, t, near):
     how = 'far'
     avoid = set()
     k, plans, packs, queues = 0, REPLANS, 0, 0
+    fixes, spots = 0, {}   # O1261
     pack_at = None
     best_distance = None
     while k < plans:
@@ -2872,6 +2956,8 @@ async def walk_route(io, ex, state, t, near):
                 return how
             if fled_since(io, started):
                 return 'fled'
+            if how == 'foot':
+                leg_done(state, ex.name, wp)
             if how != 'foot':
                 at = await where(io)
                 if how == 'no path' and door is None and at == leg_at:
@@ -2880,6 +2966,7 @@ async def walk_route(io, ex, state, t, near):
                         return 'fled'
                     at = await where(io)
                 if at is not None and at[2] == wp[2] and cheb(at, wp) <= WP_NEAR:
+                    leg_done(state, ex.name, wp)
                     how = 'foot'
                     continue
                 # O1008: where the route walk of this bot gave out, kept for the row of a failing try
@@ -2914,10 +3001,21 @@ async def walk_route(io, ex, state, t, near):
                         return 'fled'
                     if got == 'progress':
                         packs = 0  # the next waypoint is a different fight; PACK_MAX still bounds the route
+                        leg_done(state, ex.name, wp)
                         how = 'foot'
                         continue
                     plans += 1
                     packs = packs + 1 if got == 'still' else 0
+                    break
+                # the stair of the next floor is asked for from beside it: a retreat can have put the bot off it too
+                off_stair = (how == 'another floor' and i and at is not None and at[2] == wps[i - 1][2] != wp[2]
+                             and cheb(at, wps[i - 1]) > WP_NEAR)
+                if ((how == 'no path' and door is None and at is not None and at[2] == wp[2] or off_stair) and fixes < LEG_FIXES
+                        and await mend_leg(io, state, router, ex.name, at, leg_at, wp, spots, avoid)):
+                    if not io.alive() or fled_since(io, started):
+                        return 'fled'
+                    fixes += 1
+                    plans += 1   # its own bound (LEG_FIXES), not one of REPLANS
                     break
                 # A retreat can put the waypoint out of reach after a long advance.
                 # Only a new best distance earns a replan, within the shared route cap.
@@ -3630,7 +3728,10 @@ def not_reached(state, regions, bot=''):
             if r['id'] == 'story' and state['done'].get(t['key']) == 'fail':
                 failed = True
             if t['key'] not in state['done']:
-                row(state, t, 'skip', 'not reached: an earlier target failed' if failed else 'not reached: the run ended first', bot, 0, 0)
+                # the target a story bot was on when the clock ran out: its walk so far, not only "not reached"
+                walked = route_report(state, bot) if r['id'] == 'story' and t['key'] == state.get('current') else None
+                row(state, t, 'skip', 'not reached: an earlier target failed' if failed else 'not reached: the run ended first', bot, 0, 0,
+                    extra=walked)
                 state['done'][t['key']] = 'not reached'
                 left += 1
     state['not_reached'] = state.get('not_reached', 0) + left   # a story run folds each bot's own first (story_fold)
@@ -3724,6 +3825,9 @@ def report_lines(state, server_errors=0):
         out.append('routes (O988): %d planned, %d walked, %d with no way on the map, %d replans, %d doors opened, %d walks on the '
                    'plain legs after a route, %d reached by the plain legs where the map had no way (router misread)' % (
                        rs['planned'], rs['walked'], rs['none'], rs['replans'], rs['doors'], rs['plain'], rs['misread']))
+        if rs.get('leg_splits') or rs.get('leg_waits'):
+            out.append('walk (O1261): %d leg(s) with no path planned again from where the bot stood, %d short wait(s) for a taken tile' % (
+                rs.get('leg_splits', 0), rs.get('leg_waits', 0)))
     else:
         out.append('routes (O988): none (no map router: the plain legs of `path toward`)')
     out.append('walk (O995): chase off %d time(s), %d flee(s) walked back from, %d step(s) onto a hole or portal sent again, '
