@@ -67,7 +67,8 @@
 #           10 site       website/install_site.sh when website/ changed since the site was last installed (state
 #                         site_commit; else since this update's start) and CHAOS_SITE_ENV exists
 #                         (--no-site skips it); then, when the Discord bot unit is installed, chaos-ctl.sh
-#                         discord-bot install (the bot's code from the new checkout, restarted only when it changed)
+#                         discord-bot install (the bot's code from the new checkout, restarted only when it changed); then
+#                         chaos-ctl.sh revealmap-build (the beta's explored map of the installed world, O1254)
 #           Steps 8-10 never undo the server update: a failure there ends with RESULT warn.
 #           --at-save (the automatic daily update, O767): the stop of step 6 (or of step 5 without staging) is the daily
 #           server save instead of systemctl stop. The kit's start-server.sh restarts the engine after the save; the
@@ -1176,6 +1177,14 @@ cmd_apply() {
       log "discord bot: code up to date"
     else
       warn="$warn discord-bot"; log "WARN: discord-bot install failed (above)"
+    fi
+  fi
+  # the beta's explored map follows the installed world (O1254): seconds when nothing changed
+  if [ -d "$SITE" ] && [ -f "$SERVER/data/scripts/chaos/revealmap.lua" ]; then
+    if CHAOS_SERVER_DIR="$SERVER" CHAOS_SITE_DIR="$SITE" "$REPO/server/deploy/chaos-ctl.sh" revealmap-build 2>&1 | tail -n 15; [ "${PIPESTATUS[0]}" = 0 ]; then
+      log "revealed map: up to date"
+    else
+      warn="$warn revealmap"; log "WARN: revealmap-build failed (above); the players' maps stay as they are"
     fi
   fi
 

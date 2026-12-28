@@ -178,7 +178,7 @@ TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build'
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
-         'test_realmwar_swap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
+         'test_realmwar_swap', 'test_revealmap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
 
 
 TEST_TIMEOUT = 600  # seconds for one test function (the slowest takes ~40 s); a stuck one fails instead of hanging the run
@@ -1393,6 +1393,95 @@ def test_minievent_status():
         check(run('minievent-status', 'x').returncode != 0, 'minievent-status takes no arguments')
         os.remove(os.path.join(repo, 'server', 'tools', 'minievent_status.py'))
         check(run('minievent-status').returncode != 0, 'minievent-status: no tool in the repository is an error')
+
+
+REVEAL_TOOL_STUB = """import hashlib, json, os, sys
+a = sys.argv[1:]
+with open(os.path.join(os.environ['STUB'], 'calls'), 'a') as f:
+    f.write('gen_revealed_map ' + ' '.join(a) + '\\n')
+if os.environ.get('STUB_RMFAIL'):
+    sys.exit('boom')
+sha = hashlib.sha256(b'map').hexdigest()
+open(os.path.join(a[a.index('--out') + 1], sha[:32] + '.otmm'), 'wb').write(b'map')
+json.dump({'v': 1, 'name': sha[:32] + '.otmm', 'sha256': sha, 'size': 3, 'tiles': 9, 'built': 1}, open(a[a.index('--pointer') + 1], 'w'))
+print('revealmap=built')
+"""
+
+
+def test_revealmap():
+    """chaos-ctl.sh revealmap-build / revealmap-status (O1254): the file under the site and the pointer in the server's data
+    folder, only while the real beta_config.lua says so; off deletes both; a failed build changes nothing; world-install and
+    world-revert --write run it"""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub, repo, server, site = (os.path.join(tmp, n) for n in ('stub', 'repo', 'server', 'site'))
+        scripts = os.path.join(server, 'data', 'scripts', 'chaos')
+        for d in (stub, scripts, site, os.path.join(repo, 'server', 'tools')):
+            os.makedirs(d)
+        tool = os.path.join(repo, 'server', 'tools', 'gen_revealed_map.py')
+        with open(tool, 'w') as f:
+            f.write(REVEAL_TOOL_STUB)
+        with open(os.path.join(HERE, '..', 'data', 'scripts', 'chaos', 'beta_config.lua')) as f:
+            beta = f.read()
+
+        def config(text):
+            with open(os.path.join(scripts, 'beta_config.lua'), 'w') as f:
+                f.write(text)
+        # python3 wrapper: this runner has no numpy, and the tool is a stub
+        pywrap = '#!/bin/bash\nif [ "$1" = -I ] && [ "$2" = -c ] && [ "$3" = "import numpy" ]; then exit ${STUB_NONUMPY:-0}; fi\nexec %s "$@"\n' % testskip.which('python3')
+        for name, body in (('systemctl', SYSTEMCTL), ('python3', pywrap)):
+            with open(os.path.join(stub, name), 'w') as f:
+                f.write(body)
+            os.chmod(os.path.join(stub, name), 0o755)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1', CHAOS_SERVER_DIR=server,
+                   CHAOS_REPO=repo, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'), CHAOS_SITE_DIR=site)
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True, text=True, timeout=60)
+
+        def kv(r):
+            return dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
+        ptr = os.path.join(server, 'data', 'chaos_revealmap.json')
+        out = os.path.join(site, 'revealmap')
+
+        r = run('revealmap-status')
+        check(r.returncode == 0 and kv(r).get('switch') == 'off' and kv(r).get('file') == 'no', 'revealmap-status: no beta config: ' + r.stdout + r.stderr)
+        config(beta)
+        r = run('revealmap-status')
+        check(kv(r).get('switch') == 'on' and kv(r).get('file') == 'no', 'the real beta_config.lua is on, no file yet: ' + r.stdout)
+        for bad in (('x',), ('--force', 'x')):
+            check(run('revealmap-build', *bad).returncode != 0, 'revealmap-build refuses %r' % (bad,))
+        r = run('revealmap-build', extra={'STUB_NONUMPY': '1'})
+        check(r.returncode != 0 and 'revealmap-needs-numpy' in r.stderr, 'no numpy: named: ' + r.stderr)
+        r = run('revealmap-build', extra={'CHAOS_SITE_DIR': os.path.join(tmp, 'nosite')})
+        check(r.returncode != 0 and 'no site folder' in r.stderr, 'no site: named: ' + r.stderr)
+        check(not os.path.exists(os.path.join(stub, 'calls')), 'a refusal ran nothing')
+
+        r = run('revealmap-build')
+        check(r.returncode == 0 and kv(r).get('revealmap') == 'built' and len(os.listdir(out)) == 1 and os.path.isfile(ptr)
+              and stat.S_IMODE(os.stat(out).st_mode) == 0o755, 'revealmap-build: ' + r.stdout + r.stderr)
+        k = kv(run('revealmap-status'))
+        check(k.get('file') == 'yes' and k.get('tiles') == '9' and k.get('built', '') != '', 'status after a build: %r' % k)
+        run('revealmap-build', '--force')
+        with open(os.path.join(stub, 'calls')) as f:
+            c = f.read()
+        check('gen_revealed_map %s --out %s --pointer %s --force\n' % (server, out, ptr) in c, '--force is passed on: ' + c)
+        r = run('revealmap-build', extra={'STUB_RMFAIL': '1'})
+        check(r.returncode != 0 and 'unchanged' in r.stderr and os.path.isfile(ptr), 'a failed build leaves the file in use: ' + r.stderr)
+
+        # launch: either switch off deletes the file and the pointer, and nothing else
+        with open(os.path.join(out, 'keep.txt'), 'w') as f:
+            f.write('x')
+        for text in (beta.replace('\tenabled = true', '\tenabled = false'), beta.replace('\trevealMap = true', '\trevealMap = false')):
+            check(text != beta, 'the switch is in beta_config.lua')
+            config(beta)
+            run('revealmap-build')
+            config(text)
+            r = run('revealmap-build')
+            check(r.returncode == 0 and kv(r).get('revealmap') == 'off' and not os.path.exists(ptr) and os.listdir(out) == ['keep.txt'],
+                  'off: the file and the pointer are deleted: ' + r.stdout + r.stderr)
 
 
 def test_botmap():

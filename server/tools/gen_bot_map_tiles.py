@@ -33,7 +33,10 @@ import sys
 import time
 
 import numpy as np
-from PIL import Image
+try:
+    from PIL import Image
+except ImportError:      # gen_revealed_map.py reads the map with the functions below and draws nothing
+    Image = None
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))

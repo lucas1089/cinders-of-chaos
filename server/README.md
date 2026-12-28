@@ -808,6 +808,7 @@ collision check") and be added here.
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Ember Pacts (O921)") |
+| 142 | `revealMap` | `revealmap.lua`, `revealmap_core.lua` | `game_revealmap` | client -> server `hello` (every login); server -> client `state {on, name?, sha256?, size?}`: the file on the site that shows the whole installed world as explored, while the beta switch is on (O1254, see "Map revealed in the beta (O1254)") |
 | 143 | `easter` | `easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua` (NPC script `easter_keeper.lua`, hook in `monster_damage.lua`) | `game_easter` | server -> client `open` / `state {o, w, e, d, dm, f, fm, h, mi, of, b}`; client -> server `refresh` / `buy {k}` (see "Ember Easter (O924)") |
 | 148 | `aniversario` | `aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua` (NPC script `aniversario_celebrant.lua`) | `game_aniversario` | server -> client `state {on, y, left, wait, gift, big, tok, cos, own, price, offers [{k, p, n}], near, mem {first, lvl, lv, guild}, bossAt, show}` / `open`; client -> server `state` / `gift` / `buy {k}` (see "Cinders Anniversary (O925)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
@@ -975,6 +976,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The map revealed in the beta (O1254) took **142**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.revealMap`; `tests/revealmap_test.lua` checks the number, that no two share it and that only `game_revealmap` names it).
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
@@ -18185,6 +18187,30 @@ Two hosts invade the same place at once and fight each other as well as the play
   name both hosts. pt-BR: `i18n_strings.lua` and `client_chaos_locale/pt_br.lua`.
 - **Tests.** `tests/invasion_test.lua` (O410 block: rival pick, edges, pairs, attack choice, damage cap and floor,
   experience share, side counts, main side, status text), `invasionmath_test.lua`. Not run on a live server.
+
+## Map revealed in the beta (O1254) (`revealmap.lua`, `revealmap_core.lua`, `tools/gen_revealed_map.py`)
+
+Owner 2026-12-28: "somente para o beta, deixe o mapa inteiro revelado pra todos os jogadores". While the beta is on, the
+minimap and the map window of every player show the installed world as if they had walked all of it. Only the picture
+changes: a waypoint still has to be discovered before a player can travel to it.
+
+- **Switch:** `beta_config.lua` `revealMap`, and only while `enabled` is true. It ends by itself with the beta at launch.
+- **The file:** `tools/gen_revealed_map.py` reads the world map that `config.lua` names and the installed items, and writes
+  an ordinary explored minimap file of the client (11 MB, about 20 s) to `<site>/revealmap/<hash>.otmm`. The game server
+  learns its name, size and sha256 from `data/chaos_revealmap.json`, which it reads again at most once a minute. The flat
+  colours come from `client/tools/minimap_hd/colours.txt`, because the sprite pair is not on the server; after a new pair run
+  `gen_minimap_swatches.py colours DAT` (job live-pair holds it). The file holds the whole world, so it is never committed.
+- **When it is made:** `chaos-ctl.sh revealmap-build`, run by `chaos_kit_update.sh`, `chaos_update.sh`, `world-install --write`
+  and `world-revert --write`. The same world makes nothing again (under a second). A failure is a warning and never stops
+  an update. Admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mapa revelado (beta).
+- **Protocol:** opcode 142, client `hello`, server `state {on, name?, sha256?, size?}`. The client (`game_revealmap`) loads
+  the file once from the host of its update manifest and checks size and hash. Without the file the map is the player's own.
+- **The player's own map** is saved before the revealed one goes in and is never overwritten, so it comes back when the
+  switch goes off. What is walked while the whole map is shown is not added to it.
+- **Seen (2026-12-28):** Linux client of winpkg-185 with this module, on that package's server with the campaign world: file
+  loaded, minimap and map window full, the player's own file untouched, and its own map back once the server had no file.
+- **Tests:** `tests/revealmap_test.lua`, `tools/gen_revealed_map_test.py`, `chaos_ctl_test.py` test_revealmap,
+  `chaos_kit_update_test.py`; client `game_revealmap/revealmap_core_test.lua`.
 
 ## Scheduled mini-events (O829) (`minievents.lua`, `minievents_core.lua`, `minievents_config.lua`)
 

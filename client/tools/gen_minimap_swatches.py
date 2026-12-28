@@ -12,6 +12,12 @@ is made of our own art, derived pixels, like the other generated art of the over
   python3 -I client/tools/gen_minimap_swatches.py build --check             # committed files agree with each other (CI, no pair)
   python3 -I client/tools/gen_minimap_swatches.py build --check DAT SPR     # and are what the pair gives (live pair job)
   python3 -I client/tools/gen_minimap_swatches.py ids MAP.otbm|MAP.npz ITEMS_DIR [DAT]   # rewrite ids.txt from a world map
+  python3 -I client/tools/gen_minimap_swatches.py colours DAT [--check]     # colours.txt, the flat minimap colour of every item
+
+colours.txt (client/tools/minimap_hd/colours.txt, lines `first[-last] colour`, numbers only) is what the server needs to make
+the whole map as an explored minimap without the pair (server/tools/gen_revealed_map.py, O1254). --check holds the items the
+file covers (its `items to` line) against the pair; items a later pair appends are not an error, their ground shows dark grey
+until `colours DAT` runs again.
 
 Inputs (client/tools/minimap_hd/ids.txt): the client item ids the world map uses, one line `first[-last]` (decimal). A new item
 type in the map that is not listed draws as the flat colour square of before (the client falls back), so rerun `ids` and
@@ -30,6 +36,7 @@ import argparse
 import hashlib
 import io
 import os
+import re
 import sys
 
 import numpy as np
@@ -38,6 +45,7 @@ from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 IDS_FILE = os.path.join(HERE, 'minimap_hd', 'ids.txt')
+COLOURS_FILE = os.path.join(HERE, 'minimap_hd', 'colours.txt')
 OUT_DIR = os.path.join(ROOT, 'client', 'overlay', 'data', 'minimap_hd')
 PNG_NAME = 'swatches.png'
 INDEX_NAME = 'index.txt'
@@ -264,6 +272,55 @@ def cmd_ids(args):
     return 0
 
 
+def colour_rows(things):
+    """[[first, last, colour]] of the items with a flat minimap colour (things: the items of a dat, client id 100 first)"""
+    rows = []
+    for cid, t in enumerate(things, 100):
+        c = t.flags.get('minimap') or 0
+        if not 0 < c < 255:
+            continue
+        if rows and rows[-1][1] == cid - 1 and rows[-1][2] == c:
+            rows[-1][1] = cid
+        else:
+            rows.append([cid, cid, c])
+    return rows
+
+
+def format_colours(things):
+    lines = ['# flat minimap colour of the client items (O1254; client/tools/gen_minimap_swatches.py colours): first[-last] colour',
+             '# items to %d' % (99 + len(things))]
+    lines += ['%s %d' % (a if a == b else '%d-%d' % (a, b), c) for a, b, c in colour_rows(things)]
+    return '\n'.join(lines) + '\n'
+
+
+def check_colours(text, things):
+    m = re.search(r'^# items to (\d+)$', text, re.M)
+    if not m:
+        return ['colours.txt has no `items to` line']
+    n = int(m.group(1)) - 99
+    if n > len(things):
+        return ['colours.txt covers items to %s, the pair ends at %d' % (m.group(1), 99 + len(things))]
+    return [] if format_colours(things[:n]) == text else ['colours.txt is not what this pair gives (run colours DAT)']
+
+
+def cmd_colours(args):
+    sys.path.insert(0, os.path.join(ROOT, 'client', 'tools', 'sprites'))
+    from datspr import Dat
+    things = Dat(args.dat).items
+    if args.check:
+        with open(COLOURS_FILE, encoding='utf-8') as f:
+            errs = check_colours(f.read(), things)
+        for e in errs:
+            print('FAIL', e)
+        if not errs:
+            print('minimap colours ok')
+        return 1 if errs else 0
+    with open(COLOURS_FILE, 'w', encoding='utf-8') as f:
+        f.write(format_colours(things))
+    print('colours.txt: %d ranges, items to %d' % (len(colour_rows(things)), 99 + len(things)))
+    return 0
+
+
 def cmd_build(args):
     ids = read_ids()
     png_path = os.path.join(OUT_DIR, PNG_NAME)
@@ -314,7 +371,12 @@ def main(argv=None):
     i.add_argument('map')
     i.add_argument('items')
     i.add_argument('dat', nargs='?')
+    c = sub.add_parser('colours')
+    c.add_argument('dat')
+    c.add_argument('--check', action='store_true')
     args = ap.parse_args(argv)
+    if args.cmd == 'colours':
+        return cmd_colours(args)
     if args.cmd == 'build':
         return cmd_build(args)
     return cmd_ids(args)

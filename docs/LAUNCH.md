@@ -704,6 +704,8 @@ Check the server folder before the first start (`ls data/scripts data/scripts/ta
   While `enabled = true`, its `payments = false` also keeps Pix and PayPal off in the game (no Donate tab, B9); they come
   back with `enabled = false`. The website's Donate menu entry follows `/etc/chaos/payments.env`: pay-set of a provider
   shows or hides it at once.
+  The same `enabled = false` also ends the whole map shown to every player (`revealMap`, O1254): each client goes back to
+  what its player explored. The next server update, or `chaos-ctl.sh revealmap-build`, deletes the file from the site.
 
 **Two beta switches, not one.** `beta_config.lua` `enabled` is the beta starter coins (500 free coins per account) and the
 Beta Tester record: no admin app button, `true` today, must be `false` at launch. `beta_mode_config.lua` `enabled` is beta

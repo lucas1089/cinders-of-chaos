@@ -280,6 +280,7 @@ final class CommandsTab {
         buildHouseFix();
         buildHouseStore();
         buildWorld();
+        buildRevealMap();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -2650,6 +2651,22 @@ final class CommandsTab {
             result.show(what, shown);
             a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
         });
+    }
+
+    // the whole map explored in the beta (O1254, chaos-ctl.sh revealmap-build / revealmap-status): made by itself at every server update and
+    // world install, the button is for a file that is missing or old
+    private void buildRevealMap() {
+        MaterialCardView c = ui.titledCard("Mapa revelado (beta)");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("Durante o beta todo jogador vê o mapa inteiro já explorado, no minimapa e na janela do mapa. O arquivo é feito sozinho "
+                + "em cada atualização do servidor e em cada mundo instalado. Montar agora refaz o arquivo sem reiniciar o jogo. "
+                + "Para desligar: beta_config.lua, revealMap = false."));
+        MaterialButton status = ui.secondary("Estado do mapa", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Mapa revelado", "revealmap-status", 30, null));
+        MaterialButton build = ui.secondary("Montar agora", 0);
+        build.setOnClickListener(v -> ctl("Montar o mapa revelado", "revealmap-build --force", 600, null));
+        b.addView(ui.evenRow(status, build), ui.gap(4));
+        add(c, R.drawable.ic_search);
     }
 
     // O963: a generated world (world_gen.py) in place of the base map (chaos-ctl.sh world-status / world-install /
