@@ -6,6 +6,7 @@
  * page?plugin=chaos&p=seasons[&mode=<all|standard|ssf|hc|hcssf|fallen>]
  */
 if (!isset($config)) { http_response_code(403); die('Direct access denied.'); }
+require_once dirname(__DIR__) . '/i18n_lib.php';
 $GLOBALS['page_title'] = 'Seasons';
 
 $seasons = chaos_seasons();
@@ -41,8 +42,8 @@ $fmt = static function (int $t): string {
 <div class="chaos-page">
 	<div class="chaos-box">
 		<h1 class="chaos-heading">Seasons</h1>
-		<p class="chaos-lead">Start fresh with a season character: create a new character, then open Adventure &gt; Season in the game before level 8 and join. Season characters trade, mail, party and loot only with their own season, race on the season ladder, and join the normal world with everything they earned when the season ends.</p>
-		<p class="chaos-muted">Pick a mode when you join: <span class="chaos-gold">Self-Found</span> (no trading of any kind, parties only with other Self-Found characters, a loot bonus), <span class="chaos-gold">Hardcore</span> (one life: a character that dies falls, leaves the Hardcore ladder and becomes a standard character) or both. Each has its own ladder.</p>
+		<p class="chaos-lead"><?= chaos_h(chaos_t('Start fresh with a season character: create a new character, then open Adventure > Season in the game and join at level 12 or lower. Season characters trade, mail, party and loot only with their own season, race on the season ladder, and join the Eternal realm with everything they earned when the season ends.')) ?></p>
+		<p class="chaos-muted"><?= sprintf(chaos_h(chaos_t('Pick a mode when you join: %s (no trading of any kind, parties only with other Self-Found characters, a loot bonus), %s (one life: a character that dies falls, leaves the Hardcore ladder and becomes an Eternal character) or both. Each has its own ladder.')), '<span class="chaos-gold">Self-Found</span>', '<span class="chaos-gold">Hardcore</span>') ?></p>
 
 		<?php if ($shown === null): ?>
 			<p class="chaos-empty">No season is running or announced right now.</p>

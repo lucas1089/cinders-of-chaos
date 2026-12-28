@@ -293,8 +293,8 @@
       "source": "server/data/scripts/chaos/season_config.lua, seasonpass_config.lua, server/README.md Seasons",
       "reset": [
         {
-          "pt-BR": "A escada da season e os modos Self-Found e Hardcore: o modo acaba e o personagem vira um personagem normal",
-          "en": "The season ladder and the Self-Found and Hardcore modes: the mode ends and the character becomes a standard character"
+          "pt-BR": "A escada da season e os modos Self-Found e Hardcore: o modo acaba e o personagem vira um personagem Eterno",
+          "en": "The season ladder and the Self-Found and Hardcore modes: the mode ends and the character becomes an Eternal character"
         },
         {
           "pt-BR": "O modificador da season (na Season 1, Ashfall: +10% de experiência para personagens da season)",
@@ -311,8 +311,8 @@
       ],
       "kept": [
         {
-          "pt-BR": "Nível, skills, itens, árvore passiva e uniques de season do personagem: ele passa a ser um personagem normal",
-          "en": "The character's level, skills, items, passive tree and season uniques: it becomes a standard character"
+          "pt-BR": "Nível, skills, itens, árvore passiva e uniques de season do personagem: ele passa a ser um personagem Eterno",
+          "en": "The character's level, skills, items, passive tree and season uniques: it becomes an Eternal character"
         },
         {
           "pt-BR": "As recompensas da trilha da season (outfits, montarias, títulos): da conta, para sempre",
@@ -328,8 +328,8 @@
         }
       ],
       "why": {
-        "pt-BR": "O sistema de seasons nunca apaga personagens normais. Quem quer largar do zero cria um personagem de season.",
-        "en": "The season system never wipes standard characters. Whoever wants a fresh start makes a season character."
+        "pt-BR": "O sistema de seasons nunca apaga personagens Eternos. Quem quer largar do zero cria um personagem de season.",
+        "en": "The season system never wipes Eternal characters. Whoever wants a fresh start makes a season character."
       }
     },
     "afterLaunch": {

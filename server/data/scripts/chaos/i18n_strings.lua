@@ -1003,8 +1003,8 @@ return {
 		["%s have extinguished the Cinderheart in %s!"] = "%s apagaram o Cinderheart em %s!",
 		["%s %s has begun! New characters can join in Adventure > Season."] =
 			"%s %s começou! Personagens novos podem entrar em Aventura > Temporada.",
-		["%s has ended. Its characters are now standard characters."] =
-			"%s acabou. Os personagens dela agora são personagens padrão.",
+		["%s has ended. Its characters are now Eternal characters."] =
+			"%s acabou. Os personagens dela agora são personagens Eternos.",
 		["%s has fallen in Hardcore at level %d (%s)."] = "%s caiu no Hardcore no nível %d (%s).",
 		["%s has ended."] = "%s acabou.",
 		-- Chaos Coins across seasons (season.lua S.coinWarning, O919)
@@ -1109,12 +1109,12 @@ return {
 		[" or "] = " ou ",
 		["You already are of that vocation."] = "Você já é dessa vocação.",
 		["%s (%s): %s left"] = "%s (%s): faltam %s",
-		["+25% experience from monsters for every standard character"] =
-			"+25% experiência de monstros para todo personagem padrão",
-		["+25% Chaos loot (extra loot rolls and currency drops) for every standard character"] =
-			"+25% Chaos loot (rolagens extras de loot e drops de moeda) para todo personagem padrão",
-		["+25% skill and magic level training for every standard character"] =
-			"+25% sobre o treino de skills e nível mágico para todo personagem padrão",
+		["+25% experience from monsters for every Eternal character"] =
+			"+25% experiência de monstros para todo personagem Eterno",
+		["+25% Chaos loot (extra loot rolls and currency drops) for every Eternal character"] =
+			"+25% Chaos loot (rolagens extras de loot e drops de moeda) para todo personagem Eterno",
+		["+25% skill and magic level training for every Eternal character"] =
+			"+25% sobre o treino de skills e nível mágico para todo personagem Eterno",
 		["Magic and rare monsters appear 50% more often, everywhere"] =
 			"Monstros mágicos e raros aparecem 50% mais vezes, no mundo todo",
 		["You cannot use this while you are in combat."] = "Você não pode usar isto em combate.",
@@ -2331,8 +2331,8 @@ return {
 		["none"] = "nada",
 		["%s milestone: %s. Unlocked for your whole account: %s."] =
 			"Marco de %s: %s. Desbloqueado para toda a sua conta: %s.",
-		["%s has ended. This character is now a standard character: it keeps its level, skills, items and passive tree and can trade with everyone."] =
-			"%s acabou. Este personagem agora é um personagem padrão: ele mantém nível, skills, itens e árvore passiva e pode negociar com todos.",
+		["%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with other Eternal characters."] =
+			"%s acabou. Este personagem agora é um personagem Eterno: ele mantém nível, skills, itens e árvore passiva e pode negociar com outros personagens Eternos.",
 		["The season"] = "A temporada",
 		["The season could not be joined right now: nothing was removed. Try again in a moment."] =
 			"Não foi possível entrar na temporada agora: nada foi removido. Tente de novo em instantes.",
@@ -2347,8 +2347,8 @@ return {
 		["%s is running. This character can still join it: Adventure > Season in the menu."] =
 			"%s está rolando. Este personagem ainda pode entrar: Aventura > Temporada no menu.",
 		["Mode: %s. It holds until %s ends."] = "Modo: %s. Ele vale até %s acabar.",
-		["You have fallen. %s is no longer a Hardcore character: it stays on the %s ladder as fallen and plays on as a standard character, with everything it has."] =
-			"Você caiu. %s não é mais um personagem Hardcore: ele fica no ranking de %s como caído e continua como personagem padrão, com tudo o que tem.",
+		["You have fallen. %s is no longer a Hardcore character: it stays on the %s ladder as fallen and plays on as an Eternal character, with everything it has."] =
+			"Você caiu. %s não é mais um personagem Hardcore: ele fica no ranking de %s como caído e continua como personagem Eterno, com tudo o que tem.",
 		["Hardcore: you cannot be hurt for %d seconds after logging in."] =
 			"Hardcore: você não pode ser ferido por %d segundos depois de entrar.",
 		["You already claimed this reward."] = "Você já pegou essa recompensa.",
@@ -3164,7 +3164,7 @@ return {
 			"Fique ao lado do Great Brazier no templo para dar ouro.",
 		["You do not have that much gold (backpack and bank)."] = "Você não tem todo esse ouro (mochila e banco).",
 		["The Brazier flares: %d gold given, +%d points."] = "O Brazier se inflama: %d de ouro dado, +%d pontos.",
-		["Standard realm"] = "Reino padrão",
+		["Eternal realm"] = "Reino Eterno",
 		["Season %d"] = "Season %d",
 		["The community goal ended at %d%%.%s"] = "A meta comunitária terminou em %d%%.%s",
 		[" Top contributors: %s."] = " Maiores contribuidores: %s.",
@@ -5292,7 +5292,7 @@ return {
 		["There is a rug there already."] = "Já há um tapete ali.",
 		["Something already stands there."] = "Já há algo ali.",
 		["Unknown decoration."] = "Decoração desconhecida.",
-		["Season and standard characters cannot visit each other while the season runs."] = "Personagens de temporada e padrão não podem se visitar enquanto a temporada durar.",
+		["Season and Eternal characters cannot visit each other while the season runs."] = "Personagens de temporada e Eternos não podem se visitar enquanto a temporada durar.",
 		["That hideout is private."] = "Esse hideout é privado.",
 		["Only the owner's friends and party may enter."] = "Só os amigos e o grupo do dono podem entrar.",
 		["Only the owner's friends, party and guild may enter."] = "Só os amigos, o grupo e a guild do dono podem entrar.",
@@ -6458,12 +6458,12 @@ return {
 			"A temporada escolhida na criação deste personagem acabou. %s está em andamento agora: Aventura > Temporada para participar.",
 		["The season chosen when this character was created could not be joined: %s"] =
 			"Não foi possível entrar na temporada escolhida na criação deste personagem: %s",
-		["%s is not for season characters: they get only cosmetics and account services from the store. Buy it with a standard character."] =
-			"%s não é para personagens de temporada: eles recebem da loja apenas cosméticos e serviços da conta. Compre com um personagem padrão.",
+		["%s is not for season characters: they get only cosmetics and account services from the store. Buy it with an Eternal character."] =
+			"%s não é para personagens de temporada: eles recebem da loja apenas cosméticos e serviços da conta. Compre com um personagem Eterno.",
 		["%s is a season character: only cosmetics and account services can be given to it."] =
 			"%s é um personagem de temporada: só é possível dar a ele cosméticos e serviços da conta.",
-		["Season characters cannot claim the pass's items while the season runs: claim them with a standard character, or after the season."] =
-			"Personagens de temporada não podem resgatar os itens do passe enquanto a temporada durar: resgate com um personagem padrão ou depois da temporada.",
+		["Season characters cannot claim the pass's items while the season runs: claim them with an Eternal character, or after the season."] =
+			"Personagens de temporada não podem resgatar os itens do passe enquanto a temporada durar: resgate com um personagem Eterno ou depois da temporada.",
 		["Season markets trade for gold only: Chaos Coins belong to the whole account."] =
 			"Os mercados de temporada negociam apenas em ouro: os Chaos Coins pertencem a toda a conta.",
 		["Season characters cannot claim this now."] =
@@ -6472,12 +6472,12 @@ return {
 			"Os mercados de temporada negociam apenas em ouro.",
 		["Season characters can only trade with characters of the same season."] =
 			"Personagens de temporada só podem negociar com personagens da mesma temporada.",
-		["You cannot take or hand over items between season and standard characters."] =
-			"Você não pode pegar nem entregar itens entre personagens de temporada e padrão.",
+		["You cannot take or hand over items between season and Eternal characters."] =
+			"Você não pode pegar nem entregar itens entre personagens de temporada e Eternos.",
 		["Season characters can only send mail to characters of the same season."] =
 			"Personagens de temporada só podem enviar correio a personagens da mesma temporada.",
-		["This house belongs to a character of another realm (season / standard)."] =
-			"Esta casa pertence a um personagem de outro reino (temporada / padrão).",
+		["This house belongs to a character of another realm (season / Eternal)."] =
+			"Esta casa pertence a um personagem de outro reino (temporada / Eterno).",
 		["Season characters can only be in a party with characters of the same season."] =
 			"Personagens de temporada só podem estar em grupo com personagens da mesma temporada.",
 		["Self-Found characters cannot trade."] =
@@ -6504,8 +6504,8 @@ return {
 			"Negocie, forme grupo e divida o saque com todos os personagens da temporada.",
 		["Self-Found: no trading of any kind (trade window, market, Orb Exchange, mail, bank transfers, items of other players on the ground), parties only with Self-Found characters, loot stays your own. Reward: +25% Item Find and +25% Rarity Find, and the Self-Found ladder."] =
 			"Self-Found: nenhum tipo de negociação (janela de troca, mercado, Troca de Orbes, correio, transferências bancárias, itens de outros jogadores no chão), grupos só com personagens Self-Found, o saque fica só seu. Recompensa: Item Find e Rarity Find aumentados em 25%, e o ranking Self-Found.",
-		["Hardcore: one life. If this character dies it falls: it leaves the Hardcore ladder for good, becomes a standard character at once and its grave stays on the ladder."] =
-			"Hardcore: uma só vida. Se este personagem morrer, ele cai: sai do ranking Hardcore para sempre, vira um personagem padrão na hora e a sua lápide fica no ranking.",
+		["Hardcore: one life. If this character dies it falls: it leaves the Hardcore ladder for good, becomes an Eternal character at once and its grave stays on the ladder."] =
+			"Hardcore: uma só vida. Se este personagem morrer, ele cai: sai do ranking Hardcore para sempre, vira um personagem Eterno na hora e a sua lápide fica no ranking.",
 		["Hardcore Self-Found: one life AND no trading. Both sets of rules at once."] =
 			"Hardcore Self-Found: uma só vida E nenhuma negociação. Os dois conjuntos de regras ao mesmo tempo.",
 		["%s is a season character."] =
@@ -6516,8 +6516,8 @@ return {
 			"%s %s um personagem de %s %s.",
 		["%s %s a veteran of %s."] =
 			"%s %s um veterano de %s.",
-		["Join %s %s? This cannot be undone: %s. Until the season ends this character can only trade, mail and party with %s characters. At the end it becomes a standard character and keeps everything."] =
-			"Entrar em %s %s? Isto não pode ser desfeito: %s. Até o fim da temporada este personagem só pode negociar, enviar correio e formar grupo com personagens de %s. No fim ele vira um personagem padrão e mantém tudo.",
+		["Join %s %s? This cannot be undone: %s. Until the season ends this character can only trade, mail and party with %s characters. At the end it becomes an Eternal character and keeps everything."] =
+			"Entrar em %s %s? Isto não pode ser desfeito: %s. Até o fim da temporada este personagem só pode negociar, enviar correio e formar grupo com personagens de %s. No fim ele vira um personagem Eterno e mantém tudo.",
 		["every item you carry is destroyed"] =
 			"todo item que você carrega é destruído",
 		["your bank balance and supply stash are emptied"] =
@@ -9225,12 +9225,12 @@ return {
 			"%d espaços, preso à loja",
 		["%d%% off the %d pack"] =
 			"%d%% de desconto no pacote de %d",
-		["+%d%% Chaos loot and an extra loot roll for every standard (not season) character, %d hour"] =
-			"+%d%% de loot Chaos e um sorteio de loot extra para todo personagem padrão (não de temporada), %d hora",
-		["+%d%% experience for every standard (not season) character for %d hour"] =
-			"+%d%% de experiência para todo personagem padrão (não de temporada) por %d hora",
-		["+%d%% skill and magic level training for every standard (not season) character for %d hour"] =
-			"+%d%% de treino de skill e nível mágico para todo personagem padrão (não de temporada) por %d hora",
+		["+%d%% Chaos loot and an extra loot roll for every Eternal (non-season) character, %d hour"] =
+			"+%d%% de loot Chaos e um sorteio de loot extra para todo personagem Eterno (não de temporada), %d hora",
+		["+%d%% experience for every Eternal (non-season) character for %d hour"] =
+			"+%d%% de experiência para todo personagem Eterno (não de temporada) por %d hora",
+		["+%d%% skill and magic level training for every Eternal (non-season) character for %d hour"] =
+			"+%d%% de treino de skill e nível mágico para todo personagem Eterno (não de temporada) por %d hora",
 		["A backpack with more room than any other"] =
 			"Uma mochila com mais espaço que qualquer outra",
 		["A black obsidian frame with violet light round your name plate, for good"] =

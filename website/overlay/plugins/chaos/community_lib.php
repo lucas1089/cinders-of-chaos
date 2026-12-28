@@ -11,6 +11,8 @@
  * Every query is a prepared statement; every value printed goes through chaos_h().
  */
 
+require_once __DIR__ . '/i18n_lib.php';
+
 if (!function_exists('chaos_community_state')) {
 
 /** The stage percents of community_config.lua (25 / 50 / 75 / 100), for the bar's marks. */
@@ -44,7 +46,7 @@ function chaos_community_left(int $seconds): string {
 /** The realm's label: 0 is everybody (one goal), another number a season realm (goal.realms = "separate"). */
 function chaos_community_realm_name(int $realm, int $realms): string {
 	if ($realm === 0) {
-		return $realms > 1 ? 'Standard realm' : '';
+		return $realms > 1 ? 'Eternal realm' : '';
 	}
 	return 'Season realm ' . $realm;
 }
@@ -148,7 +150,7 @@ function chaos_community_block_html(array $state, bool $full = false): string {
 	foreach ($state['goals'] as $g) {
 		$h .= '<div class="chaos-community__goal">';
 		$h .= '<div class="chaos-community__head"><strong class="chaos-gold">' . chaos_h($g['name']) . '</strong>'
-			. ($g['realm_name'] !== '' ? ' <span class="chaos-muted">' . chaos_h($g['realm_name']) . '</span>' : '')
+			. ($g['realm_name'] !== '' ? ' <span class="chaos-muted">' . chaos_h($g['realm'] === 0 ? chaos_t($g['realm_name']) : $g['realm_name']) . '</span>' : '')
 			. '<span class="chaos-community__left">Ends in ' . chaos_h(chaos_community_left((int)$g['left'])) . '</span></div>';
 		$h .= chaos_community_bar_html($g);
 		$open = array();
