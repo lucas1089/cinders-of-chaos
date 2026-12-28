@@ -73,6 +73,8 @@ local saved, pressed = {}, false
 g_settings = { set = function(k, v) saved[k] = v end, getBoolean = function(k, d) if saved[k] == nil then return d end return saved[k] end }
 g_window = { getMousePosition = function() return {} end }
 MouseLeftButton = 1
+local notices = 0
+g_tooltip = { hide = function() end }
 g_mouse = { isPressed = function() return pressed end }
 local player = setmetatable({}, { __index = function() return function() return 42 end end })
 g_game = { isOnline = function() return online end, getLocalPlayer = function() return player end }
@@ -87,6 +89,7 @@ modules = {
   client_settings = { getOption = function(k) assert(k == 'fixedPanel') return option end,
     setOption = function(k, v) onOption(k, v) option = v end },
   game_passivetree = { getTreeWindow = function() return tree end }, game_goals = { placeTracker = function() placed = placed + 1 end },
+  game_chaosnotify = { repositionNotifications = function() notices = notices + 1 end },
 }
 dofile(dir .. 'sidepanel_core.lua')
 local S = FixedSidePanelCore
@@ -126,7 +129,7 @@ eq(rect().x, 1280 - S.EDGE - S.WIDTH - S.HANDLE, 'what stands beside it stands l
 eq(arrow.kids[1].clip, '0 16 16 16', 'the arrow points to the edge') eq(pin.visible, true, 'the pin shows') eq(pin.kids[1].turned, 0, 'pinned')
 local told = placed
 arrow.onClick()
-eq(p.visible, true, 'it slides') eq(rect().x, 1280 - S.HANDLE, 'its room is free at once') eq(placed, told + 1, 'the tracker is told')
+eq(p.visible, true, 'it slides') eq(rect().x, 1280 - S.HANDLE, 'its room is free at once') eq(placed, told + 1, 'the tracker is told') eq(notices, placed, 'and the notices')
 settle()
 eq(p.visible, false, 'the arrow puts the panel away') eq(h.visible, true, 'the tab stays') eq(h.right, 0, 'at the edge of the screen')
 eq(pin.visible, false, 'without the pin') eq(arrow.kids[1].clip, '0 0 16 16', 'and points into the screen') eq(option, nil, 'the option is not touched')

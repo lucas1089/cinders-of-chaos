@@ -8873,8 +8873,8 @@ ChaosLocaleStrings['pt-BR'] = {
   -- its arrow and its pin (O1219)
   ["Put the side panel away"] = "Recolher o painel lateral",
   ["Pull the side panel out: equipment, backpack and skills"] = "Puxar o painel lateral: equipamento, mochila e skills",
-  ["Pinned: the panel stays open. Click to let it close by itself."] = "Fixado: o painel fica aberto. Clique para ele fechar sozinho.",
-  ["Click to pin: the panel stays open. Without the pin it closes when the mouse leaves it."] = "Clique para fixar: o painel fica aberto. Sem o pin, ele fecha quando o mouse sai dele.",
+  ["Pinned: the panel stays open.\nClick to let it close by itself."] = "Fixado: o painel fica aberto.\nClique para ele fechar sozinho.",
+  ["Click to pin: the panel stays open.\nWithout the pin it closes when the mouse leaves it."] = "Clique para fixar: o painel fica aberto.\nSem o pin, ele fecha quando o mouse sai dele.",
   -- base patch 0247 (O952): Options > Interface "Window size" (client_chaos_screenfit applies it)
   ["Window size"] = "Tamanho das janelas",
   ["Automatic (share of the screen)"] = "Automático (% da tela)",

@@ -171,9 +171,12 @@ local function build(l)
   panel:setHeight(l.height)
 end
 
-local function tellTracker()
+-- what stands beside the panel takes its new place
+local function tellNeighbours()
   local goals = modules.game_goals
   if goals and goals.placeTracker then pcall(goals.placeTracker) end
+  local notices = modules.game_chaosnotify
+  if notices and notices.repositionNotifications then pcall(notices.repositionNotifications) end
 end
 
 local function setMargin(margin)
@@ -209,8 +212,8 @@ local function drawHandle()
   handle.arrow:getChildById('glyph'):setImageClip(st.out and '0 16 16 16' or '0 0 16 16')
   handle.arrow:setTooltip(st.out and tr('Put the side panel away') or tr('Pull the side panel out: equipment, backpack and skills'))
   handle.pin:setVisible(st.out)
-  handle.pin:setTooltip(st.pinned and tr('Pinned: the panel stays open. Click to let it close by itself.')
-    or tr('Click to pin: the panel stays open. Without the pin it closes when the mouse leaves it.'))
+  handle.pin:setTooltip(st.pinned and tr('Pinned: the panel stays open.\nClick to let it close by itself.')
+    or tr('Click to pin: the panel stays open.\nWithout the pin it closes when the mouse leaves it.'))
   local glyph = handle.pin:getChildById('glyph')
   glyph:setImageColor(st.pinned and AMBER or MUTED)
   glyph:setRotation(st.pinned and 0 or 45)
@@ -222,12 +225,13 @@ local function hide()
   stopSlide()
   if alive(panel) then panel:hide() end
   if alive(handle) then handle:hide() end
-  tellTracker()
+  tellNeighbours()
 end
 
 -- after a change of st: keep it, slide, draw
 local function changed(was)
   g_settings.set(S.TUCKED_KEY, S.tucked(st))
+  g_tooltip.hide() -- its text changes, or the button slides away from under the mouse
   update()
   if cover and was ~= st.out then slide() end
 end
@@ -298,7 +302,7 @@ function update()
   local now = S.covers(screen, at.y, st.out, st.out and l.height or handle:getHeight())
   local moved = not cover or cover.x ~= now.x
   cover = now
-  if moved then tellTracker() end
+  if moved then tellNeighbours() end
 end
 
 -- what the panel and its tab cover while they show, for what else stands at the right edge (game_goals, game_chaosdock,
