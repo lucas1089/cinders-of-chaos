@@ -598,6 +598,9 @@ local function chatTour(view, done)
       return 'tabs ' .. table.concat(names, ', ')
     end},
     {'loot_window', function()
+      for _, w in ipairs(g_ui.getRootWidget():getChildren()) do
+        if w:getClassName() == 'UIPopupMenu' then w:destroy() end
+      end
       modules.game_lootfilter.setFeedDetached(true)
       for k = 1, 3 do kill(900000 + k) end
       return 'window ' .. tostring(widget('lootFeedWindow'):isVisible())
