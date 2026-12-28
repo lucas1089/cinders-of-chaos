@@ -8362,6 +8362,27 @@ Two purchased packs (docs/CREDITS.md) join pair 73 as one step of their own. **N
 - **Not done.** (Built and pushed since: pair 73, windows-assets f2ac2676, O621.) Pair 73 was not built for release and nothing was pushed at that time. No client was run: the widget
   placement, the option row and the overlays were never seen in a game window. Previews were made offline (never committed).
 
+## Publishing a new pair (O1265)
+
+The pair lives on the private branch `windows-assets`; `server/tools/client_pair.py` declares it with three constants that
+change together: `PAIR_ASSETS` (the number), `PAIR_ASSETS_DAT_MD5` and `PAIR_ASSETS_COMMIT` (the full commit of
+`windows-assets` that holds it). The order:
+
+1. Finish the pull request first: art, tables, tests, green on the pair `main` declares, `main` merged in. Take the next free
+   pair number (look at the open pull requests too).
+2. Publish: the owner approves, then one new commit on top of `windows-assets`. Never rewrite that branch: pull requests check
+   out its older commits.
+3. In the same pull request, right after: the three constants, the tables made from the pair (`outfit_anchors.lua`,
+   `info_lifts.lua`, `wing_centres.lua`, `head_centres.lua`, `foot_marks.lua`, the minimap swatches), rows for new effects in
+   `hd_fx_map.csv`, the `live` step in `ci.yml`.
+4. Merge it as soon as it is green. Until then `main` is red in "Live sprite pair" and the daily update builds no package.
+5. A client package, the pair recorded on the server (server/README.md "Client pair guard"), the server update.
+
+What CI checks: on a pull request the job "Live sprite pair" takes the pair from `PAIR_ASSETS_COMMIT` (a commit of `windows-assets`, else it fails), so a pair published for
+one pull request does not turn the others red. On a push to `main` it takes the tip of `windows-assets`, the pair the Windows
+package ships, and fails while `main` declares another one. Both hold `Tibia.dat` to `PAIR_ASSETS_DAT_MD5` before any other
+check. The base server of the job comes from the tip in both cases. Tests: `server/tools/client_pair_test.py`.
+
 ## Pair 73 build (O612, `tools/sprites/build_pair73.py`; rehearsal 2026-11-17)
 One command builds pair 73 from pair 72. **Rehearsal only: nothing shipped, `PAIR_ASSETS` stays 72, no table of the repository changed.**
 The real build waits for the owner's wings choice. O597 (status effects) is step `status` (O617).
@@ -12236,6 +12257,13 @@ down. Esc or "Skip (Esc)" ends a scene that allows it. At the end the camera fol
 the map panel's margins come back and the client tells the server `done`. Rules in `cutscenelogic.lua`: the server's
 message read safely, the due steps, the glide on whole tiles, the fade, the shake, the facing
 (`cutscenelogic_test.lua` in the client loop, which also reads every scene of the server config).
+
+## Lists of the combo boxes (O1230)
+
+The base `UIComboBox` opens its list by name: `<style>PopupMenu` with rows `<style>PopupMenuButton`, or `PopupScrollMenu` and
+`PopupScrollMenuButton` with `menu-scroll: true`. A style made from `ChaosKitComboBox` does not inherit those names, so it declares
+its own two, each made from the kit's. Without them a click opens nothing and the log says "is not a defined style".
+`client_chaos_theme/chaos_theme_test.lua` reads every `.otui` and fails on a combo style without its list.
 
 ## Fixed side panel (O1199, `game_sidepanel`)
 
