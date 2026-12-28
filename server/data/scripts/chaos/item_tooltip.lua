@@ -398,25 +398,38 @@ end
 
 local ext = CreatureEvent("ChaosItemTooltipExtended")
 function ext.onExtendedOpcode(player, opcode, buffer)
-	if opcode ~= OPCODE and opcode ~= SHOP_OPCODE then
+	if opcode ~= OPCODE then
 		return
 	end
 	local msg = Chaos.decode(buffer)
-	if not msg or type(msg.data) ~= "table" then
-		return
-	end
-	if opcode == OPCODE and msg.action == "get" then
+	if msg and msg.action == "get" and type(msg.data) == "table" then
 		answer(player, msg.data)
-	elseif opcode == SHOP_OPCODE and msg.action == "tip" then
-		answerShop(player, msg.data)
 	end
 end
 ext:type("extendedopcode")
 ext:register()
 
+-- the shop's opcode needs a handler of its own: the dispatch files a handler under its upvalue OPCODE (chaos_constants.lua)
+do
+local OPCODE = SHOP_OPCODE
+local shopExt = CreatureEvent("ChaosItemTooltipShop")
+function shopExt.onExtendedOpcode(player, opcode, buffer)
+	if opcode ~= OPCODE then
+		return
+	end
+	local msg = Chaos.decode(buffer)
+	if msg and msg.action == "tip" and type(msg.data) == "table" then
+		answerShop(player, msg.data)
+	end
+end
+shopExt:type("extendedopcode")
+shopExt:register()
+end
+
 local login = CreatureEvent("ChaosItemTooltipLogin")
 function login.onLogin(player)
 	player:registerEvent("ChaosItemTooltipExtended")
+	player:registerEvent("ChaosItemTooltipShop")
 	player:registerEvent("ChaosItemTooltipLogout")
 	return true
 end

@@ -157,8 +157,19 @@ function player:getVocation() return nil end
 function player:getStorageValue() return -1 end
 Chaos.lang = function() return "pt-BR" end
 Chaos.tx = function(_, t) return tx(t) end
-local ext = events.ChaosItemTooltipExtended
-local function ask(opcode, action, data) ext.onExtendedOpcode(player, opcode, {action = action, data = data}) end
+local ext, shopExt = events.ChaosItemTooltipExtended, events.ChaosItemTooltipShop
+local function ask(opcode, action, data)
+	ext.onExtendedOpcode(player, opcode, {action = action, data = data})
+	shopExt.onExtendedOpcode(player, opcode, {action = action, data = data})
+end
+-- the server's dispatch files a handler under its upvalue OPCODE: each of the two answers its own
+local function filed(fn)
+	for i = 1, 255 do
+		local name, value = debug.getupvalue(fn, i)
+		if name == nil or name == "OPCODE" then return value end
+	end
+end
+check(filed(ext.onExtendedOpcode) == 242 and filed(shopExt.onExtendedOpcode) == 113, "each opcode has its own handler")
 created = {}
 ask(113, "tip", {cid = 3180, name = "Magic Wall Rune"})
 eq(#sent, 1, "one answer"); eq(sent[1][1], 113, "on the shop's opcode"); eq(sent[1][2], "tip", "action")
