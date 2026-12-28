@@ -620,8 +620,8 @@ P.features = {
 		end,
 		what = {"Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.",
 			"Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
-		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few.",
-			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns."}},
+		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few. Auto Identify, in the store, does it as soon as you pick an item up.",
+			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns. A Identificação Automática, da loja, faz isso assim que você pega o item."}},
 
 	{key = "itemfinder", title = {"Item Finder", "Item Finder"}, window = "game_itemfinder",
 		values = function(C, H)

@@ -6974,7 +6974,7 @@ and no work in the kill hook. `state` also sends `interval`, `intervals` and `ne
 
 **Storage keys** (all in `chaos_constants.lua`): 7100100 reserved (the retired Bottomless Loot Pouch), 7100101 Auto Seller,
 7100102 auto seller's corpse selling off, 7100152 "sell every X minutes" (5/10/15/30/60; unset = off), 7100103 the rarities it sells (packed, see Rarities), 7100104 name change tokens, 7100105 vocation change tokens, 7100106 Rarity
-Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Infinite Scroll of Identify bought, 7100154 first unidentified drop explained (O1176)
+Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Auto Identify bought, 7100154 first unidentified drop explained (O1176)
 (`store_food_config.lua`; not in `chaos_constants.lua` yet, as the pouches' keys live in `pouches_config.lua`); global
 7100921-7100924 world buffs. Settings: `Chaos.shopServices`.
 
@@ -15913,7 +15913,7 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
 Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
-50 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+50 gold) identifies one item; the store's Auto Identify (200 coins, once per character) identifies them as they are picked up.
 
 - **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
   modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
@@ -15930,8 +15930,12 @@ Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine an
 - **The first one:** the first unidentified item of a character, from a corpse, a chest or a boss reward, brings three scrolls and a
   window with an Ok button that says what it is, how to use the scroll and where to buy more at what price. The chat keeps the
   same text. A script that hands out such an item calls `ChaosIdentify.given(player, item)`; the test lists them.
-- **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
-  back at the next login; 7100154 marks the first drop.
+- **Auto Identify** (O1204, owner 2026-12-28: "mude ele pra auto identify, que identifica o item automaticamente assim que você pega
+  ele"). It is storage 7100153, no item. `I.auto(player)` identifies everything carried, the Loot Bag too, 100 ms later. It is asked by
+  the item a player moves (`onItemMoved`), every drop and reward (`dropped`, `given`, so autoloot and the pouches are covered), "Loot
+  all", the purchase and the login. An item got in a trade waits for the next of these. An owner gets no first-drop window.
+  Whoever bought the Infinite Scroll (60422) before has the same storage: the scroll goes away at the next login. Storage 7100154
+  marks the first drop.
 - `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
 - Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
 - Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.

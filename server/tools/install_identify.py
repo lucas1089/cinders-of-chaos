@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the Scroll of Identify and the store's Infinite Scroll of Identify into a base server (O1176; README
+"""Install the Scroll of Identify and the old Infinite Scroll of Identify into a base server (O1176; README
 "Unidentified items (O1176)").
 
 usage: python3 -I install_identify.py DATA_DIR [--dry-run]

@@ -1,7 +1,7 @@
 -- Run from the server/ folder: luajit tests/identify_test.lua (and lua5.3; CI runs both)
 -- Unidentified items (O1176) on a mocked engine: which rarities drop unidentified, that nothing is rolled before the
 -- identification, that no orb, forge or fusion takes such an item, the roll and the unique's numbers at the identification,
--- the scroll (the best first, the count), the infinite one (owner, all, store, back after a loss), the first drop's help.
+-- the scroll (the best first, the count), Auto Identify (the store, every way in, the old infinite scroll), the first drop's help.
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -125,13 +125,18 @@ function Action() action = {ids = {}, id = function(self, id) self.ids[id] = tru
 function GlobalEvent() return event() end
 local loginEvent
 function CreatureEvent() loginEvent = event() return loginEvent end
-local delivered = {}
-ChaosStoreDelivery = {place = function(_, item) delivered[#delivered + 1] = item return "purse" end}
+local later, players = {}, {}
+local function tick() local list = later later = {} for _, f in ipairs(list) do f() end end
+addEvent = function(f, _, ...) local a = {...} later[#later + 1] = function() f((table.unpack or unpack)(a)) end end
+function Player(id) return players[id] end
+EventCallback = event()
 dofile("data/scripts/chaos/identify.lua")
 check(action.ids[60421] and action.ids[60422], "both scrolls are used by it")
 local function newPlayer(guid)
 	local p = {store = {}, said = {}, bag = newItem(1988), purse = newItem(1988), given = 0}
 	p.getGuid = function() return guid end
+	p.getId = function() return guid end
+	players[guid] = p
 	p.getSlotItem = function(_, s) return s == 3 and p.bag or nil end
 	p.getStoreInbox = function() return p.purse end
 	p.getInbox = function() return nil end
@@ -157,20 +162,26 @@ action.onUse(A, scroll, nil, nil)
 check(not I.is(leg), "the last one") eq(scroll.count, 4, "one item left, one scroll") action.onUse(A, scroll, nil, nil)
 eq(scroll.count, 4, "nothing to identify costs nothing") eq(A.said[#A.said], "You carry nothing to identify.", "and says so")
 
--- the store's scroll
-eq(I.storeCheck(A), nil, "for sale") eq(I.storeGive(A), true, "bought")
-local inf = delivered[1]
-eq(inf.id, 60422, "delivered") eq(inf.custom.chaos_identify_owner, 7, "owned") eq(inf.custom.chaos_storebound, 1, "store-bound")
-check(I.storeCheck(A) ~= nil and I.owned(A), "one per character")
-for _ = 1, 12 do put(A, C.dropItem(2466, 5, 50)) end
+-- Auto Identify, the store's
 local B = newPlayer(8)
-action.onUse(B, inf, nil, nil)
-eq(B.said[1], "This scroll belongs to another character.", "another character cannot use it")
-action.onUse(A, inf, nil, nil)
-eq(#I.find({A.bag}), 0, "all twelve at once") check(not inf.removed, "never used up") check(A.said[#A.said]:find("+7", 1, true), "five names and the rest as a number")
-A.purse.items = {inf}
-loginEvent.onLogin(A) eq(#delivered, 1, "still there: nothing new") A.purse.items = {}
-loginEvent.onLogin(A) eq(#delivered, 2, "lost: back at the login") loginEvent.onLogin(B) eq(#delivered, 2, "only for who bought it")
+eq(I.storeCheck(A), nil, "for sale") put(A, C.dropItem(2400, 5, 90)) eq(I.storeGive(A), true, "bought") tick()
+check(I.storeCheck(A) ~= nil and I.owned(A), "one per character") eq(#I.find({A.bag}), 0, "what was carried is identified at once")
+local function picked(p, item) put(p, item) EventCallback.onItemMoved(p, item) end
+for _ = 1, 12 do picked(A, C.dropItem(2466, 5, 50)) end
+eq(#later, 1, "one look for a burst of pickups") tick()
+eq(#I.find({A.bag}), 0, "picked up: identified, all twelve") check(A.said[#A.said]:find("+7", 1, true), "five names and the rest as a number")
+local before = #A.said
+picked(A, newItem(2400)) eq(#later, 0, "a plain item asks for nothing") eq(#A.said, before, "and says nothing")
+local loot = newItem(1988) loot.items = {C.dropItem(2400, 5, 50)} A.purse.items = {loot}
+I.dropped(A) tick() eq(#I.find({A.purse}), 0, "a drop that a pouch took") eq(A.given, 0, "no scrolls and no lesson for the owner")
+local gift = C.dropItem(2400, 5, 50) I.given(A, gift) put(A, gift) tick() check(not I.is(gift), "a chest reward")
+picked(B, C.dropItem(2400, 5, 50)) tick() eq(#I.find({B.bag}), 1, "nobody else's") B.bag.items = {}
+local old, other = newItem(60422), newItem(60422)
+old.custom.chaos_identify_owner = 7 other.custom.chaos_identify_owner = 9
+A.purse.items = {old, other} put(A, C.dropItem(2400, 5, 90)) loginEvent.onLogin(A) tick()
+check(old.removed and not other.removed, "the old infinite scroll goes away at the login") eq(#I.find({A.bag}), 0, "and the login looks too")
+A.purse.items = {} before = #A.said loginEvent.onLogin(A) tick() eq(#A.said, before, "a quiet login after that")
+local lx = assert(io.open("data/scripts/chaos/loot_explosion.lua")) check(lx:read("*a"):find("ChaosIdentify.auto(player)", 1, true), "Loot all asks too") lx:close()
 
 -- the first drop
 local windows = {}

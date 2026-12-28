@@ -8921,17 +8921,18 @@ return {
 		["You got %d scrolls."] = "Você ganhou %d pergaminhos.",
 		["Veyra the Apothecary sells it in the city for %d gold."] =
 			"Veyra the Apothecary vende na cidade por %d de ouro.",
-		["Infinite Scroll of Identify"] =
-			"Pergaminho Infinito de Identificação",
-		["The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry."] =
-			"O Pergaminho Infinito de Identificação está em: %s. Use-o para identificar tudo o que você carrega.",
-		["Identifies every item you carry at once, as often as you like."] =
-			"Identifica de uma vez todos os itens que você carrega, quantas vezes quiser.",
-		["Never used up."] = "Nunca acaba.",
+		["Auto Identify"] = "Identificação Automática",
+		["Auto Identify is on: unidentified items are identified as soon as you pick them up."] =
+			"A Identificação Automática está ativa: itens não identificados são identificados assim que você os pega.",
+		["Your Infinite Scroll of Identify is now Auto Identify: unidentified items are identified as soon as you pick them up."] =
+			"O seu Pergaminho Infinito de Identificação virou a Identificação Automática: itens não identificados são identificados assim que você os pega.",
+		["One per character."] = "Um por personagem.",
+		["Permanent: identifies every unidentified item as soon as you pick it up."] =
+			"Permanente: identifica todo item não identificado assim que você o pega.",
 		["Use it to identify the items in your backpack, the best first: one scroll an item."] =
 			"Use para identificar os itens da sua mochila, o melhor primeiro: um pergaminho por item.",
-		["Store item: never used up, cannot be traded, sold or dropped. Use it to identify every item in your backpack at once."] =
-			"Item da loja: nunca acaba, não pode ser trocado, vendido nem largado. Use para identificar todos os itens da sua mochila de uma vez.",
+		["Replaced by Auto Identify: it goes away at your next login."] =
+			"Trocado pela Identificação Automática: some no seu próximo login.",
 		["Corrupted"] =
 			"Corrompido",
 		["Prefixes:"] =

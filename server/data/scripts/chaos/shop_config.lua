@@ -504,9 +504,9 @@ local cfg = {
 				-- sells the Loot Bag on a timer by tiers: 400 -> 200 coins. Rarity Autoloot is retired (retiredUnlocks above).
 				{kind = "unlock", unlock = "autoSeller", accountDiscount = 50, icon = 2160, iconCount = 100, cost = 200, name = "Auto Seller",
 					description = "Permanent: sells the Loot Bag on a timer, by the rarity tiers you pick, at NPC prices, gold to your bank."},
-				-- O1176: one per character, store-bound, never used up; the usual way is Veyra's scroll (50 gold)
-				{kind = "service", service = "identify", accountDiscount = 50, icon = 50722, cost = 200, name = "Infinite Scroll of Identify",
-					description = "Identifies every item you carry at once, as often as you like. Never used up. Store-bound."},
+				-- O1204: a storage value of the character, no item (the Infinite Scroll before); the usual way is Veyra's scroll (50 gold)
+				{kind = "service", service = "identify", accountDiscount = 50, icon = 50722, cost = 200, name = "Auto Identify",
+					description = "Permanent: identifies every unidentified item as soon as you pick it up. One per character."},
 				{kind = "item", id = 2365, count = 1, cost = 50, name = "Backpack of Holding", description = "A backpack with more room than any other."}
 			}
 		},

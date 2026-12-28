@@ -1,8 +1,10 @@
--- The Scroll of Identify and the store's Infinite Scroll of Identify (O1176; rules data/lib/chaos_identify.lua, numbers
+-- The Scroll of Identify and the store's Auto Identify (O1176, O1204; rules data/lib/chaos_identify.lua, numbers
 -- chaos_identify_config.lua, items tools/install_identify.py; server/README.md "Unidentified items (O1176)").
--- A plain use, no target: the looks have no "use with" in the client. It takes every unidentified item the character
--- carries, the best first, one scroll an item (the infinite one takes all). Store offer: {kind = "service", service = "identify"}; the
--- purchase is a storage value, so a scroll that is lost comes back at the next login. Lua 5.1 / LuaJIT compatible.
+-- The scroll: a plain use, no target: the looks have no "use with" in the client. It takes every unidentified item the
+-- character carries, the best first, one scroll an item.
+-- Auto Identify (owner 2026-12-28, in place of the Infinite Scroll): a storage value of the character, no item. Whatever
+-- hands out or picks up an unidentified item asks I.auto, which identifies everything carried a moment later.
+-- Store offer: {kind = "service", service = "identify"}. Lua 5.1 / LuaJIT compatible.
 
 if not Chaos then
 	dofile("data/scripts/chaos/chaos_constants.lua")
@@ -36,13 +38,13 @@ local function carried(player)
 			out[#out + 1] = item
 		end
 	end
+	local okP, purse = pcall(function() return player:getStoreInbox() end)
+	out[#out + 1] = okP and purse or nil -- the Loot Bag lies there
 	return out
 end
 
 local function everywhere(player)
 	local out = carried(player)
-	local okP, purse = pcall(function() return player:getStoreInbox() end)
-	out[#out + 1] = okP and purse or nil
 	out[#out + 1] = player:getInbox()
 	local okT, towns = pcall(Game.getTowns)
 	for _, town in ipairs(okT and towns or {}) do
@@ -82,6 +84,43 @@ function I.identify(player, items, max)
 	end
 	return n
 end
+
+-- ---------------------------------------------------------------- Auto Identify
+function I.owned(player)
+	return player:getStorageValue(CFG.storage.infinite) == 1
+end
+
+local waiting = {}
+function I.sweep(playerId)
+	waiting[playerId] = nil
+	local player = Player(playerId)
+	if player and I.owned(player) then
+		local list = I.find(carried(player))
+		if #list > 0 then
+			I.identify(player, list, #list)
+		end
+	end
+end
+
+-- the player may just have got an unidentified item: identify what is carried once the running script is done with it
+function I.auto(player)
+	if I.owned(player) then
+		local id = player:getId()
+		if not waiting[id] then
+			waiting[id] = true
+			addEvent(I.sweep, CFG.autoDelay, id)
+		end
+	end
+end
+
+-- picked up by hand, out of a corpse, a chest, the depot or the ground
+local moved = EventCallback
+moved.onItemMoved = function(player, item)
+	if item and (I.is(item) or item:isContainer()) then
+		I.auto(player)
+	end
+end
+moved:register(12) -- after item_mods.lua (11), which gives a fresh drop its rarity back
 
 local use = Action()
 function use.onUse(player, item)
@@ -124,6 +163,10 @@ end
 
 -- loot.lua: a drop of this owner came unidentified
 function I.dropped(owner)
+	if I.owned(owner) then
+		I.auto(owner) -- autoloot and the pouches take it in this same kill
+		return
+	end
 	if owner:getStorageValue(CFG.storage.first) == 1 then
 		return
 	end
@@ -141,7 +184,7 @@ function I.dropped(owner)
 	end
 end
 
--- a chest or a boss reward hands `item` to the player: the same first-time help
+-- a chest or a boss reward hands `item` to the player: the same first-time help, and Auto Identify
 function I.given(player, item)
 	local ok, err = pcall(function()
 		if I.is(item) then
@@ -154,45 +197,14 @@ function I.given(player, item)
 end
 
 -- ---------------------------------------------------------------- the store
-function I.owned(player)
-	return player:getStorageValue(CFG.storage.infinite) == 1
-end
-
-local function create(player)
-	local item = Game.createItem(INFINITE, 1)
-	if item then
-		item:setCustomAttribute(CFG.attr.owner, player:getGuid())
-		item:setCustomAttribute(CFG.attr.storebound, 1)
-		item:setCustomAttribute(CFG.attr.lock, CFG.bindLock)
-	end
-	return item
-end
-
-local function place(player)
-	local item = create(player)
-	local D = ChaosStoreDelivery or dofile("data/scripts/chaos/store_delivery.lua")
-	local where = item and D.place(player, item)
-	if item and not where then
-		pcall(function() item:remove() end)
-	end
-	return where
-end
-
 function I.storeCheck(player)
-	if not installed(INFINITE) then
-		return Chaos.t(player, "This offer cannot be bought.")
-	end
-	return I.owned(player) and Chaos.t(player, "You already own %s.", Chaos.t(player, "Infinite Scroll of Identify")) or nil
+	return I.owned(player) and Chaos.t(player, "You already own %s.", Chaos.t(player, "Auto Identify")) or nil
 end
 
 function I.storeGive(player)
-	local where = place(player)
-	if not where then
-		return "Your backpack and inbox are full. Your coins were refunded."
-	end
 	player:setStorageValue(CFG.storage.infinite, 1)
-	say(player, "The Infinite Scroll of Identify is in your %s. Use it to identify everything you carry.",
-		Chaos.t(player, where == "inbox" and "depot inbox" or where))
+	say(player, "Auto Identify is on: unidentified items are identified as soon as you pick them up.")
+	I.auto(player)
 	return true
 end
 
@@ -212,25 +224,31 @@ function startup.onStartup()
 end
 startup:register()
 
+-- whoever bought the Infinite Scroll of before O1204 has Auto Identify by the same storage value: the scroll goes away
 local login = CreatureEvent("ChaosIdentifyLogin")
 function login.onLogin(player)
-	if not (I.owned(player) and installed(INFINITE)) then
+	if not I.owned(player) then
 		return true
 	end
-	local guid, queue, i = player:getGuid(), everywhere(player), 1
+	local guid, queue, i, old = player:getGuid(), everywhere(player), 1, {}
 	while i <= #queue and i <= 4000 do
 		local item = queue[i]
 		i = i + 1
 		if item:getId() == INFINITE and tonumber(item:getCustomAttribute(CFG.attr.owner)) == guid then
-			return true
-		end
-		if item:isContainer() then
+			old[#old + 1] = item
+		elseif item:isContainer() then
 			for _, inner in ipairs(item:getItems() or {}) do
 				queue[#queue + 1] = inner
 			end
 		end
 	end
-	place(player) -- lost with a corpse or a full bag: it comes back
+	for _, item in ipairs(old) do
+		item:remove()
+	end
+	if #old > 0 then
+		say(player, "Your Infinite Scroll of Identify is now Auto Identify: unidentified items are identified as soon as you pick them up.")
+	end
+	I.auto(player)
 	return true
 end
 login:type("login")

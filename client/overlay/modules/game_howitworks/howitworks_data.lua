@@ -215,7 +215,7 @@ HowData = {
 		}},
 		{key = "identify", title = {en = "Unidentified items", pt = "Itens não identificados"}, rows = {
 			{id = "what", en = "Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.", pt = "Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
-			{id = "who", en = "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 50 gold, and your first drop brings a few.", pt = "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 50 de ouro, e o seu primeiro item traz alguns."}
+			{id = "who", en = "Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for 50 gold, and your first drop brings a few. Auto Identify, in the store, does it as soon as you pick an item up.", pt = "Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por 50 de ouro, e o seu primeiro item traz alguns. A Identificação Automática, da loja, faz isso assim que você pega o item."}
 		}},
 		{key = "itemfinder", title = {en = "Item Finder", pt = "Item Finder"}, window = "game_itemfinder", rows = {
 			{id = "what", en = "Search any item and see where it comes from: monsters, chests and rewards, recipes, NPC shops, the store, the Gambler and gathering. It also shows who buys it and what uses it.", pt = "Busque qualquer item e veja de onde ele vem: monstros, baús e recompensas, receitas, lojas de NPC, a loja, o Apostador e a coleta. Também mostra quem compra e onde ele é usado."},
