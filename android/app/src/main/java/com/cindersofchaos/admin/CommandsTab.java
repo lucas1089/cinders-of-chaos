@@ -2589,7 +2589,7 @@ final class CommandsTab {
         });
     }
 
-    // the whole map explored in the beta (O1219, chaos-ctl.sh revealmap-build / revealmap-status): made by itself at every server update and
+    // the whole map explored in the beta (O1254, chaos-ctl.sh revealmap-build / revealmap-status): made by itself at every server update and
     // world install, the button is for a file that is missing or old
     private void buildRevealMap() {
         MaterialCardView c = ui.titledCard("Mapa revelado (beta)");

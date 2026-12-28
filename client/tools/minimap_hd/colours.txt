@@ -1,4 +1,4 @@
-# flat minimap colour of the client items (O1219; client/tools/gen_minimap_swatches.py colours): first[-last] colour
+# flat minimap colour of the client items (O1254; client/tools/gen_minimap_swatches.py colours): first[-last] colour
 # items to 48747
 103-104 129
 106 24

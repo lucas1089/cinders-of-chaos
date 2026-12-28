@@ -1,4 +1,4 @@
--- The whole map explored in the beta (O1219, owner 2026-12-28): while the server's beta switch is on, the minimap and the
+-- The whole map explored in the beta (O1254, owner 2026-12-28): while the server's beta switch is on, the minimap and the
 -- map window show the installed world as if the character had walked all of it. The file (about 11 MB, an ordinary version
 -- 2 minimap file made by server/tools/gen_revealed_map.py) comes from the site once and stays beside the player's own map;
 -- a new world brings a new one. Nothing to see: no window, no text; without the file the map is the player's own.

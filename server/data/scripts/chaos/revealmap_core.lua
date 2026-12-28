@@ -1,6 +1,6 @@
--- The whole map explored in the beta (O1219): pure logic. Engine file: revealmap.lua; switch: beta_config.lua `revealMap`
+-- The whole map explored in the beta (O1254): pure logic. Engine file: revealmap.lua; switch: beta_config.lua `revealMap`
 -- (only while `enabled`); the file: tools/gen_revealed_map.py; tests: tests/revealmap_test.lua; overview: server/README.md
--- "Map revealed in the beta (O1219)". Lua 5.1 / LuaJIT and Lua 5.3 compatible.
+-- "Map revealed in the beta (O1254)". Lua 5.1 / LuaJIT and Lua 5.3 compatible.
 
 ChaosRevealMapCore = ChaosRevealMapCore or {}
 local K = ChaosRevealMapCore

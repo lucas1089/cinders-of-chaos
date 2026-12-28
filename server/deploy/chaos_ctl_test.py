@@ -1409,7 +1409,7 @@ print('revealmap=built')
 
 
 def test_revealmap():
-    """chaos-ctl.sh revealmap-build / revealmap-status (O1219): the file under the site and the pointer in the server's data
+    """chaos-ctl.sh revealmap-build / revealmap-status (O1254): the file under the site and the pointer in the server's data
     folder, only while the real beta_config.lua says so; off deletes both; a failed build changes nothing; world-install and
     world-revert --write run it"""
     with tempfile.TemporaryDirectory() as tmp:

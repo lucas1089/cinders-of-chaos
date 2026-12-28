@@ -1,11 +1,11 @@
--- The whole map explored in the beta (O1219, owner 2026-12-28 "somente para o beta, deixe o mapa inteiro revelado pra
+-- The whole map explored in the beta (O1254, owner 2026-12-28 "somente para o beta, deixe o mapa inteiro revelado pra
 -- todos os jogadores"). While beta_config.lua has `enabled` and `revealMap`, a client that says hello hears which file
 -- holds the installed world as an explored minimap; it downloads the file from the site once and shows it in place of its
 -- own (client game_revealmap). Off, or with no file made yet, it hears on = false and keeps its own explored map.
 -- Only the picture of the map: discovering waypoints, gates and quests are untouched.
 -- The file and data/chaos_revealmap.json are made by chaos-ctl.sh revealmap-build (tools/gen_revealed_map.py), which every
 -- server update and world install run. Pure logic: revealmap_core.lua (tests/revealmap_test.lua); overview:
--- server/README.md "Map revealed in the beta (O1219)". Lua 5.1 / LuaJIT compatible.
+-- server/README.md "Map revealed in the beta (O1254)". Lua 5.1 / LuaJIT compatible.
 --   client -> server  hello                               (at every login)
 --   server -> client  state {on, name?, sha256?, size?}
 

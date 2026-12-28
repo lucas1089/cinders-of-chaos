@@ -606,7 +606,7 @@ def test_flow():
         check(rc == 3 and 'RESULT warn' in w.out and 'discord-bot' in w.out, 'apply: a failed bot install is a warning', w.out)
         os.remove(os.path.join(w.root, 'systemd', 'chaos-discordbot.service'))
 
-        # the beta's explored map (O1219) follows every update once its script is installed; a failure is a warning
+        # the beta's explored map (O1254) follows every update once its script is installed; a failure is a warning
         reveal = os.path.join(w.server, 'data/scripts/chaos/revealmap.lua')
         write(reveal, '-- x\n')
         w.push('Map', {'server/deploy/discord_bot/bot.py': '# v4\n'})

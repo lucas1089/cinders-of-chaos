@@ -1,5 +1,5 @@
 -- Run from the server/ folder: luajit tests/revealmap_test.lua (or lua5.3; CI runs both)
--- The whole map explored in the beta (O1219, revealmap_core.lua, revealmap.lua, beta_config.lua `revealMap`): the switch,
+-- The whole map explored in the beta (O1254, revealmap_core.lua, revealmap.lua, beta_config.lua `revealMap`): the switch,
 -- the pointer file's rules, the payload; opcode 142 against the other systems, the README and the client module; then
 -- revealmap.lua on a mocked engine: hello answered once a second, the pointer read again after a minute, off at launch.
 local POSIX = dofile("tests/lib/posix.lua")

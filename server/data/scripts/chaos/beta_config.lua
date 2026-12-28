@@ -9,7 +9,7 @@ return {
 	-- B9 (docs/BETA.md section 4): false keeps Pix and PayPal off in the game (no Donate tab) while the beta is on;
 	-- the website hides Donate when no method has a provider in /etc/chaos/payments.env. Comes back with enabled = false
 	payments = false,
-	-- O1219 (owner 2026-12-28): the whole world map shows as explored on every player's minimap and map window while the
+	-- O1254 (owner 2026-12-28): the whole world map shows as explored on every player's minimap and map window while the
 	-- beta is on (revealmap.lua, client game_revealmap). Only the picture: a waypoint still has to be found to travel to it.
 	-- false, or enabled = false at launch, gives every client its own explored map back at its next login
 	revealMap = true,

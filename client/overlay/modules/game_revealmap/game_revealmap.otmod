@@ -1,6 +1,6 @@
 Module
   name: game_revealmap
-  description: The whole world map explored on the minimap and the map window while the server's beta switch says so (O1219, extended opcode 142)
+  description: The whole world map explored on the minimap and the map window while the server's beta switch says so (O1254, extended opcode 142)
   author: Cinders of Chaos
   sandboxed: true
   scripts: [ revealmap_core, revealmap ]

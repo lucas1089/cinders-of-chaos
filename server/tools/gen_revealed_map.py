@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The whole world map as an explored client minimap (O1219, server/README.md "Map revealed in the beta (O1219)").
+"""The whole world map as an explored client minimap (O1254, server/README.md "Map revealed in the beta (O1254)").
 
   python3 -I server/tools/gen_revealed_map.py SERVER_DIR --out DIR [--pointer FILE] [--force]
   python3 -I server/tools/gen_revealed_map.py --map FILE.otbm --items DIR --out DIR       (a map and an items folder given by hand)

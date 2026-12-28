@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 -I server/tools/gen_revealed_map_test.py: the whole map as an explored client minimap (gen_revealed_map.py, O1219) on a
+"""python3 -I server/tools/gen_revealed_map_test.py: the whole map as an explored client minimap (gen_revealed_map.py, O1254) on a
 synthetic world map and items folder (made here, no real map). Needs numpy."""
 import hashlib
 import json

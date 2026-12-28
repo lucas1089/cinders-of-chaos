@@ -1,4 +1,4 @@
--- Pure rules of the whole map explored in the beta (O1219; the module: revealmap.lua, tests: revealmap_core_test.lua).
+-- Pure rules of the whole map explored in the beta (O1254; the module: revealmap.lua, tests: revealmap_core_test.lua).
 RevealMapCore = {}
 local M = RevealMapCore
 

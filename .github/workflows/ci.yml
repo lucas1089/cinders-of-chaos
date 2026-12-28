@@ -342,7 +342,7 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_bot_map_tiles_test.py
 
-      - name: 'Map revealed in the beta (O1219): gen_revealed_map.py on a synthetic world map and items folder (the explored minimap file, the pointer, the skip)'
+      - name: 'Map revealed in the beta (O1254): gen_revealed_map.py on a synthetic world map and items folder (the explored minimap file, the pointer, the skip)'
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_revealed_map_test.py
 
@@ -4517,7 +4517,7 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_info_lift.py --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Minimap swatch atlas matches the pair (gen_minimap_swatches.py build --check, O543, base patch 0197)
           /tmp/fxenv/bin/python -I chaos/client/tools/gen_minimap_swatches.py build --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
-          # Flat minimap colours match the pair (gen_minimap_swatches.py colours --check, O1219)
+          # Flat minimap colours match the pair (gen_minimap_swatches.py colours --check, O1254)
           /tmp/fxenv/bin/python -I chaos/client/tools/gen_minimap_swatches.py colours "$RUNNER_TEMP/pair/Tibia.dat" --check
           # Wing centres match the pair (gen_wing_centres.py --check, base patch 0193)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_wing_centres.py --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"

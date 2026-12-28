@@ -585,7 +585,7 @@ state_write "deployed=$NEW" "previous=$DEPLOYED" "target=$NEW" "status=deployed"
 log "started $SERVICE on $REF ($(short "$NEW"))"
 CHECKS=0
 after_start_checks "$FROM" || CHECKS=2
-# the beta's explored map follows the installed world (O1219): never a reason for the update to fail
+# the beta's explored map follows the installed world (O1254): never a reason for the update to fail
 if [ -d "${CHAOS_SITE_DIR:-/var/www/chaos}" ] && [ -f "$SERVER/data/scripts/chaos/revealmap.lua" ]; then
 	CHAOS_SERVER_DIR="$SERVER" "$REPO/server/deploy/chaos-ctl.sh" revealmap-build || log "WARN: revealmap-build failed (above); the players' maps stay as they are"
 fi

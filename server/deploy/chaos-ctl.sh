@@ -492,7 +492,7 @@
 #   botmap-status               key=value lines: bots (entries in data/chaos_botlive, live and stale), stale, map (yes|no), built,
 #                               floors, size_mb, folder, page (the staff page's address from CHAOS_SITE_URL; the admin app opens it).
 #                               Read only
-#   revealmap-build [--force]   the whole map explored in the beta (O1219, server/README.md "Map revealed in the beta (O1219)"): makes
+#   revealmap-build [--force]   the whole map explored in the beta (O1254, server/README.md "Map revealed in the beta (O1254)"): makes
 #                               the installed world into one explored minimap file, CHAOS_SITE_DIR/revealmap/<hash>.otmm, and
 #                               writes data/chaos_revealmap.json, which the running server reads within a minute (no restart). The
 #                               same world makes nothing again (--force does). With beta_config.lua `enabled` or `revealMap` off it
@@ -662,7 +662,7 @@
 # CHAOS_DEPLOY_STATE /var/lib/chaos/deploy/state (chaos_update.sh; on the Linux kit CHAOS_KIT_STATE/state), CHAOS_SYSTEMD_DIR.
 # For the bot map (O727): CHAOS_BOTLIVE_DIR $CHAOS_SERVER_DIR/data/chaos_botlive (the bots' state files the site reads),
 # CHAOS_BOTMAP_STATE /var/lib/chaos/botmap (the token of the tile folder), CHAOS_SITE_DIR, CHAOS_SITE_ENV.
-# For revealmap-* (O1219): CHAOS_SITE_DIR.
+# For revealmap-* (O1254): CHAOS_SITE_DIR.
 # For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
 # group), CHAOS_PAYWORKER_LOG /var/log/chaos/payworker.log, CHAOS_SITE_DIR /var/www/chaos, CHAOS_SITE_ENV.
@@ -4760,7 +4760,7 @@ PY
     printf '%s\n' "$wout"
     [ -z "$wsout" ] || printf '%s\n' "$wsout"
     [ "$wrc" -eq 0 ] && [ "$wsrc" -eq 0 ] || exit 1
-    # the beta's explored map follows the installed world (O1219); a failure is named and changes nothing else
+    # the beta's explored map follows the installed world (O1254); a failure is named and changes nothing else
     if [ "$wrc" -eq 0 ] && [ -d "$(setting CHAOS_SITE_DIR /var/www/chaos)" ]; then
       CHAOS_CTL_NO_SUDO=1 "$SELF" revealmap-build 2>&1 || echo "revealmap=failed"
     fi

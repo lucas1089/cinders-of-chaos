@@ -15,7 +15,7 @@ is made of our own art, derived pixels, like the other generated art of the over
   python3 -I client/tools/gen_minimap_swatches.py colours DAT [--check]     # colours.txt, the flat minimap colour of every item
 
 colours.txt (client/tools/minimap_hd/colours.txt, lines `first[-last] colour`, numbers only) is what the server needs to make
-the whole map as an explored minimap without the pair (server/tools/gen_revealed_map.py, O1219). --check holds the items the
+the whole map as an explored minimap without the pair (server/tools/gen_revealed_map.py, O1254). --check holds the items the
 file covers (its `items to` line) against the pair; items a later pair appends are not an error, their ground shows dark grey
 until `colours DAT` runs again.
 
@@ -287,7 +287,7 @@ def colour_rows(things):
 
 
 def format_colours(things):
-    lines = ['# flat minimap colour of the client items (O1219; client/tools/gen_minimap_swatches.py colours): first[-last] colour',
+    lines = ['# flat minimap colour of the client items (O1254; client/tools/gen_minimap_swatches.py colours): first[-last] colour',
              '# items to %d' % (99 + len(things))]
     lines += ['%s %d' % (a if a == b else '%d-%d' % (a, b), c) for a, b, c in colour_rows(things)]
     return '\n'.join(lines) + '\n'
