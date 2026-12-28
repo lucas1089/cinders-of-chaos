@@ -329,6 +329,21 @@ check(K.canGo(idx, "trono", opened({}), true, 0) == idx.zoneById.trono, "the ski
 check(K.canGo(idx, "poco", opened({}), true, 0) == nil, "the skip opens only the first zone of an act")
 check(K.canGo(idx, 42, opened({}), true, 0) == nil, "a bad zone id")
 
+do -- O1216: what the hunt portals of the teleport room gave a new character
+	local ost = idx.cityById.ostenvale
+	local at = K.openAt(idx, ost, opened({}), false, 0)
+	check(not at(idx.zoneById.varn), "a sealed act stays closed")
+	local mask = K.setBit(0, 0)
+	at = K.openAt(idx, ost, opened({}), false, mask)
+	check(at(idx.zoneById.varn) and not at(idx.zoneById.chamas) and K.canGo(idx, "varn", at, false, mask) == idx.zoneById.varn,
+		"the first zone of the act the city serves, no zone of another city")
+	check(K.openAt(idx, nil, opened({poco = true}), false, 0)(poco), "without a city: its own waypoints")
+	local hunt = {pos = {x = 1, y = 1, z = 7}, city = ost, hunt = idx.zoneById.varn}
+	check(K.cityRow(hunt, "City").z == "city:ostenvale" and K.cityOf(hunt, "city:ostenvale") == ost and K.cityOf(hunt, "city:x") == nil,
+		"the way back at a hunt's seal")
+	check(K.cityRow({pos = hunt.pos, city = ost}, "City") == nil and K.cityOf({city = ost}, nil) == nil, "none at the city's own seal")
+end
+
 local ring = K.stoneSpots({x = 100, y = 100, z = 7}, 2, 3)
 eq(#ring, 16 + 24, "two rings")
 check(ring[1].x == 98 and ring[1].y == 98, "the north-west corner of the first ring first")
@@ -342,6 +357,10 @@ do -- O1197: a 3 x 3 seal
 	check(K.nearStone({seal}, {x = 102, y = 100, z = 7}, 1) == seal, "a tile beside the seal is near it")
 	check(K.onStone(seal, {x = 99, y = 101, z = 7}) and not K.onStone(seal, {x = 98, y = 100, z = 7}) and not K.onStone(seal, nil),
 		"on the seal or not")
+	check(K.opens(seal, seal.pos, {x = 101, y = 101, z = 7}) and not K.opens(seal, {x = 99, y = 101, z = 7}, {x = 98, y = 102, z = 7})
+		and not K.opens(seal, seal.pos, {x = 5, y = 5, z = 7}) and not K.opens(seal, seal.pos, seal.pos) and not K.opens(nil),
+		"O1216: only a step onto the middle of the seal opens the window")
+	check(K.opens(stones[1], stones[1].pos, {x = 5, y = 5, z = 7}), "a made stone opens as it is")
 	local l = K.placeLabels({exits = {{x = 5, y = 6, z = 7}}}, {seal}, {{at = {x = 1, y = 2, z = 7}, zone = {name = "Campos"}}})
 	check(#l == 3 and l[1].pos.x == 100 and l[2].en == "Campos" and l[3].pt == "Voltar à cidade", "a text over each teleport")
 end

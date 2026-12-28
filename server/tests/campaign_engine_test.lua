@@ -625,7 +625,7 @@ check(X.accounts[60] and X.accounts[60].done, "the account cache knows the skip"
 for _, p in ipairs({B1, B2, B3, B4, G}) do p.pos = Position(1, 1, 7) end -- out of the copies
 local alt = mkPlayer("Kael Alt", 60, {x = stone.x, y = stone.y + 1, z = 7})
 sent = {}
-X.sendList(alt, X.stones[1].city)
+X.sendList(alt, {pos = stone}) -- a stone of no city: O1216 opens the first zones of the city's acts by itself
 local rows = sent[#sent].data.rows
 check(sent[#sent].data.skip == 1 and #rows == 2 and rows[1].s == 1 and rows[2].s == 1, "the account skip: every act start, marked")
 registry.ChaosCampaignExtended.onExtendedOpcode(alt, 131, {action = "go", data = {z = "z2"}})
@@ -1058,7 +1058,7 @@ do
 		p.storage[actBit] = 3
 		p.storage[ST.base + ST.waypoints] = 1 + 2 + 8 -- z1, z2, z4
 		sent = {}
-		X.sendList(p, city)
+		X.sendList(p, X.stones[1])
 		local d = sent[#sent].data
 		eq(d.city, w.city, lang .. ": the city of the waypoint window")
 		eq(row(d.rows, "z1").n, w.z1, lang .. ": a zone of the waypoint window")
@@ -1102,29 +1102,58 @@ do
 	local made = #created
 	X.setup()
 	eq(#created, made, "the seal lies on the map: no forcefield is made")
+	local function groundAid(x, y)
+		return tiles[key(x, y, 7)].ground.aid or 0
+	end
+	eq(groundAid(300, 300), 47131, "the middle of the seal opens the window")
 	for x = 299, 301 do
 		for y = 299, 301 do
-			eq(tiles[key(x, y, 7)].ground.aid, 47131, "every tile of the seal opens the window")
+			check((x == 300 and y == 300) or groundAid(x, y) == 0, "O1216: no other tile of the seal does (" .. x .. "," .. y .. ")")
 		end
 	end
 	local w = mkPlayer("Seal", 93, {x = 299, y = 300, z = 7})
 	local before = #sent
-	stepOn(w, {x = 299, y = 300, z = 7}, {x = 298, y = 300, z = 7}, 47131)
-	eq(#sent, before + 1, "stepping on opens the window")
-	stepOn(w, {x = 300, y = 300, z = 7}, {x = 299, y = 300, z = 7}, 47131)
-	eq(#sent, before + 1, "a step within the seal does not open it again")
+	stepOn(w, {x = 299, y = 301, z = 7}, {x = 298, y = 301, z = 7}, 47131)
+	eq(#sent, before, "the corner of the seal does not open it, also with an id left from before")
+	stepOn(w, {x = 300, y = 300, z = 7}, {x = 299, y = 301, z = 7}, 47131)
+	eq(#sent, before + 1, "the step onto the middle opens the window")
 	stepOn(w, {x = 300, y = 300, z = 7}, {x = 100, y = 100, z = 7}, 47131)
 	eq(#sent, before + 1, "an arrival by teleport does not open it")
+	-- O1216: the first zone of every act the city serves is open to a new character (the portals of the teleport room)
+	local n = mkPlayer("Newborn", 193, {x = 300, y = 300, z = 7})
+	X.accounts[193] = {done = false, at = os.time()}
+	stepOn(n, {x = 300, y = 300, z = 7}, {x = 299, y = 300, z = 7}, 47131)
+	local rows = sent[#sent].data.rows
+	check(#rows == 2 and rows[1].z == "z1" and rows[2].z == "z2" and rows[1].s == nil,
+		"a new character sees the first hunt of each act of the city: " .. #rows)
+	registry.ChaosCampaignExtended.onExtendedOpcode(n, 131, {action = "go", data = {z = "z3"}})
+	check(sent[#sent].data.ok ~= true and n.pos.x == 300, "not a zone it never reached")
+	registry.ChaosCampaignExtended.onExtendedOpcode(n, 131, {action = "go", data = {z = "city:hold"}})
+	check(sent[#sent].data.ok ~= true and n.pos.x == 300, "no way back to the city from its own plaza")
+	registry.ChaosCampaignExtended.onExtendedOpcode(n, 131, {action = "go", data = {z = "z1"}})
+	check(sent[#sent].data.ok == true and n.pos.x == 100, "it travels there: " .. tostring(sent[#sent].data.text))
 	-- the start of a hunt has one too
 	local cp = X.idx.zones[1].copies[1]
+	X.idx.zones[1].hub = "hold"
 	cp.waypoint = {x = cp.start.x + 2, y = cp.start.y, z = cp.start.z}
 	X.setup()
-	eq(tiles[key(cp.waypoint.x + 1, cp.waypoint.y + 1, cp.waypoint.z)].ground.aid, 47131, "the seal of a hunt")
-	w.pos = Position(cp.waypoint.x, cp.waypoint.y, cp.waypoint.z)
-	stepOn(w, cp.waypoint, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
-	eq(#sent, before + 1, "two tiles away is no step")
-	stepOn(w, {x = cp.waypoint.x + 1, y = cp.waypoint.y, z = cp.waypoint.z}, {x = cp.waypoint.x + 2, y = cp.waypoint.y, z = cp.waypoint.z}, 47131)
-	check(#sent == before + 2 and sent[#sent].action == "list", "walking onto it opens the window")
+	local at = cp.waypoint
+	eq(tiles[key(at.x, at.y, at.z)].ground.aid, 47131, "the seal of a hunt")
+	before = #sent
+	stepOn(w, at, {x = at.x + 2, y = at.y, z = at.z}, 47131)
+	eq(#sent, before, "two tiles away is no step")
+	Chaos.setLang(w, "pt-BR")
+	w.pos = Position(at.x, at.y, at.z)
+	stepOn(w, at, {x = at.x + 1, y = at.y, z = at.z}, 47131)
+	check(#sent == before + 1 and sent[#sent].action == "list", "walking onto it opens the window")
+	-- O1216: no exit portal beside it any more: the first row leads back to the city
+	local back = sent[#sent].data.rows[1]
+	check(back.z == "city:hold" and back.c == 1 and back.a == "Cidade" and back.lo == nil, "the first row is the city")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "go", data = {z = "city:elsewhere"}})
+	check(sent[#sent].data.ok ~= true and w.pos.x == at.x, "a city that is not of this hunt")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "go", data = {z = back.z}})
+	local t = X.idx.cities[1].temple
+	check(sent[#sent].data.ok == true and w.pos.x == t.x and w.pos.y == t.y and w.pos.z == t.z, "back at the city's temple")
 end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

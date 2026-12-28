@@ -21,16 +21,18 @@ class Caught(Exception):
 
 
 class Cities(dict):
-    """what the city compiles answer here: a teleport room of one tile at the city's own place"""
+    """what the city compiles answer here: a square at the city's own place, open only where a traveller arrives"""
 
     def __init__(self, items):
         super().__init__()
         self.at = {it[0]: it[4][2] if it[0][0] == 'city' else None for it in items}
 
     def __missing__(self, key):
+        import campaign_square as SQ
         x1, y1, x2, y2 = self.at[key]
-        t = ((x1 + x2) // 2, (y1 + y2) // 2, 7)
-        return {'id': key[2]}, {'zrect': {'tproom': (t[0], t[1], t[0], t[1], 7)}, 'walk': {t}}, set(), set()
+        x, y = (x1 + x2) // 2, (y1 + y2) // 2
+        room = (x, y, x + SQ.MAIN[0] - 1, y + SQ.MAIN[1] - 1, 7)
+        return {'id': key[2]}, {'zrect': {'tproom': room}, 'walk': {SQ.landing(room, main) for main in (True, False)}}, set(), set()
 
 
 def caught(WC, WG, spec):

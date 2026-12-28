@@ -56,7 +56,7 @@ return {
 
 	categories = {
 		{key = "world", name = "World Bosses", color = "#e8b84a",
-			text = "Server event: portals at every temple."},
+			text = "Server event: portals in the main city."},
 		{key = "island", name = "Island Bosses", color = "#4fb0c6",
 			text = "Once a week each; they stay until slain."},
 		{key = "raid", name = "Raid Bosses", color = "#e03a1e",
@@ -89,7 +89,7 @@ return {
 	sources = {worldBoss = true, invasion = true, tower = true, trials = true, ascension = true, dungeons = true},
 
 	-- world boss arena centre (Chaos.worldBoss.arena origin + (inner + 1) / 2)
-	worldBoss = {loc = "World Boss Arena", note = "Portals at every temple", level = 300},
+	worldBoss = {loc = "World Boss Arena", note = "Portals in the main city", level = 300},
 	invasion = {loc = "Cinderhold or Thornmere", note = "or nearby hunting grounds"},
 	tower = {loc = "Infinity Tower", note = "Adventure > Infinity Tower", how = "Infinity Tower floor %s (Adventure > Infinity Tower)"},
 	trials = {loc = "Keeper of Trials", note = "In the teleport room's market", how = "Vocation Trial of your class line (Passive Tree > Trials)",

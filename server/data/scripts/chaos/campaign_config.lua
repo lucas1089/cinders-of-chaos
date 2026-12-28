@@ -38,7 +38,8 @@ return {
 
 	-- the waypoint stone made at startup beside each city temple (a city record may name `waypoint` = {x, y, z})
 	items = {waypoint = 1387}, -- magic forcefield, without destination (the step is handled here)
-	-- on a map built since O1197 the city record names the middle of a 3 x 3 waypoint seal on the plaza instead
+	-- on a map built since O1197 the city record names the middle of a 3 x 3 waypoint seal on the plaza instead; O1216: a
+	-- step onto that middle tile opens the window, a "go" is taken anywhere on the seal and useRange round it
 	stone = {minRange = 2, maxRange = 5, sealRange = 1},
 
 	startRadius = 5, -- tiles round the start of a copy that unlock its zone's waypoint (same floor)
@@ -152,6 +153,8 @@ return {
 		notNear = "Stand on a city waypoint to travel.",
 		inFight = "You cannot travel during a fight.",
 		closed = "That waypoint is not open to you.",
+		city = "City", -- the heading over the way back to the city in the window of a hunt's waypoint (O1216)
+		toCity = "You are back in %s.",
 		busy = "One moment.",
 		off = "There is no campaign on this map.",
 		qChapter = "Chapter %d: %s. %s",
