@@ -601,6 +601,10 @@ return {
 			"Novos sorteios de bounty: %d. Use um em um contrato aceito no Bounty Board.",
 		["You have no bounty reroll."] = "Você não tem novo sorteio de bounty.",
 		["No other monster fits this contract."] = "Nenhum outro monstro serve para este contrato.",
+		["%d contracts of today ask for monsters of zones you have not opened. Your board shows the ones you get instead, for free."] =
+			"%d contratos de hoje pedem monstros de zonas que você ainda não abriu. Seu quadro mostra os que você recebe no lugar, de graça.",
+		["%s lives in a zone you have not opened, and no other monster fits this contract."] =
+			"%s vive em uma zona que você ainda não abriu, e nenhum outro monstro serve para este contrato.",
 		["%s does not live in this world. Your bounty is now: %d x %s. Your kills still count."] =
 			"%s não vive neste mundo. Seu contrato agora é: %d x %s. Os abates que você já fez continuam valendo.",
 		["Bounty rerolled: now %d x %s."] = "Bounty sorteado de novo: agora %d x %s.",
