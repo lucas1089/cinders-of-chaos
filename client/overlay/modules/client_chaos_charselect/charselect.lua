@@ -322,7 +322,7 @@ local function updateFooter()
   local free = SubscriptionStatus and account.subStatus == SubscriptionStatus.Free and (tonumber(account.premDays) or 0) < 1
   footer.accountIcon:setImageSource(free and '/images/game/entergame/nopremium' or '/images/game/entergame/premium')
   footer.recordBox:setChecked(g_settings.getBoolean('recordSession', false))
-  footer.autoReconnect:setText(tr('Auto reconnect: %s', g_settings.getBoolean('autoReconnect', false) and tr('On') or tr('Off')))
+  footer.autoReconnect:setText(tr(g_settings.getBoolean('autoReconnect', false) and 'Auto reconnect: On' or 'Auto reconnect: Off'))
   -- as wide as its translated text needs ("Reconex\227o autom\225tica: Desligado" is longer than the English)
   footer.autoReconnect:setWidth(math.max(150, footer.autoReconnect:getTextSize().width + 24))
   if footer.languageButton then

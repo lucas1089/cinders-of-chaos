@@ -369,7 +369,7 @@ ChaosKitMainWindow
         anchors.top: parent.top
         anchors.left: parent.left
         width: 200
-        height: 14
+        height: 18
         !text: tr('Last price')
 
       OrbxText
@@ -452,7 +452,7 @@ ChaosKitMainWindow
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 14
+        height: 18
         !text: tr('Last trades')
 
       UIWidget

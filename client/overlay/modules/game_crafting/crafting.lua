@@ -636,7 +636,7 @@ function salvageAll()
     sv.shardName or 'shards')
   if displayGeneralBox then
     confirmBox = displayGeneralBox(tr('Salvage all'), text,
-      { { text = tr('Salvage'), callback = yes }, { text = tr('Cancel'), callback = no }, anchor = AnchorHorizontalCenter }, yes, no)
+      { { text = tr('Salvage all'), callback = yes }, { text = tr('Cancel'), callback = no }, anchor = AnchorHorizontalCenter }, yes, no)
   else
     yes()
   end
