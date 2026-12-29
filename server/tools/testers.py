@@ -3199,6 +3199,10 @@ class TesterBot(LT.Bot):
 
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
+        lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
+        if lf and self.conn and not getattr(self, 'own_filter', False):   # the loot filter's window of a player who sells its loot; the character keeps it
+            self.own_filter = True
+            self.conn.send(b'\x32' + bytes([lf]) + LT.string(json.dumps(TWW.OWN_FILTER)))
         read, tally = getattr(self, 'own_read', None), getattr(self, 'tally', None) or {}
         pots = (self.helper.get('info') or {}).get('potions') or {}
         if read and now >= getattr(self, 'flask_at', 0) and any(

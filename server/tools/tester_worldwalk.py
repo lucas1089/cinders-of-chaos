@@ -1220,6 +1220,8 @@ OWN_ORDER = 100           # doses of one purchase, health and mana together
 OWN_LOW = 20              # doses of the line the class lives on (mana for a shield bot, else health) under which it goes to town
 OWN_GAIN = 1000           # gold more than after its last visit that make another one worth it: 20 plain mana potions
 OWN_RETRY = 900.0         # s after which it goes with less: the bag has loot to sell
+# what a player who sells its loot sets in the loot filter (free for everyone): every item that fits goes to the backpack. By default only orbs and materials do
+OWN_FILTER = {'action': 'set', 'data': {'s': {'routes': dict.fromkeys(('supplies', 'materials', 'orbs', 'other', 'common', 'uncommon', 'magic', 'rare'), 'loot')}}}
 OWN_SHARE = (0.25, 0.6)   # the health doses' share of an order: a shield bot, any other
 
 
@@ -1259,9 +1261,13 @@ def own_note(bot, held, gold, now):
         rows[-1]['until'] = round(now)
 
 
+NPC_LEDGER = ('loot_buyer', 'modules')   # the scripts of the NPCs' trade windows; the bot buys nothing but potions there
+
+
 def own_books(bot):
     """the purse of the run: {'start', 'loot', 'sales', 'stages', 'act', 'other', 'potions', 'gear', 'costs', 'left', 'flask', 'broke', 'names'}. The scripts' gold is
-    counted on the server (tester_helper.lua T.purseNote), the NPCs' by the bot at the counter; the loot's coins are what neither explains"""
+    counted on the server (tester_helper.lua T.purseOpen), the NPCs' too (`loot_buyer`, and `modules`: the trade window of every other NPC); only without those
+    rows the bot's two purse reads at the counter stand for them, never both. The loot's coins are what no line explains, `auto` those the autoloot counted"""
     purse = getattr(bot, 'purse', None)
     if not isinstance(purse, dict):
         return None
@@ -1269,11 +1275,16 @@ def own_books(bot):
     out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
            'flask': purse.get('flask') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
-    auto = 0
+    auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
         if name in ('autoloot', 'autosell'):
             auto += plus if name == 'autoloot' else 0
-            out['sales'] += plus if name == 'autosell' else 0
+            npc_gold['sales'] += plus if name == 'autosell' else 0
+            continue
+        if name in NPC_LEDGER:
+            seen.add('sales' if plus else None), seen.add('potions' if minus else None)
+            npc_gold['sales'] += plus
+            npc_gold['potions'] += minus
             continue
         kind = {'campaign': 'act', 'campaign_steps': 'stages', 'gamble': 'gear'}.get(name)
         if kind in ('act', 'stages'):
@@ -1286,6 +1297,8 @@ def own_books(bot):
         elif minus:
             out['costs'] += minus
             out['names'].append('%s -%d' % (name, minus))
+    out['sales'] = npc_gold['sales'] + (0 if 'sales' in seen else out['sales'])
+    out['potions'] = npc_gold['potions'] if 'potions' in seen else out['potions']
     known = out['start'] + out['sales'] + out['act'] + out['stages'] + out['other'] - out['potions'] - out['gear'] - out['costs']
     out['loot'] = out['left'] - known
     out['auto'] = auto
@@ -1298,9 +1311,10 @@ def own_text(b):
     rows = b.get('broke') or []
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
-    return ('start %d, coins looted %d, loot sold %d, stage rewards %d, act reward %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
+    odd = b['loot'] - b['auto'] if b.get('auto') else 0
+    return ('start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s. Everfull drinks: %d health, %d mana. %s') % (
-        b['start'], b['loot'], b['sales'], b['stages'], b['act'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
+        b['start'], b['loot'], ' (%d of them not seen by the autoloot)' % odd if odd else '', b['sales'], b['stages'], b['act'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '', flask.get('health', 0), flask.get('mana', 0), broke)
 
 

@@ -12621,8 +12621,10 @@ The coins and loot of the prologue's kills are not in the sum. The kit's two Eve
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
-- What a script pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The NPCs run in a Lua state of their own, so sales and purchases are the
-  difference of two purse reads at the counter. The coins looted are what no other line explains.
+- **Loot.** The bot sets its loot filter to Autoloot for every kind of item (`OWN_FILTER`, the message of the client's window, free for every player), so what fits goes
+  to the backpack and then to the Loot Buyer. By default a new player's filter takes only coins, orbs and materials; the rest stays in the corpse.
+- What a script or an NPC pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The coins looted are what no other line explains; the line says so when
+  that is not the sum the autoloot counted.
 
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.

@@ -2160,6 +2160,13 @@ try:
     W.own_note(_c, (0, 0), 10, 100), W.own_note(_c, (0, 0), 20, 130), W.own_note(_c, (4, 0), 20, 160)
     _b = W.own_books(_c)
     eq([_b[k] for k in ('start', 'loot', 'sales', 'act', 'other', 'potions', 'gear', 'costs')], [5300, 1000, 700, 21800, 50, 1000, 0, 30], 'every coin has its line')
+    ok('coins looted 1000 (100 of them not seen by the autoloot), loot sold 700' in W.own_text(_b), W.own_text(_b))
+    # the Mystic of the run of 2026-12-29: the ledger has the NPCs too, and its coins are those of the autoloot
+    _c.purse = {'start': 5300, 'by': [['modules', 0, 20190], ['autoloot', 5936, 0], ['embercache', 6947, 0], ['goals', 1925, 0], ['loot_buyer', 138, 0]], 'flask': {}}
+    _c.purse_now, _c.own_npc = 56, {'sales': 138, 'potions': 20190, 'doses': [102, 311]}
+    _k = W.own_books(_c)
+    eq([_k[k] for k in ('loot', 'auto', 'sales', 'other', 'potions', 'costs', 'left')], [5936, 5936, 138, 8872, 20190, 0, 56], 'the counter is in one book, not in two')
+    ok('coins looted 5936, loot sold 138' in W.own_text(_k), W.own_text(_k))
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
     ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
 finally:

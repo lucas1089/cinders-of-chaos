@@ -465,6 +465,10 @@ eq(_asked, ['!tester info'], 'ten health potions drunk since the read: the helpe
 _fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
 _fb.own_flask(110)
 eq(len(_asked), 1, 'on the Everfull it asks no more')
+_sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
+_fb.args.ops = {'lootfilter': 41}
+_fb.own_flask(120), _fb.own_flask(130)
+eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
 eq(('complete: yes' in _said, _stop, _n), (True, False, 0), 'the whole set of the act: the run goes on')
