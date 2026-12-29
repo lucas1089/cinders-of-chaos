@@ -1145,6 +1145,109 @@ local function settingsSearchTour(view, done)
   later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
 end
 
+-- Test-only UI kit states on the same disposable client and character.
+local function kitReview(view, done)
+  local notify = modules.game_chaosnotify
+  local function clean()
+    hideById('helpWindow')
+    notify.hideAllNotifications()
+  end
+  local function movePointer(w)
+    local r = w:getRect()
+    log(('kit pointer %d %d'):format(r.x + math.floor(r.width / 2), r.y + math.floor(r.height / 2)))
+  end
+  local function chronicle(nextFn)
+    clean()
+    local m = modules.game_chronicle
+    m.show()
+    later(L.DRAW_MS, function()
+      m.setData({active = false}, {})
+      holdStill(view, 'kit_chronicle_empty', 'inactive Chronicle fixture', function()
+        m.hide()
+        nextFn()
+      end)
+    end)
+  end
+  local function crafting(nextFn)
+    clean()
+    local m = modules.game_crafting
+    m.openCrafting('forge')
+    later(L.DRAW_MS, function()
+      m.hideCrafting()
+      later(L.CLOSE_MS, function()
+        m.openCrafting('salvage')
+        later(L.DRAW_MS, function()
+          local w = rootWidget:recursiveGetChildById('craftingWindow')
+          assert(w and w:isVisible(), 'Crafting is missing')
+          local forge = w:recursiveGetChildById('forgeTab')
+          local cube = w:recursiveGetChildById('cubeTab')
+          local button = w:recursiveGetChildById('salvageButton')
+          assert(button and not button:isEnabled(), 'an empty bench must disable the Salvage button')
+          cube:setEnabled(false) -- force the shipped disabled tab style without changing game state
+          movePointer(forge)
+          holdStill(view, 'kit_crafting_states', 'selected Salvage, pointer on Forge, disabled Cube and Salvage action', function()
+            m.hideCrafting()
+            nextFn()
+          end)
+        end)
+      end)
+    end)
+  end
+  local function rank(nextFn)
+    clean()
+    assert(topBar().runRaw('Leaderboards'), 'Leaderboard is unavailable')
+    later(L.DRAW_MS, function()
+      local rows = {}
+      for i = 1, 24 do
+        rows[i] = {rank = i, name = ('Tester %02d'):format(i), value = 200000000 - i * 919, vocation = 'Necromancer'}
+      end
+      local proto = g_game.getProtocolGame()
+      ProtocolGame.onExtendedOpcode(proto, 229, json.encode({action = 'board', data = {
+        key = 'worldboss', rows = rows, page = 1, pages = 3, total = 72
+      }}))
+      later(L.DRAW_MS, function()
+        local list = rootWidget:recursiveGetChildById('rowList')
+        assert(list and #list:getChildren() >= 24, 'the 24 supplied rows did not reach the rendered board')
+        local selection = list:getChildByIndex(2)
+        signalcall(selection.onClick, selection)
+        movePointer(list:getChildByIndex(3))
+        holdStill(view, 'kit_rank_rows', '24 supplied rows, second selected and pointer on the third', function()
+          closeStrayWindows()
+          nextFn()
+        end)
+      end)
+    end)
+  end
+  local function keyboard(nextFn)
+    clean()
+    local m = modules.game_spellbook
+    m.show()
+    later(L.DRAW_MS, function()
+      local w = rootWidget:recursiveGetChildById('spellbookWindow')
+      assert(w and w:isVisible(), 'Spellbook is missing')
+      local list = w:recursiveGetChildById('spellList')
+      local before = list:getFocusedChild()
+      assert(#list:getChildren() > 4, 'Spellbook did not supply a list')
+      log('kit keyboard Down')
+      waitFor(function()
+        local now = list:getFocusedChild()
+        return now and now ~= before and now
+      end, 8000, function(row)
+        log(('kit keyboard focused spell %s'):format(tostring(row.spellIndex)))
+        holdStill(view, 'kit_keyboard', 'focus moved by an X11 Down key in Spellbook', function()
+          m.hide()
+          nextFn()
+        end)
+      end, function()
+        log('fail the physical Down key did not move the Spellbook focus')
+        m.hide()
+        nextFn()
+      end)
+    end)
+  end
+  chronicle(function() crafting(function() rank(function() keyboard(done) end) end) end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -1181,6 +1284,7 @@ local function tourView(view, done)
   local function step()
     i = i + 1
     local item = plan[i]
+    if not item and cfg.only and cfg.only.kit_review then return kitReview(view, done) end
     if not item then return done() end
     tourEntry(view, item, step, item.text == 'Quest Tracker')
   end
