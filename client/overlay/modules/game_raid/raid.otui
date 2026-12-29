@@ -214,22 +214,23 @@ RaidWindow < ChaosKitMainWindow
         margin: 12 18 0 16
         height: 26
 
-      UIScrollArea
+      UIWidget
         id: weekNotes
         anchors.top: weekBossName.bottom
         anchors.left: weekBossName.left
         anchors.right: weekNotesScroll.left
         anchors.bottom: weekBossLoot.top
         margin: 2 2 4 0
-        clipping: true
-        vertical-scrollbar: weekNotesScroll
-        layout:
-          type: verticalBox
-          spacing: 0
 
-        RaidWrap
+        RaidText
           id: weekBossIntro
-          color: #f0e4d0
+          anchors.fill: parent
+          text-auto-resize: false
+          text-align: topLeft
+
+        RaidText
+          id: weekNoteMeasure
+          visible: false
 
       ChaosKitScrollBar
         id: weekNotesScroll
@@ -237,8 +238,7 @@ RaidWindow < ChaosKitMainWindow
         anchors.right: parent.horizontalCenter
         anchors.bottom: weekBossLoot.top
         margin: 2 0 4 0
-        step: 13
-        pixels-scroll: true
+        step: 1
         visible: false
 
       RaidWrap

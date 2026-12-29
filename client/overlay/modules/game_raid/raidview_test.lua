@@ -144,6 +144,7 @@ end
 eq(RaidStage.actor(nil, true, 690, 204), nil, 'no invented boss without a server key')
 
 if fails > 0 then os.exit(1) end
+eq(table.concat(V.wrapNotes('One two three\n\nFour five', 7, string.len), '|'), 'One two|three||Four|five', 'notes wrap and retain paragraph breaks')
 print('raid view tests OK (' .. checks .. ' checks)')
 eq(RaidStage.actor('hexmaw', false, 900, 255, 64).width, 192, 'Vhoss uses the largest fitting integral scale')
 eq(RaidStage.windowHeight(540), 520, 'compact window fits the viewport')

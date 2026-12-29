@@ -6619,6 +6619,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["1 item"] = "1 item",
   -- Raid (raidview.lua)
   ["Raid #%d (%s)"] = "Raid #%d (%s)",
+  ["%d possible rare uniques (see journal)"] = "%d únicos raros possíveis (veja o diário)",
   ["%d gear rolls (ilvl %d-%d)"] = "%d rolagens (ilvl %d-%d)",
   ["Cleared"] = "Concluída",
   ["Next: %s"] = "Próximo: %s",

@@ -168,6 +168,25 @@ function RaidView.journalBoss(b, index, cur)
     mech = mech, loot = loot }
 end
 
+function RaidView.wrapNotes(text, width, measure)
+  local lines = {}
+  if text == '' then return lines end
+  for paragraph in (text .. '\n'):gmatch('(.-)\n') do
+    local line = ''
+    for word in paragraph:gmatch('%S+') do
+      local nextLine = line == '' and word or (line .. ' ' .. word)
+      if line ~= '' and measure(nextLine) > width then
+        lines[#lines + 1] = line
+        line = word
+      else
+        line = nextLine
+      end
+    end
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
 function RaidView.stageRewardSummary(loot, cur)
   if type(loot) ~= 'table' or not num(loot.gold) or not num(loot.marks) then return '' end
   local gold = RaidView.number(loot.gold)
@@ -179,7 +198,8 @@ function RaidView.stageRewardSummary(loot, cur)
     lines[#lines + 1] = tr('%d gear rolls (ilvl %d-%d)', loot.gearRolls, levels[1], levels[2])
   end
   if type(loot.uniques) == 'table' and #loot.uniques > 0 then
-    lines[#lines + 1] = tr('Rare raid unique: %s', table.concat(loot.uniques, ', '))
+    lines[#lines + 1] = #loot.uniques == 1 and tr('Rare raid unique: %s', loot.uniques[1])
+      or tr('%d possible rare uniques (see journal)', #loot.uniques)
   end
   return table.concat(lines, '\n')
 end
