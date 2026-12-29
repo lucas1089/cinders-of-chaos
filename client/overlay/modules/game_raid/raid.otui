@@ -14,6 +14,9 @@ RaidWrap < RaidText
   text-auto-resize: false
   text-vertical-auto-resize: true
 
+RaidJournalWrap < RaidWrap
+  font: verdana-11px-rounded-full-height
+
 RaidHead < ChaosKitHeading
   text-align: left
   text-auto-resize: true
@@ -53,7 +56,7 @@ RaidRow < ChaosKitRow
 
   RaidDim
     id: state
-    anchors.top: parent.top
+    anchors.top: title.top
     anchors.right: button.left
     margin-right: 8
 

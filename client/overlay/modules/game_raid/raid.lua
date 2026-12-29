@@ -223,7 +223,7 @@ end
 
 local function renderJournal(list)
   if type(journal) ~= 'table' then
-    addLabel(list, 'RaidWrap', tr('Loading the journal...'), '#9b8c77')
+    addLabel(list, 'RaidJournalWrap', tr('Loading the journal...'), '#9b8c77')
     requestJournal()
     return
   end
@@ -243,13 +243,13 @@ local function renderJournal(list)
   end
   local j = V.journalBoss(journal[bossTab] or journal[1], bossTab, journalCur)
   addLabel(list, 'RaidHead', j.title, '#ec8233')
-  addLabel(list, 'RaidWrap', j.intro, '#b5a68e')
-  addLabel(list, 'RaidWrap', j.roles, '#5c93d9')
-  addLabel(list, 'RaidWrap', j.phases, '#f0e4d0')
+  addLabel(list, 'RaidJournalWrap', j.intro, '#b5a68e')
+  addLabel(list, 'RaidJournalWrap', j.roles, '#5c93d9')
+  addLabel(list, 'RaidJournalWrap', j.phases, '#f0e4d0')
   addLabel(list, 'RaidHead', tr('Mechanics'), '#e3c04f')
-  for _, m in ipairs(j.mech) do addLabel(list, 'RaidWrap', m) end
+  for _, m in ipairs(j.mech) do addLabel(list, 'RaidJournalWrap', m) end
   addLabel(list, 'RaidHead', tr('Personal loot (once a week per character)'), '#e3c04f')
-  for _, l in ipairs(j.loot) do addLabel(list, 'RaidWrap', '- ' .. l, '#b5a68e') end
+  for _, l in ipairs(j.loot) do addLabel(list, 'RaidJournalWrap', '- ' .. l, '#b5a68e') end
 end
 
 local function renderVendor(list)
