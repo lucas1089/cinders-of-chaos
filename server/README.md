@@ -51134,3 +51134,14 @@ The base monster `Troll Legionnaire` stays invisible 4 seconds instead of 20 (ow
 - A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
 - Test: `python3 -I server/tools/patch_troll_invisibility_test.py`. CI also runs the step twice on the real base file.
 - A server gets it at its next update and restart. Not seen in a client yet.
+
+## Act I target distance (O1302) (`tools/patch_act1_targetdistance.py`, install step `act1targetdistance`)
+
+The `Troll Legionnaire` and the `Chitterkin` keep 2 tiles off instead of 4 (owner's approval, 2026-12-29, for the beta).
+Measured with test bots of three classes in Act I only.
+
+- Only `<flag targetdistance>` of the two base monsters changes. Attacks, speed, health and loot stay. It is the monster type,
+  so it holds everywhere the two spawn.
+- A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
+- Test: `python3 -I server/tools/patch_act1_targetdistance_test.py`. CI also runs the step twice on the real base files.
+- A server gets it at its next update and restart. Not seen in a client yet.
