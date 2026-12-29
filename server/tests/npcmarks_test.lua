@@ -170,6 +170,44 @@ do
 	events.ChaosPoiLogout.onLogout(ben)
 end
 
+-- the quest monsters (O1251, owner 2026-12-28): the whole list when it changes, with the marks' own switch
+do
+	local function mobsSent()
+		local out = {}
+		for _, m in ipairs(sentMsgs) do
+			if m.action == "mobmarks" then out[#out + 1] = m.data.list end
+		end
+		return out
+	end
+	local lists = {{"Ghoul", "rat"}, {"ghoul", "Vael Ashmourn"}}
+	I.mobSources.one = function() return lists[1] end
+	I.mobSources.two = function() return lists[2] end
+	I.mobSources.bad = function() error("mark source broken on purpose") end
+	sentMsgs = {}
+	I.sendMarks(ann)
+	eq(#mobsSent(), 0, "not before the hello")
+	ext.onExtendedOpcode(ann, OP, {action = "hello", data = {npcmarks = true}})
+	eq(#mobsSent(), 1, "the list after the hello")
+	eq(#mobsSent()[1], 3, "a monster of two quests once")
+	I.sendMarks(ann)
+	eq(#mobsSent(), 1, "unchanged: not sent again")
+	lists[1] = {}
+	lists[2] = {}
+	I.sendMarks(ann)
+	eq(#mobsSent(), 2, "the step is done: sent"); eq(#mobsSent()[2], 0, "and empty")
+	lists[2] = {"*", "Rat"}
+	I.sendMarks(ann)
+	eq(table.concat(mobsSent()[3], ","), "*", "every monster: the star alone")
+	ext.onExtendedOpcode(ann, OP, {action = "set", data = {npcmarks = false}})
+	eq(I.mobSent[1], nil, "off: forgotten")
+	eq(#I.mergeMobs({{"b", "a", "c"}}, {marks = {mobs = 2}}), 2, "the list is capped")
+	I.mobSources.one, I.mobSources.two, I.mobSources.bad = nil, nil, nil
+	for _, file in ipairs({"tales.lua", "mainquest.lua", "campaign.lua"}) do
+		local text = io.open("data/scripts/chaos/" .. file):read("*a")
+		check(text:find("ChaosPoi.mobSources.", 1, true), file .. " names its quest monsters")
+	end
+end
+
 -- the real sources register themselves
 for _, file in ipairs({"tales.lua", "spellquest.lua", "ascension_quest.lua"}) do
 	local text = io.open("data/scripts/chaos/" .. file):read("*a")

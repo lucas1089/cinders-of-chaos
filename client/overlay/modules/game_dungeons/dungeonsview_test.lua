@@ -174,6 +174,19 @@ eq(V.lockText('800', '600'), 'Needs level 800', 'numbers as strings')
 eq(V.difficultyName(1), 'Normal', 'difficulty 1')
 eq(V.difficultyName(6), 'Hell', 'difficulty 6')
 eq(V.difficultyName(9), 'Hell', 'difficulty clamped')
+-- the level limit of the boss chest (O1183)
+do
+  local text, above = V.chestNotice(150, 100)
+  eq(text, 'The boss chest opens only up to level 150. You can still finish the run.', 'the chest limit')
+  eq(above, false, 'below the limit')
+  eq(select(2, V.chestNotice(150, 150)), false, 'the limit itself is inside')
+  text, above = V.chestNotice(150, 151)
+  eq(text ~= nil and above, true, 'above the limit: the same line, marked')
+  eq(select(2, V.chestNotice(150, nil)), false, 'the level is not known yet')
+  for _, bad in ipairs({ false, 0, -5, 'x', {} }) do eq(V.chestNotice(bad, 100), nil, 'no limit: ' .. tostring(bad)) end
+  eq(V.chestNotice(nil, 100), nil, 'an older server sends no limit')
+end
+
 eq(V.bestText(1), nil, 'nothing to say about Normal')
 eq(V.bestText(nil), nil, 'no difficulty')
 eq(V.bestText(2), 'Best: Hard', 'best Hard')

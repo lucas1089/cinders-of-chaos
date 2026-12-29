@@ -25,7 +25,8 @@ local settings = L.settingsFor(nil, nil)
 local state = L.new(false, 0)
 local character
 local active = false
-local pollEvent, fadeEvent
+local pollEvent, fadeEvent, defaultsEvent
+local DEFAULTS_MS = 1500     -- after the start: the base console has asked for the saved channels by then
 local lastTyping = false
 local drag = L.dragNew()
 local endDrag            -- ends the drag (defined with the drag glue below)
@@ -85,22 +86,9 @@ local function tabBar()
   return alive(consolePanel) and consolePanel:recursiveGetChildById('consoleTabBar') or nil
 end
 
--- open tabs of the console as the menus want them: { name, channelId, unread, current, tab }
+-- every open tab of the console as the menus want them (FloatChatLogic.barTabs)
 local function tabs()
-  local out = {}
-  local bar = tabBar()
-  if not bar or not bar.getTabs then return out end
-  local current = bar.getCurrentTab and bar:getCurrentTab() or nil
-  for _, tab in ipairs(bar:getTabs()) do
-    local ok, name = pcall(tab.getText, tab)
-    if ok and type(name) == 'string' then
-      local isCurrent = tab == current
-      local blinking = tab.blinking == true or (tab.isOn and tab:isOn() == true)
-      out[#out + 1] = { name = name, channelId = tab.channelId, unread = (blinking and not isCurrent) and 1 or 0,
-                        current = isCurrent, tab = tab }
-    end
-  end
-  return out
+  return L.barTabs(tabBar())
 end
 
 -- ---------------------------------------------------------------- looks
@@ -222,6 +210,37 @@ local function selectTab(tab)
   if bar and bar.selectTab and tab then pcall(bar.selectTab, bar, tab) end
 end
 
+-- the names of the stock channels in the client's language (the tab keeps its own name)
+local function channelLabel(name)
+  if name == 'Local Chat' then return tr('Local Chat') end
+  if name == 'Server Log' then return tr('Server Log') end
+  if name == 'NPCs' then return tr('NPCs') end
+  if name == 'Loot' then return tr('Loot') end
+  if name == 'Help' then return tr('Help') end
+  if name == 'Spells' then return tr('Spells') end
+  return name
+end
+
+-- Opens the channels everybody has from the login on (L.DEFAULT_CHANNELS), each only when its tab is missing, and goes
+-- back to the tab the player was on: the base selects NPCs when it opens it. Nothing is saved (Options.addChannel).
+local function openDefaults()
+  local console = modules.game_console
+  local chat = console and console.g_chat
+  if not active or not g_game.isOnline() or not chat or not chat.getTabByName then return end
+  local open = {}
+  for _, t in ipairs(tabs()) do open[t.name] = true end
+  local options = rawget(_G, 'Options')
+  local ok, saved = pcall(function() return options.getSavedChannels() end)
+  local before = chat:getCurrentTabName()
+  for _, name in ipairs(L.missingChannels(open, ok and saved or nil)) do
+    if name == 'NPCs' then pcall(console.openNPCChannel)
+    elseif name == 'Loot' then pcall(console.openLootChannel)
+    else pcall(console.openHelp) end
+  end
+  local tab = chat:getTabByName(before) or chat:getTabByName('Local Chat')
+  if tab then pcall(tab.select, tab) end
+end
+
 local function showMenu(kind, anchor)
   local menu = g_ui.createWidget('PopupMenu')
   local m = L.menus(tabs())
@@ -231,7 +250,7 @@ local function showMenu(kind, anchor)
     menu:addOption(kind == 'private' and tr('No private chats open') or tr('No channels open'), function() end)
   end
   for _, e in ipairs(list) do
-    local label = (e.current and '> ' or '') .. e.name .. (e.unread > 0 and ' (' .. e.unread .. ')' or '')
+    local label = (e.current and '> ' or '') .. (kind == 'private' and e.name or channelLabel(e.name)) .. (e.unread > 0 and ' (' .. e.unread .. ')' or '')
     menu:addOption(label, function()
       for _, t in ipairs(all) do
         if t.name == e.name then selectTab(t.tab) end
@@ -239,6 +258,19 @@ local function showMenu(kind, anchor)
       dispatch('touch')
       -- the menu's own hand-off of the focus runs about 50 ms after it closes: the input takes the keys after that
       scheduleEvent(refocusInput, 90)
+    end)
+  end
+  if kind == 'channels' then
+    if menu.addSeparator then menu:addSeparator() end
+    local lf = modules.game_lootfilter
+    if lf and lf.toggleFeed and lf.isFeedDetached then
+      menu:addOption(lf.isFeedDetached() and tr('Put the loot back in the chat') or tr('Loot in its own window'), function()
+        lf.toggleFeed()
+      end)
+    end
+    -- the base list of channels: its button sits in the hidden tab row
+    menu:addOption(tr('Open another channel...'), function()
+      if g_game.isOnline() then g_game.requestChannels() end
     end)
   end
   menu:display({ x = anchor:getX(), y = anchor:getY() + anchor:getHeight() })
@@ -391,6 +423,19 @@ local function fitTabRow()
   end
 end
 
+-- The base row hides the tabs that do not fit, and selects another tab when the current one is among them: in a chat of
+-- 380 px one tab fitted, so each new tab took the selection (O1217). The row is not seen here, so it is made wide enough
+-- for every tab; the content area clips it.
+local TAB_ROW_W = 6000
+local function widenTabRow(wide)
+  local bar = tabBar()
+  if not bar then return end
+  bar:breakAnchors()
+  bar:addAnchor(AnchorTop, 'parent', AnchorTop)
+  bar:addAnchor(AnchorLeft, 'parent', AnchorLeft)
+  if wide then bar:setWidth(TAB_ROW_W) else bar:addAnchor(AnchorRight, 'parent', AnchorRight) end
+end
+
 local function takeConsole()
   consolePanel = findConsolePanel()
   if not alive(consolePanel) or not alive(content) then return false end
@@ -403,6 +448,7 @@ local function takeConsole()
   consolePanel:addAnchor(AnchorBottom, 'parent', AnchorBottom)
   -- the base tab row is pushed above the content area (which clips it): our header menus take its place
   tabBarHeight = 0
+  widenTabRow(true)
   fitTabRow()
   pcall(content.setClipping, content, true)
   -- the base console draws its own dark background: the window's own see-through body shows instead
@@ -421,6 +467,7 @@ end
 
 local function giveBackConsole()
   if alive(consolePanel) and alive(origParent) then
+    widenTabRow(false)
     consolePanel:setParent(origParent)
     consolePanel:breakAnchors()
     consolePanel:fill('parent')
@@ -517,6 +564,10 @@ local function enable()
   apply()
   poll()
   fadeTick()
+  defaultsEvent = scheduleEvent(function()
+    defaultsEvent = nil
+    openDefaults()
+  end, DEFAULTS_MS)
 end
 
 local function disable()
@@ -525,6 +576,7 @@ local function disable()
   active = false
   if pollEvent then removeEvent(pollEvent) pollEvent = nil end
   if fadeEvent then removeEvent(fadeEvent) fadeEvent = nil end
+  if defaultsEvent then removeEvent(defaultsEvent) defaultsEvent = nil end
   pcall(g_keyboard.unbindKeyDown, HOTKEY, M.toggle)
   pcall(disconnect, g_game, { onTalk = onTalk, onTextMessage = onTextMessage })
   giveBackConsole()

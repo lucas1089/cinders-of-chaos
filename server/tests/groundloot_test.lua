@@ -426,4 +426,19 @@ placeTile(1001, 999, 7, {stone, stuck})
 eq(raiseReply(newPlayer(95, 1000, 1000, 7), {p = {1001, 999, 7}, s = 2, id = 3280, c = 1, iid = "333"}):find('"err":"gone"', 1, true) ~= nil, true, "move back failed: refused")
 eq(stuckBag.moved, true, "the bag holding it is put on the tile")
 
+-- O1247: a bag whose loot flew out has no label (the item still in flight lies in it and was counted twice); the item on the
+-- ground keeps its own, and a bag nothing flew out of keeps its label
+local flewBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3006, name = "flying ring", rarity = 4, cat = "equipment"})}})
+local fullBag = item({cid = 4240, container = true, corpseType = true, owner = 96, items = {item({cid = 3007, name = "kept ring", rarity = 4, cat = "equipment"})}})
+placeTile(1001, 1002, 7, {flewBag, item({cid = 3008, name = "landed ring", rarity = 4, cat = "equipment"})})
+placeTile(1002, 1002, 7, {fullBag})
+ChaosLootExplosion = {isExploded = function(it) return it == flewBag end}
+sent = {}
+ext.onExtendedOpcode(newPlayer(96, 1000, 1000, 7), 230, msg({action = "look", data = {t = {{1001, 1002, 7}, {1002, 1002, 7}}}}))
+local flown = lastTiles()
+eq(flown:find("flying ring", 1, true), nil, "a bag whose loot flew out has no row")
+eq(flown:find("landed ring", 1, true) ~= nil, true, "the item that landed keeps its label")
+eq(flown:find("kept ring", 1, true) ~= nil, true, "a bag nothing flew out of keeps its row")
+ChaosLootExplosion = nil
+
 print("groundloot_test: " .. checks .. " checks passed")

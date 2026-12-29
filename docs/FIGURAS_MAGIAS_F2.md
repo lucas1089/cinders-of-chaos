@@ -15,6 +15,7 @@ Motivo: um foi medido num chefe de 4x4 tiles e o outro em ícones de equipamento
 Eles seguem valendo para o resto da arte, como diz docs/SPRITE_STYLE.md.
 
 A arte que o jogo pode enviar são 368 efeitos e 24 mísseis do Par 121, listados em `server/data/lib/chaos_new_spell_pack_ids.lua`.
+Do Par 122 em diante, o servidor põe por cima as tabelas do Vol. 4 e do Vol. 5. O comando lê toda tabela que `chaos_new_spell_fx.lua` carrega, até o par de `PAIR`, e mede também essas figuras. Os ids antigos continuam medidos, porque um servidor em par menor ainda os envia.
 Uma simulação das 189 magias enviou 360 desses 392 ids. Os outros 32 são figuras sem direção de magias que usam direção, e as oito direções de `monk_eclipse_fist` e de `ranger_spirit_wolves`. Todos são medidos.
 As 240 figuras desenhadas por código são só a reserva.
 
@@ -67,23 +68,24 @@ A lista fica em `client/tools/sprites/art_import/new_spell_craft_exceptions.csv`
   Também lê os scripts e as configurações: todo nome de figura própria tem de estar entre os medidos, toda figura medida tem de ter quem a chame, e magia nova não envia efeito por número.
   O teste `server/tests/new_spell_fx_test.lua` confere que cada nome, em cada direção, envia o id medido.
   Fica de fora: um número escondido numa variável, um efeito comum chamado pelo nome e qual magia usa qual figura medida.
-- `live DAT SPR`, no Par 121 do `windows-assets`: mede as figuras de verdade (job `live-pair`).
+- `live DAT SPR`, no par do `windows-assets`: mede as figuras de verdade (job `live-pair`).
 
 O `live` só passa se cada figura enviada passa ou está na lista **com as mesmas falhas**.
 Ele acusa figura nova fora da lista, falha ou direção nova numa figura listada, valor que mudou e entrada que não falha mais.
 **Estar na lista não é estar aceita.** Só as linhas "aceita pelo dono" são. As outras seguem abertas no F2.
 
-São **21 figuras enviadas** na lista: 10 efeitos e 11 mísseis. Eram 41 a revisar. Saíram as 15 que o comando não media, porque agora são medidas e passam. O 299 e o 338 tomaram o lugar do 308 e do 333. Depois saíram as cinco que o dono mandou trocar.
+São **22 figuras enviadas** na lista: 11 efeitos e 11 mísseis. A 22ª é o 9779, aceito em 2026-12-26. Eram 41 a revisar. Saíram as 15 que o comando não media, porque agora são medidas e passam. O 299 e o 338 tomaram o lugar do 308 e do 333. Depois saíram as cinco que o dono mandou trocar.
 
 | Situação | Figuras |
 |---|---|
-| Aceitas pelo dono | 21 |
+| Aceitas pelo dono | 22 |
 | Pendentes | 0 |
 
-**Situação.** O dono aceitou as 21 como exceção em 2026-12-22. Ele viu as imagens e sabe que elas reprovam no `craft_check.py`. Nenhuma está pendente.
+**Situação.** O dono aceitou 21 como exceção em 2026-12-22. Ele viu as imagens e sabe que elas reprovam no `craft_check.py`. Nenhuma está pendente.
 Dezesseis vieram da folha de decisão do mesmo dia, que ele respondeu com "Sim, seguir todas": os efeitos 7503, 7522, 7536, 7626, 8761, 8998, 9009, 9010, 9011 e 9013 e os mísseis 269, 277, 279, 283, 294 e 301.
 A aceitação vale para a figura com as falhas da lista. Se `live --write` medir outras falhas numa figura aceita, ela volta para "em avaliação".
-**O 7626 (321 Thunder Cage) e o 9013 (371 Enfeeble) valem só para o Par 121.** No Par 122 essas duas magias enviam outras figuras, que ainda precisam de medida e de aprovação.
+Em 2026-12-26 o dono decidiu sobre as 29 figuras trocadas no Par 122 e mandou registrar o efeito **9779** (406 Hollow Momentum) como exceção.
+Na mesma decisão, a 371 volta ao 9013. O 7626 (321 Thunder Cage) segue medido para servidores no Par 121.
 Os mísseis **338** (265 Anvil Toss) e **299** (382 Skeletal Volley) são **exceções aceitas pelo dono** em 2026-12-22. Ele viu as imagens e sabe que as duas reprovam no `craft_check.py`.
 Eles entraram com o PR [#855](https://github.com/lucas1089/cinders-of-chaos/pull/855), no lugar do 333 e do 308.
 Os mísseis **330** (268 Colossus Rebound), **339** (295 Crossfire) e **353** (337 Venom Dart) também são **exceções aceitas pelo dono** em 2026-12-22, vendo as imagens. Ele aceitou o desenho.
@@ -121,6 +123,7 @@ As medidas: `art_w` e `art_h` são largura e altura em pixels; `semi_share`, a p
 | efeito 9010 `templar_fury_eyes` | 433 Righteous Fury | aceita pelo dono | `change` 0,114, `fade_last` 0,98, `noise` 51,146, `phases` 24, `tail_dither` 0,006 |
 | efeito 9011 `necromancer_calcify` | 388 Calcify | aceita pelo dono | `change` 0,086, `dither` 0,002, `fade_last` 0,986, `noise` 52,797, `phases` 24, `tail_dither` 0,005 |
 | efeito 9013 `necromancer_enfeeble` | 371 Enfeeble | aceita pelo dono | `change` 0,335, `dither` 0,002, `fade_last` 0,91, `phases` 24, `tail_dither` 0,002 |
+| efeito 9779 `monk_hollow_orbit` | 406 Hollow Momentum | aceita pelo dono | `change` 0,247, `colour_density` 0,009, `fade_last` 0,964, `phases` 24 |
 | míssil 269 `ranger_black_bolt` | 296 Execution Bolt | aceita pelo dono | noroeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,338; nordeste, sudoeste: `art_h` 42, `art_w` 42, `dither` 0,009, `semi_share` 0,33; sudeste: `art_h` 42, `art_w` 42, `dither` 0,04, `semi_share` 0,31 |
 | míssil 277 `mystic_conv_fire` | 322 Elemental Convergence | aceita pelo dono | noroeste: `art_h` 33, `art_w` 35, `colour_density` 0,02, `dither` 0,003, `semi_share` 0,232; nordeste: `art_h` 36, `art_w` 35, `colour_density` 0,02, `semi_share` 0,233; sudeste: `art_h` 35, `art_w` 33, `colour_density` 0,02, `semi_share` 0,224; sudoeste: `art_h` 36, `art_w` 36, `colour_density` 0,02, `semi_share` 0,238 |
 | míssil 279 `mystic_meteor_shot` | 323 Cataclysm Rain | aceita pelo dono | noroeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 15,782, `rim_dark` 0,269, `semi_share` 0,49; norte: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,385, `rim_dark` 0,269, `semi_share` 0,49; nordeste, sudoeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,481; leste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,343, `semi_share` 0,483; sudeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,044, `rim_dark` 0,303, `semi_share` 0,487; sul: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `rim_dark` 0,361, `semi_share` 0,479; oeste: `art_h` 33, `art_w` 36, `colour_density` 0,018, `dither` 0,006, `noise` 16,583, `rim_dark` 0,269, `semi_share` 0,49 |
@@ -149,6 +152,7 @@ Cada figura foi olhada quadro a quadro. Nenhuma medida foi afrouxada.
 | efeito 9009 | Corrente dourada presa a um selo de oito lados. O brilho que corre nos elos explica o ruído. |
 | efeito 9010 | Manoplas e ombreiras douradas sobre um anel. A armadura quase não se mexe, só brilha. O metal claro no escuro sobe o ruído. |
 | efeito 9011 | Armadura cor de osso. É a mais parada da lista, e isso combina com um corpo que endurece. |
+| efeito 9779 | Arco de costelas claras sobre o personagem. São 24 quadros, poucas cores, e muda pouco de um quadro ao outro. |
 | efeito 9013 | Corrente preta e rosa ligada a um disco escuro. O `fade_last` passa do teto por 0,006, porque a corrente segue no alvo. |
 | míssil 269 | Virote longo azul-escuro de ponta dourada. Passa de um tile porque é comprido, e o translúcido é o rastro. A ponta lê bem. |
 | míssil 277 | Cometa de fogo com fagulhas. O halo translúcido aumenta a caixa em poucos pixels. |

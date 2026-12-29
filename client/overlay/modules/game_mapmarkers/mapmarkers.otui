@@ -196,8 +196,8 @@ MapMarkerSettings < ChaosKitMainWindow
     id: npcMarksBox
     anchors.top: poiNote.bottom
     margin-top: 8
-    !text: tr('Quest marks over NPCs')
-    !tooltip: tr('A gold ! over an NPC with a quest you can start, a gold ? over one you have a step to turn in to.')
+    !text: tr('Quest marks over NPCs and monsters')
+    !tooltip: tr('A gold ! over an NPC with a quest you can start and over the monsters your quests ask for, a gold ? over an NPC you have a step to turn in to.')
     @onCheckChange: modules.game_mapmarkers.setNpcMarks(self:isChecked())
 
   MapMarkerCheck

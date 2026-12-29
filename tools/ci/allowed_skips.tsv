@@ -28,6 +28,7 @@ client/tools/update_things_patch_test.py	BASE_TREE	the patched client base tree 
 client/tools/wide_missile_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/windowsize_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 client/tools/fixedpanel_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
+client/tools/held_diagonal_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
 mapeditor/tools/menu_groups_patch_test.py	SRC_TREE	the patched editor tree is not in the repository; the patches are read as text here
 server/tools/base_xp_gain_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/botsignals_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
@@ -50,6 +51,7 @@ server/tools/log_text_patch_test.py	SRC_TREE	the engine source tree is not in th
 server/tools/tester_queue_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/lost_transaction_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/forced_logout_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
+server/tools/shop_item_look_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/pair_key_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/patch_absorb_ceiling_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here
 server/tools/patch_annihilator_solo_test.py	CHAOS_BASE_DATA	the installed base data folder is private; the rules run on synthetic files here
@@ -65,3 +67,5 @@ server/tools/tester_checks_test.py	chaos_equip_rules.lua	written by install step
 server/tools/testers_counted_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 server/tools/wide_missile_patch_test.py	SRC_TREE	the engine source tree is not in the repository; its own context is still patched here
 tools/ci/engine_consts_test.py	ENGINE_SRC	the engine source tree is not in the repository; the committed constants are still held
+client/tools/flat_items_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here
+client/tools/pan_patch_test.py	BASE_TREE	the patched client base tree is not in the repository; its own context is still patched here

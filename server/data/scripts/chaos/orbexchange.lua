@@ -902,7 +902,7 @@ local function realmName(realm)
 	if realm > 0 and s then
 		return (s.tag and (s.tag .. " ") or "") .. (s.name or "Season")
 	end
-	return "Standard"
+	return "Eternal"
 end
 
 function X.meta(player)

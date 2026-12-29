@@ -8,13 +8,11 @@ local function eq(a, b, what)
 end
 
 local function on(t)
-  local s = { option = true, phone = false, online = true, width = 1280, height = 720 }
+  local s = { phone = false, online = true, width = 1280, height = 720 }
   for k, v in pairs(t or {}) do s[k] = v end
   return S.shows(s)
 end
 eq(on(), true, 'a computer in the game')
-eq(on({ option = false }), false, 'the option off')
-eq(S.shows({ online = true, width = 1280, height = 720 }), true, 'an option never saved is on')
 eq(on({ phone = true }), false, 'never on a phone')
 eq(on({ online = false }), false, 'not at the login')
 eq(on({ width = 1079 }), false, 'a narrow screen')
@@ -55,4 +53,32 @@ eq(page, 0, 'no bag, first page') eq(pages, 1, 'no bag, one page')
 eq(S.dockRect(mini, nil), mini, 'without the panel the tracker docks under the minimap')
 local d = S.dockRect(mini, { x = 1052, y = 212, width = 222, height = 450 })
 eq(d.x + d.width, 1046, 'with it left of the panel') eq(d.y, mini.y, 'at the same height')
+
+-- the arrow and the pin (O1219)
+local st = S.start(true, false)
+eq(st.out, true, 'pinned: out at the login') eq(S.leave(st, false, 99999), false, 'and never goes back by itself')
+S.pull(st)
+eq(st.out, false, 'the arrow puts it away') eq(st.pinned, true, 'the pin stays') eq(S.tucked(st), true, 'which the next login keeps')
+eq(S.start(true, true).out, false, 'put away at the last login')
+st = S.start(false, false)
+eq(st.out, false, 'not pinned: at the edge at the login') eq(S.tucked(st), false, 'nothing to keep')
+S.pull(st)
+eq(st.out, true, 'the arrow pulls it out')
+eq(S.leave(st, false, S.LEAVE_MS - 1), false, 'the mouse just left')
+eq(S.leave(st, true, 300), false, 'and came back') eq(S.leave(st, false, S.LEAVE_MS - 1), false, 'the time starts again')
+eq(S.leave(st, false, 1), true, 'away long enough') eq(st.out, false, 'it goes back')
+S.pull(st) S.setPinned(st, true, true)
+eq(st.out and st.pinned, true, 'the pin keeps it')
+S.setPinned(st, false, true) eq(st.out, true, 'taking the pin out leaves it under the mouse')
+S.setPinned(st, true) S.setPinned(st, false) eq(st.out, false, 'the option off in the settings puts it away')
+S.setPinned(st, true) eq(st.out, true, 'the option on brings it out')
+for _, out in ipairs({ true, false }) do
+  local m = S.slide(out)
+  eq(#m, S.SLIDE_STEPS, 'the steps') eq(m[#m], out and S.EDGE or -S.WIDTH, 'the last step is the rest place')
+  for i = 2, #m do eq(m[i] ~= m[i - 1] and (m[i] > m[i - 1]) == out, true, 'one way only') end
+end
+eq(S.handleMargin(S.EDGE), S.WIDTH + S.EDGE, 'the tab at the panel') eq(S.handleMargin(-S.WIDTH), 0, 'the tab at the screen edge')
+local r = S.covers(root, 212, true, 450)
+eq(r.x, 1280 - S.EDGE - S.WIDTH - S.HANDLE, 'out: the panel and its tab') eq(r.x + r.width, 1280, 'to the edge')
+eq(S.covers(root, 212, false, 76).x, 1280 - S.HANDLE, 'away: the tab alone')
 print('sidepanel core: ' .. n .. ' checks')

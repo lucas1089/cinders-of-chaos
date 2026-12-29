@@ -205,10 +205,10 @@ def campaign_table(c):
     """the part of <id>-campaign.json the server reads (campaign_core.lua), in a fixed shape"""
     zones = []
     for z in c['zones']:
-        rec = _pick(z, ('id', 'name', 'act', 'hub', 'level', 'start', 'floors'))
+        rec = _pick(z, ('id', 'name', 'act', 'hub', 'level', 'start', 'floors', 'stairs'))
         if isinstance(z.get('boss'), dict):
             rec['boss'] = _pick(z['boss'], ('name', 'room', 'at'))
-        rec['copies'] = [_pick(cp, ('copy', 'area', 'dx', 'dy', 'box', 'start', 'cap')) for cp in z['copies']]
+        rec['copies'] = [_pick(cp, ('copy', 'area', 'dx', 'dy', 'box', 'start', 'waypoint', 'cap')) for cp in z['copies']]
         zones.append(rec)
     cities = []
     for ci in c.get('cities') or []:

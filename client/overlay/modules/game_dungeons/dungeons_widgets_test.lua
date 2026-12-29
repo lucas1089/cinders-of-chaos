@@ -314,7 +314,7 @@ local function dungeon(id, title, level, opts)
   return { id = id, title = title, difficulty = opts.difficulty or 1, req = { level = level, party = opts.party, gold = opts.gold,
     quests = opts.quests, items = opts.items, iLvl = opts.iLvl }, loot = loot,
     queue = { players = opts.queue or 0, estimated = opts.estimated or 0 }, challenges = opts.challenges or {},
-    health = opts.health, weekly = opts.weekly }
+    health = opts.health, weekly = opts.weekly, chestUpTo = opts.chestUpTo }
 end
 local specs = {
   { 1, 'Bones Dungeon', 150, { party = '1-2', difficulty = 3, challenges = { { title = 'Speed Runner', points = 5, desc = 'Fast.', completed = true } } } },
@@ -538,6 +538,33 @@ showSideTab(1)
 eq(find(window, 'lootPage').visible, true, 'back to the loot')
 setMobilePage(2)
 eq(find(window, 'infoPanel').visible, false, 'the pages work on a desktop too (UI revamp batch 10: 960 wide)')
+
+-- ---------------------------------------------------------------- the level limit of the boss chest (O1183)
+do
+  local chip = find(window, 'reqChest')
+  local line = ' The boss chest opens only up to level 500. You can still finish the run. '
+  eq(chip.visible, false, 'a server without chestUpTo: no notice')
+  playerLevel = 500
+  opcode('dungeon', dungeon(6, 'The Marrow Crypts', 1000, { difficulty = 2, chestUpTo = 500 }))
+  eq(chip.visible, true, 'a limit shows on the chosen dungeon')
+  eq(chip.text, line, 'the notice')
+  eq(chip.color, '#f0e4d0', 'plain at the limit itself: the chest still opens')
+  playerLevel = 501
+  onPlayerLevelChange()
+  eq(chip.color, '#f07a66', 'red one level above')
+  eq(chip.text, line, 'the same text above the limit')
+  playerLevel = 900
+  onPlayerLevelChange()
+  click(card(4))
+  eq(chip.visible, false, 'another dungeon has no limit')
+  eq(chip.text, '', 'and no text is left')
+  click(card(6))
+  eq(chip.visible, true, 'back on the one with a limit')
+  opcode('dungeon', payloads[6])
+  eq(chip.visible, false, 'a payload without the limit takes the notice away')
+  opcode('difficulty', { id = 6, difficulty = 2 })
+  flush()
+end
 
 -- ---------------------------------------------------------------- open and close
 show()

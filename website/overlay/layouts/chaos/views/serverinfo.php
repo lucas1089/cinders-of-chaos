@@ -34,7 +34,7 @@ $sections = array(
 		'Orbs drop from monsters (more from tiered ones and bosses), from bounties and the weekly chest, and can be made from rune shards. The store sells only Whetstones, the Orb of Excision and the Orb of Binding, a few each week. Uniques cannot be crafted.',
 	)),
 	'endgame' => array('Endgame', array(
-		'<strong>World bosses:</strong> a portal opens at every temple and one of five colossal bosses appears: Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon or Vharok the Blood Colossus. Everyone who does real damage gets a reward.',
+		'<strong>World bosses:</strong> a portal opens in the main city and one of five colossal bosses appears: Kaelgor the Infernal Warlord, Skaldra the Rime Queen, The Rotmother, Nyxareth the Void Archon or Vharok the Blood Colossus. Everyone who does real damage gets a reward.',
 		'<strong>Bounty board</strong> (Adventure > Bounty Board): daily "kill X in Y" contracts per level band that pay orbs; seven in a week earn the weekly bounty chest.',
 		'<strong>Rifts</strong> (Adventure > Rifts): a Rift Key opens a generated map for you and up to 4 party members, with a 12 to 15 minute limit by the size of the map. Keys have a tier (1-15) and 1-3 modifiers; harder modifiers raise the rewards. Kill the Guardian to seal the rift. A crash refunds your key.',
 		'<strong>Greater Rift:</strong> past tier 15 the rift never ends. A Greater Rift Key (from a tier 15 guardian, or 150 Omen Fragments) opens tier 16 and up; a fast clear moves the key up one to three tiers, a failed run drops it one. The season ladder ranks every class, alone and in a party.',
@@ -45,7 +45,7 @@ $sections = array(
 	)),
 	'seasons' => array('Seasons', array(
 		'Start fresh with a <strong>season character</strong> (Adventure > Season, Join, on a new character) and race on the season ladder. Season characters trade, mail, party and loot only with their own season.',
-		'Season uniques, and a reward track of outfits, addons, mounts and titles, unlocked for your whole account and kept forever. When the season ends, season characters join the normal world with everything they earned. See <a href="page?plugin=chaos&amp;p=seasons">Seasons</a>.',
+		'Season uniques, and a reward track of outfits, addons, mounts and titles, unlocked for your whole account and kept forever. When the season ends, season characters join the Eternal realm with everything they earned. See <a href="page?plugin=chaos&amp;p=seasons">Seasons</a>.',
 	)),
 	'pvp' => array('PvP', array(
 		'<strong>Ranked arena</strong> (Adventure > Arena): 1v1 and 2v2 with an Elo rating per mode, matched by rating and level. Nobody really dies; each win pays an Orb of Upheaval.',

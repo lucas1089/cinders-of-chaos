@@ -112,7 +112,7 @@ end
 -- the realm's name: a deferred text (ChaosI18n.msg) or a season's name, nil for the one standard realm
 local function realmName(realm)
 	if realm == 0 then
-		return cfg.goal.realms == "separate" and ChaosI18n.msg("Standard realm") or nil
+		return cfg.goal.realms == "separate" and ChaosI18n.msg("Eternal realm") or nil
 	end
 	local S = ChaosSeason
 	local season = S and S.current and select(2, pcall(S.current))

@@ -54,6 +54,25 @@ function W.pick(line, lang)
 	return line[lang] or line.en
 end
 
+-- a text with the names of the campaign's places as the player reads them (O1216): the world keeps them in pt-BR, an
+-- English reader gets "Brenmoor Camp" (data/lib/chaos_place_names.lua through i18n_core.lua, O1064)
+function W.places(text, lang)
+	if lang == "pt" or not (ChaosI18n and ChaosI18n.placeText) then
+		return text
+	end
+	return ChaosI18n.placeText("en", text)
+end
+
+-- one of our own lines in the player's language, its places too
+function W.line(line, lang)
+	return W.places(W.pick(line, lang), lang)
+end
+
+-- the text names this place, in pt-BR or in English
+local function names(text, name)
+	return text:find(name:lower(), 1, true) or text:find(W.places(name, "en"):lower(), 1, true)
+end
+
 local YES = {"yes", "sim"}
 local NO = {"no", "nao", "não"}
 local JOB = {"job", "name", "who", "trabalho", "nome", "quem"}
@@ -79,7 +98,7 @@ end
 -- the reply to one line of a player: (text or nil, action or nil). state: the talk state of that player (a table the
 -- caller keeps; state.pending is the destination a "yes" confirms). Actions: {kind = "heal"}, {kind = "bank"},
 -- {kind = "balance"}, {kind = "travel", to = destination}.
-function W.answer(npc, text, state, lang)
+local function answer(npc, text, state, lang)
 	text = tostring(text or ""):lower()
 	state = state or {}
 	lang = lang or "en"
@@ -113,7 +132,7 @@ function W.answer(npc, text, state, lang)
 		end
 	elseif role == "travel" then
 		for _, dest in ipairs(npc.destinations or {}) do
-			if has(text, dest.words or {dest.name:lower()}) then
+			if has(text, dest.words or {}) or names(text, dest.name) then
 				state.pending = dest
 				if (npc.cost or 0) > 0 then
 					return fmt({en = "To the temple of {%s} for %d gold coins? Say {yes}.",
@@ -132,7 +151,7 @@ function W.answer(npc, text, state, lang)
 		end
 	elseif role == "tproom" then
 		for _, h in ipairs(npc.hunts or {}) do
-			if text:find(h.name:lower(), 1, true) then
+			if names(text, h.name) then
 				return fmt({en = "%s is for levels %d to %d. Its portal glows on this floor.",
 					pt = "%s é para os níveis %d a %d. O portal brilha neste salão."}, lang, h.name, h.level[1], h.level[2]), nil
 			end
@@ -173,6 +192,11 @@ function W.answer(npc, text, state, lang)
 	return nil, nil
 end
 
+function W.answer(npc, text, state, lang)
+	local said, action = answer(npc, text, state, lang)
+	return W.places(said, lang), action
+end
+
 -- ------------------------------------------------------------------ the engine glue (only inside an NPC's Lua state)
 if not (WORLD_NPC and KeywordHandler and NpcHandler) then
 	return
@@ -199,6 +223,7 @@ end
 function onThink() npcHandler:onThink() end
 
 if not Chaos then pcall(dofile, "data/scripts/chaos/chaos_constants.lua") end
+if not (ChaosI18n and ChaosI18n.placeText) then pcall(dofile, "data/scripts/chaos/i18n_core.lua") end
 
 local function heal(player, lang)
 	local okFight, fight = pcall(function()
@@ -299,11 +324,11 @@ npcHandler:setCallback(CALLBACK_GREET, function(cid)
 	local player = Player(cid)
 	local lang = player and W.lang(player) or "en"
 	if npc.greet then
-		npcHandler:setMessage(MESSAGE_GREET, W.pick(npc.greet, lang))
+		npcHandler:setMessage(MESSAGE_GREET, W.line(npc.greet, lang))
 	end
 	if npc.farewell then
-		npcHandler:setMessage(MESSAGE_FAREWELL, W.pick(npc.farewell, lang))
-		npcHandler:setMessage(MESSAGE_WALKAWAY, W.pick(npc.farewell, lang))
+		npcHandler:setMessage(MESSAGE_FAREWELL, W.line(npc.farewell, lang))
+		npcHandler:setMessage(MESSAGE_WALKAWAY, W.line(npc.farewell, lang))
 	end
 	return true
 end)

@@ -18,6 +18,7 @@ local K = {}
 M.Containers = K
 
 local keyById = {}    -- container id -> key
+local refreshed = {}  -- container id -> true while its newest packet only brought its items again (K.isRefresh)
 local pending = {}    -- opens asked for, not answered yet: { { key, id, cid, at } }
 local origOpen, origUse, origParent, wrapOpen, wrapUse, wrapParent
 local events = {}     -- scheduled events of a restore or an openPath
@@ -112,11 +113,26 @@ local function onOpen(container, previous)
   if not item then return end
   local key
   key, pending = C.takePending(pending, item:getId(), nowMs(), container:getId())
-  keyById[container:getId()] = key or slotKey(container)
+  local id = container:getId()
+  -- the server sends an open container whole again after a loot, Organize or a sale (src-patch 0054): a new object on the
+  -- same id that nobody asked for. It is the same bag, so it keeps its key (O1213)
+  local before = not key and previous and keyById[id] and previous:getContainerItem() or nil
+  refreshed[id] = before ~= nil and before:getId() == item:getId() and previous:hasParent() == container:hasParent() or nil
+  if not refreshed[id] then keyById[id] = key or slotKey(container) end
 end
 
 local function onClose(container)
-  if container then keyById[container:getId()] = nil end
+  if not container then return end
+  local id = container:getId()
+  -- the old object of a packet for the same id closes after the new one opened: the key is the new one's then
+  local now = g_game.getContainer(id)
+  if now and now ~= container then return end
+  keyById[id], refreshed[id] = nil, nil
+end
+
+-- the container came again with its items, the player opened nothing
+function K.isRefresh(container)
+  return container ~= nil and refreshed[container:getId()] == true
 end
 
 function K.keyOf(container)
@@ -354,7 +370,7 @@ end
 function K.reset()
   run = run + 1
   stopEvents()
-  keyById, pending = {}, {}
+  keyById, refreshed, pending = {}, {}, {}
   K.busy = false
 end
 

@@ -1,6 +1,6 @@
 -- Pure rules of game_statusfx (client/MANIFEST.md "Status layer (O597)"): the server's messages, which statuses a
--- creature shows (2 at most, by priority), the screen cap, the start / loop / stop timing of one status and the box of
--- its canvas on a creature. No engine call here (statusfx_test.lua runs it with plain Lua; server/tests/
+-- creature shows (2 at most, by priority), the screen cap, the start / loop / stop timing of one status and where its
+-- canvas goes on a creature. No engine call here (statusfx_test.lua runs it with plain Lua; server/tests/
 -- status_vfx_test.lua reads the opcode).
 StatusFxLogic = {}
 local L = StatusFxLogic
@@ -21,9 +21,27 @@ L.FRAME_MS = 66                -- one phase of a status effect (the pair's own l
 L.SPRITE = 32
 L.CANVAS = 64                  -- a status canvas: 2 x 2 tiles
 L.TILES = 2
-L.FEET_Y = 56                  -- the creature's feet on the canvas (x: the middle)
-L.FOOT_DY = 12                 -- px from the creature's tile centre down to its feet
 L.MAX_TILES = 3                -- widest creature the canvas grows with
+-- the statuses that are pictures of this module (O1212, client/tools/gen_status_art.py PARTS and SIDES), not effects of
+-- the pair: a back half under the outfit and a front half over it; frames of the start, the loop and the stop
+L.ART = {
+  burn = { start = 8, loop = 24, stop = 8 },
+  shield = { start = 8, loop = 24, stop = 8 },
+}
+L.ART_COLS = 8
+L.ART_SIDE = { 64, 96, 128 }   -- one sheet per size, never scaled
+-- the point of a 64 px canvas that lies on the creature: a picture of the module has the body in its middle, an effect of
+-- the pair stands on the feet, the stars and the question marks hang over the head
+L.ANCHOR = {
+  body = { 32, 32 },
+  feet = { 32, 56 },
+  head = { 33, 24 },
+}
+L.OVER_HEAD = { stun = true, confuse = true }
+-- a look without a row in the tables: a class look's feet and head, px at 1x from the top left of the creature's tile
+L.FEET = { 16, 20 }
+L.HEAD = { -4, -7 }
+L.RIDER = { -20, -32 }         -- a rider's head from the feet of the mount
 
 local function num(v, d)
   v = tonumber(v)
@@ -89,6 +107,12 @@ function L.parseCfg(msg)
       end
       row[part] = { id = id, n = n }
     end
+    local art = L.ART[name]
+    if art then
+      row.start = { id = row.start.id, n = art.start, art = name, first = 0 }
+      row.loop = { id = row.loop.id, n = art.loop, art = name, first = art.start }
+      row.stop = { id = row.stop.id, n = art.stop, art = name, first = art.start + art.loop }
+    end
     cfg.fx[name] = row
   end
   return cfg
@@ -150,7 +174,7 @@ function L.sync(model, id, now, allowed)
   return n
 end
 
--- the effect and phase a show draws now: id, phase (0-based); nil when it is over (take it off). A start that ran out
+-- the effect and phase a show draws now: id, phase (0-based), its part of the row; nil when it is over (take it off). A start that ran out
 -- becomes the loop.
 function L.frame(show, row, now)
   if type(show) ~= 'table' or type(row) ~= 'table' then return nil end
@@ -158,13 +182,13 @@ function L.frame(show, row, now)
   if not e then return nil end
   local i = math.floor(math.max(0, now - show.t0) / L.FRAME_MS)
   if show.part == 'start' then
-    if i < e.n then return e.id, i end
+    if i < e.n then return e.id, i, e end
     show.part, show.t0 = 'loop', show.t0 + e.n * L.FRAME_MS
     e = row.loop
     i = math.floor(math.max(0, now - show.t0) / L.FRAME_MS)
   end
-  if show.part == 'loop' then return e.id, i % e.n end
-  if i < e.n then return e.id, i end
+  if show.part == 'loop' then return e.id, i % e.n, e end
+  if i < e.n then return e.id, i, e end
   return nil
 end
 
@@ -195,19 +219,91 @@ function L.budget(model, idsNearestFirst, cap)
 end
 
 -- ---------------------------------------------------------------- drawing
--- the canvas on a creature `tiles` wide (a creature widget is centred on the creature's tile): side, margin left, margin
--- top and the side of one sprite tile. The canvas grows with the creature (1, 1.5, 2 times), its feet point stays on the
--- creature's feet, and a wider outfit, which the engine draws up and to the left of its tile, pulls it the same way.
-function L.box(spriteSize, tiles)
-  local spr = num(spriteSize, L.SPRITE)
-  tiles = math.max(1, math.min(L.MAX_TILES, math.floor(num(tiles, 1))))
-  local k = 1 + (tiles - 1) * 0.5
-  local unit = spr / L.SPRITE
-  local size = math.floor(L.CANVAS * unit * k + 0.5)
-  local shift = math.floor(-(tiles - 1) * spr / 2 + 0.5)
-  local feet = (L.FEET_Y - L.CANVAS / 2) * unit * k
-  local top = math.floor(L.FOOT_DY * unit - feet + 0.5) + shift
-  return size, shift, top, math.floor(size / L.TILES + 0.5)
+-- The engine puts a creature widget's CENTRE on the creature's place (the middle of its tile, up and left by the look's
+-- displacement) and reads no margin of it (creature.cpp drawTopWidgets), so a margin on that widget moves nothing: until
+-- O1212 every status hung 12 px or more under the feet. The offset is a margin of the canvas INSIDE the widget instead.
+
+-- facing 0..3 (north, east, south, west) of a direction 0..7: a diagonal shows its side view
+function L.facing(dir)
+  dir = num(dir, 2)
+  if dir >= 0 and dir <= 3 then return dir end
+  if dir == 4 or dir == 5 then return 1 end
+  if dir == 6 or dir == 7 then return 3 end
+  return 2
+end
+
+local function point(rows, id, facing, fallback)
+  local row = type(rows) == 'table' and rows[id] or nil
+  local k = facing * 2 + 1
+  if type(row) == 'table' and type(row[k]) == 'number' and type(row[k + 1]) == 'number' then return row[k], row[k + 1] end
+  return fallback[1], fallback[2]
+end
+
+-- the feet and the head of a look, px at 1x from the creature's PLACE (the centre of a creature widget).
+-- look = {type, mount, facing, dx, dy}: dx, dy the displacement the engine moves the place by (0 for a look with a
+-- negative one); feet and heads: the generated tables of game_cosmeticfx (CosmeticFootMarks) and client_chaos_wingfit
+-- (ChaosHeadCentres.bodies), per look {nx, ny, ex, ey, sx, sy, wx, wy}
+function L.body(look, feet, heads)
+  local mounted = num(look.mount, 0) > 0
+  local fx, fy = point(feet, mounted and look.mount or look.type, look.facing, L.FEET)
+  local hx, hy
+  if mounted then
+    hx, hy = fx + L.RIDER[1], fy + L.RIDER[2]
+  else
+    hx, hy = point(heads, look.type, look.facing, L.HEAD)
+  end
+  local ox, oy = num(look.dx, 0) - L.SPRITE / 2, num(look.dy, 0) - L.SPRITE / 2
+  return { fx = fx + ox, fy = fy + oy, hx = hx + ox, hy = hy + oy }
+end
+
+-- the size class 1..MAX_TILES of a canvas: by the length of the body from the feet to the head, and one under the width
+-- of its picture (a spread wing or a long staff alone does not blow the canvas up)
+function L.sizeOf(body, tiles)
+  local dx, dy = body.hx - body.fx, body.hy - body.fy
+  local len = math.sqrt(dx * dx + dy * dy)
+  local k = len <= 42 and 1 or len <= 64 and 2 or 3
+  return math.max(1, math.min(L.MAX_TILES, math.max(k, num(tiles, 1) - 1)))
+end
+
+function L.anchorOf(name)
+  return L.ART[name] and 'body' or L.OVER_HEAD[name] and 'head' or 'feet'
+end
+
+-- where the canvas of a status goes: its side and the place of its top left corner from the creature's place, in px of
+-- the engine's sprite size
+function L.canvas(name, body, k, spriteSize)
+  local unit = num(spriteSize, L.SPRITE) / L.SPRITE
+  local side = L.ART_SIDE[k]
+  local anchor = L.anchorOf(name)
+  local a = L.ANCHOR[anchor]
+  local x, y
+  if anchor == 'body' then
+    x, y = (body.fx + body.hx) / 2, (body.fy + body.hy) / 2
+  elseif anchor == 'head' then
+    x, y = body.hx, body.hy
+  else
+    x, y = (body.fx + body.hx) / 2, body.fy   -- upright art: over the middle of a leaning body, on its ground line
+  end
+  local s = side / L.CANVAS
+  return math.floor(side * unit + 0.5), math.floor((x - a[1] * s) * unit + 0.5), math.floor((y - a[2] * s) * unit + 0.5)
+end
+
+-- the side of the creature widget (even, centred on the creature's place) that holds a canvas wherever it lies: the engine
+-- draws no child outside its parent
+function L.hostSide(body, k, spriteSize)
+  local unit = num(spriteSize, L.SPRITE) / L.SPRITE
+  local far = math.max(math.abs(body.fx), math.abs(body.fy), math.abs(body.hx), math.abs(body.hy))
+  return 2 * math.ceil((far + L.ART_SIDE[k]) * unit)
+end
+
+-- the sheet of a picture status and the clip of a frame on it
+function L.artPath(art, k, half)
+  return '/modules/game_statusfx/images/' .. art .. '_' .. L.ART_SIDE[k] .. '_' .. half
+end
+
+function L.artClip(frame, k)
+  local side = L.ART_SIDE[k]
+  return string.format('%d %d %d %d', (frame % L.ART_COLS) * side, math.floor(frame / L.ART_COLS) * side, side, side)
 end
 
 -- tiles across of a creature drawn `px` pixels wide; up to a tile and a half counts as one tile (a player look on a

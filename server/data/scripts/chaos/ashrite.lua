@@ -482,6 +482,9 @@ local function riseBoss(rite)
 		return
 	end
 	rite.bossId = m:getId()
+	if ChaosMarkMiniboss then
+		ChaosMarkMiniboss(m) -- its own bar (O1220)
+	end
 	-- a multiplier of a maximum that already carries the Legendary tier and the spell ranks' H (check_health_paths.py ALLOWED)
 	local newMax = K.bossHealth(c, m:getMaxHealth())
 	m:setMaxHealth(newMax)

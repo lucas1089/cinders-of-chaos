@@ -33,6 +33,11 @@ LootFilterFieldLabel < ChaosKitLabelSecondary
 LootFilterCombo < ChaosKitComboBox
   size: 168 24
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
+LootFilterComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+LootFilterComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 LootFilterPreset < ChaosKitButton
   size: 104 24
   margin-right: 6
@@ -174,7 +179,7 @@ LootChannelPanel < UIWidget
   ScrollablePanel
     id: list
     anchors.fill: parent
-    margin-right: 12
+    margin-right: 32
     vertical-scrollbar: listScroll
     padding: 4
     padding-left: 4
@@ -197,10 +202,26 @@ LootChannelPanel < UIWidget
     id: hint
     anchors.top: parent.top
     anchors.right: listScroll.left
-    margin-top: 3
-    margin-right: 6
+    margin-top: 5
+    margin-right: 22
     text-auto-resize: true
     !text: tr('Loot: click an icon to loot (shift: one)')
+
+  // the feed in its own window (lootfeed.otui, O1217); hidden there and on a phone
+  UIButton
+    id: detach
+    size: 16 16
+    anchors.top: parent.top
+    anchors.right: listScroll.left
+    margin-top: 3
+    margin-right: 2
+    focusable: false
+    image-source: /modules/game_floatchat/images/chat_detach
+    image-smooth: true
+    opacity: 0.8
+    !tooltip: tr('Loot in its own window')
+    $hover:
+      opacity: 1
 
 ChaosKitMainWindow
   id: lootFilterWindow

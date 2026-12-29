@@ -1701,7 +1701,7 @@ function MK.meta(player)
 		categories = cfg.categories, durations = cfg.durations, defaultDuration = cfg.defaultDuration, sorts = cfg.sorts,
 		fee = {pct = fee.pct, min = fee.minFee, max = fee.maxFee, coinGold = fee.coinFeeGold}, tax = cfg.tax,
 		price = cfg.price, maxActive = (MK.maxActive(player)), pageSize = cfg.pageSize, modFilter = cfg.modFilter,
-		realm = realm, realmName = realm > 0 and s and ((s.tag and (s.tag .. " ") or "") .. (s.name or "Season")) or "Standard",
+		realm = realm, realmName = realm > 0 and s and ((s.tag and (s.tag .. " ") or "") .. (s.name or "Season")) or "Eternal",
 		gold = player:getBankBalance(), coins = coinsOf(player:getAccountId()), blob = HAS_BLOB,
 		orders = {maxQuantity = OC.maxQuantity, maxTotal = OC.maxTotal, sorts = OC.sorts, pageSize = OC.pageSize},
 		coinsOk = coinsAllowed(realm) -- false on a gold-only season market: the window hides the coin prices

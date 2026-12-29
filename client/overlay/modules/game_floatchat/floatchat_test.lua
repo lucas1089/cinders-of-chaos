@@ -131,6 +131,42 @@ eq(menus.channelsUnread, 3, 'channel unread'); eq(menus.privateUnread, 3, 'priva
 eq(menus.channels[1].current, true, 'current tab flagged')
 eq(#L.menus(nil).channels, 0, 'no tabs')
 
+-- O1217: every open tab is listed. The base row keeps only the tabs that fit in it (`tabs`); the others wait in
+-- `preTabs` and `postTabs`, and the menu listed one of five (owner 2026-12-28: only NPCs)
+do
+  local function tab(text, full, id)
+    return { fullName = full, channelId = id, getText = function() return text end }
+  end
+  local loc, log, loot, npc = tab('Local Chat', 'Local Chat'), tab('Server Log', 'Server Log'), tab('Loot', 'Loot', 65520), tab('NPCs', 'NPCs')
+  local adv = tab('Advertisi...', 'Advertising', 5)
+  adv.blinking = true
+  local bar = { preTabs = { log, loc }, tabs = { npc }, postTabs = { loot, adv },
+                getTabs = function(self) return self.tabs end, getCurrentTab = function() return npc end }
+  local list = L.barTabs(bar)
+  eq(#list, 5, 'the tabs that do not fit in the row are listed too')
+  local by = {}
+  for _, t in ipairs(list) do by[t.name] = t end
+  eq(by['Advertising'] ~= nil, true, 'the whole name, not the cut one')
+  eq(by['Advertising'].unread, 1, 'a blinking tab has news'); eq(by['NPCs'].current, true, 'the current tab')
+  eq(by['Loot'].tab, loot, 'the widget to select')
+  eq(#L.barTabs(nil), 0, 'no bar'); eq(#L.barTabs({}), 0, 'a bar without tabs')
+  eq(#L.barTabs({ tabs = { loc, { getText = function() error('gone') end } }, getTabs = function(self) return self.tabs end }), 1,
+    'a destroyed tab is left out')
+  -- the order of the menu: the ones a player looks for first, whatever order they were opened in
+  local m = L.menus(list)
+  local names = {}
+  for _, e in ipairs(m.channels) do names[#names + 1] = e.name end
+  eq(table.concat(names, ','), 'Local Chat,NPCs,Loot,Server Log,Advertising', 'fixed order, then the others as opened')
+  eq(#m.private, 0, 'none of them is a private chat')
+  eq(L.classify('Spells', nil), 'channel', 'Spells is a channel')
+  -- the channels opened at login
+  eq(table.concat(L.missingChannels({ ['Local Chat'] = true }, {}), ','), 'NPCs,Loot,Help', 'all three at a first login')
+  eq(table.concat(L.missingChannels({ ['Loot'] = true, ['NPCs'] = true }, {}), ','), 'Help', 'only what is missing')
+  eq(table.concat(L.missingChannels({ NPCs = true, Loot = true }, { 5, 7 }), ','), '', 'a saved Help is on its way: not joined twice')
+  eq(table.concat(L.missingChannels({ NPCs = true, Loot = true }, { '7' }), ','), '', 'also saved as text')
+  eq(table.concat(L.missingChannels(nil, nil), ','), 'NPCs,Loot,Help', 'nothing known')
+end
+
 -- settings: defaults, clamps, g_settings round trip
 local d = L.settingsFor(nil, 'A')
 eq(d.hidden, false, 'default shown'); eq(d.opacity, 75, 'default opacity'); eq(d.fade, false, 'fade off by default')

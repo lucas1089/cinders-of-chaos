@@ -134,6 +134,11 @@ MarketPick < UIItem
 MarketCombo < ChaosKitComboBox
   height: 22
 
+// the list a click opens: UIComboBox asks for "<style>PopupMenu" and "<style>PopupMenuButton" by name (O1230)
+MarketComboPopupMenu < ChaosKitComboBoxPopupMenu
+
+MarketComboPopupMenuButton < ChaosKitComboBoxPopupMenuButton
+
 MarketNumber < ChaosKitTextEdit
   height: 22
   max-length: 14
@@ -261,18 +266,17 @@ ChaosKitMainWindow
 
   MarketText
     id: walletLabel
-    anchors.verticalCenter: tabBar.verticalCenter
-    anchors.left: tabBar.right
+    anchors.top: tabBar.bottom
+    anchors.left: parent.left
     anchors.right: parent.right
-    margin-left: 8
-    height: 16
+    height: 18
     text-align: right
     color: #e3c04f
 
   // ---------------------------------------------------------- Browse
   UIWidget
     id: browsePanel
-    anchors.top: tabBar.bottom
+    anchors.top: walletLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: statusLabel.top
@@ -629,7 +633,7 @@ ChaosKitMainWindow
   // ---------------------------------------------------------- Sell
   UIWidget
     id: sellPanel
-    anchors.top: tabBar.bottom
+    anchors.top: walletLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: statusLabel.top
@@ -843,7 +847,7 @@ ChaosKitMainWindow
   // ---------------------------------------------------------- My Offers / History (one list each)
   UIWidget
     id: minePanel
-    anchors.top: tabBar.bottom
+    anchors.top: walletLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: statusLabel.top
@@ -878,7 +882,7 @@ ChaosKitMainWindow
 
   UIWidget
     id: historyPanel
-    anchors.top: tabBar.bottom
+    anchors.top: walletLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: statusLabel.top
@@ -914,7 +918,7 @@ ChaosKitMainWindow
   // ---------------------------------------------------------- Buy Orders: the open orders (left), post / fill (right)
   UIWidget
     id: ordersPanel
-    anchors.top: tabBar.bottom
+    anchors.top: walletLabel.bottom
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: statusLabel.top

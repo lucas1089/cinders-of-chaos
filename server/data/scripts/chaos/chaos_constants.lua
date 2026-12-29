@@ -262,6 +262,7 @@ Chaos.storage = {
 	weaponStrike = 7100028, -- 1 while a spell's scripted weapon strike is dealt (ChaosSpell.weaponStrike; weapon_styles.lua leaves it out of the melee skill rule)
 	dungeonQueueLock = 7100030, -- (os.time of the last queue join; anti spam)
 	bountyWeekBonus = 7100300, -- bounty board (bounty.lua): 7100300 - 7100309 reserved; week key of the last weekly bonus
+	bountyRefund = 7100301, -- O1250: day x 100 + band x 10 + slot of the last contract that gave a bought reroll back (bounty.lua)
 	riftRun = 7100400, -- rifts (rift.lua): 7100400 - 7100409 reserved; +0 tier of the key of a run in progress, +1..+3 its modifiers, +4 start, +5 sealed rifts in a row without a stronger key (pity)
 	lootFilter = 7100500, -- loot filter settings of the character, packed in one value (lootfilter_core.lua F.pack); 7100500 - 7100509 reserved
 	newPlayer = 7100250, -- new-player kit, welcome, milestones and tutorial island (newplayer*.lua): 7100250 - 7100269 reserved
@@ -628,6 +629,8 @@ Chaos.tables.emberAtlas = "chaos_ember_atlas"
 -- items 60401 - 60412 (tools/install_tree_jewels.py); no table
 ChaosOpcodes.treeJewels = 187
 Chaos.storage.treeJewels = 7103390
+-- 7104380 - 7104389 reserved (+0 the id and +1 the time of the last chaos_slaughter_pending row given, slaughter.lua X.deliver; +2..+9 free)
+Chaos.storage.slaughterPay = 7104380
 -- PvP by choice (O986, the beta rule: PvP only between two players who both turned it on; client game_pvpswitch;
 -- pvp_optin.lua, pvp_optin_core.lua, pvp_optin_config.lua): opcode 105 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel branches;
@@ -641,6 +644,11 @@ Chaos.storage.pvpOptIn = 7103330
 -- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel
 -- branches; tests/freestep_test.lua checks it); no storage, no table
 ChaosOpcodes.walkRules = 112
+-- The whole map explored in the beta (O1254; revealmap.lua, client game_revealmap): client -> server hello, server -> client
+-- state {on, name?, sha256?, size?} (the file of tools/gen_revealed_map.py on the site). 142 was free in the reference
+-- server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (141 left to a parallel
+-- branch; tests/revealmap_test.lua checks it); no storage, no table
+ChaosOpcodes.revealMap = 142
 -- Campaign gates, copies and waypoints (O965, new map phase 1 part C; client game_campaign, the waypoint window;
 -- campaign.lua, campaign_core.lua, campaign_config.lua): opcode 131 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (130, the lowest free one, left to the parallel
@@ -1233,11 +1241,11 @@ Chaos.shopServices = {
 	-- restart.
 	worldBuffs = {
 		{id = "xp", name = "World Experience", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% experience from monsters for every standard character"},
+			text = "+25% experience from monsters for every Eternal character"},
 		{id = "loot", name = "World Loot", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% Chaos loot (extra loot rolls and currency drops) for every standard character"},
+			text = "+25% Chaos loot (extra loot rolls and currency drops) for every Eternal character"},
 		{id = "skill", name = "World Training", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% skill and magic level training for every standard character"},
+			text = "+25% skill and magic level training for every Eternal character"},
 		-- monster_tiers.lua: the spawn chance of magic and rare monsters x (1 + bonus), everywhere (beta 2026-10-22)
 		{id = "hunt", name = "World Hunt", bonus = 0.5, minutes = 60, capMinutes = 180,
 			text = "Magic and rare monsters appear 50% more often, everywhere"}

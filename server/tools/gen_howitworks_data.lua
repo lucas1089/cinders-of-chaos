@@ -21,6 +21,7 @@ Gen.SOURCES = {"tools/howitworks_config.lua", "data/scripts/chaos/unlocks_config
 	"data/scripts/chaos/gentledeath_config.lua", "data/scripts/chaos/infinitytower_balance_config.lua",
 	"data/scripts/chaos/infinitytower_run.lua", "data/scripts/chaos/rift_config.lua", "data/scripts/chaos/arena_config.lua",
 	"data/scripts/chaos/battleground_config.lua", "data/scripts/chaos/bossspawns_config.lua",
+	"data/scripts/chaos/areagen_config.lua",
 	"data/scripts/chaos/chaos_constants.lua", "data/scripts/chaos/pocketboss_config.lua",
 	"data/scripts/chaos/descent_config.lua", "data/scripts/chaos/raid_config.lua", "data/scripts/chaos/siege_config.lua",
 	"data/scripts/chaos/invasion_config.lua", "data/scripts/chaos/bounty_config.lua", "data/scripts/chaos/daily_config.lua",
@@ -32,7 +33,8 @@ Gen.SOURCES = {"tools/howitworks_config.lua", "data/scripts/chaos/unlocks_config
 	"data/scripts/chaos/party_finder_config.lua", "data/scripts/chaos/pact_config.lua", "data/scripts/chaos/nemesis_config.lua",
 	"data/scripts/chaos/townportal_config.lua", "data/scripts/chaos/lootfilter_config.lua",
 	"data/scripts/chaos/itemfinder_config.lua", "data/scripts/chaos/achievements_data.lua", "data/scripts/chaos/guild_config.lua",
-	"data/scripts/chaos/respec_config.lua", "data/scripts/chaos/potions_config.lua", "data/scripts/chaos/apothecary_config.lua"}
+	"data/scripts/chaos/respec_config.lua", "data/scripts/chaos/potions_config.lua", "data/scripts/chaos/apothecary_config.lua",
+	"data/lib/chaos_identify_config.lua"}
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- pure helpers
@@ -179,6 +181,7 @@ function Gen.load()
 		unlocks = loadConfig("unlocks_config"), goals = loadConfig("goals_config"), gentle = loadConfig("gentledeath_config"),
 		tower = loadConfig("infinitytower_balance_config"), rift = loadConfig("rift_config"), arena = loadConfig("arena_config"),
 		bg = loadConfig("battleground_config"), bossspawns = loadConfig("bossspawns_config"),
+		areagen = loadConfig("areagen_config"),
 		pocket = loadConfig("pocketboss_config"), descent = loadConfig("descent_config"), slaughter = loadConfig("slaughter_config"), raid = loadConfig("raid_config"),
 		siege = loadConfig("siege_config"), invasion = loadConfig("invasion_config"), minievents = loadConfig("minievents_config"), bounty = loadConfig("bounty_config"),
 		daily = loadConfig("daily_config"), weeklychest = loadConfig("weeklychest_config"),
@@ -193,7 +196,7 @@ function Gen.load()
 		lootfilter = loadConfig("lootfilter_config"), itemfinder = loadConfig("itemfinder_config"),
 		achievements = loadConfig("achievements_data"), guild = loadConfig("guild_config"),
 		respec = loadConfig("respec_config"), potions = loadConfig("potions_config"),
-		apothecary = loadConfig("apothecary_config"), passive = Chaos.passive, autoloot = Chaos.autoloot,
+		apothecary = loadConfig("apothecary_config"), identify = dofile("data/lib/chaos_identify_config.lua"), passive = Chaos.passive, autoloot = Chaos.autoloot,
 		defence = loadConfig("defence_config"), playerDefence = loadConfig("player_defence_config"),
 		spellscaling = loadConfig("spell_scaling_config"), dot = loadConfig("dot_config"),
 		damagePool = loadConfig("damage_pool_config"), pvp = loadConfig("pvp_balance_config")

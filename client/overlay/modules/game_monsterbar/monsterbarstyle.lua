@@ -1,6 +1,6 @@
 -- Pure part of game_monsterbar (monsterbarstyle_test.lua): which look a monster gets, the text on the bar, the modifier
--- chips and the damage trail. The bar itself is kit (monsterbar.otui); the chips are client/tools/gen_monsterbar_art.py
--- (images/chaos/monsterbar/mods/).
+-- chips and the damage trail. The bar itself is kit (monsterbar.otui); the plaque of every look but the normal one, the
+-- crests and the chips are client/tools/gen_monsterbar_art.py (images/chaos/monsterbar/).
 MonsterBarStyle = {}
 local S = MonsterBarStyle
 
@@ -14,19 +14,72 @@ end
 
 -- name: the colour of the name (and of the in-world name and bar, `world`); line: the tier line on top of the bar;
 -- label: the tier word before the name when the server sends none. Server tiers: monster_tiers.lua ChaosTiers; roles:
--- guardian (a rift guardian), omen (an Omen guardian). Colours are kit tokens: rarity.magic, warning (rare), accent
--- (legendary), danger.text (boss), tint.veiled (omen); a normal monster keeps the engine colour in the world.
+-- guardian (a rift guardian), omen (an Omen guardian), miniboss (a named mini boss, ChaosMarkMiniboss). Colours are kit tokens: rarity.magic, warning (rare), accent
+-- (legendary), accent.hover (mini boss), element.lifedrain (nemesis), danger.text (boss), tint.veiled (omen); a normal monster keeps the engine colour in the world.
 local MAGIC, RARE, LEGEND = kit('rarity.magic', '#4a90ff'), kit('warning', '#e3c04f'), kit('accent', '#ec8233')
 local BOSS, OMEN = kit('danger.text', '#f07a66'), kit('tint.veiled', '#b48cff')
+local MINI, NEMESIS = kit('accent.hover', '#fa9d50'), kit('element.lifedrain', '#ea5a72')
 S.STYLES = {
   normal    = { name = kit('text.primary', '#f0e4d0'), line = kit('border.strong', '#4d4237'), label = '' },
   magic     = { name = MAGIC, line = MAGIC, label = 'Magic', world = MAGIC },
   rare      = { name = RARE, line = RARE, label = 'Rare', world = RARE },
   legendary = { name = LEGEND, line = LEGEND, label = 'Legendary', world = LEGEND },
+  miniboss  = { name = MINI, line = MINI, label = 'Mini Boss', world = MINI, role = true },
+  nemesis   = { name = NEMESIS, line = NEMESIS, label = 'Nemesis', world = NEMESIS },
   boss      = { name = BOSS, line = kit('danger', '#a8321f'), label = '', world = BOSS },
-  guardian  = { name = BOSS, line = kit('danger', '#a8321f'), label = 'Rift Guardian', world = BOSS, role = true },
+  guardian  = { name = BOSS, line = OMEN, label = 'Rift Guardian', world = BOSS, role = true },
   omen      = { name = OMEN, line = OMEN, label = 'Omen Guardian', world = OMEN, role = true },
 }
+
+-- The frame of a look (O1220, owner 2026-12-28 "monstros únicos, bosses e mini bosses devem ter a hp bar
+-- diferenciada"): `extra` pixels on the bar's width (half of it on a phone), `marks` dark notches that cut the health into
+-- marks + 1 equal parts, `crest` an emblem over the middle. A look without a row keeps the kit plaque.
+S.FRAMES = {
+  magic     = { extra = 0, marks = 0 },
+  rare      = { extra = 0, marks = 0 },
+  legendary = { extra = 20, marks = 0 },
+  miniboss  = { extra = 60, marks = 2 },
+  nemesis   = { extra = 60, marks = 2 },
+  guardian  = { extra = 60, marks = 2, crest = true },
+  boss      = { extra = 120, marks = 4, crest = true },
+  omen      = { extra = 120, marks = 4, crest = true },
+}
+S.MAX_MARKS = 4
+S.BASE_W, S.BASE_W_MOBILE = 360, 440 -- the bar of monsterbar.otui
+S.CARD_H, S.CARD_H_MOBILE = 52, 64
+
+-- the bar's frame for a look: { width, plaque, crest (nil: none), rise, side, border, gap, marks }. `rise` and `side`:
+-- how far the plaque goes past the card; gap: the room the frame needs over the card (nil: the kit bar's own).
+function S.frame(key, mobile)
+  local base = mobile and S.BASE_W_MOBILE or S.BASE_W
+  local cardH = mobile and S.CARD_H_MOBILE or S.CARD_H
+  local f = S.FRAMES[key]
+  if not f then
+    return { width = base, plaque = '/images/chaos/kit/' .. (mobile and 'plaque_mobile' or 'plaque'), rise = 6, side = 16,
+      border = 18, height = cardH + 12, marks = 0 }
+  end
+  return { width = base + (mobile and math.floor(f.extra / 2) or f.extra),
+    plaque = S.IMAGES .. 'bar_' .. key .. (mobile and '_mobile' or ''),
+    crest = f.crest and (S.IMAGES .. 'crest_' .. key) or nil,
+    rise = 12, side = 38, border = 40, height = cardH + 24, marks = f.marks, gap = f.crest and 34 or 14 }
+end
+
+-- the least width of a look: a framed bar gives up to 40 px of the base width so it stays between the plate and the minimap
+S.GIVE = 40
+function S.leastWidth(frame, mobile)
+  return (mobile and S.BASE_W_MOBILE or S.BASE_W) - (frame.gap and S.GIVE or 0)
+end
+
+-- the width of the bar in a view of `room` pixels: the look's extra width goes first when the ends would leave the view
+function S.fitWidth(frame, mobile, room)
+  return math.max(S.leastWidth(frame, mobile), math.min(frame.width, math.floor((room or math.huge) - 2 * frame.side)))
+end
+
+-- x of the notch `i` of `marks` on a fill of `width` pixels, nil when the look has fewer
+function S.markX(i, marks, width)
+  if i > marks then return nil end
+  return math.floor(width * i / (marks + 1) + 0.5)
+end
 
 -- The boss colour is the light danger text: the in-world name sits on dark ground and often on the boss's own red
 -- body, where the UI red #e03a1e was hard to read. S.GROUND is the darkest ground a name is checked against
@@ -54,7 +107,7 @@ function S.contrast(a, b)
   return (la + 0.05) / (lb + 0.05)
 end
 
--- the look of a monster: its role (guardian, omen) wins over its tier; anything unknown looks normal
+-- the look of a monster: its role (guardian, omen, miniboss) wins over its tier; anything unknown looks normal
 function S.key(tier, role)
   if role and S.STYLES[role] then return role end
   if tier and S.STYLES[tier] then return tier end

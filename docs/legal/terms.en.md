@@ -86,7 +86,7 @@ give the penalty reviews it. There is one appeal per penalty, and that answer is
 - **Wipes.** Progress from the test phase (beta) will be erased before launch. After launch, a full wipe only happens
   after a notice of at least [PRAZO DE AVISO DE WIPE] days on the website and on Discord.
 - **Seasons.** Season characters follow their own rules, which the game shows before you join. A season has an end
-  date. At the end, those characters may be moved to the standard world or change rules. In Hardcore mode, a character
+  date. At the end, those characters may be moved to the Eternal realm or change rules. In Hardcore mode, a character
   that dies loses its Hardcore status.
 - If an item or coins were given by a mistake of the game or the staff, we may correct it.
 

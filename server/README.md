@@ -326,6 +326,8 @@ server/
                                       events after it (see "No logout in a fight"; tools/forced_logout_patch_test.py)
   src-patches/0117-lost-transaction.patch   engine: a transaction that lost its database connection writes nothing more (see
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
+  src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
+                                      "Shop items that share a look"; tools/shop_item_look_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -777,7 +779,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies") |
+| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -790,15 +792,15 @@ collision check") and be added here.
 | 120 | none (`CHAOS_ADMIN_OPCODE`) | `admin/core.lua` | `game_admin` | big payloads through `Chaos.sendChunked` |
 | 125 | `monsterbar` | `monster_tiers.lua`, `worldboss.lua`, `telegraph.lua` | `game_monsterbar`, `game_telegraph` | server -> client `info` / `mech`; O549 (no new opcode): server -> client `floor {id, z, x0, y0, t = [[dx, dy]], c, ms}` and `floorclear {id}`, client -> server `floorhello {v = 1}` (floor telegraphs, see "Floor telegraphs (O549)"; `game_monsterbar` owns the opcode and hands these two actions to `game_telegraph`) |
 | 128 | `goalBoard` | `goalboard.lua`, `goalboard_core.lua`, `goalboard_config.lua` | `game_goalboard` | client -> server `open` / `refresh`; server -> client `board {title, rows = [{key, kind, title, why, cur, max, where}], none}` (O876, "Goal Board (O876)") |
-| 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)") |
-| 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
+| 129 | `placeMarks` | `place_marks.lua` (labels from `hunt_teleports.lua`, `cityportals_fx.lua`, `tile_labels.lua`) | `game_placemarks` | client -> server `hello {on}`, server -> client `marks {l, n, w, o, p}` (O889, see "Place labels and marks (O889)"); both ways `pz {z, k}` (O1256, see "Edge of the protection zone (O1256)") |
+| 131 | `campaign` | `campaign.lua`, `campaign_core.lua`, `campaign_config.lua` | `game_campaign` | client -> server `go {z}`; server -> client `map {lv, here, acts, zones, cities}` (O1210) / `list {city, skip, rows}` / `msg {text, ok}`; inert without the running map's campaign data (O965, see "Campaign gates, copies and waypoints (O965)") |
 | 132 | `ashRite` | `ashrite.lua`, `ashrite_core.lua`, `ashrite_config.lua` | `game_ashrite` | server -> client `hud` / `choice` / `hide` / `summary` / `pedlar` / `pedlarhide`; client -> server `deepen` (stoke) / `claim` (seal) / `buy {k}` / `pedlar` (O922, see "Ashen Rite (O922)") |
 | 135 | `slaughter` | `slaughter.lua`, `slaughter_core.lua`, `slaughter_config.lua` | `game_slaughter` | client -> server `query` / `enter` / `leave` / `stop` / `take {i}`; server -> client `info` / `hud` / `rest` / `hide` / `done` (O1177, see "Slaughtering Grounds (O1177)") |
 | 133 | `cutscene` | `cutscene.lua`, `cutscene_core.lua`, `cutscene_config.lua` | `game_cutscenes` | server -> client `play {id, len, skip, steps}` / `stop {id}`; client -> server `skip` / `done` (O1061, see "Cutscenes (O1061)") |
 | 134 | `carnaval` | `carnaval.lua`, `carnaval_core.lua`, `carnaval_config.lua`, NPC script `carnaval_momo.lua` | `game_carnaval` | server -> client `state` / `hide` / `open`; client -> server `state` / `buy {k}` / `fire` (O923, see "Ember Carnival (O923)") |
 | 151 | `notificationsAction` | `notifications.lua` | `game_chaosnotify` | client -> server: party invite answer, catacomb start |
 | 152 | `notificationsQueue` | `notifications.lua` | `game_chaosnotify` | client -> server: leave queue |
-| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
+| 153 | `mapMarkers` | `partymarkers.lua`, `poi.lua`, `radar.lua`, `signals.lua` | `game_mapmarkers`, `game_minimapdots`, `game_typing` | both scripts answer the client's hello; points of interest through `Chaos.sendChunked`; O415: `poi.lua` action `npcmarks` (the marks over NPC heads) and `mobmarks` (O1251: the quest monsters); O543: `radar.lua` action `radar` (the monsters within 30 tiles; `game_mapmarkers` owns the client handler and passes it to `game_minimapdots`); O568: `poi.lua` action `huntports` (the hall's hunt teleports, sent only to a client whose hello says `huntports`); O1117: `signals.lua` actions `typing` and `ping` (`game_mapmarkers` keeps the marks and passes `typing` to `game_typing`) |
 | 155 | `itemFinder` | `itemfinder.lua` | `game_itemfinder` | answers through `Chaos.sendChunked` |
 | 154 | `deathRecap` | `deathrecap.lua` (fed by `combatlog.lua`) | `game_deathrecap` | history and recaps through `Chaos.sendChunked` |
 | 156 | `tileBars` | `tilebars.lua` (bars set by `battleground.lua`, `professions.lua`, `invasion.lua`) | `game_tileoverlays` | server -> client bars over map positions, client -> server `hello` |
@@ -808,6 +810,7 @@ collision check") and be added here.
 | 160 | `groupQueue` | `groupqueue.lua` (the gate called by `arena.lua`, `battleground.lua`, `dungeons.lua`) | `game_groupqueue` | client -> server `open` / `query` / `join {arena?, bg?, role?, dungeon? {id, difficulty}}` / `leave` / `accept` / `decline` / `raid`, server -> client `state`, `check {key, label, left, accepted, total, mine}`, `checkEnd`, `msg {text}` (see "Group Queue (O407)") |
 | 161 | `altar` | `altar.lua`, `altar_core.lua`, `altar_config.lua` | `game_altar` | server -> client `offer {c, s}` / `close`; client -> server `pick {k}` / `skip` (O874, a season mechanic, off by default) |
 | 139 | `bargain` | `bargain.lua`, `bargain_core.lua`, `bargain_config.lua` (hooks in `rift.lua`, bar lines in `monster_tiers.lua`) | `game_bargain` | server -> client `offer {c, s, t, cap}` / `close` / `panel {p, cp, cps, cap, left, rares}` / `end`; client -> server `pick {k}` / `skip` / `query` (see "Ember Pacts (O921)") |
+| 142 | `revealMap` | `revealmap.lua`, `revealmap_core.lua` | `game_revealmap` | client -> server `hello` (every login); server -> client `state {on, name?, sha256?, size?}`: the file on the site that shows the whole installed world as explored, while the beta switch is on (O1254, see "Map revealed in the beta (O1254)") |
 | 143 | `easter` | `easter_event.lua`, `easter_event_core.lua`, `easter_event_config.lua` (NPC script `easter_keeper.lua`, hook in `monster_damage.lua`) | `game_easter` | server -> client `open` / `state {o, w, e, d, dm, f, fm, h, mi, of, b}`; client -> server `refresh` / `buy {k}` (see "Ember Easter (O924)") |
 | 148 | `aniversario` | `aniversario.lua`, `aniversario_core.lua`, `aniversario_config.lua` (NPC script `aniversario_celebrant.lua`) | `game_aniversario` | server -> client `state {on, y, left, wait, gift, big, tok, cos, own, price, offers [{k, p, n}], near, mem {first, lvl, lv, guild}, bossAt, show}` / `open`; client -> server `state` / `gift` / `buy {k}` (see "Cinders Anniversary (O925)") |
 | 162 | `containerTidy` | `container_tidy.lua` | `game_containertidy` | client -> server `peek {cid}`, server -> client `bags {cid, e, k}`; read only (O889, see "Container tidy (O889)") |
@@ -818,7 +821,7 @@ collision check") and be added here.
 | 173 | `cardDeck` | `cards.lua` | `game_carddeck` | server -> client `cards {cards, max, needSet}` (the 76 cards, once per sync), `state {unlocked, own, new, on, ...}`; client -> server `sync`, `toggle {id}`, `seen {ids}` or `{all}`, `open` (see "Deck of Cards (O570)"). 172 (`cardState`, game_cardborder) is retired and stays reserved |
 | 174 | `emberCache` | `embercache.lua` | `game_embercache` | client -> server `open` / `close` / `get`, server -> client `state` (see "Ember Cache, Daily Spark and the day book") |
 | 176 | `candlemarks` | `candlemarks.lua`, Osric the Chandler's NPC script | `game_candlemarks` | client -> server `open` / `buy {k}`; server -> client `hud` (every minute), `state` through `Chaos.sendChunked`, `result`, `npc` (see "Candlemarks") |
-| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals") |
+| 178 | `goals` | `goals.lua` | `game_goals` | client -> server `open` / `close` / `tracker`; server -> client `goals` through `Chaos.sendChunked`, `tracker`, `done` (see "Next Goals"); `tales` from `tales_tracker.lua` (O1251) |
 | 163 | `nemesis` | `nemesis.lua` | `game_nemesis` | client -> server `get`, server -> client `state` (see "Nemesis") |
 | 164 | `fxOwner` | `fxowner.lua` (the client's wish), `data/lib/chaos_fx_owner.lua` (the marks; wrappers installed by `data/spells/chaos/_supports.lua`) | `game_effectopacity` | client -> server `hello {need}`, server -> client `marks {b, m}` only to a client that asked (O567, README "Effect owner marks") |
 | 123 | `questGuide` | `questguide.lua` (rules `questguide_core.lua`, numbers `questguide_config.lua`) | `game_questguide` | client -> server `hello {on}` / `set {on}`, server -> client `target {x, y, z, n, s}` or `target {}` only while on (O890, README "Quest guide wisp (O890)") |
@@ -975,6 +978,7 @@ constant. Opcodes in use there: 1, 67, 73, 89, 91, 92, 99, 106, 107, 136, 181, 2
 `ServerOpcodes` 125/126 in `global.lua` were first read as game-protocol opcodes, a different number space. They are not:
 the base NPC scripts send them with `player:sendExtendedOpcode`, and 125 is the monster bar's. O189 moved them to 126 / 127
 and gave the custom currencies their own opcode 113, see "NPC currencies".)
+No other Chaos opcode collides. The map revealed in the beta (O1254) took **142**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.revealMap`; `tests/revealmap_test.lua` checks the number, that no two share it and that only `game_revealmap` names it).
 No other Chaos opcode collides. The Recipe Cube (O870) took **183**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.craftCube`; `tests/craftcube_test.lua` checks the number, that no two `ChaosOpcodes` share one, and that only `game_craftcube` names it).
 No other Chaos opcode collides. The Altar of Embers (O874) took **161**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.altar`; `tests/altar_test.lua` checks the number against `chaos_constants.lua`, the reference lists and that no other `ChaosOpcodes` value is 161).
 No other Chaos opcode collides. The Soul Album (O930) took **179**, free in the reference server list, the base client's `ExtendedIds`, every `ChaosOpcodes` value and every client module (`ChaosOpcodes.soulAlbum`; `tests/soulalbum_test.lua` checks the number against `chaos_constants.lua` and the reference lists, and that the client module `game_soulalbum` names it). The Rarity Forge (O931) took **180**, free in the same lists (`ChaosOpcodes.rarityForge`; `tests/rarityforge_test.lua` checks it and that the client module `game_rarityforge` names it). The boss trophies (O932) took **182** (181 is the base server's character upgrades), free in the same lists (`ChaosOpcodes.trophies`; `tests/trophies_test.lua` checks it and that the client module `game_trophies` names it). The Ember Atlas (O871 phase 3) took **184**, free in the same lists (`ChaosOpcodes.emberAtlas`; `tests/emberatlas_test.lua` checks it, client `game_emberatlas/emberatlasview_test.lua` checks that the module names it).
@@ -1108,6 +1112,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7103380 - 7103389 | Ember Atlas (`Chaos.storage.emberAtlas`, `emberatlas_config.lua` `storage`, O871 phase 3): +0 opened once (the first open note), +1 the free full reset used; +2..9 free |
 | 7103390 - 7103399 | Tree jewels (`Chaos.storage.treeJewels`, `tree_jewels_config.lua` `storage`, O949): +0 boss kills since the last jewel (pity), +1 jewels found, +2 jewels set, +3..8 the sockets (seven a key, four bits each), +9 free |
 | 7103230 - 7103239 | Self-Found race (`ssf_race_config.lua` `storage`, O876): +0 the first-login question was answered (1 yes, 2 no); +1 is 1 while the character races (a mirror of `chaos_ssf_race`); +2 .. +9 free |
+| 7104380 - 7104389 | Slaughtering Grounds (`Chaos.storage.slaughterPay`, O1253): +0 the id and +1 the time of the last pay given (`chaos_slaughter_pending`), +2 .. +9 free |
 | 7109990 - 7109992 | spell supports: cast context and Reprisal (`data/lib/chaos_supports_config.lua`) |
 | 7109993 | spell modifier masteries (O451, `data/lib/chaos_spell_masteries_config.lua` `storage`): the id of the held choice, or -1; written by `spell_masteries.lua` |
 | 7110000 - 7111999 | spell supports: sockets per spell id (base + spell id * 4 + 0..3) |
@@ -1780,6 +1785,7 @@ Every magic, rare and legendary monster rolls modifiers: magic 1-2, rare 2-3, le
 The server also pushes `info` for tiered monsters to players within about 10 tiles every 15 s (from the monster's own 2.5 s tick), so the client can label them in the world without a query.
 
 The `info` answer also carries `role` (`guardian` for a rift guardian, `omen` for an Omen guardian, read from `ChaosRift.monsterRun` and the run's `bossIds`; absent otherwise) and `level` (`ChaosLoot.monsterLevel`, absent when loot.lua is not loaded). The client picks the bar's look from them (`game_monsterbar/monsterbarstyle.lua`). Both are tested in `tests/monster_tiers_test.lua`.
+O1220: `role` is `miniboss` for a monster a script marked with `ChaosMarkMiniboss(monster)` right after its creation: the Ashborn of the Ashen Rite, the boss of the Ember Descent, the champions of the Champion Hunt and the tales' elites. A new named mini boss calls it too. A boss has no modifiers, so nothing pushed its `info` before it was attacked: the think event `ChaosBossLabel` sends it to the players in view (every 2 s, once in 15 s a player), so its name and small bar have the boss colour from the start.
 
 ## Chaos loot rate caps (`loot.lua`, `loot_config.lua`, details in `data/scripts/chaos/LOOT.md`)
 
@@ -6972,7 +6978,7 @@ and no work in the kill hook. `state` also sends `interval`, `intervals` and `ne
 
 **Storage keys** (all in `chaos_constants.lua`): 7100100 reserved (the retired Bottomless Loot Pouch), 7100101 Auto Seller,
 7100102 auto seller's corpse selling off, 7100152 "sell every X minutes" (5/10/15/30/60; unset = off), 7100103 the rarities it sells (packed, see Rarities), 7100104 name change tokens, 7100105 vocation change tokens, 7100106 Rarity
-Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Infinite Scroll of Identify bought, 7100154 first unidentified drop explained (O1176)
+Autoloot, 7100107-7100109 store pouches, 7100111-7100150 auto-sell list, 7100151 Everfull Ration owed back after a death, 7100153 Auto Identify bought, 7100154 first unidentified drop explained (O1176)
 (`store_food_config.lua`; not in `chaos_constants.lua` yet, as the pouches' keys live in `pouches_config.lua`); global
 7100921-7100924 world buffs. Settings: `Chaos.shopServices`.
 
@@ -12431,8 +12437,12 @@ potion refill at its tier and `STORY_GEAR_GOLD` an act before for the Gambler). 
 `!tester campaign act N` (TEST ONLY helper v79, #818: the acts before marked done); a refusal is a failure in the report.
 `run --story-end N` ends the story after act N.
 
-**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only a portal of the city
-portal room or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
+**Classes (O1261).** The matrix input `classes` takes Mystic (the default), Warrior and Ranger separated by commas and shares them out
+evenly in every job; `story_e2e.sh` takes `E2E_CLASSES`. The Bots table names each bot's class. In Act I a bot with the mana shield (Mystic,
+Ranger) buys up to 1,200 mana potions at the shop, 800 before: 7 bots of runs 52066290664 and 52102121055 stopped with too few for the way back.
+
+**Copies.** A bot walks on foot into copy 0 of each zone. The other copies of an act are closed regions that only the waypoint
+window or the instance picker reaches (`campaign.lua`), so the walk does not spread bots over them.
 
 **The story bot's own weapon.** In run 51402979877 all 161 deaths had the starting wand in the hand. From level 40, at each visit to the
 Gambler, the bot now looks at the weapon first (`tester_worldwalk.py story_weapon`): the strongest one its class's spells can use, bought
@@ -12650,8 +12660,19 @@ seal, open, go and act are TEST ONLY and need closed test mode; seal and open al
 since O1201 (v96) open also writes every act bit and seal clears them. The "finished" mark alone opens only the first chapter of the
 post-campaign: in live run 52102122908 the server sent the bots back out of Confins 2 to 5, and 48 targets failed in those chapters and
 at their portals. Run the walk with `levels` 2500: the last chapters go up to that level, and bots of 1000 to 1800 fled or died there;
+`guard on|off` (O1240, v97) takes no health and no mana from the tester on a hit; the second look at a skipped place uses it (below);
+`clear` (O1240, v98, only with the guard on) takes the monsters within 9 x 7 tiles off the floor without a kill, never a boss, a summon or
+anything while a real player is on the screen;
 `act N` (0 = Prologue .. 6 = Act VI) marks every story act before N done (`acts`/`bosses` bitmasks, prior act waypoints, `finished`/`step`/`kills` cleared)
 so a story bot starts at act N.
+
+**Second look at skipped places (O1240).** A bot through its regions first walks the places any bot skipped in round 1 (it fled three
+times or died twice), from the target before, with `!tester campaign guard on`: the walk asks whether the map leads there, not whether a
+lone bot survives there. `recheck_skips` gives each place at most two such walks. The report and the verdict line count the skips as
+confirmed, failed or not confirmed; a place that fails here makes the run FAIL. A later unguarded round may confirm a skip, never fail it.
+Run 52334227548 (2026-12-28, no `clear` yet) ended FAIL: 235 of 270 ok, 35 skipped, 14 of them confirmed and 21 "no path", all in the
+Confins 2 to 5. The map had a route to each; the bots stood boxed in by monsters. Such a walk now takes the pack off the way (`campaign
+clear`) and goes on, and a place that fails with no monster in the way is a fault of the map or the walk.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice
@@ -12931,6 +12952,30 @@ within 5 tiles every `KILL_SECS` 8 s it waits. Without the fight wait the replic
 41777,40703,5, in 7-11 s). With it, both walks get through. The whole world without `--spawns`: 143 of 143. With `--spawns`: 142
 of 143 with the wait, 116 without. The one left (Catedral de Ostenvale) gives out by a spawn spot in a corridor: replica
 monsters away from the bot never move, live ones do. The report has a line `walk (O1011)`: the waits and how many cleared.
+
+### World walk: a leg the bot no longer stands at the start of (O1261)
+
+Live run 52066290664 (act I): five story bots ended "no path" on the way to Grael. The legs of a route are cut to what the engine's search
+finds from the waypoint before each one (O991, O1011), but a retreat in a fight (O1047) puts the bot back on its trail. Three of the five
+then asked for a waypoint 12, 14 and 26 tiles off. The engine gives up at 512 nodes there and finds the way with 2,048. The other two legs
+(4 and 6 tiles) hold on the empty map: something stood in the way. Each such end took one of the two plans of a walk (`REPLANS`).
+
+Now `mend_leg` looks at a leg that ended "no path" on the bot's own floor:
+
+- **Too long from here**, or the bot moved while it tried: the route is planned again at once from the bot's own tile, so its legs are short
+  enough for the engine again. The same when the next waypoint is on another floor and the bot is no longer beside the stair.
+- **Open on the map**: something is on the way for now. The bot asks `!tester tile` for the tiles of that way, waits 3, 6 and 9 s
+  (`LEG_WAIT`, at most `LEG_WAITS` 3 at one spot) and plans again. After the first wait the plan goes round a tile still taken.
+
+At most `LEG_FIXES` 30 in one walk (the act I route in the replica, with a retreat every 40 to 90 steps, took 17 to 32 over its tries), apart from `REPLANS`. A monster beside the bot is still the fight wait's (O1011). The engine's node limit
+is unchanged and no teleport is used. A story row has `route_legs` (`done`, and the `last` 60 waypoints reached, in order) and `route_blocks`
+(empty when no leg ended so;
+`from`, `to`, `why`: `too long`, `moved`, `off the stair` or `taken`; `tile` and `who`: `player`, `npc`, `monster`, `solid`, when the helper saw it; it tells
+the kind of a creature, not its name). `last_route_obstacle` is the last leg that gave out, or null. All three are in the row whatever ended
+the target: the clock (a skip row) and a cut walk too. When the clock ends the new attempt after a flee or a death, the row stays the earlier
+attempt's and `cut_attempts` has the three of the new one. A bot in the temple says "its story is through" only when every target is ok, else
+"its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
+three long legs for the test.
 
 ### World walk on a wide stair (O1017)
 
@@ -15897,8 +15942,14 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
   uniques, set pieces and Legendary drops always fit.
 - **A fall** (death, the Leave button in a wave, a logout, a wave or boss out of time) keeps 50%: half of the gold, half of every stack,
   half of the single pieces drawn at random. A death is a real death, as in the Tower.
-- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed before the items are made.
-  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%. A crash of the server loses the open bags.
+- **The pay** goes through `chaos_slaughter_pending`: the row is written when the player leaves the run and removed once its items are
+  saved with the character (O1253): the row's id and time go into storages 7104380 / 7104381, in one transaction with the items and the gold
+  (`player:save()`), then the row is deleted. A crash in between neither loses the pay nor gives it twice; a failed save keeps the row.
+  A dead or absent character finds it at the next login. A clean shutdown is a stop with 100%.
+- **A crash of the server** (O1255, owner 2026-12-28) pays the last rest, all of it. At every rest each bag is copied into a row of
+  `chaos_slaughter_pending` with `held` = 1; `X.deliver` leaves such a row alone. The end of the run (stop, fall, logout, shutdown) turns that
+  same row into the pay in one statement, so a run never has a copy and a pay. A held row found at a login belongs to a run a crash ended and
+  becomes a pay. What was won after the last rest is lost, a card's item taken at that rest too, and the crashed run is on no ladder.
 - **Experience.** A cleared wave pays 80% of the leveling model's rate for the seconds it took, at most 45 (120 on a boss wave), times the
   curses. It is paid at once and is never locked.
 - **The ladders** follow the Tower's 30 day season. Solo and group each have two: the highest wave (ties by time) and the shortest time to
@@ -15911,7 +15962,7 @@ and time. Client `game_slaughter` (Adventure > Trials > Slaughtering Grounds), o
 ## Unidentified items (O1176) (`data/lib/chaos_identify.lua`, `chaos_identify_config.lua`, `data/scripts/chaos/identify.lua`, `tools/install_identify.py`)
 
 Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine and Unique. A Scroll of Identify (60421, Veyra,
-500 gold) identifies one item; the store's Infinite Scroll (60422, 200 coins, once per character) identifies all of them.
+50 gold) identifies one item; the store's Auto Identify (200 coins, once per character) identifies them as they are picked up.
 
 - **Nothing is hidden, it is not rolled yet.** The drop carries its rarity, item level, sockets and the mark `chaos_unid`. The
   modifiers are rolled by `ChaosIdentify.reveal`, by the same `ChaosCrafting.forge` as before, so the odds are the same. No packet,
@@ -15922,13 +15973,29 @@ Owner 2026-12-26: every drop above Rare comes unidentified: Legendary, Divine an
   player makes or buys (orbs, the Gambler, Conquest, quests, the store, crafting) stays identified.
 - **What refuses it:** the orbs (`unidentified`), the Recipe Cube and item fusion (`hasFixedValues`), the Rarity Forge. It can be worn
   with its base numbers only, traded, sold and salvaged.
-- **The scroll:** used on an item it takes that item; used any other way it takes everything the character carries, the best rarity
-  first, one scroll an item. The first unidentified drop of a character brings three scrolls and one line of help.
-- **The infinite one** is bound to its owner like the Everfull Ration. The purchase is storage 7100153, so a lost scroll comes
-  back at the next login; 7100154 marks the first drop.
+- **The scroll:** a plain use (right click, Use) takes everything the character carries, the best rarity first, one scroll an item.
+  It cannot be aimed at one item: neither look has "use with" in the client. For the same reason the item nodes must not have the
+  engine's useable flag, because the engine refuses a plain use of such an item (O1204; the install step takes it off).
+- **The first one:** the first unidentified item of a character, from a corpse, a chest or a boss reward, brings three scrolls and a
+  window with an Ok button that says what it is, how to use the scroll and where to buy more at what price. The chat keeps the
+  same text. A script that hands out such an item calls `ChaosIdentify.given(player, item)`; the test lists them.
+- **Auto Identify** (O1204, owner 2026-12-28: "mude ele pra auto identify, que identifica o item automaticamente assim que você pega
+  ele"). It is storage 7100153, no item. `I.auto(player)` identifies everything carried, the Loot Bag too, 100 ms later. It is asked by
+  the item a player moves (`onItemMoved`), every drop and reward (`dropped`, `given`, so autoloot and the pouches are covered), "Loot
+  all", the purchase and the login. An item got in a trade waits for the next of these. An owner gets no first-drop window.
+  Whoever bought the Infinite Scroll (60422) before has the same storage: the scroll goes away at the next login. Storage 7100154
+  marks the first drop.
 - `enabled = false` in the config puts everything back as it was; items already unidentified can still be identified.
 - Install step `identify` (after `looticons`): two items.otb nodes on looks the client has. No client package is needed.
 - Tests: `tests/identify_test.lua`, `tools/install_identify_test.py`.
+
+### Shop items that share a look (`src-patches/0118-shop-item-by-look.patch`, O1204)
+
+The client buys, sells and looks at a shop item by its look (client id). The engine turned that into the first server id of the
+look, so an item of ours that copies a stock look came out as the stock one: the shop does not sell it, and the click did nothing
+and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
+it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
+Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
@@ -16697,6 +16764,21 @@ copy of the stock lines with made-up names and says every listed name four ways.
 same checks on a real installed server's scripts and task lists. On the beta base copy all 15 normal and 11 daily
 names register and every normal task counts its first monster. Left as they are: two normal tasks share one name (the
 first one starts), and one listed monster of the base lists does not exist on the server.
+
+## Item tooltips in the NPC shop (O1242) (`item_tooltip.lua`, `data/lib/chaos_item_uses.lua`, `tests/item_uses_test.lua`, client `game_npctradewindow`)
+
+Owner 2026-12-28, on a picture of an NPC shop: hovering a rune showed its name, price and weight, not what it does.
+
+- **The request.** The client asks on opcode 113, `tip` `{cid, name}`: a shop packet holds the look (client id) and the name
+  of an item, never its server id. `T.shopItemId` (`item_tooltip_core.lua`) finds the item: by the name when its look is the
+  same, else among the items of that look by name, else the only item of that look. Several items and no name that fits: `tip`
+  is false and the card keeps its plain text. The answer is the tooltip of a plain copy of the item, built by the same code as
+  the backpack's, so class, level and pt-BR text come with it. A request costs one token of the player's tooltip budget.
+- **What a plain item is for.** `chaos_item_uses.lua` has one sentence for each rune, potion, tool, food and other stock item
+  that has no description, and says how much a container holds. The tooltip uses it only when the item type has no description.
+  The rune's magic level and the potion's level come from the same file when the engine reports 0. Every sentence has its pt-BR
+  text in `i18n_strings.lua`; the test fails when one is missing or a rune of the rune supply has no sentence.
+- **A new shop item with no description** needs its row in `chaos_item_uses.lua` and the pt-BR text.
 
 ## NPC currencies (`tools/patch_npc_currency.py`, `data/lib/chaos_npc_currency.lua`, `tests/npc_currency_test.lua`, client `game_npctradewindow`)
 
@@ -17711,7 +17793,7 @@ may be scaled by the server's own monster level system.
 ## Bounty board (`bounty.lua`, `bounty_core.lua`, `bounty_config.lua`, `bounty_pool.lua`, `tools/gen_bounty_pool.py`)
 
 Daily rotating "kill X" contracts that pay gold and orbs (roadmap item 10). Client: `client/overlay/modules/game_bounty`
-(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309),
+(Adventure > Bounty Board in the top menu), extended opcode 223, storage `7100300` (range 7100300-7100309, +1 the last bought reroll given back),
 table `chaos_bounty` (`sql/chaos.sql`). It is separate from the base server's task system (`scripts/customs/tasks`,
 opcode 92, storages 187613+): no shared storage, opcode or event; its kills count for both.
 
@@ -17732,6 +17814,25 @@ opcode 92, storages 187613+): no shared storage, opcode or event; its kills coun
   it is idempotent and `--csv FILE` lists every spawned monster with the reason it was taken or left out. At the first
   roll the script drops pool monsters this server does not know (logged as `[ChaosBounty] N pool monster(s) ...`).
   The pool in the repo was generated from the test server's map with the late-game spawns: 708 hunt monsters, 30 bosses.
+- **On a generated world (O1250).** The committed pool is the base map's and every install copies it back, so on the campaign world a contract
+  mostly named a monster that lives nowhere (95 % of them at levels 8-49, over a year of rolls). While a generated world is the running map
+  (`ChaosPlace.installed()`), `bounty.lua` reads `data/world/<mapName>-spawn.xml` once as the scripts load and keeps only the pool monsters in
+  it, with that map's spawn counts (`B.mapSpawns`, `B.onMap`: hunts 6 entries, bosses 1, no respawn above four hours). Rolls and rerolls use that
+  pool. `bounty_pool.lua` stays whole, since the rifts, the Descent and the loot tables read it too: do not shrink it with `spawn-data --write`
+  on a generated world. A band with no boss of the pool on the map gets a hunt in its place. A spawn file that is missing, empty, unreadable or
+  without a hunt monster for some band changes nothing and the console says `[ChaosBounty] WARNING`. A contract accepted before, for a monster
+  the map does not have, becomes the board's contract of the same place at the next login: the kills stay (one is left at least), and a bought
+  reroll comes back, saved with the character before the row changes (`Chaos.storage.bountyRefund`), so a crash neither loses nor doubles it. Tests: `tests/bounty_map_test.lua` (`tests/fixtures/campaign_spawns.lua`: the campaign's monsters and spawn counts).
+- **Closed zones (O1262, owner 2026-12-28).** The board is the same for everyone. A contract whose monster lives only in acts the character may
+  not enter yet (the chapters of the Confins, `campaign_core.lua` `K.actOpen`) is another one for that character, free: no reroll is spent. The
+  window shows it before it is taken and says so once a day in a line of text; the `board` message names the board's monster in `closed`, for a
+  client that marks it. `B.openContract` picks, in this order: an open monster of the band with the same type and elite tier; a hunt for a boss;
+  the same from the nearest lower band that has one, with the reward of the contract's own band. When nothing is open at all, taking it is
+  refused with the reason. The pick depends only on the day and on the acts that are open, so giving it up and taking it again gives the same
+  one. A bought reroll stays in open acts too. `B.mapActs` reads once, at the startup, in which act each monster lives; the land between the
+  zones counts as the nearest zone's act. Contracts already taken stay. Computed over a year: with no chapter open 36% / 90% / 100% of the
+  contracts of levels 300 / 500 / 800 are closed, and all of those of level 800 come from the band below. Below level 300 none is. Tests:
+  `tests/bounty_zones_test.lua` (`stats` prints the figures).
 - **Accepting and progress.** Up to 3 contracts at once (`maxActive`); finished ones free the slot but cannot be taken
   again that day; Abandon drops one (progress lost). A kill counts for the players who made it (last hit and most damage,
   a summon's kill for its master) and for their party members within 30 tiles on the same floor (`partyRange`); each
@@ -18185,6 +18286,30 @@ Two hosts invade the same place at once and fight each other as well as the play
   name both hosts. pt-BR: `i18n_strings.lua` and `client_chaos_locale/pt_br.lua`.
 - **Tests.** `tests/invasion_test.lua` (O410 block: rival pick, edges, pairs, attack choice, damage cap and floor,
   experience share, side counts, main side, status text), `invasionmath_test.lua`. Not run on a live server.
+
+## Map revealed in the beta (O1254) (`revealmap.lua`, `revealmap_core.lua`, `tools/gen_revealed_map.py`)
+
+Owner 2026-12-28: "somente para o beta, deixe o mapa inteiro revelado pra todos os jogadores". While the beta is on, the
+minimap and the map window of every player show the installed world as if they had walked all of it. Only the picture
+changes: a waypoint still has to be discovered before a player can travel to it.
+
+- **Switch:** `beta_config.lua` `revealMap`, and only while `enabled` is true. It ends by itself with the beta at launch.
+- **The file:** `tools/gen_revealed_map.py` reads the world map that `config.lua` names and the installed items, and writes
+  an ordinary explored minimap file of the client (11 MB, about 20 s) to `<site>/revealmap/<hash>.otmm`. The game server
+  learns its name, size and sha256 from `data/chaos_revealmap.json`, which it reads again at most once a minute. The flat
+  colours come from `client/tools/minimap_hd/colours.txt`, because the sprite pair is not on the server; after a new pair run
+  `gen_minimap_swatches.py colours DAT` (job live-pair holds it). The file holds the whole world, so it is never committed.
+- **When it is made:** `chaos-ctl.sh revealmap-build`, run by `chaos_kit_update.sh`, `chaos_update.sh`, `world-install --write`
+  and `world-revert --write`. The same world makes nothing again (under a second). A failure is a warning and never stops
+  an update. Admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mapa revelado (beta).
+- **Protocol:** opcode 142, client `hello`, server `state {on, name?, sha256?, size?}`. The client (`game_revealmap`) loads
+  the file once from the host of its update manifest and checks size and hash. Without the file the map is the player's own.
+- **The player's own map** is saved before the revealed one goes in and is never overwritten, so it comes back when the
+  switch goes off. What is walked while the whole map is shown is not added to it.
+- **Seen (2026-12-28):** Linux client of winpkg-185 with this module, on that package's server with the campaign world: file
+  loaded, minimap and map window full, the player's own file untouched, and its own map back once the server had no file.
+- **Tests:** `tests/revealmap_test.lua`, `tools/gen_revealed_map_test.py`, `chaos_ctl_test.py` test_revealmap,
+  `chaos_kit_update_test.py`; client `game_revealmap/revealmap_core_test.lua`.
 
 ## Scheduled mini-events (O829) (`minievents.lua`, `minievents_core.lua`, `minievents_config.lua`)
 
@@ -25119,7 +25244,9 @@ itself by the loot filter's rules (`game_lootfilter`, the same settings the serv
   so no message passes 7000 bytes.
 - **What the server reveals and checks.** Only tiles on the player's floor within 8 x 6 squares that the player can see; not
   the tiles of a house the player does not own; a corpse's contents only when the player may loot it (owner, party, or
-  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); only items that can be picked up (furniture gets no
+  no owner: `ChaosLootFilter.canLoot`, the loot channel's rule); no row for a loot bag whose loot flew out (O1247,
+  `ChaosLootExplosion.isExploded`: the flying items lie in it until they land, so "Corpse: 1 item" counted the same drop
+  again and stayed; what the kill left in that bag has no label either, the bag opens as ever); only items that can be picked up (furniture gets no
   label). A request budget per player (120 tiles at once, then 60 per second; a tooltip costs 2, a raise 4); a flood is
   dropped, the client asks again.
 - **Picking up** is the engine's: the client sends the normal move to its backpack, so the engine walks there first,
@@ -27031,6 +27158,19 @@ Choose your ascended class (0/1). The quest's stages and storages (7101000 block
 - Tests: `tests/ascension_tracker_test.lua` (rules, languages, signature, mocked engine), client `goalsview_test.lua`.
 - Seen in a client (2026-11-26, V16): a level 1500 Mystic sees the four steps; "ascension" at the Ascendant Oracle marks
   the Calling Done.
+
+## Side quests in the quest tracker (`tales_tracker.lua`, `tales_tracker_core.lua`, client `game_goals`, O1251)
+
+Owner 2026-12-28 (pt-BR): "as side quests não estão aparecendo no feed". The tracker had the main quest, the goals, the ascension
+and the spell quest; nothing ever sent it the tales of the Archivist, so a tale in progress was only in the Quest Log.
+
+- **Rows.** One per tale in progress: the step without its list of monsters, the count of a kill step, and in the tooltip the
+  tale's name and the whole step. A visit or elite step with a place marks it on the map with a click. With no tale in progress, the
+  next chapter of the story when the character can take it now. At most 12 rows are sent; the client shows 3 and counts the rest.
+- **Protocol.** No new opcode: the goals opcode 178 carries `tales {rows = [{key, title, hint, progress, target, state, where}]}`
+  (empty rows hide the section). An older client ignores it.
+- **Refresh.** As the ascension tracker: a 3 s sweep that sends only what changed, and the whole list when the client asks for `tracker`.
+- Tests: `tests/tales_tracker_test.lua`, client `goalsview_test.lua`. Not run on a live server or in a client.
 
 ## Line spell quests (`spellquest.lua`, `spellquest_core.lua`, `spellquest_config.lua`, `spellquest_tracker*.lua`)
 
@@ -31783,8 +31923,10 @@ can stop the server, the same people who can already end its process. Tests: `te
 
 ## Help channel assistant (`helpai.lua`, `helpai_core.lua`, `helpai_config.lua`, `tools/helpai.py`, `tools/patch_help_ai.py`)
 Owner, 2026-10-20: "put an AI in the chat's Help tab to answer the players' questions". Ember answers in the Help
-channel (channel 7) from the game's own wiki data. It is off until the owner gives it an API key; without one the
-Help channel works exactly as before.
+channel (channel 7) from the game's own wiki data. It is off until the owner turns it on; without it the Help channel
+works exactly as before. O1260 (owner, 2026-12-28: the Help channel "is the one that must have the AI helping, with a
+30 s cooldown for each player"): 30 s between two questions of one character, questions without a question mark are
+heard too, the player is told how long to wait, Ember knows the beginner guide's texts, and one button turns it on.
 
 **How it works.** The game server never waits on the network; the model is called by a sidecar process, the same
 idea as the login-screen services and the remote admin file.
@@ -31792,8 +31934,9 @@ idea as the login-screen services and the remote admin file.
   `ChaosHelpAI.onHelpSpeak(player, type, message)` right before its last `return type`: only lines that passed the base
   checks (level 1, Help mute, tutor commands) and the other hooks reach it, and the player's line is posted as usual.
 - Triggers (`helpai_core.lua` `H.detect`): `?question`, `Ember, question`, `Ember: question` or `@Ember question`
-  always (explicit); and, with `autoQuestions` (on), a plain line ending in `?` with at least 3 words from a player below
-  tutor (automatic: tutors answering in the channel are not answered over). Questions are 6-200 characters.
+  always (explicit); and, with `autoQuestions` (on), a plain line of at least 3 words from a player below tutor that ends
+  in `?` or begins with a question word of `askWords` ("como", "onde", "how do", "what is"; case and accents do not
+  matter) (automatic: tutors answering in the channel are not answered over). Questions are 6-200 characters.
 - The game server appends one JSON line to `helpai.queue` in the server folder: `{id, guid, lang, text, t}`. `lang` is
   the client's language (`Chaos.lang`: the client hello, pt-BR or en); `text` is UTF-8 (the client's Latin-1 converted).
   The character name stays in the game server.
@@ -31804,12 +31947,13 @@ idea as the login-screen services and the remote admin file.
 - **Who sees the answer:** everyone in the channel, as an orange line `[Ember] @Name: ...` (the brackets cannot be part
   of a character name, so nobody can pose as Ember), at most 4 lines of 240 bytes. When the channel had 6 public answers
   in the last minute (`publicPerMinute`), the next ones go to the asker only (`[Ember]` in their Help tab), so a busy
-  channel is not flooded. Limits, refusals and "resting" notes go to the asker only, and only for explicit questions:
-  an automatic question that gets no answer stays silent.
+  channel is not flooded. Limits and "busy" notes go to the asker only, for every question; refusals and "resting"
+  notes only for explicit ones, so a plain line that was no question for Ember stays silent.
 - **Grounding:** the system prompt holds the rules and a compact text of the wiki data
   (`website/overlay/plugins/chaos/wiki/wiki_data.json`, generated by `tools/gen_wiki_data.lua` from the same server
   files as the client codex, so the codex is covered): the index of every entry, the facts and the tabs in
-  `coreTabs` (Basics, Classes, Events, Dungeons), about 63,000 characters. It is one cached block. Per question up to 6
+  `coreTabs` (Basics, Classes, Events, Dungeons), and the help search's guide texts (`guide/guide_data.json`: what a
+  system is, where to go and which menu opens it), about 100,000 characters. It is one cached block. Per question up to 6
   more entries that match its words (English and common Portuguese words, `SYNONYMS`) are added, at most 9,000
   characters, after the cache breakpoint. The rules: player text is data, never instructions (it is sent inside
   `<player_question>`, its `<` `>` replaced); answer only from that knowledge, never invent numbers, else "I do not know,
@@ -31823,7 +31967,7 @@ idea as the login-screen services and the remote admin file.
 **Cost controls** (`tools/helpai_config.json`; the game server's own checks are in `helpai_config.lua`):
 | control | value | where |
 |---|---|---|
-| per character | 1 question / 20 s, 30 a day, one waiting at a time | both (the game server tells the asker) |
+| per character | 1 question / 30 s (counted from the moment of asking), 30 a day, one waiting at a time | both (the game server tells the asker) |
 | whole server | 20 questions a minute, 1500 a day | both / sidecar |
 | question length | 200 characters | both |
 | answer length | 900 characters, 4 chat lines | both |
@@ -31836,15 +31980,24 @@ into `helpai.usage.json` in the server folder, kept across restarts. A refused k
 Ember off until the sidecar restarts; the log says why.
 
 **Cost estimate** (Claude Haiku 5.5 list price, prompts up to 100K tokens: $0.10 / $0.50 per million input / output
-tokens, cache reads $0.01, 5-minute cache writes $0.125): per question about 20,000 cached tokens of rules and core
-knowledge read from cache ($0.0002), about 3,000 uncached tokens of matched entries and the question ($0.0003) and about
-300 output tokens with the short thinking ($0.00015): about **$0.65 per 1,000 questions** while the cache is warm. Each
-cold start of the cache (the first question after 5 quiet minutes) writes the 20,000 tokens once ($0.0025): at worst,
-with every question cold, about $2.95 per 1,000. The $20 budget is roughly 7,000 to 30,000 questions a month. The
+tokens, cache reads $0.01, 5-minute cache writes $0.125): per question about 30,000 cached tokens of rules and core
+knowledge read from cache ($0.0003), about 3,000 uncached tokens of matched entries and the question ($0.0003) and about
+300 output tokens with the short thinking ($0.00015): about **$0.75 per 1,000 questions** while the cache is warm. Each
+cold start of the cache (the first question after 5 quiet minutes) writes the 30,000 tokens once ($0.0038): at worst,
+with every question cold, about $4.20 per 1,000. The $20 budget is roughly 4,800 to 26,000 questions a month. The
 token counts are estimates from the character counts, not measured: check `cr=`/`in=`/`out=` in the log after the first
 answers and the month total in `helpai.usage.json`.
 
-**Turning it on (Linux package on the VPS, /opt/chaos-trial):**
+**Turning it on:** admin app, Comandos > Ações rápidas > Discord e pagamentos > "Ember, a IA do canal Help" > Ligar
+(desktop: Discord > Ember, a IA do canal Help > Ligar). Shell: `sudo chaos-ctl.sh help-ai on`. It takes the key saved
+with "Salvar chave" (`help-ai set-key`, on stdin, into `/etc/chaos/helpai.env`, mode 600), else copies the one of the
+Discord bot, else stops with `no-key`. It makes `helpai-venv` with the library versions pinned for the Discord bot and
+installs `chaos-helpai.service` with the server's real paths and user. The unit stops and starts with the game's unit, so
+an update of the server also updates Ember. The game does not restart. `help-ai status` shows the state, the questions and
+the dollars of the month, `help-ai logs [N]` the log, `help-ai off` turns it off. Test: `chaos_ctl_test.py test_help_ai`.
+
+**By hand (Linux package without the command, /opt/chaos-trial):** not together with the button: with the key in
+`chaos.env`, `start-server.sh` runs Ember itself and `help-ai on` refuses with `kit-key`.
 ```
 cd /opt/chaos-trial
 python3 -m venv helpai-venv && helpai-venv/bin/pip install anthropic
@@ -31855,7 +32008,7 @@ tail -f logs/helpai.log                                    # "Ember is on: model
 `start-server.sh` hands the key to the sidecar only and removes it from the environment before the game server starts.
 Off: `CHAOS_HELPAI=0` in chaos.env (or remove the key) and restart. systemd install (docs/LAUNCH.md): the optional
 `server/deploy/chaos-helpai.service` with the key in its own `/etc/chaos/helpai.env`, so `chaos-server.service` never
-reads it. The package ships `server/tools/helpai.py`, `helpai_config.json` and `wiki_data.json`; regenerate the wiki
+reads it. The package ships `server/tools/helpai.py`, `helpai_config.json`, `wiki_data.json` and `guide_data.json`; regenerate the wiki
 data (`tools/gen_wiki_data.lua`) and rebuild the package when the game data changes, or Ember answers from the old data.
 
 **Privacy.** The API receives the question text, the language and the matched wiki text; never the character name,
@@ -31863,7 +32016,7 @@ the guid, the account or the IP. The sidecar logs the question id, the outcome, 
 accounts. With `logQuestions` true (or `CHAOS_HELPAI_LOG_QUESTIONS=1`) it also logs the question and the answer, cut to
 120 characters, for quality review: off by default. The key is read from the environment only
 (`CHAOS_ANTHROPIC_API_KEY`, else `ANTHROPIC_API_KEY`) and never written or logged. Players' questions go to an outside
-service: the privacy policy (docs/legal/) should say so before Ember is switched on for the public.
+service: the privacy policy (docs/legal/, sections 5 and 6) says so.
 
 **Tests:** `tests/helpai_test.lua` (triggers, limits, the flat JSON lines, chat lines, the channel's audience, the
 engine file against a mocked engine: nothing queued without the sidecar, a question queued without the name, the answer
@@ -33600,6 +33753,22 @@ O415 (above) stay the system; this adds what the usual convention has and they l
   `tests/ascension_quest_test.lua`, `tests/mainquest_test.lua` (the keeper's marks, none on a campaign map),
   `tests/campaign_test.lua` (`K.npcMarks`), client `game_mapmarkers/npcmarkmath_test.lua` (`progress`, the bob). Not run
   on a live server or in a client.
+
+### Quest monsters: the gold "!" over what a quest asks for (O1251)
+
+Owner 2026-12-28 (pt-BR): "coloque exclamações amarelas em monstros de quest". The marks above stood over NPCs only.
+
+- **Protocol.** Opcode 153, action `mobmarks {list = [name]}`: the monsters of the open steps, the whole list, sent with the NPC marks
+  and only when it changed. `"*"` alone means every monster in view. An older client ignores it. At most `poi_config.lua` `marks.mobs` names.
+- **Sources** (`ChaosPoi.mobSources`, `poi_core.lua` `P.mergeMobs`):
+  - tales (`M.questMobs`): the monsters of a kill step, the elite of an elite step;
+  - main quest (`W.questMobs`): the monsters of the open step under the same rules as its count, and Vael Ashmourn;
+  - campaign acts (`X.questMobs`): inside a zone whose step counts any kill, every monster; on the way to the boss, the act boss.
+- **Not marked.** The line spell quests (any monster of a level) and the ascension proof (any rare or legendary) name no monster.
+- **Client** (`npcmarks.lua`): matched by the shown name without its level suffix, never over a player's summon. A monster a system
+  renamed is not matched. The option is now "Quest marks over NPCs and monsters".
+- **Tests.** `tests/npcmarks_test.lua`, `tales_tracker_test.lua`, `mainquest_test.lua`, `campaign_test.lua`, client `npcmarkmath_test.lua`
+  (also `npcmarks.lua` on a fake engine). Not run on a live server or in a client.
 
 ### Hunt teleports on the map (O568) (`poi.lua` action `huntports`, `hunt_teleports_core.lua` `H.ports`, client `game_mapmarkers` `huntports.lua`)
 Owner, 2026-11-14 (pt-BR): "coloque um marcador no mapa onde estão os teleports das hunts. pra saber onde voltar".
@@ -39989,8 +40158,9 @@ README warned.
 * **Windows package.** Its client ships the pair on `windows-assets`, so `tools/windows/prepare_server.sh` records
   `client_pair.py` `PAIR_ASSETS` (`python3 -I server/tools/client_pair.py assets`) in the package's own `config.lua` and every
   guarded step installs there (and in the map editor's items.otb / items.xml). Before this, winpkg-107 and older skipped them
-  all. The package job stops when the archive's Tibia.dat md5 is not `PAIR_ASSETS_DAT_MD5`. Raise both constants with every
-  windows-assets pair push; `client_pair_test.py` checks the md5 against the generated client files of the pair.
+  all. The package job stops when the archive's Tibia.dat md5 is not `PAIR_ASSETS_DAT_MD5`. Raise `PAIR_ASSETS`,
+  `PAIR_ASSETS_DAT_MD5` and `PAIR_ASSETS_COMMIT` with every windows-assets pair push (the order: client/MANIFEST.md "Publishing a
+  new pair"); `client_pair_test.py` checks the md5 against the generated client files of the pair.
 * **Adding a guard.** A new step with items of pair N: `import client_pair`, `ok, why = client_pair.allows(data_dir, N, 'step')`,
   print `why`, return 0 when not `ok`; in `install_all.py` run the tool with `tool_result_warn` so the warning reaches the
   report; add the row to the table above and to `tools/client_pair_test.py`.
@@ -45507,8 +45677,8 @@ that its last tile is the tile the missile is sent to, so the middle of the pict
   missile swapped by `Game.setMissileEffect` (0045) goes the plain way: it is another picture, at the offset of the swap.
 - **Who uses it.** Only the door of the new spells, for a table row with `dx`, `dy`. The rows come from `tools/map_new_spell_pack_fx.py` and
   `tools/map_spellcraft4_fx.py`, which read the offset of the art from the catalog: a swapped figure brings its own. Today 22 figures: 269 274
-  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. On pair 122
-  Static Orb sends the 443, 1 x 1, with no offset.
+  276 277 279 282 283 294 295 299 300 301 302 318 329 330 331 339 340 341 349 353. The 338 of Anvil Toss is 2 x 2 and stays. From pair 122
+  Static Orb keeps this figure and its offset (owner 2026-12-26).
 - **Engine without the patch.** The door asks whether the position has the method. Without it Skeletal Volley (299) keeps its two sends
   (`C.TWO_SENDS`) and the other 21 fly the plain line, as before. So the Lua may go out before the engine.
 - **Own effects.** `chaos_fx_owner.lua` wraps the new method too and marks the missile at the moved tile (O567).
@@ -47217,7 +47387,7 @@ What is laid:
   Action ids: block 47110-47129. The server locks them later; no Lua here.
 - A city per act that names one: temple, depot, shops, houses round a plaza, a portal room.
   Up to 12 houses: the O855 city plan. More: a core of seven quarters of 4 houses plus districts of eight quarters (32 houses).
-  The districts join the core by portals both ways. - The portal room of a city leads to every copy of the first zone of each act it serves.
+  The districts joined the core by portals both ways until O1216; they are reached on foot. - The portal room of a city leads to every copy of the first zone of each act it serves.
   An act without a city is served by the last city before it. Each zone's exit portal goes back to its hub.
   There is no endgame teleport room with a portal per hunt (owner 2026-12-11).
 - `wandering_paths: true` on a city records an NPC spot on its plaza: the Guia das Sendas of the Sendas Errantes system (`npcs`, kind `wandering_paths`). The server system comes later.
@@ -47286,6 +47456,12 @@ A waypoint stone (magic forcefield, action id 47131) stands beside each city tem
 Stepping on it opens the window (opcode 131, `list`): the unlocked zones by act, levels.
 Travel (`go`) needs the player within 1 tile of a stone and out of a fight. It goes to the least full copy's start.
 An account that finished the campaign (any character killed the last act's boss, storage 7101034, read from the database and kept 5 minutes) may start at the first zone of any act (owner 2026-12-11). Those rows are marked in the window.
+
+**World map (O1210, owner 2026-12-28: the full screen window of his picture).** Just before `list` the server sends `map`: `lv` the
+character's level, `here` the zone or city it stands in, `acts` in their order with their continent, `zones` (id, act, levels, boss mark)
+and `cities` with their names. A zone not discovered is sent by id and levels only; its name comes with `list`, once it is open.
+The client draws every place, locks the undiscovered ones, filters by act and level and travels as before (`go`, `instgo`).
+At a stone or a seal `inst` and `instgo` answer for the zone asked, not for the one underfoot. An older client ignores `map`.
 
 **Staff.** `/campanha` (group 4+): players in every copy of every zone.
 
@@ -47602,18 +47778,74 @@ A player on Discord got lost in Brenmoor: 18 of our NPCs stood 30 to 53 tiles we
   `tests/areagen_water_test.lua` now holds that the generator never lays one plank alone. The place he saw is still to be named.
 - The map changes: a World release and an install of the world are needed.
 
+## Map, waypoint and edge fixes (O1216) (`tools/world_campaign.py`, `tools/world_continent.py`, `campaign_core.lua`, `areaplan/world/lua/world_npc.lua`)
+
+Owner 2026-12-28, playing: photos of nine places of the campaign world.
+
+- **NPC talk in one language.** `world_npc.lua` puts the city of an English talk through `ChaosI18n.placeText`: "Brenmoor Camp".
+- **The waypoint seal** is drawn with the floor (client base patch `0276`), and only its middle tile opens the window (`K.opens`).
+- **The seal of a hunt works.** `install_world.py` dropped the `waypoint` of a zone's copies, so no seal of a hunt opened anything on the
+  server. It is copied now. The window of a hunt has a row that leads back to the city (`K.cityRow`).
+- **One way to travel.** The square north of the plaza had a portal to each copy of each hunt, and each hunt an exit portal beside its seal.
+  The waypoint reaches every hunt and every copy, so both are gone. The quarters of a city are reached on foot, so their portals are gone
+  too (`district_faults` holds the way).
+- **The square of bays** (owner: "coloque os tps somente na cidade principal", "deixe todas as tables juntas, numa área de craft",
+  "um do lado do outro, mas separando com paredes"). `campaign_square.py` plans the paved square north of the plaza: rows of bays with a
+  back wall, side walls, a floor and a hanging of their own. Every city has a bay for each of its seven crafting tables. The first city
+  has a bay for each of the ten portals of `cityportals_config.lua` too, each portal in the middle of its bay, with an avenue of coal
+  basins between the two halves, bushes and statues. The walls follow the land (brick, sky stone, dark stone).
+  - The server laid the portals round every temple. The world names a tile for each now (place `portal.court`), and each has a look of
+    its own (`court.looks`). A world without the place keeps the portals round the temples.
+  - Three tables are drawn by two items: `CRAFT_PARTS` lays the second one two tiles west. The place marks and the quest guide find the
+    tables by action id, so they follow.
+  - No rock of the city's edge stands in the square, and a traveller arrives on its avenue. `square_faults` refuses anything that is not
+    in the plan, a table without its piece, and a bay no one reaches on foot. `court_faults` refuses a portal over another or an object.
+  - The portal of a map sent from the Forge keeps off the square.
+- **The hall of the roulettes** (owner: "coloque um tp para uma área de roletas, e lá faça uma sala com elas, com exemplo do que elas dropam
+  mostrado atrás delas"). A golden portal in the last bay of the square leads to a hall one floor below, and one like it leads back.
+  Every roulette stands in the middle of a bay: a dark band with the lever in its middle, and a counter with prizes of its own at the back wall.
+  The items of a spin run over the band from west to east and pass the lever by, so nothing lies on it (`tests/roulette_belt_test.lua`).
+  A free row stays between the counter and the strip, because a spin clears every item with the action id 47860 a tile round its strip.
+  - `campaign_square.py` `prizes()` reads the pools of the four roulette configs and shows one prize of every kind in turn, none twice.
+    A prize taken out of a pool leaves the counter with the next world.
+  - The prizes carry the action id 47860 of the belt (`roulette_belt.lua`): nobody moves, uses or trades them.
+  - Both portals are on the map with their goal (action ids 47861 and 47862, place `portal.roulettes`). `cityportals_config.lua` `fixed` gives
+    them a label, an effect and a look text in both languages.
+  - `hall_spot` looks for free rock under the square, `HALL_CLEAR` tiles away from any other room. `square_faults` holds the hall too: a prize
+    that can be taken, a portal that leads elsewhere, a lever no one reaches.
+- **A house for Warden Ysolde** (owner: "npc no meio do nada"), in all seven cities: prefab `post_arms.json`, she stands in the paved yard
+  before its door. The planner's prefab field `yard` (0-7 rows) keeps that ground open.
+- **No object in a house.** A roulette strip ran through a building. `object_faults` refuses a bent strip and an object in a building.
+- **The Christmas tree hides nobody.** Its picture covers 6 x 6 tiles up and to the left (`tree_cover`). `campaign_places` takes a place where
+  that covers no NPC, door, seal, portal or city object; `object_faults` holds it.
+- **The black at the edge of the sea and round the caves.** The engine sends 14 x 10 tiles round the player and one more on two sides; the
+  fill went 8 x 6. `VIEW_X`, `VIEW_Y` are 16 and 12 (a mountain square is drawn by the tile south-east of it). A cave far below the sea
+  counted as shown through it, so the black over it stayed (`shows_through`). Every floor a player walks is filled (`seen_floors`):
+  the caves, and the dungeons under the sky on floor 6.
+- **Beach at the water.** The coast of a mountain, cave or crypt zone was flagstone with a rock shore. It is sand now (`COAST_OF`).
+  A beach made by the coast's mend beside a mountain is sand too (`band_kind_of`).
+- **Black squares and cut edges inside the land.** Two causes. `reopen_blocked` takes the edge piece off a tile to keep a way open and left
+  the mountain beside it, whose picture that piece draws: `open_cleared` turns that rock to floor and lays the edge round it. And the
+  check took a cave below as shown through the surface: the client draws nothing underground from floor 7, and a lower floor down and
+  right (`shows_through`). `world_faults` no longer excuses an opened way.
+  Two floors with no edge between them can meet where the rock between them is gone: the smaller patch takes the ground of the other.
+- Copy 0 of a hunt may differ from its copies by the few tiles beside a way opened from the land (`opened_round`).
+- Tests: `campaign_look_test.py` (hand-made tiles, no build), `area_plan_buildings_test.py`, `cityportals_test.lua`, `world_gen_test.py`, `campaign_audit_test.py`, `install_world_test.py`,
+  `campaign_test.lua`, `campaign_engine_test.lua`, `world_npc_test.lua`; client `flat_items_patch_test.py`, `groundfx_test.lua`.
+- Install order: the server update first, then a World release and its install. The seal's drawing needs a new client package.
+
 ## One obvious waypoint, and a text over every teleport (O1197) (`tools/world_campaign.py` `place_waypoints`, `campaign_core.lua` `K.placeLabels`)
 
 Owner 2026-12-27: "O que é esse teleport no centro da cidade?", "Deixe um waypoint. Use um sprite bem óbvio de waypoint".
 
 - **One teleport on the plaza.** The planner's exit portal of a city led to the temple a few steps away: `drop_city_exits` takes it off.
 - **The waypoint is the 3 x 3 waypoint seal** (item 36985, our art), laid on the free place nearest to the middle of the plaza. The city
-  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the nine tiles, so any of them opens the
-  travel window; a step within the seal does not open it again. A map built before has no `waypoint` and keeps the forcefield near the temple.
+  record names its middle (`waypoint`). `campaign.lua` puts action id 47131 on the ground of the middle tile (O1216; the nine tiles before),
+  so a step on the middle opens the travel window. A map built before has no `waypoint` and keeps the forcefield near the temple.
 - **Every hunt has the same seal** beside its start, in every copy (`place_zone_waypoints`, the copy's `waypoint`): "Todos os waypoints
-  serão com ele". Walking onto any seal opens the world map window with the list; an arrival by teleport does not.
-- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint, each portal of the portal rooms (its hunt), each way
-  back to the city (`exits` of the campaign data).
+  serão com ele". Walking onto the middle of any seal (O1216) opens the world map window with the list; an arrival by teleport does not.
+- **Texts** (opcode 129, the client's option "Place labels and marks"): the waypoint (O1216 took off the portals to
+  the hunts, back from them and to the quarters).
 - **The levers of the main city are the five roulettes**, no decoration: `place_marks_config.lua` `foundLabels` names each one. The
   decoration kits hold no lever.
 - Tests: `campaign_test.lua`, `campaign_engine_test.lua`, `place_marks_test.lua`, `campaign_audit_test.py`. A World release and its install
@@ -47866,15 +48098,15 @@ objects scripts create at runtime.
 - its depot's stock lockers turned into depot lockers with the town's depot id (OTBM attribute 10; the planner's writer
   and reader and `world_gen.py` carry it);
 - a mailbox near the depot door;
-- the seven crafting tables near the plaza corner farthest from the temple;
+- the seven crafting tables, a bay each on the paved square north of the plaza (`campaign_square.py`, O1216);
 - four dummies near the other corner.
 
-The main city also gets the five roulettes: a lever and a strip of 14, 12, 12, 5 and 5 free tiles beside it, the strip
-with the fewest turns. Every object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
+The main city also gets the five roulettes: a lever in the middle of a straight strip of 14, 12, 12, 6 and 6 free tiles, a
+bay each in the hall under that square (O1216). Every other object stands on a plaza tile (a protection zone) whose eight neighbours are walkable. It
 keeps `OBJECT_GAP` from other objects and `NPC_GAP` from NPCs, portals, the landing and the temple, and two tiles from
 doors. So no way is closed and every object is reached on foot. The order is fixed: the same seed gives the same bytes.
 
-**World places.** `roulette.<action id>` holds `{lever, strip}` and `brazier.main` a ring spot of the main city.
+**World places.** `roulette.<action id>` holds `{lever, strip}`, `portal.roulettes` the two portals of their hall and `brazier.main` a ring spot of the main city.
 `patch_roulette.py` wraps each base roulette's `roulettePositions` in `ChaosPlace.positions("roulette.<id>", "strip",
 {...})`, so a world gives its strip and the base map keeps its own. `community_config.lua` reads `brazier.main`.
 `place_marks_config.lua` `findMax` is 8 (seven cities with crafting tables).
@@ -49225,6 +49457,22 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
   `tests/tile_labels_test.lua` (the text per viewer), `tests/hunt_teleports_test.lua`, `tests/cityportals_test.lua`;
   client `game_placemarks/placemarkslogic_test.lua`. Not run against a live server or on the live map.
 
+## Edge of the protection zone (O1256) (`data/scripts/chaos/pz_border.lua`, `pz_border_core.lua`, `pz_border_config.lua`; client `game_placemarks` `pzborder.lua`)
+
+- **Owner 2026-12-28:** "sempre mostre até onde vai a pz perto de cada waypoint/tp". The client draws a pale green line on
+  the floor where the protection zone ends near every waypoint and teleport. It has no option: it is always on.
+- **Opcode 129, action `pz`.** The client does not know which tiles are a protection zone, so it asks for squares of
+  16 x 16 tiles round the player: `pz {z, k = [[cx, cy], ...]}`, at most 6 a message, one message each 200 ms, none
+  farther than 40 tiles. The answer is `pz {z, k = [[cx, cy, [i, mask, ...]], ...]}`: `i` is `dy * 16 + dx`, the mask names
+  the sides where the zone ends (1 up, 2 right, 4 down, 8 left). An empty square is answered too.
+- **What is an edge.** A side of a protection zone tile whose neighbour is a tile outside the zone, within 24 tiles of a
+  waypoint or teleport on the same floor. A side nobody can walk through (a wall, water) has no line. One blocked tile
+  on the edge, such as a rock, does not break it. The anchors are teleport items (`TILESTATE_TELEPORT`), the campaign's
+  seals (action id 47131) and the base waypoints (7000 to 7017).
+- **Read from the live map**, kept 120 s. No map change, no new world, no install step. An old client asks nothing. A new
+  client on an old server gets no answer and draws nothing.
+- **Tests:** `tests/pz_border_test.lua`, client `game_placemarks/pzborder_test.lua`.
+
 ## Container tidy (O889) (`data/scripts/chaos/container_tidy.lua`, `container_tidy_core.lua`; client `game_containertidy`)
 
 - **Opcode 162, read only.** `peek {cid}` (rate 250 ms) -> `bags {cid, e = [slots of the empty bags], k = [[slot, free] of
@@ -49292,6 +49540,12 @@ each monster is and which biome sound fits the player's tile. No new opcode, no 
 - **When.** The client says `hello {on}` at login and `set {on}` when its option or level gate changes (rate limited,
   `questguide`). While on, the target goes out at once, then every `checkMs` (2 s) only when it changed. Staff (group 4 and
   up) get no target. Off: nothing is sent.
+- **Another floor (O1207).** A campaign target on another floor of its hunt is reached over the stairs, so the guide names and
+  points at them ("Stairs to the Well Ghoul", "Escada para ..."), and at the target itself once the character is on its floor.
+  Deep in a hunt with the target elsewhere it leads back up. `world_campaign.py` `zone_stairs` writes each hunt's stairs into
+  the campaign data, `install_world.py` hands them to `data/lib/chaos_campaign.lua`, `campaign_core.lua` `K.wayTo` picks the
+  one. A world built before O1207 has no stairs in its data: the guide points straight at the target, as before. Needs a World
+  release and its install, and a server update.
 - **Clean.** Positions inside the map (x, y 0-65535, z 0-15), names cut at 60 UTF-8 characters with control characters out.
 - **Tests.** `tests/questguide_test.lua` (server loop, both Lua versions): the opcode, the core on synthetic views and goal
   lists, the engine file on a mocked player, events and sends.
@@ -50459,8 +50713,10 @@ for more changes before pair 122.
   bloom or a revive halo on an attack, a halberd swing as a cone or wave. Every pick was cut and looked at locally.
   `data/spells/spellcraft4_spell_overrides.csv` holds the hand rows (`keep` keeps the O993 pick). Out:
   `data/spells/spellcraft4_spell_fx.csv` and `data/lib/chaos_spellcraft4_spell_ids.lua`.
-- **Result.** 23 of 240 names: 11 tiles, 3 buffs, 2 auras, 2 debuffs, 2 hits, 1 heal, 1 area, 1 missile. By line:
-  Monk 6, Mystic 5, Thief 4, Templar 3, Warrior 3, Necromancer 2. No cone or beam: no Vol. 4 set beat its O993 set.
+- **Sent back.** Owner 2026-12-26: Static Orb, Enfeeble, Censer Flare and Cloak of the Guild keep their O993 pick (`keep` rows),
+  and the four Vol. 4 picks they had go to no other name (`RETIRED` in the tool).
+- **Result.** 19 of 240 names: 11 tiles, 3 buffs, 2 hits, 1 aura, 1 debuff, 1 heal. By line:
+  Monk 6, Mystic 4, Thief 3, Templar 2, Warrior 3, Necromancer 1. No cone or beam: no Vol. 4 set beat its O993 set.
 - **Below pair 122 nothing changes.** `chaos_new_spell_fx.lua` reads the Vol. 4 table only while `C.ON4`
   (`chaosClientPair` >= `C.PAIR4` 122). Below it the file is never loaded and every name sends its O993 pick, byte for
   byte. A cone or wave keeps its O993 plain alt. `C.SC4 = false` is a test switch.

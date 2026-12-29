@@ -1,6 +1,6 @@
-# Campaign matrix (Item 16, server/README.md "Campaign matrix by act"): the Mystic story walk of testers.py, one job per story act (0 the prologue .. 6
+# Campaign matrix (Item 16, server/README.md "Campaign matrix by act"): the story walk of testers.py, one job per story act (0 the prologue .. 6
 # Act VI), each on its own live server with the campaign world of this commit (tools/ci/unity_live_check.sh --serve-only, world campaign, as live-testers.yml).
-# Every job: N Mystic bots made by testers.py setup --worldwalk --story-act ACT (the act's town temple, its band floor, the bank gold of the acts before),
+# Every job: N bots (input `classes`, Mystic by default) made by testers.py setup --worldwalk --story-act ACT (the act's town temple, its band floor, the bank gold of the acts before),
 # each sends `!tester campaign act ACT` (TEST ONLY: the acts before marked done) and walks the act's quest steps on foot (run --worldwalk --only story
 # --story-end ACT), each with its own rows, deaths, retries and stuck watch; the job ends when every bot is through or the minutes are over.
 # The job `report` merges the act artifacts (tools/ci/live_testers_report.py merge): the server errors once across the jobs, deaths, stuck spots and the
@@ -19,9 +19,13 @@ on:
         required: false
         default: "0,1,2,3,4,5,6"
       bots:
-        description: "Mystic bots a job (1 to 20)"
+        description: "Bots a job (1 to 20)"
         required: false
         default: "15"
+      classes:
+        description: "Classes of the bots, shared out evenly in every job: Mystic, Warrior, Ranger, separated by commas"
+        required: false
+        default: "Mystic"
       minutes:
         description: "Wall minutes the bots of a job play (5 to 270: the 360 min job limit keeps set-up, report and upload); a job ends sooner when every bot is through its act"
         required: false
@@ -62,6 +66,7 @@ jobs:
         env:
           CM_ACTS: ${{ inputs.acts }}
           CM_BOTS: ${{ inputs.bots }}
+          CM_CLASSES: ${{ inputs.classes }}
           CM_MINUTES: ${{ inputs.minutes }}
           CM_XP_RATE: ${{ inputs.xp_rate }}
         run: |
@@ -77,6 +82,14 @@ jobs:
             echo "::error::bots must be a number from 1 to 20"
             exit 1
           fi
+          if ! [[ "$CM_CLASSES" =~ ^(Mystic|Warrior|Ranger)(,(Mystic|Warrior|Ranger))*$ ]] || [ -n "$(tr , '\n' <<< "$CM_CLASSES" | sort | uniq -d)" ]; then
+            echo "::error::classes must be Mystic, Warrior or Ranger separated by commas, each once and with no space"
+            exit 1
+          fi
+          if [ "$(tr , '\n' <<< "$CM_CLASSES" | wc -l)" -gt "$CM_BOTS" ]; then
+            echo "::error::fewer bots than classes"
+            exit 1
+          fi
           if ! [[ "$CM_MINUTES" =~ ^[0-9]+$ ]] || [ "$CM_MINUTES" -lt 5 ] || [ "$CM_MINUTES" -gt 270 ]; then
             echo "::error::minutes must be a number from 5 to 270"
             exit 1
@@ -88,7 +101,7 @@ jobs:
           echo "acts=[$CM_ACTS]" >> "$GITHUB_OUTPUT"
 
   act:
-    name: Mystic story, act ${{ matrix.act }}
+    name: ${{ inputs.classes }} story, act ${{ matrix.act }}
     needs: plan
     runs-on: ubuntu-24.04  # the private MariaDB of tools/ci/unity_live_check.sh does not install on the 26.04 image (MariaDB 11.8)
     timeout-minutes: 360
@@ -107,7 +120,7 @@ jobs:
       LT_MINUTES: ${{ inputs.minutes }}
       LT_SWITCH: ${{ inputs.switch_on }}
       LT_WIDE: ${{ inputs.wide_spell_ids }}
-      UL_TESTER_CLASSES: Mystic
+      UL_TESTER_CLASSES: ${{ inputs.classes }}
     steps:
       - name: Check out Cinders of Chaos
         uses: actions/checkout@v4
@@ -142,7 +155,7 @@ jobs:
           echo "::add-mask::$key"
           echo "UL_GUARD_KEY=$key" >> "$GITHUB_ENV"
 
-      - name: Start the server with the Mystic bots of the act
+      - name: Start the server with the bots of the act
         env:
           UL_ASSETS: ${{ github.workspace }}/assets
           UL_WORK: ${{ runner.temp }}/ul

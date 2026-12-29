@@ -7,6 +7,7 @@
 -- "Place labels and marks" (placeMarks, base patch 0234); off, the client says hello {on = 0} and the server's orange
 -- labels come back. Rules: placemarkslogic.lua (placemarkslogic_test.lua). Drawing: Tile:addOverlayWidget (base patch
 -- 0041) like game_tileoverlays; without it the tile's single widget slot is used when free. Not run in a client.
+-- The edge of the protection zone near waypoints and teleports (O1256, pzborder.lua) comes on the same opcode.
 local L = PlaceMarksLogic
 
 local state = L.parse(nil)
@@ -248,6 +249,14 @@ local function send(msg)
   end
 end
 
+-- the edge of the protection zone (O1256): always on, whatever the option says
+local function pzTick()
+  if not g_game.isOnline() then return end
+  local ppos = playerPos()
+  if not ppos then return end
+  PzBorder.tick(ppos, { range = range(), tilePx = tileSize(), spriteSize = spriteSize(), send = send })
+end
+
 local function option()
   local s = modules.client_settings
   local opts = s and s.GameOptions
@@ -269,7 +278,9 @@ function onOptionChange(value)
 end
 
 local function onMessage(protocol, opcode, msg)
-  if type(msg) ~= 'table' or msg.action ~= 'marks' then return end
+  if type(msg) ~= 'table' then return end
+  if msg.action == 'pz' then return PzBorder.onAnswer(msg.data) end
+  if msg.action ~= 'marks' then return end
   state = L.parse(msg.data)
   pointIdx = L.pointIndex(state)
   lastScan = 0
@@ -278,6 +289,7 @@ end
 
 local function onGameStart()
   clearAll()
+  PzBorder.reset()
   state = L.parse(nil)
   pointIdx = {}
   on = L.isOn(option())
@@ -286,6 +298,7 @@ end
 
 local function onGameEnd()
   clearAll()
+  PzBorder.reset()
   objectCache = {}
 end
 
@@ -311,6 +324,7 @@ function init()
   connect(g_game, handlers.game)
   ProtocolGame.registerExtendedJSONOpcode(L.OPCODE, handlers.opcode)
   events.tick = cycleEvent(safe('tick', tick), L.TICK_MS)
+  events.pz = cycleEvent(safe('pz', pzTick), PzBorderLogic.TICK_MS)
   if ChaosLocale and ChaosLocale.watch then
     ChaosLocale.watch('placemarks', function() for _, e in pairs(entries) do e.text = nil end end)
   end
@@ -325,5 +339,6 @@ function terminate()
   if handlers.game then disconnect(g_game, handlers.game) end
   pcall(ProtocolGame.unregisterExtendedJSONOpcode, L.OPCODE)
   clearAll()
+  PzBorder.reset()
   handlers = {}
 end

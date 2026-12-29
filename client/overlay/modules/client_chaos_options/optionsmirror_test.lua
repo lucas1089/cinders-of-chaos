@@ -95,6 +95,35 @@ eq(rows[1].kind .. rows[3].kind, 'groupendgroup', 'one card')
 rows = M.plan({ item('button', { text = '', image = { src = 'x' } }), item('check', { text = 'y' }) })
 eq(#rows, 1, 'icon button skipped')
 
+-- O1204: the labels of a base preview are not copied as plain text; the control says that it has a preview
+local function named(id, parent)
+  return { getId = function() return id end, getParent = function() return parent end }
+end
+local card = named('card')
+local fontRow = named('numberFontPreview', card)
+local fontCombo = item('select', { options = { 'A', 'B' }, widget = named('numberFont', card) })
+rows = M.plan({
+  item('group'),
+    item('label', { text = 'Number font', widget = named('numberFontLabel', card) }), fontCombo,
+    item('label', { text = '1234', widget = named('w1', fontRow) }),
+    item('label', { text = '2580', widget = named('w2', fontRow) }),
+  item('endgroup'),
+  item('label', { text = 'Other', widget = named('w3', card) }),
+})
+eq(#rows, 4, 'card, field, end of the card and the label outside')
+eq(rows[2].kind, 'field', 'the number font field stays')
+eq(rows[4].item.text, 'Other', 'a label outside the preview stays')
+eq(M.hasPreview(fontCombo), true, 'the number font has a preview')
+eq(M.hasPreview(item('select', { widget = named('mousePreset') })), false, 'another combo box has none')
+eq(M.hasPreview(item('select')), false, 'a widget without an id')
+local pf = io.open(dir .. '../../../base-patches/0235-number-font-option.patch', 'r')
+local patch = pf and pf:read('*a') or ''
+if pf then pf:close() end
+for control, preview in pairs(M.PREVIEWS) do
+  eq(patch:find('id: ' .. control .. '\n', 1, true) ~= nil, true, 'patch 0235 has the control ' .. control)
+  eq(patch:find('id: ' .. preview .. '\n', 1, true) ~= nil, true, 'patch 0235 has the preview ' .. preview)
+end
+
 -- combo box and slider values for the base widget
 eq(M.comboIndex(2, 1, 3), 2, 'a new choice')
 eq(M.comboIndex(2, 2, 3), nil, 'the choice it has')

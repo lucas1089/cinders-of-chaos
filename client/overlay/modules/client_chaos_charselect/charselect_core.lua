@@ -415,7 +415,7 @@ end
 
 -- the season choices: "No season" first, then one per mode of the running season ({season, mode, label, hc, warning})
 function C.seasonChoices(state)
-  local out = { { season = 0, mode = '', label = tr('No season (standard character)'), hc = false, warning = '' } }
+  local out = { { season = 0, mode = '', label = tr('No season (Eternal)'), hc = false, warning = '' } }
   local s = state and state.account and state.account.season
   if type(s) == 'table' and tonumber(s.id) then
     for _, m in ipairs(s.modes or {}) do

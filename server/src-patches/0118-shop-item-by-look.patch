@@ -1,0 +1,167 @@
+# A shop item is found by its look among the goods of the open shop (server/README.md "Shop items that share a look").
+# The client sends the look (client id) of the item it buys, sells or looks at. Items::getItemIdByClientId gives one server id
+# for a look, the first of items.otb, and an item that copies the look of another one is never that id: the Scroll of
+# Identify (60421, look 11510) came out as the stock scroll 12466, hasShopItemForSale said no and the click did nothing, with
+# no message. Player::getShopItemId keeps the mapped id when the shop trades it, else takes the shop's own item of that look.
+# Test: server/tools/shop_item_look_patch_test.py. Applies with --fuzz=0 after 0001-0117.
+diff --git a/src/game.cpp b/src/game.cpp
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -3470,74 +3470,74 @@
+                               bool ignoreCap/* = false*/, bool inBackpacks/* = false*/)
+ {
+ 	if (amount == 0 || amount > 100) {
+ 		return;
+ 	}
+ 
+ 	Player* player = getPlayerByID(playerId);
+ 	if (!player) {
+ 		return;
+ 	}
+ 
+ 	int32_t onBuy, onSell;
+ 
+ 	Npc* merchant = player->getShopOwner(onBuy, onSell);
+ 	if (!merchant) {
+ 		return;
+ 	}
+ 
+-	const ItemType& it = Item::items.getItemIdByClientId(spriteId);
++	const ItemType& it = Item::items[player->getShopItemId(spriteId, true)]; // Chaos (patch 0118): of this shop
+ 	if (it.id == 0) {
+ 		return;
+ 	}
+ 
+ 	uint8_t subType;
+ 	if (it.isSplash() || it.isFluidContainer()) {
+ 		subType = clientFluidToServer(count);
+ 	} else {
+ 		subType = count;
+ 	}
+ 
+ 	if (!player->hasShopItemForSale(it.id, subType)) {
+ 		return;
+ 	}
+ 
+ 	merchant->onPlayerTrade(player, onBuy, it.id, subType, amount, ignoreCap, inBackpacks);
+ }
+ 
+ void Game::playerSellItem(uint32_t playerId, uint16_t spriteId, uint8_t count, uint8_t amount, bool ignoreEquipped)
+ {
+ 	if (amount == 0 || amount > 100) {
+ 		return;
+ 	}
+ 
+ 	Player* player = getPlayerByID(playerId);
+ 	if (!player) {
+ 		return;
+ 	}
+ 
+ 	int32_t onBuy, onSell;
+ 
+ 	Npc* merchant = player->getShopOwner(onBuy, onSell);
+ 	if (!merchant) {
+ 		return;
+ 	}
+ 
+-	const ItemType& it = Item::items.getItemIdByClientId(spriteId);
++	const ItemType& it = Item::items[player->getShopItemId(spriteId, false)]; // Chaos (patch 0118): of this shop
+ 	if (it.id == 0) {
+ 		return;
+ 	}
+ 
+ 	uint8_t subType;
+ 	if (it.isSplash() || it.isFluidContainer()) {
+ 		subType = clientFluidToServer(count);
+ 	} else {
+ 		subType = count;
+ 	}
+ 
+ 	// Chaos: locked items (custom attribute "chaos_locked") are never sold. player:removeItem skips them anyway; refuse
+ 	// here with a clear message (and before any NPC script pays) when the unlocked copies are not enough.
+ 	const int32_t countSubType = (it.isSplash() || it.isFluidContainer()) ? subType : -1;
+ 	const uint32_t unlocked = player->countRemovableItemsOfType(it.id, countSubType, ignoreEquipped, false, nullptr, amount);
+ 	if (unlocked < amount) {
+ 		if (player->countRemovableItemsOfType(it.id, countSubType, ignoreEquipped, true, nullptr, amount) >= amount) {
+ 			player->sendTextMessage(MESSAGE_STATUS_SMALL, "Locked items cannot be sold.");
+@@ -3558,37 +3558,37 @@
+ 
+ 	player->closeShopWindow();
+ }
+ 
+ void Game::playerLookInShop(uint32_t playerId, uint16_t spriteId, uint8_t count)
+ {
+ 	Player* player = getPlayerByID(playerId);
+ 	if (!player) {
+ 		return;
+ 	}
+ 
+ 	int32_t onBuy, onSell;
+ 
+ 	Npc* merchant = player->getShopOwner(onBuy, onSell);
+ 	if (!merchant) {
+ 		return;
+ 	}
+ 
+-	const ItemType& it = Item::items.getItemIdByClientId(spriteId);
++	const ItemType& it = Item::items[player->getShopItemId(spriteId, true)]; // Chaos (patch 0118): of this shop
+ 	if (it.id == 0) {
+ 		return;
+ 	}
+ 
+ 	int32_t subType;
+ 	if (it.isFluidContainer() || it.isSplash()) {
+ 		subType = clientFluidToServer(count);
+ 	} else {
+ 		subType = count;
+ 	}
+ 
+ 	if (!player->hasShopItemForSale(it.id, subType)) {
+ 		return;
+ 	}
+ 
+ 	const std::string& description = Item::getDescription(it, 1, nullptr, subType);
+ 	g_events->eventPlayerOnLookInShop(player, &it, subType, description);
+ }
+diff --git a/src/player.cpp b/src/player.cpp
+--- a/src/player.cpp
++++ b/src/player.cpp
+@@ -3868,6 +3868,27 @@
+ 	});
+ }
+ 
++// Chaos (patch 0118): the client names a shop item by its look, and one look can belong to several items (a Scroll of
++// Identify looks like a stock scroll). The look maps to one server id; when the open shop does not trade that item, it is
++// the first item of this look that the shop does trade. buying: the player buys (or looks), else the player sells.
++uint16_t Player::getShopItemId(uint16_t clientId, bool buying) const
++{
++	const uint16_t mapped = Item::items.getItemIdByClientId(clientId).id;
++	uint16_t sameLook = 0;
++	for (const ShopInfo& shopInfo : shopItemList) {
++		if ((buying ? shopInfo.buyPrice : shopInfo.sellPrice) <= 0) { // the NPC library writes -1 for "not traded this way"
++			continue;
++		}
++		if (shopInfo.itemId == mapped) {
++			return mapped;
++		}
++		if (sameLook == 0 && Item::items[shopInfo.itemId].clientId == clientId) {
++			sameLook = shopInfo.itemId;
++		}
++	}
++	return sameLook != 0 ? sameLook : mapped;
++}
++
+ void Player::internalAddThing(Thing* thing)
+ {
+ 	internalAddThing(0, thing);
+diff --git a/src/player.h b/src/player.h
+--- a/src/player.h
++++ b/src/player.h
+@@ -647,6 +647,7 @@
+ 		bool closeShopWindow(bool sendCloseShopWindow = true);
+ 		bool updateSaleShopList(const Item* item);
+ 		bool hasShopItemForSale(uint32_t itemId, uint8_t subType) const;
++		uint16_t getShopItemId(uint16_t clientId, bool buying) const; // Chaos (patch 0118)
+ 
+ 		void setChaseMode(bool mode);
+ 		void setFightMode(fightMode_t mode) {

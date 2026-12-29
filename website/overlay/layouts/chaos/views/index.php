@@ -134,7 +134,7 @@ $latest = $plugin && function_exists('chaos_patchnotes') ? (chaos_patchnotes()[0
 
 	<section class="chaos-box" id="chaos-seasons-optional">
 		<h2 class="chaos-heading"><?= $h(chaos_t('Optional seasons')) ?></h2>
-		<p class="chaos-lead"><?= $h(chaos_t('Your character is permanent, seasons are optional, the legacy is cosmetic')) ?>. <?= $h(chaos_t('A season never wipes a standard character. Whoever joins plays a new character that becomes a standard one at the end; the account keeps outfits, mounts and titles.')) ?></p>
+		<p class="chaos-lead"><?= $h(chaos_t('Your character is permanent, seasons are optional, the legacy is cosmetic')) ?>. <?= $h(chaos_t('A season never wipes an Eternal character. Whoever joins plays a new character that becomes an Eternal one at the end; the account keeps outfits, mounts and titles.')) ?></p>
 		<a class="chaos-btn chaos-btn--ghost" href="page?plugin=chaos&amp;p=calendar"><?= $h(chaos_t('Calendar')) ?></a>
 	</section>
 

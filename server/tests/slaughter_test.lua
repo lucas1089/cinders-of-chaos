@@ -305,7 +305,19 @@ function db.query(sql)
 	if sql:find("^INSERT INTO `chaos_slaughter_pending`") then
 		local p, w, k, g = sql:match("VALUES %((%d+), (%d+), (%d+), (%d+)")
 		pid = pid + 1
-		pending[#pending + 1] = {id = pid, player_id = tonumber(p), wave = tonumber(w), keep = tonumber(k), gold = tonumber(g), items = lastItems}
+		pending[#pending + 1] = {id = pid, player_id = tonumber(p), wave = tonumber(w), keep = tonumber(k), gold = tonumber(g), items = lastItems,
+			created_at = tonumber((sql:match("ITEMS, (%d+)")) or sql:match(", (%d+)%)$")), held = sql:find("`held`", 1, true) and 1 or 0}
+	elseif sql:find("^UPDATE `chaos_slaughter_pending`") then -- the copy of a rest: written again, turned into the pay, or released
+		local p = tonumber(sql:match("WHERE `player_id` = (%d+) AND `held` = 1$"))
+		for _, r in ipairs(pending) do
+			if r.player_id == p and r.held == 1 then
+				for _, k in ipairs({"wave", "keep", "gold", "created_at", "held"}) do r[k] = tonumber(sql:match("`" .. k .. "` = (%d+)[, ].*WHERE")) or r[k] end
+				if sql:find("ITEMS", 1, true) then r.items = lastItems end
+			end
+		end
+	elseif sql:find("^DELETE FROM `chaos_slaughter_pending` WHERE `player_id`") then
+		local p = tonumber(sql:match("`player_id` = (%d+) AND `held` = 1$"))
+		for i = #pending, 1, -1 do if pending[i].player_id == p and pending[i].held == 1 then table.remove(pending, i) end end
 	elseif sql:find("^DELETE FROM `chaos_slaughter_pending`") then
 		local id = tonumber(sql:match("`id` = (%d+)"))
 		for i, r in ipairs(pending) do if r.id == id then table.remove(pending, i) break end end
@@ -326,12 +338,12 @@ function db.query(sql)
 end
 -- the encoded items reach the row as the table itself (json is the identity here; string.format needs a text)
 local realEncode = json.encode
-json.encode = function(t) if t.action == nil then lastItems = t return "ITEMS" end return realEncode(t) end
+json.encode = function(t) if t.action == nil then lastItems = {} for i, e in ipairs(t) do lastItems[i] = {id = e.id, n = e.n, c = e.c, d = e.d} end return "ITEMS" end return realEncode(t) end
 Chaos.select = function(sql)
 	local out = {}
 	if sql:find("chaos_slaughter_pending", 1, true) then
 		local p = tonumber(sql:match("`player_id` = (%d+)"))
-		for _, r in ipairs(pending) do if r.player_id == p then out[#out + 1] = r end end
+		for _, r in ipairs(pending) do if r.player_id == p and (r.held or 0) == 0 then out[#out + 1] = r end end
 	elseif sql:find("`player_id` = (%d+) AND `mode` = (%d+)") then
 		local p, m = sql:match("`player_id` = (%d+) AND `mode` = (%d+)")
 		out[1] = best[p .. ":" .. m]
@@ -352,6 +364,9 @@ local function newPlayer(id, name, level)
 	function p:getHealth() return self.hp end function p:getMaxHealth() return 100 end function p:getMaxMana() return 50 end function p:addMana() end
 	function p:getBankBalance() return self.bank end function p:setBankBalance(v) self.bank = v end function p:addExperience(v) self.exp = self.exp + v end
 	function p:addItemEx(i) self.made[#self.made + 1] = i return RETURNVALUE_NOERROR end function p:getInbox() end function p:sendExtendedOpcode() end
+	p.st = {}
+	function p:getStorageValue(k) return self.st[k] or -1 end function p:setStorageValue(k, v) self.st[k] = v end
+	function p:save() return true end
 	function p:getTown() return {getTemplePosition = function() return Position(1, 1, 7) end} end
 	players[id] = p
 	return p
@@ -386,7 +401,7 @@ do
 	for _, sql in ipairs(X.tables) do
 		ok(text:find((sql:gsub("%s+", " ")), 1, true) ~= nil, "sql/chaos_slaughter.sql holds " .. sql:sub(1, 60))
 	end
-	eq(#X.tables, 2, "two tables")
+	eq(#X.tables, 3, "two tables and the column of the copies")
 end
 
 local function ask(p, action, data) registry.ChaosSlaughterExtended.onExtendedOpcode(p, 135, {action = action, data = data}) end
@@ -498,7 +513,7 @@ eq(sent[2].done.keep, 100, "with everything")
 eq(b.got[50], nil, "the bag is on its way")
 advance(3)
 eq(b.got[50], 3, "and given")
-eq(#pending, 0, "the row is gone")
+eq(#pending, 1, "the row is gone, Ada's copy stays")
 eq(best["2:1"].wave, 10, "his result on the group ladder")
 ok(best["2:1"].wave_team:find("Ada, Bo", 1, true) ~= nil, "with the team")
 ok(X.isInside(a) and run.state == "rest", "Ada still chooses")
@@ -595,6 +610,199 @@ eq(best["9:0"], nil, "no result of a tester")
 local waiting = 0
 for _, r in ipairs(pending) do if r.player_id == 1 then waiting = waiting + r.gold end end
 eq(waiting, 777, "all of it waits")
+
+-- O1253: the server falls at any point of the pay. What the database holds then (the character's last save, the waiting rows) is what the
+-- next login finds: the pay is there once, whole, never lost and never twice
+do
+	local realQuery, realDecode = db.query, ChaosItemCodec.decode
+	local function fresh(id) -- a character with its saved state: one save is one transaction
+		local p = newPlayer(id, "Fay", 800)
+		p.disk = {bank = 0, got = {}, made = 0, st = {}}
+		return p
+	end
+	local function copy(t) local o = {} for k, v in pairs(t) do o[k] = v end return o end
+	local step, fallAt, fell -- fell: also for a fall inside player:save(), which Chaos.saveCharacter catches
+	local function point() step = step + 1 if step == fallAt then fell = true error("the server falls") end end
+	local function arm(p, saveWorks)
+		for _, name in ipairs({"setStorageValue", "setBankBalance", "addItemEx", "sendTextMessage"}) do
+			local f = p[name]
+			p[name] = function(...) point() local r = f(...) point() return r end
+		end
+		p.save = function(self)
+			point()
+			if not saveWorks() then return false end
+			self.disk = {bank = self.bank, got = copy(self.got), made = #self.made, st = copy(self.st)}
+			point()
+			return true
+		end
+	end
+	local function relog(old)
+		local p = fresh(old.id)
+		p.disk, p.bank, p.got, p.st = old.disk, old.disk.bank, copy(old.disk.got), copy(old.disk.st)
+		for _ = 1, old.disk.made do p.made[#p.made + 1] = {} end
+		return p
+	end
+	db.query = function(sql) point() local r = realQuery(sql) point() return r end
+	ChaosItemCodec.decode = function(id, n) return {id = id, n = n} end
+	local function rows()
+		for i = #pending, 1, -1 do table.remove(pending, i) end
+		pending[1] = {id = 41, player_id = 50, wave = 5, keep = 100, gold = 1000, created_at = 700, items = {{c = "blob", id = 2400, n = 1}, {c = "blob", id = 2401, n = 1}}}
+		pending[2] = {id = 42, player_id = 50, wave = 9, keep = 50, gold = 30, created_at = 900, items = {{c = "blob", id = 2402, n = 1}}}
+	end
+	local points = 0
+	fallAt = 1
+	while true do
+		rows()
+		step, fell = 0, false
+		local p = fresh(50)
+		arm(p, function() return true end)
+		pcall(X.deliver, p)
+		if not fell then break end
+		points = points + 1
+		local at = fallAt
+		fallAt = nil
+		p = relog(p) -- the next login
+		arm(p, function() return true end)
+		X.deliver(p)
+		eq(p.disk.bank, 1030, "a fall at point " .. at .. ": the gold once")
+		eq(p.disk.made, 3, "a fall at point " .. at .. ": every item once")
+		eq(#pending, 0, "a fall at point " .. at .. ": no row is left")
+		X.deliver(p)
+		eq(p.bank, 1030, "and nothing more later")
+		fallAt = at + 1
+	end
+	ok(points == 30, "the server fell at every step of the pay: " .. points)
+	-- a save that fails: the row stays, the items are not given again, the next try settles it; a fall before that loses nothing
+	fallAt = nil
+	rows()
+	local works = false
+	local p = fresh(50)
+	arm(p, function() return works end)
+	X.deliver(p)
+	eq(#pending, 2, "not saved: both rows stay")
+	eq(p.bank, 1000, "the second waits")
+	X.deliver(p)
+	eq(p.bank, 1000, "the first is not given again")
+	local after = relog(p)
+	arm(after, function() return true end)
+	X.deliver(after)
+	eq(after.disk.bank, 1030, "a fall after a failed save: the gold once")
+	eq(after.disk.made, 3, "a fall after a failed save: every item once")
+	works = true
+	rows()
+	X.deliver(p)
+	eq(p.disk.bank, 1030, "the save works again: the gold once")
+	eq(p.disk.made, 3, "the save works again: every item once")
+	eq(#pending, 0, "the save works again: no row is left")
+	-- a row number used again (an emptied table) is another pay
+	pending[1] = {id = 42, player_id = 50, wave = 1, keep = 100, gold = 5, created_at = 901, items = {}}
+	X.deliver(p)
+	eq(p.disk.bank, 1035, "the same number at another time is given")
+	db.query, ChaosItemCodec.decode = realQuery, realDecode
+	players[50] = nil
+end
+
+-- O1255: the locked loot is copied at every rest. The server falls before and after every statement of a run (a solo of 11 waves that ends in
+-- each way a run can end): the next login pays the last copy whole, or the run's own pay once it is written, one of the two and once
+do
+	local realQuery, realSelect = db.query, Chaos.select
+	local step, fallAt, down = 0, nil, false
+	local function dead() if down then error("the server is down") end end
+	local function point() dead() step = step + 1 if step == fallAt then down = true error("the server falls") end end
+	Chaos.select = function(sql) dead() return realSelect(sql) end
+	local ends = {
+		stop = {keep = 1, fn = function(p) ask(p, "stop") end, rest = true},
+		["no answer"] = {keep = 1, fn = function() advance(conf.restTime) end, rest = true},
+		["leave at a rest"] = {keep = 1, fn = function(p) ask(p, "leave") end, rest = true},
+		["leave in a wave"] = {keep = 0.5, fn = function(p) ask(p, "leave") end},
+		death = {keep = 0.5, fn = function(p) p.hp = 0 registry.ChaosSlaughterDeath.onDeath(p) p.hp = 100 end},
+		logout = {keep = 0.5, fn = function(p) registry.ChaosSlaughterLogout.onLogout(p) end},
+		["out of time"] = {keep = 0.5, fn = function() advance(conf.waveTime) end},
+		shutdown = {keep = 1, fn = function() registry.ChaosSlaughterShutdown.onShutdown() end},
+	}
+	local falls, copies = 0, 0
+	for name, e in pairs(ends) do
+		fallAt = 1
+		while true do
+			for i = #pending, 1, -1 do table.remove(pending, i) end
+			step, down, queue = 0, false, {}
+			local p = newPlayer(60, "Gil", 800)
+			local copied, paid = 0, nil -- what the database must hold
+			db.query = function(sql)
+				local mine = type(sql) == "string" and sql:find("chaos_slaughter_pending", 1, true)
+				if mine then point() end
+				local r = realQuery(sql)
+				if mine then
+					local gold = tonumber(sql:match("`gold` = (%d+)") or sql:match("VALUES %(%d+, %d+, %d+, (%d+)"))
+					if gold then if sql:find("`held` = 0", 1, true) then paid = gold else copied = gold copies = copies + 1 end end
+					point()
+				end
+				return r
+			end
+			local gold = 0
+			local alive = pcall(function()
+				ask(p, "enter")
+				advance(conf.startDelay)
+				for w = 1, e.rest and 10 or 11 do
+					if w > 1 then if X.live.runOf[60].state == "rest" then ask(p, "take", {i = 1}) end advance(conf.nextDelay) end
+					local bag = X.live.runOf[60].players[60]
+					bag.gold, gold = bag.gold + 1000, bag.gold + 1000
+					if w <= 10 then clearWave() end
+					if down then error("down") end
+				end
+				e.fn(p)
+				if down then error("down") end
+			end)
+			if alive and not down then
+				eq(paid, math.floor(gold * e.keep), name .. ": the usual share of the whole bag")
+				local held = 0
+				for _, r in ipairs(pending) do held = held + (r.held or 0) end
+				eq(held, 0, name .. ": no copy is left")
+				eq(#pending, 1, name .. ": one pay")
+				break
+			end
+			falls = falls + 1
+			-- the new process: no run, no timer; the character comes back from the database
+			X.live.runs, X.live.runOf, X.live.monsterRun, queue, monsters = {}, {}, {}, {}, {}
+			local at = name .. ", fall " .. fallAt
+			fallAt, down, db.query = fallAt + 1, false, realQuery
+			local want = paid or copied
+			local q = newPlayer(60, "Gil", 800)
+			registry.ChaosSlaughterLogin.onLogin(q)
+			advance(3)
+			eq(q.bank, want, at .. ": the last copy whole, or the pay")
+			eq(#pending, 0, at .. ": no row is left")
+			registry.ChaosSlaughterLogin.onLogin(q)
+			advance(3)
+			eq(q.bank, want, at .. ": once")
+		end
+	end
+	ok(falls >= 8 * 6 and copies > 0, "the server fell around every statement: " .. falls)
+	-- a refused statement: at a rest the older copy stays; at the end the copy is paid at the next login, not lost and not twice
+	for i = #pending, 1, -1 do table.remove(pending, i) end
+	queue, db.query, fallAt, down = {}, realQuery, nil, false
+	local p = newPlayer(61, "Hal", 800)
+	ask(p, "enter")
+	advance(conf.startDelay)
+	for w = 1, 5 do if w > 1 then advance(conf.nextDelay) end X.live.runOf[61].players[61].gold = w * 100 clearWave() end
+	eq(pending[1].gold, 500, "the copy of wave 5")
+	eq(pending[1].held, 1, "held")
+	X.deliver(p)
+	eq(p.bank, 0, "a held copy is not paid while the run goes on")
+	db.query = function(sql) return not sql:find("chaos_slaughter_pending", 1, true) and realQuery(sql) end
+	ask(p, "stop")
+	db.query = realQuery
+	advance(3)
+	eq(p.bank, 0, "the end was not written")
+	ask(p, "enter")
+	eq(pending[1].held, 0, "a new run frees the old copy")
+	ask(p, "leave")
+	advance(3)
+	eq(p.bank, 500, "and it is paid once")
+	eq(#pending, 0, "nothing is left")
+	db.query, Chaos.select = realQuery, realSelect
+	players[60], players[61] = nil, nil
+end
 
 -- a slot is built again for the next run, and the window has its data
 ask(b, "query")
