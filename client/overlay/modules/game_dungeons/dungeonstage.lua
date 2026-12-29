@@ -6,7 +6,7 @@ local S = DungeonStage
 S.rampColors = {'#b0a492', '#be8674', '#bc4a40', '#ac2e2e', '#921c32', '#7a1446'}
 
 S.anchors = {
-  ["DimCellars"] = { desktop = { 336, -76, 512, 512 }, mobile = { 215, -83, 384, 384 } },
+  ["DimCellars"] = { desktop = { 575, 205, 192, 192 }, mobile = { 405, 128, 144, 144 } },
   ["SporeboundCloister"] = { desktop = { 532, 139, 288, 288 }, mobile = { 374, 100, 192, 192 } },
   ["Bones"] = { desktop = { 434, -45, 480, 480 }, mobile = { 324, 7, 288, 288 } },
   ["MasterElement"] = { desktop = { 476, 32, 384, 384 }, mobile = { 369, 90, 192, 192 } },
@@ -14,7 +14,7 @@ S.anchors = {
   ["CrowfootGaol"] = { desktop = { 494, 112, 288, 288 }, mobile = { 348, 82, 192, 192 } },
   ["Forbidden"] = { desktop = { 494, 112, 288, 288 }, mobile = { 348, 82, 192, 192 } },
   ["Rootkraken"] = { desktop = { 480, 40, 384, 384 }, mobile = { 339, 34, 256, 256 } },
-  ["SilkboundBarrow"] = { desktop = { 480, 16, 384, 384 }, mobile = { 371, 82, 192, 192 } },
+  ["SilkboundBarrow"] = { desktop = { 532, 95, 336, 336 }, mobile = { 391, 107, 192, 192 } },
   ["HollowVault"] = { desktop = { 385, -20, 448, 448 }, mobile = { 221, -86, 384, 384 } },
   ["MarrowCrypts"] = { desktop = { 466, 19, 384, 384 }, mobile = { 330, 20, 256, 256 } },
   ["WaxenMasquerade"] = { desktop = { 471, 37, 384, 384 }, mobile = { 333, 32, 256, 256 } },
@@ -71,9 +71,17 @@ function S.actorRect(art, compact, width, height)
   if not shape or width <= 0 or height <= 0 then return nil end
   local rect = compact and shape.mobile or shape.desktop
   local sx, sy = width / (compact and 707 or 912), height / (compact and 316 or 442)
-  local scale = math.min(sx, sy)
-  return { x = math.floor(rect[1] * sx), y = math.floor(rect[2] * sy),
-    width = math.floor(rect[3] * scale), height = math.floor(rect[4] * scale) }
+  -- UICreature scales the opaque sprite to the rectangle. Keep the feet near
+  -- the art anchor and fit the actual creature inside the visible stage.
+  local scale = math.min(sx, sy, height * 0.84 / rect[4], width * 0.48 / rect[3])
+  local w, h = math.floor(rect[3] * scale), math.floor(rect[4] * scale)
+  local center = (rect[1] + rect[3] / 2) * sx
+  local bottom = (rect[2] + rect[4]) * sy
+  return {
+    x = math.floor(math.max(0, math.min(width - w - 6, center - w / 2))),
+    y = math.floor(math.max(0, math.min(height - h - 12, bottom - h))),
+    width = w, height = h,
+  }
 end
 
 function S.layout(width, height, menuBottom, mobile)

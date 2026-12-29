@@ -356,7 +356,7 @@ def dungeon_tiles(tr):
             problems.append('dungeon difficulty: "%s" does not fit a compact tile in %s' % (title, lang))
         peak = [max((translated(key) % int(digit * digits) for digit in '123456789'), key=longest)
                 for key, digits in DUNGEON_LINES]
-        heading = max((translated(name) for name in names), key=longest)
+        heading = max((translated(name) for name in names), key=longest) + ' (' + translated('Locked') + ')'
         lines = wrap_lines(longest, '  /  '.join([heading] + peak), DUNGEON_SUMMARY_WIDTH)
         if text_height(font, lines) > available_height:
             problems.append('dungeon difficulty: the full summary needs %d lines in %s' % (lines, lang))

@@ -328,6 +328,14 @@ eq(DungeonStage.gold({ chestGold = { 500 }, chestUpTo = 300 }, 1, 301), nil, 'ov
 eq(DungeonStage.gold({ chestGold = { 0 } }, 1, 100), nil, 'zero gold hides the field')
 eq(DungeonStage.gold({ chestGold = { 1.5 } }, 1, 100), nil, 'invalid gold hides the field')
 eq(DungeonStage.actorRect('Weekly', true, 707, 316) ~= nil, true, 'weekly has its own boss anchor')
+for name in pairs(DungeonStage.anchors) do
+  for _, layout in ipairs({ {false, 887, 358}, {true, 691, 205} }) do
+    local compact, w, h = layout[1], layout[2], layout[3]
+    local rect = DungeonStage.actorRect(name, compact, w, h)
+    eq(rect.x >= 0 and rect.x + rect.width <= w, true, name .. ' stays inside the stage width')
+    eq(rect.y >= 0 and rect.y + rect.height <= h, true, name .. ' stays inside the stage height')
+  end
+end
 eq(V.mechText({ text = 'Hold the seals', done = 1, need = 3, pct = 40 }), 'Hold the seals 1/3 (40%)', 'the mechanism: how far it is')
 eq(V.mechText({ text = 'Break the altars', done = 0, need = 3, optional = true }), 'Break the altars 0/3 (optional)', 'an optional one says so')
 
