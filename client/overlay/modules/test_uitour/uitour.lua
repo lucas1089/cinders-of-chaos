@@ -770,6 +770,7 @@ local function dungeonsStageTour(view, done)
   local plan = {
     { 7, 'stage_pick' }, { 7, 'stage_queued', true }, { 11, 'stage_small_boss' },
     { 7, 'stage_locked', false, true }, { 15, 'stage_ysmera' }, { 10, 'stage_weekly' }, { 13, 'stage_chest_limit' },
+    { 7, 'stage_open_difficulties' }, { 12, 'stage_long_title' },
   }
   local i = 0
   local function step()
@@ -781,9 +782,34 @@ local function dungeonsStageTour(view, done)
     assert(get('dungeon' .. shot[1]), 'server gave no card for dungeon ' .. shot[1])
     m.doSelection(shot[1])
     if shot[3] then emit('queue', { id = shot[1], joined = true }) end
+    if shot[2] == 'stage_pick' then
+      get('dungeonsRailScroll'):setValue(0)
+      later(125, function() m.hide(); m.show() end)
+    elseif shot[2] == 'stage_open_difficulties' then
+      emit('difficulty', {id = shot[1], difficulty = 4})
+      get('difficulties'):focusChild(get('difficulties'):getChildByIndex(3))
+    end
     later(850, function()
       local checked = get('dungeon' .. shot[1])
       assert(checked:isChecked(), 'dungeon card was not selected')
+      local card, rail = checked:getRect(), get('dungeonsRail'):getRect()
+      assert(card.y >= rail.y - 1 and card.y + card.height <= rail.y + rail.height + 1,
+        ('selected card clipped: card y%d h%d, rail y%d h%d'):format(card.y, card.height, rail.y, rail.height))
+      assert(get('filter_all'):isChecked() and not get('filter_weekly'):isChecked(), 'weekly appears selected alongside all')
+      assert(get('queueWaiting'):isVisible() == (shot[3] == true), 'waiting timer shown outside the queue')
+      assert(get('queueDungeon'):isVisible() == (shot[3] == true), 'queued dungeon shown outside the queue')
+      if shot[1] == 7 then
+        assert(get('reqLevel'):getText():find('1300', 1, true), 'the minimum level is abbreviated')
+        assert(checked:getChildById('level'):getText():find('1300', 1, true), 'the rail level is abbreviated')
+      end
+      if shot[2] == 'stage_open_difficulties' then
+        for index = 1, 4 do
+          assert(get('difficulties'):getChildByIndex(index):isEnabled(), 'an expected difficulty is locked')
+        end
+      end
+      if shot[2] == 'stage_long_title' and view.id == 'desktop' then
+        assert(get('bannerTitle'):getHeight() == 58, 'the longest title fell back to the compact size')
+      end
       assert(get('stageBossName'):isVisible(), 'no canonical boss name from the server')
       local boss = get('actor')
       local outfit = boss:getOutfit()
