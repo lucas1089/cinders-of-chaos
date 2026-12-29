@@ -2719,6 +2719,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_waystone_hideout_test.py
 
+      - name: An item dropped on a bare tile (patch_base_drop_tile.py, install_all step droptile, O1271)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_base_drop_tile_test.py
+
       - name: Waystone Tier VII-XV items (install_waystone_items.py on a synthetic items.otb / items.xml)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/install_waystone_items_test.py
