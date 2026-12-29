@@ -299,7 +299,7 @@ jobs:
             fi
             shots="$UT_ONLY"
             if [[ "$shots" == raid_stage ]]; then
-              shots="raid_stage_week,raid_stage_saved,raid_stage_vhoss,raid_stage_journal,raid_stage_vendor"
+              shots="raid_stage_week,raid_stage_saved,raid_stage_vhoss,raid_stage_varkhul,raid_stage_journal,raid_stage_vendor"
             fi
             for view in ${UT_VIEWS//,/ }; do
               for shot in ${shots//,/ }; do

@@ -771,9 +771,12 @@ local function raidStageTour(view, done)
     {id = 732, leader = 'Tester Bia', done = 1, killed = {true, false, false, false, false}, next = bosses[2].n, open = true},
     {id = 733, leader = 'Tester Cai', done = 0, killed = {false, false, false, false, false}, next = bosses[1].n},
   }
+  local stageWidth, stageHeight
   local function journal()
     m.showTab('journal')
     later(400, function()
+      local frame = get('raidWindow')
+      assert(frame:getWidth() == stageWidth and frame:getHeight() == stageHeight, 'journal resized the raid window')
       assert(get('list'):getChildCount() > 0, 'boss journal did not render')
       holdStill(view, 'raid_stage_journal', 'boss journal', function()
         m.hide()
@@ -783,9 +786,20 @@ local function raidStageTour(view, done)
           local list = get('list')
           return list and list:isVisible() and list:getChildCount() > 2
         end, 12000, function()
+          local frame = get('raidWindow')
+          assert(frame:getWidth() == stageWidth and frame:getHeight() == stageHeight, 'vendor resized the raid window')
           holdStill(view, 'raid_stage_vendor', 'live server stock and prices', function() m.hide(); done() end)
         end, function() error('the server did not send the weekly raid stock') end)
       end)
+    end)
+  end
+  local function varkhul()
+    local choice = get('weekBosses'):getChildByIndex(5)
+    signalcall(choice.onClick, choice)
+    later(400, function()
+      local actor = get('weekStage'):getChildById('actor')
+      assert(actor:isVisible() and actor:getOutfit().type == 2131, 'Varkhul outfit is missing')
+      holdStill(view, 'raid_stage_varkhul', 'Varkhul with the full boss list', journal)
     end)
   end
   local function vhoss()
@@ -809,12 +823,12 @@ local function raidStageTour(view, done)
         assert(scrollbar:getValue() > 0, 'the rest of the notes is unreachable')
         scrollbar:setValue(0)
       end
-      holdStill(view, 'raid_stage_vhoss', 'Vhoss with the server journal', journal)
+      holdStill(view, 'raid_stage_vhoss', 'Vhoss with the server journal', varkhul)
     end)
   end
   local function savedRaids()
     m.receive({action = 'info', data = {show = true, level = 1500, minLevel = 800, maxPlayers = 15, marks = 16,
-      cur = 'tokens', lock = {bosses = bosses, looted = 2, total = 5, reset = 57600}, saved = saved}})
+      cur = 'tokens', kills = 7, clears = 1, lock = {bosses = bosses, looted = 2, total = 5, reset = 57600}, saved = saved}})
     local list = assert(get('savedRaids'), 'saved raid list missing')
     assert(get('startButton'):isEnabled(), 'new raid cannot be opened with saved entries')
     later(400, function()
@@ -841,6 +855,10 @@ local function raidStageTour(view, done)
     return stage and stage:isVisible() and stage:getChildById('actor'):isVisible() and intro:getText() ~= ''
   end, 12000, function()
     hideById('howWindow')
+    local frame = get('raidWindow')
+    stageWidth, stageHeight = frame:getWidth(), frame:getHeight()
+    local first = get('weekBosses'):getChildByIndex(1)
+    signalcall(first.onClick, first)
     holdStill(view, 'raid_stage_week', 'real server raid and personal loot', savedRaids)
   end, function() error('the server did not open the raid stage') end)
 end
