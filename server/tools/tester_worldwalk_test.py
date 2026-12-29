@@ -5653,6 +5653,10 @@ eq(_z, {'act:ato1:kill:varn': {'retreats': 2, 'lost': 1, 'flees': 1, 'deaths': 1
 ok('By zone: varn: 2 retreat(s), 1 from a lost fight, 1 flee(s), 1 death(s)' in W.flee_text({'zones': _z}), W.flee_text({'zones': _z}))
 _rec, _ = _TC.pack_push(None, 0.0, 9, 1.0, {}, [{'name': 'Chitterkin', 'x': 40376, 'y': 41788}])
 ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; at the peak: Chitterkin 40376,41788'), 'where the pack stood at its peak')
+_rec = None
+for _i, (_on, _view) in enumerate(((3, {'shield': True, 'slow': True}), (3, {'shield': False, 'slow': False}), (0, {'shield': True, 'slow': True}), (3, None))):
+    _rec, _ = _TC.pack_push(_rec, float(_i), _on, 1.0, {}, (), _view)
+ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; shield up 50 %, slowed 50 % of the time'), 'the shield and the slowness of the minute, among monsters only')
 
 
 _n = 0

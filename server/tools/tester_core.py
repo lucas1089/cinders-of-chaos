@@ -785,9 +785,10 @@ def melee_mana_first(health, health_max, taken, mana, cost, on):
     return health * health_max / 100.0 >= 3 * POTION_EVERY * (taken or 0) and health >= HEAL_POTION_AT
 
 
-def pack_push(rec, now, on, taken, tally, foes=()):
+def pack_push(rec, now, on, taken, tally, foes=(), view=None):
     """O1266: the minute record of a story bot's fights: the most monsters on it, the most damage a second and what it cast and drank. -> (the
-    record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. The run above had no count between two retreats, so the start of its pack is not known"""
+    record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. `view`: the helper's answer, for the share of
+    the beats among monsters with the mana shield up and slowed. The run above had no count between two retreats, so the start of its pack is not known"""
     kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
@@ -795,6 +796,8 @@ def pack_push(rec, now, on, taken, tally, foes=()):
         if rec['on']:
             line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, %d cures, potions %d health, %d mana' % (
                 rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
+            if rec.get('beats'):
+                line += '; shield up %d %%, slowed %d %% of the time' % (100 * rec['shield'] // rec['beats'], 100 * rec['slow'] // rec['beats'])
             if rec['on'] >= STORY_SWARM and rec.get('where'):
                 line += '; at the peak: ' + ', '.join('%s %s,%s' % w for w in rec['where'])
         rec = None
@@ -802,6 +805,9 @@ def pack_push(rec, now, on, taken, tally, foes=()):
         rec = {'at': now, 'on': 0, 'taken': 0.0, 'tally': {k: tally.get(k, 0) for k in kinds}}
     if on > rec['on']:
         rec['where'] = [(f.get('name'), f.get('x'), f.get('y')) for f in foes][:30]
+    if on and isinstance((view or {}).get('shield'), bool):
+        for k, n in (('beats', True), ('shield', view['shield']), ('slow', view.get('slow'))):
+            rec[k] = rec.get(k, 0) + bool(n)
     rec['on'], rec['taken'] = max(rec['on'], on), max(rec['taken'], taken or 0.0)
     return rec, line
 

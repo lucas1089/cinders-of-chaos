@@ -471,6 +471,11 @@ function commands.foes(player)
 	if H.storyWalk() then -- O1266 (v99): what it aims at, the damage it dealt so far and what it holds, for the record of each retreat
 		local aim = player:getTarget()
 		out.aim = aim and aim:getId() or nil
+		local function has(ct) -- apart from conds: those are what the bot cures
+			local okC, on = pcall(function() return ct and player:getCondition(ct) ~= nil end)
+			return okC and on == true
+		end
+		out.shield, out.slow = has(CONDITION_MANASHIELD), has(CONDITION_PARALYZE)
 		for _, r in ipairs(rows) do
 			local m = Monster(r.id)
 			if m then

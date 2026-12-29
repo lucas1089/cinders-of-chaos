@@ -4142,7 +4142,7 @@ class TesterBot(LT.Bot):
                 if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, self.level, on):
                     self.overrun_at = now
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
-                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')])
+                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes)
             if line:
                 self.results.log(self, 'do', line)
         if not mana_first and self.health < max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at) and self.ready.get('potion', 0) <= now and self.cid:

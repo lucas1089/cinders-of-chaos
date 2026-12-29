@@ -13060,7 +13060,7 @@ What the bot does now:
 - **Gear on the way (`gear_near`).** That Ranger left for the Vilas at level 34 and was 46 before it got there, in its first gear: the bag is read at a departure
   and in a hunt. The walk to a hunt now stops once for the first Gambler visit, for a shield bot within `GEAR_FAR` tiles of the shop with
   the mana for the way.
-- **The log** has the health and the mana at each potion.
+- **The log** has the health and the mana at each potion; the line "pack minute" also has how long the mana shield was up and the bot was slowed.
 - **Counts by zone (`zone_counts`).** The story line of the report gives retreats, those from a lost fight, flees and deaths for each target, so that a
   bot that leaves in time does not hide a place that is too hard.
 - **Mana for the area attack.** With 3 or more on it, a melee class that cannot pay its cheapest area attack drinks mana first, while its health
