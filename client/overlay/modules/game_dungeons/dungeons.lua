@@ -401,6 +401,10 @@ function onPlayerLevelChange()
   applyDifficultyTexts(Dungeons[selectedDungeonId])
 end
 
+local function markKeyboardFocus(widget, focused, reason)
+  widget:getChildById('keyboardFocus'):setVisible(focused and reason == KeyboardFocusReason)
+end
+
 local function markSelected(dungeonId)
   for id, card in pairs(cards) do
     card:setChecked(id == dungeonId)
@@ -467,6 +471,7 @@ function rebuildRail()
       card:setHeight(height)
       cards[id] = card
       fillCard(card, entry)
+      card.onFocusChange = markKeyboardFocus
       card.onMouseRelease = function(self, mousePos, button)
         if button ~= MouseLeftButton or not self:containsPoint(mousePos) or not self:isEnabled() then return false end
         doSelection(id)
@@ -575,6 +580,7 @@ local function buildFilters()
     chip:setWidth(chip:getTextSize().width + 6)
     chip:setChecked(f.key == railFilter)
     chip:getChildById('selection'):setVisible(f.key == railFilter)
+    chip.onFocusChange = markKeyboardFocus
     chip.onClick = function() setFilter(f.key) end
   end
   panel:setVisible(#filters > 2)
@@ -1212,6 +1218,7 @@ local function showQueueDetails(joined, title)
   local waiting, dungeon, button = ui('queueWaiting'), ui('queueDungeon'), ui('queueButton')
   waiting:setText('00:00:00')
   dungeon:setText(title or '')
+  ui('dungeonCaption'):setText(tr('In queue for'))
   button:setChecked(joined)
   button:setText(joined and tr('Leave queue') or tr('Join'))
   for _, id in ipairs({'waitCaption', 'queueWaiting', 'dungeonCaption', 'queueDungeon'}) do
