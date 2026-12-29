@@ -15683,9 +15683,9 @@
    "opcode": 213,
    "out": true,
    "skip": [
+    "journal",
     "continue",
     "join",
-    "journal",
     "buy",
     "open",
     "start",

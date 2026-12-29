@@ -60,6 +60,7 @@ function RaidView.lockRows(info)
   local out = {}
   local lock = type(info) == 'table' and type(info.lock) == 'table' and info.lock or {}
   for i, b in ipairs(type(lock.bosses) == 'table' and lock.bosses or {}) do
+    b = type(b) == 'table' and b or {}
     local looted = b.l == true
     out[#out + 1] = { text = string.format('%d. %s', i, tostring(b.n or '?')), state = looted and tr('Looted this week') or tr('Loot available'),
       color = looted and '#9b8c77' or '#5fb35a', looted = looted }
