@@ -285,19 +285,16 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ui-tour"
           printf '%s %s\n' "$TOUR_REF" "$(cat "$RUNNER_TEMP/ref-commit.txt")" > "$RUNNER_TEMP/ui-tour/ref.txt"
-          out="$RUNNER_TEMP/ui-tour"
-          if [ "$UT_VIDEO_ON" = true ]; then
-            export UT_VIDEO=1 UT_VIEWS=desktop
-          fi
-          if ! bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
-            # Retry a single early disconnect in a fresh process. Never retry
-            # failed window checks, and preserve the first redacted log.
-            grep -Fq 'uitour: fail in the game, then out again within 10 s' "$out/client-log.txt" || exit 1
-            cp "$out/client-log.txt" "$out/entry-failure.txt"
-            echo "::warning::Disconnected before the first panel. Retrying entry once."
+          for locale in en pt-BR; do
+            out="$RUNNER_TEMP/ui-tour/$locale"
+            if ! UT_LANGUAGE="$locale" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
+              grep -Fq 'uitour: fail in the game, then out again within 10 s' "$out/client-log.txt" || exit 1
+              cp "$out/client-log.txt" "$out/entry-failure.txt"
+              sleep 5
+              UT_LANGUAGE="$locale" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
+            fi
             sleep 5
-            bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
-          fi
+          done
 
       - name: Tour summary
         if: always() && inputs.only != 'login_bytes'

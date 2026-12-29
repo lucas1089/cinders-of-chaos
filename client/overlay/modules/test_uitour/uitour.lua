@@ -1145,6 +1145,47 @@ local function settingsSearchTour(view, done)
   later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
 end
 
+-- Disposable-client fixtures for text width; no orders or purchases are submitted.
+local function textTour(view, done)
+  local orb = modules.game_orbexchange
+  local opts = modules.client_chaos_options
+  local notify = modules.game_chaosnotify
+  local function settings()
+    orb.hide()
+    opts.openSettings('general')
+    later(L.DRAW_MS, function()
+      holdStill(view, 'settings_general', 'the mirrored General page', function()
+        opts.escape()
+        notify.hideAllNotifications()
+        notify.addNotification('TRIAL', tr('Trial open: %s on %s. It opens at level %d and you have reached it. The first clear opens a pair of special nodes.',
+          'The Iron Gauntlet', 'Cruel', 250))
+        later(L.DRAW_MS, function()
+          holdStill(view, 'trial_notification', 'localized toast with the full trial name', function()
+            notify.hideAllNotifications()
+            done()
+          end)
+        end)
+      end)
+    end)
+  end
+  orb.show()
+  later(L.DRAW_MS, function()
+    local window = rootWidget:recursiveGetChildById('orbExchangeWindow')
+    assert(window and window:isVisible(), 'Orb Exchange did not open')
+    local form = window.bookPanel.formFrame
+    local proto = g_game.getProtocolGame()
+    local function feed(action, data)
+      ProtocolGame.onExtendedOpcode(proto, 209, json.encode({action = action, data = data}))
+    end
+    feed('wallet', {gold = 999999999999, have = {transmutation = 100000}})
+    form.qtyEdit:setText('100000')
+    form.priceEdit:setText('19999.99')
+    later(L.DRAW_MS, function()
+      holdStill(view, 'orb_exchange_long', 'quantity 100000, price 19999.99, wallet 999999999999', settings)
+    end)
+  end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -1181,7 +1222,10 @@ local function tourView(view, done)
   local function step()
     i = i + 1
     local item = plan[i]
-    if not item then return done() end
+    if not item then
+      if cfg.only and cfg.only.text_audit then return textTour(view, done) end
+      return done()
+    end
     tourEntry(view, item, step, item.text == 'Quest Tracker')
   end
   later(L.DRAW_MS, function()
