@@ -29,7 +29,7 @@ SlaughterRow < ChaosKitRow
     id: value
     anchors.right: extra.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 90
+    width: 50
     height: 18
     text-align: right
     color: #e3c04f
@@ -40,10 +40,30 @@ SlaughterRow < ChaosKitRow
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
-    width: 70
+    width: 53
     height: 18
     text-align: right
     phantom: true
+
+SlaughterWaveMark < UIWidget
+  height: 29
+
+  UIWidget
+    id: bar
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 7
+    background-color: #2f2821
+
+  ChaosKitCaption
+    id: name
+    anchors.top: bar.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
+    margin-top: 3
+    text-align: center
 
 SlaughterTab < ChaosKitTab
   width: 126
@@ -51,44 +71,108 @@ SlaughterTab < ChaosKitTab
 
 ChaosKitMainWindow
   id: slaughterWindow
-  size: 560 480
+  size: 1160 620
   !text: tr('Slaughtering Grounds')
   @onEscape: modules.game_slaughter.hide()
 
   ChaosKitCloseButton
+    id: closeX
     @onClick: modules.game_slaughter.hide()
 
-  UILabel
-    id: rules
-    anchors.top: parent.top
-    anchors.left: parent.left
+  ChaosKitCaption
+    id: activityLimits
     anchors.right: parent.right
-    font: verdana-11px-rounded
-    color: #f0e4d0
-    text-align: left
-    text-wrap: true
-    height: 78
+    anchors.verticalCenter: tabs.verticalCenter
+    text-auto-resize: true
+
+  UIWidget
+    id: ladderColumn
+    anchors.left: parent.left
+    anchors.top: tabs.bottom
+    anchors.bottom: parent.bottom
+    width: 232
+    $mobile:
+      width: 216
+    phantom: true
+
+  ChaosEndlessActivityStage
+    id: scene
+    anchors.top: tabs.bottom
+    anchors.left: ladderColumn.right
+    anchors.right: parent.right
+    anchors.bottom: enter.top
+    margin: 8 0 8 12
+
+    ChaosEndlessStageTitle
+      id: sceneTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin: 12 12 0 16
+      !text: tr('Slaughtering Grounds')
+
+    ChaosEndlessStageHelp
+      @onClick: modules.game_howitworks.show('slaughter', self:getParent():getParent())
+
+    ChaosEndlessStageLead
+      id: stageLead
+      anchors.top: sceneTitle.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      !text: tr('Waves from all sides, each harder than the last.')
+
+    UILabel
+      id: rules
+      anchors.top: stageLead.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 4
+      font: verdana-11px-rounded
+      color: #f0e4d0
+      text-align: topLeft
+      text-wrap: true
+      text-vertical-auto-resize: true
+
+    ChaosKitCaption
+      id: rewardCaption
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: rewardStrip.top
+      margin: 0 12 4 0
+      height: 16
+      !text: tr('Possible uniques. Cards offer items for your level.')
+      visible: false
+
+    ChaosActivityRewardStrip
+      id: rewardStrip
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin: 0 12 12 0
 
   ChaosKitLabelSecondary
     id: mineSolo
-    anchors.top: rules.bottom
+    anchors.bottom: mineGroup.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
+    anchors.right: ladderColumn.right
     text-align: left
-    height: 18
+    text-wrap: true
+    text-vertical-auto-resize: true
+    margin: 0 8 4 4
 
   ChaosKitLabelSecondary
     id: mineGroup
-    anchors.top: mineSolo.bottom
+    anchors.bottom: parent.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: ladderColumn.right
     text-align: left
-    height: 18
+    text-wrap: true
+    text-vertical-auto-resize: true
+    margin: 0 8 4 4
 
   UIWidget
     id: tabs
-    anchors.top: mineGroup.bottom
+    anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
@@ -115,21 +199,65 @@ ChaosKitMainWindow
       id: group_time
       @onClick: modules.game_slaughter.pick('group_time')
 
-  ChaosKitCaption
+  ChaosKitHeading
     id: hint
     anchors.top: tabs.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
+    anchors.right: ladderColumn.right
+    margin: 8 0 0 4
     text-align: left
-    height: 16
+    height: 18
+    !text: tr('Rankings')
+
+  UIWidget
+    id: rankingColumns
+    anchors.top: hint.bottom
+    anchors.left: hint.left
+    anchors.right: ladderColumn.right
+    margin-right: 14
+    height: 20
+    phantom: true
+
+    ChaosKitCaption
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: 24
+      text-align: left
+      !text: tr('#')
+
+    ChaosKitCaption
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 30
+      text-auto-resize: true
+      !text: tr('Name')
+
+    ChaosKitCaption
+      id: rankingValue
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 63
+      text-auto-resize: true
+
+    ChaosKitCaption
+      id: rankingTime
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 10
+      text-auto-resize: true
+      !text: tr('Time')
+
+    ChaosKitSeparator
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
 
   ScrollablePanel
     id: list
-    anchors.top: hint.bottom
+    anchors.top: rankingColumns.bottom
     anchors.left: parent.left
     anchors.right: listScroll.left
-    anchors.bottom: enter.top
+    anchors.bottom: mineSolo.top
     margin-top: 4
     margin-bottom: 8
     vertical-scrollbar: listScroll
@@ -138,31 +266,65 @@ ChaosKitMainWindow
 
   ChaosKitScrollBar
     id: listScroll
-    anchors.top: hint.bottom
-    anchors.bottom: enter.top
-    anchors.right: parent.right
+    anchors.top: rankingColumns.bottom
+    anchors.bottom: mineSolo.top
+    anchors.right: ladderColumn.right
     margin-top: 4
     margin-bottom: 8
     step: 24
     pixels-scroll: true
 
-  ChaosKitCaption
+  UIWidget
     id: empty
     anchors.top: list.top
     anchors.left: list.left
     anchors.right: list.right
-    margin-top: 40
-    text-align: center
-    height: 18
-    !text: tr('Nobody is on this ladder yet.')
+    margin-top: 24
+    height: 70
+    phantom: true
 
-  ChaosKitPrimaryButton
+    ChaosKitEmptyIcon
+      id: emptyIcon
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      image-source: /images/chaos/kit/empty
+
+    ChaosKitCaption
+      anchors.top: emptyIcon.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      text-align: center
+      height: 18
+      !text: tr('Nobody is on this ladder yet.')
+
+  UIWidget
+    id: waveTrack
+    anchors.left: ladderColumn.right
+    anchors.right: enter.left
+    anchors.top: enter.top
+    margin: 19 12 0 12
+    height: 29
+    layout:
+      type: horizontalBox
+      spacing: 4
+
+  ChaosKitCaption
+    id: waveCaption
+    anchors.left: waveTrack.left
+    anchors.right: waveTrack.right
+    anchors.bottom: waveTrack.top
+    margin-bottom: 5
+    text-align: left
+    height: 16
+
+  ChaosEndlessPrimaryAction
     id: enter
     anchors.bottom: parent.bottom
     anchors.right: parent.right
-    width: 200
-    height: 36
+    width: 224
+    height: 52
     !text: tr('Enter the grounds')
     @onClick: modules.game_slaughter.enter()
     $mobile:
-      height: 42
+      width: 204
+      height: 48

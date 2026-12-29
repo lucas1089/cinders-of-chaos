@@ -95,6 +95,8 @@ local function buildDescentWindow(parent)
   offerTab:setVisible(false)
   makeWidget('shopTab', tabs)
   local infoPage = makeWidget('infoPage', w)
+  local stage = makeWidget('descentStage', infoPage)
+  makeWidget('backdrop', stage)
   for _, cid in ipairs({ 'lines', 'craftLine', 'craftButton', 'normalButton', 'weeklyButton', 'message' }) do
     makeWidget(cid, infoPage)
   end
@@ -119,6 +121,7 @@ local mapPanel = makeWidget('mapPanel', root)
 
 local created = {}
 rootWidget = root
+g_app = { isMobile = function() return false end }
 modules = {
   game_interface = {
     getMapPanel = function() return mapPanel end,

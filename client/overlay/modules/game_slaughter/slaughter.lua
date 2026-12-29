@@ -189,9 +189,35 @@ local function showRest(data)
 end
 
 -- ---------------------------------------------------------------- the window
+local function drawWaves()
+  local track = window:getChildById('waveTrack')
+  track:destroyChildren()
+  local marks = L.waveMarks(info)
+  if #marks == 0 then return end
+  local width = math.floor((track:getWidth() - (#marks - 1) * 4) / #marks)
+  if width < 10 then return end
+  for _, mark in ipairs(marks) do
+    local box = g_ui.createWidget('SlaughterWaveMark', track)
+    box:setWidth(width)
+    box:setTooltip(mark.tooltip)
+    box:getChildById('name'):setText(mark.state == 'stop' and tr('Stop?') or mark.text)
+    box:getChildById('bar'):setBackgroundColor(mark.state == 'boss' and '#ec8233'
+      or mark.state == 'stop' and '#4d4237' or '#2f2821')
+  end
+end
+
 local function drawWindow()
   if not window or not info then return end
-  window:getChildById('rules'):setText(L.rules(info))
+  local rules = window:recursiveGetChildById('rules')
+  rules:setText(tr('Every %d waves, take the loot\nor accept a curse.\nIf you fall, you keep %d%% of the loot.', info.restEvery or 5, info.fall or 50))
+  rules:setTooltip(L.rules(info))
+  window:getChildById('activityLimits'):setText(tr('Level %d+, up to %d players', info.min or 100, info.max or 4))
+  window:getChildById('waveCaption'):setText(tr('A boss every %d waves.', info.bossEvery or 10))
+  drawWaves()
+  local scene = window:getChildById('scene')
+  local rewards = scene:recursiveGetChildById('rewardStrip')
+  local caption = scene:recursiveGetChildById('rewardCaption')
+  caption:setVisible(ChaosActivityRewards.render(rewards, info.rewardItems))
   window:getChildById('mineSolo'):setText(L.mine(info, 1))
   window:getChildById('mineGroup'):setText(L.mine(info, 2))
   local tabs = window:getChildById('tabs')
@@ -200,7 +226,11 @@ local function drawWindow()
     tab:setText(b.name())
     tab:setChecked(b.key == board)
   end
-  window:getChildById('hint'):setText(L.boardHint(info, board))
+  window:getChildById('hint'):setTooltip(L.boardHint(info, board))
+  local columns = window:getChildById('rankingColumns')
+  local byTime = board:find('_time', 1, true) ~= nil
+  columns:getChildById('rankingValue'):setText(byTime and tr('Time') or tr('Wave'))
+  columns:getChildById('rankingTime'):setVisible(not byTime)
   local list = window:getChildById('list')
   list:destroyChildren()
   local rows = L.boardRows(info, board)
@@ -229,6 +259,11 @@ end
 
 function show()
   if not window then return end
+  local w, h = rootWidget:getWidth(), rootWidget:getHeight()
+  local width, height = math.min(1160, w - 20), math.min(648, h - 20)
+  window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
+  local stage = window:getChildById('scene')
+  ChaosEndlessStage.bind(stage, 'slaughter')
   send('query')
   window:show()
   window:raise()
@@ -290,6 +325,8 @@ function init()
   rest = g_ui.displayUI('slaughterrest')
   rest:hide()
   window = g_ui.displayUI('slaughter')
+  window:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/SlaughteringGrounds.png')
+  pcall(function() modules.game_howitworks.attach(window, 'slaughter') end)
   window:hide()
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, onMessage)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })
