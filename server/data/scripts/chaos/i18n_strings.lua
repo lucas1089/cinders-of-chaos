@@ -9081,7 +9081,7 @@ return {
 		["+10%% loot"] =
 			"+10%% de loot",
 		["+5%% key chance"] =
-			"+5%% de chance de chave",
+			"+5%% chance de chave",
 		["+20%% reputation"] =
 			"+20%% de reputação",
 		["+10%% experience"] =

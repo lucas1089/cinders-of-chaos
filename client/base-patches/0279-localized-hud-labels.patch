@@ -45,3 +45,41 @@
  function terminate()
 +  if ChaosLocale then ChaosLocale.watch('minimap-title', nil) end
    if minimapDownloadOperation then
+--- a/modules/game_console/console.lua
++++ b/modules/game_console/console.lua
+@@ -83,2 +83,8 @@
+   consoleToggleChat = consolePanel:recursiveGetChildById('toggleChat')
++  if ChaosLocale then
++    ChaosLocale.watch('console-chat-label', function()
++      local label = chatToggleActive and 'Chat On' or (chatEnabled and 'Chat On*' or 'Chat Off')
++      consoleToggleChat:setText(tr(label))
++    end)
++  end
+
+@@ -105,2 +111,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('console-chat-label', nil) end
+   removeEvent(gameChannelInitEvent)
+@@ -259,3 +266,3 @@
+
+-  toggleChatButton:setText(tr('Chat %s', active and "On" or "Off"))
++  toggleChatButton:setText(tr(active and 'Chat On' or 'Chat Off'))
+   consoleTextEdit:setEnabled(active)
+--- a/modules/game_skills/skills.lua
++++ b/modules/game_skills/skills.lua
+@@ -244,2 +244,11 @@
+   skillsWindow = g_ui.loadUI('skills')
++  if ChaosLocale then
++    local previousLanguage = 'en'
++    local function relabelSkills(lang)
++      ChaosLocale.relabel(previousLanguage, lang, skillsWindow)
++      previousLanguage = lang
++    end
++    relabelSkills(ChaosLocale.lang)
++    ChaosLocale.watch('skill-window-text', relabelSkills)
++  end
+   ProtocolGame.registerExtendedJSONOpcode(ExtendedIds.WheelSkills, onWheelSkillStats)
+@@ -264,2 +273,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('skill-window-text', nil) end
+   if healthUpdateEvent then
