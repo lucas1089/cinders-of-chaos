@@ -1198,6 +1198,14 @@ end
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
+  if cfg.only and cfg.only.game_skills then
+    local function hideAutomaticPopups()
+      hideById('helpWindow')
+      modules.game_chaosnotify.hideAllNotifications()
+      later(250, hideAutomaticPopups)
+    end
+    hideAutomaticPopups()
+  end
   log(('actual %s level %d %s %dx%d'):format(ChaosLocale.lang, level, view.id, view.width, view.height))
   assert(not language or ChaosLocale.lang == language, 'wrong language')
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
