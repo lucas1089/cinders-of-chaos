@@ -205,22 +205,14 @@ ChaosKitMainWindow
 
   UIWidget
     id: waveTrack
-    anchors.left: sceneTitleAnchor.left
+    anchors.left: ladderColumn.right
     anchors.right: parent.right
     anchors.bottom: enter.top
-    margin-bottom: 10
+    margin: 0 0 10 12
     height: 29
     layout:
       type: horizontalBox
       spacing: 4
-
-  UIWidget
-    id: sceneTitleAnchor
-    anchors.left: ladderColumn.right
-    anchors.bottom: parent.bottom
-    margin-left: 12
-    size: 1 1
-    phantom: true
 
   ChaosKitPrimaryButton
     id: enter
