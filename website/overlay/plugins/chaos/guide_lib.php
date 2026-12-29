@@ -74,7 +74,7 @@ function chaos_guide_card_html(string $key, array $card, $tip, array $headings, 
 		$meta[] = chaos_t_in($lang, 'Level %d+', (int)$card['level']);
 	}
 	if (!empty($card['menu'])) {
-		$meta[] = chaos_t_in($lang, 'In game: %s', (string)$card['menu']);
+		$meta[] = chaos_t_in($lang, 'In game: %s', chaos_bi($card['menu'], $lang));
 	}
 	// $new: a fresh featured news entry points at this card (news_lib.php, O688): the small "Novo" tag
 	$out = '<article class="chaos-guide-card' . ($new ? ' chaos-guide-card--new' : '') . '" id="card-' . $h($key) . '">';

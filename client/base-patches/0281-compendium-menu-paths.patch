@@ -1,0 +1,17 @@
+--- a/mods/game_compendium/compendium.lua
++++ b/mods/game_compendium/compendium.lua
+@@ -9,5 +9,5 @@
+     pages = {
+-      "Kill Tasks\nOpen Hunt > Kill Tasks. Take up to 3 personal tasks at once: kill a number of one monster, or of a monster family. A task does not expire. It pays gold, orbs, experience and bestiary points.",
++      "Kill Tasks\nOpen Adventure > Tasks > Kill Tasks. Take up to 3 personal tasks at once: kill a number of one monster, or of a monster family. A task does not expire. It pays gold, orbs, experience and bestiary points.",
+       "Bounty Board\nOpen Adventure > Bounty Board. Every day at 06:00 the board rolls new contracts for each level band. Take up to 3 at once. Contracts pay gold and orbs, and the finished ones fill a weekly chest.",
+-      "Task Tracker\nHunt > Task Tracker shows your kill tasks and bounty contracts on the screen. A kill counts for both, and for your party members nearby."
++      "Task Tracker\nAdventure > Tasks > Task Tracker shows your kill tasks and bounty contracts on the screen. A kill counts for both, and for your party members nearby."
+     }
+@@ -24,4 +24,4 @@
+     pages = {
+-      "Use the top menu to open every window: Character, Hunt, Adventure, Economy, Social and System. An entry with a hotkey shows it beside its name.",
+-      "Bestiary\nHunt > Bestiary fills in as you kill. A completed entry gives more damage and experience against that monster, and bestiary points raise your rank."
++      "Use the top menu to open every window. An entry with a hotkey shows it beside its name.",
++      "Bestiary\nHunt > Hunting > Bestiary fills in as you kill. A completed entry gives more damage and experience against that monster, and bestiary points raise your rank."
+     }
