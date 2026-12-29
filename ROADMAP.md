@@ -73,6 +73,8 @@ Status: `todo`, `in progress`, `done`.
 
 ## Now (in progress)
 
+- O1281. Dungeons ganha o Palco do chefe, com lista vertical, arte da dungeon escolhida e rampa de dificuldades. A janela conserva fila, desafios, ranking, espólios e o limite do baú. O nome do chefe e o ouro do baú aparecem quando o servidor envia os dados. As frases provisórias e a posição dos chefes aguardam revisão nas capturas do cliente.
+
 - O1189: Eternal / Eterno is the player-facing name for the permanent realm, in the game and on the website. Draft pending client screenshot review.
 
 - Beastmaster showcase (run 51024525834). Enable group 6 cooldowns in the disposable film server and verify 248, 301 and 303. A fresh film is pending.

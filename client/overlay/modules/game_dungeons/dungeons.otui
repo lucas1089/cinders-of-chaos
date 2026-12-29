@@ -1,65 +1,49 @@
-// Dungeons window (game_dungeons), new look of O555. From top to bottom: the filter chips and the card rail (one picture
-// card per dungeon, grouped by level band or Weekly Challenge, scrolls sideways), the chosen dungeon (art header, difficulty
-// tiles, requirements; on the right the Loot and Ranking tabs) and the queue bar (status, times, Join, Close).
-// Styles from client_chaos_theme (ChaosKitMainWindow, ChaosKitPanel, ChaosKitTab, ChaosKitPrimaryButton) and the card frames and
-// the dark fade of client/tools/gen_dungeon_card_art.py (images/dungeons/card_frame*.png, scrim.png). The pictures of the
-// dungeons are images/dungeons/<name>.png (966 x 100, dungeonsview.lua V.BANNERS); a card and the header show a slice of one.
-// dungeons.lua builds the cards (DungeonGroup holds a heading and a row of DungeonCard) and the filter chips at run time;
-// dungeons_widgets_test.lua plays that code on a fake engine built from the ids of this file.
+// Dungeon cards on the left, boss stage and difficulty ramp on the right.
+// Loot, challenges, ranking and queue use the same server data as the stage.
 
-// ---------------------------------------------------------------- the filter chips over the rail
-// a chip: the skin button cell (rest, hover, pressed = chosen); dungeons.lua sets the text and the width
 DungeonFilterChip < UIButton
-  font: verdana-11px-rounded
-  color: #9b8c77
-  height: 22
-  width: 80
-  margin-right: 4
-  text-offset: 0 1
-  image-source: /images/chaos/skin/button
-  image-clip: 0 0 64 24
-  image-border: 5
-  focusable: false
-  change-cursor-image: true
-  cursor: pointer
-
+  font: verdana-9px-rounded
+  color: #b5a68e
+  height: 24
+  focusable: true
+  background-color: #0c0a08
   $hover !checked:
-    image-clip: 0 24 64 24
+    background-color: #26201b
+    color: #f0e4d0
+  $checked:
+    background-color: #302821
     color: #f0e4d0
 
-  $checked:
-    image-clip: 0 48 64 24
-    color: #e3c04f
-
-// ---------------------------------------------------------------- the rail
-// a group: its heading with a rule to the end of its cards, then the row of its cards. dungeons.lua sets the width
-DungeonGroup < UIWidget
-  height: 190
-  margin-right: 16
-  focusable: false
-
-  $mobile:
-    height: 136
-
-  UILabel
-    id: heading
-    font: verdana-11px-rounded
-    color: #e3c04f
-    height: 16
-    anchors.top: parent.top
+  UIWidget
+    id: selection
     anchors.left: parent.left
-    text-auto-resize: true
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 2
+    background-color: #f0e4d0
+    visible: false
     phantom: true
 
   UIWidget
-    id: rule
-    height: 1
-    background-color: #4d4237
-    anchors.left: prev.right
+    id: keyboardFocus
+    anchors.top: parent.top
     anchors.right: parent.right
-    anchors.verticalCenter: prev.verticalCenter
-    margin-left: 8
-    margin-right: 8
+    size: 4 3
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
+
+DungeonGroup < UIWidget
+  focusable: false
+
+  UILabel
+    id: heading
+    font: verdana-9px-rounded
+    color: #b5a68e
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
     phantom: true
 
   UIWidget
@@ -68,192 +52,118 @@ DungeonGroup < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    margin-top: 6
     focusable: false
     layout:
-      type: horizontalBox
+      type: verticalBox
 
-// the pieces of a card, each its own style so a phone can resize it ($mobile on a child written inside a style is not
-// something this engine promises)
-DungeonCardArt < UIWidget
-  id: art
-  anchors.top: parent.top
-  anchors.left: parent.left
-  anchors.right: parent.right
-  margin: 4 4 0 4
-  height: 100
-  image-source: /images/dungeons/Underworld
-  image-clip: 408 0 148 100
-  phantom: true
-
-  $mobile:
-    height: 62
-    image-clip: 423 19 120 62
-
-DungeonCardScrim < UIWidget
-  id: scrim
-  anchors.left: art.left
-  anchors.right: art.right
-  anchors.bottom: art.bottom
-  height: 40
-  image-source: /images/dungeons/scrim
-  phantom: true
-
-  $mobile:
-    height: 28
-
-DungeonCardBoss < UICreature
-  id: boss
-  size: 64 64
-  anchors.right: art.right
-  anchors.bottom: art.bottom
-  margin-right: 2
-  margin-bottom: 2
-  old-scaling: true
-  phantom: true
-
-  $mobile:
-    size: 44 44
-
-// small flat chip over the picture (group tag, best difficulty)
-DungeonCardChip < UILabel
-  font: verdana-9px-rounded
-  color: #f0e4d0
-  height: 14
-  background-color: #000000a0
-  border-width: 1
-  border-color: #4d4237
-  text-auto-resize: true
-  phantom: true
-
-DungeonCardTitle < UILabel
-  id: title
-  font: verdana-11px-rounded
-  color: #e3c04f
-  height: 14
-  anchors.top: art.bottom
-  anchors.left: parent.left
-  anchors.right: parent.right
-  margin-top: 3
-  margin-left: 8
-  margin-right: 6
-  text-align: left
-  phantom: true
-
-DungeonCardLine < UILabel
-  font: verdana-9px-rounded
-  color: #9b8c77
-  height: 12
-  anchors.top: prev.bottom
-  anchors.left: prev.left
-  anchors.right: prev.right
-  margin-top: 2
-  text-align: left
-  phantom: true
-
-// over the picture of a card the character cannot enter yet: a dark veil, a padlock and "Needs level N" (the name, the
-// level and the queue under the picture stay readable)
-DungeonCardLock < UIWidget
-  id: lock
-  anchors.top: art.top
-  anchors.left: art.left
-  anchors.right: art.right
-  anchors.bottom: art.bottom
-  background-color: #000000a0
-  visible: false
-  phantom: true
-
-  UIWidget
-    id: lockIcon
-    size: 10 12
-    anchors.horizontalCenter: parent.horizontalCenter
-    anchors.verticalCenter: parent.verticalCenter
-    margin-bottom: 12
-    image-source: /images/game/depot/lock
-    phantom: true
-
-  UILabel
-    id: lockText
-    font: verdana-11px-rounded
-    color: #b5a68e
-    anchors.top: prev.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 6
-    text-align: center
-    phantom: true
-
-// a difficulty the character has not unlocked: a small padlock badge in the tile's corner over its dimmed text (UI
-// audit 21: the big chain picture hid the numbers)
-ChaosDifficultyLock < UIWidget
-  id: lockImg
-  size: 10 12
-  anchors.top: parent.top
-  anchors.right: parent.right
-  margin-top: 4
-  margin-right: 4
-  image-source: /images/game/depot/lock
-  phantom: true
-  visible: false
-
-// one dungeon: 156 x 168 (phone 128 x 112): the picture with the group tag, the best difficulty and the boss; under it the
-// name, the level and the queue. The frame is the card art (rest, hover, chosen = checked)
 DungeonCard < UIWidget
-  size: 156 168
-  margin-right: 8
-  image-source: /images/dungeons/card_frame
-  image-border: 4
-  focusable: false
+  height: 52
+  focusable: true
+  background-color: #0c0a08
+  phantom: false
   change-cursor-image: true
   cursor: pointer
 
   $hover !checked:
-    image-source: /images/dungeons/card_frame_hover
-
+    background-color: #26201b
   $checked:
-    image-source: /images/dungeons/card_frame_sel
+    background-color: #302821
 
-  $mobile:
-    size: 128 112
-
-  DungeonCardArt
-
-  DungeonCardScrim
-
-  DungeonCardBoss
-
-  DungeonCardChip
-    id: group
-    anchors.top: art.top
-    anchors.left: art.left
-    margin-top: 4
-    margin-left: 4
-
-  DungeonCardChip
-    id: best
-    anchors.top: art.top
-    anchors.right: art.right
-    margin-top: 4
-    margin-right: 4
-    color: #e3c04f
+  UIWidget
+    id: selection
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    width: 4
+    background-color: #f0e4d0
     visible: false
+    phantom: true
 
-  DungeonCardTitle
+  UIWidget
+    id: keyboardFocus
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin: 8 8 0 0
+    size: 5 3
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
 
-  DungeonCardLine
+  UILabel
+    id: title
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    margin: 6 8 0 12
+    height: 15
+    font: verdana-11px-rounded
+    color: #f0e4d0
+    text-align: left
+    phantom: true
+
+  UILabel
     id: level
+    anchors.top: title.bottom
+    anchors.left: title.left
+    height: 13
+    font: verdana-9px-rounded
+    color: #f0e4d0
+    text-auto-resize: true
+    phantom: true
 
-  DungeonCardLine
-    id: queue
-
-  // the party size, when the dungeon asks for one (hidden on a phone: no room)
-  DungeonCardLine
-    id: party
+  UILabel
+    id: best
+    anchors.top: title.bottom
+    anchors.right: title.right
+    height: 13
+    font: verdana-9px-rounded
+    color: #f0e4d0
+    text-auto-resize: true
     visible: false
+    phantom: true
 
-  DungeonCardLock
+  UILabel
+    id: queue
+    anchors.top: level.bottom
+    anchors.left: title.left
+    anchors.right: title.right
+    height: 13
+    font: verdana-9px-rounded
+    text-align: left
+    phantom: true
 
-// ---------------------------------------------------------------- the chosen dungeon
+  UIWidget
+    id: lock
+    anchors.bottom: parent.bottom
+    anchors.right: parent.right
+    margin-right: 8
+    margin-bottom: 5
+    size: 12 14
+    image-source: /images/game/depot/lock
+    visible: false
+    phantom: true
+
+  UIWidget
+    anchors.left: title.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 1
+    background-color: #2f2821
+    phantom: true
+
+ChaosDifficultyLock < UIWidget
+  id: lockImg
+  anchors.horizontalCenter: parent.horizontalCenter
+  anchors.verticalCenter: rampFill.verticalCenter
+  size: 11 13
+  image-source: /images/game/depot/lock
+  visible: false
+  phantom: true
+
+DungeonQueueButton < ChaosKitPrimaryButton
+  $checked:
+    color: #f0e4d0
+    image-source: /images/chaos/kit/button_secondary
 DungeonSectionHeading < UILabel
   font: verdana-11px-rounded
   color: #e3c04f
@@ -278,70 +188,37 @@ DungeonRequirementChip < DungeonChip
   text-align: center
 
 DifficultyButton < Panel
-  // six of 146 and their margins are 900 of the panel's 906 px in the short layout: "Monster Damage 600%" and the pt-BR
-  // "Vida do chefe 100%" need 133 px of the 138 the text gets (client/tools/check_text_fit.py dungeon_tiles)
   width: 146
-  height: 138
+  height: 72
   margin-right: 4
-  image-source: /images/dungeons/card_frame
-  image-border: 4
-  color: #9b8c77
-  // the name above the icon: drawn from the top (the engine moves only the text's top-left corner by text-offset, so a
-  // centred name with offset -56 moved 28 px and sat on the icon; seen in a client 2026-11-25)
-  text-align: top
-  text-offset: 0 5
+  color: #f0e4d0
+  text-align: bottom
   font: verdana-11px-rounded
+  focusable: true
   phantom: false
-  clipping: true
 
   $hover !disabled:
-    image-source: /images/dungeons/card_frame_hover
     color: #f0e4d0
-
   $focus:
-    image-source: /images/dungeons/card_frame_sel
-    color: #e3c04f
-
+    color: #f0e4d0
   $disabled:
-    color: #5e5348
+    color: #b5a68e
 
-  // phone: six tiles share the 918 px of the window; no icon, so the text has the height
-  $mobile:
-    width: 148
-    height: 96
-    text-offset: 0 4
-
-DifficultyIcon < Panel
-  anchors.top: parent.top
-  anchors.horizontalCenter: parent.horizontalCenter
-  margin-top: 18
-  size: 40 42
-  image-source: /images/dungeons/diff
-  opacity: 1.0
-
-  $disabled:
-    opacity: 0.6
-
-  $mobile:
-    visible: false
+  UIWidget
+    id: rampFill
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    margin-bottom: 16
+    height: 18
+    background-color: #1a1714
+    border: 1 alpha
+    phantom: true
 
 DifficultyInfo < Label
   id: info
-  font: verdana-9px-rounded
-  anchors.top: prev.bottom
-  anchors.left: parent.left
-  anchors.right: parent.right
-  anchors.bottom: parent.bottom
-  margin-top: 4
-  margin-left: 4
-  margin-right: 4
-  text-align: top
-  color: #b5a68e
-
-  // phone: the icon is hidden, so the text starts under the name
-  $mobile:
-    anchors.top: parent.top
-    margin-top: 18
+  visible: false
+  phantom: true
 
 PlayersTableRow < TableRow
   height: 19
@@ -406,13 +283,13 @@ LootItem < UIItem
 ChaosKitMainWindow
   id: dungeonsWindow
   !text: tr('Dungeons')
-  size: 960 700
+  size: 1160 650
   // UI revamp batch 10 (audit H9): 960 wide, the largest kit size, instead of 1219 x 720. The chosen dungeon has two
   // pages behind the tabs at its top on every screen (dungeons.lua setMobilePage): page 1 the header, the difficulty
   // tiles and the requirements, page 2 the Loot and Ranking tabs. Phone interface: 940 x 536, shorter cards
   $mobile:
     width: 940
-    height: 536
+    height: 524
 
   ChaosKitCloseButton
     id: closeX
@@ -420,72 +297,52 @@ ChaosKitMainWindow
     anchors.right: parent.right
     @onClick: modules.game_dungeons.toggle()
 
-  // ---- filter chips (dungeons.lua adds the chips: All and one per group that has a card)
+  // Levels and the weekly challenge share the left rail.
   UIWidget
     id: filterRow
     anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
+    width: 232
     height: 24
     focusable: false
 
-    UILabel
-      id: railTitle
-      font: chaos-heading-14px
-      color: #e3c04f
-      anchors.left: parent.left
-      anchors.verticalCenter: parent.verticalCenter
-      text-auto-resize: true
-      !text: tr('Choose a dungeon')
-      phantom: true
-
     UIWidget
       id: filters
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      anchors.left: prev.right
-      anchors.right: parent.right
-      margin-left: 20
+      anchors.fill: parent
       focusable: false
       layout:
         type: horizontalBox
 
-  // ---- the rail: groups of cards, scrolls sideways (wheel, bar or drag of the bar)
-  ScrollablePanel
+  UIScrollArea
     id: dungeonsRail
     anchors.top: filterRow.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.bottom: parent.bottom
     margin-top: 6
-    height: 190
-    horizontal-scrollbar: dungeonsRailScroll
+    width: 232
+    vertical-scrollbar: dungeonsRailScroll
     auto-focus: none
     focusable: false
     layout:
-      type: horizontalBox
+      type: verticalBox
 
-    $mobile:
-      height: 136
-
-  HorizontalScrollBar
+  ChaosKitScrollBar
     id: dungeonsRailScroll
-    anchors.top: dungeonsRail.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 2
-    height: 12
-    step: 40
+    anchors.top: dungeonsRail.top
+    anchors.bottom: dungeonsRail.bottom
+    anchors.right: dungeonsRail.right
+    width: 10
+    step: 52
     pixels-scroll: true
 
-  // ---- the chosen dungeon
   UIWidget
     id: detail
-    anchors.top: dungeonsRailScroll.bottom
-    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.left: dungeonsRail.right
     anchors.right: parent.right
     anchors.bottom: queueBar.top
-    margin-top: 8
-    margin-bottom: 8
+    margin-left: 8
+    margin-bottom: 4
     focusable: false
 
     // phone only: the two pages of the chosen dungeon (dungeons.lua setMobilePage)
@@ -520,97 +377,165 @@ ChaosKitMainWindow
       $mobile:
         margin-top: 40
 
-      UIWidget
-        id: banner
+      ChaosActivityStage
+        id: stage
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 64
-        background: #26201b
-        image-source: /images/dungeons/Underworld
-        image-clip: 120 18 725 64
-        phantom: true
+        anchors.bottom: difficultiesHeading.top
+        margin-bottom: 4
 
-        $mobile:
-          height: 52
-          image-clip: 120 24 725 52
+        UILabel
+          id: bannerTitle
+          font: chaos-splash-20px
+          color: #f0e4d0
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.right: parent.right
+          margin: 12 18 0 18
+          height: 33
+          text-align: topLeft
+          text-wrap: true
+          text-auto-resize: false
+          phantom: true
 
-      UIWidget
-        id: bannerScrim
-        anchors.left: banner.left
-        anchors.right: banner.right
-        anchors.bottom: banner.bottom
-        height: 52
-        image-source: /images/dungeons/scrim
-        phantom: true
+        UILabel
+          id: stageBossName
+          font: chaos-heading-14px
+          color: #e3c04f
+          anchors.top: bannerTitle.bottom
+          anchors.left: bannerTitle.left
+          anchors.right: parent.right
+          height: 22
+          text-align: left
+          phantom: true
 
-      UILabel
-        id: bannerTitle
-        font: chaos-heading-14px
-        color: #e3c04f
-        anchors.left: banner.left
-        anchors.bottom: banner.bottom
-        margin-left: 12
-        margin-bottom: 8
-        text-auto-resize: true
-        phantom: true
+        UILabel
+          id: stageTagline
+          font: verdana-11px-rounded
+          color: #b5a68e
+          anchors.top: stageBossName.bottom
+          anchors.left: bannerTitle.left
+          anchors.right: parent.horizontalCenter
+          height: 28
+          text-align: topLeft
+          text-wrap: true
+          phantom: true
 
-        $mobile:
-          margin-bottom: 4
+        UILabel
+          id: stageLootTitle
+          font: verdana-11px-rounded
+          color: #b5a68e
+          anchors.left: bannerTitle.left
+          anchors.bottom: stagePreview.top
+          height: 16
+          text-auto-resize: true
+          !text: tr('Potential Boss Loot')
+          phantom: true
+
+        UIWidget
+          id: stagePreview
+          anchors.left: bannerTitle.left
+          anchors.bottom: parent.bottom
+          margin-bottom: 8
+          height: 34
+          width: 152
+          focusable: false
+          layout:
+            type: horizontalBox
+            spacing: 4
+
+          LootItem
+          LootItem
+          LootItem
+          LootItem
+
+        UIButton
+          id: stageMore
+          anchors.left: stagePreview.right
+          anchors.verticalCenter: stagePreview.verticalCenter
+          margin-left: 6
+          width: 82
+          height: 18
+          font: verdana-9px-rounded
+          color: #f0e4d0
+          visible: false
+          @onClick: modules.game_dungeons.showStageLoot()
+
+        UILabel
+          id: stageGold
+          anchors.left: stageMore.right
+          anchors.verticalCenter: stagePreview.verticalCenter
+          width: 220
+          margin-left: 5
+          height: 30
+          font: verdana-9px-rounded
+          color: #e3c04f
+          text-align: left
+          text-wrap: true
+          visible: false
+          phantom: true
 
       UIWidget
         id: chips
-        anchors.top: banner.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        margin-top: 6
-        height: 20
+        anchors.top: stage.top
+        anchors.right: stage.right
+        width: 250
+        height: 17
+        margin-top: 4
         focusable: false
+        phantom: true
         layout:
           type: horizontalBox
+          align-right: true
 
         DungeonChip
           id: chipLevel
+          visible: false
 
         DungeonChip
           id: chipQueue
+          visible: false
 
         DungeonChip
           id: chipBest
           visible: false
 
-      DungeonSectionHeading
+      UILabel
         id: difficultiesHeading
-        anchors.top: chips.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 6
-        !text: tr('Difficulty')
+        anchors.bottom: difficultySummary.top
+        height: 16
+        font: verdana-11px-rounded
+        color: #f0e4d0
+        !text: tr('Danger')
+        phantom: true
 
-        $mobile:
-          visible: false
+      UILabel
+        id: difficultySummary
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: difficulties.top
+        height: 24
+        font: verdana-9px-rounded
+        color: #f0e4d0
+        text-align: topLeft
+        text-wrap: true
+        phantom: true
 
       UIWidget
         id: difficulties
-        anchors.top: difficultiesHeading.bottom
         anchors.left: parent.left
         anchors.right: parent.right
-        margin-top: 2
-        height: 138
+        anchors.bottom: requirements.top
+        height: 72
         layout:
           type: horizontalBox
-
-        $mobile:
-          anchors.top: chips.bottom
-          margin-top: 6
-          height: 96
 
         DifficultyButton
           !text: tr('Normal')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(1, self:isFocused())
-
-          DifficultyIcon
-            image-clip: 0 0 40 42
 
           DifficultyInfo
             !text: tr('Monster Health 100%\nMonster Damage 100%')
@@ -619,18 +544,8 @@ ChaosKitMainWindow
           !text: tr('Hard')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(2, self:isFocused())
 
-          DifficultyIcon
-            image-clip: 40 0 40 42
-
           DifficultyInfo
             !text: tr('Monster Health 200%\nMonster Damage 130%\nBonus XP +75%\nGold Drop +75%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -638,18 +553,8 @@ ChaosKitMainWindow
           !text: tr('Expert')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(3, self:isFocused())
 
-          DifficultyIcon
-            image-clip: 80 0 40 42
-
           DifficultyInfo
             !text: tr('Monster Health 320%\nMonster Damage 190%\nBonus XP +100%\nGold Drop +100%\nLoot Chance +15%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -657,18 +562,8 @@ ChaosKitMainWindow
           !text: tr('Master')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(4, self:isFocused())
 
-          DifficultyIcon
-            image-clip: 120 0 40 42
-
           DifficultyInfo
             !text: tr('Monster Health 500%\nMonster Damage 280%\nBonus XP +200%\nGold Drop +200%\nLoot Chance +30%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -676,18 +571,8 @@ ChaosKitMainWindow
           !text: tr('Torment')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(5, self:isFocused())
 
-          DifficultyIcon
-            image-clip: 160 0 40 42
-
           DifficultyInfo
             !text: tr('Monster Health 800%\nMonster Damage 400%\nBonus XP +300%\nGold Drop +300%\nLoot Chance +45%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -695,29 +580,18 @@ ChaosKitMainWindow
           !text: tr('Hell')
           @onFocusChange: modules.game_dungeons.onDifficultyFocus(6, self:isFocused())
 
-          DifficultyIcon
-            image-clip: 200 0 40 42
-
           DifficultyInfo
             !text: tr('Monster Health 1300%\nMonster Damage 600%\nBonus XP +400%\nGold Drop +400%\nLoot Chance +60%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
       // requirements: the chips that apply (dungeons.lua hides the rest), then the quests and the items
       UIWidget
         id: requirements
-        anchors.top: difficulties.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
-        margin-top: 12
+        height: 23
         focusable: false
 
         UIWidget
@@ -1047,7 +921,8 @@ ChaosKitMainWindow
   ChaosKitPanel
     id: queueBar
     anchors.bottom: parent.bottom
-    anchors.left: parent.left
+    anchors.left: dungeonsRail.right
+    margin-left: 8
     anchors.right: parent.right
     height: 46
     padding: 4
@@ -1085,7 +960,7 @@ ChaosKitMainWindow
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
-      margin-left: 170
+      margin-left: 132
       text-auto-resize: true
       !text: tr('Estimated Time:')
       phantom: true
@@ -1103,18 +978,20 @@ ChaosKitMainWindow
 
     UILabel
       id: waitCaption
+      visible: false
       font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
-      margin-left: 330
+      margin-left: 249
       text-auto-resize: true
       !text: tr('Waiting Time')
       phantom: true
 
     UILabel
       id: queueWaiting
+      visible: false
       font: verdana-11px-rounded
       color: #f0e4d0
       anchors.top: prev.bottom
@@ -1126,28 +1003,28 @@ ChaosKitMainWindow
 
     UILabel
       id: dungeonCaption
+      visible: false
       font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
       anchors.left: parent.left
       margin-top: 3
-      margin-left: 490
+      margin-left: 366
       text-auto-resize: true
-      !text: tr('Time in queue')
       phantom: true
 
     UILabel
       id: queueDungeon
+      visible: false
       font: verdana-11px-rounded
       color: #f0e4d0
       anchors.top: prev.bottom
       anchors.left: prev.left
       margin-top: 2
       text-auto-resize: true
-      text: ------
       phantom: true
 
-    ChaosKitPrimaryButton
+    DungeonQueueButton
       id: queueButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
