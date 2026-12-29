@@ -13047,6 +13047,10 @@ What the bot does now:
     compare), tiles and minutes saved, refusals, and `TO CHECK IN THE GAME` for a seal that opens nothing, cannot be reached or refuses without
     a fight. The helper's teleports and the flees stay in their own lines.
   - **Short live run.** `TESTERS_TRAVEL_CHECK=1`: each bot walks its first road and makes two trips from it, back by the portal and back by a waypoint.
+- **First hunt in the Campos de Varn (`first_hunt`).** A melee class that arrives at the camp hunts first at its north, (40367, 41819, 7) or the same
+  place of its copy: two Troll Legionnaires. The nearest spawn is in reach of nine Chitterkins, which hit from 7 tiles. The other classes hunt the nearest.
+- **Is it drinking enough?** The minute record says how much of a fight the health was under the potion mark, and how much of it a ready potion was not
+  drunk. In the short run of 2026-12-29 the Warrior drank 22 and 31 a minute, not the 54 the wait allows, because each potion put it over the mark (75 %).
 - **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
   Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
 - **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under

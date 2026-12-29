@@ -4146,7 +4146,9 @@ class TesterBot(LT.Bot):
                 f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes)
             if line:
                 self.results.log(self, 'do', line)
-        if not mana_first and self.health < max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at) and self.ready.get('potion', 0) <= now and self.cid:
+        mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
+        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
+        if not mana_first and due and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
@@ -4159,6 +4161,9 @@ class TesterBot(LT.Bot):
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
+        if story and on:   # O1266: how long its health is under the potion mark, and a potion that was ready and not drunk (pack_push)
+            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) == drunk)):
+                self.tally_count(kind, int(n))
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
@@ -4224,7 +4229,8 @@ class TesterBot(LT.Bot):
                 self.shield_note('flee')
             mp = '' if why != 'mana' or self.mana is None or not self.mana_max else ', %d %% mana' % (100 * self.mana // max(1, self.mana_max))
             hs = TC.hit_summary(getattr(self, 'hits', None), now)   # O1010: who hit it and how hard (live ltww6 had no word of it)
-            self.results.log(self, 'do', 'flee at %d %% health (%s%s; %s)%s' % (self.health, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
+            at = ' at %s,%s,%s' % tuple(self.last_pos) if continuous and getattr(self, 'last_pos', None) else ''
+            self.results.log(self, 'do', 'flee at %d %% health%s (%s%s; %s)%s' % (self.health, at, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
             # O983: the server did not say the words: the cast was refused (mana, cooldown, a protection zone) or lost; the next is due in SHIELD_EVERY

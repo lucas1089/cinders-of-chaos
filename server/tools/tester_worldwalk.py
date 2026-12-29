@@ -1776,6 +1776,22 @@ async def hunt_hold(io, ex, state, t, p, spots, empty, record):
         record['empty'] = record.get('empty', 0) + 1
 
 
+FIRST_HUNT = {'act:ato1:kill:campos_de_varn': (7, -20)}   # from the start of the zone's copy to a melee class's first hunt: (40367, 41819, 7) in
+#   the first copy, two Troll Legionnaires. The nearest spawn, 19 tiles east, is in reach of nine Chitterkins: they keep 4 tiles off and hit from 7,
+#   and the Warriors of the short run of 2026-12-29, level 17 and 18, fled from them twice in three minutes
+
+
+def first_hunt(state, t, bot, here, full):
+    """the tile of the first hunt of a melee class that has just arrived at the start of a zone (FIRST_HUNT), None for any other"""
+    off, travel = FIRST_HUNT.get(t['key']), state.get('travel')
+    if not off or not travel or not here or not melee_bot(bot):
+        return None
+    start = next((s for s in travel['marks']['starts'].get(t['key'].rsplit(':', 1)[1], ()) if s[2] == here[2] and cheb(s, here) <= SEAL_START), None)
+    spot = start and (start[0] + off[0], start[1] + off[1], start[2])
+    copy = t['x'] - start[0] if start else 0, t['y'] - start[1] if start else 0   # the step's spawns are those of the first copy
+    return spot if spot and any(q[2] == spot[2] and cheb((q[0] - copy[0], q[1] - copy[1]), spot) <= 3 for q in full) else None
+
+
 async def _story_credit(io, ex, state, t, name, record):
     index, step = t['act_index'], t['step']
     full = sorted(set(t.get('patrol', ())))
@@ -1789,6 +1805,7 @@ async def _story_credit(io, ex, state, t, name, record):
     empty = {}
     blocked = None
     returning = False
+    arrived_now = True
     consecutive_blocks = 0
     while io.alive():
         # A long walk or fight can cross the deadline while earning the last kill.
@@ -1843,7 +1860,11 @@ async def _story_credit(io, ex, state, t, name, record):
                 until = min(cap, until + io.now() - t0)
                 returning = True   # the apothecary may be on a different floor
                 continue
-            p = crowd_pick(sorted(patrol), here, *crowd_of(t['key'], name), empty=empty, now=io.now(), full=full)
+            p = first_hunt(state, t, bot_of(io), here, full) if arrived_now else None
+            if p:
+                record['first_hunt'] = list(p)
+            arrived_now = False
+            p = p or crowd_pick(sorted(patrol), here, *crowd_of(t['key'], name), empty=empty, now=io.now(), full=full)
             patrol.discard(p)
             how, low = await hunt_leg(io, ex, state, t, p, full, empty, record, held, dry)
             if how == 'foot':

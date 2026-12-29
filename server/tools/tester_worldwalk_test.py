@@ -5568,6 +5568,17 @@ _b.foes_on = lambda: 5
 _t0 = _b.clock
 eq(asyncio.run(W.portal_home(_b, _st, _VEYRA)), None, 'no portal under a pack')
 ok(_b.clock - _t0 <= W.PORTAL_SECS + 5 and 'no quiet moment' in _st['travel']['refused'][-1]['why'], 'after %d s it gives up: %r' % (_b.clock - _t0, _st['travel']['refused'][-1:]))
+# the first hunt of a Warrior in the Campos de Varn: north of the camp, in any copy; the shield classes, another zone and a later pick: the nearest
+_cs = _marks['starts']['campos']
+_cz = dict(kind='zone', key='act:ato1:kill:campos_de_varn', act_index=1, step=2, n='Campos', x=_cs[0][0], y=_cs[0][1], z=7)
+_full = [(_cs[0][0] + dx, _cs[0][1] + dy, 7) for dx, dy in ((19, 10), (8, -21), (14, -27))]
+_fst = travelling()
+_fst['travel']['marks'] = dict(_marks, starts=dict(_marks['starts'], campos_de_varn=_cs))
+_melee, _shield = TravelBot(_cs[0], (300, 300), 0, role='melee'), TravelBot(_cs[0], (100, 1200), 0, role='shield')
+eq([W.first_hunt(_fst, z, b, at, full) for z, b, at, full in (
+    (_cz, _melee, _cs[0], _full), (_cz, _melee, _cs[1], _full), (_cz, _shield, _cs[0], _full), (_mines, _melee, _cs[0], _full),
+    (_cz, _melee, (_cs[0][0] + 30, _cs[0][1], 7), _full), (_cz, _melee, _cs[0], _full[:1]))],
+   [(_cs[0][0] + 7, _cs[0][1] - 20, 7), (_cs[1][0] + 7, _cs[1][1] - 20, 7), None, None, None, None], 'the first hunt north of the camp')
 # beside the shop it walks, and a bot without the travel record is as before
 eq([bool((W.town_shop(_VEYRA, at, s) or {}).get('portal')) for at, s in ((_TEMPLE, travelling()), (_MINAS, travelling()), (_MINAS, {}), (None, travelling()))],
    [False, True, False, False], 'the portal is for a far shop')
@@ -5991,6 +6002,8 @@ eq(_z, {'act:ato1:kill:varn': {'retreats': 2, 'lost': 1, 'flees': 1, 'deaths': 1
 ok('By zone: varn: 2 retreat(s), 1 from a lost fight, 1 flee(s), 1 death(s)' in W.flee_text({'zones': _z}), W.flee_text({'zones': _z}))
 _rec, _ = _TC.pack_push(None, 0.0, 9, 1.0, {}, [{'name': 'Chitterkin', 'x': 40376, 'y': 41788}])
 ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; at the peak: Chitterkin 40376,41788'), 'where the pack stood at its peak')
+_rec, _ = _TC.pack_push(None, 0.0, 3, 1.0, {})
+ok('under the potion mark 50 % of the time, a ready one not drunk 2 %' in _TC.pack_push(_rec, 60.0, 3, 1.0, {'beat:foes': 200, 'beat:low': 100, 'beat:unfed': 4})[1], 'the potion mark in the minute')
 _rec = None
 for _i, (_on, _view) in enumerate(((3, {'shield': True, 'slow': True}), (3, {'shield': False, 'slow': False}), (0, {'shield': True, 'slow': True}), (3, None))):
     _rec, _ = _TC.pack_push(_rec, float(_i), _on, 1.0, {}, (), _view)

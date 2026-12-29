@@ -797,7 +797,7 @@ def pack_push(rec, now, on, taken, tally, foes=(), view=None):
     """O1266: the minute record of a story bot's fights: the most monsters on it, the most damage a second and what it cast and drank. -> (the
     record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. `view`: the helper's answer, for the share of
     the beats among monsters with the mana shield up and slowed. The run above had no count between two retreats, so the start of its pack is not known"""
-    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana')
+    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana', 'beat:foes', 'beat:low', 'beat:unfed')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
         used = {k: tally.get(k, 0) - rec['tally'].get(k, 0) for k in kinds}
@@ -806,6 +806,9 @@ def pack_push(rec, now, on, taken, tally, foes=(), view=None):
                 rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
             if rec.get('beats'):
                 line += '; shield up %d %%, slowed %d %% of the time' % (100 * rec['shield'] // rec['beats'], 100 * rec['slow'] // rec['beats'])
+            if used['beat:foes']:
+                line += '; under the potion mark %d %% of the time, a ready one not drunk %d %%' % (
+                    100 * used['beat:low'] // used['beat:foes'], 100 * used['beat:unfed'] // used['beat:foes'])
             if rec['on'] >= STORY_SWARM and rec.get('where'):
                 line += '; at the peak: ' + ', '.join('%s %s,%s' % w for w in rec['where'])
         rec = None
