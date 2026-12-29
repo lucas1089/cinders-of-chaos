@@ -319,7 +319,9 @@ local function onInfo(d)
   local lines = child(infoWindow, 'lines')
   lines:destroyChildren()
   for _, l in ipairs(M.infoLines(d)) do
-    local w = g_ui.createWidget('DescentText', lines)
+    local w = g_ui.createWidget('DescentWrap', lines)
+    w:setWidth(lines:getWidth())
+    w:setMarginBottom(4)
     w:setText(l.text)
     w:setColor(l.color)
   end

@@ -1032,6 +1032,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Choose a Boon"] = "Escolha uma bênção",
   ["Your embers: %s"] = "Suas brasas: %s",
   ["Descend"] = "Descer",
+  ["%s (free)"] = "%s (grátis)",
+  ["%s (1 sigil)"] = "%s (1 Sigil)",
   ["Weekly Descent"] = "Descida semanal",
   -- game_descent/descent.otui
   ["Curses"] = "Maldições",
