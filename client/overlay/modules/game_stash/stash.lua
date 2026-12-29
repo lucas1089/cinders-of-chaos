@@ -665,13 +665,13 @@ Stash.UpdateEmpty = function()
 	end
 	local search = Stash.UI.Search and Stash.UI.Search:getText() or ""
 	if #Stash.Data > 0 and search ~= "" then
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("No item matches the search."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("No item matches the search."),
 			hint = tr("Clear the search to see every item.")})
 	elseif #Stash.Data > 0 then
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Nothing in this tab."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("Nothing in this tab."),
 			hint = tr("Pick another tab, or All.")})
 	else
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Your stash is empty."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("Your stash is empty."),
 			hint = tr("Stow the supplies of your backpack to keep them here."),
 			action = tr("Stow Everything"), onAction = function() stashAll() end})
 	end

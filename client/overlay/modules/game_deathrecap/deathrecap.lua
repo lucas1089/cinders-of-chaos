@@ -166,7 +166,7 @@ local function renderRecap()
     end
     if none then
       window.emptyText:setVisible(false)
-      ES.show(window, { over = 'listFrame', title = tr('No death recorded yet.'),
+      ES.show(window, { over = 'listFrame', icon = '/images/chaos/kit/empty_death_recap.png', title = tr('No death recorded yet.'),
         hint = tr('When a monster or a player defeats you, the hits that did it show here.') })
     else
       ES.hide(window)
