@@ -372,6 +372,11 @@ function H.kitRefused(rules, id, class, level)
 	return "not for a " .. tostring(class)
 end
 
+-- O1308: a story bot that starts with nothing but what a player has (LT_OWN_GOLD=1): no test gold and no test potions
+function H.ownGold()
+	return H.storyWalk() and os.getenv("LT_OWN_GOLD") == "1"
+end
+
 -- a story bot's potion: the stock potion it bought while one is left, then the kit's Everfull flask (tier 1 heals far less than a
 -- potion of its level, and it never runs out)
 function H.storyPotion(line, everfull, count, level, stockId)

@@ -12604,6 +12604,24 @@ The prologue and Act I are unchanged. **Results of Acts II to VI from before O13
 | VI | Mystic | legs | glacier kilt (7896) | 40 | Krulmash (Act V) |
 | VI | Mystic | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
 
+**Act I on its own gold (O1308).** `-f own_gold=true` (off by default, Act I only; `LT_OWN_GOLD=1`, `testers.py setup | run --own-gold`, helper v105, TEST ONLY).
+Every other run gives an Act I bot 81,725 gold and 200 potions that no player has. With the option it starts with 5,300 gold and no bought potion:
+
+| Source | Gold |
+|---|---|
+| starter kit (`newplayer_config.lua` `gold`) | 500 |
+| the prologue's quest: 10 minutes of hunting income at level 15 (`campaign_config.lua` `quests.rewards`, `hunt_gold_config.lua`; `prologue_pay`) | 4,800 |
+
+The coins and loot of the prologue's kills are not in the sum. The kit's two Everfull flasks, the level gifts (20, 50 ...) and Act I's first unique stay as in the game.
+
+- No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
+- The bot goes to town under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
+  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step.
+- The report prints one line a bot (`own gold of Tester Aa: ...`): start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
+  costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
+- What a script pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The NPCs run in a Lua state of their own, so sales and purchases are the
+  difference of two purse reads at the counter. The coins looted are what no other line explains.
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".

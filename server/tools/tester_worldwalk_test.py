@@ -2119,6 +2119,53 @@ _c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0
 asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
 ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
 
+# O1308: Act I on its own gold
+eq(W.prologue_pay(), 4800, 'the pay of the prologue, from the game files: 10 minutes of hunting at level 15')
+_plain = (W.POTION_TIERS['health'][0], W.POTION_TIERS['mana'][0])
+for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), ((0, 0), 5300, 15, True, (25, 75)), ((0, 0), 470, 15, False, (6, 4)), ((0, 0), 40, 15, True, (0, 0)),
+                                          ((90, 100), 5300, 15, False, (10, 0)), ((100, 100), 5300, 15, True, (0, 0)), ((0, 0), 5300, 60, True, (25, 75))):
+    _o, _rows = W.own_order(_held, _gold, 10 ** 6, _lv, _shield)
+    eq((_o, sum(_o) <= 100, sum(n * r[3] for n, r in zip(_o, _rows)) <= _gold), (_want, True, True), 'one purchase of %s with %d gold' % (_held, _gold))
+    ok(_rows == _plain, 'the plain potions: the stronger do not fit the purse')
+eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
+eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
+eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 0, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
+                                                 ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
+   ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
+
+
+class OwnShop(CountedShop):
+    """a Loot Buyer that pays 700, once"""
+    async def shop_here(self, name, order, names=None):
+        if name == 'Buyer':
+            self.sold, self.gold = getattr(self, 'sold', 0) + 1, self.gold + (0 if getattr(self, 'sold', 0) else 700)
+            self.orders += ('sale',)
+            return {'window': True, 'bought': 0}
+        return await super().shop_here(name, order, names)
+
+
+W.OWN_GOLD[0] = True
+try:
+    _own = dict(_act1, buyer=dict(n='Buyer', x=1001, y=1000, z=7), gambler=dict(n='Gambler', x=1002, y=1000, z=7))
+    _c, _r = OwnShop('melee', held=(3, 0), gold=1000), {}
+    _c.level = 60
+    eq(asyncio.run(W.camp_supplies(_c, _c, W.new_state([], {}), _own, _r)), 'foot', 'a trip on its own gold')
+    eq((_c.orders[0], len(_c.orders)), ('sale', 2), 'the loot is sold before the one purchase, and no Gambler')
+    ok(0 < sum(_c.orders[1]) <= 100 and 0 <= _c.gold < 100, 'it buys what the purse pays: %s, %s left' % (_c.orders[1], _c.gold))
+    eq((_c.own_npc['sales'], _c.own_npc['potions'], _c.own_npc['doses']), (700, 1700 - _c.gold, list(_c.orders[1])), 'the books of the counter')
+    ok(not W.gear_due(_own, {}, _c), 'the Gambler is never due')
+    eq((W.restock_failed({'after': (1, 1), 'gold_left': 9000}), W.restock_move((0, 0), 0, {'gold': 0, 'at': 0}, 10, 15, True)), (False, 'hunt'), 'an empty bag ends nothing')
+    _c.purse = {'start': 5300, 'by': [['autoloot', 900, 0], ['campaign', 21800, 0], ['bestiary', 50, 0], ['gentledeath', 0, 30]], 'flask': {'health': 7, 'mana': 2}}
+    _c.purse_now, _c.own_npc = 5300 + 900 + 100 + 21800 + 50 - 30 + 700 - 1000, {'sales': 700, 'potions': 1000, 'doses': [12, 9]}
+    W.own_note(_c, (0, 0), 10, 100), W.own_note(_c, (0, 0), 20, 130), W.own_note(_c, (4, 0), 20, 160)
+    _b = W.own_books(_c)
+    eq([_b[k] for k in ('start', 'loot', 'sales', 'act', 'other', 'potions', 'gear', 'costs')], [5300, 1000, 700, 21800, 50, 1000, 0, 30], 'every coin has its line')
+    eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
+    ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
+finally:
+    W.OWN_GOLD[0] = False
+eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
+
 # O1266: potions drunk while the window is open are no failed delivery: the gold tells
 _b = lambda gold: {'bank': gold, 'money': 0}
 eq([W.delivered((100, 398), *x) for x in [((100, 400), (0, 2), 100, (None, None)), ((100, 397), (0, 2), 100, (_b(28113), _b(28013))),

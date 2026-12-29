@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 104
+HELPER_VERSION = 105
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -995,7 +995,7 @@ function commands.count(player, arg)
 	end
 	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
-	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n,
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n, purse = T.purseTold(player),
 		free = player:getFreeCapacity(), slots = bag and bag:getCapacity() - bag:getSize() or 0})
 end
 
@@ -5684,6 +5684,41 @@ function T.firstUnique(player, bag)
 	return out
 end
 
+-- O1308 (only with LT_OWN_GOLD): the gold every script gives or takes (the ledger of `paths`, T.wrapGold) and the Everfull drinks, counted a bot. The
+-- NPCs run in a Lua state of their own: what they pay and take is read by the bot from its purse (tester_worldwalk.py own_potions)
+T.purse = {}
+function T.purseOpen(player)
+	local name = player:getName()
+	T.ledgers[name] = {rows = {}}
+	T.wrapGold(rawget(_G, "Player"))
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}}
+	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
+		return
+	end
+	T.purseWatched = true
+	local amount = ChaosPotions.amount -- called once a line of every Everfull drink the server allowed (potions.lua)
+	function ChaosPotions.amount(who, target, kind, ...)
+		local p = T.purse[who:getName()]
+		if p and p.flask[kind] then
+			p.flask[kind] = p.flask[kind] + 1
+		end
+		return amount(who, target, kind, ...)
+	end
+end
+
+function T.purseTold(player)
+	local name = player:getName()
+	local p = T.purse[name]
+	if not p then
+		return nil
+	end
+	local by = {}
+	for _, r in ipairs(H.ledgerRows((T.ledgers[name] or {}).rows)) do
+		by[#by + 1] = {r.s, r.gain, r.loss}
+	end
+	return {start = p.start, by = by, flask = p.flask}
+end
+
 T.KIT_SLOTS = {weapon = CONST_SLOT_LEFT, offhand = CONST_SLOT_RIGHT, helmet = CONST_SLOT_HEAD, armor = CONST_SLOT_ARMOR, legs = CONST_SLOT_LEGS,
 	boots = CONST_SLOT_FEET}
 
@@ -5736,8 +5771,8 @@ local function supplies(player)
 		end
 		-- the kit's own gold counts in the test gold: a story bot never starts with more than before the kit
 		local kitGold = math.max(0, player:getMoney() - before)
-		gold = math.max(0, GOLD - kitGold)
-		supply = {kit = okK, kitGold = kitGold, gold = gold, health = SUPPLIES[1][2], mana = SUPPLIES[2][2]}
+		gold = H.ownGold() and 0 or math.max(0, GOLD - kitGold)
+		supply = {kit = okK, kitGold = kitGold, gold = gold, health = H.ownGold() and 0 or SUPPLIES[1][2], mana = H.ownGold() and 0 or SUPPLIES[2][2]}
 		T.supply[player:getName()] = supply
 	end
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
@@ -5760,7 +5795,7 @@ local function supplies(player)
 		local okS, set = pcall(T.actKit, player, bag)
 		supply.set = okS and set or not okS and {act = H.kitAct(), rows = {}, why = tostring(set)} or nil
 	end
-	for _, s in ipairs(SUPPLIES) do
+	for _, s in ipairs(H.ownGold() and {} or SUPPLIES) do
 		if bag then
 			bag:addItem(s[1], s[2])
 		else
@@ -5769,6 +5804,9 @@ local function supplies(player)
 	end
 	if player.setBankBalance then
 		player:setBankBalance(player:getBankBalance() + gold)
+	end
+	if H.ownGold() then
+		T.purseOpen(player)
 	end
 	player:setStorageValue(STORE + 1, 1)
 end

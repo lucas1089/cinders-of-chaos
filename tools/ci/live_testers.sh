@@ -18,6 +18,7 @@
 #   LT_STORY_ACT the act the server's bots start in (campaign-matrix.yml). 1 with LT_ONLY=story: every bot must hold its first unique at its first
 #                login, or the run stops at once with an error (O1303, testers.py --need-unique);
 #                2 to 6: every bot must wear the whole set of its act and class (O1307, --need-kit; tester_helper_core.lua H.ACT_KITS)
+#   LT_OWN_GOLD  1 with LT_STORY_ACT=1 (O1308): no test gold and no test potions, no Gambler; the bots start with what the prologue leaves a player
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
 #                queued at one NPC in run 50917783128)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
@@ -157,6 +158,7 @@ if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [ "${LT_STORY_ACT:-}" = 1 ]; then args+=(--need-unique); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [[ "${LT_STORY_ACT:-}" =~ ^[2-6]$ ]]; then args+=(--need-kit); fi
+if [ "${LT_OWN_GOLD:-}" = 1 ]; then args+=(--own-gold); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 # the login lines go to the job log as they are written, nothing else of the console does (its secrets are cut only at the end)

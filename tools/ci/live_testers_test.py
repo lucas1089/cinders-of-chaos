@@ -476,6 +476,7 @@ assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
 assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
 assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
+assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -593,6 +594,16 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn('::error::Act I: a bot does not hold its first unique, so the run stopped early. ' + line, p.stdout)
         self.assertTrue(os.path.isfile(os.path.join(out, 'live-testers-report.md')), 'the report is still written')
+
+    def test_own_gold(self):
+        """O1308: off by default, Act I only, and the same switch for the set-up, the helper and the bots"""
+        p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD='1')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn("LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}", wf)
+        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
+        self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
 
     def test_a_missing_piece_of_the_set_stops_the_job(self):
         line = 'bot login FAIL: Tester Aka, Mystic, level 240, hand: venom rod (item 26757), set of act 4: nothing worn, complete: NO, missing boots terra boots'

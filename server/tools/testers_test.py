@@ -450,6 +450,21 @@ _said, _stop, _n = _login_bot(True, None)
 eq(('not told by the helper' in _said, _stop), (True, True), 'a helper that never answers is no proof: the run stops')
 _said, _stop, _n = _login_bot(False, _without)
 eq((_said.startswith('bot login: '), _stop, _n), (True, False, 0), 'without --need-unique the line is only told')
+for _argv, _good in ((['setup', '--worldwalk', '--story-act', '1'], True), (['setup', '--worldwalk', '--story-act', '2'], False), (['run', '--worldwalk', '--only', 'story', '--closed'], True),
+                     (['run', '--closed'], False)):   # O1308
+    try:
+        eq((T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k', '--own-gold'] + _argv[1:]).own_gold, _good), (True, True), '--own-gold with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_good, '--own-gold' in str(_e)), (False, True), '--own-gold refused with ' + ' '.join(_argv))
+_fb = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_asked = []
+_fb.say, _fb.tally, _fb.own_read = _asked.append, {'potion:health': 12, 'potion:mana': 3}, (10, 5, 2, 3)
+_fb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+_fb.own_flask(100), _fb.own_flask(101)
+eq(_asked, ['!tester info'], 'ten health potions drunk since the read: the helper names the next one, asked once in 5 s')
+_fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
+_fb.own_flask(110)
+eq(len(_asked), 1, 'on the Everfull it asks no more')
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
 eq(('complete: yes' in _said, _stop, _n), (True, False, 0), 'the whole set of the act: the run goes on')

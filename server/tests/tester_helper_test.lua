@@ -605,6 +605,33 @@ do
 		ItemType, Game, RetentionLootCore, ChaosRetentionLootConfig, ChaosUniqueByName, ChaosMakeUnique = saved.IT, saved.G, saved.C, saved.cfg, saved.by, saved.mk
 		ITEM_ATTRIBUTE_ATTACK, RETURNVALUE_NOERROR = saved.atk, saved.ok
 	end
+	do -- O1308: Act I without test gold or test potions
+		ChaosNewPlayer = {giveKit = function(p) p.cash = (p.cash or 0) + 500 return true, {} end}
+		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
+		local savedPlayer = Player
+		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end,
+			addMoney = function(self, n) self.cash = self.cash + n return true end, removeMoney = function(self, n) self.cash = self.cash - n return true end}
+		local own = newbie(268439913, "Tester Own")
+		own.bank = 4800
+		events.TesterHelperLogin.onLogin(own)
+		local got = {}
+		for _, it in ipairs(own.log.items) do got[it[1]] = it[2] end
+		check(not got[7618] and not got[7620], "own gold: no test potion")
+		eq(own.bank + own.cash, 5300, "own gold: the prologue's pay and the kit's 500, nothing else")
+		local told = T.purseTold(own)
+		eq(told.start, 5300, "own gold: the start is told")
+		eq(#told.by, 0, "own gold: the start is no income")
+		eq(T.supply["Tester Own"].health, 0, "own gold: the supply says so")
+		Player.setBankBalance(own, 5900); Player.setBankBalance(own, 5850); Player.addMoney(own, 7); Player.removeMoney(own, 3)
+		local plus, minus = 0, 0
+		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
+		eq(plus, 1107, "own gold: every income of a script is counted")
+		eq(minus, 53, "own gold: and every cost")
+		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+		check(not H.ownGold(), "own gold is off unless asked")
+		events.TesterHelperLogout.onLogout(own)
+		Player, T.purseWatched, T.purse, T.ledgers["Tester Own"], T.goldWraps = savedPlayer, nil, {}, nil, nil
+	end
 	-- every other run: no kit
 	ChaosNewPlayer = {giveKit = function() kits[#kits + 1] = {"other"} return true, {} end}
 	for i, e in ipairs({{}, {LT_MODE = "checks", LT_ONLY = "rift_combat"}, {LT_MODE = "worldwalk", LT_ONLY = "foot"},

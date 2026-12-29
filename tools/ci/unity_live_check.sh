@@ -849,6 +849,7 @@ setup_tester_run() {
     [[ "$LT_STORY_ACT" =~ ^[0-6]$ ]] || die "LT_STORY_ACT: an act from 0 (the prologue) to 6"
     # the act's quest town is the bots' home (tester_worldwalk.story_start town_id): no --town 1 (run 50917783128, acts 2-6)
     placement+=(--story-act "$LT_STORY_ACT")
+    if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi   # O1308: the prologue's pay in place of the test gold; the helper reads it too
   else
     placement+=(--town 1)
   fi

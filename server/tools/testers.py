@@ -518,6 +518,8 @@ def setup(a):
         story = TWW.story_start(world, a.story_act) if world is not None else None
         if story is None:
             sys.exit('--story-act %d: no such story act with a quest town in the installed campaign world' % a.story_act)
+        if getattr(a, 'own_gold', False):
+            story['gold'] = TWW.prologue_pay()
         plan = [(cls, story['level']) for cls, _ in plan]
         positions = [tuple(story['temple']) for _ in plan]
         print('story act %d (%s): level %d, the temple of %s, %d bank gold' % (
@@ -3195,6 +3197,16 @@ class TesterBot(LT.Bot):
                 pause = min(120, pause * 2)  # the server is down or restarting: try again, slower each time
             await asyncio.sleep(pause * (0.5 + random.random()))
 
+    def own_flask(self, now):
+        """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
+        read, tally = getattr(self, 'own_read', None), getattr(self, 'tally', None) or {}
+        pots = (self.helper.get('info') or {}).get('potions') or {}
+        if read and now >= getattr(self, 'flask_at', 0) and any(
+                read[i] - (tally.get('potion:' + line, 0) - read[i + 2]) <= 0 and pots.get(line) not in TWW.EVERFULL_CLIENT_IDS
+                for i, line in enumerate(('health', 'mana'))):
+            self.flask_at = now + 5
+            self.say('!tester info')
+
     def login_told(self, data=None):
         """O1303: one line on the console at the bot's first login: name, class, level, the weapon in the hand, whether it is the expected unique.
         With --need-unique a bot without it stops the run (run() ends with NO_UNIQUE_EXIT); with --need-kit (O1307, Acts II to VI) one that does
@@ -4187,6 +4199,8 @@ class TesterBot(LT.Bot):
                 TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))
             if line:
                 self.results.log(self, 'do', line)
+        if story and TWW.OWN_GOLD[0]:
+            self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
         due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
         if not mana_first and due and self.cid:
@@ -11358,6 +11372,7 @@ def worldwalk_end(bots, results):
             extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
+            extra['own_gold'] = TWW.own_books(bot) if TWW.OWN_GOLD[0] else None
             extra['start_set'] = getattr(bot, 'start_set', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
@@ -11697,6 +11712,7 @@ def run(a):
         sys.exit('config.lua has clientGuardAllowDevKey = true: never on the live server; the testers refuse to run')
     if a.host.startswith('127.') and binds_only_global(cfg):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
+    TWW.OWN_GOLD[0] = bool(getattr(a, 'own_gold', False))   # O1308
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -11957,7 +11973,7 @@ def parse(argv):
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -12018,6 +12034,9 @@ def parse(argv):
     a.need_unique = flags['--need-unique']   # O1303: Act I of the campaign: a bot without its first unique in the hand ends the run at once
     if a.need_unique and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-unique is a run option of the story walk: run --worldwalk --only story --need-unique')
+    a.own_gold = flags['--own-gold']   # O1308: Act I on what a player has after the prologue: setup gives its pay, run keeps the purse rules (TWW.OWN_GOLD)
+    if a.own_gold and not (a.worldwalk and (a.cmd == 'setup' and a.story_act == 1 or a.cmd == 'run' and a.only == 'story')):
+        sys.exit('--own-gold goes with Act I: setup --worldwalk --story-act 1 --own-gold, then run --worldwalk --only story --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')
