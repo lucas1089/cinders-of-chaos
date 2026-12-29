@@ -20,9 +20,7 @@
    end
 --- a/modules/game_minimap/minimap.otui
 +++ b/modules/game_minimap/minimap.otui
-@@ -22,5 +22,8 @@
-     anchors.top: parent.top
-     anchors.horizontalCenter: parent.horizontalCenter
+@@ -24,3 +24,6 @@
      margin-top: 3
 -    image-source: /images/game/minimap/mapview-label
 +    !text: tr('Map View')
