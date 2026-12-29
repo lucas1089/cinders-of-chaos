@@ -761,13 +761,18 @@ local function raidStageTour(view, done)
     local window = rootWidget:recursiveGetChildById('raidWindow')
     return window and window:recursiveGetChildById(id)
   end
-  local function hasLootSprites()
+  local function countLootSprites()
     local strip = get('weekLootItems')
-    if not strip then return false end
+    if not strip then return 0 end
+    local right = strip:getX() + strip:getWidth()
+    local count = 0
     for _, item in ipairs(strip:getChildren()) do
-      if item:isVisible() and item:getItemId() > 0 then return true end
+      if item:isVisible() and item:getItemId() > 0 then
+        assert(item:getX() + item:getWidth() <= right, 'a loot sprite overflows the stage column')
+        count = count + 1
+      end
     end
-    return false
+    return count
   end
   local bosses = {
     {k = 'ulthar', n = 'Gravewarden Ulthar', l = true}, {k = 'morwen', n = 'Morwen the Ash-Sister', l = true},
@@ -813,7 +818,7 @@ local function raidStageTour(view, done)
     later(400, function()
       local actor = get('weekStage'):getChildById('actor')
       assert(actor:isVisible() and actor:getOutfit().type == 2131, 'Varkhul outfit is missing')
-      assert(hasLootSprites(), 'Varkhul has no reward sprites from the journal')
+      assert(countLootSprites() > 4, 'Varkhul is missing the full reward strip from the journal')
       holdStill(view, 'raid_stage_varkhul', 'Varkhul with the full boss list', journal)
     end)
   end
@@ -825,7 +830,7 @@ local function raidStageTour(view, done)
       local actor = stage:getChildById('actor')
       assert(actor:isVisible() and actor:getOutfit().type == 3528, 'Vhoss outfit is missing')
       assert(get('weekBossIntro'):getText() ~= '', 'Vhoss journal entry is missing')
-      assert(hasLootSprites(), 'Vhoss has no reward sprites from the journal')
+      assert(countLootSprites() > 0, 'Vhoss has no reward sprites from the journal')
       local notes, rewards = get('weekNotes'):getRect(), get('weekBossLoot'):getRect()
       assert(notes.y + notes.height <= rewards.y, 'Vhoss notes overlap the rewards')
       local r, box = actor:getRect(), stage:getRect()
@@ -869,7 +874,7 @@ local function raidStageTour(view, done)
     local stage = get('weekStage')
     local intro = get('weekBossIntro')
     return stage and stage:isVisible() and stage:getChildById('actor'):isVisible()
-      and intro:getText() ~= '' and hasLootSprites()
+      and intro:getText() ~= '' and countLootSprites() > 0
   end, 12000, function()
     -- The first-open help schedules its own popup 250 ms after opening the raid.
     later(400, function()
