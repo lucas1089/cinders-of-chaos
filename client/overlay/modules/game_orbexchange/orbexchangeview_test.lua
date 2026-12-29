@@ -95,7 +95,7 @@ eq(prev.placeFee, 500, 'orb-for-orb placing fee')
 req = V.form({ side = 'sell', qty = '3', price = '3.333333' }, 'fate', 'awakening', meta)
 eq(req.wantQty, 9, 'a seller rounds down (3 x 3.33 -> 9)')
 local r, why = V.form({ side = 'sell', qty = '', price = '5' }, 'fate', 'gold', meta)
-ok(r == nil and why:find('how many'), 'quantity missing')
+ok(r == nil and why:find('quantity'), 'quantity missing')
 r, why = V.form({ side = 'sell', qty = '2', price = '' }, 'fate', 'gold', meta)
 ok(r == nil and why:find('price'), 'price missing')
 r, why = V.form({ side = 'sell', qty = '2', price = '100' }, 'fate', 'gold', meta)
@@ -152,7 +152,7 @@ eq(#V.chart({ { h = 0, p = 100, v = 1 } }, 24, 240, 80), 2, 'one flat point')
 
 -- my orders
 local o = { id = 7, give = 'fate', giveQty = 10, want = 'gold', wantQty = 50000, given = 4, got = 20000, state = 'active', left = 90000 }
-eq(V.orderTitle(o, meta), '10 Orb of Fate for 50,000 gold', 'order title')
+eq(V.orderTitle(o, meta), '10 Orbs of Fate for 50,000 gold', 'order title')
 ok(V.orderSub(o, meta):find('4 / 10 given'), 'order progress text')
 ok(V.orderSub(o, meta):find('5,000 gold per Fate'), 'order ratio')
 ok(V.orderSub(o, meta):find('1d 1h left'), 'time left')
@@ -163,7 +163,7 @@ eq(V.orderPrice({ give = 'gold', giveQty = 13500, want = 'fate', wantQty = 3 }, 
 eq(V.orderPrice({ give = 'awakening', giveQty = 100, want = 'fate', wantQty = 4 }, meta), '25 Awakening per Fate', 'two orbs: the larger way round')
 eq(V.orderPrice({ give = 'fate', giveQty = 1, want = 'awakening', wantQty = 30 }, meta), '30 Awakening per Fate', 'two orbs the other way')
 eq(V.fillText({ ago = 120, gave = 'fate', gaveQty = 2, got = 'gold', gotQty = 9800, fee = 200 }, meta),
-  '2m ago: gave 2 Orb of Fate, got 9,800 gold (fee 200)', 'fill text')
+  '2m ago: gave 2 Orbs of Fate, got 9,800 gold (fee 200)', 'fill text')
 eq(V.fillText({ ago = 5, gave = 'fate', gaveQty = 1, got = 'gold', gotQty = 4900 }, meta), 'just now: gave 1 Orb of Fate, got 4,900 gold',
   'fill text now')
 eq(V.ago(30), 'now', 'ago now')

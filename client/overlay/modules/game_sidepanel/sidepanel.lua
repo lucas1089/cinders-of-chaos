@@ -90,7 +90,7 @@ local function refresh()
   for id, w in pairs(view.gear) do b.updateGearSlot(w, player, id) end
   view.capacity:setText(tostring(player:getFreeCapacity()))
   view.level:setText(tostring(player:getLevel()))
-  view.gold:setText(b.goldText())
+  view.gold:setText(b.goldText(true))
   local c, key, loot = b.currentBag()
   -- by id and page key: a loot sends the same bag again as a new object, and the page turned to stays (O1213)
   local shown = c and c:getId() .. '/' .. tostring(key)

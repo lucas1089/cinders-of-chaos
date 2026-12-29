@@ -74,6 +74,18 @@ local function child(id)
   return alive(window) and window:recursiveGetChildById(id) or nil
 end
 
+-- Combo boxes keep the option labels from when the page was built.
+local function refreshOptionLabels()
+  if not alive(window) then return end
+  syncing = true
+  local colour, font = child('colourCombo'), child('fontCombo')
+  colour:clearOptions()
+  font:clearOptions()
+  for _, mode in ipairs(L.MODES) do colour:addOption(tr(L.MODE_NAMES[mode]), mode) end
+  for _, step in ipairs(L.FONT_STEPS) do font:addOption(tr(L.FONT_NAMES[step]), step) end
+  syncing = false
+end
+
 local function refreshWindow()
   if not alive(window) then return end
   syncing = true
@@ -168,17 +180,16 @@ local function buildPage()
   end
   window = ui
   local colour = child('colourCombo')
-  for _, m in ipairs(L.MODES) do colour:addOption(tr(L.MODE_NAMES[m]), m) end
   colour.onOptionChange = function(_, _, data)
     if not syncing and data then A.setColourMode(data) end
   end
   local font = child('fontCombo')
-  for _, st in ipairs(L.FONT_STEPS) do font:addOption(tr(L.FONT_NAMES[st]), st) end
   font.onOptionChange = function(_, _, data)
     if not syncing and data then A.setFontStep(data) end
   end
   hooks = { onShow = function() refreshWindow() end }
   h.registerPage('access', hooks)
+  refreshOptionLabels()
   refreshWindow()
 end
 
@@ -186,9 +197,16 @@ function init()
   load()
   if rawget(_G, 'ChaosAccess') ~= ChaosAccess then _G.ChaosAccess = ChaosAccess end
   buildPage()
+  if ChaosLocale and ChaosLocale.watch then
+    ChaosLocale.watch('access-options', function()
+      refreshOptionLabels()
+      refreshWindow()
+    end)
+  end
 end
 
 function terminate()
+  if ChaosLocale and ChaosLocale.watch then ChaosLocale.watch('access-options', nil) end
   local h = host()
   if hooks and h and h.unregisterPage then pcall(h.unregisterPage, 'access', hooks) end
   hooks = nil

@@ -369,7 +369,7 @@ ChaosKitMainWindow
         anchors.top: parent.top
         anchors.left: parent.left
         width: 200
-        height: 14
+        height: 18
         !text: tr('Last price')
 
       OrbxText
@@ -452,7 +452,7 @@ ChaosKitMainWindow
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        height: 14
+        height: 18
         !text: tr('Last trades')
 
       UIWidget
@@ -530,17 +530,9 @@ ChaosKitMainWindow
         max-length: 10
 
       OrbxDim
-        id: qtyUnit
-        anchors.verticalCenter: qtyEdit.verticalCenter
-        anchors.left: qtyEdit.right
-        margin-left: 6
-        width: 76
-        height: 16
-
-      OrbxDim
         id: priceCaption
         anchors.verticalCenter: qtyEdit.verticalCenter
-        anchors.left: qtyUnit.right
+        anchors.left: qtyEdit.right
         margin-left: 6
         text-auto-resize: true
         !text: tr('Price each')

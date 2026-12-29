@@ -227,8 +227,8 @@ local function swapPlaceholder(map, w)
   if pcall(w.setPlaceholder, w, new) then pcall(function() w.chaosPlaceholder = new end) end
   return 1
 end
-function M.relabel(from, to)
-  local root = g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
+function M.relabel(from, to, subtree)
+  local root = subtree or g_ui and g_ui.getRootWidget and g_ui.getRootWidget()
   if not root then return 0 end
   local other = (from ~= 'en' and from) or (to ~= 'en' and to) or nil
   local map = L.relabelMap(other and M.tables[other], from, to)
