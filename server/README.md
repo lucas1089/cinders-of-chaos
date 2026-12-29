@@ -12689,6 +12689,11 @@ confirmed, failed or not confirmed; a place that fails here makes the run FAIL. 
 Run 52334227548 (2026-12-28, no `clear` yet) ended FAIL: 235 of 270 ok, 35 skipped, 14 of them confirmed and 21 "no path", all in the
 Confins 2 to 5. The map had a route to each; the bots stood boxed in by monsters. Such a walk now takes the pack off the way (`campaign
 clear`) and goes on, and a place that fails with no monster in the way is a fault of the map or the walk.
+Run 52406017053 (2026-12-29) with it: PASS, 223 of 223, 43 of them on the second look.
+The portals of the first city's square (O1216, places `portal.court` and `portal.roulettes`) are targets since then, kind `court`.
+A portal that always stands must answer the step: the hideout and the memorial lead away, the guild hall leads in or says why not, the
+Descent and the raid open their window. An event's portal stands only while its event runs, so there the walk checks the way to its bay.
+The hall of the roulettes is entered by its portal and left by the one inside.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice
