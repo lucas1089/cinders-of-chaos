@@ -768,9 +768,7 @@ local function dungeonsStageTour(view, done)
     ProtocolGame.onExtendedOpcode(proto, 109, json.encode({ action = action, data = data }))
   end
   local plan = {
-    { 7, 'stage_pick' }, { 7, 'stage_queued', true }, { 11, 'stage_small_boss' },
-    { 7, 'stage_locked', false, true }, { 15, 'stage_ysmera' }, { 10, 'stage_weekly' }, { 13, 'stage_chest_limit' },
-    { 7, 'stage_open_difficulties' }, { 12, 'stage_long_title' },
+    { 4, 'stage_level' }, { 9, 'stage_level_locked' },
   }
   local i = 0
   local function step()
@@ -802,37 +800,24 @@ local function dungeonsStageTour(view, done)
       end
       assert(get('queueWaiting'):isVisible() == (shot[3] == true), 'waiting timer shown outside the queue')
       assert(get('queueDungeon'):isVisible() == (shot[3] == true), 'queued dungeon shown outside the queue')
-      if shot[1] == 7 then
-        assert(get('reqLevel'):getText():find('1300', 1, true), 'the minimum level is abbreviated')
-        assert(checked:getChildById('level'):getText():find('1300', 1, true), 'the rail level is abbreviated')
-      end
-      if shot[2] == 'stage_open_difficulties' then
-        for index = 1, 4 do
-          assert(get('difficulties'):getChildByIndex(index):isEnabled(), 'an expected difficulty is locked')
+      local firstY, lastY
+      for id = shot[2] == 'stage_level' and 4 or 8, shot[1] do
+        local shown = get('dungeon' .. id)
+        local rect = shown:getRect()
+        assert(rect.y >= rail.y - 1 and rect.y + rect.height <= rail.y + rail.height + 1, 'card clipped: ' .. id)
+        if id == 4 then
+          assert(shown:getChildById('level'):getText() == tr('Level %s+', '600'), 'wrong level caption')
+          assert(not shown:getChildById('lock'):isVisible(), 'a level-600 card is locked')
+        else
+          assert(shown:getChildById('lock'):isVisible(), 'no level lock: ' .. id)
+          assert(shown:getChildById('queue'):getText() == tr('Queue: Locked'), 'wrong locked queue caption: ' .. id)
         end
+        firstY = firstY or rect.y
+        lastY = rect.y + rect.height
       end
-      if shot[2] == 'stage_long_title' and view.id == 'desktop' then
-        assert(get('bannerTitle'):getHeight() == 58, 'the longest title fell back to the compact size')
-      end
-      assert(get('stageBossName'):isVisible(), 'no canonical boss name from the server')
-      local boss = get('actor')
-      local outfit = boss:getOutfit()
-      assert(boss:isVisible() and ((outfit.type or 0) > 0 or (outfit.auxType or 0) > 0),
-        'no usable boss outfit from the server')
-      assert(get('stageTagline'):isVisible(), 'no tagline for dungeon ' .. shot[1])
-      assert(get('difficulties'):getChildByIndex(6):getChildById('lockImg'):isVisible(), 'locked difficulty missing')
-      assert(not shot[3] or get('queueButton'):getText() == tr('Leave queue'), 'leave action missing')
-      if shot[4] then
-        local locked = get('difficulties'):getChildByIndex(6):getRect()
-        m.previewDifficulty({ x = locked.x + 10, y = locked.y + 10 })
-        assert(get('difficultySummary'):getText():find(tr('Locked'), 1, true), 'locked bonuses are not shown')
-        assert(get('queueButton'):getText() == tr('Join'), 'a locked preview changed the queue action')
-      end
+      log(('line crop %s/%s %d,%d,%d,%d'):format(view.id, shot[2], card.x, firstY, card.width, lastY - firstY))
       hideById('howWindow')
-      local stage, actor = get('stage'):getRect(), boss:getRect()
-      log(('stage position %s/%s box=%d,%d,%d,%d boss=%d,%d,%d,%d'):format(
-        view.id, shot[2], stage.x, stage.y, stage.width, stage.height, actor.x, actor.y, actor.width, actor.height))
-      holdStill(view, shot[2], 'real server list and detail; controlled queue state', step)
+      holdStill(view, shot[2], 'live labels for the level 1500 character', step)
     end)
   end
   closeStrayWindows()
