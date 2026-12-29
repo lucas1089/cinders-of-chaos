@@ -333,11 +333,11 @@ jobs:
           name: ${{ env.ARTIFACT_NAME }}
           # the stills, their index, the ref and the client log (account and password cut out) only
           path: |
-            ${{ runner.temp }}/ui-tour/stills
-            ${{ runner.temp }}/ui-tour/index.json
+            ${{ runner.temp }}/ui-tour/*/stills
+            ${{ runner.temp }}/ui-tour/*/index.json
             ${{ runner.temp }}/ui-tour/ref.txt
-            ${{ runner.temp }}/ui-tour/client-log.txt
-            ${{ runner.temp }}/ui-tour/entry-failure.txt
-            ${{ runner.temp }}/ui-tour/tour.mp4
+            ${{ runner.temp }}/ui-tour/*/client-log.txt
+            ${{ runner.temp }}/ui-tour/*/entry-failure.txt
+            ${{ runner.temp }}/ui-tour/*/tour.mp4
           if-no-files-found: warn
           retention-days: 30
