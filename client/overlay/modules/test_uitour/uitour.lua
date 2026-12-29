@@ -755,6 +755,58 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function raidStageTour(view, done)
+  local m = modules.game_raid
+  local function get(id)
+    local window = rootWidget:recursiveGetChildById('raidWindow')
+    return window and window:recursiveGetChildById(id)
+  end
+  local bosses = {
+    {k = 'ulthar', n = 'Gravewarden Ulthar', l = true}, {k = 'morwen', n = 'Morwen the Ash-Sister', l = true},
+    {k = 'colossus', n = 'The Marrow Colossus'}, {k = 'hexmaw', n = 'Vhoss the Hexmaw'},
+    {k = 'sovereign', n = 'Varkhul the Ashen Sovereign'},
+  }
+  local saved = {
+    {id = 731, leader = 'Tester Aka', done = 2, killed = {true, true, false, false, false}, next = bosses[3].n},
+    {id = 732, leader = 'Tester Bia', done = 1, killed = {true, false, false, false, false}, next = bosses[2].n, open = true},
+    {id = 733, leader = 'Tester Cai', done = 0, killed = {false, false, false, false, false}, next = bosses[1].n},
+  }
+  local function journal()
+    m.showTab('journal')
+    later(400, function()
+      assert(get('list'):getChildCount() > 0, 'boss journal did not render')
+      holdStill(view, 'raid_stage_journal', 'boss journal', function()
+        m.showTab('vendor')
+        holdStill(view, 'raid_stage_vendor', 'raid vendor', function() m.hide(); done() end)
+      end)
+    end)
+  end
+  local function savedRaids()
+    m.receive({action = 'info', data = {show = true, level = 1500, minLevel = 800, maxPlayers = 15, marks = 16,
+      cur = 'tokens', lock = {bosses = bosses, looted = 2, total = 5, reset = 57600}, saved = saved}})
+    local list = assert(get('savedRaids'), 'saved raid list missing')
+    assert(get('startButton'):isEnabled(), 'new raid cannot be opened with saved entries')
+    later(400, function()
+      assert(list:getChildCount() == 3, 'three saved raids did not render')
+      assert(get('savedScroll'):getMaximum() > 0, 'saved list cannot scroll')
+      local rail = get('weekBosses')
+      local choice = rail:getChildByIndex(3)
+      signalcall(choice.onClick, choice)
+      holdStill(view, 'raid_stage_saved', 'three saved raids, boss three, continue and join', journal)
+    end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  m.toggle()
+  waitFor(function()
+    local stage = get('weekStage')
+    return stage and stage:isVisible() and stage:getChildById('actor'):isVisible()
+  end, 12000, function()
+    hideById('howWindow')
+    holdStill(view, 'raid_stage_week', 'real server raid and personal loot', savedRaids)
+  end, function() error('the server did not open the raid stage') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1162,6 +1214,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.raid_stage then return raidStageTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
