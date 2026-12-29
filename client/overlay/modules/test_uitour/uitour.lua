@@ -788,10 +788,13 @@ local function modeStageTour(view, done)
       end
       return true
     end, 12000, function()
-      hideById('howWindow')
-      holdStill(view, step.shot, 'activity stage and its existing controls', function()
-        mod[step.close]()
-        later(250, nextMode)
+      -- Wait for the first-open help before closing it and taking the screenshot.
+      later(400, function()
+        hideById('howWindow')
+        holdStill(view, step.shot, 'activity stage and its existing controls', function()
+          mod[step.close]()
+          later(250, nextMode)
+        end)
       end)
     end, function() error(step.id .. ' did not open with its description') end)
   end
