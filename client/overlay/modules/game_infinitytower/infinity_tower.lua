@@ -765,9 +765,32 @@ local function rewardItemsText(items)
   return table.concat(parts, ', ')
 end
 
+local function populateFloorPreview(floorRewards)
+  local panel = infinityTowerWindow:recursiveGetChildById('floorPreview')
+  local caption = infinityTowerWindow:recursiveGetChildById('floorPreviewCaption')
+  local items = type(floorRewards) == 'table' and floorRewards.first
+  items = type(items) == 'table' and items or {}
+  local shown = false
+  for i, slot in ipairs(panel:getChildren()) do
+    local entry = type(items[i]) == 'table' and items[i] or nil
+    local id, count = entry and tonumber(entry.id), entry and tonumber(entry.count)
+    local visible = id and id > 0 and count and count > 0
+    slot:setVisible(visible == true)
+    if visible then
+      local item = slot:getChildById('item')
+      item:setItemId(id)
+      item:setItemCount(count)
+      slot:setTooltip(tostring(entry.name or ''))
+      shown = true
+    end
+  end
+  caption:setVisible(shown)
+end
+
 -- the next milestone floor of the tower and what it pays (floorRewards of the server payload, O144)
 function populateNextReward(floorRewards)
   if not infinityTowerWindow then return end
+  populateFloorPreview(floorRewards)
   local label = infinityTowerWindow:recursiveGetChildById('nextRewardLabel')
   if not label then return end
   if not floorRewards or not floorRewards.nextFloor then

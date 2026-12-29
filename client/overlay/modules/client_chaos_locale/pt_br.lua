@@ -1655,6 +1655,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Next Try Available: Ready Now!"] = "Próxima tentativa: pronta agora!",
   ["Next reward: --"] = "Próxima recompensa: --",
   ["Next reward: floor %s"] = "Próxima recompensa: andar %s",
+  ["First clear this season"] = "Primeira conclusão nesta temporada",
   ["First clear this season: %s"] = "Primeira conclusão nesta temporada: %s",
   ["Every clear: %s"] = "A cada conclusão: %s",
   -- game_infinitytower/infinity_tower.otui
