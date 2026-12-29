@@ -12914,12 +12914,15 @@ ITEMS665 = '''<?xml version="1.0"?>
 	<item id="904" name="arodis wand"><attribute key="weaponType" value="wand"/></item>
 	<item id="905" name="stone"><attribute key="weight" value="5"/></item>
 	<item id="906" name="sanguine hatchet"><attribute key="weaponType" value="axe"/><attribute key="elementFire" value="73"/><attribute key="attack" value="13"/></item>
+	<item id="907" name="stone floor" />
+	<item id="908" article="the" name="scorcher"><attribute key="weaponType" value="wand"/></item>
 </items>
 '''
 WEAPONS665 = '''<?xml version="1.0"?>
 <weapons>
 	<wand id="903" level="250" mana="22" min="106" max="130" type="fire"> <!-- Eldritch Wand --> </wand>
 	<wand id="904" level="400" mana="28" min="191" max="219" type="energy"> <!-- Arodis Wand --> </wand>
+	<wand id="908" level="1" mana="1" min="3" max="7" type="fire"> <!-- The Scorcher --> </wand>
 </weapons>
 '''
 
@@ -12978,6 +12981,8 @@ class Power665(unittest.TestCase):
         self.assertEqual(self.stats[902]['type'], 'distance')
         self.assertEqual(self.stats[903]['wand'], 118.0, 'the mean of the wand\'s min and max')
         self.assertNotIn(905, self.stats, 'an item that is no weapon')
+        self.assertNotIn(907, self.stats)
+        self.assertEqual(self.stats[908]['wand'], 5.0, 'O1266: a weapon right after an item closed in its own tag')
         self.assertEqual(self.W.load_weapon_stats(os.path.join(self.dir, 'nothing')), {})
 
     def test_what_a_weapon_is_worth_to_a_class(self):

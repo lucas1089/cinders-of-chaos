@@ -26,7 +26,7 @@
 local OPCODE = 229
 -- the first three places: kit tokens rank.gold / rank.silver / rank.bronze (UI revamp batch 9)
 local RANK_COLOR = { '#e8b84a', '#a8b4c8', '#c87a3a' }
-local ROW_BG, ROW_ALT, ROW_SELECTED = '#26201b', '#2a231d', '#3a1d0e'
+local ROW_BG, ROW_ALT = '#26201b', '#2a231d'
 
 local window
 local meta             -- last meta received
@@ -291,6 +291,7 @@ function toggleClassPopup()
     end
     local isChosen = tostring(r.key) == tostring(chosen)
     row:setChecked(isChosen)
+    row.selectionLine:setVisible(isChosen)
     if isChosen then
       row.label:setColor('#ec8233')
       chosenRow = row
@@ -353,10 +354,12 @@ end
 
 -- ---------------------------------------------------------------- rows
 local function selectRow(row)
+  local kit = rawget(_G, 'ChaosKit')
+  local selected = kit and kit.color('surface.active', '#332b23') or '#332b23'
   for i, w in ipairs(rowWidgets) do
     local on = w == row
     w.mark:setVisible(on)
-    w:setBackgroundColor(on and ROW_SELECTED or (i % 2 == 0 and ROW_ALT or ROW_BG))
+    w:setBackgroundColor(on and selected or (i % 2 == 0 and ROW_ALT or ROW_BG))
   end
   selectedName = row and row.lbName or nil
 end
@@ -384,8 +387,8 @@ local function createRow(r, b, own)
   local value, cls, tip
   if b.weekly then
     value = valueText(r.value, b)
-    tip = valueText(r.value, b, true) .. ' ' .. text(b.value):lower()
-    if b.count then tip = tip .. string.format('  -  %s: %s', text(b.count), exact(r.count)) end
+    tip = valueText(r.value, b, true) .. ' ' .. tr(text(b.value)):lower()
+    if b.count then tip = tip .. string.format('  -  %s: %s', tr(text(b.count)), exact(r.count)) end
   else
     value = tostring(tonumber(r.level or r.value) or 0)
   end
@@ -429,6 +432,12 @@ end
 local function syncPager()
   page, pages = ClassPick.pages(page, pages)
   local state = ClassPick.pager(page, pages)
+  local hasResults = #rowWidgets > 0 or pages > 1
+  window.firstButton:setVisible(hasResults)
+  window.prevButton:setVisible(hasResults)
+  window.nextButton:setVisible(hasResults)
+  window.lastButton:setVisible(hasResults)
+  window.pageCombo:setVisible(hasResults)
   window.firstButton:setEnabled(state.first)
   window.prevButton:setEnabled(state.prev)
   window.nextButton:setEnabled(state.next)
@@ -502,12 +511,12 @@ local function showBoard()
   page, pages = ClassPick.pages(current.page, current.pages)
   syncPager()
 
-  window.header.value:setText(text(b.value) ~= '' and text(b.value) or tr('Value'))
+  window.header.value:setText(tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Value'))
   window.header.cls:setText(tr('Class'))
   window.header.guild:setText(tr('Guild'))
 
   showPodium(ClassPick.podium(current.podium, rows, page), b, function(r)
-    if b.weekly then return valueText(r.value, b, true) .. ' ' .. text(b.value):lower() end
+    if b.weekly then return valueText(r.value, b, true) .. ' ' .. tr(text(b.value)):lower() end
     return tr('level %d', tonumber(r.level or r.value) or 0)
   end)
 
@@ -555,7 +564,7 @@ local function showBoard()
       line2 = tr('Hardcore characters that died, highest level first, with what killed them.')
     end
   end
-  setInfo(text(b.info), line2, hint)
+  setInfo(tr(text(b.info)), line2, hint)
 
   window.emptyText:setText(b.weekly and tr('No scores on this board yet this week.') or tr('No characters of this class yet.'))
   window.emptyText:setVisible(#rows == 0)
@@ -565,7 +574,7 @@ local function showBoard()
   if own then
     if b.weekly then
       ownText = tr('Your rank: #%d of %d   -   %s: %s', tonumber(own.rank) or 0, tonumber(current.total) or 0,
-        text(b.value) ~= '' and text(b.value) or tr('Score'), valueText(own.value, b, true))
+        tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Score'), valueText(own.value, b, true))
       if b.count then ownText = ownText .. string.format('   -   %s: %s', text(b.count), exact(own.count)) end
     else
       ownText = tr('Your rank: #%d   -   level %d', tonumber(own.rank) or 0, tonumber(own.value) or 0)
@@ -670,7 +679,7 @@ local function syncCombo(key)
   comboFilling = true
   pcall(function() combo:setCurrentOptionByData(key, true) end)
   comboFilling = false
-  combo:setTooltip(b and (b.weekly and tr('Weekly: %s', text(b.info)) or text(b.info)) or '')
+  combo:setTooltip(b and (b.weekly and tr('Weekly: %s', tr(text(b.info))) or tr(text(b.info))) or '')
 end
 
 -- the weekly boards (Category dropdown) or the Records view (category tabs)
@@ -863,7 +872,6 @@ local function showRecords(data)
   local rows = rowsOf(data.rows)
   local c = RecordsView.category(rmeta, rcat)
   page, pages = 1, 1
-  syncPager()
   window.header.cls:setText(tr('Class'))
   window.header.guild:setText(tr('Date'))
   local podium = {}
@@ -892,7 +900,7 @@ local function showRecords(data)
     window.emptyText:setText(tr('No boss has fallen yet this season.'))
   else
     local b = rBoardMeta() or { name = '?' }
-    window.header.value:setText(text(b.value) ~= '' and text(b.value) or tr('Best'))
+    window.header.value:setText(tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Best'))
     for _, r in ipairs(rows) do
       local rank = tonumber(r.rank) or 0
       local party = tonumber(r.party) or 1
@@ -910,6 +918,7 @@ local function showRecords(data)
     showPodium(podium, b, function(r) return RecordsView.valueText(r.value, b.format) end)
   end
   if data.isMine or data.isFirsts then showPodium({}, nil, nil) end
+  syncPager()
   window.emptyText:setVisible(#rows == 0)
   window.ownLabel:setTooltip(tr('Weekly top 3 of every board: the %s title and the %s name plate badge for a week. Ties go to the earlier time.',
     text(c and c.title or tr('category')), text(rmeta.badge)))

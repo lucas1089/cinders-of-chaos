@@ -572,38 +572,25 @@ local function findNode(n, id)
   end
 end
 local OWN_LAYOUT = {
-  -- game_dungeons: DungeonsView.layoutFor picks full / medium / short by the room under the menu bar (dungeons.lua
-  -- fitScreen, on show and on a resize); windowOps and tileOps are what it sets
   dungeonsWindow = function(rw, rh)
-    if not DungeonsView then dofile(MOD .. 'game_dungeons/dungeonsview.lua') end
-    local V = DungeonsView
-    local key = V.layoutFor(rh, BAR_H)
-    return V.LAYOUTS[key].width, V.LAYOUTS[key].window, function(w)
-      for _, op in ipairs(V.windowOps(key)) do
-        local n = findNode(w, op.id)
-        eq(n ~= nil, true, 'dungeons layout: ' .. op.id .. ' is in the window')
-        if n then
-          if op.height then n.fixedH = op.height end
-          if op.marginTop then n.margin.top = op.marginTop end
-          if op.marginBottom then n.margin.bottom = op.marginBottom end
-          if op.visible ~= nil then n.visible = op.visible end
-        end
-      end
-      local tiles = V.tileOps(key)
-      for _, tile in ipairs(findNode(w, 'difficulties').children) do
-        tile.fixedH = tiles.height
-        local icon = tile.children[1]
-        icon.fixedH, icon.visible, icon.margin.top = tiles.icon.height, tiles.icon.visible, tiles.icon.marginTop
+    if not DungeonStage then dofile(MOD .. 'game_dungeons/dungeonstage.lua') end
+    local layout = DungeonStage.layout(rw, rh, BAR_H, false)
+    return layout.width, layout.height, function(w)
+      findNode(w, 'filterRow').fixedW = layout.rail
+      findNode(w, 'dungeonsRail').fixedW = layout.rail
+      local panel = findNode(w, 'difficulties')
+      panel.fixedH = layout.tileHeight
+      for _, tile in ipairs(panel.children) do
+        tile.fixedW, tile.fixedH = layout.tileWidth, layout.tileHeight
       end
     end
-  end,
-}
+  end,}
 
 -- windows too wide to stand beside the plate whose fixed rows cannot give the rows to fit under it at 1280 x 720 (about
 -- 490 rows between the plate and the globes): the fit of the room under the bar is kept and they cover the plate's lower
 -- edge. professions: four profession rows of 64 px and the gather list would keep under a row; lootfilter: its two
 -- filter cards; supports: the rune box and socket panel at their floor; community: the Brazier's week list has no
--- scroll; dungeons: its own layouts (DungeonsView.layoutFor); riftatlas: the node card and totals at their floor. An
+-- scroll; dungeons: its own layouts (DungeonStage.layout); riftatlas: the node card and totals at their floor. An
 -- entry goes when its window fits.
 local UNDER_PLATE_NO = { professionsWindow = true, lootFilterWindow = true, supportsWindow = true, communityWindow = true,
   dungeonsWindow = true, riftAtlasWindow = true }

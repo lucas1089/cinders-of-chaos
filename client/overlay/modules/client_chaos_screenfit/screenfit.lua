@@ -338,6 +338,8 @@ end
 -- mobileFit); without it a phone is left to its $mobile rules
 local function fitHeight(w, force, override)
   if fitting or not alive(w) or not topLevel(w) or (isMobile() and not override) or KEEP_PLACE[w:getId()] then return false end
+  -- Dungeons fits the whole stage under the top menu before opening.
+  if w:getId() == 'dungeonsWindow' then return false end
   local root = g_ui.getRootWidget()
   if not root then return false end
   local st = w.chaosFit

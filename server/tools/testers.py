@@ -378,11 +378,13 @@ def pbkdf2_hash(password, iterations):
 LEVELS = (30, 100, 250, 500, 750, 1000, 1250, 1500, 1750, 2000)
 
 
-def plan_bots(count, classes, levels):
+def plan_bots(count, classes, levels, story=False):
     """[(class, level)] of the testers: the levels in turn, so every band gets count / len(levels) of them whatever
     the number of classes, and the classes shifted by one each round, so a band does not get the same classes (the
     load test's assign() fills the bands class by class: 100 testers over 15 classes never reached the last bands)"""
     wheel = [name for name, w in classes for _ in range(w)]
+    if story:   # O1266: every story bot starts at the level of its act: the classes in turn (six bots over three classes got one Warrior)
+        return [(wheel[i % len(wheel)], levels[i % len(levels)]) for i in range(count)]
     plan = [(wheel[(i + i // len(levels)) % len(wheel)], levels[i % len(levels)]) for i in range(count)]
     # the shift skips classes (21 testers over 21 classes left 3 out): with at least one tester a class, a class seen
     # twice gives its later place to a class not seen yet, in the same band
@@ -496,7 +498,7 @@ def setup(a):
         if not temples:
             sys.exit('no temple marks in data/chaos_poi.lua (install step poi)')
         spawns = sorted(__import__('glob').glob(os.path.join(data, 'world', '*-spawn.xml')))[:1]
-    plan = plan_bots(a.count, classes, levels)
+    plan = plan_bots(a.count, classes, levels, getattr(a, 'story_act', -1) >= 0)
     index = LT.spawn_index(LT.read_text(spawns[0])) if spawns else None
     centres = None
     pool = os.path.join(data, 'scripts', 'chaos', 'bounty_pool.lua')
@@ -1242,9 +1244,7 @@ class CheckIO(KeyIO):
         """buys from the NPC whose trade window is open (a person presses Buy)"""
         if self.alive():
             n0 = self.bot.recent_n
-            self.bot.conn.send(TC.buy_packet(int(item_id), 0, int(amount)))
-            await self.bot.conn.w.drain()
-            await asyncio.sleep(1.0)   # O656: the server's lines of the purchase ("You do not have enough money", "Thanks for buying") come back to the check
+            await TC.paced_buy(self.bot, item_id, 0, amount, asyncio.sleep)   # O656: the server's lines of the purchase ("You do not have enough money", "Thanks for buying") come back to the check
             new = min(self.bot.recent_n - n0, len(self.bot.recent))
             return list(self.bot.recent[-new:]) if new > 0 else []
         return []
@@ -1841,11 +1841,10 @@ class JourneyIO(CheckIO):
                 # Each trade packet buys at most one stack.
                 while amount > 0 and self.alive():
                     batch = min(amount, 100)
-                    bot.conn.send(TC.buy_packet(item['id'], item['sub'], batch))
-                    await bot.conn.w.drain()
+                    if not await TC.paced_buy(bot, item['id'], item['sub'], batch, self.sleep):
+                        break
                     bought += batch  # requested quantity, not confirmation
                     amount -= batch
-                    await self.sleep(0.7)
             bot.conn.send(b'\x7c')
         elif not bot.nothing_to_sell:
             bot.results.count('failures', 'journey: no trade window from %s (%s)' % (name, trade_miss(bot)), bot)
@@ -1983,8 +1982,8 @@ class ExploreIO(JourneyIO):
             self.skirmish_steps = getattr(self, 'skirmish_steps', 0) + 1
             # O1190: with STORY_PACK or more on it no step at all, but for STORY_HOLDS fights in a row that made them no fewer.
             hold = on >= TC.STORY_PACK and getattr(self, 'skirmish_holds', 0) < TC.STORY_HOLDS
-            if not self.story() or on < TC.STORY_FEW or (
-                    not hold and on <= getattr(self, 'skirmish_left', 0) and self.skirmish_steps < TC.STORY_TOW):
+            if not self.story() or on < TC.STORY_FEW or (self.skirmish_steps < (TC.PRESS_TOW if self.melee_press() else TC.STORY_TOW) and (
+                    self.pressing() or not hold and on <= getattr(self, 'skirmish_left', 0))):
                 return
         self.skirmish_waited = True
         before = getattr(self, 'skirmish_left', 0)
@@ -2004,9 +2003,106 @@ class ExploreIO(JourneyIO):
         self.kite_n = 0
         self.bot.retreat_boxed = None
 
+    def hard_hit(self):
+        """O1266: it loses this fight on its health (TC.hard_hit). A shield bot has its mana marks"""
+        bot = self.bot
+        if not self.story() or not hasattr(bot, 'mana_role') or bot.mana_role() == 'shield':
+            return False
+        now, level = self.now(), TC.potion_level(bot.helper.get('info') if isinstance(getattr(bot, 'helper', None), dict) else None, getattr(bot, 'level', None))
+        if bot.mana_role() != 'melee':
+            return TC.hard_hit(TC.fight_rates(bot, now)[0], getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
+        taken = TC.hit_rate(bot, now)
+        hard = TC.hard_hit(taken, getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
+        self.losing = TC.still_losing(self.losing, hard, None if self.foes_now() is None else self.foes_on(), taken, level, getattr(bot, 'health_max', None))
+        if not self.losing:
+            bot.stepped_back = False
+        return self.losing
+
+    losing = False   # hard_hit of a melee class, with its memory (TC.still_losing)
+
+    def lost_fight(self):
+        """hard_hit of a melee class only: the rules a class that kills from afar does not need"""
+        return hasattr(self.bot, 'mana_role') and self.bot.mana_role() == 'melee' and self.hard_hit()
+
+    def pressing(self):
+        """O1266: it has stepped back often enough round here (TC.press_on): it walks on between two fights, whatever follows it"""
+        return self.story() and not self.hard_hit() and TC.press_on(getattr(self, 'retreat_spots', None), getattr(self.bot, 'last_pos', None), self.now(),
+                                            getattr(self, 'fight_spots', None))
+
+    def melee_press(self):
+        """O1266: a melee class that presses on in good health: short fights and more steps between them, as a person runs through a nest of archers"""
+        bot = self.bot
+        return (hasattr(bot, 'mana_role') and bot.mana_role() == 'melee' and (getattr(bot, 'health', None) or 0) > TC.STORY_PACK_POOL
+                and self.pressing())
+
     async def skirmish(self):
         """the wait of finish_skirmish: until the fight signal clears, at most STORY_SKIRMISH seconds (12 outside the story)"""
-        for i in range(TC.STORY_SKIRMISH if self.story() else 12):
+        began, at = self.now(), getattr(self.bot, 'last_pos', None)
+        await self.chase_fight(True)
+        try:
+            await self._skirmish()
+        finally:
+            await self.chase_fight(False)
+            await self.chase_home()
+            fights = self.__dict__.setdefault('fight_spots', [])   # O1266 (TC.press_on)
+            fights.append((self.now(), at, self.now() - began))
+            del fights[:-60]
+
+    fight_home = None   # the tile chase_fight(True) began at
+
+    async def chase_fight(self, on):
+        """O1266: a melee class of the story follows its target while it waits in a fight, as a player's chase does; off again before the next step
+        (O995: the chase pulled the walkers off their way), and off at TC.CHASE_LEASH tiles from where the fight began. Its steps join the
+        trail, so a retreat still knows the way back. The Warrior of the local run of 2026-12-28 stood 34 min among archers it never reached"""
+        bot = self.bot
+        if on:
+            if self.story() and not getattr(self, 'retreating', False) and self.alive() and getattr(bot, 'last_pos', None) and (
+                    hasattr(bot, 'mana_role') and bot.mana_role() == 'melee'):
+                self.fight_home, self.chase_steps = bot.last_pos, []
+                await self.chase(True)
+        elif self.fight_home is not None:
+            self.fight_home = None
+            if self.alive():
+                await self.chase(False)
+                await self.chase_seen()
+
+    async def chase_seen(self):
+        """where the chase took it: its tile and its trail"""
+        bot, was = self.bot, getattr(self.bot, 'last_pos', None)
+        here = await TWW.where(self)
+        if here is None or was is None or here == was:
+            return
+        steps, trail = TC.king_steps(was, here), self.__dict__.setdefault('trail', [])
+        if not steps:
+            trail.clear()
+            self.chase_steps = []   # a jump: no way back known
+        trail.extend(steps)
+        self.chase_steps = self.chase_steps + steps
+        del trail[:-TC.FOOT_RETREAT_STEPS * 2]
+        bot.last_pos = here
+        self._sync_trail_z(here)
+
+    chase_steps = []   # the steps of the chase of this fight; a retreat forgets them
+
+    async def chase_home(self):
+        """O1266: back from a chase to the tile of its way where the fight began, so that the next fight does not begin farther off"""
+        steps, self.chase_steps = self.chase_steps, []
+        if not steps or not self.alive() or getattr(self, 'retreating', False):
+            return
+        back = TC.foot_retreat_steps(steps, len(steps))
+        self.retreating = True   # walk(): no wait, no retreat and no trail entry on these steps
+        try:
+            gone, _ = await self.walk(back)
+        finally:
+            self.retreating = False
+        if gone:
+            trail = self.__dict__.setdefault('trail', [])
+            del trail[-gone:]
+        if gone < len(back):
+            self.step_note('off its way after a chase', getattr(self.bot, 'last_pos', None))
+
+    async def _skirmish(self):
+        for i in range((TC.PRESS_SKIRMISH if self.melee_press() else TC.STORY_SKIRMISH) if self.story() else 12):
             if i >= 12 and (self.foes_on() < TC.STORY_FEW or not self.bot.in_fight(self.now())):
                 return   # few left, or monsters that aim at it and cannot reach it
             await self.sleep(1.0)
@@ -2016,6 +2112,10 @@ class ExploreIO(JourneyIO):
             if not self.under_attack():
                 self.skirmish_waited = False
                 return
+            if self.fight_home is not None:
+                await self.chase_seen()
+                if self.fight_home and TWW.cheb(self.bot.last_pos, self.fight_home) >= TC.CHASE_LEASH:
+                    await self.chase_fight(False)
             if await self.retreat_if_due() or self.walk_halt():
                 return   # supplies low: the walk stops at its next step (walk_halt), no wait in the pack
             await self.keep_distance()
@@ -2056,14 +2156,18 @@ class ExploreIO(JourneyIO):
                                   getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
         if not why and self.story():
             why = TC.story_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
-                                       self.foes_now(), fight)
+                                       self.foes_now(), fight, self.hard_hit())
+        if why == 'pack' and self.pressing():
+            pool = TC.story_pool(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))
+            if pool is not None and pool > (TC.PRESS_POOL if role == 'shield' else TC.STORY_POOL):
+                return False   # O1266
         trail = self.__dict__.setdefault('trail', [])
         recent = [t for t in self.__dict__.setdefault('retreat_times', []) if now - t < TC.FOOT_RETREAT_SPAN]
         self.retreat_times = recent
         emergency = bool(why) and TC.foot_retreat_emergency(
             role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))
         min_trail = 1 if emergency else 2
-        if not why or len(trail) < min_trail or (len(recent) >= TC.FOOT_RETREAT_MAX and not emergency):
+        if not why or len(trail) < min_trail or (len(recent) >= TC.FOOT_RETREAT_MAX and not emergency and not self.lost_fight()):
             return False
         here = await TWW.where(self)
         if here is not None:
@@ -2077,8 +2181,15 @@ class ExploreIO(JourneyIO):
         self.step_note('retreat ' + why, start)
         if self.story() and self.fight_from is None:
             self.fight_from = start
-        self.retreating = True
+        if self.fight_home is not None:
+            await self.chase_fight(False)
+            back = TC.foot_retreat_steps(trail)
+            start = getattr(bot, 'last_pos', None)
+        self.retreating, self.chase_steps = True, []
+        bot.falling_back = True
+        note = TC.retreat_note(why, start, bot, self.foes_now(), now)   # O1266
         gone, again = 0, 0
+        lost = self.lost_fight()
         taken = []
         sidestepped = False
         try:
@@ -2112,45 +2223,51 @@ class ExploreIO(JourneyIO):
             # Use at most one more section of its own trail, checking each
             # tile as usual. Never extend a blocked retreat or a sidestep.
             if (self.story() and self.alive() and not sidestepped and gone == len(back) < len(trail)
-                    and self.foes_on() >= TC.STORY_PACK_BIG and TC.foot_retreat_emergency(
-                        role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))):
+                    and self.foes_on() >= TC.STORY_PACK_BIG and (lost or TC.foot_retreat_emergency(   # O1266: out of the reach of a nest
+                        role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)))):
                 extra = TC.foot_retreat_steps(trail[:-gone])
                 more, _ = await self.walk(extra)
                 taken.extend(extra[:more])
                 gone += more
             if gone:
+                bot.stepped_back = lost   # TC.doomed
                 self.retreat_fail_until = 0.0
                 started = self.now()
                 interrupted = False
+                bot.rest_potion = TC.FOOT_BACK_HEALTH if self.story() and role == 'melee' else 0   # O1266: it drinks to the mark it waits for
                 with TWW.shield_recovery(bot, TC.BACK_MANA):
                     while self.alive() and self.now() - started < TC.FOOT_RETREAT_REST:
                         # A stop on supplies or a flee supersedes the wait. When
                         # the shield lapses, replan from safety instead of waiting
                         # for a mana refill and replaying the trail into the pack.
+                        if self.story() and TC.overrun(self.now() - started, getattr(bot, 'health', None), self.foes_on(), self.hard_hit()):
+                            bot.overrun_at, bot.overrun_why = self.now(), 'overrun'   # keep_alive flees: more rest here is death
                         if TWW.fled_since(self, started) or (
                                 self.story() and getattr(bot, 'shield_lapsed', False)
                                 and not self.under_attack() and TC.foot_rested('health', getattr(bot, 'health', None), None, None)):
                             interrupted = True
                             break
-                        if TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                          getattr(bot, 'mana_max', None)) and not self.under_attack():
+                        if TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                        getattr(bot, 'mana_max', None), role, self.under_attack(), self.foes_on() if self.story() else 0, self.hard_hit()):
                             break
                         await self.sleep(1.0)
                 stats = self.__dict__.setdefault('retreat_stats', {})
                 stats['rest'] = stats.get('rest', 0) + round(self.now() - started)
-                rested = (TC.foot_rested(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
-                                         getattr(bot, 'mana_max', None))
-                          and not self.under_attack())
+                bot.rest_potion = 0
+                rested = TC.rest_over(why, getattr(bot, 'health', None), getattr(bot, 'mana', None),
+                                      getattr(bot, 'mana_max', None), role, self.under_attack(), self.foes_on() if self.story() else 0, self.hard_hit())
                 if rested and role == 'shield' and getattr(bot, 'mana', None) is not None and getattr(bot, 'mana_max', None):
                     rested = bot.mana * 100 > TC.FOOT_RETREAT_MANA_LOW * bot.mana_max
                 rested = rested and not interrupted and not TWW.fled_since(self, started)
+                TC.retreat_rest(note, why, bot, self.foes_now(), self.now(), started, rested, interrupted, self.under_attack())
                 if self.alive() and rested:
                     self.returning = self.story()
                     again, _ = await self.walk(TC.foot_retreat_steps(taken, len(taken)))
                 elif self.alive():
                     self.step_note('retreat hold ' + why, getattr(bot, 'last_pos', None))
         finally:
-            self.returning = self.retreating = False
+            self.returning = self.retreating = bot.falling_back = False
+            bot.rest_potion = 0
         if not gone:
             if not self.alive():
                 return False   # a death or a lost link in the walk is no boxed-in spot
@@ -2166,7 +2283,14 @@ class ExploreIO(JourneyIO):
         recent.append(self.now() if self.story() else now)
         bot.retreat_boxed = None
         # the world walk's movement line (tester_worldwalk.fold_walk): live run 50846565845 counted 0 of its 22 retreats
-        self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again})
+        self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again, 'lost': lost})
+        spots = self.__dict__.setdefault('retreat_spots', [])
+        spots.append((self.now(), start))
+        del spots[:-20]
+        self.__dict__.setdefault('retreat_notes', []).append(dict(note, steps=gone, back=again))
+        log = getattr(getattr(bot, 'results', None), 'log', None)
+        if callable(log):
+            log(bot, 'do', TC.retreat_line(note, getattr(bot, 'fight_log', None)))
         # Back where it stood when the whole way out came back; else only the steps that are still behind it count.
         if not sidestepped:
             del trail[len(trail) - (gone - again):]
@@ -3016,6 +3140,7 @@ class TesterBot(LT.Bot):
         self.flee_log = []      # O977: (monotonic time, health percent, helper command) of each flee, the checks read it
         self.npc_spoke = False
         self.nothing_to_sell = False
+        self.buy_too_soon = False   # TC.paced_buy
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
         self.room_fails = 0  # "not enough room" since the bag was last emptied (helper "bag")
         self.room_fails_total = 0   # every one of the run: room_fails is reset when the bag is kept (the story report's room_fails)
@@ -3324,12 +3449,14 @@ class TesterBot(LT.Bot):
             self.shield_note('up')
             self.results.log(self, 'do', 'mana shield: up (the server said %s)' % self.shield['words'])
         if b'\xa0' in plain:   # O663: the mana of the stats packet, for the mana potion and the spells the bot can pay
-            stats = TC.parse_stats(plain)
+            stats = TC.parse_stats_all(plain)
             if stats is not None:
-                self.mana, self.mana_max = stats
+                self.mana, self.mana_max, self.health_max = stats
                 self.mana_hist = TC.mana_push(getattr(self, 'mana_hist', None), time.monotonic(), self.mana, self.mana_max)   # O1010
         if self.shop_npc and SPEAK_RE.search(plain) and self.shop_npc.encode('latin-1', 'replace') in plain:
             self.npc_spoke = True
+        if self.shop_npc and any(t in plain for t in TC.BUY_TOO_SOON):
+            self.buy_too_soon = True
         if self.shop_npc and b'carry nothing I buy' in plain:
             self.nothing_to_sell = True
         if self.shop_npc and b'\x7a' in plain:
@@ -3385,6 +3512,12 @@ class TesterBot(LT.Bot):
     shield = None   # O983: the mana shield spell of the class (TC.shield_spell), None for a class without one
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
+    health_max = None   # O1266: of the stats packet (TC.hard_hit)
+    stepped_back = False   # O1266: it stepped back in the fight it is losing (TC.doomed)
+    overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
+    overrun_why = 'overrun'   # ... and the rule that said so: 'overrun', 'doomed' or 'shield lost'
+    pack_rec = None     # O1266: TC.pack_push
+    falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
     hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard
     mana_hist = None   # O1010: (time, mana percent) of the last stats packets (TC.mana_push): the shield's fall the flee rule measures
     shield_lapsed = False   # O1010: the shield is let lapse (no mana potion, under TC.SHIELD_DROP): logged once until it is kept again
@@ -3529,6 +3662,9 @@ class TesterBot(LT.Bot):
             self.helper[hk] = data
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
+                self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data, self.falling_back)   # O1266
+                if isinstance(data.get('stock'), dict):
+                    self.stock_seen = data['stock']   # the last one is what it held when the run ended, whatever ended it
             elif hk == 'death':
                 self.story_death_late(data)   # sent only to the campaign's story bots (tester_helper.lua H.storyWalk)
             # Potion ids can still be useful when a newer step has already
@@ -3543,6 +3679,8 @@ class TesterBot(LT.Bot):
                 self.hunt_since = None
             if hk == 'info':
                 if isinstance(data.get('supply'), dict):
+                    if getattr(self, 'supply', None) is None and isinstance(data['supply'].get('weapon'), dict):
+                        self.results.log(self, 'do', TWW.start_weapon_text(data['supply']['weapon'], getattr(self.args, 'checks_weapons', None)))
                     self.supply = data['supply']   # what the helper gave a story bot at its first login (the report's test gold)
                 self.level = data.get('level', self.level)
                 self.follow_vocation(data.get('voc'))   # O685: an ascension in the run changes the class
@@ -3652,6 +3790,10 @@ class TesterBot(LT.Bot):
             return
         if not isinstance(msg, dict):
             return
+        for name in TWW.COURT_OPS:   # O1240: the windows the portals of the city square open
+            if op == self.args.ops.get(name):
+                seen = self.__dict__.setdefault('ext_seen', {})
+                seen[name] = seen.get(name, 0) + 1
         if getattr(self, 'trade_ext', None) is not None and self.walking():
             self.trade_ext(op, msg)   # O805: the market wallet and the sale toast
         for name in ('groundLoot', 'lootfilter'):   # O678: the explode, tiles and beam messages the loot burst check reads
@@ -3993,7 +4135,31 @@ class TesterBot(LT.Bot):
             self.ready[self.heal['group']] = now + self.heal['groupcooldown'] / 1000.0 + 0.1
             self.results.behaviour('heal_spell', 'tried')
             self.pend('heal_spell', now)
-        if self.health < heal_at[1] and self.ready.get('potion', 0) <= now and self.cid:
+        if continuous and getattr(self.args, 'only', None) == 'story':
+            self.aim_story(foes)
+        story, on = continuous and getattr(self.args, 'only', None) == 'story', 0
+        mana_first, potion_at = False, 0
+        if story:
+            on = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
+            taken = TC.fight_rates(self, now)[0]
+            pot_level = TC.potion_level(self.helper.get('info'), self.level)
+            mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
+                self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
+            if self.mana_role() == 'melee' and TC.doomed(TC.hit_rate(self, now), self.health, self.health_max, pot_level, on, self.stepped_back,
+                                                             taken, TWW.health_potions_left(self)):
+                self.overrun_at, self.overrun_why = now, 'doomed'
+            if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
+                potion_at = TC.empty_shield_potion_at(self.health_max, pot_level)
+                if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, pot_level, on):
+                    self.overrun_at, self.overrun_why = now, 'shield lost'
+            self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
+                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes,
+                TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))
+            if line:
+                self.results.log(self, 'do', line)
+        mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
+        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
+        if not mana_first and due and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
@@ -4001,9 +4167,14 @@ class TesterBot(LT.Bot):
                 self.ready['potion'] = now + 1.1
                 self.mark_act('health potion')
                 self.tally_count('potion:health')
+                if story:
+                    self.results.log(self, 'do', 'health potion at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
+        if story and on:   # O1266: how long its health is under the potion mark, and a potion that was ready and not drunk (pack_push)
+            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) == drunk)):
+                self.tally_count(kind, int(n))
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
         quiet = TC.drag_hold(getattr(self, 'drag_quiet', False), self.health)   # O990: a drag of a check is not cut by a potion or the shield
@@ -4017,14 +4188,14 @@ class TesterBot(LT.Bot):
                                            getattr(self, 'shield_goal', 0), attackers)
         else:
             threshold = TC.mana_potion_at(role, fight)
-        if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and TC.mana_potion_due(
-                self.health, self.mana, self.mana_max, threshold):
+        if pot and self.cid and not quiet and self.ready.get('potion', 0) <= now and (mana_first or TC.mana_potion_due(
+                self.health, self.mana, self.mana_max, threshold)):
             self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0) + struct.pack('<I', self.cid))   # O663: a person drinks a mana potion
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
-            self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
+            self.results.log(self, 'do', 'mana potion at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
@@ -4040,7 +4211,8 @@ class TesterBot(LT.Bot):
         # in, then out of health potions, dead): TC.foot_last_flee
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
-                                 fight) if continuous and not getattr(self, 'last_resort', None) else None
+                                 fight and TC.hit_lately(now, self.hit_at, self.flee_log[-1][0] if self.flee_log else None),
+                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why) if continuous and not getattr(self, 'last_resort', None) else None
         if last:
             why = last
         if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
@@ -4068,7 +4240,10 @@ class TesterBot(LT.Bot):
                 self.shield_note('flee')
             mp = '' if why != 'mana' or self.mana is None or not self.mana_max else ', %d %% mana' % (100 * self.mana // max(1, self.mana_max))
             hs = TC.hit_summary(getattr(self, 'hits', None), now)   # O1010: who hit it and how hard (live ltww6 had no word of it)
-            self.results.log(self, 'do', 'flee at %d %% health (%s%s; %s)%s' % (self.health, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
+            at = ' at %s,%s,%s' % tuple(self.last_pos) if continuous and getattr(self, 'last_pos', None) else ''
+            if last:   # O1266: the numbers the rule saw
+                hs += '; ' + TC.flee_numbers(self, now, TWW.health_potions_left(self))
+            self.results.log(self, 'do', 'flee at %d %% health%s (%s%s; %s)%s' % (self.health, at, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
             # O983: the server did not say the words: the cast was refused (mana, cooldown, a protection zone) or lost; the next is due in SHIELD_EVERY
@@ -4117,6 +4292,8 @@ class TesterBot(LT.Bot):
                 self.say(spell['words'])
                 self.mark_act('spell ' + spell['words'])
                 self.tally_count('cast:' + ('attack' if spell.get('group') == 'attack' else 'support'))
+                if spell.get('group') == 'attack' and (spell.get('t5') or 0) >= 2:
+                    self.tally_count('cast:area')
                 self.ready[spell['words']] = now + spell['cooldown'] / 1000.0 + TC.CAST_SLOP   # O665: 0.03 s, not 0.1 s
                 self.ready[spell['group']] = now + spell['groupcooldown'] / 1000.0 + TC.CAST_SLOP
             elif self.ready.get('attack', 0) <= now:
@@ -4141,6 +4318,10 @@ class TesterBot(LT.Bot):
     def heal_ladder(self, now, view):
         """(mode, heal marks of this beat): an emergency heals at once with both, a condition is cured by the class's cure spell"""
         conds = (view or {}).get('conds') or ()
+        args = getattr(self, 'args', None)
+        if (getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False) and self.mana_role() == 'shield'
+                and any(isinstance(f, dict) and f.get('onMe') for f in (view or {}).get('foes') or ())):
+            conds = [c for c in conds if c != 'poison']   # O1266: what aims at it poisons it again before the next cure (server/README.md, O1266)
         cure = FT.cure_spell(self.all_spells, self.level) if conds else None
         mode = FT.heal_mode(self.health, self.heal_at, conds, cure, TC.health_falling(self.health_hist, now))
         if mode == 'dispel' and cure and self.ready.get(cure['words'], 0) <= now and self.ready.get(cure.get('group') or 'healing', 0) <= now \
@@ -4151,7 +4332,26 @@ class TesterBot(LT.Bot):
             self.ready[cure['words']] = now + int(cure.get('cooldown') or 2000) / 1000.0 + TC.CAST_SLOP
             self.ready[cure.get('group') or 'healing'] = now + int(cure.get('groupcooldown') or 1000) / 1000.0 + TC.CAST_SLOP
             self.results.log(self, 'do', 'cures %s with %s' % ('/'.join(conds), cure.get('name')))
-        return mode, ((101, 101) if mode == 'emergency' else self.heal_at)
+        marks = self.heal_at
+        if (marks == TC.HEAL_AT and getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False)
+                and self.mana_role() == 'melee' and (self.helper.get('info') or {}).get('potions', {}).get('health')):
+            marks = TC.STORY_MELEE_HEAL
+        return mode, ((101, 101) if mode == 'emergency' else marks)
+
+    rest_potion = 0   # O1266: percent health up to which it drinks while it rests after a retreat (retreat_if_due)
+    aimed_at = None   # the look aim_story answered last
+
+    def aim_story(self, view):
+        """O1266: the story bot clicks the monster it can hit (TC.melee_aim, TC.ranged_aim), once a look"""
+        if view is None or self.foes_at == self.aimed_at or not self.conn:
+            return
+        self.aimed_at = self.foes_at
+        want = (TC.melee_aim if self.mana_role() == 'melee' else TC.ranged_aim)([f for f in view.get('foes') or () if isinstance(f, dict)], view.get('aim'))
+        if want is not None and want != view.get('aim'):
+            self.conn.send(b'\xA1' + struct.pack('<II', int(want), int(want)))   # a person clicks the monster
+            self.tally_count('target:switch')
+            if getattr(self, 'fight_log', None):
+                self.fight_log['last_aim'] = want   # TC.fight_push: did the one it clicked go invisible
 
     def fight_rotation(self, view, now):
         """the rotation in the order of what each spell does to the foes in view; the bot's own target held (0xA1 when it changes)"""
@@ -11122,6 +11322,9 @@ def worldwalk_end(bots, results):
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
+            extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
+            extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
+            extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}

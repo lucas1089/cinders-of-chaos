@@ -448,8 +448,8 @@ Stash.Define = function()
 		Stash.QueueEmpty()
 	end
 
-	Stash.UI.Filter:addOption("Amount", 1)
-	Stash.UI.Filter:addOption("Name", 2)
+	Stash.UI.Filter:addOption(tr('Amount'), 1)
+	Stash.UI.Filter:addOption(tr('Name'), 2)
 
 	Stash.FillCategories = function()
 		if not Stash.UI then
@@ -457,15 +457,15 @@ Stash.Define = function()
 		end
 		if Stash.CategoryData then
 			Stash.UI.Filter:clearOptions()
-			Stash.UI.Filter:addOption("Amount", 1)
-			Stash.UI.Filter:addOption("Name", 2)
+			Stash.UI.Filter:addOption(tr('Amount'), 1)
+			Stash.UI.Filter:addOption(tr('Name'), 2)
 			for i = 1,#Stash.CategoryData.list do
 				Stash.UI.Filter:addOption(Stash.CategoryData.list[i].name, Stash.CategoryData.list[i].value)
 			end
 		else
 			Stash.UI.Filter:clearOptions()
-			Stash.UI.Filter:addOption("Amount", 1)
-			Stash.UI.Filter:addOption("Name", 2)
+			Stash.UI.Filter:addOption(tr('Amount'), 1)
+			Stash.UI.Filter:addOption(tr('Name'), 2)
 		end
 	end
 
@@ -665,13 +665,13 @@ Stash.UpdateEmpty = function()
 	end
 	local search = Stash.UI.Search and Stash.UI.Search:getText() or ""
 	if #Stash.Data > 0 and search ~= "" then
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("No item matches the search."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("No item matches the search."),
 			hint = tr("Clear the search to see every item.")})
 	elseif #Stash.Data > 0 then
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Nothing in this tab."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("Nothing in this tab."),
 			hint = tr("Pick another tab, or All.")})
 	else
-		ES.show(Stash.UI, {over = "SupplyFrame", title = tr("Your stash is empty."),
+		ES.show(Stash.UI, {over = "SupplyFrame", icon = "/images/chaos/kit/empty_supply_stash.png", title = tr("Your stash is empty."),
 			hint = tr("Stow the supplies of your backpack to keep them here."),
 			action = tr("Stow Everything"), onAction = function() stashAll() end})
 	end
