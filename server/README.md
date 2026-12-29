@@ -50949,3 +50949,13 @@ Two places for the map, drawn by code (client/MANIFEST.md "Abyss and astral heav
 - **Editors.** Palettes "Cinders abyss" and "Cinders astral heaven", the scenario words `abismo`, `carne`, `almas`, `brasa`, `astral`, `nuvem`,
   `noite`, and the Forge themes "Abismo em brasa" and "Céu astral".
 - **Tests.** `tests/areagen_tworealms_test.lua` and `tools/area_plan_tworealms_test.py` (`picture BIOME OUT.png` draws a compiled area).
+
+## Troll Legionnaire invisibility (O1291) (`tools/patch_troll_invisibility.py`, install step `trollinvisibility`)
+
+The base monster `Troll Legionnaire` stays invisible 4 seconds instead of 20 (owner's approval, 2026-12-29, before the beta).
+
+- Only the `duration` of its `<defense name="invisible">` changes. Every 2 seconds it still has an 18% chance to vanish; its
+  targetdistance, damage, health and loot stay. Colossal Ice Monkey and Shadowreaper stay as they were.
+- A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
+- Test: `python3 -I server/tools/patch_troll_invisibility_test.py`. CI also runs the step twice on the real base file.
+- A server gets it at its next update and restart. Not seen in a client yet.
