@@ -297,8 +297,12 @@ jobs:
                 failed=1
               fi
             fi
+            shots="$UT_ONLY"
+            if [[ "$shots" == dungeons_stage ]]; then
+              shots="stage_pick,stage_queued,stage_small_boss,stage_ysmera,stage_weekly,stage_chest_limit"
+            fi
             for view in ${UT_VIEWS//,/ }; do
-              for shot in ${UT_ONLY//,/ }; do
+              for shot in ${shots//,/ }; do
                 if [[ "$shot" == kit_review ]]; then continue; fi
                 if ! test -s "$out/stills/$view/$shot.png"; then
                   echo "::error::Missing $locale/$view/$shot.png"
