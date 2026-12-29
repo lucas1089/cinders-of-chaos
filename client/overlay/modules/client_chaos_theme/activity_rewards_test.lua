@@ -37,4 +37,10 @@ assert(box.visible and box.items[1].item.id == 500 and box.items[1].item.count =
 assert(box.items[1].tooltip == 'Orb of Fate')
 assert(not rewards.render(box, nil) and not box.visible and #box.items == 0,
   'switching back to a payload without IDs clears stale icons')
-print('activity_rewards_test: optional payload and legacy fallback passed')
+local file = assert(io.open(dir .. 'chaos_theme.lua', 'r'))
+local theme = file:read('*a')
+file:close()
+local kit = assert(theme:find("importStyle('chaos_kit')", 1, true))
+local activities = assert(theme:find("importStyle('activity_stage')", 1, true))
+assert(kit < activities, 'activity reward slots extend the kit, so it must load first')
+print('activity_rewards_test: optional payload, legacy fallback and style order passed')
