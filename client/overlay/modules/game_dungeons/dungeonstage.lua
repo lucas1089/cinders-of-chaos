@@ -2,6 +2,9 @@
 DungeonStage = {}
 local S = DungeonStage
 
+-- Danger tiers from the stage art. These colors encode difficulty, not interface states.
+S.rampColors = {'#b0a492', '#be8674', '#bc4a40', '#ac2e2e', '#921c32', '#7a1446'}
+
 S.anchors = {
   ["DimCellars"] = { desktop = { 336, -76, 512, 512 }, mobile = { 215, -83, 384, 384 } },
   ["SporeboundCloister"] = { desktop = { 532, 139, 288, 288 }, mobile = { 374, 100, 192, 192 } },

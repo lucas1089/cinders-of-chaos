@@ -15,7 +15,7 @@ DungeonFilterChip < UIButton
     background-color: #26201b
     color: #f0e4d0
   $checked:
-    background-color: #332b23
+    background-color: #302821
     color: #f0e4d0
 
 DungeonGroup < UIWidget
@@ -55,7 +55,7 @@ DungeonCard < UIWidget
   $hover !checked:
     background-color: #26201b
   $checked:
-    background-color: #332b23
+    background-color: #302821
 
   UIWidget
     id: selection
@@ -85,7 +85,7 @@ DungeonCard < UIWidget
     anchors.left: title.left
     height: 13
     font: verdana-9px-rounded
-    color: #d6c8b0
+    color: #f0e4d0
     text-auto-resize: true
     phantom: true
 
@@ -95,7 +95,7 @@ DungeonCard < UIWidget
     anchors.right: title.right
     height: 13
     font: verdana-9px-rounded
-    color: #d6c8b0
+    color: #f0e4d0
     text-auto-resize: true
     visible: false
     phantom: true
@@ -126,7 +126,7 @@ DungeonCard < UIWidget
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     height: 1
-    background-color: #362e28
+    background-color: #2f2821
     phantom: true
 
 ChaosDifficultyLock < UIWidget
@@ -166,7 +166,7 @@ DifficultyButton < Panel
   width: 146
   height: 72
   margin-right: 4
-  color: #d6c8b0
+  color: #f0e4d0
   text-align: bottom
   font: verdana-11px-rounded
   focusable: true
@@ -177,7 +177,7 @@ DifficultyButton < Panel
   $focus:
     color: #f0e4d0
   $disabled:
-    color: #aa9c88
+    color: #9b8c77
 
   UIWidget
     id: rampFill
@@ -186,7 +186,7 @@ DifficultyButton < Panel
     anchors.bottom: parent.bottom
     margin-bottom: 16
     height: 18
-    background-color: #28221f
+    background-color: #1a1714
     border: 1 alpha
     phantom: true
 
@@ -483,7 +483,7 @@ ChaosKitMainWindow
         anchors.bottom: difficultySummary.top
         height: 16
         font: verdana-11px-rounded
-        color: #d6c8b0
+        color: #f0e4d0
         !text: tr('Danger')
         phantom: true
 
@@ -931,7 +931,8 @@ ChaosKitMainWindow
   ChaosKitPanel
     id: queueBar
     anchors.bottom: parent.bottom
-    anchors.left: detail.left
+    anchors.left: dungeonsRail.right
+    margin-left: 8
     anchors.right: parent.right
     height: 46
     padding: 4
