@@ -3252,6 +3252,7 @@ jobs:
         run: |
           shellcheck server/deploy/chaos-ctl.sh
           python3 -I server/deploy/chaos_ctl_test.py
+          python3 -I server/tools/world_release_test.py
 
       - name: Launch wipe tool (O438; table policy covers every CREATE TABLE, refusals, one transaction, checks; fake runner, no database)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')

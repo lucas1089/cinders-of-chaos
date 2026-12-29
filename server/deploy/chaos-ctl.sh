@@ -337,7 +337,8 @@
 #                               NAME.tar.gz of the release world-NAME of CHAOS_RELEASE_REPO through chaos_github.sh, at most
 #                               2 GB, unpacked into CHAOS_WORLDS_DIR/NAME (regular files only, no path out of the folder; a
 #                               folder already there is replaced only after the new one unpacked). key=value lines:
-#                               world_fetch=fetched|refused, world=, files=, bytes=, then why= on a refusal. Then world-install
+#                               world_fetch=fetched|refused, world=, files=, bytes=, commit=, otbm_sha256=, tar_sha256=,
+#                               then why= on a refusal (O1292). Then world-install
 #   world-install NAME [--write]
 #                               a world of world_gen.py in place of the base map: server/tools/install_world.py of the repo.
 #                               NAME is a folder of CHAOS_WORLDS_DIR (letters, digits, . _ -) or an absolute path. No flag:
@@ -4612,10 +4613,22 @@ EOF
       exit 1
     fi
     frc=0
-    fout=$(python3 -I - "$ftmp/w.tar.gz" "$ftmp/out" 2>&1 <<'PY'
-import os, sys, tarfile
-src, out = sys.argv[1], sys.argv[2]
+    fout=$(python3 -I - "$ftmp/w.tar.gz" "$ftmp/out" "$fname" 2>&1 <<'PY'
+import hashlib, os, sys, tarfile
+src, out, fname = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(out)
+
+def sha256_file(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        while True:
+            b = f.read(1 << 20)
+            if not b:
+                break
+            h.update(b)
+    return h.hexdigest()
+
+tar_sha = sha256_file(src)
 n = size = 0
 with tarfile.open(src, 'r:gz') as t:
     for m in t.getmembers():
@@ -4635,10 +4648,29 @@ with tarfile.open(src, 'r:gz') as t:
                 w.write(b)
         n += 1
         size += m.size
-if not any(f.endswith('.json') for f in os.listdir(out)):
+top = os.listdir(out)
+if not any(f.endswith('.json') for f in top):
     sys.exit('refused: no world manifest (NAME.json) at the top of the archive')
+commit = 'unknown'
+info_path = os.path.join(out, 'RELEASE_INFO.txt')
+if os.path.isfile(info_path):
+    with open(info_path, 'r', encoding='utf-8', errors='replace') as f:
+        for line in f:
+            if line.startswith('commit='):
+                val = line.split('=', 1)[1].strip()
+                if val:
+                    commit = val
+                break
+otbm_path = os.path.join(out, fname + '.otbm')
+if not os.path.isfile(otbm_path):
+    otbms = [f for f in sorted(top) if f.endswith('.otbm') and os.path.isfile(os.path.join(out, f))]
+    otbm_path = os.path.join(out, otbms[0]) if len(otbms) == 1 else ''
+otbm_sha = sha256_file(otbm_path) if otbm_path and os.path.isfile(otbm_path) else 'unknown'
 print('files=%d' % n)
 print('bytes=%d' % size)
+print('commit=%s' % commit)
+print('otbm_sha256=%s' % otbm_sha)
+print('tar_sha256=%s' % tar_sha)
 PY
 ) || frc=$?
     if [ "$frc" -ne 0 ]; then

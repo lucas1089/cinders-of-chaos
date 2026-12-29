@@ -47368,9 +47368,13 @@ folder of `world_gen.py` (section "World generator (O855)"). The step calls
 Atualização do app). Put the world folder under `CHAOS_ROOT/worlds/<name>/` (`CHAOS_WORLDS_DIR`). "Baixar mundo"
 (`chaos-ctl.sh world-fetch NAME`) does that from the private repository: asset `NAME.tar.gz` of release `world-NAME`
 through chaos_github.sh (the GitHub token), plain files only, a `.json` manifest at the top, the folder there replaced
-only once the new one unpacked (lines `world_fetch=fetched|refused`, `files=`, `bytes=`, `why=`). The release is made by the manual workflow
+only once the new one unpacked (lines `world_fetch=fetched|refused`, `files=`, `bytes=`, `commit=`, `otbm_sha256=`,
+`tar_sha256=`, `why=`; O1292). The release is made by the manual workflow
 `world-release.yml` (Actions > World release > Run workflow, spec `campaign_world.json`): it builds the world with
-`world_gen.py` and the items.xml of the newest Linux server package, then uploads `NAME.tar.gz` to `world-NAME`. "Ver estado" shows the
+`world_gen.py` and the items.xml of the newest Linux server package, writes `RELEASE_INFO.txt` and release notes via
+`server/tools/world_release_meta.py` (commit, OTBM, spawn/house XML and full-content SHA-256 hashes, UTC date), uploads `NAME.tar.gz`
+and `NAME.sha256` to `world-NAME` for `world-fetch`, also keeps an immutable archived copy
+`NAME-YYYYMMDD-CONTENT8.tar.gz` + `.sha256` without `--clobber`, and updates the release notes on every publish (O1292). "Ver estado" shows the
 installed world and the worlds of that folder. "Conferir mundo" runs every check and writes nothing; the server keeps
 running. "Instalar mundo" (asks first) stops the server, installs, and leaves it stopped: run "Itens das casas" and the
 launch wipe, then start it. "Voltar ao mapa anterior" (asks first) reverts and starts the server again when it was
@@ -47383,7 +47387,7 @@ map, an install (also `nothing`: a world installed already) runs the two tools o
 runs `patch_world_base_scripts.py --on` (O988, "Server errors (world)"). A failure there is exit 1 with
 `world_scripts=failed`: an install keeps the map and leaves the server stopped, a revert still starts it. A refused install starts a stopped server again
 (nothing changed). Files the tools write as root get the owner of `config.lua`. Tests: `chaos_ctl_test.py` test_world, test_world_fetch,
-android `WorldInfoTest`.
+`world_release_test.py`, android `WorldInfoTest`.
 
 Map write guard (O512): the guard proves that a tool which rewrites some tiles of the live map moved no other tile.
 `install_world.py` never rewrites a map in place. The world's map is a new file under its own name, and the base map

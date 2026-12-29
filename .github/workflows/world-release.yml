@@ -1,7 +1,9 @@
 name: World release
 
 # Builds a generated world (server/tools/world_gen.py) from a spec of server/tools/areaplan/world/examples and publishes
-# the folder as the asset NAME.tar.gz of the prerelease world-NAME (NAME = the spec's id). The VPS takes it with the
+# the folder as the asset NAME.tar.gz of the prerelease world-NAME (NAME = the spec's id), plus an immutable archived
+# copy NAME-YYYYMMDD-CONTENT8.tar.gz (short SHA-256 of all world files: OTBM, XMLs, manifest, NPCs, scripts) that is
+# never overwritten (O1292). The VPS takes it with the
 # admin app: Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado > Baixar mundo (chaos-ctl.sh world-fetch NAME),
 # then Conferir mundo and Instalar mundo. The beds of the houses come from the items.xml of the newest winpkg release
 # with a Linux server; without one the world is built without them (a warning). Manual only.
@@ -90,13 +92,41 @@ jobs:
           if [ -f "$RUNNER_TEMP/server/data/items/items.otb" ]; then
             python3 -I server/tools/world_extras.py audit "$RUNNER_TEMP/world/$id" "$RUNNER_TEMP/server"
           fi
+          # O1292: record commit, date and OTBM/XML hashes inside RELEASE_INFO.txt and release-notes.md
+          python3 -I server/tools/world_release_meta.py \
+            --world-dir "$RUNNER_TEMP/world/$id" \
+            --id "$id" \
+            --spec "$SPEC" \
+            --commit "$GITHUB_SHA" \
+            --notes-out "$RUNNER_TEMP/release-notes.md" \
+            --github-env "$GITHUB_ENV"
+          archive_base=$(sed -n 's/^archive=\(.*\)\.tar\.gz$/\1/p' "$RUNNER_TEMP/world/$id/RELEASE_INFO.txt")
+          if [ -z "$archive_base" ]; then
+            echo "::error::missing archive name in RELEASE_INFO.txt"
+            exit 1
+          fi
           tar -czf "$RUNNER_TEMP/$id.tar.gz" -C "$RUNNER_TEMP/world/$id" .
           sha256sum "$RUNNER_TEMP/$id.tar.gz" | tee "$RUNNER_TEMP/$id.sha256"
+          cp "$RUNNER_TEMP/$id.tar.gz" "$RUNNER_TEMP/$archive_base.tar.gz"
+          sha256sum "$RUNNER_TEMP/$archive_base.tar.gz" | tee "$RUNNER_TEMP/$archive_base.sha256"
 
       - name: Publish the prerelease world-NAME
         run: |
           tag="world-$WORLD_ID"
           if ! gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "World $WORLD_ID" --notes "Generated world $WORLD_ID (world_gen.py, $SPEC at $GITHUB_SHA). VPS: admin app Mundo gerado > Baixar mundo, or chaos-ctl.sh world-fetch $WORLD_ID."
+            gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+              --title "World $WORLD_ID" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
+          # Keep the current tag assets for world-fetch unchanged
           gh release upload "$tag" "$RUNNER_TEMP/$WORLD_ID.tar.gz" "$RUNNER_TEMP/$WORLD_ID.sha256" -R "$GITHUB_REPOSITORY" --clobber
+          # Keep an immutable archived copy with date and short content hash (OTBM + XML + world files, never overwritten, O1292)
+          existing=$(gh release view "$tag" -R "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          for asset in "$WORLD_ARCHIVE_BASE.tar.gz" "$WORLD_ARCHIVE_BASE.sha256"; do
+            if printf '%s\n' "$existing" | grep -qxF "$asset"; then
+              echo "Archive asset $asset already exists on $tag; keeping existing copy."
+            else
+              gh release upload "$tag" "$RUNNER_TEMP/$asset" -R "$GITHUB_REPOSITORY"
+            fi
+          done
+          # Update release notes on every publish with commit, OTBM/XML hashes and date
+          gh release edit "$tag" -R "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/release-notes.md"
