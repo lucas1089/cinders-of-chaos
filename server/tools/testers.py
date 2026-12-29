@@ -2008,7 +2008,21 @@ class ExploreIO(JourneyIO):
         bot = self.bot
         if not self.story() or not hasattr(bot, 'mana_role') or bot.mana_role() == 'shield':
             return False
-        return TC.hard_hit(TC.fight_rates(bot, self.now())[0], getattr(bot, 'health', None), getattr(bot, 'health_max', None), getattr(bot, 'level', None))
+        now, level = self.now(), getattr(bot, 'level', None)
+        if bot.mana_role() != 'melee':
+            return TC.hard_hit(TC.fight_rates(bot, now)[0], getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
+        taken = TC.hit_rate(bot, now)
+        hard = TC.hard_hit(taken, getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
+        self.losing = TC.still_losing(self.losing, hard, None if self.foes_now() is None else self.foes_on(), taken, level, getattr(bot, 'health_max', None))
+        if not self.losing:
+            bot.stepped_back = False
+        return self.losing
+
+    losing = False   # hard_hit of a melee class, with its memory (TC.still_losing)
+
+    def lost_fight(self):
+        """hard_hit of a melee class only: the rules a class that kills from afar does not need"""
+        return hasattr(self.bot, 'mana_role') and self.bot.mana_role() == 'melee' and self.hard_hit()
 
     def pressing(self):
         """O1266: it has stepped back often enough round here (TC.press_on): it walks on between two fights, whatever follows it"""
@@ -2153,7 +2167,7 @@ class ExploreIO(JourneyIO):
         emergency = bool(why) and TC.foot_retreat_emergency(
             role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))
         min_trail = 1 if emergency else 2
-        if not why or len(trail) < min_trail or (len(recent) >= TC.FOOT_RETREAT_MAX and not emergency):
+        if not why or len(trail) < min_trail or (len(recent) >= TC.FOOT_RETREAT_MAX and not emergency and not self.lost_fight()):
             return False
         here = await TWW.where(self)
         if here is not None:
@@ -2174,6 +2188,7 @@ class ExploreIO(JourneyIO):
         self.retreating, self.chase_steps = True, []
         note = TC.retreat_note(why, start, bot, self.foes_now(), now)   # O1266
         gone, again = 0, 0
+        lost = self.lost_fight()
         taken = []
         sidestepped = False
         try:
@@ -2207,13 +2222,14 @@ class ExploreIO(JourneyIO):
             # Use at most one more section of its own trail, checking each
             # tile as usual. Never extend a blocked retreat or a sidestep.
             if (self.story() and self.alive() and not sidestepped and gone == len(back) < len(trail)
-                    and self.foes_on() >= TC.STORY_PACK_BIG and TC.foot_retreat_emergency(
-                        role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None))):
+                    and self.foes_on() >= TC.STORY_PACK_BIG and (lost or TC.foot_retreat_emergency(   # O1266: out of the reach of a nest
+                        role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)))):
                 extra = TC.foot_retreat_steps(trail[:-gone])
                 more, _ = await self.walk(extra)
                 taken.extend(extra[:more])
                 gone += more
             if gone:
+                bot.stepped_back = lost   # TC.doomed
                 self.retreat_fail_until = 0.0
                 started = self.now()
                 interrupted = False
@@ -2223,7 +2239,7 @@ class ExploreIO(JourneyIO):
                         # A stop on supplies or a flee supersedes the wait. When
                         # the shield lapses, replan from safety instead of waiting
                         # for a mana refill and replaying the trail into the pack.
-                        if TC.overrun(self.now() - started, getattr(bot, 'health', None), self.foes_on() if self.story() else 0, self.hard_hit()):
+                        if self.story() and TC.overrun(self.now() - started, getattr(bot, 'health', None), self.foes_on(), self.hard_hit()):
                             bot.overrun_at = self.now()   # keep_alive flees: more rest here is death
                         if TWW.fled_since(self, started) or (
                                 self.story() and getattr(bot, 'shield_lapsed', False)
@@ -2266,7 +2282,7 @@ class ExploreIO(JourneyIO):
         recent.append(self.now() if self.story() else now)
         bot.retreat_boxed = None
         # the world walk's movement line (tester_worldwalk.fold_walk): live run 50846565845 counted 0 of its 22 retreats
-        self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again})
+        self.__dict__.setdefault('walk_retreats', []).append({'at': list(start or ()), 'why': why, 'steps': gone, 'back': again, 'lost': lost})
         spots = self.__dict__.setdefault('retreat_spots', [])
         spots.append((self.now(), start))
         del spots[:-20]
@@ -3496,6 +3512,7 @@ class TesterBot(LT.Bot):
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
+    stepped_back = False   # O1266: it stepped back in the fight it is losing (TC.doomed)
     overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
     pack_rec = None     # O1266: TC.pack_push
     hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard
@@ -4112,16 +4129,23 @@ class TesterBot(LT.Bot):
         if continuous and getattr(self.args, 'only', None) == 'story':
             self.aim_story(foes)
         story, on = continuous and getattr(self.args, 'only', None) == 'story', 0
-        mana_first = False
+        mana_first, potion_at = False, 0
         if story:
             on = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
             taken = TC.fight_rates(self, now)[0]
             mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
                 self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
-            self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally)
+            if self.mana_role() == 'melee' and TC.doomed(TC.hit_rate(self, now), self.health, self.health_max, self.level, on, self.stepped_back):
+                self.overrun_at = now
+            if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
+                potion_at = TC.empty_shield_potion_at(self.health_max, self.level)
+                if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, self.level, on):
+                    self.overrun_at = now
+            self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
+                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')])
             if line:
                 self.results.log(self, 'do', line)
-        if not mana_first and self.health < max(heal_at[1], getattr(self, 'rest_potion', 0)) and self.ready.get('potion', 0) <= now and self.cid:
+        if not mana_first and self.health < max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at) and self.ready.get('potion', 0) <= now and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
                 self.conn.send(b'\x84' + struct.pack('<HHB', 0xFFFF, 0, 0) + struct.pack('<HB', pot, 0)
@@ -4129,6 +4153,8 @@ class TesterBot(LT.Bot):
                 self.ready['potion'] = now + 1.1
                 self.mark_act('health potion')
                 self.tally_count('potion:health')
+                if story:
+                    self.results.log(self, 'do', 'health potion at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
@@ -4152,7 +4178,7 @@ class TesterBot(LT.Bot):
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
             self.tally_count('potion:mana')
-            self.results.log(self, 'do', 'mana potion at %d %% mana' % (100 * self.mana // max(1, self.mana_max)))
+            self.results.log(self, 'do', 'mana potion at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)

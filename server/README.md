@@ -13042,6 +13042,27 @@ What the bot does now:
   at any health, does not walk on with the pack behind it, and a melee class does not walk back into it (`rest_over`). The Mystic keeps its mana marks.
 - **A lost rest (`overrun`).** With 8 or more still on it in a hard fight, and after `OVERRUN_REST` 3 s of rest not over 50 % health, it leaves for the
   temple by the last-resort flee (reason `overrun`), which the report counts like the others.
+- **What the 150 min run of 2026-12-29 still showed.** With the two points above the level 27 Warrior died again in the Campos de Varn: 18 Chitterkins on it,
+  174 damage a second, more than its potion heals at all (152). Its rest ended when the damage fell to 81 for a moment, its two retreats per 90 s
+  were used up, and the flee wanted 3 s of rest first. Since then, for a melee class:
+  - A fight once lost stays lost (`still_losing`) until at most `STORY_PACK` 3 monsters aim at it or the damage is under a quarter of what its
+    potion heals. The damage a second is the higher of the last 3 and 10 s (`hit_rate`), so a nest that wakes shows at once.
+  - Retreats from a lost fight are not held by `FOOT_RETREAT_MAX`, and such a retreat goes back a second section of its trail, out of the
+    reach of a nest of shooters, so that it fights only what follows.
+  - It flees at once (`doomed`) with 8 or more on it, more damage than its potion can heal at its level, and health for less than
+    `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health.
+- **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
+  potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
+- **An empty shield (`shield_empty`, `shield_lost`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
+  with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
+  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last resort: more damage than
+  the health potion can heal and health for less than `FLEE_LOOK` seconds.
+- **Gear on the way (`gear_near`).** That Ranger left for the Vilas at level 34 and was 46 before it got there, in its first gear: the bag is read at a departure
+  and in a hunt. The walk to a hunt now stops once for the first Gambler visit, for a shield bot within `GEAR_FAR` tiles of the shop with
+  the mana for the way.
+- **The log** has the health and the mana at each potion.
+- **Counts by zone (`zone_counts`).** The story line of the report gives retreats, those from a lost fight, flees and deaths for each target, so that a
+  bot that leaves in time does not hide a place that is too hard.
 - **Mana for the area attack.** With 3 or more on it, a melee class that cannot pay its cheapest area attack drinks mana first, while its health
   lasts three potion waits at the damage it takes (`melee_mana_first`).
 - **No cure for a poison that comes back.** The Mystic of that 60 min run drank 422 mana potions (about 42,000 mana) in 15 min on its way from the Minas to the shop

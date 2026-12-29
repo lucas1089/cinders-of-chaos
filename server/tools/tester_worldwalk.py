@@ -851,7 +851,14 @@ def far_trip(state, t, bot, here, shop, held, bag, record, mark):
     return True
 
 
-def approach_watch(io, t, held, bag):
+def gear_near(t, state, bot, here, shop, left):
+    """O1266: True when the first Gambler visit is due on the way to a hunt, its town within GEAR_FAR and the mana pays for it. The Ranger of 2026-12-29
+    left for the Vilas Dizimadas at level 34, was 46 on the way and met its big packs in its first gear: the bag is read at a departure and in a hunt"""
+    return bool(not state.get('gear_at') and gear_due(shop, state, bot) and here and not gear_far(t, here, shop)
+                and left >= trip_need(trip_mana(here, shop, MANA_PER_TILE_WORST) or 0))
+
+
+def approach_watch(io, t, held, bag, state=None):
     """the mana watch of the walk to a hunt: a call that is True once the bag read less the potions sent since is at trip_level where the bot
     stands. None when the way is not watched, or the bag is at that count already (a trip was just refused or blocked). Run 52009605195:
     the kills of Campos de Varn all came on the way there, 745 potions in 40 minutes with no watch armed and no bag read"""
@@ -860,16 +867,21 @@ def approach_watch(io, t, held, bag):
         return None
     drunk = lambda: (getattr(bot, 'tally', None) or {}).get('potion:mana', 0)
     sent = drunk()
+    gear = state is not None and not state.get('gear_asked')   # once: a visit refused at the counter of the trip does not stop the walk again
 
     def low():
         left = held[1] - (drunk() - sent)
         here = getattr(bot, 'last_pos', None)
         near = near_shop(shop, here)
+        if gear and gear_near(t, state, bot, here, near, left):
+            return True
         cost = trip_mana(here, near, MANA_PER_TILE_WORST)
         if cost is None or left > trip_need(cost) + TRIP_LEAD:
             return False
         level = trip_plan((held[0], left), bag, here, near)[1]
         return level is not None and left <= level
+    if gear and gear_near(t, state, bot, getattr(bot, 'last_pos', None), near_shop(shop, getattr(bot, 'last_pos', None)), held[1]):
+        gear = False   # due where it starts: the departure has just asked
     return None if low() else low
 
 
@@ -879,13 +891,15 @@ async def approach(io, ex, state, t, near, held, bag, record):
     next departure decides. The bag is read only when the watch fires"""
     started = io.now()
     while True:
-        low = io.trip_watch = approach_watch(io, t, held, bag)
+        low = io.trip_watch = approach_watch(io, t, held, bag, state)
         try:
             how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         finally:
             io.trip_watch = None
         if how == 'foot' or low is None or not low() or not io.alive() or fled_since(io, started) or state['teleports']:
             return how
+        spot = getattr(bot_of(io), 'last_pos', None)
+        state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, near_shop(t.get('restock') or t.get('shop'), spot), math.inf)
         held = None   # the walk goes on unwatched unless the hunt's step is still open
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if not isinstance(info, dict) or info.get('err') or info.get('step') != t.get('step'):
@@ -2341,12 +2355,39 @@ def xp_text(xp):
     return out
 
 
+def zone_counts(sub):
+    """O1266: {target key: {'retreats', 'lost' (of them, from a fight the bot was losing), 'flees', 'deaths'}} of a story bot, so that a bot that
+    leaves in time does not hide a place that is too hard"""
+    out = {}
+
+    def add(key, kind):
+        out.setdefault(key or '?', {'retreats': 0, 'lost': 0, 'flees': 0, 'deaths': 0})[kind] += 1
+    for r in sub.get('retreats') or ():
+        add(r.get('key'), 'retreats')
+        if r.get('lost'):
+            add(r.get('key'), 'lost')
+    for r in sub.get('rows') or ():
+        for a in attempts_of(r):
+            if fled_row(a):
+                add(r.get('key'), 'flees')
+    for d in sub.get('death_log') or ():
+        add(d.get('target'), 'deaths')
+    return out
+
+
+def zone_text(zones):
+    """zone_counts as the reports print it, '' without any"""
+    return '; '.join('%s: %d retreat(s), %d from a lost fight, %d flee(s), %d death(s)' % (
+        str(k).split(':')[-1], z['retreats'], z['lost'], z['flees'], z['deaths']) for k, z in sorted((zones or {}).items()))
+
+
 def flee_text(v):
-    """the flees and the attempts of a story_fold entry; a story that came through with a flee says so"""
+    """the flees and the attempts of a story_fold entry, and where they were (zone_counts); a story that came through with a flee says so"""
     n = v.get('flees') or 0
-    return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)' % (
+    zones = zone_text(v.get('zones'))
+    return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)%s' % (
         'THROUGH ONLY AFTER A FLEE: ' if v.get('done') and n else '', n, v.get('flee_retries') or 0, v.get('death_retries') or 0,
-        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0))
+        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), '. By zone: ' + zones if zones else '')
 
 
 def fold_walk(state, io, t):
@@ -2646,7 +2687,7 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         'last': {'key': last['key'], 'result': last['result'], 'reason': last['reason']} if last else None,
         'done': bool(t['planned']) and t['ok'] == t['planned'], 'potions': potion_flow(measured),
         'weapon': weapon_tally(sub.get('weapons')),   # the weapon it bought itself, or why none
-        'flees': flees_of(sub['rows']), 'flee_retries': sub.get('flee_retries', 0), 'death_retries': sub.get('recoveries', 0),
+        'flees': flees_of(sub['rows']), 'zones': zone_counts(sub), 'flee_retries': sub.get('flee_retries', 0), 'death_retries': sub.get('recoveries', 0),
         'attempts': sum(len(attempts_of(r)) for r in sub['rows'] if r['result'] != 'skip'),   # every try at a target, the failed ones too
         'xp': xp_fold(sub.get('xp'), sub['rows']),
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)

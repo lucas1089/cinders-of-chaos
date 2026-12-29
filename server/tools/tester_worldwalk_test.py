@@ -3073,7 +3073,7 @@ try:
     eq(_hold.server_pos, (100, 100, 7), 'remains at safe retreated position when still low on mana')
     eq(_hold.trail, [], 'trail trimmed to match held position')
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
-    eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
+    eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0, 'lost': False}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
 
     class CutRest(_WorldwalkRetreatProbe):
@@ -5206,6 +5206,21 @@ for _gold, _mana, _road_cost, _visits in [(48000, 800, None, 0), (48000, 800, 1,
 _far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
 eq(W.potion_flow(road_walk(_far, _road[:1]))['used'][1], _far.tally['potion:mana'], 'the purchase on the way counts in the potion report')
 
+# O1266: the first Gambler visit falls due on the way: asked once, near the shop, with the mana for it; not where the walk starts
+_shop = dict(_road[0].get('restock') or _road[0]['shop'])
+_shop.setdefault('gambler', {'x': _shop['x'], 'y': _shop['y'], 'z': 7})
+for _lvl, _dx, _held, _st, _want in ((46, 100, 800, {}, True), (39, 100, 800, {}, False), (46, 301, 800, {}, False), (46, 100, 20, {}, False), (46, 100, 800, {'gear_at': 41}, False)):
+    _far = RoadHunt((_shop['x'] + _dx, _shop['y'], 7), _held, 0, None, per_kill=1)
+    _far.level = _lvl
+    eq(W.gear_near(_road[0], _st, _far, _far.pos, _shop, _held), _want, 'gear on the way: level %d, %d tiles, %d mana, %r' % (_lvl, _dx, _held, _st))
+_t = dict(_road[0], shop=_shop, restock=_shop)
+for _st, _start, _want in (({}, 400, True), ({'gear_asked': True}, 400, False), ({}, 100, False)):
+    _far = RoadHunt((_shop['x'] + _start, _shop['y'], 7), 800, 0, None, per_kill=1)
+    _far.level = 46
+    _low = W.approach_watch(_far, _t, (100, 800), {}, _st)
+    _far.pos = (_shop['x'] + 90, _shop['y'], 7)
+    eq(_low(), _want, 'the walk stops for gear: %r from %d tiles' % (_st, _start))
+
 # the last kill made before the watch fires: the walk ends, the departure decides
 _far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
 _far.goal_kills = 18
@@ -5549,9 +5564,13 @@ class _Varn(_Chaser):
         if self.overrun_at is not None:
             self.last_resort = (self.clock, 'overrun')   # keep_alive's beat
 
+    def moved(self):
+        super().moved()
+        self.hit()   # they go on hitting it on the way
+
     def hit(self):
         self.hit_at = self.clock
-        self.hits = [(self.clock - n, self.rate, 'Chitterkin') for n in range(10)]
+        self.hits = [(self.clock - n - 0.5, self.rate, 'Chitterkin') for n in range(10)]
 
 
 def _varn(**over):
@@ -5563,6 +5582,7 @@ def _varn(**over):
     return c
 
 
+_saved_pause_1266, _T.TE.step_pause = _T.TE.step_pause, lambda rng: (0, False)
 _c = _varn(foes=17)
 eq((asyncio.run(_c.retreat_if_due()), _c.retreat_notes[0]['why'], _c.retreat_notes[0]['back']), (True, 'pack', 0),
    '17 monsters, 95 a second, 100 % health: it steps back and does not walk into them again')
@@ -5579,6 +5599,62 @@ eq((_c.pressing(), _c.overrun_at), (True, None), '... and it presses on through 
 _c = _varn(foes=17)
 _c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
 eq(_c.pressing(), False, 'it does not walk on with a pack behind it that wins: that is how the pack grew')
+# the second death, 2026-12-29, 00:26:43 to 00:27:13: level 27, 587 health, 14 to 18 monsters on it. 1: its rest saw 92, then 81, then 174 damage a second
+_c = _varn(foes=15, health=89, rate=92.0, health_max=587, level=27)
+eq(_c.hard_hit(), True, '92 a second among 15: a lost fight')
+_c.rate = 76.0
+_c.hit()
+eq((_TC.hard_hit(76.0, 89, 587, 27), _c.hard_hit()), (False, True), 'the damage dips under the mark: it stays a lost fight, no way back')
+_c.rate = 30.0
+_c.hit()
+eq(_c.hard_hit(), False, 'a quarter of its potions heals it: over')
+_c.rate = 92.0
+_c.hit()
+_c.hard_hit()
+_c.rate, _c.foes = 60.0, 3
+_c.hit()
+eq(_c.hard_hit(), False, 'three left: over')
+eq([_TC.still_losing(True, False, 15, 37.0, 27, m) for m in (587, 0)], [False, True], 'the quarter counts the 3 % of the most health')
+eq(_TC.still_losing(True, False, None, 76.0, 27), True, 'an unknown number on it ends nothing')
+# 2: a lost fight has no count of retreats; another one keeps it
+for _rate, _hp, _did in ((92.0, 90, True), (4.0, 70, False)):
+    _c = _varn(foes=15, health=_hp, rate=_rate, heal=_rate, health_max=587, level=27)
+    _c.retreat_times = [_c.clock - 60, _c.clock - 20]
+    eq(asyncio.run(_c.retreat_if_due()), _did, 'a third retreat in 90 s at %d damage a second: %s' % (_rate, _did))
+# 3: it leaves while it still can: more damage than its potion can heal, and less than a flee's time left. The two deaths, and the same at other levels
+eq([_TC.doomed(*a) for a in (
+    (145.0, 84, 556, 25, 24, True), (174.0, 89, 587, 27, 18, True), (174.0, 100, 587, 27, 18, False), (174.0, 50, 587, 27, 18, False),
+    (130.0, 40, 587, 27, 18, True), (174.0, 89, 587, 27, 7, True), (174.0, 89, 1500, 60, 18, True), (330.0, 89, 1500, 60, 18, True), (300.0, 100, 4000, 80, 18, True),
+    (5.0, 60, 587, 27, 30, True), (None, 60, 587, 27, 30, True))],
+   [False, True, False, True, False, False, False, True, False, False, False], 'doomed: by the cure of its level and its own health')
+# the real cure (potions_config.lua amount): the Warrior of both deaths and the Ranger of 00:31:49
+eq([round(_TC.potion_heal(*a), 1) for a in ((26, 572), (27, 587), (46, 690), (60, 1500), (27,))], [152.0, 152.4, 155.2, 320.5, 136.4], 'health a second by potion')
+eq(_TC.overrun(3.0, 50, 21, _TC.hard_hit(145.0, 50, 572, 26)), True, 'the first death: 145 a second is under the cure of 152, its lost rest sends it home')
+# 4: out of the reach of a nest: a lost fight walks back a second section of its trail while the pack is on it, another fight one
+for _rate, _steps in ((92.0, 24), (60.0, 12)):
+    _c = _varn(foes=15, health=54, rate=_rate, heal=_rate, health_max=2000, level=27, trail=[(1, 0)] * 24)
+    _c.losing = _rate > 90
+    asyncio.run(_c.retreat_if_due())
+    eq((_c.walk_retreats[0]['steps'], _c.walk_retreats[0]['lost'], _c.stepped_back), (_steps, _rate > 90, _rate > 90), 'back %d tiles at %d a second' % (_steps, _rate))
+# the big pack that does little keeps its fight: 30 archers at 5 a second, for a minute
+_c = _varn(foes=30, rate=5.4, heal=5.4, health_max=520, level=21)
+eq((_c.hard_hit(), asyncio.run(_c.retreat_if_due()), _TC.doomed(5.4, 100, 520, 21, 30, True)), (False, False, False), '30 archers of the 00:07 look: it fights')
+# the Ranger, 00:31:37 to 00:31:49: 690 health, 735 mana, level 46; the last is the Ranger of the run before, 30 s at 0 % mana among ten, alive
+eq([_TC.shield_lost(*a) for a in ((176.0, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, 110, 735, 46, 5), (176.0, 60, 690, 111, 735, 46, 5), (176.0, 60, 690, 0, 735, 46, 2),
+                                  (124.0, 60, 690, 0, 735, 46, 5), (176.0, 100, 2000, 0, 735, 46, 5), (None, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, None, 735, 46, 5),
+                                  (145.9, 87, 600, 0, 640, 39, 10))],
+   [True, True, False, False, False, False, False, False, False], 'an empty shield is lost only when no potion can win and little health is left')
+eq((round(_TC.empty_shield_potion_at(690, 46)), _TC.empty_shield_potion_at(None, 46)), (75, 0), 'health is drunk as soon as a whole potion fits')
+# where it happened, in the report
+_z = W.zone_counts({'retreats': [{'key': 'act:ato1:kill:varn', 'lost': True}, {'key': 'act:ato1:kill:varn', 'lost': False}],
+                    'rows': [{'key': 'act:ato1:kill:varn', 'result': 'fail', 'reason': 'died', 'attempts': [{'result': 'fail', 'reason': W.FLED + ' (overrun)'}]}],
+                    'death_log': [{'target': 'act:ato1:kill:varn'}]})
+eq(_z, {'act:ato1:kill:varn': {'retreats': 2, 'lost': 1, 'flees': 1, 'deaths': 1}}, 'retreats, flees and deaths by zone')
+ok('By zone: varn: 2 retreat(s), 1 from a lost fight, 1 flee(s), 1 death(s)' in W.flee_text({'zones': _z}), W.flee_text({'zones': _z}))
+_rec, _ = _TC.pack_push(None, 0.0, 9, 1.0, {}, [{'name': 'Chitterkin', 'x': 40376, 'y': 41788}])
+ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; at the peak: Chitterkin 40376,41788'), 'where the pack stood at its peak')
+
+
 _n = 0
 _c = _varn(foes=17)
 for _ in range(20):   # ten minutes in the same pack: the retreats stay few and none leads back into it
@@ -5591,6 +5667,9 @@ for _role in ('shield', 'caster'):
     _c = _varn(foes=27, rate=4.0, heal=4.0, role=_role, mana=100)
     eq(_c.hard_hit(), False, 'a %s bot with a pack that does little: nothing changes' % _role)
 eq(_varn(foes=17, role='shield').hard_hit(), False, 'the Mystic keeps its mana marks')
+
+
+_T.TE.step_pause = _saved_pause_1266
 
 
 # a bot that stays on one spot without a credit is stuck, whatever its level

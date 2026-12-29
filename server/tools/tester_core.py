@@ -698,9 +698,16 @@ POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (lev
 OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
 
 
-def potion_heal(level):
+def potion_size(level, health_max=0):
+    """the mean health one stock health potion of the level gives: its roll and 3 % (0.01 more a potion level) of the most health
+    (data/scripts/chaos/potions_config.lua amount)"""
+    lv, roll = next(t for t in POTION_HEAL if (level or 0) >= t[0])
+    return roll + (health_max or 0) * (3 + 0.01 * lv) / 100.0
+
+
+def potion_heal(level, health_max=0):
     """the most health a second the health potion of the level gives, drunk whenever it is ready"""
-    return next(h for lv, h in POTION_HEAL if (level or 0) >= lv) / POTION_EVERY
+    return potion_size(level, health_max) / POTION_EVERY
 
 
 def hard_hit(taken, health, health_max, level):
@@ -710,14 +717,57 @@ def hard_hit(taken, health, health_max, level):
     mana ran out, 21 were on it two minutes on and it died with 170 potions left. A dozen archers that take 1 to 3 a second are no such fight"""
     if not taken or health is None or not health_max:
         return False
-    net = taken - potion_heal(level) / 2
+    net = taken - potion_heal(level, health_max) / 2
     return net > 0 and health * health_max / 100.0 / net <= STORY_SKIRMISH
+
+
+def hit_rate(bot, now):
+    """the damage a second a bot takes: the higher of the last FLEE_RATE_WINDOW and HIT_WINDOW seconds (a nest that wakes shows in the short one)"""
+    return max(fight_rates(bot, now, FLEE_RATE_WINDOW)[0], fight_rates(bot, now)[0])
+
+
+def still_losing(was, hard, on, taken, level, health_max=0):
+    """O1266: hard_hit with a memory, for a melee class: a fight once lost is lost until STORY_PACK or fewer aim at it (`on`, None unknown) or a quarter
+    of its potions heals what it takes. The Warrior of 2026-12-29, 00:26:56, rested in a nest of Chitterkins at 145 to 174 damage a second; for a
+    moment it was 81, one under the mark, and it walked back among 15 of them"""
+    if hard or not was:
+        return bool(hard)
+    return not ((on is not None and on <= STORY_PACK) or (taken or 0) <= potion_heal(level, health_max) / 4)
+
+
+def doomed(taken, health, health_max, level, on, stepped_back):
+    """O1266: True when a melee class must leave now: STORY_SWARM or more on it, more damage a second than its potion can heal at all, and what it has
+    left lasts less than the FLEE_LOOK seconds a flee takes to save it. Not before it stepped back in this fight, unless it is under FLEE_SOFT percent"""
+    if on < STORY_SWARM or health is None or not health_max or not taken or taken <= potion_heal(level, health_max):
+        return False
+    return health * health_max / 100.0 <= taken * FLEE_LOOK and (bool(stepped_back) or health <= FLEE_SOFT)
 
 
 def overrun(rested, health, on, hard):
     """O1266: True when a bot that stepped back and drinks still loses: STORY_SWARM or more on it, OVERRUN_REST seconds of rest and its health
     not over FLEE_SOFT percent. It leaves for the temple (foot_last_flee, counted) as a person uses the scroll"""
     return bool(hard) and on >= STORY_SWARM and rested >= OVERRUN_REST and health is not None and health <= FLEE_SOFT
+
+
+def shield_empty(mana, mana_max, on):
+    """O1266: True when a shield bot's mana is at most FLEE_MANA percent with STORY_PACK or more on it: its health takes the hits now"""
+    return on >= STORY_PACK and mana is not None and bool(mana_max) and mana * 100 <= FLEE_MANA * mana_max
+
+
+def empty_shield_potion_at(health_max, level):
+    """O1266: percent health under which a bot with an empty shield drinks health: as soon as a whole potion fits. The two potions share one
+    wait, and at level 46 one gives 171 health or 122 mana. The Ranger of 2026-12-29, 00:31:38, drank eight for mana at 0 to 11 % while its
+    health fell, and one for health, in its last second"""
+    return 100 - 100.0 * potion_size(level, health_max) / health_max if health_max else 0
+
+
+def shield_lost(taken, health, health_max, mana, mana_max, level, on):
+    """O1266: doomed for a shield bot, its last resort: the shield is empty, it takes more a second than its health potion can heal at all, and its
+    health lasts less than FLEE_LOOK seconds. That Ranger took 176 a second of five monsters against 155; the one of the run before stood 30 s
+    at 0 % mana among ten at 146 against 153, and won"""
+    if not shield_empty(mana, mana_max, on) or health is None or not health_max or not taken or taken <= potion_heal(level, health_max):
+        return False
+    return health * health_max / 100.0 <= taken * FLEE_LOOK
 
 
 def area_cost(rotation, heal):
@@ -735,9 +785,9 @@ def melee_mana_first(health, health_max, taken, mana, cost, on):
     return health * health_max / 100.0 >= 3 * POTION_EVERY * (taken or 0) and health >= HEAL_POTION_AT
 
 
-def pack_push(rec, now, on, taken, tally):
+def pack_push(rec, now, on, taken, tally, foes=()):
     """O1266: the minute record of a story bot's fights: the most monsters on it, the most damage a second and what it cast and drank. -> (the
-    record, the line of the minute that ended or None). The run above had no count between two retreats, so the start of its pack is not known"""
+    record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. The run above had no count between two retreats, so the start of its pack is not known"""
     kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
@@ -745,9 +795,13 @@ def pack_push(rec, now, on, taken, tally):
         if rec['on']:
             line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, %d cures, potions %d health, %d mana' % (
                 rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
+            if rec['on'] >= STORY_SWARM and rec.get('where'):
+                line += '; at the peak: ' + ', '.join('%s %s,%s' % w for w in rec['where'])
         rec = None
     if rec is None:
         rec = {'at': now, 'on': 0, 'taken': 0.0, 'tally': {k: tally.get(k, 0) for k in kinds}}
+    if on > rec['on']:
+        rec['where'] = [(f.get('name'), f.get('x'), f.get('y')) for f in foes][:30]
     rec['on'], rec['taken'] = max(rec['on'], on), max(rec['taken'], taken or 0.0)
     return rec, line
 

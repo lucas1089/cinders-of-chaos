@@ -3733,6 +3733,13 @@ _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
 _vb.overrun_at = 990.0
 _vb.keep_alive(1000.1)
 ok('!tester town' not in _vs, 'an old lost rest sends nobody away')
+# O1266: the Ranger of 2026-12-29, 00:31:38 to 00:31:49, among five: (health, mana, damage a second, monsters) -> the potion, the flee
+for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 0, 124, 5, 268, False), (74, 130, 124, 5, 268, False), (74, 0, 124, 2, 268, False), (60, 0, 176, 5, 266, True)):
+    _vb, _vs, _vr = _varn_bot(_hp, _mana, _rate, _on, 'Ranger')
+    _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 46, 690, 735, lambda: True
+    _vb.keep_alive(1000.1)
+    eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Ranger at %d %% health, %d mana, %d a second of %d' % (_hp, _mana, _rate, _on))
+    ok('%d %% health' % _hp in _vr.activity.getvalue(), 'the log has the health at the potion')
 eq(TC.parse_stats_all(_stats663)[:2], TC.parse_stats(_stats663), 'the most health comes with the mana')
 
 
