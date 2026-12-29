@@ -7093,19 +7093,21 @@ def test_cf_tunnel():
             f.write('%s  wsbridge-rs-linux-x86_64\n' % rel187_sha)
         gh_curl = os.path.join(gh_stub, 'curl')
         with open(gh_curl, 'w') as f:
-            f.write('''#!/usr/bin/env bash
-cfg=""; out=""; w=""
+            f.write(r'''#!/usr/bin/env bash
+case "$*" in
+  *healthz*) echo "ok open=0 relays=0 relayed_bytes=0 refused=0"; exit 0 ;;
+esac
+cfg=""; out=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -K) cfg=$(cat); shift 2 ;;
     -o) out=$2; shift 2 ;;
-    -w) w=$2; shift 2 ;;
+    -w) shift 2 ;;
     *) shift ;;
   esac
 done
-url=$(printf '%s\\n' "$cfg" | sed -n 's/^url = "\\(.*\\)"$/\\1/p' | head -n 1)
+url=$(printf '%s\n' "$cfg" | sed -n 's/^url = "\(.*\)"$/\1/p' | head -n 1)
 case "$url" in
-  */healthz*) echo "ok open=0 relays=0 relayed_bytes=0 refused=0"; exit 0 ;;
   */releases/tags/winpkg-186)
     printf '{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}' > "$out"
     printf '200'; exit 0 ;;
