@@ -788,12 +788,20 @@ local function towerStageTour(view, done)
       later(450, function()
         hideById('howWindow')
         assertStageActor(get('towerInformation'), 557)
-        holdStill(view, 'infinity_tower_stage', 'tower stage with all milestones loaded', function()
+        local function season()
           mod.selectTab('season')
           later(200, function()
             local w = rootWidget:recursiveGetChildById('infinityTowerWindow')
             for i = 1, 3 do
               assert(activityItemCount(w, 'podiumContents' .. i) > 0, 'missing podium loot')
+              if cfg.only.modes_retouch then
+                local label = get('podiumPlace' .. i)
+                assert(label:isVisible() and label:getText() ~= '', 'missing podium place')
+              end
+            end
+            if cfg.only.modes_retouch then
+              local frame, podium = get('podiumPanel'):getRect(), get('podium'):getRect()
+              assert(math.abs((frame.x + frame.width / 2) - (podium.x + podium.width / 2)) < 3, 'podium is off centre')
             end
             assert(get('seasonLabel'):getText() ~= '', 'missing season details')
             holdStill(view, 'infinity_tower_season', 'season and the three real chest rewards', function()
@@ -802,11 +810,13 @@ local function towerStageTour(view, done)
               done()
             end)
           end)
-        end)
+        end
+        if cfg.only.modes_retouch then return season() end
+        holdStill(view, 'infinity_tower_stage', 'tower stage with all milestones loaded', season)
       end)
     end, function() error('tower did not finish loading every visible reward') end)
   end
-  if view.id ~= 'desktop' then return loaded() end
+  if cfg.only.modes_retouch or view.id ~= 'desktop' then return loaded() end
   mod.show() -- render the real window without starting the server query until after the still
   later(450, function()
     hideById('howWindow')
@@ -854,6 +864,15 @@ local function slaughterStageTour(view, done)
       assert(w:getChildById('scene'):getWidth() > 450, 'the activity stage is too narrow')
       assert(w.howButton and w.howButton:isVisible(), 'Slaughtering Grounds is missing its help button')
       assertStageActor(w:getChildById('scene'), 244)
+      if cfg.only.modes_retouch then
+        local solo, group = w:getChildById('mineSolo'), w:getChildById('mineGroup')
+        assert(solo:getText() == tr('%s: no result', tr('Solo')), 'missing empty solo result')
+        assert(group:getText():find('59:09', 1, true) and group:getText():find('19:47', 1, true), 'missing stored group result')
+        for _, record in ipairs({solo, group}) do
+          local text = record:getTextSize()
+          assert(text.width <= record:getWidth() and text.height <= record:getHeight(), 'record text is cropped')
+        end
+      end
       hideById('howWindow')
       holdStill(view, name, 'Slaughtering Grounds stage and ranking', following)
     end)
@@ -865,6 +884,9 @@ local function slaughterStageTour(view, done)
     return w and w:isVisible() and w:recursiveGetChildById('rules'):getText() ~= '' and activityItemCount(w, 'rewardStrip') == 8
   end, 12000, function()
     hideById('howWindow')
+    if cfg.only.modes_retouch then
+      return screenshot('solo_wave', 'slaughter_retouch', function() mod.hide(); done() end)
+    end
     screenshot('solo_wave', 'slaughter_stage_solo', function()
       screenshot('group_time', 'slaughter_stage_group', function() mod.hide(); done() end)
     end)
@@ -1280,6 +1302,9 @@ local function tourView(view, done)
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_stage then return slaughterStageTour(view, done) end
+  if cfg.only and cfg.only.modes_retouch then
+    return slaughterStageTour(view, function() towerStageTour(view, done) end)
+  end
   if cfg.only and cfg.only.endless_stage then
     return slaughterStageTour(view, function() modeStageTour(view, done) end)
   end

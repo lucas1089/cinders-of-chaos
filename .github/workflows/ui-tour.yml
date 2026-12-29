@@ -285,6 +285,17 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ui-tour"
           printf '%s %s\n' "$TOUR_REF" "$(cat "$RUNNER_TEMP/ref-commit.txt")" > "$RUNNER_TEMP/ui-tour/ref.txt"
+          if [[ "$UT_ONLY" == modes_retouch ]]; then
+            # Seed one stored group result. The server's normal query sends it with the empty solo result.
+            sock=$(cat "$UL_WORK/run/mariadb.sockpath")
+            rows=$(mariadb --no-defaults --socket="$sock" -uroot --batch --skip-column-names chaos <<'SQL'
+          INSERT INTO chaos_slaughter (season, player_id, mode, wave, wave_time, mark_time, runs)
+          SELECT 1, id, 1, 123, 3549, 1187, 2 FROM players WHERE name = 'Tester Aka';
+          SELECT ROW_COUNT();
+          SQL
+            )
+            test "$rows" = 1
+          fi
           failed=0
           for locale in en pt-BR; do
             out="$RUNNER_TEMP/ui-tour/$locale"
@@ -300,6 +311,7 @@ jobs:
             for view in ${UT_VIEWS//,/ }; do
               shots=(slaughter_stage_solo slaughter_stage_group ember_descent_stage infinity_tower_stage infinity_tower_season)
               if [[ "$view" == desktop ]]; then shots+=(infinity_tower_loading); fi
+              if [[ "$UT_ONLY" == modes_retouch ]]; then shots=(slaughter_retouch infinity_tower_season); fi
               for shot in "${shots[@]}"; do
                 if ! test -s "$out/stills/$view/$shot.png"; then
                   echo "::error::Missing $locale/$view/$shot.png"
