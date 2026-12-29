@@ -693,7 +693,66 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 #                           count alone let a boss that follows push the bot 43 tiles away in 180 s)
 
 
-def story_retreat_due(role, health, mana, mana_max, foes, fight):
+POTION_EVERY = 1.1        # seconds between two potions (keep_alive): the health and the mana potion share the wait
+POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (level, mean health) of the stock health potions (data/actions/scripts/other/potions.lua)
+OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
+
+
+def potion_heal(level):
+    """the most health a second the health potion of the level gives, drunk whenever it is ready"""
+    return next(h for lv, h in POTION_HEAL if (level or 0) >= lv) / POTION_EVERY
+
+
+def hard_hit(taken, health, health_max, level):
+    """O1266: True when a class whose health takes the hits loses this fight before its wait is over (STORY_SKIRMISH): the damage a second
+    (`taken`) against the health it has left and what it can heal. Half the potions count: the other half is the mana its attacks need. The
+    Warrior of the 60 min run of 2026-12-28 had 17 monsters on it, 100 % health and 95 damage a second: every potion went into its health, its
+    mana ran out, 21 were on it two minutes on and it died with 170 potions left. A dozen archers that take 1 to 3 a second are no such fight"""
+    if not taken or health is None or not health_max:
+        return False
+    net = taken - potion_heal(level) / 2
+    return net > 0 and health * health_max / 100.0 / net <= STORY_SKIRMISH
+
+
+def overrun(rested, health, on, hard):
+    """O1266: True when a bot that stepped back and drinks still loses: STORY_SWARM or more on it, OVERRUN_REST seconds of rest and its health
+    not over FLEE_SOFT percent. It leaves for the temple (foot_last_flee, counted) as a person uses the scroll"""
+    return bool(hard) and on >= STORY_SWARM and rested >= OVERRUN_REST and health is not None and health <= FLEE_SOFT
+
+
+def area_cost(rotation, heal):
+    """the mana that pays the cheapest area attack of the rotation and keeps one heal back (campaign_mana); None without such a spell"""
+    costs = [int(s.get('mana') or 0) for s in rotation or () if s.get('group') == 'attack' and (s.get('t5') or 0) >= 2]
+    return min(costs) + int((heal or {}).get('mana') or 0) if costs else None
+
+
+def melee_mana_first(health, health_max, taken, mana, cost, on):
+    """O1266: True when the next potion of a melee class in a pack is mana: it cannot pay an area attack and its health lasts three potion waits
+    at the damage a second it takes. All of 37 potions a minute went into the health of the Warrior above; at 4 to 10 % mana it dealt 5 to 33
+    damage a second"""
+    if on < STORY_PACK or cost is None or mana is None or mana >= cost or health is None or not health_max:
+        return False
+    return health * health_max / 100.0 >= 3 * POTION_EVERY * (taken or 0) and health >= HEAL_POTION_AT
+
+
+def pack_push(rec, now, on, taken, tally):
+    """O1266: the minute record of a story bot's fights: the most monsters on it, the most damage a second and what it cast and drank. -> (the
+    record, the line of the minute that ended or None). The run above had no count between two retreats, so the start of its pack is not known"""
+    kinds = ('cast:area', 'cast:attack', 'potion:health', 'potion:mana')
+    line = None
+    if rec is not None and now - rec['at'] >= 60.0:
+        used = {k: tally.get(k, 0) - rec['tally'].get(k, 0) for k in kinds}
+        if rec['on']:
+            line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, potions %d health, %d mana' % (
+                rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['potion:health'], used['potion:mana'])
+        rec = None
+    if rec is None:
+        rec = {'at': now, 'on': 0, 'taken': 0.0, 'tally': {k: tally.get(k, 0) for k in kinds}}
+    rec['on'], rec['taken'] = max(rec['on'], on), max(rec['taken'], taken or 0.0)
+    return rec, line
+
+
+def story_retreat_due(role, health, mana, mana_max, foes, fight, hard=False):
     """'pack' before the story bot is surrounded (beside it, or aiming at it from anywhere in view), 'mana' (a shield bot) or 'health' when STORY_FEW are
     on it and its pool is at STORY_POOL; None. `foes`: the rows of a fresh `!tester foes` answer ({dist, onMe}), None when there is none"""
     if not foes or not fight:
@@ -702,7 +761,7 @@ def story_retreat_due(role, health, mana, mana_max, foes, fight):
     shield = role == 'shield'
     pool = (100.0 * mana / mana_max if mana is not None and mana_max else None) if shield else health
     on = sum(1 for f in foes if f.get('onMe'))
-    if role == 'melee' and pool is not None and pool > STORY_PACK_POOL:
+    if role == 'melee' and pool is not None and pool > STORY_PACK_POOL and not hard:
         return None   # O1266: it fights beside them and its armour holds: a Warrior stepped back from 12 monsters that took 1 to 3 health a second
     if near >= STORY_PACK_BIG or on >= STORY_SWARM or (max(near, on) >= STORY_PACK and pool is not None and pool <= STORY_PACK_POOL):
         return 'pack'
@@ -711,11 +770,12 @@ def story_retreat_due(role, health, mana, mana_max, foes, fight):
     return None
 
 
-def rest_over(why, health, mana, mana_max, role, attacked, on=0):
+def rest_over(why, health, mana, mana_max, role, attacked, on=0, hard=False):
     """O1266: True when a rest after a retreat may end: foot_rested, and nothing at it; a melee class goes back into the fight once its health is up,
     whatever is at it (a Warrior at 92 % health stood 60 s among archers that took 4 health a second), and any other with at most STORY_PACK
-    monsters on it (`on`, 0 unknown): a Mystic at 100 % mana waited 60 s for one Chitterkin and three Trolls to leave it"""
-    return foot_rested(why, health, mana, mana_max, role) and (role == 'melee' or not attacked or 0 < on <= STORY_PACK)
+    monsters on it (`on`, 0 unknown): a Mystic at 100 % mana waited 60 s for one Chitterkin and three Trolls to leave it. `hard` (hard_hit): a melee
+    class fights on where it stepped back to; it went back at 82 to 96 % health three times in 22 s, into 17, 26 and 24 monsters"""
+    return foot_rested(why, health, mana, mana_max, role) and (role == 'melee' and not hard or not attacked or 0 < on <= STORY_PACK)
 
 
 STORY_MELEE_HEAL = (50, 75)   # O1266: the story's heal marks (spell, potion) of a melee class with health potions: the potion first, its mana goes into
@@ -893,11 +953,13 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
     return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
 
 
-def foot_last_flee(boxed, health_left, fight):
+def foot_last_flee(boxed, health_left, fight, lost=False):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
-    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer; None. The flee is counted (flee_log) and the target ends"""
+    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun); None. The flee is counted (flee_log) and the target ends"""
     if boxed:
         return 'boxed'
+    if lost:
+        return 'overrun'
     if fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
         return 'potions'
     return None
@@ -1554,7 +1616,13 @@ STATS_LEN = STATS_MANA + 8
 
 
 def parse_stats(plain):
-    """(mana, max mana) from the last player stats packet (0xA0) of a server message, else None. The packet is in the middle of a message, so every
+    """parse_stats_all without the health"""
+    got = parse_stats_all(plain)
+    return got and got[:2]
+
+
+def parse_stats_all(plain):
+    """(mana, max mana, max health) from the last player stats packet (0xA0) of a server message, else None. The packet is in the middle of a message, so every
     0xA0 byte is tried and one must read as a stats packet: health under its maximum, free capacity under capacity, mana under its maximum,
     a level of 1 to 5000 (cast_relay.py op_stats has the same layout)"""
     best = None
@@ -1565,7 +1633,7 @@ def parse_stats(plain):
             level = struct.unpack_from('<H', plain, i + STATS_HEAD)[0]
             mana, mana_max = struct.unpack_from('<II', plain, i + STATS_MANA)
             if 0 < mhp <= 10 ** 7 and hp <= mhp and free <= cap and 1 <= level <= 5000 and 0 < mana_max <= 10 ** 7 and mana <= mana_max:
-                best = (mana, mana_max)
+                best = (mana, mana_max, mhp)
         i = plain.find(b'\xa0', i + 1)
     return best
 

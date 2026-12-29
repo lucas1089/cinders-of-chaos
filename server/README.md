@@ -13033,6 +13033,17 @@ What the bot does now:
   number alone, and walks on between two fights. `PRESS_FIGHT` 150 s of fight waits round there do the same. A melee class above 70 %
   health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back:
   `PRESS_POOL` 40 % mana for a shield bot, `STORY_POOL` 55 % health for any other.
+- **A pack that wins (`hard_hit`).** The two rules above leave out how hard the pack hits. In the 60 min run of the same day the level 25 Warrior had
+  17 monsters on it in the Campos de Varn, at 100 % health and 95 damage a second. It stepped back too late, walked back into them three
+  times in 22 s, then rested 29 s under 145 damage a second and died with 170 health potions and 7 mana left. The spawns near that tile are
+  few: the pack came from the groups along its way. A fight is hard when the damage a second, less half of what the health potion of
+  its level heals a second (`potion_heal`; the other half is for its mana), takes the health it has left within one fight wait
+  (`STORY_SKIRMISH` 45 s). A dozen archers at 1 to 4 a second are never that. In a hard fight a class whose health takes the hits steps back
+  at any health, does not walk on with the pack behind it, and a melee class does not walk back into it (`rest_over`). The Mystic keeps its mana marks.
+- **A lost rest (`overrun`).** With 8 or more still on it in a hard fight, and after `OVERRUN_REST` 3 s of rest not over 50 % health, it leaves for the
+  temple by the last-resort flee (reason `overrun`), which the report counts like the others.
+- **Mana for the area attack.** With 3 or more on it, a melee class that cannot pay its cheapest area attack drinks mana first, while its health
+  lasts three potion waits at the damage it takes (`melee_mana_first`).
 - **The first Gambler visit in act I.** A bot that reaches level 40 over `GEAR_FAR` 300 tiles from the shop leaves it to its next potion refill
   (`gear_far`): the Ranger of that day left the Vilas Dizimadas with about 700 mana potions and was an hour on the road. A bot that needs no refill
   goes there before the act's boss (`gear_before_boss`), so no boss is fought in the first gear, unless the mana does not pay for the way
@@ -13043,7 +13054,8 @@ What the bot does now:
 
 **The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and
 the monsters near (name, level, health, distance, on the bot) as it began and as its rest ended, and every cause the rest did not end well.
-A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
+A line "pack minute" gives, for each minute with a monster on it, the most of them, the most damage a second, its casts (area of all) and
+its potions. A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
 
 ### World walk on a wide stair (O1017)

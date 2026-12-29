@@ -5514,6 +5514,85 @@ for _role, _hp, _spots_n, _secs in (('melee', 90, 3, _TC.PRESS_SKIRMISH), ('mele
     asyncio.run(_c.skirmish())
     eq(round(_c.fight_spots[-1][2]), _secs, 'the fight of a %s at %d %% health after %d retreats' % (_role, _hp, _spots_n))
 
+# O1266: the death of 2026-12-28, 23:11, in Campos de Varn: a level 25 Warrior (556 health, stock potions) with 17 monsters on it at 95 damage a
+# second, 24 at 148 and 21 at 145, dead with 170 health potions and 7 of 160 mana. Matrix: (damage a second, health, level, most health) -> hard
+eq([_TC.hard_hit(*a) for a in ((95.4, 100, 556, 25), (145.0, 69, 572, 26), (3.0, 100, 556, 25), (3.0, 30, 556, 25), (60.0, 100, 556, 25), (95.4, 100, 4000, 25),
+                               (95.4, 100, 4000, 200), (None, 50, 556, 25), (95.4, 100, None, 25))],
+   [True, True, False, False, False, False, False, False, False], 'hard: the health is gone within the wait of a fight, half the potions drunk on it')
+_seventeen = [_foe(i, 4) for i in range(17)]
+eq([_TC.story_retreat_due('melee', 100, 20, 100, _seventeen, True, h) for h in (True, False)], ['pack', None],
+   'at full health it steps back from 17 that win, and fights 17 that do not')
+eq([_TC.rest_over('pack', 96, 20, 100, 'melee', True, 17, h) for h in (True, False)], [False, True], 'no way back into a pack that wins')
+eq([_TC.overrun(*a) for a in ((3.0, 50, 21, True), (2.0, 27, 21, True), (3.0, 51, 21, True), (3.0, 30, 7, True), (3.0, 30, 21, False), (3.0, None, 21, True))],
+   [True, False, False, False, False, False], 'overrun: rested, still under half, a swarm on it and losing')
+eq((_TC.foot_last_flee(False, 170, True, True), _TC.foot_last_flee(False, 170, True, False)), ('overrun', None), 'the flee has its reason, so the report counts it')
+_rot = [{'group': 'support', 'mana': 5}, {'group': 'attack', 'mana': 30, 't5': 5.0}, {'group': 'attack', 'mana': 20, 't5': 3.0}, {'group': 'attack', 'mana': 10, 't5': 1.0}]
+eq((_TC.area_cost(_rot, {'mana': 20}), _TC.area_cost(_rot[3:], None)), (40, None), 'the cheapest area attack and one heal')
+eq([_TC.melee_mana_first(*a) for a in ((100, 556, 95.4, 32, 40, 17), (56, 556, 95.4, 32, 40, 17), (80, 556, 148.0, 32, 40, 24), (100, 556, 95.4, 40, 40, 17),
+                                       (100, 556, 95.4, 32, 40, 2), (39, 556, 1.0, 0, 40, 17), (100, None, 95.4, 0, 40, 17))],
+   [True, False, False, False, False, False, False], 'mana first only while its health lasts three potion waits')
+_rec, _line = _TC.pack_push(None, 0.0, 9, 12.0, {'cast:attack': 4, 'cast:area': 1})
+_rec, _line = _TC.pack_push(_rec, 30.0, 17, 95.4, {})
+_rec, _line = _TC.pack_push(_rec, 60.0, 2, 1.0, {'cast:attack': 10, 'cast:area': 5, 'potion:health': 37})
+eq(_line, 'pack minute: at most 17 on it, at most 95.4 damage/s; area casts 4 of 6, potions 37 health, 0 mana', 'a minute of the fight in the log')
+eq((_rec['on'], _TC.pack_push(dict(_rec, on=0), 120.0, 0, 0, {})[1]), (2, None), 'a new minute; none for a minute without a monster')
+
+
+class _Varn(_Chaser):
+    """the fight of that death: `foes` monsters that never leave, `rate` damage a second, `heal` health a second drunk"""
+    level, health_max, rate, heal, pulls = 25, 556, 95.4, 95.4, []
+
+    async def sleep(self, seconds):
+        await _WorldwalkRetreatProbe.sleep(self, seconds)
+        self.hit()
+        self.health = max(1, min(100, self.health + 100.0 * (self.heal - self.rate) * seconds / self.health_max))
+        if self.overrun_at is not None:
+            self.last_resort = (self.clock, 'overrun')   # keep_alive's beat
+
+    def hit(self):
+        self.hit_at = self.clock
+        self.hits = [(self.clock - n, self.rate, 'Chitterkin') for n in range(10)]
+
+
+def _varn(**over):
+    c = _Varn()
+    c.overrun_at, c.last_resort, c.mana, c.regen, c.trail, c.step_events = None, None, 4, 0, [(1, 0)] * 6, {}
+    for k, v in over.items():
+        setattr(c, k, v)
+    c.hit()
+    return c
+
+
+_c = _varn(foes=17)
+eq((asyncio.run(_c.retreat_if_due()), _c.retreat_notes[0]['why'], _c.retreat_notes[0]['back']), (True, 'pack', 0),
+   '17 monsters, 95 a second, 100 % health: it steps back and does not walk into them again')
+eq(_c.overrun_at, None, '... and its potions hold it there: no flee')
+_c = _varn(foes=21, health=45, rate=145.0, heal=110.0)
+_t0 = _c.clock
+eq((asyncio.run(_c.retreat_if_due()), _c.overrun_at is not None, _c.clock - _t0 < 10), (True, True, True), '21 monsters, 145 a second, 45 %: it leaves in seconds, not after 29')
+_c = _varn(foes=27, rate=4.0, heal=4.0)
+eq((asyncio.run(_c.retreat_if_due()), getattr(_c, 'retreat_notes', [])), (False, []), '27 archers at 4 damage a second: it fights on, no step back')
+_c = _varn(foes=27, rate=4.0, heal=4.0, health=70)
+asyncio.run(_c.retreat_if_due())
+_c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
+eq((_c.pressing(), _c.overrun_at), (True, None), '... and it presses on through them (the loop O1266 ended)')
+_c = _varn(foes=17)
+_c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
+eq(_c.pressing(), False, 'it does not walk on with a pack behind it that wins: that is how the pack grew')
+_n = 0
+_c = _varn(foes=17)
+for _ in range(20):   # ten minutes in the same pack: the retreats stay few and none leads back into it
+    _c.trail = [(1, 0)] * 6
+    _n += bool(asyncio.run(_c.retreat_if_due()))
+    _c.clock += 30
+    _c.hit()
+ok(_n and all(n['back'] == 0 for n in _c.retreat_notes), 'no to and fro: %d retreats, none walked back into the pack' % _n)
+for _role in ('shield', 'caster'):
+    _c = _varn(foes=27, rate=4.0, heal=4.0, role=_role, mana=100)
+    eq(_c.hard_hit(), False, 'a %s bot with a pack that does little: nothing changes' % _role)
+eq(_varn(foes=17, role='shield').hard_hit(), False, 'the Mystic keeps its mana marks')
+
+
 # a bot that stays on one spot without a credit is stuck, whatever its level
 _w = {}
 eq([W.held_due(_w, (1, 15 + n, (100 + 10 * (n % 2), 100, 7), 0), n * 300, stuck=900) for n in range(4)], [False, False, False, True],

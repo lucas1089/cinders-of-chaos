@@ -3689,6 +3689,53 @@ finally:
 eq(T.TesterBot(20, dict(bot, balance=61725), A(), 1, T.Results(1), {'rotation': [], 'heal': None}).story_gold, 61725, 'the setup\'s test gold is known to the bot')
 
 
+# O1266: the Warrior of 2026-12-28, 23:09 to 23:11, in the real beat: 17 monsters on it, 95 damage a second, 20 of 160 mana, 170 health potions
+def _varn_bot(health, mana, rate, on=17, cls='Warrior', only='story'):
+    args = A()
+    args.only, args.foot_campaign, args.no_nav = only, True, False
+    r = T.Results(1)
+    r.activity = io.StringIO()
+    b = T.TesterBot(31, dict(bot, **{'class': cls, 'level': 25}), args, 1, r, {'rotation': [
+        {'words': 'kah spir', 'group': 'attack', 'mana': 20, 't5': 3.0, 'cooldown': 6000, 'groupcooldown': 2000},
+        {'words': 'kah brak', 'group': 'attack', 'mana': 10, 't5': 1.0, 'cooldown': 2000, 'groupcooldown': 2000}],
+        'heal': {'words': 'exura x', 'group': 'healing', 'mana': 20, 'cooldown': 1000, 'groupcooldown': 1000}})
+    b.conn, b.cid, b.stay, b.level, b.alive, b.died, said = C(), 0x1000001f, True, 25, True, False, []
+    b.say = lambda text, kind=1: said.append(text)
+    b.health, b.health_max, b.mana, b.mana_max = health, 556, mana, 160
+    b.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+    b.helper['foes'] = {'foes': [{'id': i + 1, 'name': 'Chitterkin', 'x': 104, 'y': 100 + i % 5, 'dist': 4, 'onMe': True, 'hp': 100} for i in range(on)], 'aim': 1}
+    b.foes_at = b.hit_at = 1000.0
+    b.hits = [(1000.0 - n, rate, 'Chitterkin') for n in range(10)]
+    return b, said, r
+
+
+def _drank(b):
+    return [struct.unpack_from('<H', p, 6)[0] for p in b.conn.sent if p[:1] == b'\x84']
+
+
+for _hp, _mana, _rate, _on, _want, _what in (
+        (70, 20, 95, 17, [268], 'its health lasts and it cannot pay an area attack: mana'),
+        (40, 20, 95, 17, [266], 'its health is low: health'),
+        (70, 5, 148, 24, [266], 'at 148 a second no potion can go to the mana'),
+        (70, 60, 95, 17, [266], 'the area attack is paid: health as before')):
+    _vb, _vs, _vr = _varn_bot(_hp, _mana, _rate, _on)
+    _vb.keep_alive(1000.1)
+    eq(_drank(_vb), _want, _what)
+_vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
+_vb.keep_alive(1000.1)
+ok('!tester town' not in _vs, 'a Warrior in trouble steps back first, no flee yet')
+_vb.overrun_at = 1001.0
+_vb.keep_alive(1001.5)
+eq((_vs[-1], len(_vb.flee_log), _vb.last_resort[1], _vr.d['behaviours']['flee']['tried']), ('!tester town', 1, 'overrun', 1),
+   'its rest is lost: it leaves for the temple, and the report counts the flee')
+ok('(overrun' in _vr.activity.getvalue(), 'the log names the reason')
+_vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
+_vb.overrun_at = 990.0
+_vb.keep_alive(1000.1)
+ok('!tester town' not in _vs, 'an old lost rest sends nobody away')
+eq(TC.parse_stats_all(_stats663)[:2], TC.parse_stats(_stats663), 'the most health comes with the mana')
+
+
 for f in FAILS:
     print('FAIL ' + f)
 print('testers_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
