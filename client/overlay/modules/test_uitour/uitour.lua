@@ -755,6 +755,52 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+-- The real Dungeons list and detail come from the disposable server. Replay the
+-- queue notification to hold the view without starting an instance for the shot.
+local function dungeonsStageTour(view, done)
+  local m = modules.game_dungeons
+  local proto = g_game.getProtocolGame()
+  local function get(id)
+    local window = rootWidget:recursiveGetChildById('dungeonsWindow')
+    return window and window:recursiveGetChildById(id)
+  end
+  local function emit(action, data)
+    ProtocolGame.onExtendedOpcode(proto, 109, json.encode({ action = action, data = data }))
+  end
+  local plan = {
+    { 7, 'stage_pick' }, { 7, 'stage_queued', true }, { 11, 'stage_small_boss' },
+    { 15, 'stage_ysmera' }, { 10, 'stage_weekly' }, { 13, 'stage_chest_limit' },
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then m.hide() return done() end
+    emit('stopQueue', {})
+    assert(get('dungeon' .. shot[1]), 'server gave no card for dungeon ' .. shot[1])
+    m.doSelection(shot[1])
+    if shot[3] then emit('queue', { id = shot[1], joined = true }) end
+    later(850, function()
+      local checked = get('dungeon' .. shot[1])
+      assert(checked:isChecked(), 'dungeon card was not selected')
+      assert(get('stageBossName'):isVisible(), 'no canonical boss name from the server')
+      assert(get('actor'):isVisible(), 'no boss outfit from the server')
+      assert(get('stageTagline'):isVisible(), 'no tagline for dungeon ' .. shot[1])
+      assert(get('difficulties'):getChildByIndex(6):getChildById('lockImg'):isVisible(), 'locked difficulty missing')
+      assert(not shot[3] or get('queueButton'):getText() == tr('Leave'), 'leave action missing')
+      local stage, actor = get('stage'):getRect(), get('actor'):getRect()
+      log(('stage position %s/%s box=%d,%d,%d,%d boss=%d,%d,%d,%d'):format(
+        view.id, shot[2], stage.x, stage.y, stage.width, stage.height, actor.x, actor.y, actor.width, actor.height))
+      holdStill(view, shot[2], 'real server list and detail; controlled queue state', step)
+    end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  m.show()
+  waitFor(function() return get('dungeon7') and get('dungeon15') end, 12000, step,
+    function() error('Dungeons list did not arrive') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1162,6 +1208,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.dungeons_stage then return dungeonsStageTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
