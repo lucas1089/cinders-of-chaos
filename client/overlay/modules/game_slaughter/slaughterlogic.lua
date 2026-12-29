@@ -191,8 +191,8 @@ function L.mine(info, mode)
   local m = type(info.mine) == 'table' and info.mine[mode]
   m = type(m) == 'table' and m or {}
   local label = mode == 1 and tr('Solo') or tr('Group')
-  if num(m.w) <= 0 then return tr('%s: no result yet this season', label) end
-  if num(m.m) > 0 then return tr('%s: wave %d in %s, wave %d in %s', label, num(m.w), L.clock(m.t), num(info.mark), L.clock(m.m)) end
+  if num(m.w) <= 0 then return tr('%s: no result', label) end
+  if num(m.m) > 0 then return tr('%s: wave %d in %s\nWave %d in %s', label, num(m.w), L.clock(m.t), num(info.mark), L.clock(m.m)) end
   return tr('%s: wave %d in %s', label, num(m.w), L.clock(m.t))
 end
 

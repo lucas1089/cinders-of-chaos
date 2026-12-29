@@ -413,83 +413,116 @@ ChaosKitMainWindow
     margin: 6 0 0 10
     visible: false
 
-    ChaosKitLabel
-      id: topRankLabel
-      anchors.top: parent.top
-      anchors.left: parent.left
-      width: 210
-      margin-top: 8
-      color: #e8b84a
-      text-align: center
-      !text: tr('Top Rank Rewards')
+    UIWidget
+      id: podium
+      anchors.centerIn: parent
+      size: 354 174
 
-    TowerPodiumSlot
-      id: rewardSlot2
-      anchors.top: topRankLabel.bottom
-      anchors.left: parent.left
-      margin-top: 38
-      !tooltip: tr('Silver Tower Chest')
+      ChaosKitLabel
+        id: topRankLabel
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        height: 20
+        color: #e8b84a
+        text-align: center
+        !text: tr('Top Rank Rewards')
 
-      UIItem
-        id: podiumItem2
-        anchors.centerIn: parent
-        size: 64 64
-        virtual: true
-        animate: true
-        phantom: true
+      TowerPodiumSlot
+        id: rewardSlot2
+        anchors.top: topRankLabel.bottom
+        anchors.left: parent.left
+        margin-top: 51
+        margin-left: 24
+        !tooltip: tr('Silver Tower Chest')
 
-    TowerPodiumSlot
-      id: rewardSlot1
-      anchors.top: topRankLabel.bottom
-      anchors.left: parent.left
-      margin-top: 8
-      margin-left: 72
-      !tooltip: tr('Gold Tower Chest')
+        UIItem
+          id: podiumItem2
+          anchors.centerIn: parent
+          size: 64 64
+          virtual: true
+          animate: true
+          phantom: true
 
-      UIItem
-        id: podiumItem1
-        anchors.centerIn: parent
-        size: 64 64
-        virtual: true
-        animate: true
-        phantom: true
+      TowerPodiumSlot
+        id: rewardSlot1
+        anchors.top: topRankLabel.bottom
+        anchors.left: parent.left
+        margin-top: 27
+        margin-left: 144
+        !tooltip: tr('Gold Tower Chest')
 
-    TowerPodiumSlot
-      id: rewardSlot3
-      anchors.top: topRankLabel.bottom
-      anchors.left: parent.left
-      margin-top: 38
-      margin-left: 144
-      !tooltip: tr('Copper Tower Chest')
+        UIItem
+          id: podiumItem1
+          anchors.centerIn: parent
+          size: 64 64
+          virtual: true
+          animate: true
+          phantom: true
 
-      UIItem
-        id: podiumItem3
-        anchors.centerIn: parent
-        size: 64 64
-        virtual: true
-        animate: true
-        phantom: true
+      TowerPodiumSlot
+        id: rewardSlot3
+        anchors.top: topRankLabel.bottom
+        anchors.left: parent.left
+        margin-top: 51
+        margin-left: 264
+        !tooltip: tr('Copper Tower Chest')
 
-    ChaosActivityRewardStrip
-      id: podiumContents1
-      anchors.top: rewardSlot1.bottom
-      anchors.left: rewardSlot1.left
-      width: 64
-      margin-top: 4
+        UIItem
+          id: podiumItem3
+          anchors.centerIn: parent
+          size: 64 64
+          virtual: true
+          animate: true
+          phantom: true
 
-    ChaosActivityRewardStrip
-      id: podiumContents2
-      anchors.top: rewardSlot2.bottom
-      anchors.left: rewardSlot2.left
-      width: 64
-      margin-top: 4
+      ChaosActivityRewardStrip
+        id: podiumContents1
+        anchors.top: rewardSlot1.bottom
+        anchors.left: rewardSlot1.left
+        width: 64
+        margin-top: 4
 
-    ChaosActivityRewardStrip
-      id: podiumContents3
-      anchors.top: rewardSlot3.bottom
-      anchors.left: rewardSlot3.left
-      width: 64
-      margin-top: 4
+      ChaosActivityRewardStrip
+        id: podiumContents2
+        anchors.top: rewardSlot2.bottom
+        anchors.left: rewardSlot2.left
+        width: 64
+        margin-top: 4
+
+      ChaosActivityRewardStrip
+        id: podiumContents3
+        anchors.top: rewardSlot3.bottom
+        anchors.left: rewardSlot3.left
+        width: 64
+        margin-top: 4
+
+      ChaosKitHeading
+        id: podiumPlace1
+        anchors.horizontalCenter: rewardSlot1.horizontalCenter
+        anchors.bottom: rewardSlot1.top
+        margin-bottom: 5
+        size: 104 18
+        text-align: center
+        !text: tr('1st place')
+
+      ChaosKitHeading
+        id: podiumPlace2
+        anchors.horizontalCenter: rewardSlot2.horizontalCenter
+        anchors.bottom: rewardSlot2.top
+        margin-bottom: 5
+        size: 104 18
+        text-align: center
+        !text: tr('2nd place')
+
+      ChaosKitHeading
+        id: podiumPlace3
+        anchors.horizontalCenter: rewardSlot3.horizontalCenter
+        anchors.bottom: rewardSlot3.top
+        margin-bottom: 5
+        size: 104 18
+        text-align: center
+        !text: tr('3rd place')
 
   ChaosKitLabel
     id: loadingLabel

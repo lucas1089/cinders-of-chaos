@@ -156,7 +156,9 @@ ChaosKitMainWindow
     anchors.left: parent.left
     anchors.right: ladderColumn.right
     text-align: left
-    height: 18
+    text-wrap: true
+    text-vertical-auto-resize: true
+    margin: 0 8 4 4
 
   ChaosKitLabelSecondary
     id: mineGroup
@@ -164,7 +166,9 @@ ChaosKitMainWindow
     anchors.left: parent.left
     anchors.right: ladderColumn.right
     text-align: left
-    height: 18
+    text-wrap: true
+    text-vertical-auto-resize: true
+    margin: 0 8 4 4
 
   UIWidget
     id: tabs
@@ -298,7 +302,7 @@ ChaosKitMainWindow
     anchors.left: ladderColumn.right
     anchors.right: enter.left
     anchors.top: enter.top
-    margin: 14 12 0 12
+    margin: 19 12 0 12
     height: 29
     layout:
       type: horizontalBox
@@ -309,6 +313,7 @@ ChaosKitMainWindow
     anchors.left: waveTrack.left
     anchors.right: waveTrack.right
     anchors.bottom: waveTrack.top
+    margin-bottom: 5
     text-align: left
     height: 16
 
