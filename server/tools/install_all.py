@@ -269,6 +269,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                later, once, as an introduction (intros.lua; README "Quiet first login (O761)")
   loginlook    tools/patch_base_login_look.py    creaturescripts/scripts/login.lua: the look stored at a logout comes back only when the saved
                look cannot be worn (a ship look); a death left an older session's look there (README "The chosen look survives a relog (O822)")
+  npcbuy       tools/patch_base_npc_buy.py       npc/lib/npcsystem/npchandler.lua: the 0.8 s between two purchases are measured in milliseconds and a
+               purchase that comes sooner is refused with a word (README "Two purchases in a row (O1267)")
   premiumxp    tools/patch_premium_xp.py         events/scripts/player.lua: the stock premium x1.5 experience on green stamina is off, the low
                stamina x0.5 stays; free to play, no experience sold (README "Free to play store (O868)")
   widespellids tools/patch_wide_spell_ids.py     config.lua chaosWideSpellIds = false when the key is missing (the owner's value is kept): 16-bit spell
@@ -394,6 +396,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                largest value whose mean bite of both together is at most 10% of the median auto attack roll of the level (a boss 20%; a
                value under the cap is never raised); config monster_defence_config.lua flatShare / flatRollCurve, bounty_pool.lua for the
                level (README "Flat armour, weapon spells and the Monk's fist (O505)"; after monsterresists, and so after files)
+  trollinvisibility tools/patch_troll_invisibility.py  the Troll Legionnaire of the base server stays invisible 4 s instead of 20 (only that
+               duration; a file that is not the expected one stops the step; README "Troll Legionnaire invisibility (O1291)";
+               after basemonsters)
   baselooks    tools/patch_base_looks.py         pair 30 sheet looks and pair 33 kit looks on matching base monsters (rows of family
                "base" of client/tools/sprites/monster_looks/picks.csv; README "Pack 30 monsters in the hunts")
   monsterdonorlooks tools/install_monster_donor_looks.py  28 hunt monsters wear a polished creature outfit of the donor client (client pair
@@ -1612,6 +1617,13 @@ def step_loginlook(server, data, ctx):
 STEPS.insert(STEPS.index('loginoutfit') + 1, 'loginlook')  # login.lua: the stored look only for a look that cannot be worn (O822)
 
 
+def step_npcbuy(server, data, ctx):
+    return tool_result(run_tool([tool('patch_base_npc_buy.py'), data], 'patch_base_npc_buy.py'))
+
+
+STEPS.insert(STEPS.index('loginlook') + 1, 'npcbuy')  # npchandler.lua: the wait between two purchases in ms, and said (O1267)
+
+
 def step_premiumxp(server, data, ctx):
     args = [tool('patch_premium_xp.py'), data]
     return tool_result(run_tool(args, 'patch_premium_xp.py'))
@@ -1936,6 +1948,14 @@ def step_monsterflat(server, data, ctx):
 # the flat armour and defence of every monster file capped by a level rule (O505): right after the resistance caps, the other rule of the
 # monster files, and after `files` (it reads the installed bounty_pool.lua and monster_defence_config.lua) and `monsternames`
 STEPS.insert(STEPS.index('monsterresists') + 1, 'monsterflat')
+
+
+def step_trollinvisibility(server, data, ctx):
+    return tool_result(run_tool([tool('patch_troll_invisibility.py'), data], 'patch_troll_invisibility.py'))
+
+
+# the Troll Legionnaire of the base server stays invisible 4 s (O1291)
+STEPS.insert(STEPS.index('monsterflat') + 1, 'trollinvisibility')
 
 
 def step_gnometeleports(server, data, ctx):
