@@ -7,8 +7,6 @@ DungeonFilterChip < UIButton
   height: 24
   focusable: true
   background-color: #0c0a08
-  $focus !checked:
-    background-color: #26201b
   $hover !checked:
     background-color: #26201b
     color: #f0e4d0
@@ -22,6 +20,15 @@ DungeonFilterChip < UIButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     height: 2
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
+
+  UIWidget
+    id: keyboardFocus
+    anchors.top: parent.top
+    anchors.right: parent.right
+    size: 4 3
     background-color: #f0e4d0
     visible: false
     phantom: true
@@ -57,8 +64,6 @@ DungeonCard < UIWidget
   change-cursor-image: true
   cursor: pointer
 
-  $focus !checked:
-    background-color: #26201b
   $hover !checked:
     background-color: #26201b
   $checked:
@@ -70,6 +75,16 @@ DungeonCard < UIWidget
     anchors.left: parent.left
     anchors.bottom: parent.bottom
     width: 4
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
+
+  UIWidget
+    id: keyboardFocus
+    anchors.top: parent.top
+    anchors.right: parent.right
+    margin: 8 8 0 0
+    size: 5 3
     background-color: #f0e4d0
     visible: false
     phantom: true
@@ -996,7 +1011,6 @@ ChaosKitMainWindow
       margin-top: 3
       margin-left: 366
       text-auto-resize: true
-      !text: tr('In queue for')
       phantom: true
 
     UILabel
