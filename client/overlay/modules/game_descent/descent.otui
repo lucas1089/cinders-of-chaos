@@ -353,6 +353,23 @@ DescentInfoPage < UIWidget
       color: #f0e4d0
       !text: tr('Eight to twelve rooms below the city. After clearing a combat, elite or treasure room, choose one of three boons. Take a curse after combat or elite rooms for better spoils. A fall ends the run. Defeat the final boss to finish.')
 
+    ChaosKitCaption
+      id: rewardCaption
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: rewardStrip.top
+      margin: 0 12 4 0
+      height: 16
+      !text: tr('Possible descent rewards')
+      visible: false
+
+    ChaosActivityRewardStrip
+      id: rewardStrip
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin: 0 12 12 0
+
   ChaosKitPanel
     id: linesFrame
     anchors.top: parent.top

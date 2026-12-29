@@ -395,6 +395,27 @@ ChaosKitMainWindow
         animate: true
         phantom: true
 
+    ChaosActivityRewardStrip
+      id: podiumContents1
+      anchors.top: rewardSlot1.bottom
+      anchors.left: rewardSlot1.left
+      width: 64
+      margin-top: 4
+
+    ChaosActivityRewardStrip
+      id: podiumContents2
+      anchors.top: rewardSlot2.bottom
+      anchors.left: rewardSlot2.left
+      width: 64
+      margin-top: 4
+
+    ChaosActivityRewardStrip
+      id: podiumContents3
+      anchors.top: rewardSlot3.bottom
+      anchors.left: rewardSlot3.left
+      width: 64
+      margin-top: 4
+
     ChaosKitSeparator
       id: rewardSeparator
       anchors.top: rewardTitle.bottom

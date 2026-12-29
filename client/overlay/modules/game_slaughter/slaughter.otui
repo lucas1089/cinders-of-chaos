@@ -116,6 +116,23 @@ ChaosKitMainWindow
       text-wrap: true
       text-vertical-auto-resize: true
 
+    ChaosKitCaption
+      id: rewardCaption
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: rewardStrip.top
+      margin: 0 12 4 0
+      height: 16
+      !text: tr('Possible uniques. Cards offer items for your level.')
+      visible: false
+
+    ChaosActivityRewardStrip
+      id: rewardStrip
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin: 0 12 12 0
+
   ChaosKitLabelSecondary
     id: mineSolo
     anchors.bottom: mineGroup.top

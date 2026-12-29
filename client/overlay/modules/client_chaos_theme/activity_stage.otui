@@ -13,3 +13,20 @@ ChaosActivityStage < UIWidget
     old-scaling: true
     phantom: true
     visible: false
+
+ChaosActivityRewardSlot < ChaosKitSlot
+  size: 28 28
+
+  UIItem
+    id: item
+    anchors.fill: parent
+    margin: 1
+    virtual: true
+    phantom: true
+
+ChaosActivityRewardStrip < UIWidget
+  height: 28
+  visible: false
+  layout:
+    type: horizontalBox
+    spacing: 4

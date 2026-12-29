@@ -313,6 +313,16 @@ function hideInfo()
   closePage('info')
 end
 
+local function rewardTooltip(entry)
+  if entry.rare and entry.minDepth and entry.minDepth >= 1 and entry.minDepth < math.huge then
+    return tr('%s\nRare from depth %d', entry.name, math.floor(entry.minDepth))
+  end
+  if entry.everyDepth and entry.everyDepth >= 1 and entry.everyDepth < math.huge then
+    return tr('%s\nEvery %d rooms', entry.name, math.floor(entry.everyDepth))
+  end
+  return entry.name
+end
+
 local function onInfo(d)
   info = d
   if not infoWindow then return end
@@ -324,6 +334,10 @@ local function onInfo(d)
     w:setMarginBottom(4)
     w:setText(l.text)
     w:setColor(l.color)
+  end
+  local rewards = child(infoWindow, 'rewardStrip')
+  if rewards then
+    child(infoWindow, 'rewardCaption'):setVisible(ChaosActivityRewards.render(rewards, d.rewardItems, rewardTooltip))
   end
   local c = M.craft(d)
   child(infoWindow, 'craftLine'):setText(c.text)
