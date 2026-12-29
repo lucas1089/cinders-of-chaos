@@ -950,7 +950,7 @@ ChaosKitMainWindow
       anchors.left: prev.left
       margin-top: 2
       text-auto-resize: true
-      !text: tr('Open')
+      !text: tr('Ready to join')
       phantom: true
 
     UILabel

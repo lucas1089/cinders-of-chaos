@@ -429,9 +429,16 @@ function X.arrival()
 	return M.slotPos(pl.at, pl.arrival)
 end
 
+-- O1290: the plaza is on this map (a generated world without its fixed areas has none); nobody is sent to a tile that does not exist
+function X.built()
+	local to = X.arrival()
+	local tile = to and Tile(P(to))
+	return tile ~= nil and tile:getGround() ~= nil
+end
+
 function X.placePortal()
 	local pl = cfg.plaza or {}
-	if not X.arrival() then
+	if not X.built() then
 		return false
 	end
 	if type(pl.portal) ~= "table" then
@@ -467,7 +474,7 @@ function step.onStepIn(creature, item, position, fromPosition)
 	if not player then
 		return true
 	end
-	local to = X.arrival()
+	local to = X.built() and X.arrival()
 	if not to then
 		player:teleportTo(fromPosition, true)
 		return true

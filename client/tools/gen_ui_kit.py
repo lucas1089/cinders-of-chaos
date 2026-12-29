@@ -39,7 +39,8 @@ TOKENS = [
     ('surface.raised', '#26201b'),      # secondary button, hovered row
     ('surface.raisedHover', '#302821'),
     ('surface.raisedPressed', '#191512'),
-    ('surface.selected', '#3a1d0e'),    # selected row / tab body (ember tint)
+    ('surface.selected', '#3a1d0e'),    # selected row of a window not yet on bone (ember tint)
+    ('surface.active', '#332b23'),      # checked tab, selected row of the kit (warm neutral, bone line)
     ('surface.tooltip', '#110e0c'),
     ('surface.disabled', '#1a1714'),
     ('scrim', '#000000a0'),             # behind a modal
@@ -55,7 +56,7 @@ TOKENS = [
     ('text.muted', '#9b8c77'),
     ('text.disabled', '#5e5348'),
     ('text.onAccent', '#1e1006'),
-    # accent: ember = act here, focus, selection
+    # accent: ember = act here (the one main action) and progress; focus and selection are bone
     ('accent', '#ec8233'),
     ('accent.hover', '#fa9d50'),
     ('accent.pressed', '#c86b25'),
@@ -357,7 +358,7 @@ def button(s, kind, state):
                       'hover': ('#57505f', 'surface.raisedHover', '#3a3442'),
                       'pressed': ('border.strong', 'surface.raisedPressed', None),
                       'disabled': ('border.disabled', 'surface.disabled', None),
-                      'focus': ('accent', 'surface.raised', 'highlight')},
+                      'focus': ('text.primary', 'surface.raised', 'highlight')},
         'danger': {'normal': ('danger.edge', 'danger', '#bb4836'),
                    'hover': ('danger.edge', 'danger.hover', '#cc5444'),
                    'pressed': ('danger.edge', 'danger.pressed', None),
@@ -388,7 +389,7 @@ def icon_button(s, state, glyph=None, n0=24):
     if state in ('normal', 'disabled'):
         img = new(n, n)
     elif state == 'focus':
-        img = box(n, n, s, ['accent', 'surface.raised'], c=1)
+        img = box(n, n, s, ['text.primary', 'surface.raised'], c=1)
     else:
         fill = {'hover': 'surface.raisedHover', 'pressed': 'surface.raisedPressed'}[state]
         img = box(n, n, s, [fill], c=1)
@@ -406,11 +407,11 @@ def tab(s, state):
     img = new(w, h)
     if state in ('hover', 'pressed', 'focus', 'checked'):
         fill = {'hover': 'surface.raised', 'pressed': 'surface.raisedPressed', 'focus': 'surface.raised',
-                'checked': 'surface.selected'}[state]
+                'checked': 'surface.active'}[state]
         cham_fill(img, 0, 0, w, h, rgba(fill), s)
     hline(img, 0, w, h - s, 'border.subtle', s)
     if state == 'checked':
-        hline(img, 0, w, h - 2 * s, 'accent', 2 * s)
+        hline(img, 0, w, h - 2 * s, 'text.primary', 2 * s)
     if state == 'focus':
         hline(img, 0, w, h - 2 * s, 'text.secondary', s)
     return img
@@ -424,17 +425,17 @@ def row(s, state):
     elif state == 'pressed':
         img = box(w, h, s, ['surface.raisedPressed'], c=1)
     elif state == 'focus':
-        img = box(w, h, s, ['accent', 'surface.base'], c=1)
+        img = box(w, h, s, ['text.primary', 'surface.base'], c=1)
     elif state == 'selected':
-        img = box(w, h, s, ['surface.selected'], c=1)
-        vline(img, 0, s, h - s, 'accent', 2 * s)
+        img = box(w, h, s, ['surface.active'], c=1)
+        vline(img, 0, s, h - s, 'text.primary', 2 * s)
     return img
 
 
 def slot(s, state):
     n = 36 * s
     edge = {'normal': 'border.subtle', 'hover': 'border.strong', 'pressed': 'border.strong',
-            'disabled': 'border.disabled', 'focus': 'accent'}[state]
+            'disabled': 'border.disabled', 'focus': 'text.primary'}[state]
     fill = 'surface.disabled' if state == 'disabled' else 'surface.inset'
     img = box(n, n, s, [edge, fill], c=1)
     if state != 'disabled':
@@ -447,11 +448,11 @@ def slot(s, state):
         for i in range(s):
             k = s + i
             for x in range(k, n - k):
-                img.putpixel((x, k), rgba('accent.edge'))
-                img.putpixel((x, n - 1 - k), rgba('accent.edge'))
+                img.putpixel((x, k), rgba('text.secondary'))
+                img.putpixel((x, n - 1 - k), rgba('text.secondary'))
             for y in range(k, n - k):
-                img.putpixel((k, y), rgba('accent.edge'))
-                img.putpixel((n - 1 - k, y), rgba('accent.edge'))
+                img.putpixel((k, y), rgba('text.secondary'))
+                img.putpixel((n - 1 - k, y), rgba('text.secondary'))
     return img
 
 
@@ -478,7 +479,7 @@ def slot_rarity(s):
 
 
 def panel(s):
-    return box(16 * s, 16 * s, s, ['border.subtle', 'surface.inset'], c=1)
+    return box(16 * s, 16 * s, s, ['surface.inset'], c=1)
 
 
 def card(s):
@@ -500,7 +501,7 @@ def toast(s, kind):
 
 def input_box(s, state):
     edge = {'normal': 'border.subtle', 'hover': 'border.strong', 'pressed': 'border.strong',
-            'disabled': 'border.disabled', 'focus': 'accent'}[state]
+            'disabled': 'border.disabled', 'focus': 'text.primary'}[state]
     fill = 'surface.disabled' if state == 'disabled' else 'surface.inset'
     img = box(24 * s, 24 * s, s, [edge, fill], c=1)
     if state != 'disabled':
@@ -510,10 +511,10 @@ def input_box(s, state):
 
 def checkbox(s, state, checked, n0=16):
     n = n0 * s
-    edge = {'normal': 'border.strong', 'hover': '#5c5466', 'disabled': 'border.disabled', 'focus': 'accent'}[state]
+    edge = {'normal': 'border.strong', 'hover': '#5c5466', 'disabled': 'border.disabled', 'focus': 'text.primary'}[state]
     if checked and state != 'disabled':
-        fill = 'accent.hover' if state == 'hover' else 'accent'
-        edge = 'accent.edge' if state != 'focus' else 'text.primary'
+        fill = 'text.primary' if state in ('hover', 'focus') else 'text.secondary'
+        edge = 'border.outer' if state != 'focus' else 'text.primary'
     else:
         fill = 'surface.disabled' if state == 'disabled' else 'surface.inset'
     img = new(n, n)
@@ -538,7 +539,7 @@ def scroll_track(s):
 
 
 def scroll_thumb(s, state):
-    fill = {'normal': 'border.strong', 'hover': '#5c5466', 'pressed': 'accent', 'disabled': 'border.disabled'}[state]
+    fill = {'normal': 'border.strong', 'hover': '#5c5466', 'pressed': 'text.muted', 'disabled': 'border.disabled'}[state]
     return box(8 * s, 16 * s, s, [fill], c=1)
 
 
@@ -552,8 +553,8 @@ def slider_knob(s, state):
     w, h = 12 * s, 16 * s
     edge = {'normal': 'border.outer', 'hover': 'border.outer', 'pressed': 'border.outer', 'disabled': 'border.disabled',
             'focus': 'text.primary'}[state]
-    fill = {'normal': 'text.secondary', 'hover': 'text.primary', 'pressed': 'accent', 'disabled': 'surface.disabled',
-            'focus': 'accent.hover'}[state]
+    fill = {'normal': 'text.secondary', 'hover': 'text.primary', 'pressed': 'text.primary', 'disabled': 'surface.disabled',
+            'focus': 'text.primary'}[state]
     return box(w, h, s, [edge, fill], c=1)
 
 
@@ -576,8 +577,8 @@ def badge(s):
 def chevron(s, state):
     n = 16 * s
     img = new(n, n)
-    col = {'normal': 'text.secondary', 'hover': 'text.primary', 'pressed': 'accent', 'disabled': 'text.disabled',
-           'focus': 'accent'}[state]
+    col = {'normal': 'text.secondary', 'hover': 'text.primary', 'pressed': 'text.primary', 'disabled': 'text.disabled',
+           'focus': 'text.primary'}[state]
     glyph_chevron(img, n / 2, n / 2, 4 * s, 1.6 * s, col)
     return img
 
@@ -601,17 +602,82 @@ def chevron_side(s):
     return sheet(cells)
 
 
-def empty_glyph(s):
-    """A dashed outline box: 'nothing here'. 32 x 32, text.muted."""
+# an empty sack, mouth open: 'nothing here'. 16 x 16 pixels, each 2 x 2 units. . clear, k outline, m shade, s cloth,
+# h light, i the dark inside
+EMPTY_ART = (
+    '................',
+    '....kk....kk....',
+    '...khhkkkkhhk...',
+    '....khiiiishk...',
+    '.....kiiiik.....',
+    '....kmmmmmmk....',
+    '.....khsssk.....',
+    '....khssssmk....',
+    '...khsssssmmk...',
+    '..khhssssssmmk..',
+    '..khsssssssmmk..',
+    '..khssssssmmmk..',
+    '..ksssssssmmmk..',
+    '...kmssssmmmk...',
+    '....kkkkkkkk....',
+    '................',
+)
+# windows with their own glyph (emptystate.lua, opts.icon): empty_<name>.png, same inks, plus g (gold) for a coin
+EMPTY_NAMED = {
+    'guild': (          # a banner on its pole
+        '................', '..kk........kk..', '..khkkkkkkkkhk..', '..kksssssssskk..', '...ksshhhhsmk...',
+        '...kshhiihhmk...', '...kshiiiihmk...', '...kshhiihhmk...', '...ksshhhhsmk...', '...kssshhsmmk...',
+        '...kssssssmmk...', '...ksskkkkmmk...', '...ksk....kmk...', '...kk......kk...', '................',
+        '................'),
+    'market': (         # a balance with two pans
+        '................', '.......kk.......', '......khhk......', '..kkkkkhhkkkkk..', '.khhhhhhhhhhhhk.',
+        '..kskkkhhkkksk..', '..ksk.khhk.ksk..', '.ks.sk.hh.ks.sk.', '.ks.sk.hh.ks.sk.', 'kggggk.hh.kggggk',
+        '.kggk..hh..kggk.', '..kk...hh...kk..', '......khhk......', '....kksssskk....', '....kkkkkkkk....',
+        '................'),
+    'orb_exchange': (   # an orb and the two arrows of a trade
+        '................', '.....kkkkkk.....', '.........khk....', '....kkkkkkhhk...', '....khhhhhhhhk..',
+        '....kkkkkkhhk...', '......kkkkkk....', '.....khhsssk....', '.....khssssk....', '....kkkkkkkk....',
+        '...khhkkkkkk....', '..khhhhhhhhk....', '...khhkkkkkk....', '....khk.........', '................',
+        '................'),
+    'supply_stash': (   # an open chest, nothing in it
+        '................', '..kkkkkkkkkkkk..', '..khhhhhhhhhhk..', '..kssssssssssk..', '..kkkkkkkkkkkk..',
+        '...kiiiiiiiik...', '...kiiiiiiiik...', '..kkkkkkkkkkkk..', '..khhhhggshhhk..', '..kssssggssmsk..',
+        '..kssssssssmmk..', '..kssssssssmmk..', '..kkkkkkkkkkkk..', '................', '................',
+        '................'),
+    'loot_splitter': (  # one coin over two empty hands of a split
+        '................', '......kkkk......', '.....kggggk.....', '.....kggggk.....',
+        '......kkkk......', '.......hh.......', '.....hhhhhh.....', '.....h....h.....',
+        '....hhh..hhh....', '.....h....h.....', '....kk....kk....', '...khhk..khhk...',
+        '..khsssk.khsssk.', '..kssmmk.kssmmk.', '...kkkk...kkkk..', '................'),
+    'nemesis': (        # a skull, eyes out
+        '................', '.....kkkkkk.....', '...kkhhhhhhkk...', '..khhhhhhhhssk..', '..khhhhhhhhssk..',
+        '..khiikhhkiisk..', '..khiikhhkiisk..', '..khhhhkkhhhsk..', '...khhhkkhhsk...', '....kkhhhhkk....',
+        '....khkhkhsk....', '....kkkkkkkk....', '................', '................', '................',
+        '................'),
+    'death_recap': (    # a gravestone
+        '................', '.....kkkkkk.....', '....khhhhhsk....', '...khhhhhhssk...', '...khhhiihssk...',
+        '...khiiiiissk...', '...khhhiihssk...', '...khhhiihssk...', '...khhhhhhssk...', '...khhhhhhssk...',
+        '...khhhhhhssk...', '..kkkkkkkkkkkk..', '.kmmmmmmmmmmmmk.', '.kkkkkkkkkkkkkk.', '................',
+        '................'),
+    'chronicle': (      # an open book, blank pages
+        '................', '................', '..kkkk....kkkk..', '.khhhhkkkkhhhhk.',
+        '.khhhhhkkhhhhhk.', '.khmmmhkkhmmmhk.', '.khhhhhkkhhhhhk.', '.khmmmhkkhmmmhk.',
+        '.khhhhhkkhhhhhk.', '.khmmhhkkhmmhhk.', '.khhhhhkkhhhhhk.', '.kskkhhkkhhkksk.',
+        '.kssskkkkkksssk.', '..kkk..kk..kkk..', '................', '................'),
+}
+EMPTY_INK = {'k': 'border.outer', 'i': 'surface.inset', 'm': 'border.strong', 's': 'text.muted', 'h': 'text.secondary',
+             'g': 'warning'}
+
+
+def empty_glyph(s, art=EMPTY_ART):
     n = 32 * s
     img = new(n, n)
-    dash, gap = 4 * s, 3 * s
-    for k in range(0, n, dash + gap):
-        for i in range(k, min(k + dash, n)):
-            for t in range(s):
-                for (x, y) in ((i, 2 * s + t), (i, n - 1 - 2 * s - t), (2 * s + t, i), (n - 1 - 2 * s - t, i)):
-                    if 2 * s <= x < n - 2 * s and 2 * s <= y < n - 2 * s:
-                        img.putpixel((x, y), rgba('text.muted'))
+    for y, line in enumerate(art):
+        for x, c in enumerate(line):
+            if c in EMPTY_INK:
+                for dy in range(2 * s):
+                    for dx in range(2 * s):
+                        img.putpixel((x * 2 * s + dx, y * 2 * s + dy), rgba(EMPTY_INK[c]))
     return img
 
 
@@ -649,6 +715,8 @@ def pieces(s):
     p['chevron'] = sheet([chevron(s, st) for st in STATES5])
     p['chevron_side'] = chevron_side(s)
     p['empty'] = empty_glyph(s)
+    for k, art in EMPTY_NAMED.items():
+        p['empty_' + k] = empty_glyph(s, art)
     p.update(plain_extras(s))
     return p
 
@@ -693,7 +761,7 @@ VARIANT_TOKENS = {
 FORGE_SHADES = {
     'k': '#060504', 'iron_dk': '#211b16', 'iron': '#3d332b', 'iron_lt': '#5f4f40', 'iron_hi': '#937c64',
     'rivet': '#d6bd98', 'ember_dk': '#6a260a', 'ember': '#cc5a1a', 'ember_hi': '#f68c38', 'molten': '#ffc66e',
-    'recess': '#0b0907',
+    'recess': '#0b0907', 'bronze_dk': '#3d2c17', 'bronze': '#7a5a30', 'bronze_hi': '#a8834a',
     '#57505f': '#62564a', '#5c5466': '#685b4d', '#08070a': '#070605', '#fbbf80': '#ffc68a', '#3a3442': '#3e352c',
     '#bb4836': '#bc4a32', '#cc5444': '#cc5640',
 }
@@ -880,7 +948,7 @@ def _plate_rows(top):
     pb = top - 4
     rows = {FRAME: sh['recess'], FRAME + 1: mix(sh['iron_lt'], sh['iron_hi'], 0.5), FRAME + 2: sh['iron_lt'],
             pb - 1: sh['iron_dk'], pb: sh['k'],
-            top - 3: sh['ember'], top - 2: sh['molten'], top - 1: sh['ember_dk']}
+            top - 3: sh['bronze'], top - 2: sh['bronze_hi'], top - 1: sh['bronze_dk']}
     for y in range(FRAME + 3, pb - 1):
         rows[y] = rgba('surface.title')
     return rows
@@ -919,9 +987,9 @@ def _block(g, socket):
         for y in range(y0, y1):
             put(img, x0, y, sh['k'])
             put(img, x1 - 1, y, sh['iron_lt'])
-        # ember heat in the well's lower lip
+        # bronze glint in the well's lower lip
         for x in range(x0 + 2, x1 - 1):
-            put(img, x, y1 - 2, sh['ember_dk'])
+            put(img, x, y1 - 2, sh['bronze_dk'])
         _rivet(img, x1 + (B - x1) // 2, B // 2 + 6)
         _rivet(img, x1 + (B - x1) // 2, 6)
     else:
@@ -936,8 +1004,8 @@ def _block(g, socket):
             put(img, i, p1 - 1, sh['iron'])
             put(img, p1 - 1, i, sh['iron'])
         c = B // 2
-        for x in range(p0 + 1, p1 - 1):   # ember glow seam across the panel
-            put(img, x, c + 5, sh['ember_dk'])
+        for x in range(p0 + 1, p1 - 1):   # bronze seam across the panel
+            put(img, x, c + 5, sh['bronze_dk'])
         cx = cy = c
         boss = {(cx + dx, cy + dy) for dx in range(-4, 5) for dy in range(-4, 5) if dx * dx + dy * dy <= 18}
         _shape_shade(img, boss, sh['rivet'], sh['iron_lt'], sh['iron_dk'], sh['k'])
@@ -946,12 +1014,12 @@ def _block(g, socket):
         put(img, cx - 2, cy - 1, sh['rivet'])
         for (rx, ry) in ((3, 3), (B - 4, 3), (3, B - 4), (B - 4, B - 4)):
             _rivet(img, rx, ry)
-    # the arm's rivet and the glowing joints of block and frame
+    # the arm's rivet and the bronze joints of block and frame
     _rivet(img, B + 2, 3)
     for y in range(FRAME, g['top']):
-        put(img, B, y, sh['ember_dk'] if y < g['top'] - 3 else sh['ember_hi'])
+        put(img, B, y, sh['bronze_dk'] if y < g['top'] - 3 else sh['bronze_hi'])
     for x in range(1, FRAME - 1):
-        put(img, x, B, sh['ember'])
+        put(img, x, B, sh['bronze'])
     return img
 
 
@@ -974,9 +1042,9 @@ def _bottom_bracket(g):
     _rivet(img, 3, 3)
     _rivet(img, 24, BOT - 4)
     for x in range(1, FRAME - 1):
-        put(img, x, 0, sh['ember'])
+        put(img, x, 0, sh['bronze'])
     for y in range(BOT - FRAME + 1, BOT - 1):
-        put(img, 30, y, sh['ember'])
+        put(img, 30, y, sh['bronze'])
     return img
 
 
@@ -1058,7 +1126,7 @@ def edge_strip(side):
 
 def band_tile():
     """The plate's foot and the seam (rows top - 6 .. top - 1 of a window), tiled between the corner blocks: hammer
-    dents on the plate's last rows (under any text) and the heat of the seam."""
+    dents on the plate's last rows (under any text) and the bronze seam."""
     sh = FORGE_SHADES
     rows = _plate_rows(WINDOW_GEOM['window']['top'])
     top = WINDOW_GEOM['window']['top']
@@ -1072,9 +1140,9 @@ def band_tile():
         put(img, x, 0, shade(rows[top - 6], int(round(n * 8))))
         put(img, x, 1, shade(rows[top - 5], int(round(n * 10))))
         heat = pnoise(x, 0, 48, 1, 7, 1, 63)
-        put(img, x, 3, mix(sh['ember_dk'], sh['ember_hi'], 0.25 + 0.75 * heat))
-        put(img, x, 4, mix(sh['ember_hi'], sh['molten'], heat))
-        put(img, x, 5, mix(sh['k'], sh['ember'], 0.35 + 0.5 * heat))
+        put(img, x, 3, mix(sh['bronze_dk'], sh['bronze'], 0.25 + 0.75 * heat))
+        put(img, x, 4, mix(sh['bronze'], sh['bronze_hi'], heat))
+        put(img, x, 5, mix(sh['k'], sh['bronze'], 0.35 + 0.5 * heat))
     return img
 
 
@@ -1088,7 +1156,7 @@ def grain_tile():
 
 
 def forge_card(hover=False):
-    """The card (16 x 16, 9-slice border 6): forged rim, two-tone, a rivet in each corner; hover: an ember underline."""
+    """The card (16 x 16, 9-slice border 6): forged rim, two-tone, a rivet in each corner; hover: a bronze underline."""
     sh = FORGE_SHADES
     n = 16
     img = Image.new('RGBA', (n, n), rgba('surface.raisedHover' if hover else 'surface.raised'))
@@ -1110,9 +1178,9 @@ def forge_card(hover=False):
         _rivet(img, 3, n - 6)
         _rivet(img, n - 4, n - 6)
         for x in range(2, n - 2):
-            put(img, x, n - 4, sh['ember_hi'])
-            put(img, x, n - 3, sh['molten'])
-            put(img, x, n - 2, sh['ember'])
+            put(img, x, n - 4, sh['bronze_hi'])
+            put(img, x, n - 3, sh['bronze_hi'])
+            put(img, x, n - 2, sh['bronze'])
     else:
         _rivet(img, 3, n - 4)
         _rivet(img, n - 4, n - 4)
@@ -1185,12 +1253,12 @@ def button_variant(kind, state):
             put(img, x, y, sh['rivet'] if state != 'pressed' else sh['iron_hi'])
         if state == 'hover':
             for x in range(3, n - 3):
-                put(img, x, n - 3, sh['ember_dk'])
+                put(img, x, n - 3, sh['bronze'])
     return img
 
 
 def tab_variant(state):
-    """Forge tabs: the checked one a hot iron slab with a molten edge, hover a dark slab with heat at its foot."""
+    """Forge tabs: the checked one a warm iron slab with a bone line, hover a dark slab with bronze at its foot."""
     sh = FORGE_SHADES
     img = tab(1, state)
     w, h = img.size
@@ -1199,20 +1267,14 @@ def tab_variant(state):
     if state == 'checked':
         img = new(w, h)
         cham_fill(img, 0, 0, w, h, rgba(sh['k']), 1)
-        cham_fill(img, 1, 1, w - 1, h, rgba('surface.selected'), 1)
+        cham_fill(img, 1, 1, w - 1, h, rgba('surface.active'), 1)
         for x in range(2, w - 2):
-            put(img, x, 1, sh['ember_dk'])
-            put(img, x, h - 6, mix('surface.selected', sh['ember'], 0.25))
-            put(img, x, h - 5, mix('surface.selected', sh['ember'], 0.5))
-        for y in range(2, h - 4):
-            put(img, 1, y, sh['ember_dk'])
-            put(img, w - 2, y, sh['ember_dk'])
+            put(img, x, 1, sh['iron_lt'])
         for x in range(1, w - 1):
-            put(img, x, h - 4, sh['ember_hi'])
-            put(img, x, h - 3, sh['molten'])
-            put(img, x, h - 2, sh['ember'])
+            put(img, x, h - 3, 'text.primary')
+            put(img, x, h - 2, 'text.primary')
         for x in range(w):
-            put(img, x, h - 1, sh['ember_dk'])
+            put(img, x, h - 1, sh['bronze_dk'])
     elif state in ('hover', 'pressed', 'focus'):
         for x in range(1, w - 1):
             put(img, x, 0, sh['k'])
@@ -1223,7 +1285,7 @@ def tab_variant(state):
             put(img, x, 1, sh['iron'] if state != 'pressed' else sh['k'])
         if state == 'hover':
             for x in range(1, w - 1):
-                put(img, x, h - 2, sh['ember_dk'])
+                put(img, x, h - 2, sh['bronze'])
     return img
 
 
@@ -1232,9 +1294,8 @@ def row_variant(state):
     img = row(1, state)
     if state == 'selected':
         for y in range(1, 23):
-            put(img, 0, y, sh['molten'])
-            put(img, 1, y, sh['ember'])
-            put(img, 2, y, mix(img.getpixel((2, y)), sh['ember'], 0.3))
+            put(img, 0, y, 'text.primary')
+            put(img, 1, y, 'text.primary')
     return img
 
 
@@ -1244,8 +1305,8 @@ def slot_variant(state):
     n = 36
     if state == 'disabled':
         return slot(1, state)
-    rim_l = {'normal': sh['iron_lt'], 'hover': sh['iron_hi'], 'pressed': sh['iron'], 'focus': rgba('accent')}[state]
-    rim_d = {'normal': sh['iron'], 'hover': sh['iron_lt'], 'pressed': sh['iron_dk'], 'focus': rgba('accent.edge')}[state]
+    rim_l = {'normal': sh['iron_lt'], 'hover': sh['iron_hi'], 'pressed': sh['iron'], 'focus': rgba('text.primary')}[state]
+    rim_d = {'normal': sh['iron'], 'hover': sh['iron_lt'], 'pressed': sh['iron_dk'], 'focus': rgba('text.secondary')}[state]
     img = Image.new('RGBA', (n, n), rgba('surface.inset'))
     for y in range(n):
         for x in range(n):

@@ -1,0 +1,96 @@
+# Localize the latency text at its source and render the translated minimap title in the existing slot.
+--- a/modules/game_stats/stats.lua
++++ b/modules/game_stats/stats.lua
+@@ -40,13 +40,13 @@
+     ui.imagePing:setImageSource('/images/latency/latency-medium')
+   else
+     if ping >= 500 then
+-      text = "High lag (".. ping .." ms)"
++      text = tr('High lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-high')
+     elseif ping >= 250 then
+-      text = "Medium lag (".. ping .." ms)"
++      text = tr('Medium lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-medium')
+     else
+-      text = "Low lag (".. ping .." ms)"
++      text = tr('Low lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-low')
+     end
+   end
+--- a/modules/game_minimap/minimap.otui
++++ b/modules/game_minimap/minimap.otui
+@@ -25,2 +25,5 @@
+     image-source: /images/game/minimap/mapview-label
++    font: verdana-11px-rounded
++    color: #8d5a3a
++    text-align: center
+     phantom: true
+--- a/modules/game_minimap/minimap.lua
++++ b/modules/game_minimap/minimap.lua
+@@ -865,2 +865,12 @@
+   minimapWindow = g_ui.loadUI('minimap', m_interface.getRightPanel())
++  if ChaosLocale then
++    local title = minimapWindow:getChildById('title')
++    local function updateTitle(lang)
++      local translated = lang == 'pt-BR'
++      title:setImageSource(translated and '' or '/images/game/minimap/mapview-label')
++      title:setText(translated and tr('Map View') or '')
++    end
++    updateTitle(ChaosLocale.lang)
++    ChaosLocale.watch('minimap-title', updateTitle)
++  end
+   -- The right-hand controls are pinned to the top so vertical expansion only adds map
+@@ -1000,2 +1010,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('minimap-title', nil) end
+   if minimapDownloadOperation then
+--- a/modules/game_console/console.lua
++++ b/modules/game_console/console.lua
+@@ -83,2 +83,8 @@
+   consoleToggleChat = consolePanel:recursiveGetChildById('toggleChat')
++  if ChaosLocale then
++    ChaosLocale.watch('console-chat-label', function()
++      local label = chatToggleActive and 'Chat On' or (chatEnabled and 'Chat On*' or 'Chat Off')
++      consoleToggleChat:setText(tr(label))
++    end)
++  end
+
+@@ -105,2 +111,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('console-chat-label', nil) end
+   removeEvent(gameChannelInitEvent)
+@@ -259,3 +266,3 @@
+
+-  toggleChatButton:setText(tr('Chat %s', active and "On" or "Off"))
++  toggleChatButton:setText(tr(active and 'Chat On' or 'Chat Off'))
+   consoleTextEdit:setEnabled(active)
+--- a/modules/game_skills/skills.lua
++++ b/modules/game_skills/skills.lua
+@@ -244,2 +244,11 @@
+   skillsWindow = g_ui.loadUI('skills')
++  if ChaosLocale then
++    local previousLanguage = 'en'
++    local function relabelSkills(lang)
++      ChaosLocale.relabel(previousLanguage, lang, skillsWindow)
++      previousLanguage = lang
++    end
++    relabelSkills(ChaosLocale.lang)
++    ChaosLocale.watch('skill-window-text', relabelSkills)
++  end
+   ProtocolGame.registerExtendedJSONOpcode(ExtendedIds.WheelSkills, onWheelSkillStats)
+@@ -264,2 +273,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('skill-window-text', nil) end
+   if healthUpdateEvent then
+@@ -644,3 +654,3 @@
+     else
+-        expLabel:setText("Experience")
++        expLabel:setText(tr('Experience'))
+     end
+--- a/modules/game_skills/skills.otui
++++ b/modules/game_skills/skills.otui
+@@ -11,2 +11,3 @@
+   id: nameLabel
++  text-horizontal-auto-resize: true
+   font: $var-cip-font

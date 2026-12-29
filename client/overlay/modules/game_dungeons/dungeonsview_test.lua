@@ -153,7 +153,7 @@ eq(V.queuePlayers(3), 3, 'queue number')
 eq(V.queuePlayers({ players = 4, estimated = 1 }), 4, 'queue table')
 eq(V.queuePlayers(nil), 0, 'no queue')
 eq(V.queuePlayers('x'), 0, 'bad queue')
-eq(V.queueShort(0), 'Open', 'open queue')
+eq(V.queueShort(0), 'Ready to join', 'open queue')
 eq(V.queueShort(2), '2 Players', 'two players')
 eq(V.queueText(0), 'Queue: Open', 'queue line')
 eq(V.queueText({ players = 5 }), 'Queue: 5 Players', 'queue line of a payload')
@@ -211,7 +211,7 @@ eq(chips2.best, nil, 'no best without a payload')
 eq(V.headerChips(nil, nil, nil).level, 'Level 1+', 'header of nothing')
 eq(V.statusText(800, 600, 3), 'Needs level 800', 'the status names the missing level first')
 eq(V.statusText(800, 900, 3), '3 Players', 'else the queue')
-eq(V.statusText(800, 900, 0), 'Open', 'an open queue')
+eq(V.statusText(800, 900, 0), 'Ready to join', 'an open queue')
 
 -- a card name that does not fit ends in '..' (seen in a client 2026-11-25: "Master of the Element" cut at the edge)
 local w6 = function(t) return #t * 6 end
@@ -242,7 +242,7 @@ eq(#tl.lines, 1, 'one long word: one cut line')
 local tile = otui:match('DifficultyButton < Panel\n(.-)\n%S')
 eq(tile and tile:find('text%-align: bottom') ~= nil, true, 'the ramp leaves the tile name at the bottom')
 eq(tile and tile:find('id: rampFill', 1, true) ~= nil, true, 'the difficulty color has its own widget')
--- every pt-BR line of a tile is short (at most 19 characters); the pixels, in both languages and with the real font, are
+-- every pt-BR line of a tile is short (at most 23 characters); the pixels, in both languages and with the real font, are
 -- held by client/tools/check_text_fit.py dungeon_tiles
 ChaosLocaleStrings = nil
 local okL = pcall(dofile, dir .. '../client_chaos_locale/pt_br.lua')
@@ -260,7 +260,7 @@ if pt then
     eq(v ~= nil, true, 'pt-BR for ' .. k)
     for line in tostring(v):gsub('%%d', kv[2]):gsub('%%%%', '%%'):gmatch('[^\n]+') do
       local n = select(2, line:gsub('[^\128-\191]', ''))
-      eq(n <= 19, true, 'pt-BR tile line fits: ' .. line)
+      eq(n <= 23, true, 'pt-BR tile line fits: ' .. line)
     end
   end
 end

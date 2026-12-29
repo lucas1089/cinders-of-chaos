@@ -13,6 +13,9 @@ local m = E.model({ title = ' Nothing here yet. ', hint = 'Items you pick up\nsh
 eq(m.title, 'Nothing here yet.', 'the title trimmed')
 eq(m.hint, 'Items you pick up show here.', 'one line: no line breaks')
 eq(m.hasAction, false, 'no action without a function')
+eq(m.icon, E.DEFAULT_ICON, 'default icon')
+eq(E.model({ title = 'No offers', icon = '/images/chaos/kit/empty_market.png' }).icon,
+  '/images/chaos/kit/empty_market.png', 'custom icon')
 m = E.model({ title = 'No offers', action = 'Refresh' })
 eq(m.action, nil, 'an action text alone is no button')
 m = E.model({ title = 'No offers', action = 'Refresh', onAction = function() end })

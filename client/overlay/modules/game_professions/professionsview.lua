@@ -71,7 +71,7 @@ function V.profRows(s)
       key = p.k, name = p.n, level = num(p.lv),
       xpText = num(p.need) > 0 and string.format('%s / %s', V.fmtNum(p.xp), V.fmtNum(p.need)) or tr('Mastered'),
       pct = num(p.need) > 0 and math.max(0, math.min(100, num(p.pct))) or 100,
-      tierText = 'Gathers ' .. t.n:lower() .. ' materials', tierColor = t.col or V.COLORS.text,
+      tierText = tr('Gathers %s materials', tr(t.n):lower()), tierColor = t.col or V.COLORS.text,
       tool = p.tool or '', desc = p.d or '', gathered = num(p.g)
     }
   end
@@ -159,9 +159,9 @@ function V.demandRows(s, key)
       local q = V.quote(s, d, d.h)
       out[#out + 1] = {
         id = d.id, clientId = num(d.c), name = d.n, prof = d.p, tier = num(d.t), tierColor = V.tier(s, d.t).col,
-        priceText = V.fmtNum(d.g) .. ' gold', multText = mt, multColor = mc,
+        priceText = tr('%s gold', V.fmtNum(d.g)), multText = mt, multColor = mc,
         soldText = tr('%d / %d today', num(d.s), num(s.capDay)),
-        haveText = V.fmtNum(d.h) .. ' carried',
+        haveText = tr('%s carried', V.fmtNum(d.h)),
         worth = q.gold, units = q.units, canSell = V.canSell(s, d), raw = d
       }
     end
@@ -210,9 +210,9 @@ function V.areaLines(s)
         parts[#parts + 1] = tr('%s %d/%d ready', V.profName(s, n.k), num(n.r), num(n.t))
       end
     end
-    local where = a.near and ('near ' .. a.near) or ''
+    local where = a.near and tr('near %s', a.near) or ''
     out[#out + 1] = {
-      title = a.h and string.format('%s (%s, %s)', a.n, t.n, tr('hunt')) or string.format('%s (%s)', a.n, t.n),
+      title = a.h and string.format('%s (%s, %s)', a.n, tr(t.n), tr('hunt')) or string.format('%s (%s)', a.n, tr(t.n)),
       color = t.col or V.COLORS.text,
       text = (#parts > 0 and table.concat(parts, ', ') or tr('no nodes')) .. (where ~= '' and ('; ' .. where) or ''),
       tip = tr('%s%s\nPosition %d, %d, %d', a.n, a.m and (tr(': hunting ground of %s', a.m)) or '', num(a.x),
