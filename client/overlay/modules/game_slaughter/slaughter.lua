@@ -209,7 +209,7 @@ end
 local function drawWindow()
   if not window or not info then return end
   local rules = window:recursiveGetChildById('rules')
-  rules:setText(tr('Every %d waves, take the loot or accept a curse.\nIf you fall, you keep %d%% of the loot.', info.restEvery or 5, info.fall or 50))
+  rules:setText(tr('Every %d waves, take the loot\nor accept a curse.\nIf you fall, you keep %d%% of the loot.', info.restEvery or 5, info.fall or 50))
   rules:setTooltip(L.rules(info))
   window:getChildById('activityLimits'):setText(tr('Level %d+, up to %d players', info.min or 100, info.max or 4))
   window:getChildById('waveCaption'):setText(tr('A boss every %d waves.', info.bossEvery or 10))
