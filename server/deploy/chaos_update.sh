@@ -537,17 +537,22 @@ if [ "$CHECK_ONLY" = 1 ]; then
 fi
 
 ask "Install $REF on $SERVER ($([ "$MODE" = now ] && echo "stop now" || echo "at the next stop: daily save or admin panel countdown"))?"
-# the Rust login-screen services (server/README.md "Rust services (O153)"), only when the owner switched them on
-# (chaos-ctl.sh clientservices-impl rust): build the new checkout's version while the game is still up; the old
-# binary stays if the build fails
+# the Rust login-screen services (server/README.md "Rust services (O153)", O1305), only when the owner switched them on
+# (chaos-ctl.sh clientservices-impl rust): prefer the prebuilt binary of the installed winpkg-* release (SHA-256
+# verified) via chaos-ctl.sh clientservices-impl rebuild, with local cargo as fallback; the old binary stays running if
+# both fail without aborting the server update
 CSDROP="${CHAOS_SYSTEMD_DIR:-/etc/systemd/system}/chaos-clientservices.service.d/10-rust.conf"
 if [ -f "$CSDROP" ]; then
 	CSBIN="$(dirname "$SERVER")/bin/clientservices-rs"
-	log "Rust login-screen services are switched on: building $CSBIN"
-	if bash "$REPO/server/services/clientservices-rs/build.sh" "$CSBIN"; then
+	CSCTL="$(dirname "$SELF")/chaos-ctl.sh"
+	log "Rust login-screen services are switched on: updating $CSBIN"
+	if [ -f "$CSCTL" ] && CHAOS_ROOT="$(dirname "$SERVER")" CHAOS_SERVER_DIR="$SERVER" CHAOS_REPO="$REPO" \
+		bash "$CSCTL" clientservices-impl rebuild; then
+		log "chaos-clientservices updated"
+	elif [ ! -f "$CSCTL" ] && bash "$REPO/server/services/clientservices-rs/build.sh" "$CSBIN"; then
 		systemctl restart chaos-clientservices || log "warning: chaos-clientservices did not restart"
 	else
-		log "warning: the Rust build failed; the previous binary keeps running (chaos-ctl.sh clientservices-impl python goes back)"
+		log "warning: updating clientservices-rs failed; the previous binary keeps running (chaos-ctl.sh clientservices-impl python goes back)"
 	fi
 fi
 stop_server

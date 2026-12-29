@@ -761,8 +761,9 @@ if ! declare -F chaos_gh_api >/dev/null; then
 fi
 need_gh() { declare -F chaos_gh_api >/dev/null || die "no chaos_github.sh next to $SELF (the whole server/deploy folder of the repository is needed)"; }
 GH_REPO=$(setting CHAOS_RELEASE_REPO lucas1089/cinders-of-chaos)
-# O1304: prebuilt Linux x86_64 Rust services (wsbridge-rs, clientservices-rs) from the newest winpkg-* release,
-# checked against their .sha256 asset; local cargo build remains a fallback when no prebuilt asset is available.
+# O1304/O1305: prebuilt Linux x86_64 Rust services (wsbridge-rs, clientservices-rs) from the installed winpkg-*
+# release (CHAOS_KIT_STATE/state installed_release, or newest winpkg-* when unknown), checked against their .sha256
+# asset; local cargo build remains a fallback when no prebuilt asset is available.
 CHAOS_PREBUILT_TAG="" CHAOS_PREBUILT_BIN_ID="" CHAOS_PREBUILT_SHA_ID="" CHAOS_PREBUILT_LOCAL="" CHAOS_PREBUILT_WHY=""
 chaos_has_cargo() {
   if [ -n "${CHAOS_CARGO_BIN:-}" ]; then [ -x "$CHAOS_CARGO_BIN" ]; return $?; fi
@@ -773,14 +774,24 @@ chaos_has_cargo() {
   done
   return 1
 }
+chaos_installed_release() {
+  if [ -n "${CHAOS_INSTALLED_RELEASE:-}" ]; then
+    printf '%s' "$CHAOS_INSTALLED_RELEASE"
+    return 0
+  fi
+  local st="${CHAOS_KIT_STATE:-/var/lib/chaos/kit-update}/state"
+  [ -r "$st" ] || return 0
+  sed -n 's/^installed_release=//p' "$st" | tail -n 1 | tr -d '\r\n'
+}
 chaos_find_prebuilt_rs() {
-  local name=$1 aname sname body code found
+  local name=$1 want_tag aname sname body code found
   CHAOS_PREBUILT_TAG="" CHAOS_PREBUILT_BIN_ID="" CHAOS_PREBUILT_SHA_ID="" CHAOS_PREBUILT_LOCAL="" CHAOS_PREBUILT_WHY=""
   aname="${name}-linux-x86_64"
   sname="${aname}.sha256"
+  want_tag=$(chaos_installed_release)
   if [ -n "${CHAOS_PREBUILT_DIR:-}" ] && [ -f "$CHAOS_PREBUILT_DIR/$aname" ] && [ -f "$CHAOS_PREBUILT_DIR/$sname" ]; then
     CHAOS_PREBUILT_LOCAL=1
-    CHAOS_PREBUILT_TAG="local"
+    CHAOS_PREBUILT_TAG="${want_tag:-local}"
     return 0
   fi
   if ! declare -F chaos_gh_api >/dev/null; then
@@ -792,6 +803,38 @@ chaos_find_prebuilt_rs() {
     return 1
   fi
   body=$(mktemp) || { CHAOS_PREBUILT_WHY="no temporary file"; return 1; }
+  if [[ $want_tag =~ ^winpkg-[0-9]+$ ]]; then
+    # O1305: match the exact installed winpkg-* release instead of blindly pulling a newer one
+    code=$(chaos_gh_api GET "/repos/$GH_REPO/releases/tags/$want_tag" "$body")
+    if [ "$code" != 200 ]; then
+      CHAOS_PREBUILT_WHY=$(chaos_gh_explain "$code" "$GH_REPO")
+      [ -n "$CHAOS_PREBUILT_WHY" ] || CHAOS_PREBUILT_WHY="installed release $want_tag not found (HTTP $code)"
+      rm -f "$body"
+      return 1
+    fi
+    found=$(python3 -I - "$body" "$aname" "$sname" "$want_tag" <<'PY' 2>/dev/null
+import json, sys
+try:
+    rel = json.load(open(sys.argv[1], encoding='utf-8'))
+except Exception:
+    sys.exit(0)
+if not isinstance(rel, dict):
+    sys.exit(0)
+aname, sname, tag = sys.argv[2], sys.argv[3], sys.argv[4]
+assets = {a.get('name'): a.get('id') for a in (rel.get('assets') or []) if isinstance(a, dict)}
+bid, sid = assets.get(aname), assets.get(sname)
+if isinstance(bid, int) and isinstance(sid, int):
+    print('%s %d %d' % (tag, bid, sid))
+PY
+    )
+    rm -f "$body"
+    if [ -z "$found" ]; then
+      CHAOS_PREBUILT_WHY="installed release $want_tag in $GH_REPO does not carry $aname and $sname"
+      return 1
+    fi
+    read -r CHAOS_PREBUILT_TAG CHAOS_PREBUILT_BIN_ID CHAOS_PREBUILT_SHA_ID <<< "$found"
+    return 0
+  fi
   code=$(chaos_gh_api GET "/repos/$GH_REPO/releases?per_page=20" "$body")
   if [ "$code" != 200 ]; then
     CHAOS_PREBUILT_WHY=$(chaos_gh_explain "$code" "$GH_REPO")
@@ -830,6 +873,7 @@ PY
   return 0
 }
 # Downloads (or copies from CHAOS_PREBUILT_DIR), verifies SHA-256, and atomically installs DEST.
+# Records DEST.prebuilt (release= and sha256=). Never modifies an existing DEST on failure.
 # Return: 0 installed, 1 unavailable (caller may fall back to cargo), 2 SHA-256 mismatch (hard refusal).
 chaos_fetch_prebuilt_rs() {
   local name=$1 dest=$2 aname sname ptmp got rc=0
@@ -885,6 +929,12 @@ PY
     CHAOS_PREBUILT_WHY="cannot install $dest"
     rm -rf "$ptmp"
     return 1
+  fi
+  if printf 'release=%s\nsha256=%s\n' "$CHAOS_PREBUILT_TAG" "$got" > "$dest.prebuilt.new" 2>/dev/null &&
+    mv -f "$dest.prebuilt.new" "$dest.prebuilt" 2>/dev/null; then
+    :
+  else
+    rm -f "$dest.prebuilt.new"
   fi
   rm -rf "$ptmp"
   echo "binary_source=prebuilt"
@@ -3971,17 +4021,16 @@ PY
         [ -f "$csbuild" ] || die "no $csbuild (CHAOS_REPO; the checkout must be at a release with the Rust crate)"
         if [ "$sub" = rebuild ]; then
           [ -f "$csdrop" ] || { echo "clientservices_impl=python (nothing to rebuild)"; exit 0; }
-          # explicit rebuild uses local cargo
-          bash "$csbuild" "$csbin" || die "the Rust build failed (cargo needed on this machine); nothing changed"
-        else
-          # O1304: prefer prebuilt Linux binary from winpkg-* (SHA-256 verified); local cargo build is fallback
-          cfrc=0
-          chaos_fetch_prebuilt_rs clientservices-rs "$csbin" || cfrc=$?
-          if [ "$cfrc" -eq 2 ]; then
-            die "$CHAOS_PREBUILT_WHY; nothing changed"
-          elif [ "$cfrc" -ne 0 ]; then
-            bash "$csbuild" "$csbin" || die "the Rust build failed (no prebuilt binary in $GH_REPO winpkg-* and cargo needed on this machine); nothing changed"
-          fi
+        fi
+        # O1304/O1305: prefer prebuilt Linux binary from the installed winpkg-* release (SHA-256 verified);
+        # local cargo build is fallback. On failure the existing binary is untouched.
+        cfrc=0
+        chaos_fetch_prebuilt_rs clientservices-rs "$csbin" || cfrc=$?
+        if [ "$cfrc" -eq 2 ]; then
+          die "$CHAOS_PREBUILT_WHY; existing binary kept"
+        elif [ "$cfrc" -ne 0 ]; then
+          bash "$csbuild" "$csbin" || die "the Rust build failed (no prebuilt binary in $GH_REPO winpkg-* and cargo needed on this machine); existing binary kept"
+          rm -f "$csbin.prebuilt"
         fi
         if [ ! -f "$csdrop" ]; then
           mkdir -p "$SYSD/$csunit.service.d" || die "cannot create $SYSD/$csunit.service.d"
@@ -4090,11 +4139,26 @@ PY
         fi
         die "the Rust build failed (cargo needed on this machine); nothing changed"
       fi
+      rm -f "$wbbin.prebuilt"
     }
     wb_ensure_bin() {
-      [ -x "$wbbin" ] && return 0
+      local frc=0 cur_rel="" cur_sha=""
+      if [ -x "$wbbin" ]; then
+        # O1305: if a newer/matching prebuilt binary is available for the installed release, update it;
+        # any download or verification failure keeps the existing working binary running.
+        cur_rel=$(sed -n 's/^release=//p' "$wbbin.prebuilt" 2>/dev/null | head -n 1)
+        cur_sha=$(sed -n 's/^sha256=//p' "$wbbin.prebuilt" 2>/dev/null | head -n 1)
+        if chaos_find_prebuilt_rs wsbridge-rs; then
+          if [ "$CHAOS_PREBUILT_LOCAL" = 1 ] || [ "$cur_rel" != "$CHAOS_PREBUILT_TAG" ] || [ -z "$cur_sha" ]; then
+            chaos_fetch_prebuilt_rs wsbridge-rs "$wbbin" || frc=$?
+            if [ "$frc" -ne 0 ]; then
+              echo "warning: keeping existing $wbbin ($CHAOS_PREBUILT_WHY)" >&2
+            fi
+          fi
+        fi
+        return 0
+      fi
       # O1304: prefer prebuilt Linux binary from winpkg-* (SHA-256 verified); local cargo build is fallback
-      local frc=0
       chaos_fetch_prebuilt_rs wsbridge-rs "$wbbin" || frc=$?
       if [ "$frc" -eq 0 ]; then
         return 0
@@ -4103,6 +4167,18 @@ PY
           die "$CHAOS_PREBUILT_WHY ($cf_partial)"
         fi
         die "$CHAOS_PREBUILT_WHY; nothing changed"
+      fi
+      wb_build
+    }
+    wb_rebuild_bin() {
+      # O1305: wsbridge build|rebuild tries prebuilt from the installed winpkg-* first, cargo fallback;
+      # existing binary stays untouched on failure.
+      local frc=0
+      chaos_fetch_prebuilt_rs wsbridge-rs "$wbbin" || frc=$?
+      if [ "$frc" -eq 0 ]; then
+        return 0
+      elif [ "$frc" -eq 2 ]; then
+        die "$CHAOS_PREBUILT_WHY; existing binary kept"
       fi
       wb_build
     }
@@ -4142,7 +4218,7 @@ PY
     case $cmd in
       wsbridge)
         sub=${1:-status}
-        [ $# -le 1 ] || die "wsbridge [status | start | stop | build]"
+        [ $# -le 1 ] || die "wsbridge [status | start | stop | build | rebuild]"
         case $sub in
           status)
             echo "wsbridge=$(systemctl is-active "$wbunit" 2>/dev/null || true)"
@@ -4151,8 +4227,8 @@ PY
             echo "health=${h:-no answer}"
             if proxy_trusted; then echo "proxy_trusted=yes"; else echo "proxy_trusted=no"; fi
             ;;
-          build)
-            wb_build
+          build|rebuild)
+            wb_rebuild_bin
             if systemctl is-active --quiet "$wbunit" 2>/dev/null; then
               systemctl restart "$wbunit" || die "restart failed"
               echo "wsbridge=restarted (players on the tunnel log in again)"
@@ -4163,7 +4239,7 @@ PY
             systemctl disable --now "$wbunit" >/dev/null 2>&1 || systemctl stop "$wbunit" || true
             echo "wsbridge=$(systemctl is-active "$wbunit" 2>/dev/null || true) (players on the tunnel cannot log in until wsbridge start)"
             ;;
-          *) die "wsbridge [status | start | stop | build]" ;;
+          *) die "wsbridge [status | start | stop | build | rebuild]" ;;
         esac
         ;;
       cf-tunnel-setup)
