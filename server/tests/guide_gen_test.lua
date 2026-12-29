@@ -95,6 +95,42 @@ eq(pcall(Guide.build, cards, unlocks, menu, {steps = {{card = "zz", tip = {"t", 
 
 -- the real data (run from server/)
 local real = Guide.make()
+local localePath = "../client/overlay/modules/client_chaos_locale/pt_br.lua"
+local tree = dofile("../client/overlay/modules/client_chaos_topbar/topbar_tree.lua")
+local paths = Guide.localizedMenuPaths(tree, dofile(localePath))
+local function checkRoutes(file, cards, languages)
+	local handle = assert(io.open(file, "rb"))
+	local text = handle:read("*a")
+	handle:close()
+	for _, card in ipairs(cards) do
+		for _, lang in ipairs(languages) do
+			local path = assert(paths[card], card)[lang]
+			eq(text:find(path, 1, true) ~= nil, true, file .. " points to " .. path)
+		end
+	end
+end
+checkRoutes(localePath, {"Task Tracker", "Kill Tasks", "Bestiary", "DPS Meter"}, {"en", "pt"})
+checkRoutes("../client/base-patches/0281-compendium-menu-paths.patch", {"Task Tracker", "Kill Tasks", "Bestiary"}, {"en"})
+checkRoutes("data/scripts/chaos/i18n_strings.lua", {"Auto Seller", "Loot Filter"}, {"en", "pt"})
+checkRoutes("data/scripts/chaos/shop_services.lua", {"Auto Seller", "Loot Filter"}, {"en"})
+checkRoutes("data/scripts/chaos/mainquest_config.lua", {"Auto Loot", "Party Finder"}, {"en", "pt"})
+checkRoutes("data/scripts/chaos/firsthour_config.lua", {"Bestiary"}, {"en", "pt"})
+checkRoutes("data/npc/scripts/archivist_maelis.lua", {"Bestiary"}, {"en", "pt"})
+checkRoutes("tools/howitworks_config.lua", {"Loot Filter"}, {"en", "pt"})
+local wiki = "../website/overlay/plugins/chaos/wiki/guides/"
+checkRoutes(wiki .. "leveling.en.md", {"Hunt Tracker", "Bestiary", "Kill Tasks"}, {"en"})
+checkRoutes(wiki .. "leveling.pt-BR.md", {"Hunt Tracker", "Bestiary", "Kill Tasks"}, {"pt"})
+checkRoutes(wiki .. "store.en.md", {"Auto Seller"}, {"en"})
+checkRoutes(wiki .. "store.pt-BR.md", {"Auto Seller"}, {"pt"})
+local routeCards = {bestiary = "Bestiary", autoloot = "Auto Loot", lootfilter = "Loot Filter",
+	partyfinder = "Party Finder", nemesis = "Nemesis"}
+for _, card in ipairs(real.cards) do
+	local name = routeCards[card.key]
+	if name then
+		eq(card.menu.en, paths[name].en, card.key .. " generated English route")
+		eq(card.menu.pt, paths[name].pt, card.key .. " generated Portuguese route")
+	end
+end
 local placed = {}
 local function place(k, where)
 	eq(placed[k], nil, "card " .. k .. " placed once (" .. where .. ")")

@@ -616,13 +616,14 @@ P.features = {
 		often = {"{free} items on the list; premium time or the Chaos Pact raise it to {more}.",
 			"{free} itens na lista; tempo premium ou o Chaos Pact sobem para {more}."}},
 
-	{key = "lootfilter", title = {"Loot Filter", "Filtro de Saque"}, window = "game_lootfilter",
+	{key = "lootfilter", title = {"Loot Filter", "Loot Filter"}, window = "game_lootfilter",
 		values = function(C, H)
 			return {hist = C.lootfilter.historySize}
 		end,
 		what = {"Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.",
 			"Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."},
-		who = {"Every player. Start from a preset, then change any rule.", "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
+		who = {"Every player. Open Hunt > Loot > Loot Filter to reach the Filter tab in the Loot window. Start from a preset, then change any rule.",
+			"Todo jogador. Abra Caça > Saque > Loot Filter para ir à aba Filtro da janela Loot. Comece de um modelo e depois mude qualquer regra."},
 		often = {"The loot feed keeps your last {hist} kills. Click an item there to loot it while the corpse is on your screen.",
 			"O registro de saque guarda as suas últimas {hist} mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}},
 

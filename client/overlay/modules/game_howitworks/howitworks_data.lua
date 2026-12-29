@@ -208,9 +208,9 @@ HowData = {
 			{id = "who", en = "Every player. Add an item by its name here, or right-click it and choose Add to Loot List.", pt = "Todo jogador. Adicione um item pelo nome aqui, ou clique com o botão direito nele e escolha Add to Loot List."},
 			{id = "often", en = "10 items on the list; premium time or the Chaos Pact raise it to 20.", pt = "10 itens na lista; tempo premium ou o Chaos Pact sobem para 20."}
 		}},
-		{key = "lootfilter", title = {en = "Loot Filter", pt = "Filtro de Saque"}, window = "game_lootfilter", rows = {
+		{key = "lootfilter", title = {en = "Loot Filter", pt = "Loot Filter"}, window = "game_lootfilter", rows = {
 			{id = "what", en = "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", pt = "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."},
-			{id = "who", en = "Every player. Start from a preset, then change any rule.", pt = "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
+			{id = "who", en = "Every player. Open Hunt > Loot > Loot Filter to reach the Filter tab in the Loot window. Start from a preset, then change any rule.", pt = "Todo jogador. Abra Caça > Saque > Loot Filter para ir à aba Filtro da janela Loot. Comece de um modelo e depois mude qualquer regra."},
 			{id = "often", en = "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", pt = "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}
 		}},
 		{key = "identify", title = {en = "Unidentified items", pt = "Itens não identificados"}, rows = {

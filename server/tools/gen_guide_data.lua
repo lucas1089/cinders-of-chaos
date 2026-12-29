@@ -17,7 +17,10 @@ local Guide = {}
 
 local OUT_CLIENT = "../client/overlay/modules/game_helpsearch/helpsearch_data.lua"
 local OUT_WEB = "../website/overlay/plugins/chaos/guide/guide_data.json"
-local TOPBAR = "../client/overlay/modules/client_chaos_topbar/chaos_topbar.lua"
+local TOPBAR_DIR = "../client/overlay/modules/client_chaos_topbar/"
+local TOPBAR = TOPBAR_DIR .. "chaos_topbar.lua"
+local TREE = TOPBAR_DIR .. "topbar_tree.lua"
+local PT_LOCALE = "../client/overlay/modules/client_chaos_locale/pt_br.lua"
 
 -- ---------------------------------------------------------------------------------------------------------------
 -- pure helpers
@@ -100,9 +103,32 @@ function Guide.parseHubs(source)
 	return out
 end
 
-function Guide.hubPaths(menu, hubs)
+-- The audited routes include the tab and use the same labels as the hub UI.
+function Guide.localizedMenuPaths(tree, pt)
+	local paths = {}
+	for _, hub in ipairs(tree.HUBS) do
+		for _, tab in ipairs(hub.tabs) do
+			if hub.id == "hunt" or (hub.id == "adventure" and tab.id == "tasks") then
+				local hubPt = pt["hub." .. hub.id] or hub.name
+				local tabPt = pt["tab." .. hub.id .. "." .. tab.id] or tab.name
+				for _, card in ipairs(tab.cards) do
+					paths[card] = {
+						en = table.concat({hub.name, tab.name, card}, " > "),
+						pt = table.concat({hubPt, tabPt, pt[card] or card}, " > ")
+					}
+				end
+			end
+		end
+	end
+	return paths
+end
+
+function Guide.hubPaths(menu, hubs, localized)
+	localized = localized or {}
 	for _, m in ipairs(menu) do
-		if hubs[m.text] then
+		if localized[m.text] then
+			m.path = localized[m.text]
+		elseif hubs[m.text] then
 			m.path = hubs[m.text] .. " > " .. m.text
 		elseif hubs[m.text] == false then
 			m.path = m.text
@@ -255,7 +281,7 @@ function Guide.renderClient(d)
 			parts[#parts + 1] = "level = " .. string.format("%d", c.level)
 		end
 		if c.menu then
-			parts[#parts + 1] = "menu = " .. q(c.menu)
+			parts[#parts + 1] = "menu = " .. (type(c.menu) == "table" and pair(c.menu) or q(c.menu))
 		end
 		if c.words then
 			parts[#parts + 1] = "words = " .. pair(c.words)
@@ -339,7 +365,7 @@ function Guide.renderWeb(d)
 			r[#r + 1] = "\t\t\t\t{\"id\": " .. jstr(row.id) .. ", \"text\": " .. jpair(row) .. "}"
 		end
 		cards[#cards + 1] = "\t\t" .. jstr(c.key) .. ": {\n\t\t\t\"title\": " .. jpair(c.title) .. ",\n\t\t\t\"level\": " ..
-			(c.level and string.format("%d", c.level) or "null") .. ",\n\t\t\t\"menu\": " .. (c.menu and jstr(c.menu) or "null") ..
+			(c.level and string.format("%d", c.level) or "null") .. ",\n\t\t\t\"menu\": " .. (type(c.menu) == "table" and jpair(c.menu) or c.menu and jstr(c.menu) or "null") ..
 			",\n\t\t\t\"rows\": [\n" .. table.concat(r, ",\n") .. "\n\t\t\t]\n\t\t}"
 	end
 	add("\t\"cards\": {\n" .. table.concat(cards, ",\n") .. "\n\t}")
@@ -396,8 +422,9 @@ function Guide.make()
 			known[w] = true
 		end
 	end
-	local tree = readFile("../client/overlay/modules/client_chaos_topbar/topbar_tree.lua")
-	Guide.hubPaths(menu, tree and Guide.parseHubs(tree) or {})
+	local tree = assert(readFile(TREE), TREE)
+	local localized = Guide.localizedMenuPaths(dofile(TREE), dofile(PT_LOCALE))
+	Guide.hubPaths(menu, Guide.parseHubs(tree), localized)
 	return Guide.build(data.features, C.unlocks.entries, menu, G)
 end
 

@@ -678,8 +678,8 @@ return {
 		-- Auto Seller (autosell.lua, autosell_core.lua)
 		["Auto loot: %d gold to your bank."] = "Auto Loot: %d de ouro no seu banco.",
 		["Auto seller: sold %s for %s gold (to your bank)."] = "Auto Seller: vendeu %s por %s de ouro (no seu banco).",
-		["Auto seller: kept an item of a rarity you keep, a unique or a named item (Hunt > Auto Seller)."] =
-			"Auto Seller: guardou um item de uma raridade que você guarda, um único ou um item com nome (Caça > Auto Seller).",
+		["Auto seller: kept an item of a rarity you keep, a unique or a named item (Hunt > Loot > Auto Seller)."] =
+			"Auto Seller: guardou um item de uma raridade que você guarda, um único ou um item com nome (Caça > Saque > Auto Seller).",
 		["Auto seller: kept a locked item."] = "Auto Seller: guardou um item travado.",
 		["List cleared."] = "Lista limpa.",
 		["Unknown list change."] = "Mudança de lista desconhecida.",
@@ -1157,8 +1157,8 @@ return {
 			"Sua árvore passiva e seus pontos Paragon foram zerados. Todos os pontos estão livres de novo.",
 		["Something went wrong. Your coins were refunded."] = "Algo deu errado. Suas coins foram devolvidas.",
 		["You unlocked %s. %s"] = "Você desbloqueou %s. %s",
-		["Mark the items to sell in Hunt > Auto Seller."] = "Marque os itens para vender em Caça > Auto Seller.",
-		["Set it in the Loot Filter (Hunt > Loot Filter)."] = "Configure no Loot Filter (Caça > Loot Filter).",
+		["Mark the items to sell in Hunt > Loot > Auto Seller."] = "Marque os itens para vender em Caça > Saque > Auto Seller.",
+		["Set it in the Loot Filter (Hunt > Loot > Loot Filter)."] = "Configure no Loot Filter (Caça > Saque > Loot Filter).",
 		["World buff active - %s"] = "World buff ativo - %s",
 		["You have an unused name change: System > Services."] =
 			"Você tem uma troca de nome sem usar: Sistema > Serviços.",
@@ -6810,9 +6810,9 @@ return {
 			"Só o ouro é recolhido: todo o resto aparece na sacola, Raro e melhor voam.",
 		["Autoloot: %s."] = "Autoloot: %s.",
 		["Autoloot: no room or capacity, left in the loot bag."] = "Autoloot: sem espaço ou capacidade, ficou na sacola de loot.",
-		["That is not a loot filter code."] = "Isso não é um código de filtro de loot.",
-		["That loot filter code is damaged."] = "Esse código de filtro de loot está danificado.",
-		["Loot filter code imported."] = "Código de filtro de loot importado.",
+		["That is not a loot filter code."] = "Isso não é um código de Loot Filter.",
+		["That loot filter code is damaged."] = "Esse código de Loot Filter está danificado.",
+		["Loot filter code imported."] = "Código de Loot Filter importado.",
 		["Crafting materials, gems, keys"] = "Materiais de criação, gemas, chaves",
 		["Other loot"] = "Outro loot",
 		["Common gear"] = "Equipamento Comum",

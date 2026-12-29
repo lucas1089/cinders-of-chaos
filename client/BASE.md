@@ -1636,3 +1636,5 @@ No base patch for the login with Google or Discord (O903): `client_chaos_sociall
 **0279 (O1270)** localizes the latency levels at their source and renders the localized minimap title in the existing title slot. The ping thresholds and map anchors are the same.
 
 `0280` for `mods/game_lootsplitter/lootsplitter.lua` (O1280). The result panel uses its kit empty state until a valid session produces a result. Copy is enabled when a result exists. The empty state clears when the result arrives. The patch applies to the base Lua with fuzz disabled.
+
+`0281` updates the Compendium text to point to the current Kill Tasks, Task Tracker and Bestiary tabs.

@@ -23,8 +23,8 @@ Um caminho passo a passo para quem está começando: onde caçar em cada faixa d
 
 - **System > Helper**: na primeira entrada o botão **Auto setup** pisca. Um clique configura curas, poções, comida, haste e a rotação de ataque com alvo automático.
 - **Character > Spellbook** (Alt+S): suas magias. **Character > Passive Tree** (Árvore passiva, Alt+P): seus pontos passivos.
-- **Hunt > Hunt Tracker** (Alt+H): experiência e saque por hora. O botão **Restock** recompra os suprimentos gastos, com uma taxa de 10%.
-- **Hunt > Bestiary** (Bestiário, Alt+B) e **Hunt > Kill Tasks**: conhecimento dos monstros e tarefas de abate.
+- **Caça > Caçada > Hunt Tracker** (Alt+H): experiência e saque por hora. O botão **Restock** recompra os suprimentos gastos, com uma taxa de 10%.
+- **Caça > Caçada > Bestiário** (Alt+B) e **Aventura > Tarefas > Kill Tasks**: conhecimento dos monstros e tarefas de abate.
 - **Adventure > Bounty Board**: contratos diários. **Adventure > Daily Reward** (Recompensa diária): uma série de {{daily.days}} dias para a conta.
 - **Economy > Crafting Bench** (Alt+C), **Economy > Item Finder** e **Economy > Codex** (Alt+K): criação, onde cada item cai e todas as regras do jogo.
 - **Character > Town Portal**: um portal para a cidade (3 s para abrir, 60 s de espera, dura 5 minutos e o grupo pode usar).

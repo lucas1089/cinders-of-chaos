@@ -229,7 +229,10 @@ function C.buildIndex(how, help, codex, available)
       addSet(doc.g, m.words.en)
       addSet(doc.g, m.words.pt)
     end
-    if m.menu then addSet(doc.g, m.menu) end
+    if m.menu then
+      addSet(doc.g, pick(m.menu, 'en'))
+      addSet(doc.g, pick(m.menu, 'pt'))
+    end
     for _, r in ipairs(f.rows or {}) do
       addText(doc, r)
       if C.ROW_WORDS[r.id] then addSet(doc.g, C.ROW_WORDS[r.id]) end
