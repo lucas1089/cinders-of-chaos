@@ -7566,12 +7566,18 @@ aura and wings look of the pair found no other look with this fault. No server c
 Not on `windows-assets` until the owner says "pode mandar o par para o windows-assets". A client on things_custom22
 still draws the Glimmer off its tile.
 
-## Dropping on a bare tile (O1271, `tools/patch_base_drop_tile.py`, install step `droptile`)
+## Dropping on a tile without an item list (O1271, `tools/patch_base_drop_tile.py`, install step `droptile`)
 
 The base `data/events/scripts/player.lua` refuses an item dropped on a waystone portal pad (`tileHasPad`, action id 46201). It walked
-`ipairs(tile:getItems())`, and the engine answers nil there for a tile without an item list: ground only, nothing dropped on it yet. The
-script stopped with "bad argument #1 to 'ipairs' (table expected, got nil)" and the engine refused the move, so the item stayed where it was
-(owner's server log, 2026-12-28, twice). The loop reads `tile:getItems() or {}` now; a pad, as an item or as the ground, still refuses.
+`ipairs(tile:getItems())`, and the engine answers nil there for a tile without an item list. The script stopped with "bad argument #1 to
+'ipairs' (table expected, got nil)" and the engine refused the move, so the item stayed where it was (owner's server log, 2026-12-28, twice).
+The loop reads `tile:getItems() or {}` now; a pad, as an item or as the ground, still refuses.
+
+Which tiles have no list: the engine loads a tile with a blocking ground (a mountain) as a `StaticTile`, and every other one as a `DynamicTile`,
+whose list is always there. `Game.createTile(pos)` without `isDynamic` makes a `StaticTile` too; all of `data/scripts/chaos/` passes `true`. So in
+the campaign the error came from an item thrown at blocked ground, which the engine's own rule refuses as well, now without an error. Seen on
+a real local server: before, the error and the refusal; after, a made floor without a list takes the item and gives it back, a mountain and a
+pad refuse, no error in the log.
 
 `Tile:getItems()` and `Tile:getCreatures()` are the two list calls that can answer nil; `Container:getItems()` and `Game.getSpectators()`
 always give a list. Every use on a tile in `data/scripts/chaos/` is guarded. Test: `python3 -I server/tools/patch_base_drop_tile_test.py`.

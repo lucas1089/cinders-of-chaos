@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""An item can be dropped on a tile that holds nothing but its ground (O1271; server/README.md "Dropping on a bare tile (O1271)").
+"""The portal check of a dropped item no longer stops on a tile without an item list (O1271; server/README.md "Dropping on a tile without an item list (O1271)").
 
 usage: python3 -I patch_base_drop_tile.py DATA_DIR [--dry-run]
 
 The base data/events/scripts/player.lua refuses an item dropped on a waystone portal pad: Player:onMoveItem asks tileHasPad(tile),
 which walks ipairs(tile:getItems()). The engine's Tile:getItems() answers nil, not an empty list, for a tile without an item list
-(ground only, nothing dropped there yet), so the script stopped with "bad argument #1 to 'ipairs' (table expected, got nil)" and the
-engine refused the move (RETURNVALUE_NOTPOSSIBLE): the item stayed where it was.
+(iomap.cpp StaticTile: a blocking ground such as a mountain; also a tile a script makes with
+Game.createTile(pos) without isDynamic), so the script stopped with "bad argument #1 to 'ipairs' (table expected, got nil)" and the
+engine refused the move (RETURNVALUE_NOTPOSSIBLE): the item stayed where it was. The engine's own rule decides there now: a mountain
+still refuses the item, a floor takes it.
 
 That one loop now reads (tile:getItems() or {}). The refusal on a pad, as the ground or as an item, is as it was. A second run changes
 nothing; LF and CRLF. A file without the loop is reported and left alone. install_all.py step `droptile`.
@@ -48,7 +50,7 @@ def main(argv):
     if status == 'patched' and not dry:
         with open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
             f.write(new)
-    print('player.lua: %s%s' % ({'patched': 'an item can be dropped on a tile with only its ground',
+    print('player.lua: %s%s' % ({'patched': 'the portal check of a dropped item works on a tile without an item list',
                                  'already': 'already patched',
                                  'nothing': 'WARNING: the loop of tileHasPad was not found, nothing changed'}[status],
                                 ' (dry run)' if dry and status == 'patched' else ''))

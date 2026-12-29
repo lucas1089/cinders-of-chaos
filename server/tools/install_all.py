@@ -711,8 +711,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                works in the owner's own hideout as well as in a house, and the texts say so (the refusal, the "no space"
                message, the six Waystone Tier descriptions in items.xml); the hideout has the device built in (README
                "Hideouts", "Waystone device")
-  droptile     tools/patch_base_drop_tile.py     events/scripts/player.lua: an item can be dropped on a tile with only its ground; the check for a
-               waystone portal there no longer stops with an error (README "Dropping on a bare tile (O1271)")
+  droptile     tools/patch_base_drop_tile.py     events/scripts/player.lua: the check for a waystone portal under a dropped item no longer
+               stops with an error on a tile without an item list (README "Dropping on a tile without an item list (O1271)")
   waystonebosses tools/patch_waystone_bosses.py  the Waystone III Frostreaver room's entrance off its tar tile, and the
                tier V / VI pillar bosses keep a share of a hit away from their pillar instead of nothing (README
                "Waystone tiers")
