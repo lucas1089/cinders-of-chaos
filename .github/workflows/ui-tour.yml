@@ -298,7 +298,7 @@ jobs:
               fi
             fi
             for view in ${UT_VIEWS//,/ }; do
-              for shot in slaughter_stage_solo slaughter_stage_group ember_descent_stage infinity_tower_stage; do
+              for shot in slaughter_stage_solo slaughter_stage_group ember_descent_stage infinity_tower_stage raid_loot_stage; do
                 if ! test -s "$out/stills/$view/$shot.png"; then
                   echo "::error::Missing $locale/$view/$shot.png"
                   failed=1

@@ -755,24 +755,51 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function raidLootTour(view, done)
+  local raid = modules.game_raid
+  raid.showTab('lock')
+  raid.toggle()
+  waitFor(function()
+    local w = rootWidget:recursiveGetChildById('raidWindow')
+    local items = w and w:recursiveGetChildById('weekLootItems')
+    if not (w and w:isVisible() and items) then return false end
+    for _, slot in ipairs(items:getChildren()) do
+      if slot:isVisible() and slot:getItemId() > 0 then return true end
+    end
+    return false
+  end, 12000, function()
+    hideById('howWindow')
+    holdStill(view, 'raid_loot_stage', 'boss rewards from the server journal', function() raid.hide(); done() end)
+  end, function() error('the raid journal did not supply a usable reward sprite') end)
+end
+
+local function hasActivityItems(window, id)
+  local row = window:recursiveGetChildById(id)
+  if not row or not row:isVisible() then return false end
+  for _, slot in ipairs(row:getChildren()) do
+    if slot:getChildById('item'):getItemId() > 0 then return true end
+  end
+  return false
+end
+
 local function modeStageTour(view, done)
   local steps = {
     {module = 'game_descent', id = 'descentWindow', shot = 'ember_descent_stage', label = 'craftLine',
-      close = 'hideWindow'},
+      loot = 'rewardStrip', close = 'hideWindow'},
     {module = 'game_infinitytower', id = 'infinityTowerWindow', shot = 'infinity_tower_stage',
-      label = 'descriptionLabel', close = 'hide'},
+      label = 'descriptionLabel', loot = 'podiumContents1', close = 'hide'},
   }
   local i = 0
   local function nextMode()
     i = i + 1
     local step = steps[i]
-    if not step then return done() end
+    if not step then return raidLootTour(view, done) end
     local mod = modules[step.module]
     mod.toggle()
     waitFor(function()
       local w = rootWidget:recursiveGetChildById(step.id)
       local label = w and w:recursiveGetChildById(step.label)
-      return w and w:isVisible() and label and label:getText() ~= ''
+      return w and w:isVisible() and label and label:getText() ~= '' and hasActivityItems(w, step.loot)
     end, 12000, function()
       hideById('howWindow')
       holdStill(view, step.shot, 'activity stage and its existing controls', function()
@@ -802,7 +829,7 @@ local function slaughterStageTour(view, done)
   mod.show()
   waitFor(function()
     local w = window()
-    return w and w:isVisible() and w:recursiveGetChildById('rules'):getText() ~= ''
+    return w and w:isVisible() and w:recursiveGetChildById('rules'):getText() ~= '' and hasActivityItems(w, 'rewardStrip')
   end, 12000, function()
     hideById('howWindow')
     screenshot('solo_wave', 'slaughter_stage_solo', function()
