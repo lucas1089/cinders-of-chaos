@@ -56,7 +56,10 @@ eq(#j.mech, 2, 'mechanics'); eq(j.mech[1], '- one', 'mechanic line')
 eq(j.loot[1], '6,000,000 gold to the bank, 45 Sepulchre Marks', 'gold and marks')
 eq(j.loot[2], '12 orbs of upheaval', 'item with a name'); eq(j.loot[3], '1 Exalted Orb', 'item by id')
 eq(j.loot[4], '3 gear rolls, item level 120-130 (3 base items)', 'gear')
-eq(j.loot[5], '4.0% chance of a raid unique: A, B', 'uniques')
+eq(j.loot[5], 'Rare raid unique: A, B', 'uniques')
+eq(V.stageRewardSummary({gold = 1200, marks = 2, uniques = {'A'}}, 'tokens'),
+  '1,200 gold to the bank, 2 Conquest Tokens\nRare raid unique: A', 'the stage uses actual currency and avoids fixed odds')
+eq(V.stageRewardSummary(nil, 'tokens'), '', 'absent loot leaves the preview empty')
 eq(V.journalBoss(nil, 1).title, '1. ?', 'empty boss')
 
 -- the vendor
@@ -112,6 +115,16 @@ eq(V.opensOnInfo(false, { show = true }), true, 'show opens a closed window')
 eq(V.opensOnInfo(false, {}), false, 'a reply without show keeps it closed')
 eq(V.opensOnInfo(true, { show = true }), false, 'already shown: nothing to open')
 eq(V.opensOnInfo(false, nil), false, 'no data: closed')
+
+dofile(dir .. 'raidstage.lua')
+for _, boss in ipairs({'ulthar', 'morwen', 'colossus', 'hexmaw', 'sovereign'}) do
+  for _, scene in ipairs({{false, 887, 340}, {true, 690, 204}}) do
+    local rect = RaidStage.actor(boss, scene[1], scene[2], scene[3])
+    eq(rect.x >= 0 and rect.x + rect.width <= scene[2], true, boss .. ' stays inside the stage width')
+    eq(rect.y >= 0 and rect.y + rect.height <= scene[3], true, boss .. ' stays inside the stage height')
+  end
+end
+eq(RaidStage.actor(nil, true, 690, 204), nil, 'no invented boss without a server key')
 
 if fails > 0 then os.exit(1) end
 print('raid view tests OK (' .. checks .. ' checks)')

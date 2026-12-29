@@ -1,0 +1,15 @@
+ChaosActivityStage < UIWidget
+  clipping: true
+  focusable: false
+  background-color: #0c0a08
+
+  UIWidget
+    id: backdrop
+    anchors.fill: parent
+    phantom: true
+
+  UICreature
+    id: actor
+    old-scaling: true
+    phantom: true
+    visible: false

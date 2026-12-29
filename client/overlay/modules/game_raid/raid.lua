@@ -12,6 +12,7 @@ local V = RaidView
 
 local window, hud, callout
 local info, journal, journalCur
+local journalRequested = false
 local tab = 'lock'
 local bossTab = 1
 local data -- the last hud data
@@ -72,15 +73,66 @@ local function addRow(list, title, sub, state, button, onClick, enabled)
   return row
 end
 
-local function renderLock(list)
-  addLabel(list, 'RaidHead', tr('Loot lockouts'), '#e3c04f')
-  addLabel(list, 'RaidWrap', V.lockSummary(info), '#b5a68e')
-  for _, r in ipairs(V.lockRows(info)) do
-    local row = addRow(list, r.text, r.looted and tr('You can still help others: no loot until the reset.') or
-      tr('Kill it this week for personal loot.'), r.state)
-    row:getChildById('state'):setColor(r.color)
+local function requestJournal()
+  if journal or journalRequested then return end
+  journalRequested = true
+  send('journal')
+end
+
+local function placeRaidBoss()
+  if not window then return end
+  local stage = child(window, 'weekStage')
+  local actor = stage:getChildById('actor')
+  local compact = g_app.isMobile() or rootWidget:getWidth() < 1100
+  stage:getChildById('backdrop'):setImageClip(compact and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442})
+  local rect = RaidStage.actor(stage.bossKey, compact, stage:getWidth(), stage:getHeight())
+  actor:setVisible(rect ~= nil)
+  if rect then
+    if actor.stageLook ~= rect.look then
+      actor:setOutfit({type = rect.look})
+      actor.stageLook = rect.look
+    end
+    actor:setPosition({x = stage:getX() + rect.x, y = stage:getY() + rect.y})
+    actor:setSize({width = rect.width, height = rect.height})
   end
-  addLabel(list, 'RaidHead', tr('Raids of this week'), '#e3c04f')
+end
+
+local function renderStage()
+  local lock = type(info.lock) == 'table' and info.lock or {}
+  local bosses = type(lock.bosses) == 'table' and lock.bosses or {}
+  bossTab = math.max(1, math.min(bossTab, #bosses))
+  local rail = child(window, 'weekBosses')
+  rail:destroyChildren()
+  for i, row in ipairs(V.lockRows(info)) do
+    local choice = g_ui.createWidget('RaidBossChoice', rail)
+    choice:setWidth(214)
+    choice:setText(row.text .. '\n' .. row.state)
+    choice:setChecked(i == bossTab)
+    choice:setTooltip(row.looted and tr('You can still help others: no loot until the reset.')
+      or tr('Kill it this week for personal loot.'))
+    choice.onClick = function() bossTab = i; render() end
+  end
+  local boss = bosses[bossTab] or {}
+  local j = journal and journal[bossTab]
+  local stage = child(window, 'weekStage')
+  stage.bossKey = boss.k
+  child(window, 'weekBossName'):setText(boss.n and (ChaosLocale and ChaosLocale.bossName(boss.n) or boss.n) or '')
+  child(window, 'weekBossIntro'):setText(j and j.intro or '')
+  child(window, 'weekBossRoles'):setText(j and j.roles or '')
+  child(window, 'weekBossLoot'):setText(j and V.stageRewardSummary(j.loot, journalCur) or '')
+  placeRaidBoss()
+
+  child(window, 'weekSummary'):setText(V.lockSummary(info))
+  for i, segment in ipairs(child(window, 'weekSegments'):getChildren()) do
+    local row = bosses[i]
+    segment:setVisible(row ~= nil)
+    segment:setBackgroundColor(row and row.l == true and '#f0e4d0' or '#2f2821')
+  end
+  requestJournal()
+end
+
+local function renderSaved(list)
   local saved = {} -- the saved raids; an entry that is no table is left out
   for _, s in ipairs(type(info.saved) == 'table' and info.saved or {}) do
     if type(s) == 'table' then saved[#saved + 1] = s end
@@ -88,6 +140,7 @@ local function renderLock(list)
   if #saved == 0 then
     addLabel(list, 'RaidWrap', tr('No raid of yours this week. Open a new one alone or with a party of up to 15.'), '#9b8c77')
   end
+  local hasAction = false
   for _, s in ipairs(saved) do
     local r = V.savedRow(s)
     local id = s.id
@@ -96,13 +149,20 @@ local function renderLock(list)
       if action == 'continue' then send('continue', { id = id }) elseif action == 'join' then send('join', { id = id }) end
     end, action == 'continue' or action == 'join')
     row:getChildById('title'):setColor(r.color)
+    if action == 'continue' then
+      local button = row:getChildById('button')
+      button:setImageSource('/images/chaos/kit/button_primary')
+      button:setColor('#1e1006')
+    end
+    hasAction = hasAction or action == 'continue' or action == 'join'
   end
+  return hasAction
 end
 
 local function renderJournal(list)
   if type(journal) ~= 'table' then
     addLabel(list, 'RaidWrap', tr('Loading the journal...'), '#9b8c77')
-    send('journal')
+    requestJournal()
     return
   end
   local bar = g_ui.createWidget('UIWidget', list)
@@ -145,22 +205,31 @@ end
 function render()
   if not window or not info then return end
   local list = child(window, 'list')
+  local weekly = tab == 'lock'
   list:destroyChildren()
+  list:setVisible(not weekly)
+  child(window, 'listScroll'):setVisible(not weekly)
+  child(window, 'weekPanel'):setVisible(weekly)
   for name, id in pairs({ lock = 'tabLock', journal = 'tabJournal', vendor = 'tabVendor' }) do
     child(window, id):setChecked(name == tab)
   end
   child(window, 'record'):setText(V.recordLine(info))
-  if tab == 'journal' then
+  local savedAction = false
+  if weekly then
+    renderStage()
+    local saved = child(window, 'savedRaids')
+    saved:destroyChildren()
+    savedAction = renderSaved(saved)
+  elseif tab == 'journal' then
     renderJournal(list)
-  elseif tab == 'vendor' then
-    renderVendor(list)
   else
-    renderLock(list)
+    renderVendor(list)
   end
   local st = V.startState(info)
   local start = child(window, 'startButton')
   start:setText(st.text)
   start:setEnabled(st.can)
+  start:setChecked(savedAction)
   start:setTooltip(st.why or '')
   child(window, 'leaveButton'):setVisible(info.inRaid == true)
 end
@@ -195,7 +264,12 @@ local function onInfo(d)
   if not window then return end
   -- O774: only an info the player asked for (show) opens the window; a reply to its buttons only updates it
   if not window:isVisible() and not V.opensOnInfo(false, d) then return end
-  if not window:isVisible() then child(window, 'message'):setText('') end
+  if not window:isVisible() then
+    child(window, 'message'):setText('')
+    journalRequested = false
+    window:setWidth(math.min(1160, rootWidget:getWidth() - 20))
+    window:setHeight(math.min(650, rootWidget:getHeight() - 56))
+  end
   render()
   window:show()
   window:raise()
@@ -337,7 +411,7 @@ local function onMessage(protocol, opcode, msg)
   elseif a == 'journal' then
     journal = type(d.bosses) == 'table' and d.bosses or {}
     journalCur = d.cur -- 'tokens': the raid pays Conquest Tokens (O871)
-    if window and window:isVisible() and tab == 'journal' then render() end
+    if window and window:isVisible() and tab ~= 'vendor' then render() end
   elseif a == 'hud' then
     onHud(d)
   elseif a == 'alert' then
@@ -382,7 +456,7 @@ local function onGameEnd()
   hide()
   hideHud()
   if callout then callout:hide() end
-  info, journal = nil, nil
+  info, journal, journalRequested = nil, nil, false
 end
 
 function init()
@@ -407,6 +481,11 @@ function init()
   end
   callout = make('RaidCallout', map)
   window = make('RaidWindow', rootWidget)
+  if window then
+    local stage = child(window, 'weekStage')
+    stage:getChildById('backdrop'):setImageSource('/images/activities/stage/AshenSepulchre.png')
+    stage.onGeometryChange = placeRaidBoss
+  end
   pcall(function() modules.game_howitworks.attach(window, 'raid') end) -- game_howitworks: the ? button
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)
   connect(g_game, handlers.game)

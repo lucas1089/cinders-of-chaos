@@ -73,6 +73,8 @@ Status: `todo`, `in progress`, `done`.
 
 ## Now (in progress)
 
+- O1282. Ashen Sepulchre ganha o palco dos chefes e uma lista que rola para as raids salvas da semana. A primeira versão mantém o diário, vendedor, abrir, continuar, entrar e sair. A revisão do preview por itens e as capturas reais dependem de conferir o payload e as duas resoluções.
+
 - O1189: Eternal / Eterno is the player-facing name for the permanent realm, in the game and on the website. Draft pending client screenshot review.
 
 - Beastmaster showcase (run 51024525834). Enable group 6 cooldowns in the disposable film server and verify 248, 301 and 303. A fresh film is pending.

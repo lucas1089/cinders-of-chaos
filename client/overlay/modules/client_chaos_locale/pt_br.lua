@@ -2977,6 +2977,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["   Best clear: %s"] = "   Melhor conclusão: %s",
   ["%s gold to the bank, %d Sepulchre Marks"] = "%s de ouro no banco, %d Sepulchre Marks",
   ["%d gear rolls, item level %d-%d (%d base items)"] = "%d rolagens de equipamento, nível do item %d-%d (%d itens base)",
+  ["Rare raid unique: %s"] = "Único de raid raro: %s",
   ["%s%% chance of a raid unique: %s"] = "%s%% de chance de um único de raid: %s",
   ["Phases: %s%s"] = "Fases: %s%s",
   [". Enrage at %s."] = ". Enrage em %s.",

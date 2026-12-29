@@ -73,6 +73,29 @@ RaidTab < ChaosKitTab
 RaidBossTab < ChaosKitTab
   margin-right: 3
 
+RaidBossChoice < UIButton
+  height: 48
+  text-align: left
+  text-wrap: true
+  text-offset: 8 0
+  font: verdana-11px-rounded
+  focusable: true
+  background-color: #0c0a08
+  color: #b5a68e
+  $checked:
+    background-color: #302821
+    color: #f0e4d0
+
+RaidWeekSegment < UIWidget
+  size: 78 7
+  background-color: #2f2821
+  phantom: true
+
+RaidStartButton < ChaosKitPrimaryButton
+  $checked:
+    image-source: /images/chaos/kit/button_secondary
+    color: #f0e4d0
+
 // ---------------------------------------------------------------- the window
 RaidWindow < ChaosKitMainWindow
   id: raidWindow
@@ -150,6 +173,127 @@ RaidWindow < ChaosKitMainWindow
     step: 24
     pixels-scroll: true
 
+  UIWidget
+    id: weekPanel
+    anchors.fill: frame
+    margin: 6
+    visible: false
+
+    UIWidget
+      id: weekBosses
+      anchors.top: parent.top
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      width: 214
+      layout:
+        type: verticalBox
+        spacing: 4
+
+    ChaosActivityStage
+      id: weekStage
+      anchors.top: parent.top
+      anchors.left: weekBosses.right
+      anchors.right: parent.right
+      anchors.bottom: weekProgress.top
+      margin-left: 8
+      margin-bottom: 5
+
+      RaidHead
+        id: weekBossName
+        anchors.top: parent.top
+        anchors.left: parent.left
+        anchors.right: parent.right
+        font: chaos-splash-20px
+        text-auto-resize: false
+        color: #f0e4d0
+        margin: 12 18 0 16
+        height: 31
+
+      RaidWrap
+        id: weekBossIntro
+        anchors.top: weekBossName.bottom
+        anchors.left: weekBossName.left
+        anchors.right: parent.horizontalCenter
+        color: #b5a68e
+        margin-top: 3
+
+      RaidWrap
+        id: weekBossRoles
+        anchors.top: weekBossIntro.bottom
+        anchors.left: weekBossName.left
+        anchors.right: parent.horizontalCenter
+        margin-top: 8
+
+      RaidWrap
+        id: weekBossLoot
+        anchors.left: weekBossName.left
+        anchors.right: parent.horizontalCenter
+        anchors.bottom: parent.bottom
+        margin-bottom: 13
+        color: #f0e4d0
+
+    UIWidget
+      id: weekProgress
+      anchors.left: weekBosses.right
+      margin-left: 8
+      anchors.right: parent.right
+      anchors.bottom: savedFrame.top
+      margin-bottom: 4
+      height: 32
+
+      RaidText
+        id: weekSummary
+        anchors.left: parent.left
+        anchors.top: parent.top
+
+      UIWidget
+        id: weekSegments
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        height: 7
+        layout:
+          type: horizontalBox
+          spacing: 4
+
+        RaidWeekSegment
+        RaidWeekSegment
+        RaidWeekSegment
+        RaidWeekSegment
+        RaidWeekSegment
+
+    UIWidget
+      id: savedFrame
+      anchors.left: weekBosses.right
+      margin-left: 8
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      height: 107
+
+      RaidText
+        id: savedHeading
+        anchors.top: parent.top
+        anchors.left: parent.left
+        !text: tr('Raids of this week')
+
+      UIScrollArea
+        id: savedRaids
+        anchors.top: savedHeading.bottom
+        anchors.left: parent.left
+        anchors.right: savedScroll.left
+        anchors.bottom: parent.bottom
+        vertical-scrollbar: savedScroll
+        layout:
+          type: verticalBox
+
+      ChaosKitScrollBar
+        id: savedScroll
+        anchors.top: savedHeading.bottom
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        step: 24
+        pixels-scroll: true
+
   RaidText
     id: message
     anchors.bottom: buttons.top
@@ -169,7 +313,7 @@ RaidWindow < ChaosKitMainWindow
     $mobile:
       height: 32
 
-    ChaosKitPrimaryButton
+    RaidStartButton
       id: startButton
       anchors.left: parent.left
       anchors.top: parent.top
