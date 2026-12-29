@@ -13030,6 +13030,20 @@ What the bot does now:
   and it has the gold for at least `ROAD_GAIN` 50 potions more at the same spot. The gold is read on the road, not at the departure. At most
   `TRIP_MAX` 3 trips a target, each `ROAD_NEARER` 30 tiles nearer to it than the last; without the gold it walks on as before. A melee class
   leaves the shop with the health potions its way may cost, 300 to `ROAD_HEALTH_MAX` 600.
+- **The ways of a player (`seal_ride`, `town_trip`; owner 2026-12-29 "Faça eles usarem os waypoints pra se locomoverem melhor").** A story bot no longer
+  walks a road twice. No helper teleport is part of this.
+  - **Waypoint seal.** Before a walk to a target (the first way there, after a death, a flee or a purchase) it compares the way on foot with the
+    way to a seal, `SEAL_COST` 20 tiles and the rest, by the map's route, and rides when that saves `SEAL_GAIN` 40 tiles. It steps on the middle
+    tile, reads the window (opcode 131 `list`), sends `go` and looks where it stands. The seals come from the installed `*-campaign.json`. It takes
+    what the window lists: the zones it discovered and the first zone of the act, which the plaza offers from the start (`K.openAt`).
+    In a fight the server refuses: it asks again every `SEAL_WAIT` 10 s, `SEAL_ASKS` 7 times, then tries another seal or walks.
+  - **Town Portal.** A purchase farther than `PORTAL_FAR` 80 tiles from the act's shop goes by `ash domh` and back through the return portal while the
+    pair is open (5 min). When that fails: a waypoint, then on foot. `PORTAL_TRIES` 3 casts a trip; after 3 trips without a portal it walks.
+    The potions of the way home no longer count, so the bot leaves at 110 mana (90 health) potions, not with half its bag.
+  - **Report.** `travel of <bot>`: rides, trips by portal, first visits by a waypoint (that road was not walked, so times of older runs do not
+    compare), tiles and minutes saved, refusals, and `TO CHECK IN THE GAME` for a seal that opens nothing, cannot be reached or refuses without
+    a fight. The helper's teleports and the flees stay in their own lines.
+  - **Short live run.** `TESTERS_TRAVEL_CHECK=1`: each bot makes two trips from its first far hunt, back by the portal and back by a waypoint.
 - **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
   Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
 - **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under

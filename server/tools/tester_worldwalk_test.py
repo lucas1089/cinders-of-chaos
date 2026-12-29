@@ -5360,6 +5360,185 @@ _war = RoadBag(_TEMPLE, (300, 300), 0, 'melee')
 eq((W.road_goal(_mines, _war, _VEYRA), W.road_goal(_grael, _far, _VEYRA), W.bag_goal(dict(_VEYRA, road_health=500), _war), W.bag_goal(_VEYRA, _war)),
    (500, 0, (500, 300), (300, 300)), 'the health potions of a long way are for a melee class only')
 
+# O1266: the ways of a player (owner 2026-12-29): waypoint seals and the Town Portal. Places of the published map; the server's rules in the test double
+def _zone(zid, start, seal, act='ato1'):
+    return {'id': zid, 'act': act, 'hub': 'brenmoor', 'start': list(start), 'copies': [
+        {'start': list(start), 'waypoint': list(seal)}, {'start': [start[0] + 2217, start[1] + 677, start[2]], 'waypoint': [seal[0] + 2217, seal[1] + 677, seal[2]]}]}
+
+
+_TRAVEL_WORLD = {'campaign': {
+    'acts': [{'id': 'prologo', 'zones': ['chamas']}, {'id': 'ato1', 'zones': ['campos', 'minas', 'vilas', 'fortaleza']}],
+    'cities': [{'id': 'brenmoor', 'temple': [40174, 41350, 7], 'waypoint': [40178, 41356, 7], 'serves': ['prologo', 'ato1']}],
+    'zones': [_zone('chamas', (40316, 41278, 7), (40318, 41278, 7), 'prologo'), _zone('campos', (40360, 41839, 7), (40358, 41839, 7)),
+              _zone('minas', (40576, 41846, 7), (40574, 41845, 7)), _zone('vilas', (40788, 41914, 7), (40790, 41914, 7)),
+              _zone('fortaleza', (40931, 42131, 7), (40933, 42131, 7))]}}
+_marks = W.seal_marks(_TRAVEL_WORLD)
+eq((len(_marks['seals']), _marks['starts']['minas'][0], _marks['first']['brenmoor']), (6, (40576, 41846, 7), [(0, 'chamas'), (1, 'campos')]), 'the seals of the installed map')
+eq((W.seal_marks({'campaign': {'cities': [{'id': 'x', 'temple': [1, 1, 7]}], 'zones': []}}), W.travel_state(None)), (None, None), 'a map without seals: on foot as before')
+
+
+class TravelBot(RoadBag):
+    """the server's side: `open` the zones discovered; `fight` refusals of `go` for a fight; `deny` {row id: its refusal}; `blank` seals that open no
+    window; `copy` the instance a ride lands in; `hits` casts broken off; `slow` seconds the shopping takes; `lost` the way back does not take it"""
+    def __init__(self, at, held, gold, zones=(), **kw):
+        given = {k: kw.pop(k, d) for k, d in dict(fight=0, deny={}, blank=(), copy=0, hits=0, slow=0, lost=False).items()}
+        super().__init__(at, held, gold, **kw)
+        self.__dict__.update(given)
+        self.open, self.last_ext, self.portal, self.back, self.casts, self.asks = set(zones), {}, None, None, [], []
+        self.args = type('A', (), {'ops': {'campaign': 131}})()
+        self.recent_n = 0
+
+    def seal_here(self, r=1):
+        return next((s for s in _marks['seals'] if s['at'][2] == self.pos[2] and W.cheb(s['at'], self.pos) <= r), None)
+
+    async def step(self, dx, dy):
+        self.pos = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        seal = self.seal_here(0)
+        if seal and seal['id'] not in self.blank:
+            rows = [{'z': z['id']} for z in _TRAVEL_WORLD['campaign']['zones'] if z['id'] in self.open or not seal['zone'] and z['id'] in ('chamas', 'campos')]
+            self.last_ext[(131, 'list')] = {'rows': ([{'z': 'city:brenmoor'}] if seal['zone'] else []) + rows}
+        if self.portal and self.pos == self.portal[0]:
+            self.pos = _TEMPLE
+        elif self.back and self.pos == self.back and self.clock - self.portal[2] <= 300 and not self.lost:
+            self.pos, self.portal, self.back = self.portal[1], None, None
+
+    async def request(self, op, action, data, expect, wait):
+        self.asks.append((action, data.get('z')))
+        no = lambda text: {'action': 'msg', 'data': {'ok': False, 'text': text}}
+        zid = data.get('z')
+        if action == 'instgo':
+            self.pos = next(s[0] for s in _marks['starts'].values() if s[1] == self.pos)
+            return {'action': 'msg', 'data': {'ok': True, 'text': 'x'}}
+        if not self.seal_here():
+            return no('Stand on a city waypoint to travel.')
+        if self.fight:
+            self.fight -= 1
+            return no('You cannot travel during a fight.')
+        if zid in self.deny:
+            return no(self.deny[zid])
+        self.pos = _TEMPLE if zid.startswith('city:') else _marks['starts'][zid][self.copy]
+        self.open.add(zid)
+        return {'action': 'msg', 'data': {'ok': True, 'text': 'x'}}
+
+    async def say(self, text, kind=1):
+        self.casts.append(self.clock)
+        if self.hits:
+            self.hits -= 1
+        else:
+            self.portal, self.back = ((self.pos[0] + 1, self.pos[1], self.pos[2]), self.pos, self.clock), (40175, 41350, 7)
+
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'journey':
+            p = next((p for p in (self.portal and self.portal[0], self.back) if p and p[2] == self.pos[2] and W.cheb(p, self.pos) <= 4), None)
+            return {'pos': list(self.pos), 'portal': dict(zip('xyz', p)) if p else None}
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.clock += self.slow
+        return await super().shop_here(name, order, names)
+
+
+def travelling(been=()):
+    state = dict(W.new_state([], {}), gear_at=200, travel=W.travel_state(_marks))
+    state['travel']['been'].update(been)
+    state['travel']['known'].update(been)
+    return state
+
+
+def _by(state):
+    return [(r['by'], r.get('to') or r.get('back'), bool(r.get('first'))) for r in state['travel']['trips']]
+
+
+_seen = ('campos', 'minas', 'vilas', 'fortaleza')
+# back after a death: from the temple by the seal of the plaza to the zone of the boss
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, level=80)
+_how, _rec, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _b.pos[:2], _by(_st), _b.tiles < 250), ('foot', (40895, 42266), [('waypoint', 'fortaleza', False)], True), 'the way back to Grael: %d tiles on foot' % _b.tiles)
+ok(_st['travel']['trips'][0]['saved'] > 900, 'the tiles saved are counted: %r' % (_st['travel']['trips'],))
+eq((_st['teleports'], _b.casts), (0, []), 'no helper teleport, no portal')
+
+# a zone not discovered: the bot rides to the nearest the server offers and walks on; the first zone of the act is offered at the plaza from the start
+_b = TravelBot(_TEMPLE, (100, 1200), 0)
+_how, _rec, _st = road_to(_b, _mines, travelling())
+eq((_how, _b.pos[:2], _by(_st)), ('foot', _MINAS[:2], [('waypoint', 'campos', True)]), 'the Minas are not open: by the Campos, their first visit')
+ok(('go', 'minas') not in _b.asks and 'minas' in _st['travel']['been'], 'never asks for a zone that is not offered; standing there discovers it')
+eq(W.travel_fold(_st)['first'], ['campos'], 'the report names the first visits by a waypoint')
+_b = TravelBot(_TEMPLE, (100, 1200), 0)
+_, _, _st = road_to(_b, _mines, travelling(('minas',)))
+eq((_by(_st)[:1], [r['why'] for r in _st['travel']['refused']], len(W.travel_fold(_st)['findings'])), ([('waypoint', 'campos', True)], ['not in the window'], 1),
+   'a zone it stood in and the window does not list is a finding')
+
+# farther by the waypoint than on foot
+_b = TravelBot((40500, 41800, 7), (100, 1200), 0, ('campos',))
+_how, _, _st = road_to(_b, _mines, travelling(('campos',)))
+eq((_how, _by(_st), _b.asks), ('foot', [], []), 'near the target it walks')
+eq(W.seal_picks(travelling(_seen)['travel'], (40700, 42000, 7), (40788, 41914, 7)), [], 'no detour for less than SEAL_GAIN')
+
+# refused in a fight: it waits, asks again a few times and then walks
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, fight=2)
+_, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_by(_st), len(_b.asks), _st['travel']['refused']), ([('waypoint', 'fortaleza', False)], 3, []), 'a fight that ends: the third ask goes')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, fight=10 ** 6)
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), len(_b.asks) <= W.SEAL_TRIES * W.SEAL_ASKS, W.travel_fold(_st)['findings']), ('foot', [], True, []), 'a fight without end: on foot, no finding, %d asks' % len(_b.asks))
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, deny={'fortaleza': 'That waypoint is not open to you.'})
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), len(_st['travel']['findings'])), ('foot', [('waypoint', 'vilas', False)], 1), 'refused for no reason: the next zone, and a finding')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, blank=('brenmoor',))
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), _st['travel']['findings']), ('foot', [('waypoint', 'fortaleza', False)], ['waypoint brenmoor to fortaleza: no window on its middle tile']),
+   'a seal that opens nothing is a finding, the bot goes to the next')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, copy=1)
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _b.pos[:2], ('instgo', None) in _b.asks), ('foot', (40895, 42266), True), 'another copy of the zone: the instance picker leads to the first')
+
+# potions low on the way: by the Town Portal, back through it, on to the target. No walk home
+for _role, _held, _t, _rates, _pay in (('shield', (100, 498), _grael, (0, 0.6), 107), ('melee', (300, 300), _mines, _varn, 10)):
+    _b = TravelBot(_TEMPLE, _held, 9000, role=_role, rates=_rates, pay=_pay, level=48)
+    _st = travelling()
+    _st['travel']['bad'].add('brenmoor')   # the plaza's seal left out: the whole road is walked
+    _how, _rec, _ = road_to(_b, _t, _st)
+    _got = _rec.get('restocks') or []
+    eq((_how, _b.pos[:2], _b.empty, len(_got)), ('foot', (_t['x'], _t['y']), 0, 1), 'one trip by the portal, never without potions: %s %r' % (_role, _got))
+    eq((_by(_st), _got[0]['travel']['home'], _got[0]['travel']['back']), ([('portal', True, False)], 'portal', 'portal'), 'there and back')
+    ok(_b.tiles < 1.2 * W.in_line(_TEMPLE, (_t['x'], _t['y'])) + 60, 'the road is walked once: %d tiles' % _b.tiles)
+
+_low = lambda **kw: TravelBot((40700, 41960, 7), (100, 105), 90000, ('campos', 'minas', 'vilas'), rates=(0, 0.3), **kw)
+# the pair closed before the shopping was done: back by the waypoint
+_b, _st = _low(slow=200), travelling(('campos', 'minas', 'vilas'))
+_how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st)[:2]), ('foot', [('portal', False, False), ('waypoint', 'vilas', False)]), 'the portal had closed: by the waypoint')
+ok(any('closed' in r['why'] for r in _st['travel']['refused']) and _rec['restocks'][0]['travel']['back'] == 'waypoint', 'and the record says so: %r' % (_st['travel']['refused'],))
+_b, _st = _low(slow=200, blank=('brenmoor', 'chamas', 'campos', 'minas', 'vilas', 'fortaleza')), travelling(('campos', 'minas', 'vilas'))
+eq((road_to(_b, _grael, _st)[0], _by(_st)), ('foot', [('portal', False, False)]), 'no waypoint either: on foot')
+_b, _st = _low(lost=True), travelling(('campos', 'minas', 'vilas'))
+eq((road_to(_b, _grael, _st)[0], _by(_st)[:2]), ('foot', [('portal', False, False), ('waypoint', 'vilas', False)]), 'the return portal does not take it: by the waypoint')
+# the channel broken off by hits: cast again; never: it goes on with what it holds and does not ask without end
+_b, _st = _low(hits=2), travelling()
+eq((road_to(_b, _grael, _st)[0], len(_b.casts), _by(_st)), ('foot', 3, [('portal', True, False)]), 'the third cast opens it')
+_b, _st = _low(hits=10 ** 6), travelling()
+_how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st), len(_b.casts) <= W.PORTAL_TRIES ** 2, _b.pos[:2]), ('foot', [], True, (40895, 42266)), 'no portal at all: on foot, %d casts' % len(_b.casts))
+_text = W.travel_text(W.travel_fold(_st))
+ok('0 trip(s) by Town Portal' in _text and 'town portal: the channel' in _text, 'the report: ' + _text)
+# the switch of the short live run: two trips from the first hunt with a full bag, one back through the portal and one by a waypoint; off: none
+for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('waypoint', 'minas', False)]), ('0', [])):
+    os.environ[W.TRAVEL_CHECK] = _on
+    try:
+        _b, _st = TravelBot(_MINAS, (300, 1200), 90000, ('campos', 'minas')), travelling(('campos', 'minas'))
+        saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
+        try:
+            for _ in range(3):
+                _got = asyncio.run(W.credit_supplies(_b, _b, _st, _mines, {}, None, here=_b.pos))
+        finally:
+            W.continuous_leg = saved
+    finally:
+        os.environ.pop(W.TRAVEL_CHECK, None)
+    eq((_got[0], _by(_st)), ('foot', _want), 'the travel check: ' + _on)
+# beside the shop it walks, and a bot without the travel record is as before
+eq([bool((W.town_shop(_VEYRA, at, s) or {}).get('portal')) for at, s in ((_TEMPLE, travelling()), (_MINAS, travelling()), (_MINAS, {}), (None, travelling()))],
+   [False, True, False, False], 'the portal is for a far shop')
+
 # the next departure after Campos: 55 reach neither the shop (302) nor the Minas (116): the step stops there with the numbers, 253 go on
 for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the shop is 303 away, the next hunt 115)'), (253, None)]:
     _far = RoadHunt(_CAMPOS, _mana, 57046, None, per_kill=1)
