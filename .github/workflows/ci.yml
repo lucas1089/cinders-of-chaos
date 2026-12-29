@@ -3547,6 +3547,7 @@ jobs:
           python3 -I server/tools/patch_monster_resists_test.py  # resistance caps of the monsters, 40 normal / 75 boss, flat 30 on seven types thinned (O462; check_content.py holds our files to it)
           python3 -I server/tools/defence_curve.py --check  # the median class hit curve (a spell) and the median weapon hit curve (an auto attack, in the units that arrive) of the monster armour, G1 / G2 for the 21 classes (O462, O501)
           python3 -I server/tools/defence_curve_test.py  # the engine formula against the measured auto attack hits, the flat armour, the roll, G1 / G2 that fail on a drift (O501)
+          python3 -I server/tools/patch_act1_targetdistance_test.py  # O1302: Troll Legionnaire and Chitterkin keep 2 tiles off
           python3 -I server/tools/patch_troll_invisibility_test.py  # O1291: the Troll Legionnaire's invisibility, 20 s -> 4 s
           python3 -I server/tools/patch_monster_flat_defence_test.py  # the flat armour and defence of the monster files capped by a level rule: the engine's mean bite, the cap by level, XML and Lua, boss, level source, --check, --dry-run, idempotence, a lower cap later (O505; install step monsterflat; check_content.py holds our files to it)
           python3 -I tools/ci/check_rotation_kit.py
@@ -4533,6 +4534,19 @@ jobs:
           python3 -I chaos/server/tools/patch_troll_invisibility.py "$dir/data"
           python3 -I chaos/server/tools/patch_troll_invisibility.py "$dir/data" --check
           test "$(diff -rq "$dir/before" "$dir/data/monster" | wc -l)" = 1
+          # O1302: the Chitterkin has its name after the base names; then only the two files may differ
+          python3 -I chaos/server/tools/patch_base_monster_names.py "$dir/data"
+          rm -rf "$dir/before"
+          cp -r "$dir/data/monster" "$dir/before"
+          python3 -I chaos/server/tools/patch_act1_targetdistance.py "$dir/data"
+          python3 -I chaos/server/tools/patch_act1_targetdistance.py "$dir/data"
+          python3 -I chaos/server/tools/patch_act1_targetdistance.py "$dir/data" --check
+          test "$(diff -rq "$dir/before" "$dir/data/monster" | wc -l)" = 2
+          # an install again: both steps on the Troll Legionnaire's file change nothing more
+          cp -r "$dir/data/monster" "$dir/after"
+          python3 -I chaos/server/tools/patch_troll_invisibility.py "$dir/data"
+          python3 -I chaos/server/tools/patch_act1_targetdistance.py "$dir/data"
+          diff -r "$dir/after" "$dir/data/monster"
 
       # the same script as windows-package.yml: a patch that does not apply to the real base fails here, not at the release
       - name: Every engine src-patch applies to the real base server, waiting list of 0106, missiles of 0107 and melee skill of 0108 compiled and run
