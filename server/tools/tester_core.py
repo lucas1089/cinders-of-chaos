@@ -738,13 +738,13 @@ def melee_mana_first(health, health_max, taken, mana, cost, on):
 def pack_push(rec, now, on, taken, tally):
     """O1266: the minute record of a story bot's fights: the most monsters on it, the most damage a second and what it cast and drank. -> (the
     record, the line of the minute that ended or None). The run above had no count between two retreats, so the start of its pack is not known"""
-    kinds = ('cast:area', 'cast:attack', 'potion:health', 'potion:mana')
+    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
         used = {k: tally.get(k, 0) - rec['tally'].get(k, 0) for k in kinds}
         if rec['on']:
-            line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, potions %d health, %d mana' % (
-                rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['potion:health'], used['potion:mana'])
+            line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, %d cures, potions %d health, %d mana' % (
+                rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
         rec = None
     if rec is None:
         rec = {'at': now, 'on': 0, 'taken': 0.0, 'tally': {k: tally.get(k, 0) for k in kinds}}

@@ -5534,7 +5534,7 @@ eq([_TC.melee_mana_first(*a) for a in ((100, 556, 95.4, 32, 40, 17), (56, 556, 9
 _rec, _line = _TC.pack_push(None, 0.0, 9, 12.0, {'cast:attack': 4, 'cast:area': 1})
 _rec, _line = _TC.pack_push(_rec, 30.0, 17, 95.4, {})
 _rec, _line = _TC.pack_push(_rec, 60.0, 2, 1.0, {'cast:attack': 10, 'cast:area': 5, 'potion:health': 37})
-eq(_line, 'pack minute: at most 17 on it, at most 95.4 damage/s; area casts 4 of 6, potions 37 health, 0 mana', 'a minute of the fight in the log')
+eq(_line, 'pack minute: at most 17 on it, at most 95.4 damage/s; area casts 4 of 6, 0 cures, potions 37 health, 0 mana', 'a minute of the fight in the log')
 eq((_rec['on'], _TC.pack_push(dict(_rec, on=0), 120.0, 0, 0, {})[1]), (2, None), 'a new minute; none for a minute without a monster')
 
 

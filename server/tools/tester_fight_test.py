@@ -180,6 +180,13 @@ def wiring():
     for role, pots, want in (('melee', {'health': 7618}, (50, 75)), ('melee', {}, (70, 50)), ('shield', {'health': 7618}, (70, 50))):
         b.mana_role, b.helper['info'] = (lambda role=role: role), {'potions': pots}
         check(b.heal_ladder(now + 3, {'conds': []})[1] == want, 'heal marks of the story: %s, potions %s' % (role, bool(pots)))
+    # O1266: a story shield bot does not cure the poison of monsters that go on poisoning it (85 cures of 95 mana in 15 min); it cures the rest
+    b.health, b.ready = 80, {}
+    on, off = [dict(f, onMe=me) for f in b.helper['foes']['foes'] for me in (True,)], []
+    for role, conds, foes, want in (('shield', ['poison'], on, None), ('shield', ['poison'], off, 'dispel'), ('shield', ['poison', 'fire'], on, 'dispel'),
+                                    ('caster', ['poison'], on, 'dispel')):
+        b.mana_role, b.ready = (lambda role=role: role), {}
+        check(b.heal_ladder(now + 30, {'conds': conds, 'foes': foes})[0] == want, 'cure of a story bot: %s, %s, %d on it' % (role, conds, len(foes)))
     del b.args, b.mana_role, b.helper['info']
     b.health = 80
     T.FIGHT['data'] = {'a_fire': {'element': 'fire', 'shape': 'single', 'size': None},

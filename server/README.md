@@ -13044,6 +13044,11 @@ What the bot does now:
   temple by the last-resort flee (reason `overrun`), which the report counts like the others.
 - **Mana for the area attack.** With 3 or more on it, a melee class that cannot pay its cheapest area attack drinks mana first, while its health
   lasts three potion waits at the damage it takes (`melee_mana_first`).
+- **No cure for a poison that comes back.** The Mystic of that 60 min run drank 422 mana potions (about 42,000 mana) in 15 min on its way from the Minas to the shop
+  and got some 180 tiles nearer in line, 2.35 a tile. 85 casts of Purifying Wellspring took 8,075 of it, a fifth, against a poison of 1 health
+  a second that the Chitterkins renewed; the rest went to the shield and to its attacks (not told apart by that log). A story shield bot now leaves
+  poison alone while a monster aims at it. Other conditions are cured as before. The reserve (`MANA_PER_TILE_WORST`) stays: at 2.35 a tile the way from
+  the Minas would ask for more than the 1,200 potions a bag takes.
 - **The first Gambler visit in act I.** A bot that reaches level 40 over `GEAR_FAR` 300 tiles from the shop leaves it to its next potion refill
   (`gear_far`): the Ranger of that day left the Vilas Dizimadas with about 700 mana potions and was an hour on the road. A bot that needs no refill
   goes there before the act's boss (`gear_before_boss`), so no boss is fought in the first gear, unless the mana does not pay for the way
@@ -13054,7 +13059,7 @@ What the bot does now:
 
 **The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and
 the monsters near (name, level, health, distance, on the bot) as it began and as its rest ended, and every cause the rest did not end well.
-A line "pack minute" gives, for each minute with a monster on it, the most of them, the most damage a second, its casts (area of all) and
+A line "pack minute" gives, for each minute with a monster on it, the most of them, the most damage a second, its casts (area of all, cures) and
 its potions. A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
 

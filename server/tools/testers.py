@@ -4272,6 +4272,10 @@ class TesterBot(LT.Bot):
     def heal_ladder(self, now, view):
         """(mode, heal marks of this beat): an emergency heals at once with both, a condition is cured by the class's cure spell"""
         conds = (view or {}).get('conds') or ()
+        args = getattr(self, 'args', None)
+        if (getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False) and self.mana_role() == 'shield'
+                and any(isinstance(f, dict) and f.get('onMe') for f in (view or {}).get('foes') or ())):
+            conds = [c for c in conds if c != 'poison']   # O1266: what aims at it poisons it again before the next cure (server/README.md, O1266)
         cure = FT.cure_spell(self.all_spells, self.level) if conds else None
         mode = FT.heal_mode(self.health, self.heal_at, conds, cure, TC.health_falling(self.health_hist, now))
         if mode == 'dispel' and cure and self.ready.get(cure['words'], 0) <= now and self.ready.get(cure.get('group') or 'healing', 0) <= now \
@@ -4283,7 +4287,6 @@ class TesterBot(LT.Bot):
             self.ready[cure.get('group') or 'healing'] = now + int(cure.get('groupcooldown') or 1000) / 1000.0 + TC.CAST_SLOP
             self.results.log(self, 'do', 'cures %s with %s' % ('/'.join(conds), cure.get('name')))
         marks = self.heal_at
-        args = getattr(self, 'args', None)
         if (marks == TC.HEAL_AT and getattr(args, 'only', None) == 'story' and getattr(args, 'foot_campaign', False)
                 and self.mana_role() == 'melee' and (self.helper.get('info') or {}).get('potions', {}).get('health')):
             marks = TC.STORY_MELEE_HEAL
