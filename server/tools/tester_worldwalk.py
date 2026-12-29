@@ -699,7 +699,10 @@ PORTAL_CAST = 3.6         # seconds: the channel is 3 (castMs); a step or a hit 
 PORTAL_TRIES = 3          # casts for one trip; as many trips without a portal in a row and the bot walks again
 PORTAL_OPEN = 285.0       # seconds the way back is used after the cast (portalMinutes 5, less the last steps)
 PORTAL_FAR = 80           # tiles in line from the shop under which the bot walks
-TRAVEL_CHECK = 'TESTERS_TRAVEL_CHECK'   # the environment switch of a short live run: each story bot makes two trips to the shop from its first far hunt,
+PORTAL_SECS = 60           # seconds of asking for a portal in a fight after which it goes another way. The Warrior of the short run of 2026-12-29 (03:53) stood
+#                            six minutes under five archers for one cast, 20 potions a minute, with the seal of the camp 20 tiles away
+SEAL_NEAR = 60             # tiles in line to a seal within which it is the way to town, before the portal
+TRAVEL_CHECK = 'TESTERS_TRAVEL_CHECK'   # the environment switch of a short live run: each story bot makes two trips to the shop from its first road,
 #                           whatever it holds: back through the portal, then as if that had closed, by a waypoint. Off: '' or 0
 PORTAL_MANA, PORTAL_HEALTH = 40, 20   # doses kept for the fight round the cast: what a trip by portal costs (trip_mana, road_low)
 
@@ -944,10 +947,25 @@ def town_shop(shop, here, state=None):
     return near_shop(shop, here)
 
 
-def travel_check(state, shop):
-    """True when the short live run (TRAVEL_CHECK) wants a trip now"""
+def travel_check(state, shop=None, here=None):
+    """the short live run (TRAVEL_CHECK): True while its two trips are due; with the shop and the bot's tile only where a portal is the way"""
     travel = state.get('travel')
-    return bool(travel and shop.get('portal') and os.environ.get(TRAVEL_CHECK, '0') not in ('', '0') and travel.get('checks', 0) < 2)
+    if not travel or os.environ.get(TRAVEL_CHECK, '0') in ('', '0') or travel.get('checks', 0) >= 2:
+        return False
+    return shop is None or bool(here and isinstance(shop.get('x'), int) and in_line(here, (shop['x'], shop['y'])) > PORTAL_FAR + 20)
+
+
+async def travel_checks(io, ex, state, t, shop, record):
+    """the two trips of the short live run, from the road: back through the portal, then as if it had closed, by a waypoint"""
+    how = 'foot'
+    while how == 'foot' and travel_check(state) and io.alive() and not last_resort(io):
+        state['travel']['checks'] = state['travel'].get('checks', 0) + 1
+        trip = {'why': 'travel check'}
+        record.setdefault('restocks', []).append(trip)
+        trip_said(bot_of(io), 'travel check %d of 2' % state['travel']['checks'])
+        how = await town_trip(io, ex, state, t, dict(hunt_shop(shop, state, bot_of(io)), portal=True), trip)
+        trip.pop('before_bag', None)
+    return how
 
 
 async def portal_look(io, kind=None):
@@ -968,17 +986,21 @@ def portal_said(lines):
 async def portal_home(io, state, shop):
     """the Town Portal to the temple by the shop: the fight ended, the words, the step in. -> {'spot', 'at', 'back'} or None"""
     travel = state['travel']
-    why = 'no cast'
+    why, began = 'no cast', io.now()
     if await portal_look(io):   # the camp round a zone's start: the server refuses the portal there, and its seal is near (seal_home)
         return None
     for _ in range(PORTAL_TRIES):
-        await recover_before_pull(io)   # a hit ends the channel
+        if io.now() - began > PORTAL_SECS:
+            why += '; no quiet moment in %d s' % PORTAL_SECS
+            break
+        await recover_before_pull(io, began + PORTAL_SECS)   # a hit ends the channel
         spot = await where(io)
         if not spot or not io.alive() or last_resort(io):
             return None
         left = travel.get('portal_at', -10 ** 9) + 60.0 - io.now()   # cooldownSeconds
         if left > 0:
             await io.sleep(left)
+            began += left
             continue
         opened = io.now()
         lines = await io.said_and_heard(PORTAL_WORDS, PORTAL_CAST)
@@ -1019,12 +1041,15 @@ async def portal_back(io, ex, state, t, pair):
     return None
 
 
-async def seal_home(io, ex, state, t, shop, record, held):
-    """to town by a waypoint seal when no portal opened, or from a camp. -> True when it rode; never when the mana does not pay for the way to the seal"""
+async def seal_home(io, ex, state, t, shop, record, held, far=None):
+    """to town by a waypoint seal: one within `far` tiles before a portal is tried, any when none opened. -> True when it rode; never when the mana
+    does not pay for the way to the seal"""
     here = await where(io)
     home = dict(t, kind='spot', x=shop['x'], y=shop['y'], z=shop['z'], n='Shop')
     plan = await seal_plan(state, here, (home['x'], home['y'], home['z']), t.get('act_index')) if here else None
-    if not plan or held and trip_blocked(t, bot_of(io), here, {'x': plan[0]['at'][0], 'y': plan[0]['at'][1]}, held, record):
+    if not plan or far and (in_line(here, plan[0]['at']) > far or plan[0]['city'] in state['travel']['bad']):   # no way back by the plaza's seal
+        return False
+    if held and trip_blocked(t, bot_of(io), here, {'x': plan[0]['at'][0], 'y': plan[0]['at'][1]}, held, record):
         return False
     return await seal_ride(io, ex, state, home)
 
@@ -1036,11 +1061,12 @@ async def town_trip(io, ex, state, t, shop, record, held=None):
         return await camp_supplies(io, ex, state, shop, record)
     began, travel = io.now(), state['travel']
     shop = {k: v for k, v in shop.items() if k != 'portal'}
-    pair = await portal_home(io, state, shop)
+    rode = await seal_home(io, ex, state, t, shop, record, held, SEAL_NEAR)
+    pair = None if rode or not io.alive() or fled_since(io, began) else await portal_home(io, state, shop)
     if not pair:
         if not io.alive() or fled_since(io, began):
             return 'fled' if io.alive() else 'gone'
-        if await seal_home(io, ex, state, t, shop, record, held):
+        if rode or await seal_home(io, ex, state, t, shop, record, held):
             record['travel'] = {'home': 'waypoint'}
             how = await camp_supplies(io, ex, state, shop, record)
             if how == 'foot' and io.alive() and not fled_since(io, began):
@@ -1432,7 +1458,8 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
     started, asked = io.now(), None
     shop = t.get('restock') or t.get('shop') or shop
     while True:
-        if await seal_ride(io, ex, state, t) and held:
+        check = bool(shop) and travel_check(state)   # the short live run walks its first road
+        if not check and await seal_ride(io, ex, state, t) and held:
             held = await hunt_stock(io, {}, 'approach') or held   # drunk on the way to the seal
         low, road = approach_watch(io, t, held, bag, state), road_watch(io, t, shop, held, asked, state)
         fired = []   # a watch that broke the walk off stays so: the fight may take the bag out of its range before the bag is read
@@ -1440,6 +1467,8 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
         def watch():
             if not fired:
                 fired.extend(w for w in (low, road) if w and w())
+                if check and travel_check(state, shop, getattr(bot_of(io), 'last_pos', None)):
+                    fired.append(travel_check)
             note_zones(state, getattr(bot_of(io), 'last_pos', None))
             return bool(fired)
         io.trip_watch = watch if low or road or state.get('travel') else None
@@ -1457,6 +1486,12 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
         if how == 'foot' or not fired or not io.alive() or fled_since(io, started) or state['teleports']:
             return how
         spot = getattr(bot_of(io), 'last_pos', None)
+        if travel_check in fired:
+            how = await travel_checks(io, ex, state, t, shop, record.setdefault('approach', {}))
+            if how != 'foot':
+                return how
+            held = await hunt_stock(io, {}, 'approach') or held
+            continue
         held, info = None, None   # the walk goes on unwatched unless the hunt's step is still open
         if hunt:
             state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, town_shop(t.get('restock') or t.get('shop'), spot, state), math.inf)
@@ -1604,15 +1639,11 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
                 record['departure_shortfall'] = missing
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
-    check = move == 'hunt' and not departure and travel_check(state, shop) and not await portal_look(io)   # past the camp: the portal opens there
-    if check:
-        move, first_gear = 'trip', False
-        state['travel']['checks'] = state['travel'].get('checks', 0) + 1
     if move == 'hunt' and not first_gear:
         dry = dry if restock_low(held) else None
         state['dry'] = dry
         return 'foot', dry, held
-    trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held), 'why': 'travel check' if check else 'potions' if move != 'hunt' else 'gear'}
+    trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held), 'why': 'potions' if move != 'hunt' else 'gear'}
     town = '%s,%s' % (shop.get('x'), shop.get('y'))
     trip_said(bot, 'walks to the shop at %s for %s: holds %d health, %d mana potions' % (town, trip['why'], held[0], held[1]))
     record.setdefault('restocks', []).append(trip)
@@ -1671,14 +1702,14 @@ def shield_recovery(bot, target):
         bot.shield_goal = previous
 
 
-async def recover_before_pull(io):
+async def recover_before_pull(io, until=None):
     """Let the normal rotation restore a depleted shield or health, and end the fight with the monsters on the bot, before pulling
-    another pack: at most RECOVER_SECS."""
+    another pack: at most RECOVER_SECS, and not past `until`."""
     bot = bot_of(io)
     retreats = 0
     with shield_recovery(bot, REST_MANA):
         for _ in range(RECOVER_SECS):
-            if not io.alive() or supplies_low(io) or last_resort(io):
+            if not io.alive() or supplies_low(io) or last_resort(io) or until and io.now() >= until:
                 break
             health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
             if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top) \

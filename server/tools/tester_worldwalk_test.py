@@ -5534,23 +5534,16 @@ eq((_how, _by(_st), len(_b.casts) <= W.PORTAL_TRIES ** 2, _b.pos[:2]), ('foot', 
 _text = W.travel_text(W.travel_fold(_st))
 ok('You were hit: the portal fizzles.' in _text, "the server's answer is in the report")
 ok('0 trip(s) by Town Portal' in _text and 'town portal: the channel' in _text, 'the report: ' + _text)
-# the switch of the short live run: two trips from the first hunt with a full bag, one back through the portal and one by a waypoint; off: none
-for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('waypoint', 'minas', False)]), ('0', [])):
+# the switch of the short live run: two trips from the first road, one back through the portal and one by a waypoint; off: the ride alone
+for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('waypoint', 'campos', True)]), ('0', [('waypoint', 'campos', True)])):
     os.environ[W.TRAVEL_CHECK] = _on
     try:
-        _b, _st = TravelBot(_MINAS, (300, 1200), 90000, ('campos', 'minas')), travelling(('campos', 'minas'))
-        saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
-        try:
-            asyncio.run(W.credit_supplies(_b, _b, _st, _mines, {}, None, here=_b.pos))
-            eq((_b.pos, _b.casts, _by(_st)), (_MINAS, [], []), 'no trip from the camp of the zone, a protection zone')
-            _b.pos = (_MINAS[0] + 30, _MINAS[1], 7)
-            for _ in range(3):
-                _got = asyncio.run(W.credit_supplies(_b, _b, _st, _mines, {}, None, here=_b.pos))
-        finally:
-            W.continuous_leg = saved
+        _b, _st = TravelBot(_TEMPLE, (300, 1200), 90000), travelling()
+        _how, _rec, _ = road_to(_b, _mines, _st)
     finally:
         os.environ.pop(W.TRAVEL_CHECK, None)
-    eq((_got[0], _by(_st)), ('foot', _want), 'the travel check: ' + _on)
+    eq((_how, _b.pos[:2], _by(_st), len(_rec.get('restocks') or [])), ('foot', _MINAS[:2], _want, 2 * int(_on)), 'the travel check: ' + _on)
+    ok(_on == '0' or _b.casts[1] - _b.casts[0] >= 60, 'the second portal waits for its cooldown')
 # the live run of 2026-12-29 (03:09): the server refuses the portal in the camp of a zone ("You are already in a protection zone."): by its seal, no cast
 _b, _st, _rec = TravelBot(_MINAS, (300, 200), 90000, ('campos', 'minas')), travelling(('campos', 'minas')), {}
 saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
@@ -5560,6 +5553,21 @@ finally:
     W.continuous_leg = saved
 eq((_how, _b.casts, _by(_st), _rec['travel'], _st['travel']['refused']),
    ('foot', [], [('waypoint', 'city:brenmoor', False), ('waypoint', 'minas', False)], {'home': 'waypoint', 'back': 'waypoint'}, []), 'from a camp by its waypoint')
+# 30 tiles past the camp its seal is nearer than a quiet moment for the portal; 90 tiles past it the portal, and in a fight without end the seal
+for _dx, _hits, _casts, _want in ((30, 0, 0, 'waypoint'), (90, 0, 1, 'portal'), (90, 10 ** 6, 3, 'waypoint')):
+    _b, _st, _rec = TravelBot((_MINAS[0] + _dx, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas'), hits=_hits), travelling(('campos', 'minas')), {}
+    saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
+    try:
+        _how = asyncio.run(W.town_trip(_b, _b, _st, _mines, dict(_VEYRA, portal=True), _rec, (300, 400)))
+    finally:
+        W.continuous_leg = saved
+    eq((_how, len(_b.casts), _rec['travel']['home'], _rec['travel']['back']), ('foot', _casts, _want, _want), 'to town from %d tiles past the camp, %d hits' % (_dx, _hits))
+# a pack that never leaves: the asking for a portal ends by the clock
+_b, _st = TravelBot((_MINAS[0] + 90, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas'), hits=10 ** 6), travelling(('campos', 'minas'))
+_b.foes_on = lambda: 5
+_t0 = _b.clock
+eq(asyncio.run(W.portal_home(_b, _st, _VEYRA)), None, 'no portal under a pack')
+ok(_b.clock - _t0 <= W.PORTAL_SECS + 5 and 'no quiet moment' in _st['travel']['refused'][-1]['why'], 'after %d s it gives up: %r' % (_b.clock - _t0, _st['travel']['refused'][-1:]))
 # beside the shop it walks, and a bot without the travel record is as before
 eq([bool((W.town_shop(_VEYRA, at, s) or {}).get('portal')) for at, s in ((_TEMPLE, travelling()), (_MINAS, travelling()), (_MINAS, {}), (None, travelling()))],
    [False, True, False, False], 'the portal is for a far shop')
