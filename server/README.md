@@ -46978,6 +46978,24 @@ Limits: the NPC talk is our own small one, not the stock shop or travel modules.
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
 
+## Fixed areas of a generated world (O1290) (`tools/world_fixed.py`)
+
+The test bots found the Ember Memorial portal of the city square leading to a tile the campaign map does not have. The plaza, two areas of the
+Ashen Chronicle and the Idle Hall are planned areas at positions of their own, and only the install step `contentareas` laid them. That step is
+for the base map, so it is skipped on a generated world.
+
+- **Areas:** `FIXED` in `install_world.py`: `capital_memorial`, `chronicle_cinderscar_breach`, `chronicle_ossuary_stair`, `idle_hall`. The
+  positions stay the ones of `memorial_config.lua`, `chronicle_config.lua` and `idlehall_config.lua`. The way out is the exit portal of the plan.
+- **Join:** `world_gen.py` calls `world_fixed.join` after a campaign world and its sent maps are written. Each plan is compiled, laid with its
+  view frame and monsters, and written to the manifest as `fixed`. The bytes of the campaign's own tiles do not change.
+- **Install:** `install_world.py` lets the boxes of these areas lie in the instance grids. A tile beside them is still refused.
+- **Scripts:** without the plaza the Memorial makes no portal. A Chronicle area that is not on the map stays closed, as the message says.
+- **Goes live** with a new World release and its install: admin app Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado. The two scripts
+  need a server update.
+- **Still open:** the harvest village and catacombs, and the lairs `drowned_throne`, `shard_hollow` and `molten_altar`, are not on a generated
+  world. The portals of the three lairs stand in hunts of the base map.
+- **Test:** `world_fixed_test.py`; `tests/memorial_test.lua` and `tests/chronicle_test.lua` in the server loop.
+
 ## Sent maps (O1145) (`tools/world_extras.py`)
 
 Owner 2026-12-25: a map drawn in the Forge goes into the game. It joins the campaign world as a place of its own; nothing of the campaign

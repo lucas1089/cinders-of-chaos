@@ -382,7 +382,7 @@ def court_world():
     return w
 
 
-def court_bot(**dead):
+def court_bot(fights=0, label=False, **dead):
     def leads(to):
         return lambda bot: setattr(bot, 'pos', to)
 
@@ -397,6 +397,23 @@ def court_bot(**dead):
             HALL[0]: leads((1022, 1014, 8)), HALL[1]: leads((1010, 1011, 7))}
     for name in dead:
         acts[SPOTS[name]] = leads(SPOTS[name])   # nothing on the tile: the bot stands there
+    if label:
+        def only_label(bot):
+            bot.recent = (getattr(bot, 'recent', []) + ['Guild Hall'])[-60:]
+            bot.recent_n = getattr(bot, 'recent_n', 0) + 1
+        acts[SPOTS['guildhall']] = only_label
+    left = [fights]
+
+    def after_fight(bot):
+        if left[0] <= 0:
+            bot.pos = (3000, 3000, 7)
+            return
+        left[0] -= 1
+        bot.recent = (getattr(bot, 'recent', []) + ['You cannot enter a hideout right after a fight.', 'Your Hideout'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 2
+        bot.pos = (SPOTS['hideout'][0], SPOTS['hideout'][1] + 1, 7)
+    if fights:
+        acts[SPOTS['hideout']] = after_fight
 
     class CourtBot(Bot):
         def __init__(self, m, name):
@@ -414,6 +431,15 @@ eq([r for r in s['rows'] if r['kind'] in ('court', 'portal') and r['result'] != 
 for name, bad in (('hideout', True), ('guildhall', True), ('raid', True), ('siege', False)):
     s, _ = run(cw, cls=court_bot(**{name: True}))
     eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], [name] if bad else [], 'nothing stands in the bay of %s' % name)
+
+ok({'Your Hideout', 'Guild Hall', 'Ember Memorial'} <= W.portal_labels() and len(W.portal_labels()) > 11, 'the labels over the portals, both languages')
+s, _ = run(cw, cls=court_bot(label=True))
+eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], ['guildhall'], 'the orange label over a portal is no answer')
+s, _ = run(cw, cls=court_bot(fights=2))
+ok(not [r for r in s['rows'] if r['result'] == 'fail'] and s.get('court_waits', 0) >= 1, 'the hideout refuses a character that just fought: wait, then again')
+s, _ = run(cw, cls=court_bot(fights=99))
+bad = [r for r in s['rows'] if r['result'] == 'fail']
+ok(len(bad) == 1 and 'the server said: You cannot enter a hideout right after a fight.' in bad[0]['reason'], 'a refusal that stays is a fail with its line (%s)' % bad[:1])
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),

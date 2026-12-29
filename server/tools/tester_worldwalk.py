@@ -74,6 +74,8 @@ LAND = 2               # tiles from a portal's destination that count as its lan
 # 'moved' it led the bot away, 'text' it said why not (a tester of no guild), an opcode name its window came. The others stand only while
 # their event runs, so the walk proves the way to their bay and takes whatever stands there
 COURT = {'hideout': ('moved',), 'memorial': ('moved',), 'guildhall': ('moved', 'text'), 'descent': ('descent',), 'raid': ('raid',)}
+COURT_FIGHT = re.compile(r'right after a fight|logo após uma luta', re.I)   # hideout.lua: a character that fought a moment ago waits
+COURT_WAITS, COURT_WAIT = 5, 20     # that many times, seconds each: the fight of the way (config.lua pzLocked, 60 s) is over after it
 COURT_OPS = ('descent', 'raid')   # testers.py on_extended counts the messages of these on bot.ext_seen
 HALL_LAND = 20         # the hall of the roulettes is 39 x 18 tiles: how far from its way back the portal may land
 FINISH = 18             # tiles from the goal on its floor where the last tiles go by `path pos` (the helper's TOWARD.near is 16)
@@ -3345,14 +3347,14 @@ async def go_back(io, state, at, why):
     return None
 
 
-def heard_since(io, n0):
+def heard_since(io, n0, skip=()):
     """O991: the newest server text the bot read after its counter stood at n0 ('' when none): a refused
     portal or hole (campaign.lua X.enter: every copy full, a sealed act) sends the bot back beside it with a
     line that says why, and the report row carries it. O995: the texts are the bot's (io.bot.recent), not the io's: the rows of
     live run 48980742083 never carried a server line"""
     b = bot_of(io)
     recent, n = getattr(b, 'recent', None) or [], getattr(b, 'recent_n', 0) or 0
-    new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and TC.classify(x)[0] != 'helper']
+    new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and x.strip() not in skip and TC.classify(x)[0] != 'helper']
     # O999: a refusal line first: potion, spell and experience texts of the same seconds hid it in live run 49034546621
     for text in reversed(new):
         if TC.classify(text)[0] not in ('xp', 'loot', 'sold', 'advance') and not NOISE.search(text):
@@ -3485,19 +3487,38 @@ def court_seen(io):
     return {op: seen.get(op, 0) for op in COURT_OPS}
 
 
+def portal_labels(server=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+    """the orange words over the city portals (cityportals_config.lua), in English and pt-BR: the bots read them like any server text, and
+    they come every few seconds, so they are no answer to a step (the city test of 2026-12-29 took them for one)"""
+    chaos = os.path.join(server, 'data', 'scripts', 'chaos')
+    with open(os.path.join(chaos, 'cityportals_config.lua'), encoding='utf-8') as f:
+        out = set(re.findall(r'\blabel = "([^"]+)"', f.read()))
+    with open(os.path.join(chaos, 'i18n_strings.lua'), encoding='utf-8') as f:
+        text = f.read()
+    for en in sorted(out):
+        out.update(re.findall(r'\["%s"\] = "([^"]+)"' % re.escape(en), text))
+    return frozenset(out)
+
+
 async def judge_court(io, ex, state, t, t0=None):
     """O1240: a step onto a portal of the square. One that always stands must answer as COURT says; the bay of an event's portal is
     empty while the event is not on, so there the way to it is the whole question"""
-    n0, seen = heard_n(io), court_seen(io)
-    if not await step_on(io, (t['x'], t['y'], t['z']), STEP_TRIES, state):
-        return 'fail', 'no step onto the portal from where the walk ended'
-    after = await where(io)
-    moved = after is not None and (after[2] != t['z'] or cheb(after, (t['x'], t['y'], t['z'])) > LAND)
-    now, text = court_seen(io), heard_since(io, n0)
-    got = {'moved': moved, 'text': bool(text)}
-    got.update((op, now[op] > seen[op]) for op in COURT_OPS)
     answers = t.get('answers') or ()
-    ok = not answers or any(got[a] for a in answers)
+    labels = portal_labels()
+    for k in range(COURT_WAITS + 1):
+        n0, seen = heard_n(io), court_seen(io)
+        if not await step_on(io, (t['x'], t['y'], t['z']), STEP_TRIES, state):
+            return 'fail', 'no step onto the portal from where the walk ended'
+        after = await where(io)
+        moved = after is not None and (after[2] != t['z'] or cheb(after, (t['x'], t['y'], t['z'])) > LAND)
+        now, text = court_seen(io), heard_since(io, n0, labels)
+        got = {'moved': moved, 'text': bool(text)}
+        got.update((op, now[op] > seen[op]) for op in COURT_OPS)
+        ok = not answers or any(got[a] for a in answers)
+        if ok or k == COURT_WAITS or not COURT_FIGHT.search(text) or (t0 is not None and fled_since(io, t0)):
+            break
+        state['court_waits'] = state.get('court_waits', 0) + 1
+        await io.sleep(COURT_WAIT)
     if not ok and not (t0 is not None and fled_since(io, t0)):
         TE.add_finding(state['explore'], 'a portal of the square did not answer', (t['x'], t['y'], t['z']), t['n'], ex.name)
     if moved:
