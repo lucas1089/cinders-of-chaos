@@ -210,11 +210,7 @@ end
 -- The window shows one picture card per dungeon in a row, grouped. The server sends no dungeon type, so the client
 -- derives the group from what the "list" and "dungeon" payloads carry: a `weekly` field makes the Weekly Challenge
 -- group, every other dungeon falls into a level band by its required level.
-local function short(n)
-  local f = rawget(_G, 'formatShortNumber')
-  if type(f) == 'function' then return f(n) end
-  return tostring(n)
-end
+
 
 V.BAND_EDGES = { 500, 1000 } -- first level of the second and third band
 V.GROUPS = { 'low', 'mid', 'high', 'weekly' } -- the order of the groups on the rail
@@ -399,14 +395,14 @@ function V.queueTone(players)
 end
 
 function V.levelText(level)
-  return tr('%s+ Level', short(tonumber(level) or 1))
+  return tr('%s+ Level', tostring(math.floor(tonumber(level) or 1)))
 end
 
 -- the text over a card the character cannot enter yet, nil when it can (or a level is not known)
 function V.lockText(level, playerLevel)
   level, playerLevel = tonumber(level), tonumber(playerLevel)
   if not level or not playerLevel or playerLevel >= level then return nil end
-  return tr('Needs level %s', short(level))
+  return tr('Needs level %s', tostring(math.floor(level)))
 end
 
 -- the boss chest of a leveling dungeon stays shut above a level (the server's `chestUpTo`, O1183): the line and whether the character
