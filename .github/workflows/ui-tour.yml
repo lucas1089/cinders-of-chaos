@@ -293,6 +293,8 @@ jobs:
               sleep 5
               UT_LANGUAGE="$locale" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
             fi
+            test -s "$out/stills/desktop/orb_exchange_long.png"
+            test -s "$out/stills/mobile/orb_exchange_long.png"
             sleep 5
           done
 
@@ -300,7 +302,7 @@ jobs:
         if: always() && inputs.only != 'login_bytes'
         run: |
           echo "Language $UT_LANGUAGE · profile $UT_PROFILE · requested $UT_VIEWS (desktop 1280x720, mobile 960x540)" >> "$GITHUB_STEP_SUMMARY"
-          grep -aoE 'uitour: actual (en|pt-BR) level [0-9]+ (desktop|mobile) [0-9]+x[0-9]+' "$RUNNER_TEMP/ui-tour/client-log.txt" >> "$GITHUB_STEP_SUMMARY" || true
+          grep -aoE 'uitour: actual (en|pt-BR) level [0-9]+ (desktop|mobile) [0-9]+x[0-9]+' "$RUNNER_TEMP"/ui-tour/*/client-log.txt >> "$GITHUB_STEP_SUMMARY" || true
 
       - name: Stop the server
         if: always()
@@ -314,12 +316,6 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           # the stills, their index, the ref and the client log (account and password cut out) only
-          path: |
-            ${{ runner.temp }}/ui-tour/stills
-            ${{ runner.temp }}/ui-tour/index.json
-            ${{ runner.temp }}/ui-tour/ref.txt
-            ${{ runner.temp }}/ui-tour/client-log.txt
-            ${{ runner.temp }}/ui-tour/entry-failure.txt
-            ${{ runner.temp }}/ui-tour/tour.mp4
-          if-no-files-found: warn
+          path: ${{ runner.temp }}/ui-tour/
+          if-no-files-found: error
           retention-days: 30
