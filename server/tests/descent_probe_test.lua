@@ -282,6 +282,29 @@ do
 	Game.getGameState = oldState
 end
 
+-- O1278: what a run can pay, in the window's data: the orbs by depth, then the run's own uniques
+do
+	local realType, realSend, sent = ItemType, Chaos.send
+	ItemType = function(id) return {getId = function() return id == 7402 and 0 or id end, getName = function() return "item" .. id end, getClientId = function() return id + 700 end} end
+	Chaos.send = function(_, _, action, data) sent = {action = action, data = data} end
+	local p = newPlayer(61, "Reader", false)
+	p.getLevel = p.getLevel or function() return 100 end
+	local real, sigils = Chaos.totalMoney, X.sigils
+	Chaos.totalMoney, X.sigils = function() return 0 end, function() return {} end
+	X.sendInfo(p)
+	ItemType, Chaos.send, Chaos.totalMoney, X.sigils = realType, realSend, real, sigils
+	eq(sent.action, "info", "the window's data")
+	local list, orbs, uniques = sent.data.rewardItems, cfg.rewards.orbs, cfg.rewards.uniques
+	eq(#list, #orbs + #uniques - 1, "every orb and unique but the type the server does not know")
+	for i, o in ipairs(orbs) do
+		ok(list[i].clientId == o.id + 700 and list[i].everyDepth == o.every and list[i].name ~= "" and list[i].rare == nil and list[i].minDepth == nil, "orb " .. o.id)
+	end
+	for i = 1, #uniques - 1 do
+		local got = list[#orbs + i]
+		ok(got.clientId == uniques[i].id + 700 and got.name == uniques[i].name and got.minDepth == uniques[i].minDepth and got.rare == true and got.everyDepth == nil, "unique " .. uniques[i].name)
+	end
+end
+
 -- O1168: the shards in the Orbs Pouch of the purse pay for a sigil
 do
 	local a = newPlayer(9, "Purse", false)

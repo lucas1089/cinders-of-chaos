@@ -807,6 +807,20 @@ end
 -- a slot is built again for the next run, and the window has its data
 ask(b, "query")
 eq(sent[2].info.mark, conf.markWave, "the window")
+do -- O1278: the uniques only the grounds bring, by level, whatever the character's level; no gift, no list
+	local r = sent[2].info.rewardItems
+	eq(#r, 2, "the grounds' own uniques, no other")
+	eq(r[1].clientId .. r[1].name .. "/" .. r[2].clientId .. r[2].name, "9001Own Ring/9005Not Yet", "by level")
+	local real, realType = conf.gift.enabled, ItemType
+	conf.gift.enabled = false
+	eq(X.rewardItems(b), nil, "no items on the cards: no list")
+	conf.gift.enabled = real
+	ItemType = function(id) return {getId = function() return id == 9001 and 0 or id end, getName = function() return "" end, getClientId = function() return id end} end
+	eq(#X.rewardItems(b), 1, "an item the server does not know is left out")
+	ItemType = realType
+	local _, list = io.open("data/lib/chaos_unique_items.lua"):read("*a"):gsub("grounds = true,", "")
+	eq(list, 8, "the real list has eight of them")
+end
 eq(#Chaos.instances.slaughter.runs(), 0, "/instances")
 
 -- every text has its pt-BR

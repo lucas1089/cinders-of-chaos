@@ -2503,6 +2503,16 @@ end
 X.placeFonts = placeFonts
 
 -- ======================================================================== the window
+-- O1278: the client (DAT) id of an item type for the window's picture; nil when the server does not know the type
+local function clientIdOf(id)
+	local it = ItemType(id)
+	if not it or not it.getClientId or (it.getId and it:getId() == 0) then
+		return nil
+	end
+	local cid = it:getClientId()
+	return cid and cid > 0 and cid or nil
+end
+
 local journals = {}
 function X.sendJournal(player)
 	local lang = Chaos.lang(player)
@@ -2513,7 +2523,16 @@ function X.sendJournal(player)
 		for _, b in ipairs(journal) do
 			for _, it in ipairs(b.loot.items) do
 				it.n = itemName(it.id, it.count)
+				it.clientId = clientIdOf(it.id)
 			end
+			local uniques = {}
+			for _, u in ipairs(K.uniquesOf(C(), b.k)) do
+				local cid = clientIdOf(u.id)
+				if cid then
+					uniques[#uniques + 1] = {clientId = cid, name = u.name}
+				end
+			end
+			b.loot.uniqueItems = #uniques > 0 and uniques or nil
 			if tokens() and b.loot.marks then -- O871: the marks are paid as Conquest Tokens at the merge's rate
 				b.loot.marks = ChaosCurrencyMergeCore.convert(b.loot.marks, ChaosCurrencyMerge.rate(MERGE))
 			end
