@@ -791,7 +791,7 @@ local function raidStageTour(view, done)
       local frame = rootWidget:recursiveGetChildById('raidWindow')
       assert(frame:getWidth() == stageWidth and frame:getHeight() == stageHeight, 'journal resized the raid window')
       assert(get('list'):getChildCount() > 0, 'boss journal did not render')
-      holdStill(view, 'raid_stage_journal', 'boss journal', function()
+      local function vendor()
         m.hide()
         m.showTab('vendor')
         m.toggle()
@@ -806,9 +806,17 @@ local function raidStageTour(view, done)
           holdStill(view, 'raid_stage_vendor', 'live server stock and prices', function()
             local scroll = get('listScroll')
             scroll:setValue(scroll:getMaximum())
+            local list = get('list')
+            local row = list:getChildByIndex(list:getChildCount())
+            assert(row:getChildById('title'):getY() == row:getChildById('state'):getY(), 'weekly count is not aligned with the title')
             holdStill(view, 'raid_stage_vendor_end', 'last vendor row in full', function() m.hide(); done() end)
           end)
         end, function() error('the server did not send the weekly raid stock') end)
+      end
+      holdStill(view, 'raid_stage_journal', 'Varkhul journal phases', function()
+        local scroll = get('listScroll')
+        scroll:setValue(scroll:getMaximum())
+        holdStill(view, 'raid_stage_journal_loot', 'Varkhul journal loot', vendor)
       end)
     end)
   end
@@ -881,6 +889,11 @@ local function raidStageTour(view, done)
       hideById('howWindow')
       local frame = rootWidget:recursiveGetChildById('raidWindow')
       stageWidth, stageHeight = frame:getWidth(), frame:getHeight()
+      if cfg.only.raid_review then
+        local last = get('weekBosses'):getChildByIndex(5)
+        signalcall(last.onClick, last)
+        return journal()
+      end
       local first = get('weekBosses'):getChildByIndex(1)
       signalcall(first.onClick, first)
       holdStill(view, 'raid_stage_week', 'real server raid and personal loot', savedRaids)
@@ -1295,7 +1308,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
-  if cfg.only and cfg.only.raid_stage then return raidStageTour(view, done) end
+  if cfg.only and (cfg.only.raid_stage or cfg.only.raid_review) then return raidStageTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
