@@ -158,6 +158,7 @@ function Widget:getY() return self:getRect().y end
 function Widget:setPosition(pos) self.position = pos end
 function Widget:setBackgroundColor(color) self.background = color end
 function Widget:setBorderColor(color) self.borderColor = color end
+function Widget:setBorderWidth(width) self.borderWidth = width end
 function Widget:setOpacity(opacity) self.opacity = opacity end
 function Widget:setText(t) self.text = t end
 function Widget:getText() return self.text end

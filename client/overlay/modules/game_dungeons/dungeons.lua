@@ -42,7 +42,6 @@ local sideTab = 1
 local compactStage = false
 local stageArt = nil
 local stageActor = nil
-local rampColors = {'#b0a492', '#be8674', '#bc4a40', '#ac2e2e', '#921c32', '#7a1446'}
 
 local rootHooked = nil -- the root widget whose resize picks the layout again
 
@@ -916,9 +915,10 @@ function applyDifficultyTexts(dungeon)
     button:setTooltip(locked and (tr('Locked') .. '\n' .. text) or text)
     if fill then
       fill:setHeight((compactStage and 12 or 17) + i * (compactStage and 5 or 6))
-      fill:setBackgroundColor(locked and '#322924' or rampColors[i])
+      fill:setBackgroundColor(locked and '#1a1714' or DungeonStage.rampColors[i])
       fill:setOpacity(locked and 1 or (i == active and 1 or 0.65))
-      fill:setBorderColor(i == active and not locked and '#f0e4d0' or '#00000000')
+      fill:setBorderColor('#f0e4d0')
+      fill:setBorderWidth(i == active and not locked and 1 or 0)
     end
     if summary and i == active then summary:setText(button:getText() .. '  /  ' .. text:gsub('\n', '  /  ')) end
   end
