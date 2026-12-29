@@ -6187,8 +6187,13 @@ eq([_TC.doomed(*a) for a in ((160.0, 64, 700, 33, 13, True, 89.0, 200), (160.0, 
                              (160.0, 64, 700, 33, 13, True, 89.0, None))], [False, False, True, True, True, False, True], 'doomed: the mean over half its health')
 
 
-# ... and a peak over DOOM_PEAK times the cure is one all the same: 1.1 times 152.4 at level 27
-eq([_TC.doomed(p, 89, 587, 27, 18, True, 73.0, 276) for p in (160.0, 167.0, 168.0, 200.0)], [False, False, True, True], 'doomed: a peak over 1.1 times the cure')
+# ... and a peak over DOOM_PEAK times the cure is one all the same (1.1 times 152.4 at level 27) when its health lasts under DOOM_LAST seconds of it
+eq([_TC.doomed(p, 80, 587, 27, 18, True, 73.0, 276) for p in (160.0, 167.0, 168.0, 200.0)], [False, False, True, True], 'doomed: a peak over 1.1 times the cure')
+# O1300: the flee of 10:24 that ended the Warrior's story (level 36, 692 of 824 health = 3.8 s of a peak of 182.7, cure 158.8, mean 114.2, 304 potions)
+# stays; the same with under 3 s of health flees; so do a peak over 1.3 times the cure, half health and a bag that does not last
+eq([_TC.doomed(p, h, 824, 36, 28, True, m, n) for p, h, m, n in (
+    (182.7, 84, 114.2, 304), (182.7, 66, 114.2, 304), (182.7, 67, 114.2, 304), (207.0, 84, 114.2, 304), (182.7, 50, 114.2, 304), (182.7, 84, 160.0, 304),
+    (182.7, 84, 114.2, 54))], [False, True, False, True, True, True, True], 'doomed: up to 1.3 times the cure while its health lasts 3 s')
 
 
 def _nest(rate, new, health=0.89 * 587, most=587, level=27, before=80.9):
@@ -6272,6 +6277,84 @@ for _what, _marks, _gated in (('a credit', (1, 18, (100, 100, 7), 1), False), ('
     W.held_due(_w, (1, 15, (100, 100, 7), 0), 0, stuck=900)
     eq((W.held_due(_w, _marks, 900, _gated, 900), W.held_due(_w, _marks, 1799, False, 900)), (False, False), _what + ' starts the clock again')
 eq(W.held_due(_w, (1, 18, None, 0), 1800, False, 900), True, 'a lost reading is no way made')
+
+
+# O1300: the potions a melee class sets out with and leaves the pack with
+_even = lambda n, secs, now=1000.0: [now - secs + (i + 1) * secs / n for i in range(n)]   # noqa: E731
+eq([round(_TC.drink_rate(t, 1000.0), 1) for t in (None, _even(14, 60), _even(70, 300), _even(25, 60, 900.0))], [0, 14, 15, 5], 'potions a minute: the worse of one and five minutes')
+eq([_TC.leave_floor(t, 1000.0, 25) for t in (None, _even(5, 60), _even(70, 300), _even(25, 60))], [25, 25, 40, 60], 'two minutes of drinking over the ten of the flee')
+eq(_TC.drink_push([1.0, 2.0, 1900.0], 1000.0 + _TC.DRINK_KEEP), [1900.0, 1000.0 + _TC.DRINK_KEEP], 'the old ones are forgotten')
+_drinker = Bot(Map(), 'Drinker')
+_drinker.mana_role = lambda: 'melee'
+_now = W.time.monotonic()
+_drinker.drinks = _even(28, 119, _now)   # 14 a minute
+_act1, _act2 = {'act_index': 1}, {'act_index': 2}
+_stage = lambda n, **more: dict({'stage_drunk': {'potions': n}}, **more)   # noqa: E731
+for _what, _st, _t, _held, _dep, _want in (
+        ('24 potions at 14 a minute', {}, _act1, (24, 0), False, 'leave'), ('60 in a patrol', _stage(280), _act1, (60, 0), False, None),
+        ('60 at a departure, the stage before cost 280', _stage(280), _act1, (60, 0), True, 'stage'), ('290 cover it', _stage(280), _act1, (290, 0), True, None),
+        ('260 of 280: the trip brings 40', _stage(280), _act1, (260, 0), True, None), ('a stage of 500 asks for a full bag', _stage(500), _act1, (300, 0), True, None),
+        ('nothing measured yet', {}, _act1, (60, 0), True, None), ('a trip that brought nothing', _stage(280, short_off=True), _act1, (24, 0), True, None),
+        ('act II keeps its rules', _stage(280), _act2, (24, 0), True, None), ('an unread bag', _stage(280), _act1, None, True, None)):
+    eq(W.melee_short(_st, _t, _drinker, _held, _dep), _want, 'melee_short: ' + _what)
+for _role in ('shield', 'heal'):
+    _drinker.mana_role = lambda: _role
+    eq((W.leave_at(_drinker), W.melee_short(_stage(280), _act1, _drinker, (24, 0), True)), (W.GRIND_HEALTH_FLOOR, None), _role + ': as before')
+for _short, _after, _want in (('stage', (300, 0), None), ('stage', (70, 0), True), ('leave', None, True), (None, (24, 0), None)):
+    _st = {}
+    W.short_trip(_st, _short, (24, 0), _after)
+    eq(_st.get('short_off'), _want, 'a trip that brings under ROAD_GAIN is the last: %s %s' % (_short, _after))
+
+# ... the departure buys, the patrol does not: through credit_supplies itself
+_saved = W.potion_stock, W.camp_supplies
+_bought = []
+try:
+    async def _sixty(io, record, stage):
+        record[stage + '_bag'] = {'bank': 60000, 'slots': 37, 'free': 1673710}
+        return 60, 300
+
+    async def _fills(io, ex, state, shop, record):
+        _bought.append(shop.get('n'))
+        record['after'] = (300, 300)
+        return 'foot'
+    W.potion_stock, W.camp_supplies = _sixty, _fills
+    _drinker.mana_role = lambda: 'melee'
+    _drinker.level, _drinker.drinks = 19, None
+    _drinker.pos = _drinker.last_pos = (40359, 41838, 7)
+    for _leaving, _want in ((False, (0, None)), (True, (1, 'stage'))):
+        _rec, _was = {}, len(_bought)
+        asyncio.run(W.credit_supplies(_drinker, _drinker, dict(W.new_state([], {}), **_stage(280)), dict(gear_step, act_index=1, restock={
+            'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7}), _rec, None, departure=_leaving))
+        eq((len(_bought) - _was, _rec.get('melee_short')), _want, '60 potions, the stage before cost 280, departure %s' % _leaving)
+finally:
+    W.potion_stock, W.camp_supplies = _saved
+
+# O1300: a flee for want of potions on the way to a target does not count for that target; the limits themselves stay
+_fled = lambda why, reached: dict(result='fail', reason='last-resort flee (%s)' % why, reached=reached)   # noqa: E731
+eq([W.dry_flee(r) for r in (_fled('potions', False), _fled('potions', True), _fled('doomed', False), dict(_fled('potions', False), reached=None),
+                            dict(result='fail', reason='no path', reached=False))], [True, False, False, False, False], 'only a flee for potions, only before the target')
+_dry2 = dict(_fled('doomed', True), attempts=[_fled('potions', False), _fled('doomed', True)])
+eq((W.flees_of([_dry2]), W.flees_counted(_dry2)), (3, 2), 'the report counts all three, the limit two')
+_story = SimpleNamespace(died=False)
+eq([W.retry_flee(dict(rows=[r], teleports=0, flee_retries=n), dict(id='story'), _story) for r, n in (
+    (_dry2, 2), (dict(_dry2, attempts=[_fled('doomed', True)] * 2), 2), (_dry2, W.STORY_WALK_FLEES))], [True, False, False],
+   'the Warrior of 2026-12-29 gets its third try; three real ones end the walk, and so does the limit of the walk')
+out, st, b, reg = flee_story({2: ['flee', 'ok']})
+eq([a['reached'] for a in W.attempts_of(st['rows'][1])], [False, True], 'a row says whether it got to its target')
+
+# O1300: by monster: the looks, what stood beside, the damage and the kills of one target
+_log = None
+for _t, _aim, _foes in ((0, 1, [_foe(1, 4)]), (2, 1, [_foe(1, 1)]), (4, 2, [dict(_foe(2, 4), name='Chitterkin')]), (60, 2, [dict(_foe(2, 4), name='Chitterkin')])):
+    _log = _TC.fight_push(_log, float(_t), {'foes': _foes, 'aim': _aim, 'dealt': 0})
+eq(_TC.aim_kinds(_log), {'orc spearman': [2, 1, 2.0], 'chitterkin': [2, 0, 2.0 + _TC.HIT_WINDOW]}, 'a gap between two looks counts HIT_WINDOW at most')
+eq(_TC.aim_kinds(None), {}, 'no log')
+_kb = SimpleNamespace(fight_log=_log, hurt_by={'chitterkin': 90, 'bear': 5})
+_k = W.kinds_now(_kb, {'xp': {'reads': [{'by': {'chitterkin': 3}}]}})
+eq(_k['chitterkin'], [2, 0, 2.0 + _TC.HIT_WINDOW, 90, 3], 'the numbers of a monster together')
+eq(W.kinds_since({'chitterkin': [1, 0, 2.0, 40, 1], 'bear': [0, 0, 0.0, 5, 0]}, _k),
+   {'orc spearman': dict(looks=2, beside=1, secs=2, hurt=0, kills=0), 'chitterkin': dict(looks=1, beside=0, secs=round(_TC.HIT_WINDOW), hurt=50, kills=2)},
+   'only what this target added')
+eq(W.kinds_now(SimpleNamespace(), {}), {}, 'nothing known')
 
 
 if FAILS:

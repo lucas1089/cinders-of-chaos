@@ -262,8 +262,22 @@ def wiring():
     T.NAV.nav = None
 
 
+
+def in_reach():
+    """O1300: a melee class casts no spell round itself where nobody stands"""
+    gyre, slam, hit, heal = (dict(words=w, group=g) for w, g in (('gyre', 'attack'), ('kah grund krak', 'attack'), ('bone', 'attack'), ('salve', 'healing')))
+    data = {'gyre': dict(shape='around', size=1), 'kah grund krak': dict(shape='around', size=1), 'bone': dict(shape='single'), 'salve': dict(shape='around', size=1)}
+    turn = [gyre, slam, hit, heal]
+    for what, foes, want in (('four tiles off', [dict(dist=4)], [hit, heal]), ('two tiles off', [dict(dist=2), dict(dist=5)], [slam, hit, heal]),
+                             ('beside it', [dict(dist=1)], turn), ('beside it, unseen', [dict(dist=1, unseen=True)], [hit, heal]), ('nobody', [], [hit, heal]),
+                             ('no fresh look', None, turn)):
+        got = F.in_reach(turn, data, foes)
+        check(got == want, 'in reach, %s: %s' % (what, [s['words'] for s in got]))
+
+
 if __name__ == '__main__':
     main()
+    in_reach()
     wiring()
     print('tester_fight_test wiring: %s' % ('OK' if not failed else '%d failure(s)' % failed))
     sys.exit(1 if failed else 0)

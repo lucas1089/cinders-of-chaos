@@ -163,8 +163,10 @@ eq(V.queueTone(3), 'orange', 'tone 3')
 eq(V.queueTone(5), 'orange', 'tone 5')
 eq(V.queueTone(6), 'red', 'tone 6')
 eq(V.queueTone({ players = 9 }), 'red', 'tone of a payload')
-eq(V.levelText(150), '150+ Level', 'level text')
-eq(V.levelText(nil), '1+ Level', 'level text without a level')
+eq(V.levelText(150), 'Level 150+', 'level text')
+eq(V.levelText(nil), 'Level 1+', 'level text without a level')
+eq(V.levelText(1150), 'Level 1150+', 'minimum level retains all digits')
+eq(V.lockText(1300, 1200), 'Needs level 1300', 'a locked level retains all digits')
 eq(V.lockText(800, 600), 'Needs level 800', 'a level below the requirement')
 eq(V.lockText(800, 800), nil, 'exactly the level')
 eq(V.lockText(800, 1200), nil, 'above the level')
@@ -195,17 +197,18 @@ eq(V.bestText(2, true), nil, 'the Weekly Challenge runs at Normal only: no best 
 eq(V.headerChips({ id = 10, level = 800 }, { req = { level = 800 }, difficulty = 2, weekly = true }, 1500).best, nil,
   'no best chip on the Weekly Challenge (V35)')
 local chips = V.headerChips({ id = 1, level = 150, queue = 2 }, { req = { level = 150, party = '1-2' }, queue = { players = 4 }, difficulty = 3 }, 600)
-eq(chips.level, '150+ Level', 'header level')
+eq(chips.level, 'Level 150+', 'header level')
 eq(chips.levelTone, 'plain', 'header level tone')
 eq(chips.queue, 'Queue: 4 Players', 'the payload queue beats the list queue')
 eq(chips.queueTone, 'orange', 'header queue tone')
 eq(chips.best, 'Best: Expert', 'header best')
 local chips2 = V.headerChips({ id = 5, level = 800, queue = 0 }, nil, 100)
-eq(chips2.level, '800+ Level', 'header level without a payload')
+eq(chips2.level, 'Level 800+', 'header level without a payload')
 eq(chips2.levelTone, 'red', 'a character below the level sees it red')
-eq(chips2.queue, 'Queue: Open', 'header queue without a payload')
+eq(chips2.queue, 'Queue: Locked', 'a level lock overrides the queue in the header')
+eq(chips2.queueTone, '#9b8c77', 'a level lock has a gray status')
 eq(chips2.best, nil, 'no best without a payload')
-eq(V.headerChips(nil, nil, nil).level, '1+ Level', 'header of nothing')
+eq(V.headerChips(nil, nil, nil).level, 'Level 1+', 'header of nothing')
 eq(V.statusText(800, 600, 3), 'Needs level 800', 'the status names the missing level first')
 eq(V.statusText(800, 900, 3), '3 Players', 'else the queue')
 eq(V.statusText(800, 900, 0), 'Ready to join', 'an open queue')
@@ -236,12 +239,9 @@ eq(#tl.lines == 2 and tl.lines[2]:sub(-2) == '..' and #tl.lines[2] * 5 <= 80, tr
 tl = V.titleLines('Supercalifragilisticexpialidocious', 80, wf)
 eq(#tl.lines, 1, 'one long word: one cut line')
 
--- the difficulty tile: the engine moves only the top-left corner of the text by text-offset, so a centred text with
--- offset -56 moved 28 px and sat on the icon (seen in a client 2026-11-25); the name is drawn from the top
 local tile = otui:match('DifficultyButton < Panel\n(.-)\n%S')
-eq(tile and tile:find('text%-align: top') ~= nil, true, 'the tile name is aligned to the top')
-eq(tile and tile:find('text%-offset: 0 %-') == nil, true, 'no negative text offset on the tile')
-
+eq(tile and tile:find('text%-align: bottom') ~= nil, true, 'the ramp leaves the tile name at the bottom')
+eq(tile and tile:find('id: rampFill', 1, true) ~= nil, true, 'the difficulty color has its own widget')
 -- every pt-BR line of a tile is short (at most 23 characters); the pixels, in both languages and with the real font, are
 -- held by client/tools/check_text_fit.py dungeon_tiles
 ChaosLocaleStrings = nil
@@ -314,89 +314,35 @@ eq(clip.x == 416 and clip.width == 132 and clip.height == 100, true, 'the art cu
 clip = V.artClip({ x = 408, y = 0, width = 148, height = 100 }, 156)
 eq(clip.x == 408 and clip.width == 148, true, 'the full card: the full clip')
 
--- ---------------------------------------------------------------- short screens (the window was 700 tall at 960 x 540)
-local BAR = 38 -- the menu bar's bottom (client_chaos_topbar)
-eq(V.layoutFor(900, BAR), 'full', 'a tall screen: the .otui sizes')
-eq(V.layoutFor(746, BAR), 'full', '700 + bar + margins: still full')
-eq(V.layoutFor(745, BAR), 'medium', 'a pixel less: medium')
-eq(V.layoutFor(720, BAR), 'medium', '1280 x 720: medium')
-eq(V.layoutFor(540, BAR), 'short', '960 x 540: short')
-eq(V.layoutFor(400, BAR), 'short', 'lower still: the smallest one')
-eq(V.layoutFor(720, nil), 'full', 'no menu bar: 712 px of room')
-eq(V.layoutFor(540, 900), 'short', 'a bar below the screen is no bar')
-eq(V.layoutFor(nil, BAR), 'full', 'no size yet: as written')
-eq(V.layoutFor(0 / 0, BAR), 'full', 'NaN: as written')
-eq(V.LAYOUTS.medium.window <= 720 - BAR - 2 * V.FIT_MARGIN, true, 'medium fits 720 under the bar')
-eq(V.LAYOUTS.short.window <= 540 - BAR - 2 * V.FIT_MARGIN, true, 'short fits 540 under the bar')
--- the full layout is the .otui as written, so it undoes the others
-local function block(name)
-  return '\n' .. (otui:match('\n' .. name .. ' < [%w_]+\n(.-)\n\n') or '')
-end
-local function num(s, pat) return tonumber(s:match(pat)) end
-local F = V.LAYOUTS.full
-eq(F.window, num(otui, '\n  id: dungeonsWindow\n.-\n  size: %d+ (%d+)'), 'full: the window height')
-eq(F.width, num(otui, '\n  id: dungeonsWindow\n.-\n  size: (%d+)'), 'full: the window width')
-eq(V.LAYOUTS.short.width <= 960 - 2 * 8, true, 'short: the frame inside a 960 screen')
-eq(F.card, num(block('DungeonCard'), '\n  size: %d+ (%d+)'), 'full: the card height')
-eq(F.art, num(block('DungeonCardArt'), '\n  height: (%d+)'), 'full: the card picture')
-eq(F.artClip.y .. ' ' .. F.artClip.height, block('DungeonCardArt'):match('image%-clip: %d+ (%d+) %d+ (%d+)') and
-  table.concat({ block('DungeonCardArt'):match('image%-clip: %d+ (%d+) %d+ (%d+)') }, ' '), 'full: the card picture slice')
-eq(F.cardScrim, num(block('DungeonCardScrim'), '\n  height: (%d+)'), 'full: the card fade')
-eq(F.boss, num(block('DungeonCardBoss'), '\n  size: (%d+)'), 'full: the card boss')
-eq(F.group, num(block('DungeonGroup'), '\n  height: (%d+)'), 'full: the group')
-eq(F.tile, num(block('DifficultyButton'), '\n  height: (%d+)'), 'full: the tile')
-eq(F.iconTop, num(block('DifficultyIcon'), '\n  margin%-top: (%d+)'), 'full: the icon margin')
-eq(F.iconHeight, num(block('DifficultyIcon'), '\n  size: %d+ (%d+)'), 'full: the icon height')
-local otuiEnd = otui .. '\n  END\n' -- the last widget of the window ends at a line of its own indent
-local function widget(id)
-  local _, body = otuiEnd:match('\n( *)[%w_]+\n%1  id: ' .. id .. '\n(.-)\n%1[%w_]')
-  return body and ('\n' .. body) or ''
-end
-for _, op in ipairs(V.windowOps('full')) do
-  local w = widget(op.id)
-  eq(w ~= '', true, 'full: ' .. op.id .. ' is in dungeons.otui')
-  if op.height then eq(op.height, num(w, '\n *height: (%d+)') or 16, 'full: ' .. op.id .. ' height') end
-  if op.marginTop then eq(op.marginTop, num(w, '\n *margin%-top: (%d+)'), 'full: ' .. op.id .. ' margin-top') end
-  if op.marginBottom then eq(op.marginBottom, num(w, '\n *margin%-bottom: (%d+)'), 'full: ' .. op.id .. ' margin-bottom') end
-  if op.imageClip then
-    eq(table.concat({ op.imageClip.x, op.imageClip.y, op.imageClip.width, op.imageClip.height }, ' '),
-      w:match('\n *image%-clip: ([%d ]+)'), 'full: ' .. op.id .. ' clip')
+dofile(dir .. 'dungeonstage.lua')
+local compact = DungeonStage.layout(960, 540, 52, false)
+local desktop = DungeonStage.layout(1280, 720, 38, false)
+eq(compact.compact, true, 'a compact view at 960x540')
+eq(compact.width, 940, 'compact frame width')
+eq(compact.height, 480, 'the compact window fits below the top menu')
+eq(desktop.compact, false, 'the full stage at 1280x720')
+eq(desktop.width, 1160, 'desktop frame width')
+eq(desktop.height, 650, 'the desktop window fits below the top menu')
+eq(DungeonStage.outfit({lookType = 0}), nil, 'an empty outfit is hidden')
+eq(DungeonStage.outfit({lookTypeEx = 15}).auxType, 15, 'an item outfit uses the engine field')
+eq(DungeonStage.gold({}, 1, 100), nil, 'a legacy payload never fabricates chest gold')
+eq(DungeonStage.gold({ chestGold = { 500, 1500 }, chestUpTo = 300 }, 2, 300), 1500, 'gold varies by difficulty')
+eq(DungeonStage.gold({ chestGold = { 500 }, chestUpTo = 300 }, 1, 301), nil, 'over the cap no gold is shown')
+eq(DungeonStage.gold({ chestGold = { 0 } }, 1, 100), nil, 'zero gold hides the field')
+eq(DungeonStage.gold({ chestGold = { 1.5 } }, 1, 100), nil, 'invalid gold hides the field')
+eq(DungeonStage.actorRect('Weekly', true, 707, 316) ~= nil, true, 'weekly has its own boss anchor')
+eq(DungeonStage.scrollForCard(0, 300, 620, 60), 380, 'move down to show a selected card completely')
+eq(DungeonStage.scrollForCard(380, 300, 300, 60), 300, 'move up to show a selected card completely')
+eq(DungeonStage.scrollForCard(300, 300, 430, 60), 300, 'leave a fully visible card in place')
+eq(DungeonStage.actorRect('DimCellars', true, 691, 205, 56).width, 168, 'small sprites use the largest whole scale')
+for name in pairs(DungeonStage.anchors) do
+  for _, layout in ipairs({ {false, 887, 358}, {true, 691, 205} }) do
+    local compact, w, h = layout[1], layout[2], layout[3]
+    local rect = DungeonStage.actorRect(name, compact, w, h)
+    eq(rect.x >= 0 and rect.x + rect.width <= w, true, name .. ' stays inside the stage width')
+    eq(rect.y >= 0 and rect.y + rect.height <= h, true, name .. ' stays inside the stage height')
   end
 end
--- the smaller layouts: every part of a card and of a tile inside it, the phone sizes where they fit
-for _, key in ipairs(V.LAYOUT_ORDER) do
-  local L = V.LAYOUTS[key]
-  local c = V.cardOps(key)
-  -- art 4 down, the title 3 + 14 under it, level and queue lines 2 + 12 each, the party line when it shows; 2 px of frame
-  local lines = 4 + c.art + 3 + 14 + 2 * (2 + 12) + (c.partyLine and (2 + 12) or 0)
-  eq(lines <= c.card - 2, true, key .. ': the card lines fit the card (' .. lines .. ' of ' .. c.card .. ')')
-  eq(16 + c.rowMargin + c.card <= c.group, true, key .. ': heading, margin and card fit the group')
-  eq(c.group <= L.rail, true, key .. ': the group fits the rail')
-  eq(c.artClip.height, c.art, key .. ': the picture slice is as tall as the picture (not squeezed)')
-  eq(c.artClip.y >= 0 and c.artClip.y + c.artClip.height <= 100, true, key .. ': the slice inside the 100 px picture')
-  eq(c.boss <= c.art, true, key .. ': the boss inside the picture')
-  eq(c.scrim <= c.art, true, key .. ': the fade inside the picture')
-  eq(L.bannerClip.height, L.banner, key .. ': the banner slice as tall as the banner')
-  eq(L.bannerScrim <= L.banner + 12, true, key .. ': the banner fade about the banner')
-  local t = V.tileOps(key)
-  -- the name drawn from 5 px down, then six lines of 12 px, the line of verdana-9px-rounded (Hell with its own health curve)
-  eq(t.icon.marginTop + t.icon.height + 4 + 6 * 12 <= t.height - 2, true, key .. ': the tile text fits the tile')
-  eq(t.icon.marginTop + t.icon.height + 4 >= 18, true, key .. ': the tile text starts under the name')
-  if not t.icon.visible then eq(t.icon.height, 0, key .. ': a hidden icon takes no room') end
-end
-local S = V.LAYOUTS.short
-eq(S.cardScrim, 28, 'short: the phone card fade')
-eq(S.boss, 44, 'short: the phone card boss')
-eq(S.queueBar, 40, 'short: the phone queue bar')
--- the menu bar ends at 52 (UI tour 2026-12-22): the short window has its whole height there, nothing is squeezed
-eq(S.window <= 540 - 52 - 2 * V.FIT_MARGIN, true, 'short: fits 960 x 540 under the menu bar')
-eq(S.card < V.LAYOUTS.full.card and S.tile < V.LAYOUTS.full.tile and S.banner < V.LAYOUTS.full.banner, true,
-  'short: smaller cards, tiles and banner')
--- a narrowed short card (fitCardWidth) still cuts its picture from the middle
-clip = V.artClip(S.artClip, 140)
-eq(clip.height == 50 and clip.y == S.artClip.y and clip.width == 132, true, 'a narrow short card: the middle of its slice')
-eq(V.cardOps('nonsense').card, V.LAYOUTS.full.card, 'an unknown layout: the full sizes')
-
 eq(V.mechText({ text = 'Hold the seals', done = 1, need = 3, pct = 40 }), 'Hold the seals 1/3 (40%)', 'the mechanism: how far it is')
 eq(V.mechText({ text = 'Break the altars', done = 0, need = 3, optional = true }), 'Break the altars 0/3 (optional)', 'an optional one says so')
 

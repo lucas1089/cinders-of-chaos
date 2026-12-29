@@ -20,6 +20,8 @@ mkdir -p "$OUT"
 # splash: the login "PRESS ANY KEY TO START" (upper case; with the whole range for the pt-BR "APERTE QUALQUER TECLA
 # PARA COMEÇAR": a 512 slot of the font atlas, the room of the dropped outline 12 px below)
 "${MK[@]}" "$CINZEL" --weight 700 --name chaos-splash --sizes 20 --outline 1 --shadow 1,1 --out "$OUT"
+# Desktop Dungeons titles. The canonical titles use ASCII and the window can fall back to the full-range splash face.
+"${MK[@]}" "$CINZEL" --weight 700 --name chaos-dungeon-title --sizes 40 --last 126 --tight --outline 1 --shadow 1,1 --out "$OUT"
 # subtitle and heading: the Codex page title / crafting item name, the Codex section headings (Alegreya SC Bold;
 # its own space is 0.17 em, 2 px at these sizes; the heading --tight: its sheet then fits a 256 slot)
 ASC="$SRC/AlegreyaSC/AlegreyaSC-Bold.ttf"

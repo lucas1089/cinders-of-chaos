@@ -16,6 +16,7 @@ WORKFLOW = os.path.join(ROOT, '.github', 'workflows', 'world-release.yml')
 
 sys.path.insert(0, HERE)
 import install_world  # noqa: E402
+import world_release_meta  # noqa: E402
 
 
 def check(cond, msg):
@@ -66,7 +67,8 @@ def test_metadata_and_install_world_compat():
         otbm_sha = sha256_bytes(otbm_bytes)
         spawn_sha = sha256_bytes(spawn_bytes)
         house_sha = sha256_bytes(house_bytes)
-        expected_base = 'camp-20261229-' + otbm_sha[:8]
+        content_sha = world_release_meta.compute_content_sha256(wdir)
+        expected_base = 'camp-20261229-' + content_sha[:8]
 
         # RELEASE_INFO.txt inside the world directory
         info_path = os.path.join(wdir, 'RELEASE_INFO.txt')
@@ -79,9 +81,10 @@ def test_metadata_and_install_world_compat():
         check(kv.get('otbm_sha256') == otbm_sha, 'otbm_sha256 mismatch')
         check(kv.get('spawn_xml_sha256') == spawn_sha, 'spawn_xml_sha256 mismatch')
         check(kv.get('house_xml_sha256') == house_sha, 'house_xml_sha256 mismatch')
+        check(kv.get('content_sha256') == content_sha, 'content_sha256 mismatch')
         check(kv.get('archive') == expected_base + '.tar.gz', 'archive name mismatch: %r' % (kv.get('archive'),))
 
-        # Release notes contain commit, OTBM hash, XML hashes, date, and archived copy name
+        # Release notes contain commit, OTBM hash, XML hashes, content hash, date, and archived copy name
         notes_txt = open(notes, encoding='utf-8').read()
         for needle, label in (
             (commit, 'commit'),
@@ -89,6 +92,7 @@ def test_metadata_and_install_world_compat():
             (otbm_sha, 'otbm hash'),
             (spawn_sha, 'spawn xml hash'),
             (house_sha, 'house xml hash'),
+            (content_sha, 'content hash'),
             (expected_base + '.tar.gz', 'archive name'),
         ):
             check(needle in notes_txt, 'release notes missing %s: %s' % (label, notes_txt))
@@ -97,10 +101,44 @@ def test_metadata_and_install_world_compat():
         env_kv = dict(line.split('=', 1) for line in open(ghenv, encoding='utf-8').read().splitlines() if '=' in line)
         check(env_kv.get('WORLD_ARCHIVE_BASE') == expected_base, 'WORLD_ARCHIVE_BASE mismatch: %r' % (env_kv,))
         check(env_kv.get('WORLD_OTBM_SHA256') == otbm_sha, 'WORLD_OTBM_SHA256 mismatch')
+        check(env_kv.get('WORLD_CONTENT_SHA256') == content_sha, 'WORLD_CONTENT_SHA256 mismatch')
 
         # install_world.find_world still accepts the directory with RELEASE_INFO.txt present
         found = install_world.find_world(wdir)
         check(found['id'] == 'camp', 'install_world.find_world failed after RELEASE_INFO.txt')
+
+
+def test_same_otbm_different_xml_same_day():
+    """Two publications on the same day with identical OTBM but different spawn XML must get distinct archive names."""
+    otbm_bytes = b'OTBM-SAME-MAP'
+    house_bytes = b'<houses><house name="H1" houseid="1"/></houses>'
+    date_utc = '2026-12-29T18:00:00Z'
+    with tempfile.TemporaryDirectory() as tmp:
+        w1 = os.path.join(tmp, 'w1')
+        w2 = os.path.join(tmp, 'w2')
+        os.makedirs(w1)
+        os.makedirs(w2)
+        for d, spawn in (
+            (w1, b'<spawns><spawn><monster name="Rat"/></spawn></spawns>'),
+            (w2, b'<spawns><spawn><monster name="Demon"/></spawn></spawns>'),
+        ):
+            with open(os.path.join(d, 'camp.otbm'), 'wb') as f:
+                f.write(otbm_bytes)
+            with open(os.path.join(d, 'camp-spawn.xml'), 'wb') as f:
+                f.write(spawn)
+            with open(os.path.join(d, 'camp-house.xml'), 'wb') as f:
+                f.write(house_bytes)
+            with open(os.path.join(d, 'camp.json'), 'w', encoding='utf-8') as f:
+                json.dump({'schema': 'chaos-world/1', 'id': 'camp', 'name': 'Camp', 'seed': 1}, f)
+
+        m1 = world_release_meta.build_metadata(w1, 'camp', 'campaign_world.json', '11111111', date_utc)
+        m2 = world_release_meta.build_metadata(w2, 'camp', 'campaign_world.json', '22222222', date_utc)
+        check(m1['otbm_sha256'] == m2['otbm_sha256'], 'OTBM hashes should match in this test')
+        check(m1['spawn_xml_sha256'] != m2['spawn_xml_sha256'], 'spawn XML hashes should differ')
+        check(m1['archive_base'] != m2['archive_base'],
+              'same-day builds with different XML must produce different archive names: %s == %s'
+              % (m1['archive_base'], m2['archive_base']))
+        check(m1['archive_tar'] != m2['archive_tar'], 'archive tar names must differ')
 
 
 def test_refusals():
@@ -158,6 +196,7 @@ def test_workflow_invariants():
 
 def main():
     test_metadata_and_install_world_compat()
+    test_same_otbm_different_xml_same_day()
     test_refusals()
     test_workflow_invariants()
     print('world_release_test: ok')
