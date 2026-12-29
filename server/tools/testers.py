@@ -3200,7 +3200,7 @@ class TesterBot(LT.Bot):
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
         lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
-        if lf and self.conn and not getattr(self, 'own_filter', False):   # the loot filter's window of a player who sells its loot; the character keeps it
+        if TWW.OWN_LOOT[0] and lf and self.conn and not getattr(self, 'own_filter', False):   # the loot filter's window of a player who sells its loot; the character keeps it
             self.own_filter = True
             self.conn.send(b'\x32' + bytes([lf]) + LT.string(json.dumps(TWW.OWN_FILTER)))
         read, tally = getattr(self, 'own_read', None), getattr(self, 'tally', None) or {}
@@ -11716,7 +11716,7 @@ def run(a):
         sys.exit('config.lua has clientGuardAllowDevKey = true: never on the live server; the testers refuse to run')
     if a.host.startswith('127.') and binds_only_global(cfg):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
-    TWW.OWN_GOLD[0] = bool(getattr(a, 'own_gold', False))   # O1308
+    TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -11977,7 +11977,7 @@ def parse(argv):
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False, '--own-loot': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -12041,6 +12041,9 @@ def parse(argv):
     a.own_gold = flags['--own-gold']   # O1308: Act I on what a player has after the prologue: setup gives its pay, run keeps the purse rules (TWW.OWN_GOLD)
     if a.own_gold and not (a.worldwalk and (a.cmd == 'setup' and a.story_act == 1 or a.cmd == 'run' and a.only == 'story')):
         sys.exit('--own-gold goes with Act I: setup --worldwalk --story-act 1 --own-gold, then run --worldwalk --only story --own-gold')
+    a.own_loot = flags['--own-loot']   # O1308: the loot filter of a player who loots everything and sells it, for a comparison
+    if a.own_loot and not (a.own_gold and a.cmd == 'run'):
+        sys.exit('--own-loot goes with run ... --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')

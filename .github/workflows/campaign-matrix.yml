@@ -51,6 +51,11 @@ on:
         required: false
         type: boolean
         default: false
+      own_loot:
+        description: "With own_gold only: the bots set their loot filter to Autoloot for every item and sell it. Off: the game's default filter (O1308)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -126,6 +131,7 @@ jobs:
       LT_SWITCH: ${{ inputs.switch_on }}
       LT_WIDE: ${{ inputs.wide_spell_ids }}
       LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}
+      LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}
       UL_TESTER_CLASSES: ${{ inputs.classes }}
     steps:
       - name: Check out Cinders of Chaos

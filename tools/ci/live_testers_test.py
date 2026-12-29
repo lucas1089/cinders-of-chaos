@@ -477,6 +477,7 @@ assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
 assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
 assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
+assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -600,6 +601,11 @@ class Script(unittest.TestCase):
         p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD='1')
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        for gold, loot in (('1', '1'), ('', '1')):   # the loot filter of its own option, never without the gold's
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('type: boolean\n        default: false', wf.split('      own_loot:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
         self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])
         self.assertIn("LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}", wf)
         self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')

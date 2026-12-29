@@ -12619,10 +12619,14 @@ The coins and loot of the prologue's kills are not in the sum. The kit's two Eve
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step.
-- The report prints one line a bot (`own gold of Tester Aa: ...`): start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
+- The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
-- **Loot.** The bot sets its loot filter to Autoloot for every kind of item (`OWN_FILTER`, the message of the client's window, free for every player), so what fits goes
-  to the backpack and then to the Loot Buyer. By default a new player's filter takes only coins, orbs and materials; the rest stays in the corpse.
+- **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
+  what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to
+  Autoloot for every item (`OWN_FILTER`, the message of the client's window, free for every player): what fits goes to the backpack and then to the Loot Buyer. The line names the filter.
+- **The prologue's 4,800 are sure.** Act I's quest starts only once the prologue's is done (`campaign_core.lua` `K.currentAct`), and that pays them. A player may walk into Act I's
+  zones before (`sealed = false`), but none of its steps and no reward count for such a player.
+- The gold of the Embercache and of the goals has a line each, apart from coins and sales.
 - What a script or an NPC pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The coins looted are what no other line explains; the line says so when
   that is not the sum the autoloot counted.
 

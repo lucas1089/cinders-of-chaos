@@ -456,6 +456,13 @@ for _argv, _good in ((['setup', '--worldwalk', '--story-act', '1'], True), (['se
         eq((T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k', '--own-gold'] + _argv[1:]).own_gold, _good), (True, True), '--own-gold with ' + ' '.join(_argv))
     except SystemExit as _e:
         eq((_good, '--own-gold' in str(_e)), (False, True), '--own-gold refused with ' + ' '.join(_argv))
+_run = ['run', '--server-dir', '/s', '--key-file', '/k', '--worldwalk', '--only', 'story', '--closed', '--own-loot']
+eq((T.parse(_run + ['--own-gold']).own_loot, T.parse(_run[:-1] + ['--own-gold']).own_loot), (True, False), '--own-loot is off by default')
+try:
+    T.parse(_run)
+    ok(False, '--own-loot without --own-gold')
+except SystemExit as _e:
+    ok('--own-gold' in str(_e), '--own-loot goes with --own-gold')
 _fb = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
 _asked = []
 _fb.say, _fb.tally, _fb.own_read = _asked.append, {'potion:health': 12, 'potion:mana': 3}, (10, 5, 2, 3)
@@ -467,7 +474,11 @@ _fb.own_flask(110)
 eq(len(_asked), 1, 'on the Everfull it asks no more')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
-_fb.own_flask(120), _fb.own_flask(130)
+_fb.own_flask(120)
+eq(_sent, [], "the game's default filter stays")
+T.TWW.OWN_LOOT[0] = True
+_fb.own_flask(125), _fb.own_flask(130)
+T.TWW.OWN_LOOT[0] = False
 eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)

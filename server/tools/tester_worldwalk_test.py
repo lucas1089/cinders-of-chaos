@@ -2165,12 +2165,14 @@ try:
     _c.purse = {'start': 5300, 'by': [['modules', 0, 20190], ['autoloot', 5936, 0], ['embercache', 6947, 0], ['goals', 1925, 0], ['loot_buyer', 138, 0]], 'flask': {}}
     _c.purse_now, _c.own_npc = 56, {'sales': 138, 'potions': 20190, 'doses': [102, 311]}
     _k = W.own_books(_c)
-    eq([_k[k] for k in ('loot', 'auto', 'sales', 'other', 'potions', 'costs', 'left')], [5936, 5936, 138, 8872, 20190, 0, 56], 'the counter is in one book, not in two')
-    ok('coins looted 5936, loot sold 138' in W.own_text(_k), W.own_text(_k))
+    eq([_k[k] for k in ('loot', 'auto', 'sales', 'cache', 'goals', 'other', 'potions', 'costs', 'left')], [5936, 5936, 138, 6947, 1925, 0, 20190, 0, 56], 'the counter is in one book, not in two')
+    ok(W.own_text(_k).startswith("loot filter: the game's default; start 5300, coins looted 5936, loot sold 138") and 'Embercache 6947, goals 1925, other income 0' in W.own_text(_k), W.own_text(_k))
+    W.OWN_LOOT[0] = True
+    ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
     ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
 finally:
-    W.OWN_GOLD[0] = False
+    W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
 eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
 
 # O1266: potions drunk while the window is open are no failed delivery: the gold tells
