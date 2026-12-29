@@ -1012,9 +1012,7 @@ async def trade_visit(bot, io, npc, served, cat, protect, st, rng):
             if before is None:
                 break
             n0 = bot.recent_n
-            bot.conn.send(TC.buy_packet(int(item['id']), int(item.get('sub') or 0), n))
-            await bot.conn.w.drain()
-            await io.sleep(1.2)
+            await TC.paced_buy(bot, item['id'], item.get('sub'), n, io.sleep)
             texts = _new_texts(bot, n0)
             after = await counts(bot, [sid] if sid else [])
             if after is None:
