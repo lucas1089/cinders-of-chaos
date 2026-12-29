@@ -68,6 +68,17 @@ eq(stageItems[2].name, 'Prize', 'the rare item keeps its canonical name')
 eq(stageItems[2].rare, true, 'uniques get the rare label')
 eq(V.journalBoss(nil, 1).title, '1. ?', 'empty boss')
 
+do
+  local oldLocale = ChaosLocale
+  ChaosLocale = { bossName = function(name) return name == 'Gravewarden Ulthar' and 'Ulthar, Guardiao das Tumbas' or name end }
+  local boss = { n = 'Gravewarden Ulthar' }
+  eq(V.lockRows({lock = {bosses = {boss}}})[1].text, '1. Ulthar, Guardiao das Tumbas', 'weekly boss uses the locale')
+  eq(V.journalBoss(boss, 1).title, '1. Ulthar, Guardiao das Tumbas', 'journal uses the same boss name')
+  eq(V.savedRow({next = boss.n}).next, 'Next: Ulthar, Guardiao das Tumbas', 'saved raid uses the same boss name')
+  ChaosLocale = oldLocale
+end
+
+
 -- the vendor
 local v = V.vendorRow({ k = 'v_helm', n = 'Sepulchre Warden Helm', kind = 'gear', price = 120, weekly = 1, bought = 0,
   level = 130, rarity = 4, mods = { 'a +1 (T7)', 'b (T7)' } }, 130)
