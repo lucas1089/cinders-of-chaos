@@ -26,7 +26,7 @@
 local OPCODE = 229
 -- the first three places: kit tokens rank.gold / rank.silver / rank.bronze (UI revamp batch 9)
 local RANK_COLOR = { '#e8b84a', '#a8b4c8', '#c87a3a' }
-local ROW_BG, ROW_ALT, ROW_SELECTED = '#26201b', '#2a231d', '#3a1d0e'
+local ROW_BG, ROW_ALT = '#26201b', '#2a231d'
 
 local window
 local meta             -- last meta received
@@ -291,6 +291,7 @@ function toggleClassPopup()
     end
     local isChosen = tostring(r.key) == tostring(chosen)
     row:setChecked(isChosen)
+    row.selectionLine:setVisible(isChosen)
     if isChosen then
       row.label:setColor('#ec8233')
       chosenRow = row
@@ -353,10 +354,12 @@ end
 
 -- ---------------------------------------------------------------- rows
 local function selectRow(row)
+  local kit = rawget(_G, 'ChaosKit')
+  local selected = kit and kit.color('surface.active', '#332b23') or '#332b23'
   for i, w in ipairs(rowWidgets) do
     local on = w == row
     w.mark:setVisible(on)
-    w:setBackgroundColor(on and ROW_SELECTED or (i % 2 == 0 and ROW_ALT or ROW_BG))
+    w:setBackgroundColor(on and selected or (i % 2 == 0 and ROW_ALT or ROW_BG))
   end
   selectedName = row and row.lbName or nil
 end
@@ -429,6 +432,12 @@ end
 local function syncPager()
   page, pages = ClassPick.pages(page, pages)
   local state = ClassPick.pager(page, pages)
+  local hasResults = #rowWidgets > 0 or pages > 1
+  window.firstButton:setVisible(hasResults)
+  window.prevButton:setVisible(hasResults)
+  window.nextButton:setVisible(hasResults)
+  window.lastButton:setVisible(hasResults)
+  window.pageCombo:setVisible(hasResults)
   window.firstButton:setEnabled(state.first)
   window.prevButton:setEnabled(state.prev)
   window.nextButton:setEnabled(state.next)
@@ -863,7 +872,6 @@ local function showRecords(data)
   local rows = rowsOf(data.rows)
   local c = RecordsView.category(rmeta, rcat)
   page, pages = 1, 1
-  syncPager()
   window.header.cls:setText(tr('Class'))
   window.header.guild:setText(tr('Date'))
   local podium = {}
@@ -910,6 +918,7 @@ local function showRecords(data)
     showPodium(podium, b, function(r) return RecordsView.valueText(r.value, b.format) end)
   end
   if data.isMine or data.isFirsts then showPodium({}, nil, nil) end
+  syncPager()
   window.emptyText:setVisible(#rows == 0)
   window.ownLabel:setTooltip(tr('Weekly top 3 of every board: the %s title and the %s name plate badge for a week. Ties go to the earlier time.',
     text(c and c.title or tr('category')), text(rmeta.badge)))
