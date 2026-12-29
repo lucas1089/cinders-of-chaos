@@ -5745,6 +5745,7 @@ def test_world_fetch():
     """chaos-ctl.sh world-fetch NAME (owner 2026-12-17): the release asset NAME.tar.gz of world-NAME, through chaos_github.sh,
     unpacked into the worlds dir; a path out of the folder, a link or no manifest refused; a folder there replaced only once
     the new one unpacked; a missing release refused with its reason; bad names run nothing."""
+    import hashlib
     import io
     import tarfile
     with tempfile.TemporaryDirectory() as tmp:
@@ -5786,18 +5787,31 @@ def test_world_fetch():
             return dict(line.split('=', 1) for line in out.splitlines() if '=' in line)
 
         tar({'camp.json': b'{}', 'camp.otbm': b'OTBM', 'npc/a.xml': b'<npc/>'})
+        tar1_sha = hashlib.sha256(open(os.path.join(stub, 'asset.tar.gz'), 'rb').read()).hexdigest()
         r = run('world-fetch', 'camp')
         d = kv(r.stdout)
         check(r.returncode == 0 and d.get('world_fetch') == 'fetched' and d.get('files') == '3',
               'world-fetch: fetched: ' + r.stdout + r.stderr)
+        check(d.get('commit') == 'unknown', 'world-fetch: commit unknown on archive without RELEASE_INFO.txt: ' + r.stdout)
+        check(d.get('otbm_sha256') == hashlib.sha256(b'OTBM').hexdigest(),
+              'world-fetch: otbm_sha256 mismatch: ' + r.stdout)
+        check(d.get('tar_sha256') == tar1_sha, 'world-fetch: tar_sha256 mismatch: ' + r.stdout)
         check(open(os.path.join(worlds, 'camp', 'npc', 'a.xml')).read() == '<npc/>', 'world-fetch: files in place')
         check('sig=S' not in r.stdout + r.stderr, 'world-fetch: the signed address is never printed')
         check(not [n for n in os.listdir(worlds) if n.startswith('.fetch')], 'world-fetch: no temp folder left')
-        # a second fetch replaces the folder
-        tar({'camp.json': b'{"v": 2}', 'camp.otbm': b'OTBM2'})
+        # a second fetch replaces the folder and reports commit + hashes from RELEASE_INFO.txt / OTBM (O1292)
+        commit2 = '4aad6c89deadbeef0123456789abcdef01234567'
+        tar({'camp.json': b'{"v": 2}', 'camp.otbm': b'OTBM2',
+             'RELEASE_INFO.txt': ('world=camp\ncommit=%s\n' % commit2).encode('utf-8')})
+        tar2_sha = hashlib.sha256(open(os.path.join(stub, 'asset.tar.gz'), 'rb').read()).hexdigest()
         r = run('world-fetch', 'camp')
+        d = kv(r.stdout)
         check(r.returncode == 0 and not os.path.exists(os.path.join(worlds, 'camp', 'npc')) and
               open(os.path.join(worlds, 'camp', 'camp.otbm')).read() == 'OTBM2', 'world-fetch: a new fetch replaces the folder')
+        check(d.get('commit') == commit2, 'world-fetch: commit from RELEASE_INFO.txt: ' + r.stdout)
+        check(d.get('otbm_sha256') == hashlib.sha256(b'OTBM2').hexdigest(),
+              'world-fetch: otbm_sha256 on second fetch: ' + r.stdout)
+        check(d.get('tar_sha256') == tar2_sha, 'world-fetch: tar_sha256 on second fetch: ' + r.stdout)
         # refusals keep the folder there
         for files, link, why in (({'../x.json': b'{}'}, False, 'not a plain file'), ({'camp.json': b'{}'}, True, 'not a plain file'),
                                  ({'camp.otbm': b'OTBM'}, False, 'no world manifest')):
