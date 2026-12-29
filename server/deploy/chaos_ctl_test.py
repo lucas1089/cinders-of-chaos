@@ -6733,6 +6733,7 @@ CF_SYSTEMCTL = '''#!/usr/bin/env bash
 echo "systemctl $*" >> "$STUB/calls"
 case "$*" in
   is-active*) if [ -n "${STUB_DOWN:-}" ]; then echo inactive; exit 3; fi; echo active ;;
+  show*LoadState*) echo loaded ;;
 esac
 exit 0
 '''
@@ -6912,6 +6913,103 @@ def test_cf_tunnel():
               'cf-tunnel-firewall on: the gateways firewall is kept')
         for bad in (('cf-tunnel-firewall', 'off'), ('cf-tunnel-firewall', 'on', 'x')):
             check(run(*bad).returncode != 0, 'cf-tunnel-firewall refuses %r' % (bad,))
+
+        # O1304: prebuilt Rust binaries from winpkg-* (SHA-256 verified), cf-tunnel-setup preflight, and honest error
+        import hashlib
+        pb_dir = os.path.join(tmp, 'prebuilt')
+        os.makedirs(pb_dir)
+        wb_payload = b'#!/bin/sh\necho prebuilt-wsbridge\n'
+        cs_payload = b'#!/bin/sh\necho prebuilt-clientservices\n'
+        wb_sha = hashlib.sha256(wb_payload).hexdigest()
+        cs_sha = hashlib.sha256(cs_payload).hexdigest()
+        with open(os.path.join(pb_dir, 'wsbridge-rs-linux-x86_64'), 'wb') as f:
+            f.write(wb_payload)
+        with open(os.path.join(pb_dir, 'wsbridge-rs-linux-x86_64.sha256'), 'w') as f:
+            f.write('%s  wsbridge-rs-linux-x86_64\n' % wb_sha)
+        with open(os.path.join(pb_dir, 'clientservices-rs-linux-x86_64'), 'wb') as f:
+            f.write(cs_payload)
+        with open(os.path.join(pb_dir, 'clientservices-rs-linux-x86_64.sha256'), 'w') as f:
+            f.write('%s  clientservices-rs-linux-x86_64\n' % cs_sha)
+
+        # 1) cf-tunnel-setup preflight refuses BEFORE installing cloudflared or writing token when neither prebuilt nor cargo exists
+        root2 = os.path.join(tmp, 'root2')
+        cfenv2 = os.path.join(tmp, 'etc2', 'cloudflared.env')
+        cfstate2 = os.path.join(tmp, 'cfstate2')
+        os.makedirs(root2)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('cf-tunnel-setup', 'play.example.org', stdin=token + '\n',
+                extra={'CHAOS_ROOT': root2, 'CHAOS_CF_ENV': cfenv2, 'CHAOS_CF_STATE': cfstate2,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo'),
+                       'CHAOS_GITHUB_TOKEN_FILE': os.path.join(tmp, 'no.token')})
+        check(r.returncode != 0 and 'wsbridge-rs unavailable' in r.stderr and 'nothing changed' in r.stderr,
+              'cf-tunnel-setup preflight must refuse before touching VPS: ' + r.stdout + r.stderr)
+        check(not os.path.exists(cfenv2) and not os.path.exists(cfstate2),
+              'cf-tunnel-setup preflight refusal must not save token or hostname')
+        check('apt-get' not in calls(), 'cf-tunnel-setup preflight refusal must not run apt-get')
+
+        # 2) cf-tunnel-setup with cargo present but build.sh failing AFTER token saved must NOT say "nothing changed"
+        fake_cargo = os.path.join(stub, 'fake-cargo')
+        with open(fake_cargo, 'w') as f:
+            f.write('#!/bin/sh\nexit 0\n')
+        os.chmod(fake_cargo, 0o755)
+        open(os.path.join(wbdir, 'build.sh.fail'), 'w').close()
+        r = run('cf-tunnel-setup', 'play.example.org', stdin=token + '\n',
+                extra={'CHAOS_ROOT': root2, 'CHAOS_CF_ENV': cfenv2, 'CHAOS_CF_STATE': cfstate2,
+                       'CHAOS_CARGO_BIN': fake_cargo,
+                       'CHAOS_GITHUB_TOKEN_FILE': os.path.join(tmp, 'no.token')})
+        os.unlink(os.path.join(wbdir, 'build.sh.fail'))
+        check(r.returncode != 0 and 'nothing changed' not in r.stderr and 'already applied:' in r.stderr,
+              'cf-tunnel-setup partial failure must not claim nothing changed: ' + r.stderr)
+        check(os.path.exists(cfenv2), 'token was saved before wb_start failed')
+
+        # 3) wsbridge start uses prebuilt binary (SHA-256 verified) without calling build.sh or needing cargo
+        root3 = os.path.join(tmp, 'root3')
+        os.makedirs(root3)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('wsbridge', 'start',
+                extra={'CHAOS_ROOT': root3, 'CHAOS_PREBUILT_DIR': pb_dir,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        k = kv(r)
+        check(r.returncode == 0 and k.get('binary_source') == 'prebuilt' and k.get('prebuilt_sha256') == wb_sha
+              and k.get('wsbridge') == 'active', 'wsbridge start prebuilt: ' + r.stdout + r.stderr)
+        check('build ' not in calls(), 'wsbridge start prebuilt must not invoke cargo build.sh')
+        check(open(os.path.join(root3, 'bin', 'wsbridge-rs'), 'rb').read() == wb_payload,
+              'wsbridge start prebuilt binary content mismatch')
+
+        # 4) wsbridge start refuses a corrupted prebuilt SHA-256 (never falls back silently)
+        bad_pb = os.path.join(tmp, 'prebuilt_bad')
+        os.makedirs(bad_pb)
+        with open(os.path.join(bad_pb, 'wsbridge-rs-linux-x86_64'), 'wb') as f:
+            f.write(wb_payload)
+        with open(os.path.join(bad_pb, 'wsbridge-rs-linux-x86_64.sha256'), 'w') as f:
+            f.write('0' * 64 + '  wsbridge-rs-linux-x86_64\n')
+        root4 = os.path.join(tmp, 'root4')
+        os.makedirs(root4)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('wsbridge', 'start', extra={'CHAOS_ROOT': root4, 'CHAOS_PREBUILT_DIR': bad_pb})
+        check(r.returncode != 0 and 'sha256-mismatch' in r.stderr,
+              'wsbridge start must refuse bad sha256: ' + r.stdout + r.stderr)
+        check(not os.path.exists(os.path.join(root4, 'bin', 'wsbridge-rs')) and 'build ' not in calls(),
+              'wsbridge start bad sha256 must not install binary or fall back to build.sh')
+
+        # 5) clientservices-impl rust also uses prebuilt binary (SHA-256 verified) without calling build.sh
+        csdir = os.path.join(repo, 'server', 'services', 'clientservices-rs')
+        os.makedirs(csdir, exist_ok=True)
+        with open(os.path.join(csdir, 'build.sh'), 'w') as f:
+            f.write('#!/bin/sh\necho "cs-build $1" >> "$STUB/calls"\nexit 3\n')
+        root5 = os.path.join(tmp, 'root5')
+        sysd5 = os.path.join(tmp, 'sysd5')
+        os.makedirs(root5)
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('clientservices-impl', 'rust',
+                extra={'CHAOS_ROOT': root5, 'CHAOS_SYSTEMD_DIR': sysd5, 'CHAOS_CS_SETTLE': '0',
+                       'CHAOS_PREBUILT_DIR': pb_dir})
+        k = kv(r)
+        check(r.returncode == 0 and k.get('binary_source') == 'prebuilt' and k.get('prebuilt_sha256') == cs_sha
+              and k.get('clientservices_impl') == 'rust', 'clientservices-impl rust prebuilt: ' + r.stdout + r.stderr)
+        check('cs-build ' not in calls(), 'clientservices-impl rust prebuilt must not invoke build.sh')
+        check(open(os.path.join(root5, 'bin', 'clientservices-rs'), 'rb').read() == cs_payload,
+              'clientservices-impl rust prebuilt binary content mismatch')
 
 
 def test_site_cloudflare():

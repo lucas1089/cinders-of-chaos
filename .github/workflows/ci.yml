@@ -1860,6 +1860,8 @@ jobs:
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
           cargo build --locked
+          cargo build --release --locked
+          python3 -I ../../../tools/linux/check_rust_bin_compat.py target/release/clientservices-rs --max-glibc 2.39 --run-help
           python3 -I compare_test.py
 
       - name: Rust WebSocket bridge of the Cloudflare tunnel (O826; wsbridge-rs, unit tests and a fake engine)
@@ -1870,6 +1872,8 @@ jobs:
           cargo fmt --check
           cargo clippy --locked --all-targets -- -D warnings
           cargo test --locked
+          cargo build --release --locked
+          python3 -I ../../../tools/linux/check_rust_bin_compat.py target/release/wsbridge-rs --max-glibc 2.39 --run-help
 
       - name: Desktop admin app (O312; desktop/, unit tests, same chaos-ctl commands as the Android app)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' android ') || contains(env.CI_AREAS, ' desktop ')
@@ -3253,6 +3257,7 @@ jobs:
           shellcheck server/deploy/chaos-ctl.sh
           python3 -I server/deploy/chaos_ctl_test.py
           python3 -I server/tools/world_release_test.py
+          python3 -I tools/linux/check_rust_bin_compat_test.py
 
       - name: Launch wipe tool (O438; table policy covers every CREATE TABLE, refusals, one transaction, checks; fake runner, no database)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
