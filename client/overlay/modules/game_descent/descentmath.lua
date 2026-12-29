@@ -243,11 +243,11 @@ function M.entryButtons(info)
   local function one(free, label)
     if info.inRun then return { can = false, text = label } end
     if not lvl then return { can = false, text = label } end
-    if free then return { can = true, text = label .. ' (free)' } end
-    if sig > 0 then return { can = true, text = label .. ' (1 sigil)' } end
+    if free then return { can = true, text = tr('%s (free)', label) } end
+    if sig > 0 then return { can = true, text = tr('%s (1 sigil)', label) } end
     return { can = false, text = label }
   end
-  return { normal = one(info.freeDaily, 'Descend'), weekly = one(info.freeWeekly, tr('Weekly Descent')) }
+  return { normal = one(info.freeDaily, tr('Descend')), weekly = one(info.freeWeekly, tr('Weekly Descent')) }
 end
 
 M.RESULTS = {
