@@ -683,7 +683,8 @@ local function applyHeader(dungeonId)
   stageArt = art
   local outfit = entry and entry.boss
   stageActor = nil
-  if actor and type(outfit) == 'table' and next(outfit) then
+  if actor and type(outfit) == 'table'
+      and ((tonumber(outfit.lookType or outfit.type) or 0) > 0 or (tonumber(outfit.lookTypeEx) or 0) > 0) then
     actor:setOutfit(outfit)
     stageActor = dungeon and dungeon.weekly and 'Weekly' or art
   end
