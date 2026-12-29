@@ -3,6 +3,7 @@ DungeonStage = {}
 local S = DungeonStage
 
 -- Danger tiers from the stage art. These colors encode difficulty, not interface states.
+S.lockedRamp = '#28221f'
 S.rampColors = {'#b0a492', '#be8674', '#bc4a40', '#ac2e2e', '#921c32', '#7a1446'}
 
 S.anchors = {
@@ -66,7 +67,7 @@ function S.gold(dungeon, difficulty, level)
   if type(gold) == 'number' and gold > 0 and gold < math.huge and math.floor(gold) == gold then return gold end
 end
 
-function S.actorRect(art, compact, width, height)
+function S.actorRect(art, compact, width, height, smallBossPixels)
   local shape = S.anchors[art]
   if not shape or width <= 0 or height <= 0 then return nil end
   local rect = compact and shape.mobile or shape.desktop
@@ -77,6 +78,14 @@ function S.actorRect(art, compact, width, height)
   local w, h = math.floor(rect[3] * scale), math.floor(rect[4] * scale)
   local center = (rect[1] + rect[3] / 2) * sx
   local bottom = (rect[2] + rect[4]) * sy
+  if compact and smallBossPixels and smallBossPixels > 0 then
+    local room = math.min(height - 24, width - center)
+    local integerScale = math.floor(room / smallBossPixels)
+    if integerScale > 0 then
+      w, h = smallBossPixels * integerScale, smallBossPixels * integerScale
+      bottom = height - 22
+    end
+  end
   return {
     x = math.floor(math.max(0, math.min(width - w - 6, center - w / 2))),
     y = math.floor(math.max(0, math.min(height - h - 12, bottom - h))),
@@ -96,4 +105,9 @@ function S.layout(width, height, menuBottom, mobile)
     tileWidth = math.floor((windowWidth - railWidth - 60) / 6),
     tileHeight = compact and 64 or 82,
   }
+end
+function S.scrollForCard(current, viewport, offset, height)
+  if offset < current then return offset end
+  if offset + height > current + viewport then return math.max(0, offset + height - viewport) end
+  return current
 end

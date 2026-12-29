@@ -165,6 +165,8 @@ eq(V.queueTone(6), 'red', 'tone 6')
 eq(V.queueTone({ players = 9 }), 'red', 'tone of a payload')
 eq(V.levelText(150), '150+ Level', 'level text')
 eq(V.levelText(nil), '1+ Level', 'level text without a level')
+eq(V.levelText(1150), '1150+ Level', 'minimum level retains all digits')
+eq(V.lockText(1300, 1200), 'Needs level 1300', 'a locked level retains all digits')
 eq(V.lockText(800, 600), 'Needs level 800', 'a level below the requirement')
 eq(V.lockText(800, 800), nil, 'exactly the level')
 eq(V.lockText(800, 1200), nil, 'above the level')
@@ -328,6 +330,10 @@ eq(DungeonStage.gold({ chestGold = { 500 }, chestUpTo = 300 }, 1, 301), nil, 'ov
 eq(DungeonStage.gold({ chestGold = { 0 } }, 1, 100), nil, 'zero gold hides the field')
 eq(DungeonStage.gold({ chestGold = { 1.5 } }, 1, 100), nil, 'invalid gold hides the field')
 eq(DungeonStage.actorRect('Weekly', true, 707, 316) ~= nil, true, 'weekly has its own boss anchor')
+eq(DungeonStage.scrollForCard(0, 300, 620, 60), 380, 'move down to show a selected card completely')
+eq(DungeonStage.scrollForCard(380, 300, 300, 60), 300, 'move up to show a selected card completely')
+eq(DungeonStage.scrollForCard(300, 300, 430, 60), 300, 'leave a fully visible card in place')
+eq(DungeonStage.actorRect('DimCellars', true, 691, 205, 56).width, 168, 'small sprites use the largest whole scale')
 for name in pairs(DungeonStage.anchors) do
   for _, layout in ipairs({ {false, 887, 358}, {true, 691, 205} }) do
     local compact, w, h = layout[1], layout[2], layout[3]

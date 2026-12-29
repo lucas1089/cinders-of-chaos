@@ -42,6 +42,7 @@ local sideTab = 1
 local compactStage = false
 local stageArt = nil
 local stageActor = nil
+local smallBossPixels = nil
 local previewedDifficulty = nil
 
 local rootHooked = nil -- the root widget whose resize picks the layout again
@@ -449,17 +450,19 @@ function rebuildRail()
   cards = {}
   railWidthBuilt = rail:getWidth()
   local width, height = railWidthBuilt - 12, 60
+  local top = 0
   for _, group in ipairs(groupsNow()) do
     local box = g_ui.createWidget('DungeonGroup', rail)
     box:setWidth(width)
     box:setHeight(16 + height * #group.items)
     box:getChildById('heading'):setText(group.title)
     local row = box:getChildById('row')
-    for _, entry in ipairs(group.items) do
+    for index, entry in ipairs(group.items) do
       local card = g_ui.createWidget('DungeonCard', row)
       local id = entry.id
       card:setId('dungeon' .. id)
       card.dungeonId = id
+      card.railOffset = top + 16 + (index - 1) * height
       card:setWidth(width)
       card:setHeight(height)
       cards[id] = card
@@ -475,11 +478,37 @@ function rebuildRail()
         return true
       end
     end
+    top = top + 16 + height * #group.items
   end
   railSignature = signatureNow()
   refreshAllCards()
   markSelected(selectedDungeonId)
   if bar then bar:setValue(offset) end
+end
+
+local function fitStageTitle(width)
+  local title = ui('bannerTitle')
+  local text = title:getText()
+  local best = ui('chipBest')
+  local margin = best:isVisible() and 150 or 18
+  title:setMarginRight(margin)
+  title:setTextWrap(false)
+  local large = not compactStage and not text:find('[\128-\255]')
+  title:setFont(large and 'chaos-dungeon-title-40px' or 'chaos-splash-20px')
+  if large and title:getTextSize().width > width - margin - 18 then
+    title:setFont('chaos-splash-20px')
+    large = false
+  end
+  title:setHeight(large and 58 or 33)
+  title:setTextWrap(not large)
+end
+
+local function smallActorSize(art, outfit)
+  if not g_things or outfit.type <= 0 then return nil end
+  local thing = g_things.getThingType(outfit.type, ThingCategoryCreature)
+  if not thing then return nil end
+  if art ~= 'DimCellars' and (thing:getWidth() ~= 2 or thing:getHeight() ~= 2) then return nil end
+  return thing:getExactSize(0, math.min(2, thing:getNumPatternX() - 1), 0, 0, 0)
 end
 
 function refreshStageGeometry()
@@ -488,8 +517,9 @@ function refreshStageGeometry()
   local clip = compactStage and {x = 205, y = 126, width = 707, height = 316}
     or {x = 0, y = 0, width = 912, height = 442}
   backdrop:setImageClip(clip)
+  fitStageTitle(stage:getWidth())
 
-  local rect = stageActor and DungeonStage.actorRect(stageActor, compactStage, stage:getWidth(), stage:getHeight())
+  local rect = stageActor and DungeonStage.actorRect(stageActor, compactStage, stage:getWidth(), stage:getHeight(), smallBossPixels)
   if rect then
     actor:setPosition({x = stage:getX() + rect.x, y = stage:getY() + rect.y})
     actor:setSize({width = rect.width, height = rect.height})
@@ -544,6 +574,7 @@ local function buildFilters()
     chip:setTooltip(f.title)
     chip:setWidth(chip:getTextSize().width + 6)
     chip:setChecked(f.key == railFilter)
+    chip:getChildById('selection'):setVisible(f.key == railFilter)
     chip.onClick = function() setFilter(f.key) end
   end
   panel:setVisible(#filters > 2)
@@ -557,7 +588,9 @@ function setFilter(key)
     for i = 1, panel:getChildCount() do
       local chip = panel:getChildByIndex(i)
       local id = chip and chip:getId()
-      if id then chip:setChecked(id == 'filter_' .. key) end
+      local chosen = id == 'filter_' .. key
+      chip:setChecked(chosen)
+      chip:getChildById('selection'):setVisible(chosen)
     end
   end
   rebuildRail()
@@ -567,12 +600,16 @@ function setFilter(key)
   end
 end
 
--- the chosen card scrolls into view
+-- Bring the selected nested card into the viewport after the rail lays out.
 local function showCard(id)
-  local rail, card = ui('dungeonsRail'), cards[id]
-  if rail and card and rail.ensureChildVisible then
-    pcall(function() rail:ensureChildVisible(card) end)
-  end
+  if not cards[id] then return end
+  scheduleEvent(function()
+    if not window or not window:isVisible() or selectedDungeonId ~= id then return end
+    local rail, bar, card = ui('dungeonsRail'), ui('dungeonsRailScroll'), cards[id]
+    if not rail or not bar or not card then return end
+    if rail.updateScrollBars then rail:updateScrollBars() end
+    bar:setValue(DungeonStage.scrollForCard(bar:getValue(), rail:getHeight(), card.railOffset, card:getHeight()))
+  end, 0)
 end
 
 function onDungeonsList(data)
@@ -612,7 +649,7 @@ local function applyRequirementsUI(dungeon)
   local function number(v)
     return type(v) == 'number' and formatShortNumber(v) or v
   end
-  chip('reqLevel', tr('Level:'), number(req.level))
+  chip('reqLevel', tr('Level:'), req.level)
   chip('reqParty', tr('Party:'), number(req.party))
   chip('reqILvl', tr('Item Level:'), number(req.iLvl))
   chip('reqGold', tr('Gold:'), number(req.gold))
@@ -684,10 +721,11 @@ local function applyHeader(dungeonId)
   if backdrop and stageArt ~= art then backdrop:setImageSource(path) end
   stageArt = art
   local outfit = entry and DungeonStage.outfit(entry.boss)
-  stageActor = nil
+  stageActor, smallBossPixels = nil, nil
   if actor and outfit then
     actor:setOutfit(outfit)
     stageActor = dungeon and dungeon.weekly and 'Weekly' or art
+    smallBossPixels = smallActorSize(art, outfit)
   end
   refreshStageGeometry()
 
@@ -721,6 +759,7 @@ local function applyHeader(dungeonId)
   if best then
     best:setText(chips.best and chipText(chips.best) or '')
     best:setVisible(chips.best ~= nil)
+    if ui('stage') then fitStageTitle(ui('stage'):getWidth()) end
   end
 end
 
@@ -734,7 +773,7 @@ function refreshQueueStatus()
     status:setText(lockText)
     status:setColor('#f07a66')
   else
-    status:setText(DungeonsView.queueShort(players))
+    status:setText(players == 0 and tr('Queue: Open') or DungeonsView.queueShort(players))
     status:setColor(DungeonsView.queueTone(players))
   end
 end
@@ -940,8 +979,8 @@ function applyDifficultyTexts(dungeon)
     if info then info:setText(text) end
     button:setTooltip(locked and (tr('Locked') .. '\n' .. text) or text)
     if fill then
-      fill:setHeight((compactStage and 12 or 17) + i * (compactStage and 5 or 6))
-      fill:setBackgroundColor(locked and '#26201b' or DungeonStage.rampColors[i])
+      fill:setHeight((compactStage and 10 or 8) + i * 7)
+      fill:setBackgroundColor(locked and DungeonStage.lockedRamp or DungeonStage.rampColors[i])
       fill:setOpacity(locked and 1 or (i == active and 1 or 0.65))
       fill:setBorderColor('#f0e4d0')
       fill:setBorderWidth(i == active and not locked and 1 or 0)
@@ -965,11 +1004,9 @@ function applyDifficultyLocks(dungeon)
     if diffWidget then
       if (tonumber(dungeon.difficulty) or 1) < i or dungeon.weekly then
         diffWidget:disable()
-        diffWidget:getChildById("lockBg"):show()
         diffWidget:getChildById("lockImg"):show()
       else
         diffWidget:enable()
-        diffWidget:getChildById("lockBg"):hide()
         diffWidget:getChildById("lockImg"):hide()
       end
     end
@@ -1170,52 +1207,29 @@ function joinQueue()
   end
 end
 
+local function showQueueDetails(joined, title)
+  queueTime = 0
+  local waiting, dungeon, button = ui('queueWaiting'), ui('queueDungeon'), ui('queueButton')
+  waiting:setText('00:00:00')
+  dungeon:setText(title or '')
+  button:setChecked(joined)
+  button:setText(joined and tr('Leave queue') or tr('Join'))
+  for _, id in ipairs({'waitCaption', 'queueWaiting', 'dungeonCaption', 'queueDungeon'}) do
+    ui(id):setVisible(joined and (id ~= 'dungeonCaption' and id ~= 'queueDungeon' or title ~= nil))
+  end
+
+  if timerEvent then removeEvent(timerEvent) end
+  timerEvent = joined and scheduleEvent(queueTimer, 1000) or nil
+end
+
 function onDungeonQueue(data)
   if not window then return end
-  local queueWaiting = safeRecursiveGet(window, "queueWaiting")
-  if queueWaiting then queueWaiting:setText("00:00:00") end
-  queueTime = 0
-
-  local queueDungeon = safeRecursiveGet(window, "queueDungeon")
-  local queueButton = safeRecursiveGet(window, "queueButton")
-  if not queueDungeon or not queueButton then return end
-
-  queueButton:setChecked(data.joined == true)
-  if data.joined then
-    queueButton:setText(tr("Leave queue"))
-    local dungeon = Dungeons[data.id]
-    if dungeon then
-      queueDungeon:setText(dungeon.title)
-    end
-    if timerEvent then removeEvent(timerEvent) end
-    timerEvent = scheduleEvent(queueTimer, 1000)
-  else
-    queueButton:setText(tr("Join"))
-    queueDungeon:setText("------")
-    if timerEvent then
-      removeEvent(timerEvent)
-      timerEvent = nil
-    end
-  end
+  local dungeon = Dungeons[data.id]
+  showQueueDetails(data.joined == true, dungeon and dungeon.title)
 end
 
 function onStopQueue()
-  if not window then return end
-  local queueWaiting = safeRecursiveGet(window, "queueWaiting")
-  if queueWaiting then queueWaiting:setText("00:00:00") end
-  queueTime = 0
-
-  local queueDungeon = safeRecursiveGet(window, "queueDungeon")
-  local queueButton = safeRecursiveGet(window, "queueButton")
-  if queueButton then
-    queueButton:setChecked(false)
-    queueButton:setText(tr("Join"))
-  end
-  if queueDungeon then queueDungeon:setText("------") end
-  if timerEvent then
-    removeEvent(timerEvent)
-    timerEvent = nil
-  end
+  if window then showQueueDetails(false) end
 end
 
 function queueTimer()
@@ -1480,6 +1494,7 @@ function show()
   window:show()
   window:raise()
   window:focus()
+  showCard(selectedDungeonId)
 end
 
 function hide()

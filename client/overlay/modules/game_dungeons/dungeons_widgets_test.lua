@@ -193,6 +193,8 @@ end
 function Widget:breakAnchors() self.anchors = {} end
 function Widget:setMarginBottom(m) self.marginBottom = m end
 function Widget:setMarginLeft(m) self.marginLeft = m end
+function Widget:setMarginRight(m) self.marginRight = m end
+function Widget:setTextWrap(value) self.wrap = value end
 function Widget:getHeight() return self.height or 20 end
 -- the map panel of a 1280 x 720 screen less the right column (game_interface)
 function Widget:getRect() return self.rect or { x = 0, y = 0, width = 1100, height = 720 } end
@@ -380,6 +382,8 @@ for _, c in ipairs(chips.kids) do chipTexts[#chipTexts + 1] = c.text end
 eq(table.concat(chipTexts, '|'), 'All|1-499|500-999|1000+|Weekly', 'the filter chips')
 eq(chips.visible, true, 'the chips show with several groups')
 eq(chips.kids[1].checked, true, 'All is chosen')
+eq(chips.kids[1]:getChildById('selection').visible, true, 'All has the selection marker')
+eq(chips.kids[5]:getChildById('selection').visible, false, 'Weekly does not show a second selection marker')
 
 local function card(id)
   for _, box in ipairs(rail.kids) do
@@ -456,7 +460,7 @@ eq(sent[#sent].buffer, 'json:queue:1:3', 'a locked preview keeps the unlocked di
 previewDifficulty(nil)
 
 -- ---------------------------------------------------------------- the status of the queue and the level veil
-eq(find(window, 'queueStatus').text, 'Open', 'status of an open queue')
+eq(find(window, 'queueStatus').text, 'Queue: Open', 'status of an open queue')
 eq(card(5):getChildById('lock').visible, true, 'a level 800 dungeon is veiled for a level 600 character')
 eq(card(4):getChildById('lock').visible, false, 'a level 600 dungeon is open')
 eq(card(1):getChildById('lock').visible, false, 'a level 150 dungeon is open')
@@ -526,12 +530,16 @@ eq(sent[1].buffer, 'json:queue:6:1', 'Join asks for the chosen dungeon at the li
 opcode('queue', { id = 6, joined = true })
 eq(find(window, 'queueButton').text, 'Leave queue', 'the queue action is explicit')
 eq(find(window, 'queueDungeon').text, 'The Marrow Crypts', 'the dungeon waited for')
+eq(find(window, 'queueWaiting').visible, true, 'the wait appears while queued')
 flush(3)
 eq(find(window, 'queueWaiting').text ~= '00:00:00', true, 'the waiting time runs')
 opcode('stopQueue')
 eq(find(window, 'queueButton').text, 'Join', 'the button says Join again')
-eq(find(window, 'queueDungeon').text, '------', 'nothing waited for')
+eq(find(window, 'queueDungeon').text, '', 'nothing waited for')
 eq(find(window, 'queueWaiting').text, '00:00:00', 'the clock is reset')
+eq(find(window, 'queueWaiting').visible, false, 'waiting time is hidden out of the queue')
+eq(find(window, 'queueDungeon').visible, false, 'queue target is hidden out of the queue')
+eq(find(window, 'queueTime').visible, true, 'time estimate is visible out of the queue')
 
 -- ---------------------------------------------------------------- a better difficulty, the level, the tabs
 opcode('difficulty', { id = 6, difficulty = 2 })
@@ -695,7 +703,7 @@ do
   opcode('solo', { id = 2, diff = 2, top = {} })
   eq(ticked(), true, 'after the run: the challenge is ticked')
   eq(#rows(), 2, 'after the run: the new ranking of the difficulty on show, not the one of another')
-  eq(find(window, 'difficulties'):getChildByIndex(2):getChildById('lockBg').visible, false, 'the next difficulty is open')
+  eq(find(window, 'difficulties'):getChildByIndex(2):getChildById('lockImg').visible, false, 'the next difficulty is open')
   opcode('start', { boss = 'X', left = 10, duration = 60000, need = 85 })
   eq(find(mapPanel, 'bar').width, 0, 'the second run starts with an empty bar')
   opcode('finish')

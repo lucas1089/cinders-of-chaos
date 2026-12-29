@@ -7,16 +7,24 @@ DungeonFilterChip < UIButton
   height: 24
   focusable: true
   background-color: #0c0a08
-  border: 0 alpha
-
-  $focus:
-    border: 1 #f0e4d0
+  $focus !checked:
+    background-color: #26201b
   $hover !checked:
     background-color: #26201b
     color: #f0e4d0
   $checked:
     background-color: #302821
     color: #f0e4d0
+
+  UIWidget
+    id: selection
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+    height: 2
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
 
 DungeonGroup < UIWidget
   focusable: false
@@ -45,13 +53,12 @@ DungeonCard < UIWidget
   height: 52
   focusable: true
   background-color: #0c0a08
-  border: 0 alpha
   phantom: false
   change-cursor-image: true
   cursor: pointer
 
-  $focus:
-    border: 1 #f0e4d0
+  $focus !checked:
+    background-color: #26201b
   $hover !checked:
     background-color: #26201b
   $checked:
@@ -132,8 +139,7 @@ DungeonCard < UIWidget
 ChaosDifficultyLock < UIWidget
   id: lockImg
   anchors.horizontalCenter: parent.horizontalCenter
-  anchors.bottom: parent.bottom
-  margin-bottom: 26
+  anchors.verticalCenter: rampFill.verticalCenter
   size: 11 13
   image-source: /images/game/depot/lock
   visible: false
@@ -181,7 +187,7 @@ DifficultyButton < Panel
   $focus:
     color: #f0e4d0
   $disabled:
-    color: #9b8c77
+    color: #b5a68e
 
   UIWidget
     id: rampFill
@@ -526,13 +532,6 @@ ChaosKitMainWindow
           DifficultyInfo
             !text: tr('Monster Health 200%\nMonster Damage 130%\nBonus XP +75%\nGold Drop +75%')
 
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
-
           ChaosDifficultyLock
 
         DifficultyButton
@@ -541,13 +540,6 @@ ChaosKitMainWindow
 
           DifficultyInfo
             !text: tr('Monster Health 320%\nMonster Damage 190%\nBonus XP +100%\nGold Drop +100%\nLoot Chance +15%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -558,13 +550,6 @@ ChaosKitMainWindow
           DifficultyInfo
             !text: tr('Monster Health 500%\nMonster Damage 280%\nBonus XP +200%\nGold Drop +200%\nLoot Chance +30%')
 
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
-
           ChaosDifficultyLock
 
         DifficultyButton
@@ -574,13 +559,6 @@ ChaosKitMainWindow
           DifficultyInfo
             !text: tr('Monster Health 800%\nMonster Damage 400%\nBonus XP +300%\nGold Drop +300%\nLoot Chance +45%')
 
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
-
           ChaosDifficultyLock
 
         DifficultyButton
@@ -589,13 +567,6 @@ ChaosKitMainWindow
 
           DifficultyInfo
             !text: tr('Monster Health 1300%\nMonster Damage 600%\nBonus XP +400%\nGold Drop +400%\nLoot Chance +60%')
-
-          Panel
-            id: lockBg
-            anchors.fill: parent
-            background: #000000a0
-            margin-top: 1
-            visible: false
 
           ChaosDifficultyLock
 
@@ -992,6 +963,7 @@ ChaosKitMainWindow
 
     UILabel
       id: waitCaption
+      visible: false
       font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
@@ -1004,6 +976,7 @@ ChaosKitMainWindow
 
     UILabel
       id: queueWaiting
+      visible: false
       font: verdana-11px-rounded
       color: #f0e4d0
       anchors.top: prev.bottom
@@ -1015,6 +988,7 @@ ChaosKitMainWindow
 
     UILabel
       id: dungeonCaption
+      visible: false
       font: verdana-9px-rounded
       color: #9b8c77
       anchors.top: parent.top
@@ -1027,13 +1001,13 @@ ChaosKitMainWindow
 
     UILabel
       id: queueDungeon
+      visible: false
       font: verdana-11px-rounded
       color: #f0e4d0
       anchors.top: prev.bottom
       anchors.left: prev.left
       margin-top: 2
       text-auto-resize: true
-      text: ------
       phantom: true
 
     DungeonQueueButton
