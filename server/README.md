@@ -13078,7 +13078,10 @@ What the bot does now:
   - Retreats from a lost fight are not held by `FOOT_RETREAT_MAX`, and such a retreat goes back a second section of its trail, out of the
     reach of a nest of shooters, so that it fights only what follows.
   - It flees at once (`doomed`) with 8 or more on it, more damage than its potion can heal at its level, and health for less than
-    `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health.
+    `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health. Over 50 % the mean of 10 s must be over the cure too, while its
+    potions last `DOOM_STOCK` 60 s: in the next 150 min run a peak of 3 s sent it home at 64 and 74 % health, with 89 and 73 damage a second
+    against a cure of 155, and the third flee ended its way to the Minas. A nest that wakes is left 1 to 5 s later than before, alive in the
+    test up to 300 a second. The flee's reason is the rule: `overrun`, `doomed` or `shield lost`.
 - **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
   potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
   The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
@@ -13108,6 +13111,10 @@ What the bot does now:
   (`gear_blocked`). The log and `restocks` (`why`) name the reason of each trip: `gear` or `potions`.
 - **Stuck.** `held_due`: `STORY_STUCK` 900 s within `HELD_TILES` 24 tiles with no kill credit and no target done ends the row with
   "stuck: no way made", whatever its level. The hunt for a level the target asks for (`level_gate`) is left out.
+- **Invisible monsters.** A Troll Legionnaire has an 18 % chance every 2 s to be invisible for 20 s, and the engine drops an invisible target
+  (`Creature::onThink`). The bots clicked those too. Now the helper (v101) marks them `unseen` and neither the bot nor the helper's loop aims at them;
+  they still count as monsters on the bot. `fight_aim` says why there was no target: `went unseen` (its last one is invisible), `all unseen`,
+  `some unseen`, or plain `none`.
 - **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
 
 **The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and

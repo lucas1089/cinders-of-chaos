@@ -695,6 +695,7 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 
 POTION_EVERY = 1.1        # seconds between two potions (keep_alive): the health and the mana potion share the wait
 POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (level, mean health) of the stock health potions (data/actions/scripts/other/potions.lua)
+DOOM_STOCK = 60.0         # seconds of drinking at every wait its health potions must last for their whole cure to count (doomed)
 OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
 
 
@@ -743,10 +744,15 @@ def still_losing(was, hard, on, taken, level, health_max=0):
     return not ((on is not None and on <= STORY_PACK) or (taken or 0) <= potion_heal(level, health_max) / 4)
 
 
-def doomed(taken, health, health_max, level, on, stepped_back):
+def doomed(taken, health, health_max, level, on, stepped_back, mean=None, potions=None):
     """O1266: True when a melee class must leave now: STORY_SWARM or more on it, more damage a second than its potion can heal at all, and what it has
-    left lasts less than the FLEE_LOOK seconds a flee takes to save it. Not before it stepped back in this fight, unless it is under FLEE_SOFT percent"""
-    if on < STORY_SWARM or health is None or not health_max or not taken or taken <= potion_heal(level, health_max):
+    left lasts less than the FLEE_LOOK seconds a flee takes to save it. Not before it stepped back in this fight, unless it is under FLEE_SOFT percent.
+    `taken` is the higher of two windows (hit_rate). Over FLEE_SOFT percent a peak alone is no lost fight while `potions` last DOOM_STOCK seconds: the
+    `mean` of HIT_WINDOW must be over the cure too. The Warrior of 2026-12-29 left at 64 and 74 % health with 89 and 73 a second against 155"""
+    cure = potion_heal(level, health_max)
+    if on < STORY_SWARM or health is None or not health_max or not taken or taken <= cure:
+        return False
+    if health > FLEE_SOFT and mean is not None and mean <= cure and (potions or 0) * POTION_EVERY >= DOOM_STOCK:
         return False
     return health * health_max / 100.0 <= taken * FLEE_LOOK and (bool(stepped_back) or health <= FLEE_SOFT)
 
@@ -885,9 +891,14 @@ def story_pool(role, health, mana, mana_max):
     return 100.0 * mana / mana_max if mana is not None and mana_max else None
 
 
+def seen_foes(foes):
+    """O1266: the monsters a person can click: not the invisible ones (`unseen`, helper v101; the engine drops an invisible target)"""
+    return [f for f in foes or () if f.get('id') and f.get('dist') is not None and not f.get('unseen')]
+
+
 def ranged_aim(foes, aim):
     """O1266: a class that fights from afar without a target in view takes the nearest monster that aims at it; None: no change"""
-    foes = [f for f in foes or () if f.get('id') and f.get('dist') is not None]
+    foes = seen_foes(foes)
     on = [f for f in foes if f.get('onMe')]
     if not on or any(f['id'] == aim for f in foes):
         return None
@@ -898,7 +909,7 @@ def melee_aim(foes, aim):
     """O1266: the monster a melee class of the story hits: one beside it (its target as long as that one is beside it, else the weakest), else
     the nearest that aims at it (its target when no nearer one does); None: no change of its own. The helper gives a target only to a bot
     that has none, so a Warrior kept an Orc Spearman four tiles off as its target and hit nothing while a wolf bit it"""
-    foes = [f for f in foes or () if f.get('id') and f.get('dist') is not None]
+    foes = seen_foes(foes)
     beside = [f for f in foes if f['dist'] <= 1]
     pick = beside or [f for f in foes if f.get('onMe')]
     if not pick:
@@ -1026,11 +1037,12 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
 
 def foot_last_flee(boxed, health_left, fight, lost=False):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
-    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun); None. The flee is counted (flee_log) and the target ends"""
+    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun; `lost` True) or
+    the name of the rule (doomed, shield_lost); None. The flee is counted (flee_log) and the target ends"""
     if boxed:
         return 'boxed'
     if lost:
-        return 'overrun'
+        return lost if isinstance(lost, str) else 'overrun'
     if fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
         return 'potions'
     return None
@@ -1070,8 +1082,14 @@ def fight_push(log, now, view):
     if any(f.get('onMe') for f in foes):
         aim = next((f for f in foes if f.get('id') == view.get('aim')), None)
         beside = any((f.get('dist') or 99) <= 1 for f in foes)
-        key = 'none' if aim is None else 'beside' if aim.get('dist', 99) <= 1 else 'far, one beside' if beside else 'far'
+        key = 'beside' if aim and aim.get('dist', 99) <= 1 else 'far, one beside' if beside else 'far'
+        if aim is None:   # why: the one it aimed at last is invisible now, all that aim at it are, some monster near is, or none of these
+            last, unseen = log.get('last_aim'), [f for f in foes if f.get('unseen')]
+            key = ('none, went unseen' if any(f.get('id') == last for f in unseen) else 'none, all unseen' if all(f.get('unseen') for f in foes if f.get('onMe'))
+                   else 'none, some unseen' if unseen else 'none')
         log['looks'][key] = log['looks'].get(key, 0) + 1
+    if view.get('aim'):
+        log['last_aim'] = view['aim']
     return log
 
 

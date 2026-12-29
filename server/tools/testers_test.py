@@ -3730,6 +3730,10 @@ eq((_vs[-1], len(_vb.flee_log), _vb.last_resort[1], _vr.d['behaviours']['flee'][
    'its rest is lost: it leaves for the temple, and the report counts the flee')
 ok('(overrun' in _vr.activity.getvalue(), 'the log names the reason')
 _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
+_vb.overrun_at, _vb.overrun_why = 1001.0, 'doomed'
+_vb.keep_alive(1001.5)
+eq((_vb.last_resort[1], '(doomed' in _vr.activity.getvalue()), ('doomed', True), 'the other rule has its own name')
+_vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
 _vb.overrun_at = 990.0
 _vb.keep_alive(1000.1)
 ok('!tester town' not in _vs, 'an old lost rest sends nobody away')

@@ -5788,6 +5788,18 @@ for _rows, _aim, _want, _what in (
         (((1, 3, 100, True), (4, 3, 100, True)), 1, 1, '... its own target when no other is nearer'),
         (((1, 3, 100, False),), None, None, 'one that leaves it alone is not pulled'), ((), 1, None, 'nothing in view')):
     eq(_TC.melee_aim(_near(*_rows), _aim), _want, _what)
+# the 150 min run of 2026-12-29: a Troll Legionnaire is invisible most of a fight and the engine drops an invisible target
+_hid = lambda rows, *ids: [dict(f, unseen=True) if f['id'] in ids else f for f in rows]   # noqa: E731
+_three = _near((1, 1, 90, True), (2, 4, 100, True), (3, 5, 100, True))
+eq([_TC.melee_aim(_hid(_three, *h), a) for h, a in (((), None), ((1,), None), ((1,), 1), ((1, 2), 2), ((1, 2, 3), None))], [1, 2, 2, 3, None],
+   'a Warrior clicks only what it sees')
+eq([_TC.ranged_aim(_hid(_three, *h), a) for h, a in (((1,), None), ((1,), 1), ((1,), 2), ((1, 2, 3), 1))], [2, 2, None, None], '... a ranged class too')
+_log = None
+for _aim, _ids in ((1, ()), (None, (1,)), (None, (2,)), (None, (1, 2, 3)), (None, ())):
+    if _ids == (1, 2, 3):
+        _log['last_aim'] = 9   # its last target has left the view
+    _log = _TC.fight_push(_log, 1.0, {'foes': _hid(_three, *_ids), 'aim': _aim, 'dealt': 0})
+eq(_log['looks'], {'beside': 1, 'none, went unseen': 1, 'none, some unseen': 1, 'none, all unseen': 1, 'none': 1}, 'why it had no target')
 eq((_TC.king_steps((0, 0, 7), (3, -1, 7)), _TC.king_steps((0, 0, 7), (9, 0, 7)), _TC.king_steps((0, 0, 7), (1, 0, 6))),
    ([(1, -1), (1, 0), (1, 0)], [], []), 'the steps of a chase, none for a jump or a stair')
 _dozen = [_foe(i, 4) for i in range(12)]
@@ -5889,7 +5901,7 @@ eq([_TC.story_retreat_due('melee', 100, 20, 100, _seventeen, True, h) for h in (
 eq([_TC.rest_over('pack', 96, 20, 100, 'melee', True, 17, h) for h in (True, False)], [False, True], 'no way back into a pack that wins')
 eq([_TC.overrun(*a) for a in ((3.0, 50, 21, True), (2.0, 27, 21, True), (3.0, 51, 21, True), (3.0, 30, 7, True), (3.0, 30, 21, False), (3.0, None, 21, True))],
    [True, False, False, False, False, False], 'overrun: rested, still under half, a swarm on it and losing')
-eq((_TC.foot_last_flee(False, 170, True, True), _TC.foot_last_flee(False, 170, True, False)), ('overrun', None), 'the flee has its reason, so the report counts it')
+eq([_TC.foot_last_flee(False, 170, True, x) for x in (True, 'doomed', False)], ['overrun', 'doomed', None], 'the flee has its reason, so the report counts it')
 _rot = [{'group': 'support', 'mana': 5}, {'group': 'attack', 'mana': 30, 't5': 5.0}, {'group': 'attack', 'mana': 20, 't5': 3.0}, {'group': 'attack', 'mana': 10, 't5': 1.0}]
 eq((_TC.area_cost(_rot, {'mana': 20}), _TC.area_cost(_rot[3:], None)), (40, None), 'the cheapest area attack and one heal')
 eq([_TC.melee_mana_first(*a) for a in ((100, 556, 95.4, 32, 40, 17), (56, 556, 95.4, 32, 40, 17), (80, 556, 148.0, 32, 40, 24), (100, 556, 95.4, 40, 40, 17),
@@ -5976,6 +5988,31 @@ eq([_TC.doomed(*a) for a in (
     (130.0, 40, 587, 27, 18, True), (174.0, 89, 587, 27, 7, True), (174.0, 89, 1500, 60, 18, True), (330.0, 89, 1500, 60, 18, True), (300.0, 100, 4000, 80, 18, True),
     (5.0, 60, 587, 27, 30, True), (None, 60, 587, 27, 30, True))],
    [False, True, False, True, False, False, False, True, False, False, False], 'doomed: by the cure of its level and its own health')
+# over half its health a peak of 3 s is no lost fight while its potions last: flees 2 and 3 of the Warrior of 2026-12-29 (89 and 73 a second in 10 s; the
+# peak and the most health are not in the log: 160 and 700, 720 stand in), its death of 00:27:13 (173.8 in 10 s) and the same three at half health
+eq([_TC.doomed(*a) for a in ((160.0, 64, 700, 33, 13, True, 89.0, 200), (160.0, 74, 720, 35, 14, True, 73.0, 200), (173.8, 89, 587, 27, 18, True, 173.8, 276),
+                             (160.0, 50, 700, 33, 13, True, 89.0, 200), (160.0, 64, 700, 33, 13, True, 89.0, 54), (160.0, 64, 700, 33, 13, True, 89.0, 55),
+                             (160.0, 64, 700, 33, 13, True, 89.0, None))], [False, False, True, True, True, False, True], 'doomed: the mean over half its health')
+
+
+def _nest(rate, new, health=0.89 * 587, most=587, level=27, before=80.9):
+    """a nest that wakes at 0 s (`before` to `rate` a second), a potion every POTION_EVERY: (seconds to the flee, health left half a
+    second later: the three flees of that run stood in the temple within the second of their line)"""
+    size, t, drink = _TC.potion_size(level, most), 0.0, 0.0
+    while t < 60 and health > 0:
+        t += 0.25
+        health -= rate * 0.25
+        if t >= drink and health < 0.8 * most:
+            health, drink = min(most, health + size), t + _TC.POTION_EVERY
+        peak, mean = (before + (rate - before) * min(1.0, t / w) for w in (_TC.FLEE_RATE_WINDOW, _TC.HIT_WINDOW))
+        if _TC.doomed(max(peak, mean), 100 * health / most, most, level, 18, True, *((mean, 276) if new else ())):
+            return t, round(health - rate / 2)
+    return None, round(health)
+
+
+for _rate in (174.0, 220.0, 260.0, 300.0):
+    _old, _new = _nest(_rate, False), _nest(_rate, True)
+    ok(_new[0] is not None and _new[1] > 0, 'the nest at %d a second: it leaves alive (%s, before %s)' % (_rate, _new, _old))
 # the real cure (potions_config.lua amount): the Warrior of both deaths and the Ranger of 00:31:49
 eq([round(_TC.potion_heal(*a), 1) for a in ((26, 572), (27, 587), (46, 690), (60, 1500), (27,))], [152.0, 152.4, 155.2, 320.5, 136.4], 'health a second by potion')
 eq(_TC.overrun(3.0, 50, 21, _TC.hard_hit(145.0, 50, 572, 26)), True, 'the first death: 145 a second is under the cure of 152, its lost rest sends it home')

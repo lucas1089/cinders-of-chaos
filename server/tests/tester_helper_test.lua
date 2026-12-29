@@ -6515,6 +6515,8 @@ do
 	local row2 = H.foeRow({name = "Rat", id = 8, hp = 1, max = 0, x = 10, y = 9, z = 7, elements = nil, target = 9}, {x = 10, y = 10, z = 7}, 3)
 	check(row2.hp == 0 and row2.onMe == nil and next(row2.res) == nil, "a foe of no max health, not on me")
 	check(H.foeRow({name = "Rat", id = 8, hp = 1, max = 1, x = 1, y = 1, z = 7, level = 12}, {x = 1, y = 1, z = 7}, 3).lvl == 12, "O1266: a foe row has the monster's level")
+	check(H.foeRow({name = "Rat", id = 8, hp = 1, max = 1, x = 1, y = 1, z = 7, unseen = true}, {x = 1, y = 1, z = 7}, 3).unseen == true
+		and row.unseen == nil, "O1266: a foe row says when the bot cannot see the monster")
 	local held = {[1] = 5, [2] = 7, [9] = 40}
 	local stock = H.stockRow(function(id) return held[id] end, {1, 2, 3}, {9}, 620)
 	check(stock.hp == 12 and stock.mp == 40 and stock.gold == 620, "O1266: the stock of every potion tier and the gold")

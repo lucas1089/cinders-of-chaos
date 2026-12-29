@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 100
+HELPER_VERSION = 101
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -446,6 +446,7 @@ function T.foeRows(player)
 			local tgt = c:getTarget()
 			return H.foeRow({name = c:getName(), id = c:getId(), hp = c:getHealth(), max = c:getMaxHealth(), x = cp.x, y = cp.y, z = cp.z,
 				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil,
+				unseen = H.storyWalk() and not player:canSeeCreature(c) or nil, -- O1266 (v101): invisible, a person has nothing to click
 				level = Chaos and Chaos.monsterHuntingLevel and Chaos.monsterHuntingLevel(c, 0) or nil}, here, player:getId())
 		end)
 		if ok and row then
@@ -6078,9 +6079,9 @@ end
 -- ---------------------------------------------------------------- targets
 local function nearestMonster(player)
 	local pos = player:getPosition()
-	local list = {}
+	local list, story = {}, H.storyWalk()
 	for _, c in ipairs(Game.getSpectators(pos, false, false, RANGE, RANGE, RANGE, RANGE)) do
-		if c:isMonster() then
+		if c:isMonster() and not (story and not player:canSeeCreature(c)) then -- O1266 (v101): the engine drops an invisible target
 			list[#list + 1] = {pos = c:getPosition(), health = c:getHealth(), owned = c:getMaster() ~= nil, id = c:getId(), c = c}
 		end
 	end
