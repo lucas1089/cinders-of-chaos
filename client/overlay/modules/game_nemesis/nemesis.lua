@@ -68,7 +68,7 @@ local function render()
   if ES and not v.has then
     window.empty:setVisible(false)
     window.headCard:setTooltip(text(v.empty))
-    ES.show(window, { title = tr('No Nemesis yet.'),
+    ES.show(window, { icon = '/images/chaos/kit/empty_nemesis.png', title = tr('No Nemesis yet.'),
       hint = tr('A monster that kills you at level 50 or more may come back for you.'), over = 'empty' })
   else
     if ES then ES.hide(window) end

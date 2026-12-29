@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """python3 -I server/tools/tester_fight_test.py : tester_fight.py on synthetic fights; the spell and monster readers on the repo's
 own files (client spelldata.lua, server data/monster)."""
-import os, sys, tempfile
+import os, sys, tempfile, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -175,6 +175,19 @@ def wiring():
     b.health = 30
     mode, marks = b.heal_ladder(now + 2, view)
     check(mode == 'emergency' and marks == (101, 101), 'an emergency heals with both at once')
+    b.health, b.health_hist = 65, []   # O1266: the story's melee class with potions drinks first, its mana goes into its attack spells
+    b.args = types.SimpleNamespace(only='story', foot_campaign=True)
+    for role, pots, want in (('melee', {'health': 7618}, (50, 75)), ('melee', {}, (70, 50)), ('shield', {'health': 7618}, (70, 50))):
+        b.mana_role, b.helper['info'] = (lambda role=role: role), {'potions': pots}
+        check(b.heal_ladder(now + 3, {'conds': []})[1] == want, 'heal marks of the story: %s, potions %s' % (role, bool(pots)))
+    # O1266: a story shield bot does not cure the poison of monsters that go on poisoning it (85 cures of 95 mana in 15 min); it cures the rest
+    b.health, b.ready = 80, {}
+    on, off = [dict(f, onMe=me) for f in b.helper['foes']['foes'] for me in (True,)], []
+    for role, conds, foes, want in (('shield', ['poison'], on, None), ('shield', ['poison'], off, 'dispel'), ('shield', ['poison', 'fire'], on, 'dispel'),
+                                    ('caster', ['poison'], on, 'dispel')):
+        b.mana_role, b.ready = (lambda role=role: role), {}
+        check(b.heal_ladder(now + 30, {'conds': conds, 'foes': foes})[0] == want, 'cure of a story bot: %s, %s, %d on it' % (role, conds, len(foes)))
+    del b.args, b.mana_role, b.helper['info']
     b.health = 80
     T.FIGHT['data'] = {'a_fire': {'element': 'fire', 'shape': 'single', 'size': None},
                        'a_ice': {'element': 'ice', 'shape': 'single', 'size': None}}
@@ -249,8 +262,22 @@ def wiring():
     T.NAV.nav = None
 
 
+
+def in_reach():
+    """O1300: a melee class casts no spell round itself where nobody stands"""
+    gyre, slam, hit, heal = (dict(words=w, group=g) for w, g in (('gyre', 'attack'), ('kah grund krak', 'attack'), ('bone', 'attack'), ('salve', 'healing')))
+    data = {'gyre': dict(shape='around', size=1), 'kah grund krak': dict(shape='around', size=1), 'bone': dict(shape='single'), 'salve': dict(shape='around', size=1)}
+    turn = [gyre, slam, hit, heal]
+    for what, foes, want in (('four tiles off', [dict(dist=4)], [hit, heal]), ('two tiles off', [dict(dist=2), dict(dist=5)], [slam, hit, heal]),
+                             ('beside it', [dict(dist=1)], turn), ('beside it, unseen', [dict(dist=1, unseen=True)], [hit, heal]), ('nobody', [], [hit, heal]),
+                             ('no fresh look', None, turn)):
+        got = F.in_reach(turn, data, foes)
+        check(got == want, 'in reach, %s: %s' % (what, [s['words'] for s in got]))
+
+
 if __name__ == '__main__':
     main()
+    in_reach()
     wiring()
     print('tester_fight_test wiring: %s' % ('OK' if not failed else '%d failure(s)' % failed))
     sys.exit(1 if failed else 0)

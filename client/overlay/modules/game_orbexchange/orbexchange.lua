@@ -164,6 +164,17 @@ local function renderChart(points, hours)
   window.bookPanel.statsFrame.chartEmpty:setVisible(#rects == 0)
 end
 
+local function showEmpty(host, isEmpty, title, hint)
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if not ES then return false end
+  if isEmpty then
+    ES.show(host, { icon = '/images/chaos/kit/empty_orb_exchange.png', title = title, hint = hint })
+  else
+    ES.hide(host)
+  end
+  return true
+end
+
 local function renderBook(b)
   lastBook = b
   local p = window.bookPanel
@@ -171,7 +182,10 @@ local function renderBook(b)
   list:destroyChildren()
   -- as many rows per side as fit: the list height in 18 px rows, one for the spread
   local rowsPerSide = math.max(3, math.floor((list:getHeight() / 18 - 1) / 2))
-  for _, r in ipairs(V.bookRows(b, rowsPerSide)) do
+  local empty = #(b.asks or {}) == 0 and #(b.bids or {}) == 0
+  local hasEmptyState = showEmpty(p.bookFrame, empty, tr('No orders'), tr('Try another pair or create an order.'))
+  local rows = empty and hasEmptyState and {} or V.bookRows(b, rowsPerSide)
+  for _, r in ipairs(rows) do
     local w = g_ui.createWidget('OrbxBookRow', list)
     w.price:setText(r.price)
     w.qty:setText(r.qty)
@@ -203,7 +217,8 @@ local function renderBook(b)
   end
   local s = p.statsFrame
   local unit = V.assetName(meta, quote)
-  s.lastCaption:setText(tr('Last price per %s', V.shortName(meta, base)))
+  s.lastCaption:setText(tr('Last price'))
+  s.lastCaption:setTooltip(tr('Last price per %s', V.assetName(meta, base)))
   s.lastValue:setText(b.last and (V.priceText(b.last) .. ' ' .. unit) or tr('No trades yet'))
   local ct, cc = V.changeText(b.change)
   s.changeValue:setText(tr('24h change: %s', ct))
@@ -247,8 +262,9 @@ local function selectBase(key)
   for _, w in ipairs(orbWidgets) do w:setChecked(w.key == key) end
   fillQuotes()
   local f = window.bookPanel.formFrame
-  f.qtyUnit:setText(V.shortName(meta, base))
-  f.priceUnit:setText(V.shortName(meta, quote) .. ' ' .. tr('each'))
+  f.qtyEdit:setTooltip(V.assetName(meta, base))
+  f.priceUnit:setText(quote == V.GOLD and V.assetName(meta, quote) or '')
+  f.priceEdit:setTooltip(tr('Price per %s in %s', V.assetName(meta, base), V.assetName(meta, quote)))
   window.bookPanel.pairLabel:setText(string.format('%s / %s', V.assetName(meta, base), V.assetName(meta, quote)))
   updateWallet()
   updatePreview()
@@ -296,19 +312,24 @@ local function renderMine(d)
       return true
     end
   end
-  m.openEmpty:setVisible(#(d.open or {}) == 0)
+  local noOpen = #(d.open or {}) == 0
+  local hasOpenState = showEmpty(m.openFrame, noOpen, tr('No open orders.'), tr('Place an order on the Book tab.'))
+  m.openEmpty:setVisible(noOpen and not hasOpenState)
   m.fillList:destroyChildren()
   for _, f in ipairs(d.fills or {}) do
     local w = g_ui.createWidget('OrbxFillRow', m.fillList)
     w:setText(V.fillText(f, meta))
     w:setColor(f.role == 'maker' and '#f0e4d0' or '#e3c04f')
   end
-  if #(d.fills or {}) == 0 then
+  local noFills = #(d.fills or {}) == 0
+  local hasFillsState = showEmpty(m.fillsFrame, noFills, tr('No fills yet.'))
+  if noFills and not hasFillsState then
     local w = g_ui.createWidget('OrbxFillRow', m.fillList)
     w:setText(tr('No fills yet.'))
     w:setColor('#9b8c77')
   end
   m.closedList:destroyChildren()
+  showEmpty(m.closedFrame, #(d.closed or {}) == 0, tr('No closed orders yet.'))
   for _, o in ipairs(d.closed or {}) do
     local w = g_ui.createWidget('OrbxOrderRow', m.closedList)
     setIcon(w.giveIcon, o.give)
@@ -491,7 +512,8 @@ function init()
     if updating or not data then return end
     quote = data
     setIcon(p.quoteIcon, quote)
-    p.formFrame.priceUnit:setText(V.shortName(meta, quote) .. ' ' .. tr('each'))
+    p.formFrame.priceUnit:setText(quote == V.GOLD and V.assetName(meta, quote) or '')
+    p.formFrame.priceEdit:setTooltip(tr('Price per %s in %s', V.assetName(meta, base), V.assetName(meta, quote)))
     updateWallet()
     updatePreview()
     requestBook()

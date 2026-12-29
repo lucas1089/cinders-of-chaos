@@ -486,6 +486,55 @@ do
 	events.TesterHelperLogin.onLogin(bad)
 	eq(bad.bank, 20000, "story: a failed kit keeps the gold")
 	eq(T.supply["Tester Stb"].kit, false, "story: and is recorded")
+	-- Act I starts at level 15: the first unique of the game's own rule and list, in the hand (retention_loot_core.lua, _config.lua)
+	do
+		local saved = {IT = ItemType, G = Game, C = RetentionLootCore, cfg = ChaosRetentionLootConfig, by = ChaosUniqueByName, mk = ChaosMakeUnique,
+			atk = ITEM_ATTRIBUTE_ATTACK, ok = RETURNVALUE_NOERROR}
+		RetentionLootCore = dofile("data/scripts/chaos/retention_loot_core.lua")
+		ChaosRetentionLootConfig = dofile("data/scripts/chaos/retention_loot_config.lua")
+		ITEM_ATTRIBUTE_ATTACK, RETURNVALUE_NOERROR = ITEM_ATTRIBUTE_ATTACK or 16, RETURNVALUE_NOERROR or 0
+		ChaosUniqueByName = {}
+		for line in io.lines("data/lib/chaos_unique_items.lua") do -- the real ids and levels
+			local n, id, lv = line:match('^%s*{ name = "([^"]+)", id = (%d+),.- level = (%d+)')
+			if n then ChaosUniqueByName[n] = {name = n, id = tonumber(id), level = tonumber(lv)} end
+		end
+		ChaosMakeUnique = function(it) it.unique = true return true end
+		function ItemType(id) return {getWeaponType = function() return ({[8602] = 1, [2456] = 5, [2190] = 6, [2525] = 4})[id] or 0 end} end
+		local function item(id) return {id = id, getId = function() return id end, getAttribute = function() return 32 end,
+			moveTo = function(self, b) b.got = b.got or {}; b.got[#b.got + 1] = self.id; self.holder.slots[self.slot] = nil return true end} end
+		Game = {createItem = function(id) return item(id) end}
+		local function starter(class, level, left, right, fits)
+			local bag = {addItemEx = function(self, it) self.got = self.got or {}; self.got[#self.got + 1] = it.id end}
+			local p = {slots = {}, getLevel = function() return level end, getVocation = function() return {getName = function() return class end} end}
+			for s, id in pairs({[CONST_SLOT_LEFT] = left, [CONST_SLOT_RIGHT] = right}) do
+				p.slots[s] = item(id); p.slots[s].holder, p.slots[s].slot = p, s
+			end
+			function p:getSlotItem(s) return self.slots[s] end
+			function p:addItemEx(it, _, s) if fits == false then return 9 end self.slots[s] = it return RETURNVALUE_NOERROR end
+			return p, bag, T.firstUnique(p, bag)
+		end
+		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+		for _, c in ipairs({{"Warrior", 8602, 2525, 8601, "Hatchet of the First Winter"}, {"Ranger", 2456, nil, 7438, "Fenwatch Longbow"}, {"Mystic", 2190, 2175, 23719, "Cinder-Wick Wand"}}) do
+			local p, bag, w = starter(c[1], 15, c[2], c[3])
+			eq(w.name, c[5], c[1] .. " at level 15: the piece of the game's rule")
+			check(w.worn and p.slots[CONST_SLOT_LEFT].id == c[4] and p.slots[CONST_SLOT_LEFT].unique, c[1] .. ": in the hand, made a unique")
+			check(#bag.got == 1 and bag.got[1] == c[2], c[1] .. ": the kit weapon goes into the bag")
+			check(not c[3] or p.slots[CONST_SLOT_RIGHT].id == c[3], c[1] .. ": the other hand stays")
+		end
+		local p, bag, w = starter("Warrior", 15, 8602, 2525, false)
+		check(not w.worn and w.why == "not worn: 9" and bag.got[2] == 8601, "refused by the server: said, and the piece is in the bag")
+		p, bag, w = starter("Warrior", 61, 8602, 2525)
+		check(w.name == nil and w.why ~= nil and p.slots[CONST_SLOT_LEFT].id == 8602, "above the rule's level: none")
+		for _, act in ipairs({"0", "2"}) do
+			env = {LT_MODE = "worldwalk", LT_STORY_ACT = act}
+			p, bag, w = starter("Warrior", 15, 8602, 2525)
+			eq(w, nil, "act " .. act .. ": as before")
+		end
+		env = {}
+		eq(select(3, starter("Warrior", 15, 8602, 2525)), nil, "not a story run: as before")
+		ItemType, Game, RetentionLootCore, ChaosRetentionLootConfig, ChaosUniqueByName, ChaosMakeUnique = saved.IT, saved.G, saved.C, saved.cfg, saved.by, saved.mk
+		ITEM_ATTRIBUTE_ATTACK, RETURNVALUE_NOERROR = saved.atk, saved.ok
+	end
 	-- every other run: no kit
 	ChaosNewPlayer = {giveKit = function() kits[#kits + 1] = {"other"} return true, {} end}
 	for i, e in ipairs({{}, {LT_MODE = "checks", LT_ONLY = "rift_combat"}, {LT_MODE = "worldwalk", LT_ONLY = "foot"},
@@ -544,6 +593,9 @@ do
 	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 900, "storyPotion: then the flask")
 	held[900] = 0
 	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), nil, "storyPotion: then nothing")
+	for id, level in pairs({[7618] = 0, [7588] = 50, [26031] = 200, [901] = 80, [1] = 0}) do
+		eq(H.potionLevel(id, {{id = 901, level = 80}}), level, "potionLevel of " .. id)
+	end
 	os.getenv, ChaosNewPlayer, ChaosPotionsConfig = getenv, oldNP, oldPotions
 end
 
@@ -769,6 +821,19 @@ do -- O1190: "!tester xp": the bonuses of the day and what the bot's own kills g
 	check(a:find('"kills":2', 1, true) and a:find('"base":250', 1, true) and a:find('"got":400', 1, true), "xp: only its monster kills: " .. a)
 	check(a:find('"stage":180', 1, true) and a:find('"name":"Blood Moon","xp":1.5', 1, true) and a:find('"name":"Loot Frenzy","xp":1', 1, true)
 		and a:find('"name":"Weekend Ritual","xp":1.25', 1, true), "xp: the stage and the events: " .. a)
+	do -- O1300 (v102): the kills by monster, for the story bots only
+		local realStory = H.storyWalk
+		local chit = {isMonster = function() return true end, getName = function() return "Chitterkin" end}
+		T.xpGot(tester, chit, 100, 50)
+		T.xpGot(tester, chit, 100, 50)
+		H.storyWalk = function() return false end
+		talks["!tester"].onSay(tester, "!tester", "xp")
+		check(not last(tester):find('"by"', 1, true), "xp: no list outside the story: " .. last(tester))
+		H.storyWalk = function() return true end
+		talks["!tester"].onSay(tester, "!tester", "xp")
+		check(last(tester):find('"by":{"chitterkin":2}', 1, true), "xp: the kills by monster: " .. last(tester))
+		H.storyWalk = realStory
+	end
 	local stranger = creature(990, "Somebody", {})
 	stranger.getGuid = function() return 5 end
 	T.xpGot(stranger, mon, 300, 100)
@@ -3981,6 +4046,14 @@ do
 	fgrid["5001,60,7"] = {aid = H.PORTAL_AID}
 	talks["!tester"].onSay(jt, "!tester", "journey #307")
 	check(last(jt):find('"zone":"other"', 1, true) and last(jt):find('"portal":{"x":5001', 1, true), "journey state at a hunt: the town portal beside the bot")
+	check(not last(jt):find('"town"', 1, true), "journey: a portal of somebody else is not the tester's own pair")
+	local savedTown = ChaosTownPortal
+	function jt:getGuid() return 7001 end
+	ChaosTownPortal = {pairs = {[jt:getGuid()] = {field = {x = 5001, y = 60, z = 7}, back = {x = 51, y = 50, z = 7}, owner = 1}}}
+	talks["!tester"].onSay(jt, "!tester", "journey #308")
+	check(last(jt):find('"town":{"back":{"x":51,"y":50,"z":7},"field":{"x":5001,"y":60,"z":7}}', 1, true), "journey: both sides of the tester's own pair: " .. last(jt))
+	ChaosTownPortal = savedTown
+	check(HELPER_VERSION >= 100, "the helper is version 100 or later (O1266: the tester's own Town Portal pair)")
 	wolf.pos = {x = 5003, y = 60, z = 7}
 	talks["!tester"].onSay(jt, "!tester", "journey #310")
 	check(last(jt):find('"monster":{"dist":3,"level":5,"name":"wolf"', 1, true) and last(jt):find('"crowd":1', 1, true) and not last(jt):find('"hot"', 1, true),
@@ -6503,6 +6576,12 @@ do
 	check(row.hp == 25 and row.dist == 3 and row.res.holy == -15 and row.onMe == true, "a foe row: health percent, distance, resists, on me")
 	local row2 = H.foeRow({name = "Rat", id = 8, hp = 1, max = 0, x = 10, y = 9, z = 7, elements = nil, target = 9}, {x = 10, y = 10, z = 7}, 3)
 	check(row2.hp == 0 and row2.onMe == nil and next(row2.res) == nil, "a foe of no max health, not on me")
+	check(H.foeRow({name = "Rat", id = 8, hp = 1, max = 1, x = 1, y = 1, z = 7, level = 12}, {x = 1, y = 1, z = 7}, 3).lvl == 12, "O1266: a foe row has the monster's level")
+	check(H.foeRow({name = "Rat", id = 8, hp = 1, max = 1, x = 1, y = 1, z = 7, unseen = true}, {x = 1, y = 1, z = 7}, 3).unseen == true
+		and row.unseen == nil, "O1266: a foe row says when the bot cannot see the monster")
+	local held = {[1] = 5, [2] = 7, [9] = 40}
+	local stock = H.stockRow(function(id) return held[id] end, {1, 2, 3}, {9}, 620)
+	check(stock.hp == 12 and stock.mp == 40 and stock.gold == 620, "O1266: the stock of every potion tier and the gold")
 end
 
 -- F2: the lane of the new spells probe: the bot's own tile when it is open (no teleport, no stair-hop pacify), a teleport named

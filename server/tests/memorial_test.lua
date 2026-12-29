@@ -436,6 +436,19 @@ eq(X.rows[503].fallen, 1, "another modal is ignored")
 -- the way in: the portal in the capital leads to the plaza's arrival
 check(livePlaza and moves[1] and moves[1].t == "stepin" and moves[1].aids[1] == 47944, "the portal's step-in event")
 XC.plaza.portal = {x = 1040, y = 2039, z = 7}
+do -- O1290: a map without the plaza gets no portal, and one that stands there already sends the player back
+	local key = (1000 + XC.plaza.arrival[1]) .. "," .. (2000 + XC.plaza.arrival[2]) .. ",7"
+	local kept = tiles[key]
+	tiles[key] = nil
+	eq(X.placePortal(), false, "no plaza on the map: no portal")
+	eq(#tiles["1040,2039,7"].items, 0, "nothing on its tile")
+	local lost = mkPlayer("Lost", 778)
+	function lost:teleportTo(pos) self.pos = pos end
+	function lost:getPlayer() return self end
+	moves[1].onStepIn(lost, {}, Position(1040, 2039, 7), Position(1040, 2038, 7))
+	check(lost.pos and lost.pos.x == 1040 and lost.pos.y == 2038, "an old portal sends the player back to the tile it came from")
+	tiles[key] = kept
+end
 globals.ChaosMemorialTick.onThink(60000)
 local portal = tiles["1040,2039,7"].items[1]
 check(portal and portal.id == 1387 and portal.aid == 47944, "the portal is placed")

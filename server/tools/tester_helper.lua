@@ -188,11 +188,11 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 98
+HELPER_VERSION = 102
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
-T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit} (the answer `info` carries it)
+T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit, weapon} (the answer `info` carries it)
 T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
 
@@ -262,6 +262,9 @@ local function info(player)
 		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
+		if line == "health" and id then
+			data.potions.health_level = H.potionLevel(id, ever) -- O1266: what it heals goes by the potion it holds, not by its own level
+		end
 	end
 	for _, e in ipairs(ever) do
 		if (e.tier or 1) <= 1 then -- the starting flasks; the O245 tiers share their key
@@ -442,7 +445,9 @@ function T.foeRows(player)
 			local mt = c:getType()
 			local tgt = c:getTarget()
 			return H.foeRow({name = c:getName(), id = c:getId(), hp = c:getHealth(), max = c:getMaxHealth(), x = cp.x, y = cp.y, z = cp.z,
-				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil}, here, player:getId())
+				elements = mt and mt.getElementList and mt:getElementList() or {}, target = tgt and tgt:getId() or nil,
+				unseen = H.storyWalk() and not player:canSeeCreature(c) or nil, -- O1266 (v101): invisible, a person has nothing to click
+				level = Chaos and Chaos.monsterHuntingLevel and Chaos.monsterHuntingLevel(c, 0) or nil}, here, player:getId())
 		end)
 		if ok and row then
 			rows[#rows + 1] = row
@@ -451,6 +456,9 @@ function T.foeRows(player)
 	table.sort(rows, function(a, b) return a.dist < b.dist or (a.dist == b.dist and a.id < b.id) end)
 	return rows
 end
+
+-- the potion tiers a story bot buys (tester_worldwalk.py POTION_TIERS)
+T.storyPotions = {health = {7618, 7588, 7591, 8473, 26031}, mana = {7620, 7589, 7590, 26029}}
 
 -- O1053: "!tester foes": those monsters and its own conditions
 function commands.foes(player)
@@ -463,7 +471,26 @@ function commands.foes(player)
 			conds[#conds + 1] = name
 		end
 	end
-	tell(player, "foes", {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION})
+	local out = {foes = rows, conds = conds, hp = player:getHealth(), max = player:getMaxHealth(), v = HELPER_VERSION}
+	if H.storyWalk() then -- O1266 (v99): what it aims at, the damage it dealt so far and what it holds, for the record of each retreat
+		local aim = player:getTarget()
+		out.aim = aim and aim:getId() or nil
+		local function has(ct) -- apart from conds: those are what the bot cures
+			local okC, on = pcall(function() return ct and player:getCondition(ct) ~= nil end)
+			return okC and on == true
+		end
+		out.shield, out.slow = has(CONDITION_MANASHIELD), has(CONDITION_PARALYZE)
+		for _, r in ipairs(rows) do
+			local m = Monster(r.id)
+			if m then
+				m:registerEvent("TesterHelperDealt") -- an area spell hits more than the target the loop aimed at
+			end
+		end
+		local row = T.dealt and T.dealt[player:getId()]
+		out.dealt = row and row.other + row.boss or 0
+		out.stock = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
+	end
+	tell(player, "foes", out)
 end
 
 -- O1190 (v95): "!tester xp": the experience bonuses the bot plays under, read and never changed: the stage of its level, the events of
@@ -496,6 +523,11 @@ function T.xpGot(player, source, exp, rawExp)
 	T.xpGain[player:getGuid()] = g
 	if base and base > 0 then -- a kill whose base is unknown is in neither sum: the ratio stays true
 		g.kills, g.base, g.got = g.kills + 1, g.base + base, g.got + exp
+		local okN, name = pcall(function() return source:getName():lower() end)
+		if okN then -- O1300 (v102): the kills by monster
+			g.by = g.by or {}
+			g.by[name] = (g.by[name] or 0) + 1
+		end
 	end
 	return exp
 end
@@ -528,6 +560,7 @@ function commands.xp(player)
 	end
 	local g = T.xpGain[player:getGuid()] or {}
 	out.kills, out.base, out.got = g.kills or 0, math.floor(g.base or 0), math.floor(g.got or 0)
+	out.by = H.storyWalk() and g.by or nil
 	tell(player, "xp", out)
 end
 
@@ -3443,6 +3476,9 @@ local function journeyProbe(player, opts)
 	end
 	local near = H.journeyFind(function(x, y, z) return journeyTile(x, y, z, true) end, pos, 4, H.journeyIsPortal)
 	probe.portal = near and {x = near.x, y = near.y, z = near.z} or nil
+	-- O1266 (v100): the tester's own open pair, both sides (the return portal beside the temple has another action id)
+	local pair = ChaosTownPortal and ChaosTownPortal.pairs and player.getGuid and ChaosTownPortal.pairs[player:getGuid()]
+	probe.town = pair and {field = pair.field, back = pair.back} or nil
 	if zone == "other" then
 		local list, around = {}, 0
 		for _, c in ipairs(Game.getSpectators(ppos, false, false, J.sight, J.sight, J.sight, J.sight) or {}) do
@@ -5575,6 +5611,50 @@ function T.starterKit(player)
 	return true
 end
 
+-- a story bot of Act I starts at level 15 (LT_STORY_ACT 1). A player of that level has the weapon of retention_loot.lua's first unique (their
+-- 150th kill); the game leaves tester bots out of it. The game's own rule and list choose it here: firstUniqueStep on the last kill, pickUnique.
+-- -> {id, name, atk, worn, why}, nil in any other run
+function T.firstUnique(player, bag)
+	if not H.storyWalk() or os.getenv("LT_STORY_ACT") ~= "1" then
+		return nil
+	end
+	local C, cfg = rawget(_G, "RetentionLootCore"), rawget(_G, "ChaosRetentionLootConfig")
+	if not C or not cfg or not cfg.firstUnique or not ChaosUniqueByName or not ChaosMakeUnique then
+		return {why = "no first unique on this server"}
+	end
+	if C.firstUniqueStep(cfg, (tonumber(cfg.firstUnique.kills) or 150) - 1, player:getLevel(), false) ~= "give" then
+		return {why = "the rule gives none at level " .. player:getLevel()}
+	end
+	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
+	local item = entry and Game.createItem(entry.id, 1)
+	if not item then
+		return {why = "no first unique for the class"}
+	end
+	ChaosMakeUnique(item)
+	local out = {id = entry.id, name = entry.name, atk = item:getAttribute(ITEM_ATTRIBUTE_ATTACK)}
+	local slot, old = CONST_SLOT_LEFT, nil -- the hand of the kit's weapon, else the left one
+	for _, s in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
+		local held = player:getSlotItem(s)
+		if held and H.HAND_WEAPON_TYPES[ItemType(held:getId()):getWeaponType()] then
+			slot, old = s, held
+			break
+		end
+	end
+	if old and (not bag or old:moveTo(bag) == false) then
+		out.why = "the kit weapon stayed in the hand"
+	else
+		local rv = player:addItemEx(item, false, slot)
+		out.worn = rv == RETURNVALUE_NOERROR
+		if not out.worn then
+			out.why = "not worn: " .. tostring(rv)
+		end
+	end
+	if not out.worn and bag then
+		bag:addItemEx(item)
+	end
+	return out
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -5605,6 +5685,10 @@ local function supplies(player)
 		if id and not player:getSlotItem(slot) then
 			player:addItem(id, 1, false, 1, slot) -- the plain item: no ChaosMakeUnique
 		end
+	end
+	if supply then
+		local okW, weapon = pcall(T.firstUnique, player, bag)
+		supply.weapon = okW and weapon or not okW and {why = tostring(weapon)} or nil
 	end
 	for _, s in ipairs(SUPPLIES) do
 		if bag then
@@ -6049,9 +6133,9 @@ end
 -- ---------------------------------------------------------------- targets
 local function nearestMonster(player)
 	local pos = player:getPosition()
-	local list = {}
+	local list, story = {}, H.storyWalk()
 	for _, c in ipairs(Game.getSpectators(pos, false, false, RANGE, RANGE, RANGE, RANGE)) do
-		if c:isMonster() then
+		if c:isMonster() and not (story and not player:canSeeCreature(c)) then -- O1266 (v101): the engine drops an invisible target
 			list[#list + 1] = {pos = c:getPosition(), health = c:getHealth(), owned = c:getMaster() ~= nil, id = c:getId(), c = c}
 		end
 	end
@@ -6279,7 +6363,9 @@ local function handRow(item)
 		local ok, v = pcall(function() return ChaosCrafting.levelOf(item) end)
 		ilvl = ok and tonumber(v) or 0
 	end
-	return {id = item:getId(), cid = it:getClientId(), wt = wt, il = ilvl, sc = pieceScore(item, it), two = math.floor(bits / 2048) % 2 == 1}
+	local atk = H.storyWalk() and tonumber(item:getAttribute(ITEM_ATTRIBUTE_ATTACK)) or 0 -- v101: a unique's own attack, not its base item's
+	return {id = item:getId(), cid = it:getClientId(), wt = wt, il = ilvl, sc = pieceScore(item, it), two = math.floor(bits / 2048) % 2 == 1,
+		atk = atk > 0 and atk or nil}
 end
 
 function H.handRows(bag)
