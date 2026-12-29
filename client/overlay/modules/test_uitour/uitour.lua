@@ -765,41 +765,81 @@ local function activityItemCount(window, id)
   return count
 end
 
-local function modeStageTour(view, done)
-  local steps = {
-    {module = 'game_descent', id = 'descentWindow', shot = 'ember_descent_stage', label = 'craftLine',
-      loot = {'rewardStrip'}, close = 'hideWindow'},
-    {module = 'game_infinitytower', id = 'infinityTowerWindow', shot = 'infinity_tower_stage',
-      label = 'descriptionLabel', loot = {'podiumContents1', 'podiumContents2', 'podiumContents3'}, close = 'hide'},
-  }
-  local i = 0
-  local function nextMode()
-    i = i + 1
-    local step = steps[i]
-    if not step then return done() end
-    local mod = modules[step.module]
+local function assertStageActor(stage, look)
+  local actor = stage:getChildById('actor')
+  assert(actor:isVisible() == g_things.isValidDatId(look, ThingCategoryCreature), 'wrong stage actor visibility')
+  if actor:isVisible() then assert(actor:getOutfit().type == look, 'wrong stage outfit') end
+end
+
+local function towerStageTour(view, done)
+  local mod = modules.game_infinitytower
+  local function get(id)
+    local window = rootWidget:recursiveGetChildById('infinityTowerWindow')
+    return window and window:recursiveGetChildById(id)
+  end
+  local function loaded()
     mod.toggle()
     waitFor(function()
-      local w = rootWidget:recursiveGetChildById(step.id)
-      local label = w and w:recursiveGetChildById(step.label)
-      if not (w and w:isVisible() and label and label:getText() ~= '') then return false end
-      for _, id in ipairs(step.loot) do
-        if activityItemCount(w, id) == 0 then return false end
-      end
-      return true
+      local label = get('loadingLabel')
+      local slot = get('milestoneItem1')
+      return label and not label:isVisible() and slot and slot:getChildById('item'):getItemId() > 0
+        and get('nextStageReward'):getText() ~= '' and get('seasonTab'):getText() ~= tr('Season')
     end, 12000, function()
-      -- Wait for the first-open help before closing it and taking the screenshot.
-      later(400, function()
+      later(450, function()
         hideById('howWindow')
-        holdStill(view, step.shot, 'activity stage and its existing controls', function()
-          mod[step.close]()
-          later(250, nextMode)
+        assertStageActor(get('towerInformation'), 557)
+        holdStill(view, 'infinity_tower_stage', 'tower stage with all milestones loaded', function()
+          mod.selectTab('season')
+          later(200, function()
+            local w = rootWidget:recursiveGetChildById('infinityTowerWindow')
+            for i = 1, 3 do
+              assert(activityItemCount(w, 'podiumContents' .. i) > 0, 'missing podium loot')
+            end
+            assert(get('seasonLabel'):getText() ~= '', 'missing season details')
+            holdStill(view, 'infinity_tower_season', 'season and the three real chest rewards', function()
+              mod.selectTab('tower')
+              mod.hide()
+              done()
+            end)
+          end)
         end)
       end)
-    end, function() error(step.id .. ' did not open with its description') end)
+    end, function() error('tower did not finish loading every visible reward') end)
   end
+  if view.id ~= 'desktop' then return loaded() end
+  mod.show() -- render the real window without starting the server query until after the still
+  later(450, function()
+    hideById('howWindow')
+    assert(get('loadingLabel'):isVisible() and not get('rewardPanel'):isVisible(), 'rewards visible during loading')
+    assert(not get('milestoneItem1'), 'placeholder milestone created')
+    holdStill(view, 'infinity_tower_loading', 'no rewards before the server response', function()
+      mod.hide()
+      loaded()
+    end)
+  end)
+end
+
+local function modeStageTour(view, done)
+  local mod = modules.game_descent
   closeStrayWindows()
-  nextMode()
+  mod.toggle()
+  waitFor(function()
+    local w = rootWidget:recursiveGetChildById('descentWindow')
+    return w and w:isVisible() and activityItemCount(w, 'rewardStrip') > 0
+      and w:recursiveGetChildById('roomTrack'):getChildCount() >= 9
+  end, 12000, function()
+    later(450, function()
+      hideById('howWindow')
+      local w = rootWidget:recursiveGetChildById('descentWindow')
+      assertStageActor(w:recursiveGetChildById('descentStage'), 2111)
+      local rows = w:recursiveGetChildById('lines')
+      assert(rows:getChildCount() == 7 and rows:getChildByIndex(4):getChildById('value'):getText() ~= '', 'missing record values')
+      holdStill(view, 'ember_descent_stage', 'descent stage, records and room track', function()
+        mod.hideWindow()
+        later(250, function() towerStageTour(view, done) end)
+      end)
+    end)
+  end, function() error('descent did not open with real rewards and room track') end)
 end
 
 local function slaughterStageTour(view, done)
@@ -812,6 +852,9 @@ local function slaughterStageTour(view, done)
       assert(w:getChildById('tabs'):getChildById(board):isChecked(), 'wrong ranking tab')
       assert(w:getChildById('enter'):isVisible(), 'the entry button is missing')
       assert(w:getChildById('scene'):getWidth() > 450, 'the activity stage is too narrow')
+      assert(w.howButton and w.howButton:isVisible(), 'Slaughtering Grounds is missing its help button')
+      assertStageActor(w:getChildById('scene'), 244)
+      hideById('howWindow')
       holdStill(view, name, 'Slaughtering Grounds stage and ranking', following)
     end)
   end
