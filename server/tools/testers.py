@@ -2186,6 +2186,7 @@ class ExploreIO(JourneyIO):
             back = TC.foot_retreat_steps(trail)
             start = getattr(bot, 'last_pos', None)
         self.retreating, self.chase_steps = True, []
+        bot.falling_back = True
         note = TC.retreat_note(why, start, bot, self.foes_now(), now)   # O1266
         gone, again = 0, 0
         lost = self.lost_fight()
@@ -2265,7 +2266,7 @@ class ExploreIO(JourneyIO):
                 elif self.alive():
                     self.step_note('retreat hold ' + why, getattr(bot, 'last_pos', None))
         finally:
-            self.returning = self.retreating = False
+            self.returning = self.retreating = bot.falling_back = False
             bot.rest_potion = 0
         if not gone:
             if not self.alive():
@@ -3516,6 +3517,7 @@ class TesterBot(LT.Bot):
     overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
     overrun_why = 'overrun'   # ... and the rule that said so: 'overrun', 'doomed' or 'shield lost'
     pack_rec = None     # O1266: TC.pack_push
+    falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
     hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard
     mana_hist = None   # O1010: (time, mana percent) of the last stats packets (TC.mana_push): the shield's fall the flee rule measures
     shield_lapsed = False   # O1010: the shield is let lapse (no mana potion, under TC.SHIELD_DROP): logged once until it is kept again
@@ -3660,7 +3662,7 @@ class TesterBot(LT.Bot):
             self.helper[hk] = data
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
-                self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data)   # O1266
+                self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data, self.falling_back)   # O1266
                 if isinstance(data.get('stock'), dict):
                     self.stock_seen = data['stock']   # the last one is what it held when the run ended, whatever ended it
             elif hk == 'death':
@@ -4145,7 +4147,8 @@ class TesterBot(LT.Bot):
                 if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, pot_level, on):
                     self.overrun_at, self.overrun_why = now, 'shield lost'
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
-                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes)
+                f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes,
+                TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))
             if line:
                 self.results.log(self, 'do', line)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
@@ -4232,6 +4235,8 @@ class TesterBot(LT.Bot):
             mp = '' if why != 'mana' or self.mana is None or not self.mana_max else ', %d %% mana' % (100 * self.mana // max(1, self.mana_max))
             hs = TC.hit_summary(getattr(self, 'hits', None), now)   # O1010: who hit it and how hard (live ltww6 had no word of it)
             at = ' at %s,%s,%s' % tuple(self.last_pos) if continuous and getattr(self, 'last_pos', None) else ''
+            if last:   # O1266: the numbers the rule saw
+                hs += '; ' + TC.flee_numbers(self, now, TWW.health_potions_left(self))
             self.results.log(self, 'do', 'flee at %d %% health%s (%s%s; %s)%s' % (self.health, at, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:

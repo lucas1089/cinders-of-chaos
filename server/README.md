@@ -13080,8 +13080,8 @@ What the bot does now:
   - It flees at once (`doomed`) with 8 or more on it, more damage than its potion can heal at its level, and health for less than
     `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health. Over 50 % the mean of 10 s must be over the cure too, while its
     potions last `DOOM_STOCK` 60 s: in the next 150 min run a peak of 3 s sent it home at 64 and 74 % health, with 89 and 73 damage a second
-    against a cure of 155, and the third flee ended its way to the Minas. A nest that wakes is left 1 to 5 s later than before, alive in the
-    test up to 300 a second. The flee's reason is the rule: `overrun`, `doomed` or `shield lost`.
+    against a cure of 155, and the third flee ended its way to the Minas. A peak over `DOOM_PEAK` 1.1 times the cure sends it home all the same: a
+    nest of 200 to 300 a second is left at most 0.25 s later than by the peak alone, one of 174 at most 0.5 s. The flee's reason is the rule: `overrun`, `doomed` or `shield lost`.
 - **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
   potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
   The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
@@ -13115,12 +13115,19 @@ What the bot does now:
   (`Creature::onThink`). The bots clicked those too. Now the helper (v101) marks them `unseen` and neither the bot nor the helper's loop aims at them;
   they still count as monsters on the bot. `fight_aim` says why there was no target: `went unseen` (its last one is invisible), `all unseen`,
   `some unseen`, or plain `none`.
+- **The way to the hunt of `level_gate`.** From the temple (a flee, a death, a restock) the gate now rides a waypoint to its hunt (`seal_ride`) as every
+  other way does, and a restock in it leads back to that hunt, not to the zone above the bot's level. In the run of 2026-12-29 the Warrior (level 19
+  of 24) and the Ranger (66 of 67) walked.
 - **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
 
 **The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and
 the monsters near (name, level, health, distance, on the bot) as it began and as its rest ended, and every cause the rest did not end well.
 A line "pack minute" gives, for each minute with a monster on it, the most of them, the most damage a second, its casts (area of all, cures) and
-its potions. A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
+its potions, then the damage it dealt and the seconds with a monster on it, in the fight and in the retreat with its rest, the peak of 3 s and how often
+it had no target, by reason. A line "loot weapon"
+(`loot_weapons`, under level 40, read at each new level) names each weapon in the backpack, its attack and level, and whether it beats the one in the
+hand; the bot does not wear it, and no shop sells a weapon before the Gambler opens at 40. The line of a last-resort flee has the numbers of its rule: peak of 3 s, mean of 10 s, cure, most health, health potions.
+A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
 
 ### World walk on a wide stair (O1017)

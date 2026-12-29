@@ -3733,6 +3733,7 @@ _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
 _vb.overrun_at, _vb.overrun_why = 1001.0, 'doomed'
 _vb.keep_alive(1001.5)
 eq((_vb.last_resort[1], '(doomed' in _vr.activity.getvalue()), ('doomed', True), 'the other rule has its own name')
+ok('; peak of 3 s ' in _vr.activity.getvalue() and 'cure ' in _vr.activity.getvalue() and '556 most health' in _vr.activity.getvalue(), 'the line has the numbers of the rule: ' + _vr.activity.getvalue()[-300:])
 _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
 _vb.overrun_at = 990.0
 _vb.keep_alive(1000.1)

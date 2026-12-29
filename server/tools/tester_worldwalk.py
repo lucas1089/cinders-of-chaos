@@ -2022,6 +2022,35 @@ def story_health(bot, held):
     return min(held, getattr(bot, 'health_strong', held))
 
 
+async def loot_weapons(io, state):
+    """O1266, a record only: each weapon the backpack holds at a new level under the Gambler's gate, against the one in the hand. No shop sells a
+    weapon before TX.GAMBLE_MIN and the bot does not wear loot there; the log says whether a person would have. -> the new rows"""
+    bot, level = bot_of(io), getattr(bot_of(io), 'level', None)
+    if not isinstance(level, int) or level >= TX.GAMBLE_MIN or not io.alive():
+        return []
+    found, _ = await TX.found_look(io)
+    hands = (found or {}).get('hands')
+    if not isinstance(hands, dict):
+        return []
+    cls, seen, out = getattr(bot, 'cls', None), state.setdefault('loot_seen', set()), []
+    power, stats = TX.weapon_power_fn(io, cls) or (lambda row: None), TX.weapon_numbers(io)
+    worn = TX.hand_weapon(hands)
+    for row in hands.get('bag') or []:
+        if not isinstance(row, dict) or row.get('id') in seen or worn and row.get('id') == worn.get('id'):
+            continue
+        seen.add(row.get('id'))
+        need = next((n for n in range(1, 301) if TX.equip_fitter(io, cls, n)(row)), None)
+        out.append({'level': level, 'id': row.get('id'), 'attack': (stats.get(row.get('id')) or {}).get('attack'), 'power': power(row), 'need': need,
+                    'hand': (worn or {}).get('id'), 'hand_power': power(worn) if worn else None,
+                    'better': need is not None and need <= level and TX.weapon_better(row, (worn or {}).get('il'), power, power(worn) if worn else 0, 'il')})
+    state.setdefault('loot_weapons', []).extend(out)
+    log = getattr(getattr(bot, 'results', None), 'log', None)
+    for w in out if callable(log) else ():
+        log(bot, 'do', 'loot weapon: item %(id)s, attack %(attack)s, power %(power)s, from level %(need)s; in the hand item %(hand)s, power %(hand_power)s: ' % w
+            + ('a person would change' if w['better'] else 'no better'))
+    return out
+
+
 async def story_tree(io, state):
     """O1048: the free passive points of the story bot, spent as a person does in the Auto build window (autobuildApply, mode add, no
     cost): the Defense build first, what is left on the damage build (tester_checks.gear_tree / gear_tree_rest). Once per level gained.
@@ -2031,6 +2060,7 @@ async def story_tree(io, state):
     if not isinstance(level, int) or level <= state.get('tree_level', 0) or not hasattr(io, 'request') or not io.alive():
         return None
     state['tree_level'] = level
+    await loot_weapons(io, state)
     g = {'notes': []}
     await TX.gear_tree(io, g)
     if io.alive():
@@ -2062,6 +2092,11 @@ async def level_gate(io, ex, state, t, record):
     finally:
         state['gating'] = False
         crowd_leave(key, name)
+
+
+def grind_goal(t, p):
+    """the target of the level gate's own ways: a spot of its hunt"""
+    return dict(t, kind='spot', x=p[0], y=p[1], z=p[2])
 
 
 async def _level_gate(io, ex, state, t, record, name, key):
@@ -2132,7 +2167,8 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
                 record.pop('held', None)   # the trip now owns this read
                 record.setdefault('restocks', []).append(trip)
-                how = await town_trip(io, ex, state, t, hunt_shop(shop, state, bot), trip, held)
+                back = min(spots, key=lambda q: (q[2] != here[2], cheb(q, here), q))   # O1266: back to this hunt, not to the zone above its level
+                how = await town_trip(io, ex, state, grind_goal(t, back), hunt_shop(shop, state, bot), trip, held)
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
@@ -2144,6 +2180,13 @@ async def _level_gate(io, ex, state, t, record, name, key):
         todo = round_left(todo, floor, empty, io.now())
         slot, n = crowd_of(key, name)
         p = crowd_pick(sorted(todo), here, slot, n, empty=empty, now=io.now(), full=floor)
+        # O1266: from the temple (a flee, a death, a restock) to the hunt by a waypoint: the Warrior at level 19 of 24 and the Ranger at 66 of 67 walked
+        if await seal_ride(io, ex, state, grind_goal(t, p)):
+            record['rides'] = record.get('rides', 0) + 1
+            todo = []
+            continue
+        if last_resort(io):
+            return 'grind fled'
         todo.remove(p)
         how, low = await hunt_leg(io, ex, state, t, p, floor, empty, record, held, dry)
         if last_resort(io):

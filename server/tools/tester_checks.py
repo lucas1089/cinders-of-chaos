@@ -16035,6 +16035,12 @@ def set_weapon_stats(stats):
     WEAPON_STATS[0] = stats
 
 
+def weapon_numbers(io):
+    """{item id: its numbers} of the server's weapon files (tester_weapons.load_weapon_stats), {} without them"""
+    getter = getattr(io, 'weapon_stats', None)
+    return (getter() if callable(getter) else None) or WEAPON_STATS[0] or {}
+
+
 def weapon_power_fn(io, cls):
     """the function that says what a weapon row is worth to the class's spells (None for a row it cannot tell), or None when the bot has no weapon files
     or the class has no rule: the pick then goes by item level as before O665"""
