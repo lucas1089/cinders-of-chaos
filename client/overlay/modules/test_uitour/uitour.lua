@@ -1239,6 +1239,40 @@ end
 local function start()
   local fs = rawget(_G, 'ChaosFirstStart')
   waitFor(function() return not (fs and fs.blocking and fs.blocking()) end, 60000, function()
+    if cfg.only and cfg.only.locale_switch then
+      local function link()
+        return rootWidget:recursiveGetChildById('chaosLangLink')
+      end
+      if not g_settings.getBoolean('uitour-o1270-selected', false) then
+        assert(ChaosLocale.lang == 'en', 'the probe must start in English')
+        waitFor(link, 10000, function()
+          local menu = ChaosLocale.showMenu(link())
+          for _, option in ipairs(menu:getChildren()) do
+            local ok, label = pcall(function() return option:getText() end)
+            if ok and label:find(ChaosLocale.name('pt-BR'), 1, true) then
+              g_settings.set('uitour-o1270-selected', true)
+              log('choosing Portuguese through the login language menu')
+              return signalcall(option.onClick, option)
+            end
+          end
+          error('Portuguese was not offered on the login language menu')
+        end, function() T.finish('login language menu missing') end)
+        return
+      end
+      assert(ChaosLocale.lang == 'pt-BR', 'normal selection did not persist')
+      waitFor(link, 10000, function()
+        local splash = rootWidget:recursiveGetChildById('chaosPressKey')
+        log('login language after reload: ' .. link():getText())
+        log('login splash after reload: ' .. splash:getChildById('text'):getText())
+        assert(link():getText() == ChaosLocale.buttonText(), 'login link still shows the previous language')
+        screenStills(L.SCREENS.login, 'after normal language selection', function()
+          login(function()
+            screenStills(L.SCREENS.charlist, 'Portuguese character list', function() T.finish('ok') end)
+          end)
+        end)
+      end, function() T.finish('login was not rebuilt') end)
+      return
+    end
     if language then assert(ChaosLocale.set(language, true)) end
     log('ready')
     screenStills(L.SCREENS.login, 'login screen', function()
