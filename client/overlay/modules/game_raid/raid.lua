@@ -12,6 +12,7 @@ local V = RaidView
 
 local window, hud, callout
 local info, journal, journalCur
+local viewportWidth, viewportHeight
 local journalRequested = false
 local tab = 'lock'
 local bossTab = 1
@@ -89,7 +90,7 @@ local function placeRaidBoss()
   local rect = RaidStage.actor(stage.bossKey, compact, stage:getWidth(), stage:getHeight())
   if rect and g_things and stage.bossKey == 'hexmaw' then
     local thing = g_things.getThingType(rect.look, ThingCategoryCreature)
-    if thing and thing:getWidth() == 2 and thing:getHeight() == 2 then
+    if thing then
       local pixels = thing:getExactSize(0, math.min(2, thing:getNumPatternX() - 1), 0, 0, 0)
       rect = RaidStage.actor(stage.bossKey, compact, stage:getWidth(), stage:getHeight(), pixels)
     end
@@ -318,11 +319,13 @@ local function onInfo(d)
   if not window:isVisible() then
     child(window, 'message'):setText('')
     journalRequested = false
-    window:show()
     local width, height = rootWidget:getWidth(), rootWidget:getHeight()
-    local w, h = math.min(1160, width - 20), RaidStage.windowHeight(height)
-    window:setSize({width = w, height = h})
-    window:setPosition({x = math.floor((width - w) / 2), y = math.floor((height - h) / 2)})
+    if viewportWidth ~= width or viewportHeight ~= height then
+      viewportWidth, viewportHeight = width, height
+      local w, h = math.min(1160, width - 20), RaidStage.windowHeight(height)
+      window:setRect({x = math.floor((width - w) / 2), y = math.floor((height - h) / 2), width = w, height = h})
+    end
+    window:show()
   end
   render()
   window:raise()
