@@ -251,6 +251,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_topbar_icons_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art.py --check  # prints, glows and foot marks of game_cosmeticfx (O499)
           /tmp/fxenv/bin/python -I client/tools/gen_questguide_art.py --check  # the quest guide wisp, its edge arrows and floor marks (O890)
+          /tmp/fxenv/bin/python -I client/tools/gen_waymap_art.py --check  # world map of the waypoint window (O1210)
           /tmp/fxenv/bin/python -I client/tools/gen_mapmarker_art.py --check  # map marker icons and the quest marks over NPC heads (O415, O1031)
           /tmp/fxenv/bin/python -I client/tools/gen_debuff_icons.py --check  # the debuff icons under the monster bars (O944)
           /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art.py --check  # chest presence strips of game_chestshow (O1032)
@@ -260,6 +261,8 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_orbit_art.py --check  # orbiting aura strips of game_cosmeticfx (O927)
           /tmp/fxenv/bin/python -I client/tools/gen_orbit_art_test.py
+          /tmp/fxenv/bin/python -I client/tools/gen_status_art.py --check  # shield and burn of the status layer, game_statusfx (O1212)
+          /tmp/fxenv/bin/python -I client/tools/gen_status_art_test.py
           /tmp/fxenv/bin/python -I client/tools/sprites/clean_wing_shadows_test.py  # the baked ground shadow of the wings (O508, pair 64)
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_test.py  # code-drawn wings (O581, O583): the drawing rules, the 121 designs, the pair step on a synthetic pair, the torso rule
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_drawn_wings_new_test.py  # the six code-drawn wings as new wings looks 3555-3560 of pair 78 (O581 phase 2): table rules, sums, anchors, the server ids file, build-new / live-new on a synthetic pair, a pair that is not pair 77 refused
@@ -341,6 +344,10 @@ jobs:
       - name: 'Bot live map tiles (O727): gen_bot_map_tiles.py on a synthetic world map, items folder and swatch atlas (the pyramid, the swatch order, big swatches across a tile edge, the zoom levels, the pointer)'
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_bot_map_tiles_test.py
+
+      - name: 'Map revealed in the beta (O1254): gen_revealed_map.py on a synthetic world map and items folder (the explored minimap file, the pointer, the skip)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_revealed_map_test.py
 
       - name: Website wiki art is up to date with the wiki data (gen_wiki_art.py)
         if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
@@ -1689,6 +1696,14 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I client/tools/flat_items_patch_test.py
 
+      - name: Held keys keep the diagonal (base patch 0277, O1232)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/held_diagonal_patch_test.py
+
+      - name: Dragging the passive tree without a layout pass (base patch 0278, O1233; needs g++)
+        if: env.CI_ALL == 'true'
+        run: python3 -I client/tools/pan_patch_test.py
+
       - name: Map atmosphere values and light map (C++; headers from base patches 0237 and 0238, O895)
         if: env.CI_ALL == 'true'
         run: |
@@ -2636,6 +2651,10 @@ jobs:
           python3 -I server/tools/log_text_patch_test.py
           python3 -I server/tools/tester_queue_patch_test.py
           python3 -I server/tools/forced_logout_patch_test.py
+
+      - name: A shop item is found by its look among the goods of the shop (server src-patch 0118, O1204)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/shop_item_look_patch_test.py
 
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
@@ -4509,6 +4528,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/tester_queue_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/shop_item_look_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
@@ -4555,6 +4575,8 @@ jobs:
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_info_lift.py --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Minimap swatch atlas matches the pair (gen_minimap_swatches.py build --check, O543, base patch 0197)
           /tmp/fxenv/bin/python -I chaos/client/tools/gen_minimap_swatches.py build --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
+          # Flat minimap colours match the pair (gen_minimap_swatches.py colours --check, O1254)
+          /tmp/fxenv/bin/python -I chaos/client/tools/gen_minimap_swatches.py colours "$RUNNER_TEMP/pair/Tibia.dat" --check
           # Wing centres match the pair (gen_wing_centres.py --check, base patch 0193)
           /tmp/fxenv/bin/python -I chaos/client/tools/sprites/gen_wing_centres.py --check "$RUNNER_TEMP/pair/Tibia.dat" "$RUNNER_TEMP/pair/Tibia.spr"
           # Pair 50 effect send offsets match the art (fit_pair50_offsets.py --check, O520)

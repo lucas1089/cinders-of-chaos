@@ -1766,6 +1766,7 @@ local function processKill(monster, corpse)
 			if ChaosMakeUnique then
 				local makeUnique = ChaosDropUnique or ChaosMakeUnique -- O1176: a drop comes unidentified
 				makeUnique(item)
+				if ChaosIdentify and ChaosIdentify.given then ChaosIdentify.given(owner, item) end -- O1204: the first one is explained
 			end
 			bonus[#bonus + 1] = "{" .. e.name .. "}"
 			local effect = globalByName(u.effect, u.fallbackEffect)

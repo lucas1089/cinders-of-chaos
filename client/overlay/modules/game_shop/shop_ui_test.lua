@@ -297,6 +297,19 @@ Widget.getTextSize = nil
 card.offerData.description = 'Week 2 text'
 card.onMousePress(card, nil, 1)
 
+-- the card's tooltip says what the offer is, and the card's own hover handler hands the hover on to it (O1242)
+do
+  local seen
+  local before = rawget(_G, 'g_tooltip')
+  rawset(_G, 'g_tooltip', { onWidgetHoverChange = function(w, hovered) seen = { w, hovered } end })
+  eq(card.props.tooltip:find('\n', 1, true) ~= nil, true, 'the tooltip has a line under the title')
+  card.onHoverChange(card, true)
+  eq(seen and seen[1] == card and seen[2], true, 'the tooltip handler gets the hover')
+  card.onHoverChange(card, false)
+  eq(seen[2], false, 'and its end')
+  rawset(_G, 'g_tooltip', before)
+end
+
 -- a card the coins do not reach
 local dear = sections[3].grid:getChildren()[2]
 dear.onMousePress(dear, nil, 1)

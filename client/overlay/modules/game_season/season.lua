@@ -122,7 +122,7 @@ local function showState()
   if mine.seasonal then
     text = tr('This character is a %s character. Milestones it reaches unlock their rewards for your whole account.', s.name or '')
   elseif mine.veteran then
-    text = tr('This character played a season and is a standard character now.')
+    text = tr('This character played a season and is now an Eternal character.')
   elseif mine.eligible then
     text = tr('This character can join %s: it starts over with nothing and plays only with %s characters until the end.', s.name or '', s.name or '')
   elseif s.status == 'active' then

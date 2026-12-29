@@ -606,6 +606,18 @@ def test_flow():
         check(rc == 3 and 'RESULT warn' in w.out and 'discord-bot' in w.out, 'apply: a failed bot install is a warning', w.out)
         os.remove(os.path.join(w.root, 'systemd', 'chaos-discordbot.service'))
 
+        # the beta's explored map (O1254) follows every update once its script is installed; a failure is a warning
+        reveal = os.path.join(w.server, 'data/scripts/chaos/revealmap.lua')
+        write(reveal, '-- x\n')
+        w.push('Map', {'server/deploy/discord_bot/bot.py': '# v4\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        check(rc == 0 and 'ctl revealmap-build' in w.calls and 'revealed map: up to date' in w.out,
+              'apply: revealmap-build after the update', w.out)
+        w.push('Map 2', {'server/deploy/discord_bot/bot.py': '# v5\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'STUB_BOT_FAIL': '1'})
+        check(rc == 3 and 'RESULT warn' in w.out and 'revealmap' in w.out, 'apply: a failed revealmap-build is a warning', w.out)
+        os.remove(reveal)
+
         # a broken engine: rolled back automatically
         good_commit = w.git('-C', w.repo, 'rev-parse', 'HEAD')
         w.release(48, 'BROKEN engine 48\n')

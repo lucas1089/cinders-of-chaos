@@ -393,6 +393,120 @@ local function panelTour(view, done)
   later(1300, step)
 end
 
+-- Explicit opt-in (number_font, O1204): Settings > Interface at the number font, a picture per choice of its combo box. The
+-- player's own choice comes back at the end.
+local function numberFontTour(view, done)
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  modules.client_chaos_options.openSettings('interface')
+  later(1300, function()
+    local body = rootWidget:recursiveGetChildById('pageInterface'):getChildById('body')
+    local preview, combo
+    local function find(w)
+      for _, c in ipairs(w:getChildren()) do
+        if c:getStyleName() == 'SetNumberPreview' then preview = c return end
+        find(c)
+      end
+    end
+    find(body)
+    assert(preview, 'Settings shows no number font preview')
+    for _, row in ipairs(preview:getParent():getChildren()) do
+      if row:getStyleName() == 'SetComboRow' then combo = row.control end
+    end
+    local saved = combo.currentIndex
+    body:ensureChildVisible(preview:getParent())
+    local i, last = 0, nil
+    local function step()
+      i = i + 1
+      if i > #combo.options then
+        combo:setCurrentIndex(saved)
+        modules.client_chaos_options.closeSettings()
+        return done()
+      end
+      combo:setCurrentIndex(i)
+      later(200, function()
+        local look = {}
+        for _, cell in ipairs(preview:getChildren()) do look[#look + 1] = cell.number:getFont() end
+        look = table.concat(look, ' ')
+        assert(#preview:getChildren() == 6 and look ~= last, 'the preview did not change on choice ' .. i)
+        last = look
+        holdStill(view, 'number_font_' .. i, look, step)
+      end)
+    end
+    step()
+  end)
+end
+
+-- the pointer rests on a widget for the picture: the engine reports its middle as the mouse, the widget gets its hover event
+-- (O1242). Gives back the function that ends it
+local function hoverOver(w)
+  local real = g_window.getMousePosition
+  local r = w:getRect()
+  local x, y = r.x + math.floor(r.width / 2), r.y + math.floor(r.height / 2)
+  g_window.getMousePosition = function() return {x = x, y = y} end
+  signalcall(w.onHoverChange, w, true)
+  return function()
+    if not w:isDestroyed() then signalcall(w.onHoverChange, w, false) end
+    g_window.getMousePosition = real
+  end
+end
+
+-- the first visible widget under `root` that `test` takes
+local function findWidget(root, test)
+  for _, w in ipairs(root:recursiveGetChildren()) do
+    if w:isVisible() and test(w) then return w end
+  end
+end
+
+-- pictures of the hover on the cards of the open NPC shop: a rune, a tool, an armour (the server answers with the tooltip)
+local function tradeHovers(view, done)
+  local names = {{'cinders_trade_hover_rune', 'Dispel Rune'}, {'cinders_trade_hover_tool', 'Rope'},
+    {'cinders_trade_hover_armor', 'Chain Armor'}}
+  local i = 0
+  local function step()
+    i = i + 1
+    local n = names[i]
+    if not n then return done() end
+    local card = findWidget(modules.game_npctradewindow.getWindow(), function(w)
+      return type(w.plainTip) == 'string' and w.plainTip:sub(1, #n[2]) == n[2]
+    end)
+    if not card then
+      log('fail no card ' .. n[2])
+      return step()
+    end
+    local leave = hoverOver(card)
+    later(1500, function()
+      holdStill(view, n[1], 'hover ' .. n[2], function()
+        leave()
+        later(400, step)
+      end)
+    end)
+  end
+  step()
+end
+
+-- the store with the pointer on its first card
+local function storeHover(view, done)
+  if not topBar() or not topBar().runRaw then return done() end
+  topBar().runRaw('Store')
+  later(3500, function()
+    local card = findWidget(rootWidget, function(w) return w.sel ~= nil and w.offerData ~= nil end)
+    if not card then
+      log('store hover: no card')
+      return done()
+    end
+    hideCards() -- before the hover: closing the How it works card at the picture would take the tooltip with it
+    local leave = hoverOver(card)
+    later(900, function()
+      holdStill(view, 'cinders_store_hover', (tostring(card:getTooltip()):gsub('%s+', ' ')), function()
+        leave()
+        closeStrayWindows()
+        done()
+      end)
+    end)
+  end)
+end
+
 -- Test-only conversation and stock, using the in-game renderer. No messages
 -- or purchase requests are sent to an NPC, and no character data is changed.
 local function npcTour(view, done)
@@ -423,16 +537,18 @@ local function npcTour(view, done)
     holdStill(view, 'cinders_npc', 'sample dialogue', function()
       local rows = {}
       for _, item in ipairs({{266, 'Health Potion', 50}, {268, 'Mana Potion', 50}, {2854, 'Backpack', 20},
-          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}}) do
+          {3003, 'Rope', 50}, {3457, 'Shovel', 10}, {3358, 'Chain Armor', 200}, {3148, 'Dispel Rune', 30}}) do
         rows[#rows + 1] = {Item.create(item[1]), item[2], 250, item[3], 0}
       end
       signalcall(g_game.onOpenNpcTrade, rows)
       signalcall(g_game.onPlayerGoods, 1200, {})
       later(900, function()
         holdStill(view, 'cinders_trade', 'sample stock', function()
-          signalcall(g_game.onCloseNpcTrade)
-          w:destroy()
-          done()
+          tradeHovers(view, function()
+            signalcall(g_game.onCloseNpcTrade)
+            w:destroy()
+            storeHover(view, done)
+          end)
         end)
       end)
     end)
@@ -511,6 +627,38 @@ local function campaignTour(view, done)
       goals.hide()
       return 'the Journal closed: the waiting hint shows'
     end},
+    -- the waypoint map (O1210) with a character half way through Terra: the whole world, a hunt chosen close by, the
+    -- filters, a hunt not discovered
+    {'waypoint_map', function()
+      if goals.close then goals.close() elseif journal() then journal():hide() end
+      local names = {{'prologo', 'Prólogo'}, {'ato1', 'Ato I'}, {'ato2', 'Ato II'}, {'ato3', 'Ato III'}, {'ato4', 'Ato IV'}}
+      local acts, zones, rows = {}, {}, {}
+      for i, n in ipairs(names) do acts[i] = {n = cp(n[2]), c = i < 4 and 'terra' or 'ceu'} end
+      acts[6] = {n = cp('Capítulo I: Costa Partida'), c = 'confins', g = 1}
+      for i, z in ipairs({{'brenmoor_em_chamas', 1, 1, 5, 'Brenmoor em Chamas'}, {'estrada_das_cinzas', 1, 5, 10, 'Estrada das Cinzas'},
+          {'poco_de_brenmoor', 1, 10, 15, 'Poço de Brenmoor'}, {'campos_de_varn', 2, 15, 35, 'Campos de Varn'},
+          {'minas_rachadas', 2, 24, 48, 'Minas Rachadas'}, {'vilas_dizimadas', 2, 35, 55, 'Vilas Dizimadas'},
+          {'fortaleza_do_dizimo', 2, 55, 80, 'Fortaleza do Dízimo'}, {'suburbios_de_ostenvale', 3, 80, 110, 'Subúrbios de Ostenvale'},
+          {'catacumbas_da_brasa_negra', 3, 110, 140, 'Catacumbas da Brasa Negra'}, {'catedral_de_ostenvale', 3, 140, 180},
+          {'escadaria_partida', 4, 180, 195}, {'jardins_do_firmamento', 4, 195, 220}, {'casas_dos_servos', 4, 220, 240},
+          {'muralhas_da_cidadela', 5, 240, 260}, {'saloes_do_coro', 5, 260, 285}, {'salao_do_coro', 5, 285, 300},
+          {'costa_do_sal', 6, 400, 440}, {'covas_da_engrenagem', 6, 430, 465}}) do
+        zones[i] = {z = z[1], k = z[2], lo = z[3], hi = z[4], b = (z[1] == 'fortaleza_do_dizimo' or z[1] == 'poco_de_brenmoor') and 1 or nil}
+        if z[5] then rows[#rows + 1] = {z = z[1], n = cp(z[5]), a = acts[z[2]].n, lo = z[3], hi = z[4]} end
+      end
+      feed(131, {action = 'map', data = {lv = 118, here = 'ostenvale', acts = acts, zones = zones,
+        cities = {{c = 'brenmoor', n = 'Brenmoor'}, {c = 'ostenvale', n = 'Ostenvale'}, {c = 'o_mirante', n = 'O Mirante'}}}})
+      feed(131, {action = 'list', data = {city = 'Ostenvale', rows = rows}})
+      return 'the whole world'
+    end},
+    {'waypoint_map_mine', function()
+      modules.game_campaign.toMine()
+      return 'the place of the character'
+    end},
+    {'waypoint_map_locked', function()
+      modules.game_campaign.choose('jardins_do_firmamento')
+      return 'a hunt not discovered'
+    end},
   }
   local i = 0
   local function step()
@@ -527,6 +675,83 @@ local function campaignTour(view, done)
   closeStrayWindows()
   modules.game_chaosnotify.hideAllNotifications()
   if ChaosLocale then ChaosLocale.set('pt-BR', true) end
+  later(1200, step)
+end
+
+-- Test-only bot HUD (O1215, only=bothud_preview): the helper's HUD with every section on, in both languages and in the
+-- narrow size. The helper's config is replaced in memory for the pictures and put back; nothing is saved or cast.
+local function botHudTour(view, done)
+  local helper = modules.game_helper._Helper
+  local real = helper.getHelperConfig
+  local cfgHud = {enabled = true, size = 'Normal', showTargeting = true, showHealing = true, showHaste = true, showPlayer = true}
+  local fake = {botHud = cfgHud, autoTargetEnabled = true, magicShooterEnabled = true, haste = {{enabled = true, id = 6}},
+    training = {{enabled = false}}, spells = {{id = 1}, {id = 2}}, potions = {{id = 266}, {id = 268}}}
+  local plan = {
+    {'bothud_pt', 'pt-BR', 'Normal'}, {'bothud_en', 'en', 'Normal'}, {'bothud_compact', 'pt-BR', 'Compact'},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      helper.getHelperConfig = real
+      ChaosBotHud.refreshBotHud()
+      return done()
+    end
+    helper.getHelperConfig = function() return fake end
+    cfgHud.size = shot[3]
+    if ChaosLocale then ChaosLocale.set(shot[2], true) end
+    local ok, err = pcall(ChaosBotHud.refreshBotHud)
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(err))) end
+    later(900, function() holdStill(view, shot[1], ok and shot[3] or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  later(1200, step)
+end
+
+-- Test-only pictures of the boss chest's level limit (O1183, only=dungeons_preview): sample `dungeon` payloads through the client's
+-- own opcode dispatch, no request to the server, so it needs no server that sends `chestUpTo`. The tester is far above the real
+-- limits: the state below the limit uses a made-up one.
+local function dungeonsTour(view, done)
+  local m = modules.game_dungeons
+  local proto = g_game.getProtocolGame()
+  local level = me():getLevel()
+  local function show(upTo)
+    ProtocolGame.onExtendedOpcode(proto, 109, json.encode({action = 'dungeon', data = {id = 13, title = 'The Unlit Priory',
+      difficulty = 3, req = {level = 300}, loot = {{clientId = 3031, count = 6, name = 'gold coin'}},
+      queue = {players = 0, estimated = 0}, chestUpTo = upTo, challenges = {
+        {title = 'Speed Runner', points = 5, desc = 'Finish in under 6 minutes.', completed = false},
+        {title = 'Flawless', points = 10, desc = 'Finish without anyone dying.', completed = false}}}}))
+    m.doSelection(13)
+    local chip = rootWidget:recursiveGetChildById('dungeonsWindow'):recursiveGetChildById('reqChest')
+    assert(chip:isVisible() == (upTo ~= nil), 'wrong chest notice')
+    assert(not upTo or chip:getText():find(tostring(upTo), 1, true), 'the chest notice has another level')
+  end
+  local plan = {
+    {'dungeons_chest_above', function()
+      assert(level > 500, 'the tester must be above level 500')
+      m.show()
+      show(500)
+      return 'sample: limit 500, the character is above it'
+    end},
+    {'dungeons_chest_below', function() show(level + 500) return 'sample: a made-up limit above the character' end},
+    {'dungeons_chest_none', function() show(nil) return 'sample: no limit (an older server)' end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then
+      m.hide()
+      return done()
+    end
+    local ok, how = pcall(shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(how))) end
+    later(900, function() holdStill(view, shot[1], ok and how or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
   later(1200, step)
 end
 
@@ -625,6 +850,39 @@ local function chatTour(view, done)
   modules.game_chaosnotify.hideAllNotifications()
   if ChaosLocale then ChaosLocale.set('pt-BR', true) end
   later(3000, step)
+end
+
+-- Test-only looks of the target's health bar (O1220, only=monsterbar_preview): every look with a made-up monster,
+-- nothing asked of the server.
+local function monsterBarTour(view, done)
+  local bar = modules.game_monsterbar
+  local plan = {
+    {'monsterbar_normal', {name = 'Old Splitstone [38]', tier = 'normal', percent = 50, trail = 58}},
+    {'monsterbar_magic', {name = 'Old Splitstone [38]', tier = 'magic', label = 'Magic', percent = 80, mods = {'Blazing'}}},
+    {'monsterbar_rare', {name = 'Old Splitstone [38]', tier = 'rare', label = 'Rare', percent = 50, trail = 58, mods = {'Brutal', 'Swift'}}},
+    {'monsterbar_legendary', {name = 'Old Splitstone [38]', tier = 'legendary', label = 'Legendary', percent = 64, trail = 72,
+      mods = {'Blazing', 'Vampiric', 'Juggernaut'}}},
+    {'monsterbar_miniboss', {name = 'Gorebristle [240]', tier = 'legendary', role = 'miniboss', label = 'Legendary', percent = 72,
+      trail = 80, mods = {'Brutal', 'Stoneskin', 'Ruthless'}}},
+    {'monsterbar_nemesis', {name = 'Ashen Revenant [240]', tier = 'nemesis', label = 'Nemesis', percent = 45, trail = 52,
+      mods = {'Swift', 'Vampiric'}}},
+    {'monsterbar_guardian', {name = 'Rot King [540]', tier = 'legendary', role = 'guardian', label = 'Legendary', percent = 58,
+      trail = 66, mods = {'Venomous', 'Regenerating', 'Bulwark'}}},
+    {'monsterbar_boss', {name = 'Kaelgor the Infernal Warlord [1450]', tier = 'boss', percent = 83, trail = 90}},
+    {'monsterbar_omen', {name = 'Morvane [800]', tier = 'legendary', role = 'omen', percent = 37, trail = 45, mods = {'Shocking', 'Resistant'}}},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then bar.preview(nil) return done() end
+    local ok, err = pcall(bar.preview, shot[2])
+    if not ok then log(('fail %s/%s: %s'):format(view.id, shot[1], tostring(err))) end
+    later(900, function() holdStill(view, shot[1], ok and 'made-up monster' or 'failed', step) end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  later(1200, step)
 end
 
 -- Explicit desktop test only. Dispatch the same panel events as the WASD bindings,
@@ -793,7 +1051,7 @@ local function waypointTour(view, done)
     waitFor(campaignWindow, 15000, function(w)
       local rows = {}
       for _, r in ipairs(w.zoneList:getChildren()) do
-        if r.go then rows[#rows + 1] = r end
+        if r.level then rows[#rows + 1] = r end
       end
       holdStill(view, 'waypoint_window', ('the waypoint window, %d zones'):format(#rows), function()
         local row = rows[1]
@@ -803,7 +1061,8 @@ local function waypointTour(view, done)
           return later(L.GAP_MS, done)
         end
         local from = me():getPosition()
-        signalcall(row.go.onClick, row.go)
+        signalcall(row.onClick, row)
+        modules.game_campaign.travel()
         waitFor(function() return L.dist(me():getPosition(), from) > 8 end, 10000, function()
           local p = me():getPosition()
           log(('waypoint travel to %d,%d,%d'):format(p.x, p.y, p.z))
@@ -848,6 +1107,44 @@ end
 
 local language
 
+-- the search of the Settings window (O1260), as a player types it: the results, a result opened on its page, nothing found
+local function settingsSearchTour(view, done)
+  closeStrayWindows()
+  local options = modules.client_chaos_options
+  options.openSettings('general')
+  local window = rootWidget:recursiveGetChildById('settingsWindow')
+  local edit = window:recursiveGetChildById('searchEdit')
+  local function results()
+    local body = window:recursiveGetChildById('pageSearch'):getChildById('body')
+    return body:getChildren()
+  end
+  local queries = ChaosLocale.lang == 'pt-BR' and { 'musica', 'ambiente', 'tela cheia', 'fps', 'texto', 'painel', 'zzzz' }
+    or { 'music', 'ambient', 'shadow', 'fps', 'text', 'panel', 'zzzz' }
+  local i = 0
+  local function step()
+    i = i + 1
+    local query = queries[i]
+    if not query then
+      options.escape() -- out of the search
+      assert(window:isVisible() and edit:getText() == '', 'Escape did not leave the search first')
+      options.escape()
+      assert(not window:isVisible(), 'the second Escape did not close the window')
+      return later(L.GAP_MS, done)
+    end
+    edit:setText(query)
+    local rows = results()
+    for _, row in ipairs(rows) do log(('search %s: %s | %s'):format(query, row.name:getText(), row.path:getText())) end
+    assert((#rows == 0) == (query == 'zzzz'), 'search ' .. query .. ': ' .. #rows .. ' results')
+    holdStill(view, 'settings_search_' .. i, query, function()
+      if #rows == 0 then return step() end
+      signalcall(rows[1].onClick, rows[1])
+      assert(edit:getText() == '', 'a result leaves the search')
+      later(200, function() holdStill(view, 'settings_found_' .. i, query, step) end)
+    end)
+  end
+  later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -860,10 +1157,15 @@ local function tourView(view, done)
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
   end
+  if cfg.only and cfg.only.number_font then return numberFontTour(view, done) end
+  if cfg.only and cfg.only.bothud_preview then return botHudTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
+  if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
+  if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
     return panelTour(view, function() npcTour(view, done) end)
   end

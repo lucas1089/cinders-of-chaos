@@ -466,6 +466,16 @@ local list = sent[#sent]
 check(list and list.opcode == 131 and list.action == "list", "the stone opens the window")
 check(list and list.data.city == "Hold" and #list.data.rows == 1 and list.data.rows[1].z == "z1" and list.data.skip == nil,
 	"the list: the city and the unlocked zone only")
+do -- O1210: the world map comes just before the list
+	local map = sent[#sent - 1]
+	check(map and map.opcode == 131 and map.action == "map", "the world map before the list")
+	eq(#map.data.zones, #X.idx.zones, "every zone of the world on it")
+	eq(map.data.here, X.idx.cities[1].id, "the city of the stone: you are here")
+	W.getLevel = function() return 8 end
+	X.sendList(W, {city = X.idx.cities[1]})
+	eq(sent[#sent - 1].data.lv, 8, "the character's level")
+	W.getLevel = nil
+end
 W.pos = Position(30, 30, 7)
 registry.ChaosCampaignExtended.onExtendedOpcode(W, 131, {action = "go", data = {z = "z1"}})
 check(sent[#sent].action == "msg" and sent[#sent].data.ok == false and W.pos.x == 30, "go away from a stone: refused")
@@ -759,6 +769,29 @@ do
 	check(g and g.n == "Ash Fields", "the wisp points at the hunt of the band")
 	L.pos = Position(100, 100, 7)
 	check(X.guideTarget(L) == nil, "standing there: nowhere")
+	-- O1207: the act boss one floor down: the wisp points at the stairs first, at the boss on its own floor
+	do
+		local z1 = X.idx.zoneById.z1
+		local wasAt, wasLv, wasStep = z1.boss.at, L.level, bit(L, ST.step)
+		z1.boss.at = {x = 107, y = 107, z = 8}
+		z1.stairs = {{down = {x = 98, y = 98, z = 7}, up = {x = 98, y = 98, z = 8}, room = {95, 95, 110, 110}}}
+		L.level = 30
+		L.storage[ST.base + ST.step] = 4
+		for _, w in ipairs({{"en", "Stairs to the Rot King"}, {"pt-BR", "Escada para "}}) do
+			Chaos.setLang(L, w[1])
+			L.pos = Position(107, 107, 7)
+			local s = X.guideTarget(L)
+			check(s and s.pos.x == 98 and s.pos.y == 98 and s.pos.z == 7, w[1] .. ": above the boss the wisp points at the stairs")
+			eq(s and s.n:sub(1, #w[2]), w[2], w[1] .. ": the stairs named")
+			L.pos = Position(100, 100, 8)
+			s = X.guideTarget(L)
+			check(s and s.pos.x == 107 and s.pos.z == 8 and not s.n:find(w[2], 1, true), w[1] .. ": on the boss's floor the boss itself")
+		end
+		Chaos.setLang(L, "en")
+		z1.boss.at, z1.stairs, L.level = wasAt, {}, wasLv
+		L.storage[ST.base + ST.step] = wasStep
+		L.pos = Position(100, 100, 7)
+	end
 	-- the tracker: a welcome row on the goals opcode with the step's text and the place
 	local row
 	for i = #sent, 1, -1 do
@@ -1093,9 +1126,9 @@ do
 	stepOn(w, {x = 299, y = 301, z = 7}, {x = 298, y = 301, z = 7}, 47131)
 	eq(#sent, before, "the corner of the seal does not open it, also with an id left from before")
 	stepOn(w, {x = 300, y = 300, z = 7}, {x = 299, y = 301, z = 7}, 47131)
-	eq(#sent, before + 1, "the step onto the middle opens the window")
+	eq(#sent, before + 2, "the step onto the middle opens the window: the map and the list")
 	stepOn(w, {x = 300, y = 300, z = 7}, {x = 100, y = 100, z = 7}, 47131)
-	eq(#sent, before + 1, "an arrival by teleport does not open it")
+	eq(#sent, before + 2, "an arrival by teleport does not open it")
 	-- O1216: the first zone of every act the city serves is open to a new character (the portals of the teleport room)
 	local n = mkPlayer("Newborn", 193, {x = 300, y = 300, z = 7})
 	X.accounts[193] = {done = false, at = os.time()}
@@ -1122,7 +1155,7 @@ do
 	Chaos.setLang(w, "pt-BR")
 	w.pos = Position(at.x, at.y, at.z)
 	stepOn(w, at, {x = at.x + 1, y = at.y, z = at.z}, 47131)
-	check(#sent == before + 1 and sent[#sent].action == "list", "walking onto it opens the window")
+	check(#sent == before + 2 and sent[#sent].action == "list", "walking onto it opens the window")
 	-- O1216: no exit portal beside it any more: the first row leads back to the city
 	local back = sent[#sent].data.rows[1]
 	check(back.z == "city:hold" and back.c == 1 and back.a == "Cidade" and back.lo == nil, "the first row is the city")
@@ -1131,6 +1164,16 @@ do
 	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "go", data = {z = back.z}})
 	local t = X.idx.cities[1].temple
 	check(sent[#sent].data.ok == true and w.pos.x == t.x and w.pos.y == t.y and w.pos.z == t.z, "back at the city's temple")
+	-- O1210: on a hunt's own seal the instances of ANOTHER zone of the window can be asked (the zone underfoot answered)
+	local here, other = X.idx.zones[1], X.idx.zones[2]
+	w.pos = Position(here.copies[1].start.x, here.copies[1].start.y, here.copies[1].start.z)
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "inst", data = {z = other.id}})
+	check(sent[#sent].action == "inst" and sent[#sent].data.z == other.id, "the instances of the zone asked for")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "inst", data = {z = here.id}})
+	check(sent[#sent].data.z == here.id, "and of the zone underfoot")
+	registry.ChaosCampaignExtended.onExtendedOpcode(w, 131, {action = "instgo", data = {z = other.id, m = "fewest"}})
+	check(sent[#sent].action == "msg" and sent[#sent].data.ok == false and w.pos.x == here.copies[1].start.x,
+		"no instance of a zone not discovered")
 end
 os.remove(file)
 print(string.format("campaign_engine_test: %d checks, %d failures", count, failures))

@@ -1,7 +1,8 @@
 // Quest tracker HUD (game_goals): only the text of the quests over the map, with no window, frame or bar behind it (owner
 // 2026-12-23). It stands under the minimap; without room there, at the left edge of the map (goals.lua anchorTracker).
 // One head per section in its own colour, a bullet and an outlined line per step, the count at the end of the line:
-// the main quest's step (O551, server mainquest.lua), the open goals, the ascension quest, the line spell quest.
+// the main quest's step (O551, server mainquest.lua), the side quests (the
+// Archivist's tales in progress, server tales_tracker.lua), the open goals, the ascension quest, the line spell quest.
 // Drag the title to move it (saved per character), click it to fold it, right click it for "Chapters and steps" and
 // "Skip main quest"; a click on a row opens the Next Goals page or does the step's where. Between the lines a click
 // reaches the map. Adventure > Quest Tracker, the Quest Log's tracker button and the Journal's "Tracker on screen" box
@@ -55,6 +56,24 @@ UIWidget
 
   UIWidget
     id: welcomeRows
+    phantom: true
+    layout:
+      type: verticalBox
+      fit-children: true
+
+  UILabel
+    id: sideTitle
+    height: 16
+    margin-top: 6
+    font: chaos-outline-11px
+    color: #fa9d50
+    text-align: left
+    visible: false
+    !text: tr('Side Quests')
+    phantom: true
+
+  UIWidget
+    id: sideRows
     phantom: true
     layout:
       type: verticalBox

@@ -99,6 +99,29 @@ M.CLASSIC_TOP = {
   graphics = 'graphics', effects = 'graphics', misc = 'misc', gameplay = 'misc', screenshot = 'misc',
 }
 
+-- a control of the base window with a preview of its own in the Settings window (O1204): control id -> the id of the base
+-- preview, whose labels would come through as plain text without their font and colour
+M.PREVIEWS = { numberFont = 'numberFontPreview' }
+
+local function idOf(w)
+  return w and w.getId and w:getId() or nil
+end
+
+-- true for an item inside a base preview: the Settings window draws that preview itself
+function M.inPreview(it)
+  local w = it.widget
+  local parent = idOf(w and w.getParent and w:getParent())
+  for _, id in pairs(M.PREVIEWS) do
+    if parent == id then return true end
+  end
+  return false
+end
+
+function M.hasPreview(it)
+  local id = idOf(it.widget)
+  return id ~= nil and M.PREVIEWS[id] ~= nil
+end
+
 -- rows of a mirrored section from the collected items. Kinds: group / endgroup (a card), field (label + control),
 -- check, button, text, para, sep. Returns rows and true when a part could not be mirrored (list, tabs).
 function M.plan(items)
@@ -123,6 +146,8 @@ function M.plan(items)
         if last() and last().kind == 'group' then rows[#rows] = nil else push({ kind = 'endgroup' }) end
       end
       depth = math.max(0, depth - 1)
+    elseif k == 'label' and M.inPreview(it) then
+      -- drawn by the preview of its control
     elseif k == 'label' then
       local nx = items[i + 1]
       if nx and (nx.kind == 'select' or nx.kind == 'range' or nx.kind == 'input') then

@@ -21,7 +21,7 @@ function L.optionOn(value)
 end
 
 -- ---------------------------------------------------------------- the pictures
-L.ART = { w = 64, h = 128, footY = 112, footDrop = 4, lidY = 96, tile = 32, idle = 24, idleMs = 100, burst = 12, burstMs = 60 }
+L.ART = { w = 64, h = 128, footY = 112, footDrop = 4, lidY = 92, bigLidY = 91, tile = 32, idle = 24, idleMs = 100, burst = 12, burstMs = 60 }
 L.KINDS = {
   quest = { color = '#ffb627', label = 'Quest Chest', order = 2 },
   event = { color = '#3fd3ff', label = 'Event Chest', order = 1 },
@@ -110,9 +110,14 @@ function L.openBox(tw, th, spr)
   return width, height, ml - math.floor(tw / 2 + 0.5), mt, sy
 end
 
--- the top margin of the name inside the light's widget: a little over the lid
-function L.labelTop(sy)
-  return math.floor((L.ART.lidY - 46) * (tonumber(sy) or 1) + 0.5)
+-- the name stands LABEL_GAP screen px over the closed chest (O1231): the bottom margin of the label inside the light's widget
+-- of `height` px at scale sy. Its bottom edge is held, not its top: the plate keeps its size at every zoom, the chest does not.
+-- lidY / bigLidY: the row of a frame where a one-tile chest's tile starts, and where the tallest 2 x 2 chest of pair 122 starts
+-- (its art leaves 11 to 14 empty rows of 64 at the top).
+L.LABEL_GAP = 4
+function L.labelBottom(height, sy, big)
+  local lid = (big and L.ART.bigLidY or L.ART.lidY) * (tonumber(sy) or 1)
+  return math.floor(height - lid + L.LABEL_GAP + 0.5)
 end
 
 -- ---------------------------------------------------------------- the messages

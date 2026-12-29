@@ -131,11 +131,12 @@ local function updateWallet(gold, coins)
   if gold then meta = meta or {}; meta.gold = gold end
   if coins then meta = meta or {}; meta.coins = coins end
   local m = meta or {}
+  local realmName = m.realm == 0 and tr('Eternal') or m.realmName or tr('Eternal')
   if m.coinsOk == false then
     -- a season market trades for gold only (server season.lua): no coin balance to show
-    window.walletLabel:setText(tr('%s market   Bank: %s gold', m.realmName or tr('Standard'), V.money(m.gold or 0)))
+    window.walletLabel:setText(tr('%s market   Bank: %s gold', realmName, V.money(m.gold or 0)))
   else
-    window.walletLabel:setText(tr('%s market  Bank: %s gold  Chaos Coins: %s', m.realmName or tr('Standard'),
+    window.walletLabel:setText(tr('%s market  Bank: %s gold  Chaos Coins: %s', realmName,
       V.money(m.gold or 0), V.money(m.coins or 0)))
   end
 end
@@ -1471,7 +1472,7 @@ local function watchLanguage(fn)
   local locale = rawget(_G, 'ChaosLocale')
   if locale and locale.watch then locale.watch('game_market', fn) end
 end
--- the five tabs: each as wide as its text, so the wallet line on the right keeps its room. Also run by a language switch
+-- the five tabs are each as wide as their text. Also run by a language switch
 -- in game (ChaosLocale.watch): the longer pt-BR names were cut in the widths of the English ones (O1097)
 local TAB_NAMES = { 'Browse', 'Sell', 'My Offers', 'History', 'Buy Orders' } -- tr('Browse') tr('Sell') tr('My Offers') tr('History') tr('Buy Orders')
 local function nameTabs()

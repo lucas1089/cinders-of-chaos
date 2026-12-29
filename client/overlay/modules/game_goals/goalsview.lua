@@ -8,6 +8,7 @@
 --   tracker {rows = [{key, title, progress, target}]}
 --   ascension {rows = [{key, title, progress, target, state}]}
 --   spellquest {rows = [{key, title, progress, target, state}]}
+--   tales {rows = [{key, title, hint, progress, target, state, where}]}
 --   welcome {title, step, count, rows = [{key, title, progress, target, state, hint, where}]}   (welcomepath.lua, O370)
 --   done {text}
 -- The window code (goals.lua) keeps one GoalsView state and draws from it.
@@ -43,7 +44,7 @@ function V.helpMargin(gap, buttonWidth)
 end
 
 function V.new()
-  return { header = nil, goals = {}, upcoming = {}, gear = {}, hunts = {}, here = nil, tracker = {}, ascension = {}, spellquest = {},
+  return { header = nil, goals = {}, upcoming = {}, gear = {}, hunts = {}, here = nil, tracker = {}, ascension = {}, spellquest = {}, side = {},
     welcome = {}, welcomeStep = 0, welcomeCount = 0 }
 end
 
@@ -77,6 +78,13 @@ function V.onSpellQuest(st, data)
   return st
 end
 
+-- tales {rows = [{key, title, hint, progress, target, state, where}]}: the side quests, the Archivist's tales in progress
+-- (server tales_tracker.lua, O1251, owner 2026-12-28); no rows hides the section
+function V.onSide(st, data)
+  st.side = list(type(data) == 'table' and data.rows or nil)
+  return st
+end
+
 -- welcome {title, step, count, rows}: the current step of the welcome path of a new character (server welcomepath.lua,
 -- O370); no rows hides the section
 function V.onWelcome(st, data)
@@ -92,6 +100,7 @@ end
 -- the colour of the tracker's first head, one per section as in tracker.otui: {kit token, hex}
 function V.headColor(st)
   if #st.welcome > 0 then return { 'accent', '#ec8233' } end
+  if #(st.side or {}) > 0 then return { 'accent.hover', '#fa9d50' } end
   if #st.tracker > 0 then return { 'warning', '#e3c04f' } end
   if #st.ascension > 0 then return { 'success', '#5fb35a' } end
   return { 'info', '#5c93d9' }
@@ -454,7 +463,7 @@ function V.fewerRows(shown)
   return shown - 1
 end
 
--- Tracker: at most `max` rows over the sections in order (welcome path, goals, ascension, spell quest). Returns the rows shown per
+-- Tracker: at most `max` rows over the sections in order (V.SECTIONS). Returns the rows shown per
 -- section and the count left out ("+N" line). max nil or below 1 shows everything. Phone and desktop both take 3 (UI audit 2026-12-16).
 function V.budget(counts, max)
   local shown, hidden, left = {}, 0, tonumber(max) and math.floor(max) or nil
@@ -467,6 +476,29 @@ function V.budget(counts, max)
     if left then left = left - take end
   end
   return shown, hidden
+end
+
+-- the tracker's rows by section, the main quest first, then the side quests (at most V.SIDE_MAX of them, so a full list of
+-- tales leaves room for a goal), the goals, the ascension and the spell quest: {welcome, side, tracker, ascension,
+-- spellquest = rows shown}, the count left out and the count shown
+V.SIDE_MAX = 3
+V.SECTIONS = { 'welcome', 'side', 'tracker', 'ascension', 'spellquest' }
+function V.sectionRows(st, max)
+  local counts, over = {}, 0
+  for i, key in ipairs(V.SECTIONS) do
+    counts[i] = #(st[key] or {})
+    if key == 'side' and counts[i] > V.SIDE_MAX then
+      over = counts[i] - V.SIDE_MAX
+      counts[i] = V.SIDE_MAX
+    end
+  end
+  local shown, hidden = V.budget(counts, max)
+  local take, total = {}, 0
+  for i, key in ipairs(V.SECTIONS) do
+    take[key] = shown[i]
+    total = total + shown[i]
+  end
+  return take, hidden + over, total
 end
 
 -- "+3 more"
@@ -498,13 +530,13 @@ function V.isDrag(dx, dy)
   return math.abs(num(dx)) >= V.DRAG_THRESHOLD or math.abs(num(dy)) >= V.DRAG_THRESHOLD
 end
 
--- whether the tracker shows: enabled, something to show (welcome, tracker, ascension or spell quest rows), online, and
+-- whether the tracker shows: enabled, something to show (a row of any section), online, and
 -- no other HUD has asked it aside (hiddenBy: key -> true; the dungeon kill counter and the invasion HUD, V35)
 function V.trackerShown(st, enabled, online, hiddenBy)
   if not (enabled and online) then return false end
   if type(hiddenBy) == 'table' and next(hiddenBy) ~= nil then return false end
   st = st or {}
-  return #(st.welcome or {}) > 0 or #(st.tracker or {}) > 0 or #(st.ascension or {}) > 0 or #(st.spellquest or {}) > 0
+  return #(st.welcome or {}) > 0 or #(st.side or {}) > 0 or #(st.tracker or {}) > 0 or #(st.ascension or {}) > 0 or #(st.spellquest or {}) > 0
 end
 
 return V

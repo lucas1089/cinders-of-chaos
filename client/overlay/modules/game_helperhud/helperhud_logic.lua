@@ -6,10 +6,10 @@ ChaosBotHudLogic = {}
 local L = ChaosBotHudLogic
 
 L.MAX_ROWS = 8
-L.ROW_HEIGHT = 15
+L.ROW_HEIGHT = 18
 L.ROW_SPACING = 1
--- left of the value text: icon 13 + its margin 6 + name column 58 + the value's margin 4
-L.ROW_LABEL_INSET = 13 + 6 + 58 + 4
+-- left of the value text: icon 16 + its margin 6 + name column 58 + the value's margin 4
+L.ROW_LABEL_INSET = 16 + 6 + 58 + 4
 -- the row container's margins inside a card, plus 2 px so trimmed text stops short of the border
 L.CARD_INSET = 6 + 6 + 2
 L.SIZES = {

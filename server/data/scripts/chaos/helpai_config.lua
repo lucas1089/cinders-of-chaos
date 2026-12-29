@@ -7,13 +7,21 @@ return {
 	botName = "Ember", -- shown as "[Ember]": brackets are not allowed in character names, so nobody can pose as it
 	channelId = 7, -- the Help channel of data/chatchannels/chatchannels.xml (also itemlink_core.lua CHANNEL_HELP)
 	-- triggers: "?question", "Ember, question" / "Ember: question" / "@Ember question" always; with autoQuestions also
-	-- a plain line that ends in "?" and has at least autoMinWords words, from players below tutor
+	-- a plain line with at least autoMinWords words that ends in "?" or begins with one of askWords (many players leave
+	-- the "?" out), from players below tutor
 	autoQuestions = true,
 	autoMinWords = 3,
+	-- lower case, no accents; a whole word or words at the start of the line
+	askWords = {
+		"como", "onde", "aonde", "qual", "quais", "quando", "quem", "quanto", "quantos", "quanta", "quantas", "por que",
+		"o que", "oq", "que nivel", "tem como", "da pra", "da para", "alguem sabe", "alguem me ajuda",
+		"alguem pode", "preciso de ajuda", "how", "where", "what", "which", "when", "who", "why", "can i", "can you",
+		"can someone", "does anyone", "do i", "do you", "is there", "anyone know", "anyone knows", "i need help"
+	},
 	minQuestionChars = 6,
 	maxQuestionChars = 200,
 	-- per character (memory only: a restart clears it) and for the whole server
-	cooldownSeconds = 20,
+	cooldownSeconds = 30, -- owner 2026-12-28; the same number as playerCooldownSeconds in helpai_config.json
 	perDay = 30,
 	globalPerMinute = 20,
 	pendingSeconds = 90, -- a question without an answer by then is forgotten

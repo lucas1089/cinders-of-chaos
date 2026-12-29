@@ -6,7 +6,8 @@
 -- Board / Bounty Board / Kill Tasks / Quest Log. journalPage(key) gives game_goalboard and game_bounty the page they
 -- fill, registerPage(key, {onShow, onHide}) tells them when it opens and closes, openJournal(key, quiet) shows it.
 --   client -> server  open | close | tracker | welcomeSkip | mqOpen | mqSkip {scope} | mqGo {step}
---   server -> client  goals {...} (chunked) | tracker {rows} | ascension {rows} | spellquest {rows} | welcome {...} |
+--   server -> client  goals {...} (chunked) | tracker {rows} | ascension {rows} | spellquest {rows} | tales {rows} |
+--                     welcome {...} |
 --                     mq {...} (chunked: the whole main quest, O551) | done {text}
 
 local OPCODE = 178
@@ -284,10 +285,13 @@ local function renderTracker()
   local folded = g_settings.getBoolean(SETTING_FOLDED, false)
   local hasWelcome = #st.welcome > 0
   local hasGoals, hasAsc, hasSq = #st.tracker > 0, #st.ascension > 0, #st.spellquest > 0
+  local hasSide = #st.side > 0
   local head = V.headColor(st)
   tracker.title:setColor(kit(head[1], head[2]))
   if hasWelcome then
     tracker.title:setText(V.welcomeTitle(st, folded))
+  elseif hasSide then
+    tracker.title:setText(folded and tr('Side Quests (%d) +', #st.side) or tr('Side Quests'))
   elseif hasGoals then
     tracker.title:setText(folded and tr('Next Goals (%d) +', #st.tracker) or tr('Next Goals'))
   elseif hasAsc then
@@ -298,29 +302,33 @@ local function renderTracker()
   tracker.rows:destroyChildren()
   tracker.ascRows:destroyChildren()
   tracker.sqRows:destroyChildren()
+  tracker.sideRows:destroyChildren()
   tracker.welcomeRows:destroyChildren()
   if tracker.moreLine then tracker.moreLine:destroy() tracker.moreLine = nil end
   local maxRows = look.maxRows
   if fitRows then maxRows = maxRows and math.min(maxRows, fitRows) or fitRows end
-  local take, hidden = V.budget({ #st.welcome, #st.tracker, #st.ascension, #st.spellquest }, maxRows)
-  shownRows = folded and 0 or (take[1] + take[2] + take[3] + take[4])
+  local take, hidden, total = V.sectionRows(st, maxRows)
+  shownRows = folded and 0 or total
   tracker.welcomeRows:setVisible(not folded)
-  tracker.goalsTitle:setVisible(hasWelcome and hasGoals and not folded and take[2] > 0)
+  tracker.sideTitle:setVisible(hasWelcome and hasSide and not folded and take.side > 0)
+  tracker.sideRows:setVisible(not folded)
+  tracker.goalsTitle:setVisible((hasWelcome or hasSide) and hasGoals and not folded and take.tracker > 0)
   tracker.rows:setVisible(not folded)
-  tracker.ascTitle:setVisible(hasAsc and (hasGoals or hasWelcome) and not folded and take[3] > 0)
+  tracker.ascTitle:setVisible(hasAsc and (hasGoals or hasWelcome or hasSide) and not folded and take.ascension > 0)
   tracker.ascRows:setVisible(not folded)
-  tracker.sqTitle:setVisible(hasSq and (hasGoals or hasAsc or hasWelcome) and not folded and take[4] > 0)
+  tracker.sqTitle:setVisible(hasSq and (hasGoals or hasAsc or hasWelcome or hasSide) and not folded and take.spellquest > 0)
   tracker.sqRows:setVisible(not folded)
   if folded then
     tracker.welcomeRows:setHeight(0)
     tracker.rows:setHeight(0)
     tracker.ascRows:setHeight(0)
     tracker.sqRows:setHeight(0)
+    tracker.sideRows:setHeight(0)
     scheduleAnchor()
     return
   end
   for i, r in ipairs(st.welcome) do
-    if i <= take[1] then
+    if i <= take.welcome then
       local text, pct, color = V.welcomeLine(r)
       local where = r.where
       local stepKey = r.key
@@ -332,20 +340,28 @@ local function renderTracker()
       addTrackerRow(tracker.welcomeRows, text, look, pct == 100 and color or nil, click, type(r.hint) == 'string' and r.hint or nil)
     end
   end
+  for i, r in ipairs(st.side) do
+    if i <= take.side then
+      local text, pct, color = V.ascensionLine(r)
+      local where = r.where
+      addTrackerRow(tracker.sideRows, text, look, pct == 100 and color or nil,
+        V.action(where) and function() runWhere(where) end or nil, type(r.hint) == 'string' and r.hint or nil)
+    end
+  end
   for i, r in ipairs(st.spellquest) do
-    if i <= take[4] then
+    if i <= take.spellquest then
       local text, pct, color = V.ascensionLine(r)
       addTrackerRow(tracker.sqRows, text, look, pct == 100 and color or nil)
     end
   end
   for i, r in ipairs(st.ascension) do
-    if i <= take[3] then
+    if i <= take.ascension then
       local text, pct, color = V.ascensionLine(r)
       addTrackerRow(tracker.ascRows, text, look, pct == 100 and color or nil)
     end
   end
   for i, r in ipairs(st.tracker) do
-    if i <= take[2] then
+    if i <= take.tracker then
       addTrackerRow(tracker.rows, (V.trackerLine(r)), look)
     end
   end
@@ -561,6 +577,10 @@ local function onMessage(msg)
     renderTracker()
   elseif msg.action == 'spellquest' then
     V.onSpellQuest(st, msg.data)
+    fitRows = nil
+    renderTracker()
+  elseif msg.action == 'tales' then
+    V.onSide(st, msg.data)
     fitRows = nil
     renderTracker()
   elseif msg.action == 'welcome' then

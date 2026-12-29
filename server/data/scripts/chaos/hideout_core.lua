@@ -495,7 +495,7 @@ function K.mayVisit(perm, rel)
 		return true
 	end
 	if rel.realmMismatch then
-		return false, "Season and standard characters cannot visit each other while the season runs."
+		return false, "Season and Eternal characters cannot visit each other while the season runs."
 	end
 	perm = tonumber(perm) or 1
 	if perm >= 3 then

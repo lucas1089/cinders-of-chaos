@@ -63,18 +63,46 @@ function M.isOversized(anchor)
   return M.drawScale(anchor, nil, nil) < 1
 end
 
+-- how wide the part of the map panel on screen is
+function M.room(panel, limits)
+  limits = limits or {}
+  return math.min(panel.x + panel.width, limits.right or math.huge) - math.max(panel.x, limits.left or -math.huge)
+end
+
+-- the minimap window floats over the map's top right corner: the bar's row ends at its left edge (O1220, a 960 px wide
+-- window drew the boss bar under it). `map`: its rect, nil when it is closed or in a side panel.
+M.ROW = 110 -- how far under limits.top the bar's row reaches
+function M.clipMap(panel, limits, map)
+  if map and map.width > 0 and map.x > panel.x + panel.width / 2 and map.y < (limits.top or panel.y) + M.ROW then
+    limits.right = math.min(limits.right or math.huge, map.x)
+  end
+  return limits
+end
+
+-- the free width beside the character plate when a bar of `least` pixels fits there, else the whole view's
+function M.rowRoom(panel, limits, plate, least)
+  local room = M.room(panel, limits)
+  if plate and plate.width > 0 and plate.y < (limits.top or panel.y) + M.ROW then
+    local beside = M.room(panel, { left = plate.x + plate.width + M.GAP, right = limits.right })
+    if beside >= least then return math.min(room, beside) end
+  end
+  return room
+end
+
 local function overlaps(a, x, y, w, h)
   return a.x < x + w and x < a.x + a.width and a.y < y + h and y < a.y + a.height
 end
 
+-- `side`: the gap beside a rect of `avoid` (nil: `gap`).
 -- panel: the map panel rect; limits: {left, right, top, bottom} of the screen not covered (each may be nil);
 -- width, height: the bar; avoid: rects that lie over the map near its top (the character plate in the top left
 -- corner reaches under the bar at 1024 px wide): the bar moves right of them while it fits, else below them.
 -- Returns the bar's margin-top (from the panel's top, for anchors.top: parent.top) and its offset from the panel's
 -- horizontal centre (margin-left, for anchors.horizontalCenter: parent.horizontalCenter).
-function M.place(panel, limits, width, height, gap, avoid)
+function M.place(panel, limits, width, height, gap, avoid, side)
   limits = limits or {}
   gap = gap or M.GAP
+  side = side or gap
   local x1, y1 = panel.x, panel.y
   local x2, y2 = panel.x + panel.width, panel.y + panel.height
   if limits.left then x1 = math.max(x1, limits.left) end
@@ -92,8 +120,8 @@ function M.place(panel, limits, width, height, gap, avoid)
 
   for _, a in ipairs(avoid or {}) do
     if a.width > 0 and a.height > 0 and overlaps(a, left, top, width, height) then
-      if a.x + a.width + gap + width <= x2 and a.x < left + math.floor(width / 2) then
-        left = a.x + a.width + gap
+      if a.x + a.width + side + width <= x2 and a.x < left + math.floor(width / 2) then
+        left = a.x + a.width + side
       elseif a.y + a.height + gap + height <= y2 then
         top = a.y + a.height + gap
       end

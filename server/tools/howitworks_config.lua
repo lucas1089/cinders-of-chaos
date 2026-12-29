@@ -21,6 +21,23 @@
 
 local P = {}
 
+-- every dungeon of the queue, lowest level first: the base ones (their bosses) and the generated ones
+local function dungeonsByLevel(C)
+	local list = {}
+	for _, d in ipairs(C.bossspawns.dungeons.defaults) do
+		list[#list + 1] = {name = d.name, level = d.level}
+	end
+	for _, def in ipairs(C.areagen.areas) do
+		if def.dungeon and def.enabled ~= false then
+			list[#list + 1] = {name = def.dungeon.title, level = def.dungeon.level}
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.level < b.level or a.level == b.level and a.name < b.name
+	end)
+	return list
+end
+
 -- the row headings, in the order of the card (the client has tr() texts for them)
 P.rows = {"what", "who", "levels", "drops", "death", "often"}
 
@@ -115,14 +132,13 @@ P.features = {
 	{key = "dungeons", title = {"Dungeons", "Masmorras"}, window = "game_dungeons", unlocks = {"dungeons"}, goals = {"dungeon1"},
 		values = function(C, H)
 			local list = {}
-			for i = 1, #C.bossspawns.dungeons.defaults do
-				local d = C.bossspawns.dungeons.defaults[i]
-				list[#list + 1] = d.name .. " " .. d.level
+			for i, d in ipairs(dungeonsByLevel(C)) do
+				list[i] = d.name .. " " .. d.level
 			end
 			return {min = H.unlock("dungeons"), list = table.concat(list, ", ")}
 		end,
-		who = {"Level {min}+, by dungeon: {list}. Enter alone or queue with a group.",
-			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho ou na fila com um grupo."},
+		who = {"Level {min}+, by dungeon: {list}. Enter alone; some also take a group.",
+			"Nível {min}+, conforme a dungeon: {list}. Entre sozinho; algumas aceitam grupo."},
 		levels = {"The monsters match the dungeon. In a group they get tougher with each extra player.",
 			"Os monstros seguem a masmorra. Em grupo, ficam mais fortes a cada jogador extra."},
 		drops = {"Boss chests. The item level of the loot rises with the difficulty.",
@@ -335,8 +351,8 @@ P.features = {
 			return {maxLvl = C.season.join.maxLevel, name = S.name, runs = runs,
 				xp = H.round((S.modifier.expMult - 1) * 100)}
 		end,
-		who = {"Only a new character of level {maxLvl} or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from the normal ones. A character that trained too much or bought an advantage in the store cannot join; nothing is removed.",
-			"Só um personagem novo de nível {maxLvl} ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos normais. Quem treinou demais ou comprou vantagem na loja não entra; nada é apagado."},
+		who = {"Only a new character of level {maxLvl} or less can join, with the Join button. It starts from nothing: items and bank are wiped. Season characters play apart from Eternal characters. A character that trained too much or bought an advantage in the store cannot join; nothing is removed.",
+			"Só um personagem novo de nível {maxLvl} ou menos pode entrar, com o botão Entrar. Ele começa do zero: itens e banco são apagados. Personagens de temporada jogam separados dos Eternos. Quem treinou demais ou comprou vantagem na loja não entra; nada é apagado."},
 		drops = {"A reward track, rankings and season titles. {name}: +{xp}% experience from monsters.",
 			"Uma trilha de recompensas, rankings e títulos da temporada. {name}: +{xp}% de experiência dos monstros."},
 		death = {"Normal season characters follow the normal death rules. In Hardcore mode you have one life.",
@@ -612,12 +628,16 @@ P.features = {
 
 	{key = "identify", title = {"Unidentified items", "Itens não identificados"},
 		values = function(C, H)
-			return {price = 500}
+			for _, b in ipairs(C.apothecary.basics) do
+				if b.id == C.identify.items.scroll.id then
+					return {price = b.price}
+				end
+			end
 		end,
 		what = {"Legendary, Divine and Unique drops come unidentified. Their modifiers are rolled when you identify them, and a unique's effect sleeps until then.",
 			"Itens Lendários, Divinos e Únicos caem não identificados. Os modificadores são sorteados quando você identifica o item, e o efeito de um único dorme até lá."},
-		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few.",
-			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns."}},
+		who = {"Every player. Use a Scroll of Identify: one scroll an item. Veyra the Apothecary sells it for {price} gold, and your first drop brings a few. Auto Identify, in the store, does it as soon as you pick an item up.",
+			"Todo jogador. Use um Pergaminho de Identificação: um por item. Veyra the Apothecary vende por {price} de ouro, e o seu primeiro item traz alguns. A Identificação Automática, da loja, faz isso assim que você pega o item."}},
 
 	{key = "itemfinder", title = {"Item Finder", "Item Finder"}, window = "game_itemfinder",
 		values = function(C, H)
@@ -695,8 +715,8 @@ P.features = {
 		end,
 		what = {"A reward track of {tiers} tiers. Pass XP from play fills it.",
 			"Uma trilha de recompensas com {tiers} níveis. A XP do passe, ganha jogando, enche a trilha."},
-		who = {"Every player. The pass counts for the whole account, season and normal characters alike, and starts from zero each season.",
-			"Todo jogador. O passe vale para a conta inteira, personagens de temporada e normais, e começa do zero a cada temporada."},
+		who = {"Every player. The pass counts for the whole account, season and Eternal characters alike, and starts from zero each season.",
+			"Todo jogador. O passe vale para a conta inteira, personagens de temporada e Eternos, e começa do zero a cada temporada."},
 		drops = {"A free track of gold and potions, and a premium track (sold in the store) with Chaos Coins, titles, outfits and other looks. Looks are yours forever.",
 			"Uma trilha grátis de ouro e poções, e uma trilha premium (vendida na loja) com Chaos Coins, títulos, trajes e outros visuais. Os visuais ficam com você para sempre."},
 		often = {"Pass XP comes from experience, bosses, bounty contracts, rifts, treasure goblins and invasions, each with a daily cap; the caps of {bank} days add up, so a missed day can be caught up. Daily and weekly challenges give more. Claim rewards up to {grace} days after the season ends.",

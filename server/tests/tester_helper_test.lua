@@ -6322,6 +6322,49 @@ do
 	Tile = function() return nil end
 	talks["!tester"].onSay(tp, "!tester", "campaign go 40500 40500 7 #96")
 	check(last(tp):find('"err":"no free tile there"', 1, true), "campaign go: no tile, said: " .. last(tp))
+	-- O1240 (v97): `campaign guard on | off`: no hit takes health or mana, closed test mode only, gone after a login
+	check(HELPER_VERSION >= 97, "the helper is version 97 or later (O1240: campaign guard)")
+	check(H.parseCampaign("guard on").on == true and H.parseCampaign("GUARD off").on == false and H.parseCampaign("guard") == nil
+		and H.parseCampaign("guard maybe") == nil and H.campaignTestOnly("guard"), "campaign guard: the words")
+	local hp, gm = events.TesterHelperHealth, events.TesterHelperGuardMana
+	local PHYS = COMBAT_PHYSICALDAMAGE or 1
+	local function hit() return (hp.onHealthChange(tp, nil, -50, PHYS, -5, PHYS, 1)), (gm.onManaChange(tp, nil, -40, PHYS, 0, PHYS, 1)) end
+	local wasClosed = closed
+	closed = true
+	local h0, m0 = hit()
+	check(h0 == -50 and m0 == -40, "campaign guard: off by default, the hit lands")
+	talks["!tester"].onSay(tp, "!tester", "campaign guard on #94")
+	check(last(tp):find('"guard":true', 1, true), "campaign guard on: " .. last(tp))
+	h0, m0 = hit()
+	check(h0 == 0 and m0 == 0, "campaign guard on: no health and no mana lost")
+	eq((hp.onHealthChange(tp, nil, 70, COMBAT_HEALING, 0, PHYS, 1)), 70, "campaign guard on: a heal still heals")
+	-- O1240 (v98): `campaign clear`: the monsters round a guarded tester leave the map, a boss, a summon and a real player's hunt stay
+	check(HELPER_VERSION >= 98 and H.parseCampaign("clear").what == "clear" and H.campaignTestOnly("clear"), "campaign clear: the word")
+	local savedSeen, gone = Game.getSpectators, {}
+	local function mob(name, master)
+		return {isPlayer = function() return false end, isMonster = function() return true end, getMaster = function() return master end,
+			getType = function() return {isBoss = function() return name == "The Boss" end} end, remove = function() gone[#gone + 1] = name return true end}
+	end
+	local round = {tp, mob("Vyrm"), mob("The Boss"), mob("Wolf", tp), mob("Vyrm"),
+		{isPlayer = function() return false end, isMonster = function() return false end}}
+	Game.getSpectators = function() return round end
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #99")
+	check(last(tp):find('"cleared":2', 1, true) and table.concat(gone, ",") == "Vyrm,Vyrm", "campaign clear: " .. last(tp))
+	round[#round + 1] = {isPlayer = function() return true end, getName = function() return "Someone" end,
+		getId = function() return 991 end, getAccountId = function() return 991 end, getGroup = function() return nil end}
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #100")
+	check(last(tp):find('"cleared":0', 1, true) and #gone == 2, "campaign clear: nothing with a real player on the screen: " .. last(tp))
+	closed = false
+	h0 = hit()
+	eq(h0, -50, "campaign guard: nothing outside the closed test mode")
+	closed = true
+	talks["!tester"].onSay(tp, "!tester", "campaign guard off #95")
+	h0, m0 = hit()
+	check(h0 == -50 and m0 == -40, "campaign guard off: the hit lands again")
+	talks["!tester"].onSay(tp, "!tester", "campaign clear #101")
+	check(last(tp):find('"err":"guard is off"', 1, true) and #gone == 2, "campaign clear: only with the guard on: " .. last(tp))
+	Game.getSpectators = savedSeen
+	closed = wasClosed
 	active = false
 	talks["!tester"].onSay(tp, "!tester", "campaign open #97")
 	check(last(tp):find('"err":"' .. H.CAMPAIGN_OFF .. '"', 1, true), "campaign: inert while the campaign does not run on the map")

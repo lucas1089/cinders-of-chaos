@@ -1,5 +1,7 @@
 # Cinders of Chaos: Ember, the Help channel assistant (server/tools/helpai.py; server/README.md "Help channel
 # assistant"). Optional: without a key it exits at once and the Help channel works as before.
+# The normal way in: chaos-ctl.sh help-ai on (admin app: Comandos > Ações rápidas > Discord e pagamentos > Ember), which
+# fills in the real paths, user and game unit. By hand:
 # The key lives in its own file, so the game server (chaos-server.service reads /etc/chaos/chaos.env) never sees it:
 #   sudo install -m 600 -o root -g root /dev/null /etc/chaos/helpai.env
 #   echo 'CHAOS_ANTHROPIC_API_KEY=<your key>' | sudo tee /etc/chaos/helpai.env >/dev/null
@@ -14,6 +16,8 @@
 Description=Cinders of Chaos Help channel assistant
 Wants=network-online.target
 After=network-online.target chaos-server.service
+# stops and starts with the game: an update swaps the server folder, and a process left running would keep the old one
+PartOf=chaos-server.service
 
 [Service]
 Type=simple
@@ -52,4 +56,4 @@ LimitCORE=0
 MemoryMax=256M
 
 [Install]
-WantedBy=multi-user.target
+WantedBy=chaos-server.service

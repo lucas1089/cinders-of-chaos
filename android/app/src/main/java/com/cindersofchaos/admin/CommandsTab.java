@@ -260,6 +260,7 @@ final class CommandsTab {
         buildMiniEvents();
         buildDiscord();
         buildDiscordBot();
+        buildHelpAi();
         buildPayments();
         buildOAuth();
         buildHealth();
@@ -279,6 +280,7 @@ final class CommandsTab {
         buildHouseFix();
         buildHouseStore();
         buildWorld();
+        buildRevealMap();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -1064,6 +1066,69 @@ final class CommandsTab {
                 () -> ctl("Bot do Discord: parar", "discord-bot stop", 60, null)));
         b.addView(ui.evenRow(notes, stop), ui.gap(4));
         add(c, 0).more(setup.toArray(new View[0]));
+    }
+
+    // Ember, the AI that answers in the game's Help channel (chaos-ctl.sh help-ai, server/README.md "Help channel
+    // assistant"). The key is a password: stdin of help-ai set-key only, the field is emptied after saving.
+    private void buildHelpAi() {
+        MaterialCardView c = ui.titledCard("Ember, a IA do canal Help");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("Responde dúvidas dos jogadores no canal Help do jogo, com os dados da wiki do jogo. Cada jogador "
+                + "pode perguntar de novo depois de 30 segundos. Usa a API paga da Anthropic, com teto de US$ 20 por mês. "
+                + "Estado mostra o gasto do mês."));
+        MaterialButton on = ui.primary("Ligar", R.drawable.ic_play);
+        on.setOnClickListener(v -> a.confirm("Ligar a IA do canal Help?", "Usa a chave salva aqui ou, se não houver, a do "
+                + "bot do Discord. Na primeira vez instala a biblioteca (alguns minutos). Não reinicia o jogo.", "Ligar",
+                false, () -> ctl("Ember: ligar", "help-ai on", 600, null)));
+        MaterialButton off = ui.danger("Desligar", R.drawable.ic_stop);
+        off.setOnClickListener(v -> a.confirm("Desligar a IA do canal Help?", "O canal Help segue funcionando sem ela. A "
+                + "chave fica salva.", "Desligar", true, () -> ctl("Ember: desligar", "help-ai off", 60, null)));
+        b.addView(ui.evenRow(on, off), ui.gap(8));
+        MaterialButton status = ui.secondary("Estado", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Ember: estado", "help-ai status", 40, null));
+        MaterialButton logs = ui.secondary("Logs", 0);
+        logs.setOnClickListener(v -> ctl("Ember: logs", "help-ai logs 80", 40, null));
+        b.addView(ui.evenRow(status, logs), ui.gap(4));
+        TextInputLayout f = ui.field("Chave da API da Anthropic (senha)", "Só se o bot do Discord não tiver chave. Vazio + "
+                + "Salvar remove.", "", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        final android.widget.EditText pe = f.getEditText();
+        if (pe != null) {
+            pe.setOnFocusChangeListener((v, focus) -> a.secret("helpai-key", focus || pe.length() > 0));
+            pe.addTextChangedListener(new TextWatcher() {
+                @Override
+                public void beforeTextChanged(CharSequence s, int st, int cnt, int af) {
+                }
+
+                @Override
+                public void onTextChanged(CharSequence s, int st, int bf, int cnt) {
+                }
+
+                @Override
+                public void afterTextChanged(Editable ed) {
+                    a.secret("helpai-key", pe.hasFocus() || ed.length() > 0);
+                }
+            });
+        }
+        MaterialButton save = ui.secondary("Salvar chave", 0);
+        save.setOnClickListener(v -> {
+            if (!a.store.configured()) {
+                a.snack("Configure o servidor na aba Config.", false);
+                return;
+            }
+            String value = Ui.value(f).trim();
+            result.running("Ember: chave da API");
+            a.ctlAction("help-ai set-key", 60, value + "\n", r -> {
+                result.show("Ember: chave da API", r);
+                a.snack("Chave da API: " + (r.ok ? (value.isEmpty() ? "removida" : "salva") : r.title), r.ok);
+                if (r.ok) {
+                    Ui.setValue(f, "");
+                }
+            });
+        });
+        b.addView(f, ui.gap(8));
+        b.addView(save, ui.gap(2));
+        add(c, 0).more(f, save);
     }
 
     private void discordSave(String ch, String label, TextInputLayout field, TextView now, Map<String, TextInputLayout> fields) {
@@ -2586,6 +2651,22 @@ final class CommandsTab {
             result.show(what, shown);
             a.snack(what + ": " + (f.ok ? "feito" : f.title), f.ok);
         });
+    }
+
+    // the whole map explored in the beta (O1254, chaos-ctl.sh revealmap-build / revealmap-status): made by itself at every server update and
+    // world install, the button is for a file that is missing or old
+    private void buildRevealMap() {
+        MaterialCardView c = ui.titledCard("Mapa revelado (beta)");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("Durante o beta todo jogador vê o mapa inteiro já explorado, no minimapa e na janela do mapa. O arquivo é feito sozinho "
+                + "em cada atualização do servidor e em cada mundo instalado. Montar agora refaz o arquivo sem reiniciar o jogo. "
+                + "Para desligar: beta_config.lua, revealMap = false."));
+        MaterialButton status = ui.secondary("Estado do mapa", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Mapa revelado", "revealmap-status", 30, null));
+        MaterialButton build = ui.secondary("Montar agora", 0);
+        build.setOnClickListener(v -> ctl("Montar o mapa revelado", "revealmap-build --force", 600, null));
+        b.addView(ui.evenRow(status, build), ui.gap(4));
+        add(c, R.drawable.ic_search);
     }
 
     // O963: a generated world (world_gen.py) in place of the base map (chaos-ctl.sh world-status / world-install /

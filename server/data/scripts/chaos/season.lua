@@ -756,7 +756,7 @@ local function migrateRow(guid, seasonId, why)
 		S.sendState(p, false)
 	elseif p then
 		local season = S.byId(seasons(), seasonId)
-		p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%s has ended. This character is now a standard character: it keeps its level, skills, items and passive tree and can trade with everyone.", season and season.name or Chaos.t(p, "The season")))
+		p:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(p, "%s has ended. This character is now an Eternal character: it keeps its level, skills, items and passive tree and can trade with other Eternal characters.", season and season.name or Chaos.t(p, "The season")))
 		S.rowOf(guid)
 		S.sendState(p, false)
 	end
@@ -902,7 +902,7 @@ local function joinTerms(season, player)
 	if jc.wipeBank then
 		parts[#parts + 1] = Chaos.t(player, "your bank balance and supply stash are emptied")
 	end
-	return Chaos.t(player, "Join %s %s? This cannot be undone: %s. Until the season ends this character can only trade, mail and party with %s characters. At the end it becomes a standard character and keeps everything.",
+	return Chaos.t(player, "Join %s %s? This cannot be undone: %s. Until the season ends this character can only trade, mail and party with %s characters. At the end it becomes an Eternal character and keeps everything.",
 		season.name, season.tag or "", table.concat(parts, ", "), season.name)
 end
 
@@ -1545,7 +1545,7 @@ local function checkSeasons(startup)
 		end
 		local old = S.byId(seasons(), lastActive)
 		if old then
-			Chaos.broadcast(MESSAGE_EVENT_ADVANCE, "%s has ended. Its characters are now standard characters.", old.name)
+			Chaos.broadcast(MESSAGE_EVENT_ADVANCE, "%s has ended. Its characters are now Eternal characters.", old.name)
 			logEvent(old.id, 0, "end", "season ended")
 		end
 		S.ladderCache = {}

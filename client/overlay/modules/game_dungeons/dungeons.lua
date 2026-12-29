@@ -406,9 +406,20 @@ local function refreshAllCards()
   for id in pairs(cards) do refreshCard(id) end
 end
 
+-- the level limit of the boss chest: a chip beside the requirements, red while the character is above it
+local function applyChestNotice(dungeon)
+  local chip = ui('reqChest')
+  if not chip then return end
+  local text, above = DungeonsView.chestNotice(dungeon and dungeon.chestUpTo, playerLevel())
+  chip:setText(text and chipText(text) or '')
+  chip:setColor(above and '#f07a66' or '#f0e4d0')
+  chip:setVisible(text ~= nil)
+end
+
 function onPlayerLevelChange()
   refreshAllCards()
   refreshQueueStatus()
+  applyChestNotice(Dungeons[selectedDungeonId])
 end
 
 local function markSelected(dungeonId)
@@ -765,6 +776,7 @@ function onDungeonData(data)
     applyDifficultyLocks(data)
     applyChallenges(data)
     applyHeader(data.id)
+    applyChestNotice(data)
     refreshQueueStatus()
   end
 
@@ -1039,6 +1051,7 @@ function selectDungeon(dungeonId)
   end
 
   applyRequirementsUI(dungeon)
+  applyChestNotice(dungeon)
 
   if currentUI.bossLootPanel then
     for i = 1, 28 do

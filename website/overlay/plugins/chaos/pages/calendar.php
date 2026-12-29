@@ -28,9 +28,9 @@ $soonText = chaos_t('Coming soon');
 
 		<div class="chaos-box" id="chaos-calendar-optional">
 			<h2 class="chaos-subheading"><?= chaos_h(chaos_t('Your character is permanent, seasons are optional, the legacy is cosmetic')) ?></h2>
-			<p><?= chaos_h(chaos_t('A season never wipes or resets a standard character. If you do not join, you lose nothing.')) ?></p>
+			<p><?= chaos_h(chaos_t('A season never wipes or resets an Eternal character. If you do not join, you lose nothing.')) ?></p>
 			<p><?= chaos_h(chaos_t('What a season gives: a new character on its own ladder, a season modifier, season uniques while it runs and a track of rewards.')) ?></p>
-			<p><?= chaos_h(chaos_t('What carries over: the track rewards go to your account for good (outfits, mounts and titles). When the season ends, its character becomes a standard character and keeps its level, skills, items and passive tree.')) ?></p>
+			<p><?= chaos_h(chaos_t('What carries over: the track rewards go to your account for good (outfits, mounts and titles). When the season ends, its character becomes an Eternal character and keeps its level, skills, items and passive tree.')) ?></p>
 		</div>
 
 		<?php if ($view['next'] !== null): $n = $view['next']; ?>

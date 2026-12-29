@@ -4140,6 +4140,8 @@ class TesterBot(LT.Bot):
         else:
             why = TC.flee_due(self.health, self.health_hist, now) or TC.mana_flee_due(
                 role, self.health, self.mana, self.mana_max, fight, TC.health_falling(self.health_hist, now), mana_fast)
+        if self.world_guard and why == 'mana':
+            why = None   # O1240: no hit takes its mana (tester_worldwalk.recheck_skips); its own spells do, no reason to leave
         # The continuous campaign test never retreats via a test command, but as its counted last resort (live run 50846565845: boxed
         # in, then out of health potions, dead): TC.foot_last_flee
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
@@ -11355,6 +11357,10 @@ async def worldwalk_do(self, clock):
     if not order or self.worldwalk_refused:
         await self.stroll(clock, WORLDWALK_REST, 'nothing (more) to walk: waits for the run to end')
         return True
+    # O1240: first the places round 1 skipped (its own and the other bots'), then again before each region of a later round
+    regions = [WORLDWALK['regions'][rid] for rid in order if rid in WORLDWALK['regions']]
+    if not await TWW.recheck_skips(io, ex, st, regions):
+        return True
     # O988: a later round over the whole world, every target on foot again
     rnd = self.worldwalk_round = max(2, getattr(self, 'worldwalk_round', 0) or 2)
     keys = self.worldwalk_keys
@@ -11370,6 +11376,8 @@ async def worldwalk_do(self, clock):
                       plan=['Every target of the region on foot again', 'A result that differs from round 1 is reported'])
         if not await TWW.walk_region(io, ex, st, region, again=rnd, keys=keys):
             return True
+        if not await TWW.recheck_skips(io, ex, st, regions):
+            return True
     st.setdefault('rounds', {})[self.name] = rnd
     self.results.log(self, 'do', 'world walk: round %d is through' % rnd)
     took = time.monotonic() - (self.worldwalk_round_t0 or time.monotonic())
@@ -11382,6 +11390,7 @@ async def worldwalk_do(self, clock):
 
 TesterBot.do_worldwalk = worldwalk_do   # O985: the behaviour `worldwalk` of act()
 TesterBot.worldwalk_opened = False
+TesterBot.world_guard = False   # O1240: this bot takes no damage now (`!tester campaign guard on`, TEST ONLY)
 TesterBot.worldwalk_refused = False
 TesterBot.story_reported = False   # review of #826: the story verdict is counted once a bot, not at every wait after it
 TesterBot.worldwalk_round = 0     # O988: the later round the bot walks (2, 3, ...)

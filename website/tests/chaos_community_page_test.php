@@ -79,7 +79,7 @@ check(chaos_community_pct(912345, 1500000) === 60.8, 'percent with one decimal')
 check(chaos_community_pct(3000000, 1500000) === 100.0, 'percent stops at 100');
 check(chaos_community_pct(5, 0) === 0.0, 'no target');
 check(chaos_community_left(93784) === '1d 2h' && chaos_community_left(4980) === '1h 23m' && chaos_community_left(5) === '1m', 'time left');
-check(chaos_community_realm_name(0, 1) === '' && chaos_community_realm_name(0, 2) === 'Standard realm'
+check(chaos_community_realm_name(0, 1) === '' && chaos_community_realm_name(0, 2) === 'Eternal realm'
 	&& chaos_community_realm_name(3, 2) === 'Season realm 3', 'realm labels');
 
 // the state
@@ -111,7 +111,7 @@ $pdo->exec("UPDATE chaos_community_week SET source = 'staff' WHERE week = 202610
 $pdo->exec("INSERT INTO chaos_community_goal VALUES (20261005, 3, 'Fuel the Brazier', 1500000, 150000, 0, " . ($now + 141780) . ", 0, $now)");
 $s2 = chaos_community_state($now);
 check($s2['week']['staff'] && strpos(chaos_community_block_html($s2), 'set by the staff') !== false, 'staff override shown');
-check(count($s2['goals']) === 2 && $s2['goals'][0]['realm_name'] === 'Standard realm' && $s2['goals'][1]['realm_name'] === 'Season realm 3', 'two realms');
+check(count($s2['goals']) === 2 && $s2['goals'][0]['realm_name'] === 'Eternal realm' && $s2['goals'][1]['realm_name'] === 'Season realm 3', 'two realms');
 
 // the page
 function render_page(): string {

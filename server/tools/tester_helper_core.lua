@@ -3817,7 +3817,7 @@ end
 -- region); act N (v79, N = 0..6: Prologue..Act VI) = marks every act before N done (acts/bosses bits, prior waypoints unlocked, finished/step/kills
 -- cleared) so a story bot starts at act N. seal, open, go and act only in the closed test mode
 H.COMMANDS.campaign = true
-H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | reach | go X Y Z | act N]"
+H.CAMPAIGN_USAGE = "usage: campaign [state | seal | open | reach | go X Y Z | act N | guard on|off | clear]"
 H.CAMPAIGN_OFF = "no campaign on this map"
 H.CAMPAIGN_ACT_MAX = 6
 
@@ -3827,7 +3827,7 @@ function H.parseCampaign(arg)
 		words[#words + 1] = w
 	end
 	local a = words[1] or "state"
-	if #words <= 1 and (a == "state" or a == "seal" or a == "open" or a == "reach") then
+	if #words <= 1 and (a == "state" or a == "seal" or a == "open" or a == "reach" or a == "clear") then
 		return {what = a}
 	end
 	if a == "go" and #words == 4 then
@@ -3836,6 +3836,9 @@ function H.parseCampaign(arg)
 			and x <= 65535 and y <= 65535 then
 			return {what = "go", x = x, y = y, z = z}
 		end
+	end
+	if a == "guard" and #words == 2 and (words[2] == "on" or words[2] == "off") then
+		return {what = "guard", on = words[2] == "on"}
 	end
 	if a == "act" and #words == 2 and words[2]:match("^%d+$") then
 		local n = tonumber(words[2])

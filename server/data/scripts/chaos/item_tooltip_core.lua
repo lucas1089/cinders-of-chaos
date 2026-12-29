@@ -991,6 +991,59 @@ function T.gemInfo(G, id)
 	return {rows = rows, combine = G.gemOf(id).tier < G.TIERS}
 end
 
+-- what a plain item is for (data/lib/chaos_item_uses.lua, O1242); nil when the file is not there
+function T.uses()
+	if ChaosItemUses == nil then
+		local ok, U = pcall(dofile, "data/lib/chaos_item_uses.lua")
+		ChaosItemUses = ok and type(U) == "table" and U or false
+	end
+	return ChaosItemUses or nil
+end
+
+-- O1242: the item type a shop's row shows. The client knows a look (client id) and a name, never the server id, and two
+-- items can share a look: the name decides; without a match the look's only item, else nil (no answer is better than the text
+-- of another item). byName(name) and byId(id) return an ItemType or nil, last is the highest server id. The list of looks
+-- is made once, at the first name the engine does not find by itself.
+T.SHOP_NAME_MAX = 80
+T.LAST_ITEM_ID = 65535
+local looks
+function T.resetLooks() looks = nil end
+function T.shopItemId(cid, name, byName, byId, last)
+	cid = math.floor(tonumber(cid) or 0)
+	name = type(name) == "string" and name:lower() or ""
+	if cid <= 0 or #name > T.SHOP_NAME_MAX then
+		return nil
+	end
+	local function fits(it) return it and int(call(it, "getId")) > 0 and int(call(it, "getClientId")) == cid end
+	local it = name ~= "" and byName(name) or nil
+	if fits(it) then
+		return int(call(it, "getId"))
+	end
+	if not looks then
+		looks = {}
+		for id = 100, last or T.LAST_ITEM_ID do
+			local t = byId(id)
+			if t and int(call(t, "getId")) == id then
+				local c = int(call(t, "getClientId"))
+				if c > 0 then
+					looks[c] = looks[c] or {}
+					looks[c][#looks[c] + 1] = id
+				end
+			end
+		end
+	end
+	local ids = looks[cid]
+	if not ids then
+		return nil
+	end
+	for _, id in ipairs(ids) do
+		if tostring(call(byId(id), "getName") or ""):lower() == name then
+			return id
+		end
+	end
+	return #ids == 1 and ids[1] or nil
+end
+
 function T.build(item, opts)
 	opts = opts or {}
 	local C, M, G = ChaosCrafting, ChaosItemMods, ChaosGems
@@ -1235,6 +1288,11 @@ function T.build(item, opts)
 	if ownEquip and int(ownEquip.level) > 0 then
 		reqLevel = int(ownEquip.level)
 	end
+	local U = T.uses()
+	if U then -- what the engine does not say of a rune or a potion (O1242)
+		reqLevel = reqLevel > 0 and reqLevel or int(U.level[id])
+		magic = magic > 0 and magic or int(U.magic[id])
+	end
 	if reqLevel > 0 then
 		req.level = reqLevel
 	end
@@ -1269,6 +1327,10 @@ function T.build(item, opts)
 		end
 	elseif rarity == 0 and kind ~= "quiver" then -- a quiver's type text repeats its implicits and the note above
 		desc = call(it, "getDescription")
+		if U and (type(desc) ~= "string" or desc == "") then
+			local holds = call(it, "isContainer") == true and int(call(it, "getCapacity")) or nil
+			desc = U.textOf(id, holds)
+		end
 	end
 	-- an Ember / Crown Shard: where it becomes an orb (salvage.lua S.shardHint)
 	local SV = rawget(_G, "ChaosSalvage")

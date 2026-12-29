@@ -164,6 +164,7 @@ class Map:
         if 'reach' in self.broken:
             self.walls.add((1120, 1040, 7))   # the boss room: no way in
         self.errors = 0
+        self.pack = 0   # monsters boxing the bot in until `campaign clear`
 
 
 class Bot:
@@ -199,6 +200,14 @@ class Bot:
             if w[1] == 'go':
                 self.pos = (int(w[2]), int(w[3]) + 1, int(w[4]))
                 return {'did': 'go', 'pos': list(self.pos)}
+            if w[1] == 'guard':
+                if 'guard' in self.m.broken:
+                    return {'err': 'closed test mode is off'}
+                self.guarded = w[2] == 'on'
+                return {'pos': list(self.pos), 'active': True, 'did': 'guard', 'guard': self.guarded}
+            if w[1] == 'clear':
+                n, self.m.pack = self.m.pack, 0
+                return {'pos': list(self.pos), 'did': 'clear', 'cleared': n}
             if w[1] in ('seal', 'open'):
                 self.sealed = w[1] == 'seal'
             return {'pos': list(self.pos), 'active': True}
@@ -209,7 +218,7 @@ class Bot:
         if w[0] == 'path':
             self.stair = False
             goal = (int(w[2]), int(w[3]), int(w[4]))
-            if goal in self.m.walls:
+            if goal in self.m.walls or self.m.pack:
                 return {'pos': list(self.pos), 'err': 'no path'}
             if goal[2] != z:
                 # one floor change: the ladder of the cave (use) going up, a stair (step) between other floors
@@ -409,6 +418,52 @@ eq(asyncio.run(dead()), (False, False), 'a bot out of the game stops its region'
 eq(state['rows'][0]['result'], 'skip', 'twice gone in one target: a skip, not a fault of the map')
 
 eq(state['deaths'], 2, 'the second death does not count against the next target')
+
+
+# O1240: a place skipped because the bot fled or died is walked again without damage: confirmed, or a failure of the map
+def rechecked(broken=(), key=None, dead=False):
+    rs = W.plan(world)
+    st = W.new_state(rs, {'A': [r['id'] for r in rs]})
+    for r in rs:
+        for t in r['targets']:
+            W.row(st, t, 'ok')
+    t = next(t for r in rs for t in r['targets'] if t['kind'] == key)
+    st['rows'] = [r for r in st['rows'] if r['key'] != t['key']]
+    W.row(st, t, 'skip', 'the bot fled 3 times in this target')
+    before = W.verdict(st)
+    bot = Bot(Map(broken), 'A')
+    if dead:
+        bot.dead_at = 0.0
+    back = asyncio.run(W.recheck_skips(bot, Ex('A'), st, rs))
+    return st, t, bot, back, before
+
+
+for kind in ('zone', 'cave', 'ladder', 'portal', 'boss'):
+    st, t, gb, back, before = rechecked(key=kind)
+    ok(before[0] == 'PASS' and '0 confirmed by a later walk, 1 not' in before[1][0], 'before the second look the skip counts as not confirmed')
+    eq((back, W.recheck_totals(st)), (True, {'ok': 1, 'fail': 0, 'left': 0}), 'a skipped %s is confirmed (%s)' % (kind, st['recheck']))
+    eq((gb.cmds[0], gb.cmds[-1], gb.world_guard, st['recheck_on']), ('campaign guard on', 'campaign guard off', False, {}),
+       'the guard is on for the second look only')
+    ok(W.verdict(st)[0] == 'PASS' and '1 confirmed by a later walk, 0 not' in W.verdict(st)[1][0], 'the verdict says so')
+    ok(any('1 confirmed, 0 failed, 0 not confirmed' in x for x in W.report_lines(st)), 'the report says so')
+st, t, gb, back, _ = rechecked(broken=('reach',), key='boss')
+eq((st['recheck'][t['key']]['walks'], W.recheck_totals(st)['fail'], W.verdict(st)[0]), (W.RECHECKS, 1, 'FAIL'),
+   'a place no guarded walk reaches: tried twice, then a FAIL')
+st, t, gb, back, _ = rechecked(broken=('guard',), key='zone')
+eq((back, W.recheck_totals(st)['left'], st['recheck'][t['key']]['walks']), (True, 1, 0), 'the guard refused: the place stays not confirmed')
+ok(any('guard refused: closed test mode is off' in x for x in W.report_lines(st)), 'the report names the refusal')
+st, t, gb, back, _ = rechecked(key='zone', dead=True)
+eq((back, st['recheck_on'], W.recheck_totals(st)['left']), (False, {}, 1), 'a bot out of the game frees the place for the next')
+# an unguarded walk of a later round may confirm a skip, never fail it
+rs = W.plan(world)
+st = W.new_state(rs, {})
+t = rs[0]['targets'][0]
+W.row(st, t, 'skip', 'fled')
+W.row(st, t, 'fail', 'x', again=2)
+eq(W.recheck_totals(st), {'ok': 0, 'fail': 0, 'left': 1}, 'a later round without the guard fails nothing')
+W.row(st, t, 'ok', again=3)
+W.row(st, t, 'skip', again=W.RECHECK_ROUND)
+eq(W.recheck_totals(st), {'ok': 1, 'fail': 0, 'left': 0}, 'once confirmed it stays confirmed')
 
 
 async def last_try_death():
@@ -927,6 +982,28 @@ class NoDiagBot(WallBot):
             return True
         return await WallBot.step(self, dx, dy)
 
+
+# O1240: a pack that boxes a guarded bot in is taken off the way; without the guard nothing is, and a closed way stays closed
+def boxed(guard, wall=False):
+    m = Map()
+    m.pack = 7
+    if wall:
+        m.walls = {(x, 1003, 7) for x in range(990, 1021)} | {(1005, 1005, 7)}
+    b, st = Bot(m, 'A'), W.new_state([], {})
+    b.world_guard = guard
+    W.ROUTES['router'] = WR.Router.from_grid({(x, y, 7) for x in range(995, 1010) for y in range(1000, 1015)})
+    try:
+        return asyncio.run(W.walk_route(b, Ex('A'), st, dict(x=1005, y=1005, z=7, kind='spot', key='s', n='spot'), 1)), st, b
+    finally:
+        W.ROUTES['router'] = None
+
+
+how, st, b = boxed(True)
+eq((how, st.get('guard_cleared')), ('foot', 7), 'boxed in with the guard on: the pack goes, the walk goes on')
+how, st, b = boxed(False)
+ok(how != 'foot' and 'campaign clear' not in b.cmds, 'no monster is touched outside a guarded walk')
+how, st, b = boxed(True, wall=True)
+ok(how != 'foot' and st.get('guard_cleared') == 7, 'a way no monster closes stays a failure (%s)' % how)
 
 W.ROUTES['router'] = WR.Router.from_grid({(x, y, 7) for x in range(995, 1010) for y in range(1000, 1015)} - m.walls)
 try:
@@ -1898,6 +1975,47 @@ for _role, _held, _gold, _want in [('melee', (100, 100), 63000, (300, 300)), ('m
 _c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0][3]), {}
 asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
 ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
+
+# O1266: potions drunk while the window is open are no failed delivery: the gold tells
+_b = lambda gold: {'bank': gold, 'money': 0}
+eq([W.delivered((100, 398), *x) for x in [((100, 400), (0, 2), 100, (None, None)), ((100, 397), (0, 2), 100, (_b(28113), _b(28013))),
+                                          ((100, 397), (0, 2), 100, (_b(28113), _b(28113))), ((100, 397), (0, 2), 100, (None, _b(28013))),
+                                          ((100, 398), (0, 100), 5000, (_b(9000), _b(4000))), (None, (0, 2), 100, (_b(1), _b(1)))]],
+   [True, True, False, False, False, False], 'a whole delivery by the counts, or by the gold with a few drunk')
+
+
+class Thirsty(CountedShop):
+    async def shop_here(self, name, order, names=None):
+        got = await super().shop_here(name, order, names)
+        self.held = self.held[0], self.held[1] - (3 if len(self.orders) == 1 else 0)
+        return got
+
+
+_c, _r = Thirsty('shield', held=(100, 398), gold=90000), {}
+asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+eq(_c.held, (100, 1200), 'three potions drunk at the counter: the reserve goes on')
+
+# O1266: the nearest town's vendors, a farther road for a town that is not the act's own
+_v = lambda x, y, n, z=7: dict(key=n, x=x, y=y, z=z, n=n, kind='npc')
+_own = dict(_v(40163, 41360, 'Veyra'), mana_target=500, shield_reserve=1200, buyer=_v(40150, 41360, 'Buyer'), gambler=_v(40137, 41338, 'Mordecai'),
+            towns=[{'apothecary': _v(40967, 41946, 'Veyra O'), 'loot_buyer': _v(40980, 41946, 'Buyer O'), 'gambler': _v(40975, 41946, 'Mordecai O')}])
+for _here, _name in [((40788, 41914, 7), 'Veyra O'), ((40931, 42131, 7), 'Veyra O'), ((40895, 42266, 9), 'Veyra O'), ((40576, 41846, 7), 'Veyra'),
+                     ((40360, 41839, 7), 'Veyra'), ((40174, 41350, 7), 'Veyra'), (None, 'Veyra'), ((40895, 42266, 5), 'Veyra')]:
+    eq(W.near_shop(_own, _here)['n'], _name, 'the nearest town from %s' % (_here,))
+_near = W.near_shop(_own, (40788, 41914, 7))
+eq((_near['buyer']['n'], _near['gambler']['n'], _near['mana_target'], _near['shield_reserve'], 'towns' in _near, _own['n']),
+   ('Buyer O', 'Mordecai O', 500, 1200, False, 'Veyra'), 'its Loot Buyer and Gambler, the same goals, the act shop untouched')
+_stop = W.near_shop({k: v for k, v in _own.items() if k != 'gambler'}, (40931, 42131, 7))
+eq('gambler' in _stop, False, 'no Gambler where the shop names none')
+eq(W.near_shop(None, (1, 1, 7)), None, 'no shop')
+eq(W.trip_mana((40788, 41914, 7), _near), W.math.ceil(W.math.hypot(179, 32) * 2 * 0.53), 'the way to another town bends more')
+
+# O1266: a hunt leaves early enough for the worst walk where that pays, else by the old rate
+_bag = {'bank': 90000, 'money': 0, 'free': 900000, 'slots': 20}
+_worst = W.trip_mana((40788, 41914, 7), _near, W.MANA_PER_TILE_WORST)
+eq(W.trip_plan((100, 540), _bag, (40788, 41914, 7), _near)[0], _worst, 'the worst rate from the Vilas to Ostenvale')
+eq(W.trip_plan((100, 300), _bag, (40788, 41914, 7), _near)[0], W.trip_mana((40788, 41914, 7), _near), 'too few for it: the old rate')
+eq(W.trip_plan((100, 312), _bag, (40360, 41839, 7), _own)[0], W.trip_mana((40360, 41839, 7), _own), 'from Campos de Varn as before')
 
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')

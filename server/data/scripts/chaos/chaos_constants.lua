@@ -644,6 +644,11 @@ Chaos.storage.pvpOptIn = 7103330
 -- list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (101-104 left to parallel
 -- branches; tests/freestep_test.lua checks it); no storage, no table
 ChaosOpcodes.walkRules = 112
+-- The whole map explored in the beta (O1254; revealmap.lua, client game_revealmap): client -> server hello, server -> client
+-- state {on, name?, sha256?, size?} (the file of tools/gen_revealed_map.py on the site). 142 was free in the reference
+-- server list, the base client's ExtendedIds, every ChaosOpcodes value and every client module (141 left to a parallel
+-- branch; tests/revealmap_test.lua checks it); no storage, no table
+ChaosOpcodes.revealMap = 142
 -- Campaign gates, copies and waypoints (O965, new map phase 1 part C; client game_campaign, the waypoint window;
 -- campaign.lua, campaign_core.lua, campaign_config.lua): opcode 131 was free in the reference server list, the base
 -- client's ExtendedIds, every ChaosOpcodes value and every client module (130, the lowest free one, left to the parallel
@@ -1236,11 +1241,11 @@ Chaos.shopServices = {
 	-- restart.
 	worldBuffs = {
 		{id = "xp", name = "World Experience", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% experience from monsters for every standard character"},
+			text = "+25% experience from monsters for every Eternal character"},
 		{id = "loot", name = "World Loot", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% Chaos loot (extra loot rolls and currency drops) for every standard character"},
+			text = "+25% Chaos loot (extra loot rolls and currency drops) for every Eternal character"},
 		{id = "skill", name = "World Training", bonus = 0.25, minutes = 60, capMinutes = 180,
-			text = "+25% skill and magic level training for every standard character"},
+			text = "+25% skill and magic level training for every Eternal character"},
 		-- monster_tiers.lua: the spawn chance of magic and rare monsters x (1 + bonus), everywhere (beta 2026-10-22)
 		{id = "hunt", name = "World Hunt", bonus = 0.5, minutes = 60, capMinutes = 180,
 			text = "Magic and rare monsters appear 50% more often, everywhere"}

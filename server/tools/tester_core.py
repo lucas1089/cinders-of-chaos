@@ -927,7 +927,7 @@ def hit_push(hits, now, text, keep=HIT_WINDOW * 3):
 
 # ------------------------------------------------------------------------------------------------ what a retreat was like (O1266)
 def fight_push(log, now, view):
-    """an `!tester foes` answer of the story bot (helper v97) into its fight log: {'recent': [(time, damage dealt so far)], 'looks':
+    """an `!tester foes` answer of the story bot (helper v99) into its fight log: {'recent': [(time, damage dealt so far)], 'looks':
     {where its target stood while something aimed at it: looks}}"""
     log = log if log is not None else {'recent': [], 'looks': {}}
     if view.get('err') or 'dealt' not in view:
