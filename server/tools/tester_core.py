@@ -1221,6 +1221,25 @@ def sale_packet(item_id, sub, amount):
     return b'\x7b' + struct.pack('<HBBB', item_id, sub, max(1, min(255, amount)), 1)
 
 
+BUY_GAP = 1.2       # seconds from one purchase to the next in an NPC's window: the NPC keeps 0.8 s between two (O1267; before it, one a second of its clock)
+BUY_TRIES = 3       # sends of one purchase that the NPC refuses for its haste
+BUY_TOO_SOON = tuple(t.encode('latin-1') for t in ('One purchase at a time. Try again in a moment.', 'Uma compra de cada vez. Tente de novo em um instante.'))
+
+
+async def paced_buy(bot, item_id, sub, amount, sleep):
+    """one purchase in the open trade window, BUY_GAP waited after it, so whatever buys next is never too soon. The NPC's refusal for haste
+    (bot.buy_too_soon, set by the reader of its words: nothing charged, nothing given) is no failed purchase: sent again, BUY_TRIES in all.
+    -> False when every one was refused so"""
+    for _ in range(BUY_TRIES):
+        bot.buy_too_soon = False
+        bot.conn.send(buy_packet(int(item_id), int(sub or 0), int(amount)))
+        await bot.conn.w.drain()
+        await sleep(BUY_GAP)
+        if not bot.buy_too_soon:
+            return True
+    return False
+
+
 def buy_packet(item_id, sub, amount, ignore_capacity=False, in_backpacks=False):
     """buy from the NPC of the open trade window (0x7a, O655): u16 id, u8 sub type, u8 amount, u8 ignore capacity, u8 in backpacks"""
     return b'\x7a' + struct.pack('<HBBBB', item_id, sub, max(1, min(100, amount)), 1 if ignore_capacity else 0, 1 if in_backpacks else 0)

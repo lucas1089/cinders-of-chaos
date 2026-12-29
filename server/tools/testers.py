@@ -1244,9 +1244,7 @@ class CheckIO(KeyIO):
         """buys from the NPC whose trade window is open (a person presses Buy)"""
         if self.alive():
             n0 = self.bot.recent_n
-            self.bot.conn.send(TC.buy_packet(int(item_id), 0, int(amount)))
-            await self.bot.conn.w.drain()
-            await asyncio.sleep(1.0)   # O656: the server's lines of the purchase ("You do not have enough money", "Thanks for buying") come back to the check
+            await TC.paced_buy(self.bot, item_id, 0, amount, asyncio.sleep)   # O656: the server's lines of the purchase ("You do not have enough money", "Thanks for buying") come back to the check
             new = min(self.bot.recent_n - n0, len(self.bot.recent))
             return list(self.bot.recent[-new:]) if new > 0 else []
         return []
@@ -1843,11 +1841,10 @@ class JourneyIO(CheckIO):
                 # Each trade packet buys at most one stack.
                 while amount > 0 and self.alive():
                     batch = min(amount, 100)
-                    bot.conn.send(TC.buy_packet(item['id'], item['sub'], batch))
-                    await bot.conn.w.drain()
+                    if not await TC.paced_buy(bot, item['id'], item['sub'], batch, self.sleep):
+                        break
                     bought += batch  # requested quantity, not confirmation
                     amount -= batch
-                    await self.sleep(0.7)
             bot.conn.send(b'\x7c')
         elif not bot.nothing_to_sell:
             bot.results.count('failures', 'journey: no trade window from %s (%s)' % (name, trade_miss(bot)), bot)
@@ -3117,6 +3114,7 @@ class TesterBot(LT.Bot):
         self.flee_log = []      # O977: (monotonic time, health percent, helper command) of each flee, the checks read it
         self.npc_spoke = False
         self.nothing_to_sell = False
+        self.buy_too_soon = False   # TC.paced_buy
         self.walk_until = 0.0  # until when a blind walk is the likely cause of a "not possible"
         self.room_fails = 0  # "not enough room" since the bag was last emptied (helper "bag")
         self.room_fails_total = 0   # every one of the run: room_fails is reset when the bag is kept (the story report's room_fails)
@@ -3431,6 +3429,8 @@ class TesterBot(LT.Bot):
                 self.mana_hist = TC.mana_push(getattr(self, 'mana_hist', None), time.monotonic(), self.mana, self.mana_max)   # O1010
         if self.shop_npc and SPEAK_RE.search(plain) and self.shop_npc.encode('latin-1', 'replace') in plain:
             self.npc_spoke = True
+        if self.shop_npc and any(t in plain for t in TC.BUY_TOO_SOON):
+            self.buy_too_soon = True
         if self.shop_npc and b'carry nothing I buy' in plain:
             self.nothing_to_sell = True
         if self.shop_npc and b'\x7a' in plain:

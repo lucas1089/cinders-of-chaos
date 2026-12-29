@@ -13009,6 +13009,8 @@ What the bot does now:
   where such a trip gains anything; else by `MANA_PER_TILE` 0.53 as before. The other walks of that run read 0.32 to 0.56.
 - **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
   Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
+- **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under
+  the 0.8 s the NPC keeps, O1267). A purchase the NPC refuses for its haste is sent again, three times in all, and is no failed purchase.
 - **One flee, not two.** The last-resort flee asks for a hit in the last 10 s, after the one before it (`hit_lately`). The Warrior and the
   Mystic stood in the temple unhurt, not yet at the shop, and fled again within a minute, which counts toward the end of the story.
 - **The same spot.** After `PRESS_AFTER` 3 retreats within `PRESS_TILES` 24 tiles and `PRESS_SPAN` 600 s it no longer steps back from their
