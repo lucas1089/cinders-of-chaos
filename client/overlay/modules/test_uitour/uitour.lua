@@ -796,6 +796,10 @@ local function dungeonsStageTour(view, done)
       assert(card.y >= rail.y - 1 and card.y + card.height <= rail.y + rail.height + 1,
         ('selected card clipped: card y%d h%d, rail y%d h%d'):format(card.y, card.height, rail.y, rail.height))
       assert(get('filter_all'):isChecked() and not get('filter_weekly'):isChecked(), 'weekly appears selected alongside all')
+      assert(not get('filter_weekly'):getChildById('keyboardFocus'):isVisible(), 'automatic focus looks selected')
+      if shot[3] then
+        assert(get('dungeonCaption'):getText() == tr('In queue for'), 'the caption for the queued dungeon is wrong')
+      end
       assert(get('queueWaiting'):isVisible() == (shot[3] == true), 'waiting timer shown outside the queue')
       assert(get('queueDungeon'):isVisible() == (shot[3] == true), 'queued dungeon shown outside the queue')
       if shot[1] == 7 then
