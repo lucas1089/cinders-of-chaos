@@ -13,9 +13,9 @@ Players are mostly Brazilian, many on Android phones at 960 x 540 logical px. pt
 
 Principles:
 
-1. **Readable at 1x on a phone.** Flat colour, 1 px lines, no texture, no gradients, no glow. Text never under 11 px on mobile.
+1. **Readable at 1x on a phone.** Flat colour, 1 px lines; no gradients and no glow inside a working window (the one exception: the stage art of a destination window, section 12). One frame a window: an inner panel has no rim. Text never under 11 px on mobile.
 2. **Few colours.** Neutrals carry the layout. Colour is meaning, never decoration.
-3. **One accent per meaning.** Ember = act here, focus, selection. Red = loss. Green = done. Yellow = attention. Blue = information.
+3. **One accent per meaning.** Ember = the one main action of the screen, and progress. Bone (`text.primary`) = focus and selection. Red = loss. Green = done. Yellow = attention. Blue = information.
 4. **Same place every time.** Title left, close right, primary action bottom right, safe action left of it.
 5. **Generous spacing.** A 4 px grid; 12 px window padding; 8 px between controls; 16 px between groups.
 6. **States are visible.** Every interactive piece draws normal, hover, pressed, disabled and focus. Nothing reacts only by cursor.
@@ -41,7 +41,8 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `surface.raised` | `#26201b` | secondary button, hovered row, card |
 | `surface.raisedHover` | `#302821` | hovered secondary button |
 | `surface.raisedPressed` | `#191512` | pressed raised things |
-| `surface.selected` | `#3a1d0e` | selected row, checked tab (ember tint) |
+| `surface.selected` | `#3a1d0e` | selected row of a window not yet moved to bone (ember tint) |
+| `surface.active` | `#332b23` | checked tab, selected row of the kit (warm neutral, bone line) |
 | `surface.tooltip` | `#110e0c` | tooltip body |
 | `surface.disabled` | `#1a1714` | disabled control fill |
 | `scrim` | `#000000a0` | behind a modal |
@@ -55,7 +56,7 @@ Lua reads `ChaosKit.color('accent')`. Shades inside a piece (bevel lines) are de
 | `text.muted` | `#9b8c77` | hints, captions, placeholders |
 | `text.disabled` | `#5e5348` | disabled text only |
 | `text.onAccent` | `#1e1006` | text on ember, green, blue fills |
-| `accent` | `#ec8233` | primary button, focus, selection, progress |
+| `accent` | `#ec8233` | the primary button, progress, a count to act on |
 | `accent.hover` | `#fa9d50` | hovered primary |
 | `accent.pressed` | `#c86b25` | pressed primary |
 | `accent.edge` | `#7c3a0f` | edge of ember fills |
@@ -210,24 +211,24 @@ The style picks a cell with `image-clip`. Pieces are 9-slice: `image-border` kee
 | Window frame | `ChaosKitWindow`, `ChaosKitMainWindow` | `window` 98 x 72, `window_mobile` 114 x 80 | 400 x 320 default | one | borders left / right 41, top 34, bottom 22 (49 / 42 / 22 mobile); padding 43 / 12 (51 mobile); title offset 45 11 (53 14); six ornament children (section 11) |
 | Title bar | part of the window | | 28 (36) | | title left 12 px in, `title` font |
 | Close | `ChaosKitCloseButton` | `close` 24 cell, `close_mobile` 32 cell | 24 (32) | 5 | ghost; hover turns red; 4 px from the right and top edge, in the socket of the right corner block |
-| Tabs | `ChaosKitTab` | `tab` 32 x 28 cells | h 28 (36) | 5 + checked | underline: 2 px ember line on checked |
+| Tabs | `ChaosKitTab` | `tab` 32 x 28 cells | h 28 (36) | 5 + checked | underline: 2 px bone line on checked |
 | Primary button | `ChaosKitPrimaryButton` | `button_primary` 24 cells | 96 x 24 (120 x 32) | 5 | one per window; ember fill, dark text |
 | Secondary button | `ChaosKitButton` | `button_secondary` | same | 5 | default action look |
 | Danger button | `ChaosKitDangerButton` | `button_danger` | same | 5 | only for loss: delete, drop, leave |
 | Icon button | `ChaosKitIconButton` | `icon_button` | 24 (32) | 5 | ghost; glyph child 16 x 16 (`chevron` sheet); `chevron_side`: two cells, left then right, for a side edge button (game_rightpaneltoggle) |
-| List row | `ChaosKitRow` | `row` 16 x 24 cells | h 24 (36) | 5 + selected (`$checked` / `$on`) | 2 px ember bar left when selected |
+| List row | `ChaosKitRow` | `row` 16 x 24 cells | h 24 (36) | 5 + selected (`$checked` / `$on`) | 2 px bone bar left when selected |
 | Slot | `ChaosKitSlot` (UIItem) | `slot` 36 cells | 36 (44) | 5 | rarity: child `ChaosKitSlotRarity`, `image-color` = rarity token |
 | Tooltip | `ChaosKitTooltip` | `tooltip` 16 | auto | one | padding 6 / 10; first line item name in rarity colour |
 | Toast | `ChaosKitToast*` Info, Success, Warning, Danger | `toast` 4 cells | h 32 (40) | by meaning | 3 px left bar in the meaning colour |
 | Progress bar | `ChaosKitProgressBar` (+ Health, Mana, Xp) in `ChaosKitProgressTrack` | `progress_frame`, `progress_track` | h 12 (16) | one | fill is `background-color` |
-| Input | `ChaosKitTextEdit` | `input` 24 cells | 160 x 24 (h 32) | 5 | focus = ember border |
+| Input | `ChaosKitTextEdit` | `input` 24 cells | 160 x 24 (h 32) | 5 | focus = bone border |
 | Combo box | `ChaosKitComboBox` (list: `ChaosKitComboBoxPopupMenu`, rows `...PopupMenuButton`) | `input` 24 cells, `chevron` | 160 x 24 (h 32) | 5 | chevron right; the list is a tooltip plate of 24 px rows (36) |
 | Check box | `ChaosKitCheckBox` | `checkbox` 16 x 128, `checkbox_mobile` 24 x 192 | row 24 (32) | 4 off + 4 on | the whole row is the hit area |
 | Mini window | base `MiniWindow` (overlay `data/styles/30-miniwindow.otui`) | `miniwindow` | 19 px band | one | the kit frame of the base side windows (Skills, containers); their 12 px title buttons stay base |
 | Slider | `ChaosKitSlider` (UIScrollBar, horizontal) | `slider_track`, `slider_knob` | h 16 (24) | 5 knob | track is a child; no arrows |
 | Scroll bar | `ChaosKitScrollBar` | `scroll_track`, `scroll_thumb` | w 8 (12) | 4 | no arrows: drag or wheel |
 | Badge | `ChaosKitBadge`, `ChaosKitBadgeDanger`, `ChaosKitBadgeInfo` | `badge` (white pill) | h 16 (18) | one | ember = count to act on; red = problem; blue = news |
-| Empty state | `ChaosKitEmptyIcon`, `ChaosKitEmptyTitle`, `ChaosKitEmptyHint` | `empty` 32 | | | glyph, what is missing, how to get it |
+| Empty state | `ChaosKitEmptyIcon`, `ChaosKitEmptyTitle`, `ChaosKitEmptyHint` | `empty` 32; `empty_<window>` 32 | | | pixel art glyph, what is missing, how to get it. Own glyphs: `empty_guild`, `empty_market`, `empty_orb_exchange`, `empty_supply_stash`, `empty_loot_splitter`, `empty_nemesis`, `empty_death_recap`, `empty_chronicle` |
 | Confirm dialog | `ChaosKitDialog` | `window` | 320 x 152 (400 x 184) | | question title, one or two lines, Cancel left, action right |
 | Panel / card | `ChaosKitPanel`, `ChaosKitCard` | `panel`, `card` | | | panel = well (lists, grids); card = raised group |
 | Separator, scrim | `ChaosKitSeparator`, `ChaosKitScrim` | none | 1 px | | `border.subtle`; `scrim` behind a modal |
@@ -238,7 +239,7 @@ State look, for all:
 - **hover**: one step lighter (fill or edge). Text of idle tabs goes to `text.primary`.
 - **pressed**: one step darker, a 1 px shade on top, label down 1 px.
 - **disabled**: `surface.disabled`, `border.disabled`, `text.disabled`. No hover. Cursor stays an arrow.
-- **focus**: ember edge (`accent`); on a filled button an inner `text.primary` ring. Keyboard users always see where they are.
+- **focus**: bone edge (`text.primary`); on a filled button an inner ring. Keyboard users always see where they are.
 
 ## 6. Layout
 
@@ -320,9 +321,9 @@ The look of before is the set `plain`: same piece names, sizes and borders, so `
 - **Frame.** 6 px of blackened iron, a two-tone bevel lit top left, rivets along the strips. A bottom bracket in each lower corner.
 - **Corner blocks.** Forged blocks of 33 px (41 mobile) in the top corners. The right one holds the socket of the close X (24 px at 4, 4; 32 mobile).
 - **Title plate.** A hammered iron sign with angled ends, baked into the window piece. Its text rows are flat along x, so the 9-slice stretch keeps it. Title at 45, 11 (53, 14 mobile).
-- **Ember seam.** Under the plate (`ornament_band`) and along the frame joints. It glows ember to molten.
-- **Hot slabs.** Checked tab, primary button, selected row: `surface.selected` with a molten edge.
-- **Cards.** `card` 6 px border with riveted corners; `card_hover` adds the ember underline (hub cards `$hover`).
+- **Bronze seam.** Under the plate (`ornament_band`) and along the frame joints. Quiet bronze: ember is left to the main action.
+- **Slabs.** The primary button is the one hot ember slab. A checked tab and a selected row are `surface.active` with a bone line.
+- **Cards.** `card` 6 px border with riveted corners; `card_hover` adds a bronze underline (hub cards `$hover`).
 - **Slots.** A forged inset; `slot_rarity` is a soft white glow tinted by `image-color`.
 - **HUD pieces.** `portrait_ring` 56 (72 mobile): the portrait in a riveted iron ring with an ember glow. `x2/orb_frame` 152: drawn at 2x over the orb ring, the opening kept. `plaque` 64 high (76 mobile): the monster bar's riveted plaque with spiked ends, 3-slice of 18 px ends.
 
@@ -331,7 +332,7 @@ Window children (`ChaosKitWindow`, all `phantom: true`, `image-repeated: true`):
 | Child | Piece | Place (desktop) |
 |---|---|---|
 | `kitGrain` | `surface_grain` 64 | the body under the plate, inside the frame |
-| `kitBand` | `ornament_band` 48 x 6 | the ember seam under the plate, between the blocks |
+| `kitBand` | `ornament_band` 48 x 6 | the bronze seam under the plate, between the blocks |
 | `kitEdgeTop` | `ornament_edge_t` | top frame between the blocks |
 | `kitEdgeBottom` | `ornament_edge_b` | bottom frame |
 | `kitEdgeLeft`, `kitEdgeRight` | `ornament_edge_l` / `_r` 6 x 48 | side frames below the blocks |
@@ -367,3 +368,8 @@ Token values of the `plain` look (every other token keeps the value of section 2
 | plain | `accent.hover` | `#f4a35c` |
 | plain | `accent.pressed` | `#b86a26` |
 | plain | `accent.edge` | `#8a4a16` |
+
+## 12. Destination windows
+
+Owner 2026-12-29: Dungeons follows the "boss stage" model. A destination window (Dungeons; Raid and Season when they are redrawn) may show one stage picture with soft light and gradients behind the boss. The exception covers that picture only: frame, buttons, text and lists stay flat kit pieces. Ember stays on the one main action.
+
