@@ -379,10 +379,11 @@ end
 
 function V.queueShort(players)
   players = V.queuePlayers(players)
-  return players == 0 and tr('Open') or tr('%s Players', players)
+  return players == 0 and tr('Ready to join') or tr('%s Players', players)
 end
 
 function V.queueText(players)
+  if V.queuePlayers(players) == 0 then return tr('Queue: Open') end
   return tr('Queue: %s', V.queueShort(players))
 end
 

@@ -73,7 +73,7 @@ function V.orbs(meta)
 end
 
 function V.assetName(meta, key)
-  if key == V.GOLD then return 'gold' end
+  if key == V.GOLD then return tr('gold') end
   local o = V.orbs(meta)[key]
   return o and o.n or tostring(key or '?')
 end
@@ -85,7 +85,12 @@ function V.shortName(meta, key)
 end
 
 function V.amount(meta, key, n)
-  return V.money(n) .. ' ' .. V.assetName(meta, key)
+  local name = V.assetName(meta, key)
+  if tonumber(n) ~= 1 and key ~= V.GOLD then
+    local plural, count = name:gsub('^Orb of ', 'Orbs of ')
+    name = count == 0 and name .. 's' or plural
+  end
+  return V.money(n) .. ' ' .. name
 end
 
 -- the quote choices of a base: gold first, then every other orb
@@ -103,9 +108,9 @@ end
 function V.form(f, base, quote, meta)
   meta = meta or {}
   local qty = V.parseAmount(f.qty)
-  if not qty or qty < 1 then return nil, tr('Enter how many %s.', V.assetName(meta, base)) end
+  if not qty or qty < 1 then return nil, tr('Enter the quantity of %s.', V.assetName(meta, base)) end
   local price = V.parsePrice(f.price)
-  if not price then return nil, tr('Enter a price per %s in %s.', V.shortName(meta, base), V.assetName(meta, quote)) end
+  if not price then return nil, tr('Enter a price per %s in %s.', V.assetName(meta, base), V.assetName(meta, quote)) end
   -- rounded to the aggressive side by less than one unit: a buyer pays up, a seller asks down (both still cross the
   -- order the price came from)
   local total

@@ -935,7 +935,7 @@ ChaosKitMainWindow
       anchors.left: prev.left
       margin-top: 2
       text-auto-resize: true
-      !text: tr('Open')
+      !text: tr('Ready to join')
       phantom: true
 
     UILabel
@@ -996,7 +996,7 @@ ChaosKitMainWindow
       margin-top: 3
       margin-left: 366
       text-auto-resize: true
-      !text: tr('In queue for')
+      !text: tr('Time in queue')
       phantom: true
 
     UILabel
