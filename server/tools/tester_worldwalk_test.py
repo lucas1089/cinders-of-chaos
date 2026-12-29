@@ -2154,13 +2154,24 @@ try:
     ok(0 < sum(_c.orders[1]) <= 100 and 0 <= _c.gold < 100, 'it buys what the purse pays: %s, %s left' % (_c.orders[1], _c.gold))
     eq((_c.own_npc['sales'], _c.own_npc['potions'], _c.own_npc['doses']), (700, 1700 - _c.gold, list(_c.orders[1])), 'the books of the counter')
     ok(not W.gear_due(_own, {}, _c), 'the Gambler is never due')
+    # the Mystic that died without mana and with 5,000 gold (run of 2026-12-29): a purchase that filled its line is no dry trip, so the next leg is watched
+    eq([W.dry_after(dict(after=a, own_line=n, gold_left=4932), 5) is None for a, n in (((50, 100), 1), ((25, 75), 1), ((93, 49), 0), ((25, 19), 1), ((19, 81), 0))],
+       [True, True, True, False, False], 'dry only while the line it lives on is under OWN_LOW')
+    eq(_r['own_line'], 0, 'the trip says which line')
+    _sw = SimpleNamespace(tally={'potion:mana': 7}, helper={'info': {'potions': {'mana': 268, 'health': 266}}}, mana_role=lambda: 'shield')
+    asyncio.run(W.watch_supplies(_sw, (50, 100), W.dry_after(dict(after=(50, 100), own_line=1), 5)))
+    eq(getattr(_sw, 'grind_watch', None), (100, 7, W.OWN_LOW), 'the leg after a purchase breaks off under OWN_LOW')
+    _sw.tally['potion:mana'] = 87
+    eq(W.supplies_low(_sw), False, '20 left: it hunts on')
+    _sw.tally['potion:mana'] = 88
+    eq((W.supplies_low(_sw), W.own_move((50, 19), 6000, None, 9, 1)), (True, 'trip'), '19 left: to town')
     eq((W.restock_failed({'after': (1, 1), 'gold_left': 9000}), W.restock_move((0, 0), 0, {'gold': 0, 'at': 0}, 10, 15, True)), (False, 'hunt'), 'an empty bag ends nothing')
     _c.purse = {'start': 5300, 'by': [['autoloot', 900, 0], ['campaign', 21800, 0], ['bestiary', 50, 0], ['gentledeath', 0, 30]], 'flask': {'health': 7, 'mana': 2}}
     _c.purse_now, _c.own_npc = 5300 + 900 + 100 + 21800 + 50 - 30 + 700 - 1000, {'sales': 700, 'potions': 1000, 'doses': [12, 9]}
     W.own_note(_c, (0, 0), 10, 100), W.own_note(_c, (0, 0), 20, 130), W.own_note(_c, (4, 0), 20, 160)
     _b = W.own_books(_c)
     eq([_b[k] for k in ('start', 'loot', 'sales', 'act', 'other', 'potions', 'gear', 'costs')], [5300, 1000, 700, 21800, 50, 1000, 0, 30], 'every coin has its line')
-    ok('coins looted 1000 (100 of them not seen by the autoloot), loot sold 700' in W.own_text(_b), W.own_text(_b))
+    ok('coins looted 1000 (the autoloot counted 900), loot sold 700' in W.own_text(_b), W.own_text(_b))
     # the Mystic of the run of 2026-12-29: the ledger has the NPCs too, and its coins are those of the autoloot
     _c.purse = {'start': 5300, 'by': [['modules', 0, 20190], ['autoloot', 5936, 0], ['embercache', 6947, 0], ['goals', 1925, 0], ['loot_buyer', 138, 0]], 'flask': {}}
     _c.purse_now, _c.own_npc = 56, {'sales': 138, 'potions': 20190, 'doses': [102, 311]}

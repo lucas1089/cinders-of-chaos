@@ -1312,10 +1312,10 @@ def own_text(b):
     rows = b.get('broke') or []
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
-    odd = b['loot'] - b['auto'] if b.get('auto') else 0
+    auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s. Everfull drinks: %d health, %d mana. %s') % (
-        'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], ' (%d of them not seen by the autoloot)' % odd if odd else '', b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
+        'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '', flask.get('health', 0), flask.get('mana', 0), broke)
 
 
@@ -1332,7 +1332,7 @@ async def own_potions(io, ex, state, shop, record):
         return got, left
 
     held, _ = await stock('before')
-    record['before'] = held
+    record['before'], record['own_line'] = held, own_line(bot)
     if not held:
         return 'foot'
     if shop.get('buyer') and io.alive():
@@ -1437,7 +1437,7 @@ def dry_after(trip, now, dry=None):
     """the `dry` record of a trip to town, {'gold', 'at', 'failed'}: None when it filled the bag to GRIND_RESTOCK. `dry`: the record
     before it; `failed`: the trips in a row whose purchase failed"""
     after = trip.get('after') or trip.get('before')
-    if after and not restock_low(after):
+    if after and (after[trip.get('own_line', 0)] >= OWN_LOW if OWN_GOLD[0] else not restock_low(after)):   # O1308: its purchases are small, a hundred is a full trip
         return None
     return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
 
