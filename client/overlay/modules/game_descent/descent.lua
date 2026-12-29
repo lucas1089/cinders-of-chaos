@@ -41,6 +41,17 @@ function showPage(key)
   if (key == 'offer' and not offer) or (key == 'shop' and not shopOpen) then key = 'info' end
   current = key
   applyPages()
+  if not window then return end
+  window:getChildById('infoLimits'):setVisible(current == 'info')
+  local w, h = rootWidget:getWidth(), rootWidget:getHeight()
+  local mobile = g_app.isMobile()
+  local width = current == 'info' and math.min(1160, w - 20) or math.min(640, w - 20)
+  local height = current == 'info' and math.min(648, h - 20) or math.min(mobile and 440 or 424, h - 20)
+  window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
+  if current == 'info' then
+    local stage = window:recursiveGetChildById('descentStage')
+    ChaosEndlessStage.bind(stage, 'descent')
+  end
 end
 
 local function openPage(key)
@@ -302,15 +313,31 @@ function hideInfo()
   closePage('info')
 end
 
+local function rewardTooltip(entry)
+  if entry.rare and entry.minDepth and entry.minDepth >= 1 and entry.minDepth < math.huge then
+    return tr('%s\nRare from depth %d', entry.name, math.floor(entry.minDepth))
+  end
+  if entry.everyDepth and entry.everyDepth >= 1 and entry.everyDepth < math.huge then
+    return tr('%s\nEvery %d rooms', entry.name, math.floor(entry.everyDepth))
+  end
+  return entry.name
+end
+
 local function onInfo(d)
   info = d
   if not infoWindow then return end
   local lines = child(infoWindow, 'lines')
   lines:destroyChildren()
-  for _, l in ipairs(M.infoLines(d)) do
-    local w = g_ui.createWidget('DescentText', lines)
-    w:setText(l.text)
-    w:setColor(l.color)
+  for _, record in ipairs(M.infoRecords(d)) do
+    local row = g_ui.createWidget('DescentRecordRow', lines)
+    row:getChildById('label'):setText(record.label)
+    row:getChildById('value'):setText(record.value)
+    row:setTooltip(record.tooltip or '')
+  end
+  window:getChildById('infoLimits'):setText(M.entryLimits(d))
+  local rewards = child(infoWindow, 'rewardStrip')
+  if rewards then
+    child(infoWindow, 'rewardCaption'):setVisible(ChaosActivityRewards.render(rewards, d.rewardItems, rewardTooltip))
   end
   local c = M.craft(d)
   child(infoWindow, 'craftLine'):setText(c.text)
@@ -323,6 +350,26 @@ local function onInfo(d)
   weekly:setEnabled(b.weekly.can)
   if not isOpen('info') then child(infoWindow, 'message'):setText('') end
   openPage('info')
+  local track = child(infoWindow, 'roomTrack')
+  track:destroyChildren()
+  local rooms = type(d.rooms) == 'table' and d.rooms or {}
+  local first = math.max(1, math.min(8, math.floor(tonumber(rooms[1]) or 8)))
+  local marks = {}
+  for room = 1, first do marks[#marks + 1] = tostring(room) end
+  if (tonumber(rooms[2]) or 12) > first then marks[#marks + 1] = '...' end
+  marks[#marks + 1] = tr('Boss')
+  for i, name in ipairs(marks) do
+    local mark = g_ui.createWidget('DescentRoomMark', track)
+    mark:setText(name)
+    if i == #marks then mark:setBackgroundColor('#4d4237') end
+  end
+  local function fitTrack()
+    if track:isDestroyed() then return end
+    local width = math.max(1, math.floor((track:getWidth() - (#marks - 1) * 4) / #marks))
+    for _, mark in ipairs(track:getChildren()) do mark:setWidth(width) end
+  end
+  track.onGeometryChange = fitTrack
+  scheduleEvent(fitTrack, 0)
 end
 
 function toggle()
@@ -468,6 +515,7 @@ function init()
     offerWindow = window:getChildById('offerPage')
     shopWindow = window:getChildById('shopPage')
     infoWindow = window:getChildById('infoPage')
+    infoWindow:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/EmberDescent.png')
     applyPages()
   end
   ProtocolGame.registerExtendedOpcode(OPCODE, handlers.opcode)

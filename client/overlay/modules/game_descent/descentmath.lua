@@ -192,31 +192,28 @@ function M.ware(w, embers)
   return { can = can, text = tr('%d embers', price), price = price }
 end
 
--- the entry window: free runs, sigils, records
-function M.infoLines(info)
-  if type(info) ~= 'table' then return {} end
-  local lines = {}
-  local function add(text, color) lines[#lines + 1] = { text = text, color = color or M.COLORS.text } end
-  add(tr('%d-%d rooms, %d minutes, up to %d players. Level %d+.', tonumber(info.rooms and info.rooms[1]) or 8,
+function M.entryLimits(info)
+  return tr('%d-%d rooms, %d minutes, up to %d players. Level %d+.', tonumber(info.rooms and info.rooms[1]) or 8,
     tonumber(info.rooms and info.rooms[2]) or 12, math.floor((tonumber(info.timeLimit) or 0) / 60),
-    tonumber(info.maxPlayers) or 4, tonumber(info.minLevel) or 0), M.COLORS.dim)
+    tonumber(info.maxPlayers) or 4, tonumber(info.minLevel) or 0)
+end
+
+-- The entry window keeps labels and values separate at both viewport sizes.
+function M.infoRecords(info)
+  if type(info) ~= 'table' then return {} end
   local banked = math.floor(tonumber(info.freeDailyCount) or 0)
-  if info.freeDaily and banked > 1 then
-    add(tr('Free descents: %d ready (unused days bank up to 3)', banked), M.COLORS.good)
-  elseif info.freeDaily then
-    add(tr('Free descent today: ready'), M.COLORS.good)
-  else
-    add(tr('Free descent today: used (next in %s)', M.hours(info.nextDaily)), M.COLORS.dim)
-  end
-  add(info.freeWeekly and tr('Free weekly descent: ready') or tr('Free weekly descent: used this week'),
-    info.freeWeekly and M.COLORS.good or M.COLORS.dim)
-  add(tr('%s: %d carried', tostring(info.craft and info.craft.name or tr('Ember Sigils')),
-    tonumber(info.sigils) or 0), (tonumber(info.sigils) or 0) > 0 and M.COLORS.bright or M.COLORS.dim)
-  add(tr('Best depth: %d%s   Runs: %d   Clears: %d', tonumber(info.best) or 0,
-    info.bestClear and ' (conquered)' or '', tonumber(info.runs) or 0, tonumber(info.clears) or 0), M.COLORS.gold)
-  add(tr('This week (seed %s): best depth %d', tostring(info.weekSeed or '?'), tonumber(info.weekBest) or 0),
-    M.COLORS.gold)
-  return lines
+  return {
+    { label = tr('Best depth'), value = tostring(tonumber(info.best) or 0),
+      tooltip = info.bestClear and tr('Final boss defeated') or '' },
+    { label = tr('This week'), value = tostring(tonumber(info.weekBest) or 0) },
+    { label = tr('Runs'), value = tostring(tonumber(info.runs) or 0) },
+    { label = tr('Clears'), value = tostring(tonumber(info.clears) or 0) },
+    { label = tr('Free descents'), value = tr('%d of %d', info.freeDaily and math.max(1, banked) or 0, 3),
+      tooltip = info.freeDaily and tr('Free descents: %d ready (unused days bank up to 3)', math.max(1, banked))
+        or tr('Free descent today: used (next in %s)', M.hours(info.nextDaily)) },
+    { label = tr('Free weekly descent'), value = info.freeWeekly and tr('Available') or tr('Used this week') },
+    { label = tostring(info.craft and info.craft.name or tr('Ember Sigils')), value = tostring(tonumber(info.sigils) or 0) },
+  }
 end
 
 -- "4:05 h" style countdown for the next free run: hours and minutes
@@ -243,11 +240,11 @@ function M.entryButtons(info)
   local function one(free, label)
     if info.inRun then return { can = false, text = label } end
     if not lvl then return { can = false, text = label } end
-    if free then return { can = true, text = label .. ' (free)' } end
-    if sig > 0 then return { can = true, text = label .. ' (1 sigil)' } end
+    if free then return { can = true, text = tr('%s (free)', label) } end
+    if sig > 0 then return { can = true, text = tr('%s (1 sigil)', label) } end
     return { can = false, text = label }
   end
-  return { normal = one(info.freeDaily, 'Descend'), weekly = one(info.freeWeekly, tr('Weekly Descent')) }
+  return { normal = one(info.freeDaily, tr('Descend')), weekly = one(info.freeWeekly, tr('Weekly Descent')) }
 end
 
 M.RESULTS = {

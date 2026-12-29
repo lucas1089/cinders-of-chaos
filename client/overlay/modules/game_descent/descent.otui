@@ -325,85 +325,188 @@ DescentShopPage < UIWidget
       fit-children: true
 
 // ---------------------------------------------------------------- the entry page (the city portal)
+DescentRecordRow < UIWidget
+  height: 32
+  $mobile:
+    height: 27
+
+  ChaosKitLabelSecondary
+    id: label
+    anchors.left: parent.left
+    anchors.verticalCenter: parent.verticalCenter
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitLabel
+    id: value
+    anchors.right: parent.right
+    anchors.verticalCenter: parent.verticalCenter
+    text-auto-resize: true
+    phantom: true
+
+  ChaosKitSeparator
+    anchors.left: parent.left
+    anchors.right: parent.right
+    anchors.bottom: parent.bottom
+
+DescentRoomMark < ChaosKitCaption
+  height: 25
+  text-align: center
+  background-color: #2f2821
+
 DescentInfoPage < UIWidget
-  DescentWrap
-    id: intro
+  ChaosEndlessActivityStage
+    id: descentStage
     anchors.top: parent.top
-    anchors.left: parent.left
+    anchors.left: linesFrame.right
     anchors.right: parent.right
-    color: #b5a68e
-    !text: tr('Eight to twelve rooms below the city. After clearing a combat, elite or treasure room, choose one of three boons. Take a curse after combat or elite rooms for better spoils. A fall ends the run. Defeat the final boss to finish.')
+    anchors.bottom: buttons.top
+    margin: 0 0 8 12
 
-  ChaosKitPanel
-    id: linesFrame
-    anchors.top: intro.bottom
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: craftLine.top
-    margin-top: 8
-    margin-bottom: 6
-
-    UIWidget
-      id: lines
+    ChaosEndlessStageTitle
+      id: sceneTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
+      margin: 12 12 0 16
+      !text: tr('The Ember Descent')
+
+    ChaosEndlessStageHelp
+      @onClick: modules.game_howitworks.show('descent', self:getParent():getParent():getParent())
+
+    ChaosEndlessStageLead
+      id: lead
+      anchors.top: sceneTitle.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      !text: tr('Eight to twelve rooms below the city.')
+
+    DescentWrap
+      id: intro
+      anchors.top: lead.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 4
+      color: #f0e4d0
+      !text: tr('Choose a boon after combat, elite or treasure.\nTake a curse for better spoils.\nA fall ends the descent.')
+
+    ChaosKitCaption
+      id: rewardCaption
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: rewardStrip.top
+      margin: 0 12 4 0
+      height: 16
+      !text: tr('Possible descent rewards')
+      visible: false
+
+    ChaosActivityRewardStrip
+      id: rewardStrip
+      anchors.left: sceneTitle.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      margin: 0 12 12 0
+
+  ChaosKitPanel
+    id: linesFrame
+    anchors.top: parent.top
+    anchors.left: parent.left
+    width: 232
+    anchors.bottom: parent.bottom
+    padding: 8
+    $mobile:
+      width: 216
+
+    ChaosKitHeading
+      id: recordTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      text-auto-resize: true
+      !text: tr('Your record')
+
+    UIWidget
+      id: lines
+      anchors.top: recordTitle.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 6
       layout:
         type: verticalBox
         fit-children: true
 
-  DescentDim
-    id: craftLine
-    anchors.bottom: message.top
-    anchors.left: parent.left
-    margin-bottom: 6
+    DescentWrap
+      id: craftLine
+      anchors.bottom: parent.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      color: #9b8c77
+
+    ChaosKitButton
+      id: craftButton
+      anchors.bottom: craftLine.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-bottom: 4
+      !text: tr('Forge Sigil')
+      !tooltip: tr('Forge an Ember Sigil: one more descent.')
+      @onClick: modules.game_descent.craft()
 
   DescentText
     id: message
-    anchors.bottom: buttons.top
-    anchors.left: parent.left
-    anchors.right: parent.right
-    margin-bottom: 6
+    anchors.bottom: parent.bottom
+    anchors.left: roomTrack.left
+    anchors.right: buttons.left
     color: #e3c04f
+
+  ChaosKitCaption
+    id: roomHint
+    anchors.left: linesFrame.right
+    anchors.right: buttons.left
+    anchors.top: buttons.top
+    margin-left: 12
+    text-align: left
+    height: 16
+    !text: tr('Go deeper for better rewards. The final boss varies by theme.')
+
+  UIWidget
+    id: roomTrack
+    anchors.left: linesFrame.right
+    anchors.right: buttons.left
+    anchors.top: roomHint.bottom
+    margin: 6 12 0 12
+    height: 25
+    layout:
+      type: horizontalBox
+      spacing: 4
 
   UIWidget
     id: buttons
     anchors.bottom: parent.bottom
-    anchors.left: parent.left
     anchors.right: parent.right
-    height: 24
+    width: 224
+    height: 92
     $mobile:
-      height: 32
+      width: 204
+      height: 84
 
-    ChaosKitPrimaryButton
+    ChaosEndlessPrimaryAction
       id: normalButton
       anchors.left: parent.left
+      anchors.right: parent.right
       anchors.top: parent.top
-      width: 136
+      height: 50
       @onClick: modules.game_descent.start(false)
       $mobile:
-        width: 150
+        height: 44
 
     ChaosKitButton
       id: weeklyButton
-      anchors.left: normalButton.right
-      anchors.top: parent.top
-      margin-left: 6
-      width: 184
-      @onClick: modules.game_descent.start(true)
-      $mobile:
-        width: 204
-
-    ChaosKitButton
-      id: craftButton
+      anchors.left: parent.left
       anchors.right: parent.right
-      anchors.top: parent.top
-      width: 112
-      !text: tr('Forge Sigil')
-      !tooltip: tr('Forge an Ember Sigil: one more descent.')
-      @onClick: modules.game_descent.craft()
-      $mobile:
-        width: 132
+      anchors.top: normalButton.bottom
+      anchors.bottom: parent.bottom
+      margin-top: 6
+      @onClick: modules.game_descent.start(true)
 
 // ---------------------------------------------------------------- the one window (UI revamp batch 10)
 // the entry, the boon choice and the merchant were three windows; now three tabs of one. The Boon tab shows while an
@@ -459,6 +562,13 @@ DescentWindow < ChaosKitMainWindow
       @onClick: modules.game_descent.showPage('shop')
       $mobile:
         width: 120
+
+  ChaosKitCaption
+    id: infoLimits
+    anchors.right: parent.right
+    anchors.verticalCenter: tabs.verticalCenter
+    text-auto-resize: true
+    visible: false
 
   DescentInfoPage
     id: infoPage
