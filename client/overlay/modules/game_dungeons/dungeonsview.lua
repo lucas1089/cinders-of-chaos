@@ -382,13 +382,15 @@ function V.queueShort(players)
   return players == 0 and tr('Ready to join') or tr('%s Players', players)
 end
 
-function V.queueText(players)
+function V.queueText(players, locked)
+  if locked then return tr('Queue: Locked') end
   if V.queuePlayers(players) == 0 then return tr('Queue: Open') end
   return tr('Queue: %s', V.queueShort(players))
 end
 
--- 'red' from 6 players, 'orange' from 3, else 'green'
-function V.queueTone(players)
+-- Gray when locked, otherwise red from 6 players, orange from 3 and green below.
+function V.queueTone(players, locked)
+  if locked then return '#a0a0a0' end
   players = V.queuePlayers(players)
   if players >= 6 then return 'red' end
   if players >= 3 then return 'orange' end
@@ -396,7 +398,7 @@ function V.queueTone(players)
 end
 
 function V.levelText(level)
-  return tr('%s+ Level', tostring(math.floor(tonumber(level) or 1)))
+  return tr('Level %s+', tostring(math.floor(tonumber(level) or 1)))
 end
 
 -- the text over a card the character cannot enter yet, nil when it can (or a level is not known)
@@ -437,11 +439,12 @@ function V.headerChips(entry, dungeon, playerLevel)
   local req = dungeon and dungeon.req or {}
   local level = req.level or entry.level
   local players = V.queuePlayers(dungeon and dungeon.queue or entry.queue)
+  local locked = V.lockText(level, playerLevel) ~= nil
   local chips = {
     level = V.levelText(level),
-    levelTone = V.lockText(level, playerLevel) and 'red' or 'plain',
-    queue = V.queueText(players),
-    queueTone = V.queueTone(players),
+    levelTone = locked and 'red' or 'plain',
+    queue = V.queueText(players, locked),
+    queueTone = V.queueTone(players, locked),
   }
   if dungeon then chips.best = V.bestText(dungeon.difficulty, dungeon.weekly) end
   return chips

@@ -1173,7 +1173,8 @@ ChaosLocaleStrings['pt-BR'] = {
   ["The Beginning challenge completed!"] = "Desafio The Beginning completo!",
   -- game_dungeons/dungeons.lua
   ["Dungeons Finder"] = "Buscador de dungeons",
-  ["%s+ Level"] = "Nível %s+",
+  ["Level %s+"] = "Nível %s+",
+  ["Queue: Locked"] = "Bloqueada",
   ["Queue: %s"] = "Fila: %s",
   ["%s Players"] = "%s jogadores",
   ["%s (%s Points)"] = "%s (%s pontos)",

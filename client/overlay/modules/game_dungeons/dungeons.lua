@@ -363,10 +363,12 @@ local function refreshCard(id)
   end
   if not entry then return end
 
+  local lockText = DungeonsView.lockText(entry.level, playerLevel())
+  local locked = lockText ~= nil
   local players = DungeonsView.queuePlayers(entry.queue)
   local queue = card:getChildById('queue')
-  queue:setText(DungeonsView.queueText(players))
-  queue:setColor(DungeonsView.queueTone(players))
+  queue:setText(DungeonsView.queueText(players, locked))
+  queue:setColor(DungeonsView.queueTone(players, locked))
 
   local info = Dungeons[id]
   local best = card:getChildById('best')
@@ -374,8 +376,7 @@ local function refreshCard(id)
   best:setText(bestText and chipText(bestText) or '')
   best:setVisible(bestText ~= nil)
 
-  local lockText = DungeonsView.lockText(entry.level, playerLevel())
-  card:getChildById('lock'):setVisible(lockText ~= nil)
+  card:getChildById('lock'):setVisible(locked)
   card:setTooltip(lockText or '')
   card:getChildById('title'):setColor(lockText and '#b5a68e' or '#f0e4d0')
 end
@@ -392,13 +393,6 @@ local function applyChestNotice(dungeon)
   chip:setText(text and chipText(text) or '')
   chip:setColor(above and '#f07a66' or '#f0e4d0')
   chip:setVisible(text ~= nil)
-end
-
-function onPlayerLevelChange()
-  refreshAllCards()
-  refreshQueueStatus()
-  applyChestNotice(Dungeons[selectedDungeonId])
-  applyDifficultyTexts(Dungeons[selectedDungeonId])
 end
 
 local function markKeyboardFocus(widget, focused, reason)
@@ -782,6 +776,14 @@ function refreshQueueStatus()
     status:setText(players == 0 and DungeonsView.queueText(players) or DungeonsView.queueShort(players))
     status:setColor(DungeonsView.queueTone(players))
   end
+end
+
+function onPlayerLevelChange()
+  refreshAllCards()
+  refreshQueueStatus()
+  applyHeader(selectedDungeonId)
+  applyChestNotice(Dungeons[selectedDungeonId])
+  applyDifficultyTexts(Dungeons[selectedDungeonId])
 end
 
 function onDungeonData(data)
