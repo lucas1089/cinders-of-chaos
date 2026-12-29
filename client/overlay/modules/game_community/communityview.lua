@@ -80,7 +80,7 @@ function V.stageLine(s, elapsed)
   local state = V.stageState(s, elapsed)
   if state == 'open' then return 'Active: ' .. V.countdown(V.left(s.left, elapsed)) .. ' left', V.COLORS.open end
   if state == 'done' then return tr('Reached at %d%%', num(s and s.pct)), V.COLORS.done end
-  return string.format('At %d%%', num(s and s.pct)), V.COLORS.todo
+  return tr('At %d%%', num(s and s.pct)), V.COLORS.todo
 end
 
 -- the chip's second line: the short text of the buff, else the full one

@@ -358,7 +358,7 @@ end
 -- "used" is never shown above the limit: then it says that no slot is free.
 function C.slotsText(count, slots)
   count = tonumber(count) or 0
-  local text = count == 1 and '1 character' or tr('%d characters', count)
+  local text = count == 1 and tr('1 character') or tr('%d characters', count)
   local limit = type(slots) == 'table' and tonumber(slots.limit)
   if not limit then return text end
   local used = math.max(count, tonumber(slots.used) or count)

@@ -12689,6 +12689,11 @@ confirmed, failed or not confirmed; a place that fails here makes the run FAIL. 
 Run 52334227548 (2026-12-28, no `clear` yet) ended FAIL: 235 of 270 ok, 35 skipped, 14 of them confirmed and 21 "no path", all in the
 Confins 2 to 5. The map had a route to each; the bots stood boxed in by monsters. Such a walk now takes the pack off the way (`campaign
 clear`) and goes on, and a place that fails with no monster in the way is a fault of the map or the walk.
+Run 52406017053 (2026-12-29) with it: PASS, 223 of 223, 43 of them on the second look.
+The portals of the first city's square (O1216, places `portal.court` and `portal.roulettes`) are targets since then, kind `court`.
+A portal that always stands must answer the step: the hideout and the memorial lead away, the guild hall leads in or says why not, the
+Descent and the raid open their window. An event's portal stands only while its event runs, so there the walk checks the way to its bay.
+The hall of the roulettes is entered by its portal and left by the one inside.
 
 **Pass or fail.** A target is ok, fail (not reached after 2 walks, a hole or ladder that left the bot on its floor, a portal to the wrong
 place, a silent NPC, a gate that let a sealed bot through or sent an open one back, no ground) or skip (the bot died or left the game twice
@@ -46973,6 +46978,24 @@ Limits: the NPC talk is our own small one, not the stock shop or travel modules.
 nothing. The quest guards are two spawns of the continent's first band. Roads join hunts that touch the land; a road
 to a walled hunt ends at its rim. Houses and beds as in O855.
 
+## Fixed areas of a generated world (O1290) (`tools/world_fixed.py`)
+
+The test bots found the Ember Memorial portal of the city square leading to a tile the campaign map does not have. The plaza, two areas of the
+Ashen Chronicle and the Idle Hall are planned areas at positions of their own, and only the install step `contentareas` laid them. That step is
+for the base map, so it is skipped on a generated world.
+
+- **Areas:** `FIXED` in `install_world.py`: `capital_memorial`, `chronicle_cinderscar_breach`, `chronicle_ossuary_stair`, `idle_hall`. The
+  positions stay the ones of `memorial_config.lua`, `chronicle_config.lua` and `idlehall_config.lua`. The way out is the exit portal of the plan.
+- **Join:** `world_gen.py` calls `world_fixed.join` after a campaign world and its sent maps are written. Each plan is compiled, laid with its
+  view frame and monsters, and written to the manifest as `fixed`. The bytes of the campaign's own tiles do not change.
+- **Install:** `install_world.py` lets the boxes of these areas lie in the instance grids. A tile beside them is still refused.
+- **Scripts:** without the plaza the Memorial makes no portal. A Chronicle area that is not on the map stays closed, as the message says.
+- **Goes live** with a new World release and its install: admin app Comandos > Ações rápidas > Mapa e conteúdo > Mundo gerado. The two scripts
+  need a server update.
+- **Still open:** the harvest village and catacombs, and the lairs `drowned_throne`, `shard_hollow` and `molten_altar`, are not on a generated
+  world. The portals of the three lairs stand in hunts of the base map.
+- **Test:** `world_fixed_test.py`; `tests/memorial_test.lua` and `tests/chronicle_test.lua` in the server loop.
+
 ## Sent maps (O1145) (`tools/world_extras.py`)
 
 Owner 2026-12-25: a map drawn in the Forge goes into the game. It joins the campaign world as a place of its own; nothing of the campaign
@@ -47059,6 +47082,9 @@ Three more queue dungeons of `areagen_config.lua`, for the levels that had only 
 - **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count). It goes by the
   level at the entry, is told there, and the window has it as `chestUpTo` in the `dungeon` message (O1182).
   `chest.maxRarity = 4` keeps the chest at Epic.
+- **Boss and chest gold in the window.** The `dungeon` message has two optional fields. `bossName` is the boss as the game names it (its own name,
+  else its monster's). `chestGold` is six numbers, the gold the chest pays at difficulty 1 to 6 (`DIFF.chest`, the rule of `AG.giveChest`). A dungeon
+  without a chest (the four of the base server) has no `chestGold`. Old clients ignore both, and the client works without them.
 - The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
   stand in. Lengths held by `boss_length_model.py`.
