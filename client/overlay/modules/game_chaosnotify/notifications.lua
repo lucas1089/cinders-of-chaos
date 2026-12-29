@@ -106,6 +106,12 @@ local NOTIFICATION_TYPES = {
         title = tr("CAUTION"),
         duration = 8000,
     },
+    -- the first corpse that kept loot (server data/scripts/chaos/lootfilter.lua, O1309): once a character, time to read three lines
+    LOOT_HINT = {
+        icon = "images/toast/announce.png",
+        title = tr("LOOT ON THE CORPSE"),
+        duration = 10000,
+    },
     -- Cursed Chest (server data/scripts/chaos/cursedchest.lua, O244): the chest rises, the hordes, the loot
     CURSED_CHEST = {
         icon = "images/toast/invasion.png",
@@ -1160,6 +1166,13 @@ function onExtendedOpcode(protocol, opcode, buffer)
         pact = function(data)
             if data.message then
                 addNotification("PACT", data.message)
+            end
+        end,
+
+        -- loot left on the first corpse (server data/scripts/chaos/lootfilter.lua, O1309)
+        loothint = function(data)
+            if data.message then
+                addNotification("LOOT_HINT", data.message)
             end
         end,
 

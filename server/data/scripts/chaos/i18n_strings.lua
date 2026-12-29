@@ -6809,6 +6809,8 @@ return {
 		["Only gold is taken: everything else is shown in the bag, Rare and better fly."] =
 			"Só o ouro é recolhido: todo o resto aparece na sacola, Raro e melhor voam.",
 		["Autoloot: %s."] = "Autoloot: %s.",
+		["Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter."] =
+			"Sobrou saque no corpo. Abra-o para pegar, ou escolha o que recolher em Caça > Saque > Loot Filter.",
 		["Autoloot: no room or capacity, left in the loot bag."] = "Autoloot: sem espaço ou capacidade, ficou na sacola de loot.",
 		["That is not a loot filter code."] = "Isso não é um código de filtro de loot.",
 		["That loot filter code is damaged."] = "Esse código de filtro de loot está danificado.",

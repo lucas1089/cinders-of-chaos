@@ -14,6 +14,8 @@ end
 -- ------------------------------------------------------------------ kinds
 eq(V.typeOfAction('sale'), 'SALE', 'sale kind')
 eq(V.typeOfAction('achievement'), 'ACHIEVEMENT', 'achievement kind')
+eq(V.typeOfAction('loothint'), 'LOOT_HINT', 'the loot left on the first corpse (O1309)')
+eq(V.isCompact('LOOT_HINT'), false, 'its three lines are shown whole')
 eq(V.typeOfAction('market'), 'MARKET', 'market kind')
 eq(V.typeOfAction('pact'), 'PACT', 'pact kind (the Chaos Pact expiry warning)')
 eq(V.typeOfAction('cursedchest'), 'CURSED_CHEST', 'cursedchest kind (the Cursed Chest toasts, O244)')

@@ -961,9 +961,72 @@ local function step(name, fn, index)
 	end
 	cb:register(index)
 end
+
+-- ---------------------------------------------------------------- the hint of the first corpse with loot left (O1309)
+F.HINT = "Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter."
+
+local function isBoss(creature)
+	local ok, v = pcall(function()
+		local mt = creature:getType()
+		return mt:isBoss() or (mt.isRewardBoss ~= nil and mt:isRewardBoss())
+	end)
+	return ok and v == true
+end
+
+local function bossNear(pos, range)
+	for _, c in ipairs(Game.getSpectators(pos, false, false, range.x, range.x, range.y, range.y) or {}) do
+		if c:isMonster() and isBoss(c) then
+			return true
+		end
+	end
+	return false
+end
+
+-- an item the owner can take out of this corpse now: it can be picked up, it does not fly to the ground, and it is not too heavy
+local function canTake(owner, item, s, c, corpse)
+	return item:getType():isPickupable() and item:getWeight() <= owner:getFreeCapacity()
+		and decideItem(item, itemInfo(item), s, c, corpse) ~= "explode"
+end
+
+-- once a character. The mark is read first and nothing else once it is there
+local function hint(monster, corpse)
+	local h = cfg().hint
+	if not (h and h.enabled) then
+		return
+	end
+	local owner = Player(corpse:getCorpseOwner())
+	if not owner or owner:getStorageValue(h.storage) > 0 or not corpse:getType():isContainer() then
+		return
+	end
+	if owner:getStorageValue(ST.lootFilter) >= 0 or owner:getStorageValue(cfg().routeStorage) >= 0 then
+		owner:setStorageValue(h.storage, 2) -- it found the filter by itself
+		return
+	end
+	local s, c, left = settingsOf(owner), decisionCtx(owner, corpse), false
+	for _, item in ipairs(corpse:getItems()) do
+		if canTake(owner, item, s, c, corpse) then
+			left = true
+			break
+		end
+	end
+	local pos = corpse:getPosition()
+	if not left or isBoss(monster) or Chaos.inAnyInstance(owner) or Chaos.instanceAt(pos) or bossNear(pos, h.bossRange) then
+		return
+	end
+	owner:setStorageValue(h.storage, 1) -- before the message: an error in it never makes it come again
+	local text = Chaos.t(owner, F.HINT)
+	owner:sendTextMessage(MESSAGE_INFO_DESCR, text)
+	if ChaosNotify and ChaosNotify.send then
+		ChaosNotify.send(owner, nil, text, "loothint")
+	end
+end
+
 step("snapshot", snapshot, cfg().snapshotIndex)
 step("pickup", pickup, cfg().pickupIndex)
 step("finish", finish, cfg().finishIndex)
+if cfg().hint then
+	step("hint", hint, cfg().hint.index)
+end
 
 -- items taken out of (or put into) a tracked corpse by hand, by another script or by another party member
 local moved = EventCallback

@@ -638,6 +638,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Close notification"] = "Fechar notificação",
   ["DANGER"] = "PERIGO", -- game_chaosnotify danger window (hunt warnings)
   ["CAUTION"] = "CUIDADO",
+  ["LOOT ON THE CORPSE"] = "SAQUE NO CORPO",
   ["NOTIFICATION"] = "NOTIFICAÇÃO",
   ["Notification message"] = "Mensagem da notificação",
   ["Task Complete: of %s, killed %d and received %d task points"] = "Tarefa concluída: %s. Você fez %d abates e ganhou %d pontos.",
