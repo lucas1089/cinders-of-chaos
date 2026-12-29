@@ -755,6 +755,127 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function raidStageTour(view, done)
+  local m = modules.game_raid
+  local function get(id)
+    local window = rootWidget:recursiveGetChildById('raidWindow')
+    return window and window:recursiveGetChildById(id)
+  end
+  local function hasLootSprites()
+    local strip = get('weekLootItems')
+    if not strip then return false end
+    for _, item in ipairs(strip:getChildren()) do
+      if item:isVisible() and item:getItemId() > 0 then return true end
+    end
+    return false
+  end
+  local bosses = {
+    {k = 'ulthar', n = 'Gravewarden Ulthar', l = true}, {k = 'morwen', n = 'Morwen the Ash-Sister', l = true},
+    {k = 'colossus', n = 'The Marrow Colossus'}, {k = 'hexmaw', n = 'Vhoss the Hexmaw'},
+    {k = 'sovereign', n = 'Varkhul the Ashen Sovereign'},
+  }
+  local saved = {
+    {id = 731, leader = 'Tester Aka', done = 2, killed = {true, true, false, false, false}, next = bosses[3].n},
+    {id = 732, leader = 'Tester Bia', done = 1, killed = {true, false, false, false, false}, next = bosses[2].n, open = true},
+    {id = 733, leader = 'Tester Cai', done = 0, killed = {false, false, false, false, false}, next = bosses[1].n},
+  }
+  local stageWidth, stageHeight
+  local function journal()
+    m.showTab('journal')
+    later(400, function()
+      local frame = rootWidget:recursiveGetChildById('raidWindow')
+      assert(frame:getWidth() == stageWidth and frame:getHeight() == stageHeight, 'journal resized the raid window')
+      assert(get('list'):getChildCount() > 0, 'boss journal did not render')
+      holdStill(view, 'raid_stage_journal', 'boss journal', function()
+        m.hide()
+        m.showTab('vendor')
+        m.toggle()
+        waitFor(function()
+          local list = get('list')
+          return list and list:isVisible() and list:getChildCount() > 2
+        end, 12000, function()
+          local frame = rootWidget:recursiveGetChildById('raidWindow')
+          if frame:getWidth() ~= stageWidth or frame:getHeight() ~= stageHeight then
+            log(('fail %s/vendor dimensions %dx%d, expected %dx%d'):format(view.id, frame:getWidth(), frame:getHeight(), stageWidth, stageHeight))
+          end
+          holdStill(view, 'raid_stage_vendor', 'live server stock and prices', function() m.hide(); done() end)
+        end, function() error('the server did not send the weekly raid stock') end)
+      end)
+    end)
+  end
+  local function varkhul()
+    local choice = get('weekBosses'):getChildByIndex(5)
+    signalcall(choice.onClick, choice)
+    later(400, function()
+      local actor = get('weekStage'):getChildById('actor')
+      assert(actor:isVisible() and actor:getOutfit().type == 2131, 'Varkhul outfit is missing')
+      assert(hasLootSprites(), 'Varkhul has no reward sprites from the journal')
+      holdStill(view, 'raid_stage_varkhul', 'Varkhul with the full boss list', journal)
+    end)
+  end
+  local function vhoss()
+    local choice = get('weekBosses'):getChildByIndex(4)
+    signalcall(choice.onClick, choice)
+    later(400, function()
+      local stage = get('weekStage')
+      local actor = stage:getChildById('actor')
+      assert(actor:isVisible() and actor:getOutfit().type == 3528, 'Vhoss outfit is missing')
+      assert(get('weekBossIntro'):getText() ~= '', 'Vhoss journal entry is missing')
+      assert(hasLootSprites(), 'Vhoss has no reward sprites from the journal')
+      local notes, rewards = get('weekNotes'):getRect(), get('weekBossLoot'):getRect()
+      assert(notes.y + notes.height <= rewards.y, 'Vhoss notes overlap the rewards')
+      local r, box = actor:getRect(), stage:getRect()
+      assert(r.x >= box.x and r.y >= box.y and r.x + r.width <= box.x + box.width
+        and r.y + r.height <= box.y + box.height, 'Vhoss falls outside the backdrop')
+      log(('raid Vhoss %s actor=%d,%d,%d,%d stage=%d,%d,%d,%d'):format(
+        view.id, r.x, r.y, r.width, r.height, box.x, box.y, box.width, box.height))
+      local scrollbar = get('weekNotesScroll')
+      if scrollbar:getMaximum() > 0 then
+        scrollbar:setValue(scrollbar:getMaximum())
+        assert(scrollbar:getValue() > 0, 'the rest of the notes is unreachable')
+        scrollbar:setValue(0)
+      end
+      holdStill(view, 'raid_stage_vhoss', 'Vhoss with the server journal', varkhul)
+    end)
+  end
+  local function savedRaids()
+    m.receive({action = 'info', data = {show = true, level = 1500, minLevel = 800, maxPlayers = 15, marks = 16,
+      cur = 'tokens', kills = 7, clears = 1, lock = {bosses = bosses, looted = 2, total = 5, reset = 57600}, saved = saved}})
+    local list = assert(get('savedRaids'), 'saved raid list missing')
+    assert(get('startButton'):isEnabled(), 'new raid cannot be opened with saved entries')
+    later(400, function()
+      assert(list:getChildCount() == 3, 'three saved raids did not render')
+      assert(get('savedScroll'):getMaximum() > 0, 'saved list cannot scroll')
+      local rail = get('weekBosses')
+      local choice = rail:getChildByIndex(3)
+      local scroll = get('savedScroll')
+      scroll:setValue(scroll:getMaximum())
+      local bottom = scroll:getValue()
+      signalcall(choice.onClick, choice)
+      assert(scroll:getValue() == bottom, 'selecting a boss reset the saved raid scroll')
+      scroll:setValue(0)
+      holdStill(view, 'raid_stage_saved', 'three saved raids, boss three, continue and join', vhoss)
+    end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  m.showTab('lock')
+  m.toggle()
+  waitFor(function()
+    local stage = get('weekStage')
+    local intro = get('weekBossIntro')
+    return stage and stage:isVisible() and stage:getChildById('actor'):isVisible()
+      and intro:getText() ~= '' and hasLootSprites()
+  end, 12000, function()
+    hideById('howWindow')
+    local frame = rootWidget:recursiveGetChildById('raidWindow')
+    stageWidth, stageHeight = frame:getWidth(), frame:getHeight()
+    local first = get('weekBosses'):getChildByIndex(1)
+    signalcall(first.onClick, first)
+    holdStill(view, 'raid_stage_week', 'real server raid and personal loot', savedRaids)
+  end, function() error('the server did not open the raid stage with journal reward sprites') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1162,6 +1283,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.raid_stage then return raidStageTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
