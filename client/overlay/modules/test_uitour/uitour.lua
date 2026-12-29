@@ -776,8 +776,15 @@ local function raidStageTour(view, done)
     later(400, function()
       assert(get('list'):getChildCount() > 0, 'boss journal did not render')
       holdStill(view, 'raid_stage_journal', 'boss journal', function()
+        m.hide()
         m.showTab('vendor')
-        holdStill(view, 'raid_stage_vendor', 'raid vendor', function() m.hide(); done() end)
+        m.toggle()
+        waitFor(function()
+          local list = get('list')
+          return list and list:isVisible() and list:getChildCount() > 2
+        end, 12000, function()
+          holdStill(view, 'raid_stage_vendor', 'live server stock and prices', function() m.hide(); done() end)
+        end, function() error('the server did not send the weekly raid stock') end)
       end)
     end)
   end
@@ -796,6 +803,12 @@ local function raidStageTour(view, done)
         and r.y + r.height <= box.y + box.height, 'Vhoss falls outside the backdrop')
       log(('raid Vhoss %s actor=%d,%d,%d,%d stage=%d,%d,%d,%d'):format(
         view.id, r.x, r.y, r.width, r.height, box.x, box.y, box.width, box.height))
+      local scrollbar = get('weekNotesScroll')
+      if scrollbar:getMaximum() > 0 then
+        scrollbar:setValue(scrollbar:getMaximum())
+        assert(scrollbar:getValue() > 0, 'the rest of the notes is unreachable')
+        scrollbar:setValue(0)
+      end
       holdStill(view, 'raid_stage_vhoss', 'Vhoss with the server journal', journal)
     end)
   end
