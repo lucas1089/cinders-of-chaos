@@ -54,14 +54,20 @@ function RaidView.number(n)
   return lnum(((n < 0 and '-' or '') .. out))
 end
 
+function RaidView.bossName(name)
+  name = tostring(name or '?')
+  return ChaosLocale and ChaosLocale.bossName(name) or name
+end
+
 -- ---------------------------------------------------------------- lockouts
 -- one row per boss: {text, state, color}
 function RaidView.lockRows(info)
   local out = {}
   local lock = type(info) == 'table' and type(info.lock) == 'table' and info.lock or {}
   for i, b in ipairs(type(lock.bosses) == 'table' and lock.bosses or {}) do
+    b = type(b) == 'table' and b or {}
     local looted = b.l == true
-    out[#out + 1] = { text = string.format('%d. %s', i, tostring(b.n or '?')), state = looted and tr('Looted this week') or tr('Loot available'),
+    out[#out + 1] = { text = string.format('%d. %s', i, RaidView.bossName(b.n)), state = looted and tr('Looted this week') or tr('Loot available'),
       color = looted and '#9b8c77' or '#5fb35a', looted = looted }
   end
   return out
@@ -77,11 +83,9 @@ end
 -- {title, progress, next, action = 'continue' | 'join' | 'inside' | nil, color}
 function RaidView.savedRow(s)
   local done, total = num(s.done) or 0, type(s.killed) == 'table' and #s.killed or 0
-  local marks = {}
-  for i = 1, total do marks[i] = s.killed[i] and 'X' or '-' end
   local row = { title = tr('Raid #%d (%s)', num(s.id) or 0, tostring(s.leader or '?')),
-    progress = tr('%d / %d slain  [%s]', done, total, table.concat(marks)),
-    next = s.cleared and tr('Cleared') or tr('Next: %s', tostring(s.next or '?')), color = s.cleared and '#9b8c77' or '#e3c04f' }
+    progress = tr('%d / %d slain', done, total),
+    next = s.cleared and tr('Cleared') or tr('Next: %s', RaidView.bossName(s.next)), color = s.cleared and '#9b8c77' or '#e3c04f' }
   if s.inside then
     row.action = 'inside'
   elseif s.open then
@@ -113,10 +117,10 @@ function RaidView.recordLine(info)
   local best = num(info.best) or 0
   local bestText = best > 0 and (tr('   Best clear: %s', RaidView.clock(best))) or ''
   if info.cur == 'tokens' then -- O871: the marks are merged into Conquest Tokens
-    return tr('Conquest Tokens: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
+    return tr('Conquest Tokens: %s   Total bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
       num(info.kills) or 0, num(info.clears) or 0, bestText)
   end
-  return tr('Sepulchre Marks: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
+  return tr('Sepulchre Marks: %s   Total bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
     num(info.kills) or 0, num(info.clears) or 0, bestText)
 end
 
@@ -155,13 +159,68 @@ function RaidView.journalBoss(b, index, cur)
     num(lv[2]) or 0, type(l.gear) == 'table' and #l.gear or 0)
   local u = type(l.uniques) == 'table' and l.uniques or {}
   if #u > 0 then
-    loot[#loot + 1] = tr('%s%% chance of a raid unique: %s', string.format('%.1f', (num(l.unique) or 0) / 100),
+    loot[#loot + 1] = tr('Rare raid unique: %s',
       table.concat(u, ', '))
   end
-  return { title = string.format('%d. %s%s', index or 0, tostring(b.n or '?'), b.final and (' ' .. tr('(final)')) or ''),
+  return { title = string.format('%d. %s%s', index or 0, RaidView.bossName(b.n), b.final and (' ' .. tr('(final)')) or ''),
     intro = tostring(b.intro or ''), roles = tr('Roles: %s', tostring(b.roles or '')),
     phases = tr('Phases: %s%s', table.concat(phases, ', '), tr('. Enrage at %s.', RaidView.clock(b.enrage))),
     mech = mech, loot = loot }
+end
+
+function RaidView.wrapNotes(text, width, measure)
+  local lines = {}
+  if text == '' then return lines end
+  for paragraph in (text .. '\n'):gmatch('(.-)\n') do
+    local line = ''
+    for word in paragraph:gmatch('%S+') do
+      local nextLine = line == '' and word or (line .. ' ' .. word)
+      if line ~= '' and measure(nextLine) > width then
+        lines[#lines + 1] = line
+        line = word
+      else
+        line = nextLine
+      end
+    end
+    lines[#lines + 1] = line
+  end
+  return lines
+end
+
+function RaidView.stageRewardSummary(loot, cur)
+  if type(loot) ~= 'table' or not num(loot.gold) or not num(loot.marks) then return '' end
+  local gold = RaidView.number(loot.gold)
+  local marks = math.floor(num(loot.marks))
+  local lines = {cur == 'tokens' and tr('%s gold to the bank, %d Conquest Tokens', gold, marks)
+    or tr('%s gold to the bank, %d Sepulchre Marks', gold, marks)}
+  local levels = loot.gearLevel
+  if type(levels) == 'table' and num(levels[1]) and num(levels[2]) and num(loot.gearRolls) then
+    lines[#lines + 1] = tr('%d gear rolls (ilvl %d-%d)', loot.gearRolls, levels[1], levels[2])
+  end
+  if type(loot.uniques) == 'table' and #loot.uniques > 0 then
+    lines[#lines + 1] = #loot.uniques == 1 and tr('Rare raid unique: %s', loot.uniques[1])
+      or tr('%d possible rare uniques (see journal)', #loot.uniques)
+  end
+  return table.concat(lines, '\n')
+end
+
+-- The stage needs client sprite IDs. The journal still carries the text when an
+-- older server has only server IDs and item names.
+function RaidView.stageItems(loot)
+  local out = {}
+  if type(loot) ~= 'table' then return out end
+  for _, group in ipairs({'items', 'uniqueItems'}) do
+    for _, entry in ipairs(type(loot[group]) == 'table' and loot[group] or {}) do
+      local id = type(entry) == 'table' and num(entry.clientId)
+      if id and id > 0 and id <= 65535 and id == math.floor(id) then
+        local count = num(entry.count)
+        local name = entry.name or entry.n
+        out[#out + 1] = {id = id, count = count and count > 0 and count < math.huge and math.floor(count) or 1,
+          name = type(name) == 'string' and name or nil, rare = group == 'uniqueItems'}
+      end
+    end
+  end
+  return out
 end
 
 -- the item names the journal knows (orbs by server id); the rest stay "item <id>"

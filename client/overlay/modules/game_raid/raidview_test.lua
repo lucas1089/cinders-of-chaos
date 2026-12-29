@@ -32,7 +32,7 @@ eq(#V.lockRows({}), 0, 'no lock data')
 
 -- saved raids: continue, cleared, join, inside
 local r = V.savedRow(info.saved[1])
-eq(r.title, 'Raid #12 (Ash)', 'title'); eq(r.progress, '1 / 2 slain  [X-]', 'progress'); eq(r.action, 'continue', 'continue')
+eq(r.title, 'Raid #12 (Ash)', 'title'); eq(r.progress, '1 / 2 slain', 'progress'); eq(r.action, 'continue', 'continue')
 eq(r.next, 'Next: Morwen the Ash-Sister', 'next boss')
 r = V.savedRow(info.saved[2])
 eq(r.action, nil, 'a cleared raid has no button'); eq(r.next, 'Cleared', 'cleared')
@@ -43,7 +43,7 @@ eq(V.actionText('join'), 'Join', 'button text'); eq(V.actionText(nil), '', 'no b
 eq(V.startState(info).can, true, 'can open')
 eq(V.startState({ minLevel = 800, level = 700 }).can, false, 'level')
 eq(V.startState({ inRaid = true, minLevel = 1, level = 2 }).text, 'In a raid', 'inside')
-eq(V.recordLine(info), 'Sepulchre Marks: 1,234   Bosses looted: 7   Full clears: 1   Best clear: 25:00', 'record')
+eq(V.recordLine(info), 'Sepulchre Marks: 1,234   Total bosses looted: 7   Full clears: 1   Best clear: 25:00', 'record')
 
 -- the journal
 local j = V.journalBoss({ n = 'Varkhul the Ashen Sovereign', final = true, intro = 'i', roles = 'r', enrage = 780,
@@ -56,8 +56,28 @@ eq(#j.mech, 2, 'mechanics'); eq(j.mech[1], '- one', 'mechanic line')
 eq(j.loot[1], '6,000,000 gold to the bank, 45 Sepulchre Marks', 'gold and marks')
 eq(j.loot[2], '12 orbs of upheaval', 'item with a name'); eq(j.loot[3], '1 Exalted Orb', 'item by id')
 eq(j.loot[4], '3 gear rolls, item level 120-130 (3 base items)', 'gear')
-eq(j.loot[5], '4.0% chance of a raid unique: A, B', 'uniques')
+eq(j.loot[5], 'Rare raid unique: A, B', 'uniques')
+eq(V.stageRewardSummary({gold = 1200, marks = 2, uniques = {'A'}}, 'tokens'),
+  '1,200 gold to the bank, 2 Conquest Tokens\nRare raid unique: A', 'the stage uses actual currency and avoids fixed odds')
+eq(V.stageRewardSummary(nil, 'tokens'), '', 'absent loot leaves the preview empty')
+local stageItems = V.stageItems({items = {{id = 1234}, {clientId = 3000, count = 2, n = 'Orbs'}},
+  uniqueItems = {{clientId = 4000, name = 'Prize'}}})
+eq(#stageItems, 2, 'server item IDs alone never become stage sprites')
+eq(stageItems[1].count, 2, 'loot uses the server count')
+eq(stageItems[2].name, 'Prize', 'the rare item keeps its canonical name')
+eq(stageItems[2].rare, true, 'uniques get the rare label')
 eq(V.journalBoss(nil, 1).title, '1. ?', 'empty boss')
+
+do
+  local oldLocale = ChaosLocale
+  ChaosLocale = { bossName = function(name) return name == 'Gravewarden Ulthar' and 'Ulthar, Guardiao das Tumbas' or name end }
+  local boss = { n = 'Gravewarden Ulthar' }
+  eq(V.lockRows({lock = {bosses = {boss}}})[1].text, '1. Ulthar, Guardiao das Tumbas', 'weekly boss uses the locale')
+  eq(V.journalBoss(boss, 1).title, '1. Ulthar, Guardiao das Tumbas', 'journal uses the same boss name')
+  eq(V.savedRow({next = boss.n}).next, 'Next: Ulthar, Guardiao das Tumbas', 'saved raid uses the same boss name')
+  ChaosLocale = oldLocale
+end
+
 
 -- the vendor
 local v = V.vendorRow({ k = 'v_helm', n = 'Sepulchre Warden Helm', kind = 'gear', price = 120, weekly = 1, bought = 0,
@@ -70,7 +90,7 @@ eq(V.vendorRow({ kind = 'orbs', price = 60, weekly = 2, bought = 0, items = {} }
 eq(V.walletLine({ marks = 1234, cur = 'tokens' }), 'Conquest Tokens: 1,234', 'token balance line')
 eq(V.walletLine({ marks = 5 }), 'Sepulchre Marks: 5', 'marks balance line')
 eq(V.recordLine({ marks = 1234, kills = 7, clears = 1, best = 0, cur = 'tokens' }),
-  'Conquest Tokens: 1,234   Bosses looted: 7   Full clears: 1', 'record line in tokens')
+  'Conquest Tokens: 1,234   Total bosses looted: 7   Full clears: 1', 'record line in tokens')
 eq(V.journalBoss({ n = 'X', loot = { gold = 1000, marks = 20, items = {} } }, 1, 'tokens').loot[1],
   '1,000 gold to the bank, 20 Conquest Tokens', 'journal in tokens')
 local o = V.vendorRow({ n = 'Ashen Upheaval (10)', kind = 'orbs', price = 40, weekly = 3, bought = 3,
@@ -113,5 +133,18 @@ eq(V.opensOnInfo(false, {}), false, 'a reply without show keeps it closed')
 eq(V.opensOnInfo(true, { show = true }), false, 'already shown: nothing to open')
 eq(V.opensOnInfo(false, nil), false, 'no data: closed')
 
+dofile(dir .. 'raidstage.lua')
+for _, boss in ipairs({'ulthar', 'morwen', 'colossus', 'hexmaw', 'sovereign'}) do
+  for _, scene in ipairs({{false, 887, 340}, {true, 690, 204}}) do
+    local rect = RaidStage.actor(boss, scene[1], scene[2], scene[3])
+    eq(rect.x >= 0 and rect.x + rect.width <= scene[2], true, boss .. ' stays inside the stage width')
+    eq(rect.y >= 0 and rect.y + rect.height <= scene[3], true, boss .. ' stays inside the stage height')
+  end
+end
+eq(RaidStage.actor(nil, true, 690, 204), nil, 'no invented boss without a server key')
+
 if fails > 0 then os.exit(1) end
+eq(table.concat(V.wrapNotes('One two three\n\nFour five', 7, string.len), '|'), 'One two|three||Four|five', 'notes wrap and retain paragraph breaks')
 print('raid view tests OK (' .. checks .. ' checks)')
+eq(RaidStage.actor('hexmaw', false, 900, 255, 64).width, 192, 'Vhoss uses the largest fitting integral scale')
+eq(RaidStage.windowHeight(540), 520, 'compact window fits the viewport')

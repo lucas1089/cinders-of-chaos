@@ -74,6 +74,7 @@ Status: `todo`, `in progress`, `done`.
 ## Now (in progress)
 
 - O1281. Dungeons ganha o Palco do chefe, com lista vertical, arte da dungeon escolhida e rampa de dificuldades. A janela conserva fila, desafios, ranking, espólios e o limite do baú. O nome do chefe e o ouro do baú aparecem quando o servidor envia os dados. As frases provisórias e a posição dos chefes aguardam revisão nas capturas do cliente.
+- O1282. Ashen Sepulchre ganha o palco dos chefes com os ícones de saque do diário e uma lista rolável de raids salvas. Mantém o Diário, o Vendedor e as ações de abrir, continuar, entrar e sair. As telas do cliente real foram conferidas em PT-BR e inglês, em 1280×720 e 960×540, e seguem para aprovação visual.
 
 - O1189: Eternal / Eterno is the player-facing name for the permanent realm, in the game and on the website. Draft pending client screenshot review.
 

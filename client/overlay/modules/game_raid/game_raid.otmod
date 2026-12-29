@@ -3,7 +3,7 @@ Module
   description: The Ashen Sepulchre - weekly raid window (lockouts, saved raids, boss journal, vendor), in-raid HUD and mechanic call-outs (extended opcode 213)
   author: Cinders of Chaos
   sandboxed: true
-  scripts: [ raidview, raid ]
+  scripts: [ raidview, raidstage, raid ]
   dependencies:
     - client_chaos_theme
     - game_interface
