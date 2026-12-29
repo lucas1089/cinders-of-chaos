@@ -346,7 +346,7 @@ ChaosKitMainWindow
     anchors.right: enterButton.left
     anchors.bottom: parent.bottom
     margin: 0 10 0 10
-    height: 104
+    height: 116
 
     ChaosKitLabel
       id: towerPointsLabel
@@ -370,7 +370,7 @@ ChaosKitMainWindow
         anchors.bottom: parent.bottom
         margin-right: 26
         margin-left: 26
-        margin-bottom: 33
+        margin-bottom: 47
         height: 13
         $mobile:
           height: 13

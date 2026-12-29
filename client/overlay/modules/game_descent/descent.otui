@@ -459,19 +459,20 @@ DescentInfoPage < UIWidget
     color: #e3c04f
 
   ChaosKitCaption
-    id: limits
+    id: roomHint
     anchors.left: linesFrame.right
     anchors.right: buttons.left
     anchors.top: buttons.top
     margin-left: 12
     text-align: left
     height: 16
+    !text: tr('Go deeper for better rewards. The final boss varies by theme.')
 
   UIWidget
     id: roomTrack
     anchors.left: linesFrame.right
     anchors.right: buttons.left
-    anchors.top: limits.bottom
+    anchors.top: roomHint.bottom
     margin: 6 12 0 12
     height: 25
     layout:
@@ -561,6 +562,13 @@ DescentWindow < ChaosKitMainWindow
       @onClick: modules.game_descent.showPage('shop')
       $mobile:
         width: 120
+
+  ChaosKitCaption
+    id: infoLimits
+    anchors.right: parent.right
+    anchors.verticalCenter: tabs.verticalCenter
+    text-auto-resize: true
+    visible: false
 
   DescentInfoPage
     id: infoPage

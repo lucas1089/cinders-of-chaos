@@ -76,6 +76,7 @@ ChaosKitMainWindow
   @onEscape: modules.game_slaughter.hide()
 
   ChaosKitCloseButton
+    id: closeX
     @onClick: modules.game_slaughter.hide()
 
   ChaosKitCaption
