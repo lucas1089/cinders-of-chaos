@@ -546,6 +546,9 @@ check(warned, "the console says the area is not placed")
 XC.areas[1].at = {x = 2000, y = 2000, z = 7}
 XC.areas[1].gate = {x = 500, y = 500, z = 7}
 globals.ChaosChronicleTick.onThink(60000)
+eq(#tiles["500,500,7"].items, 0, "no gate while the area's arrival is not on the map (O1290)")
+mkTile(2063, 2082, 7)
+globals.ChaosChronicleTick.onThink(60000)
 local gateItem = tiles["500,500,7"].items[1]
 check(gateItem and gateItem.id == 1387 and gateItem.aid == 47920, "the gate portal")
 -- stepping in: below the level, then the arrival

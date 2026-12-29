@@ -434,9 +434,16 @@ function X.removeSet(key)
 	return n
 end
 
--- placed: the plan's arrival is set, and a gate tile (`gate`, a staff override) or gate towns (cityportals.lua)
+-- O1290: the area's arrival is a tile of this map (a generated world without its fixed areas has none)
+local function areaBuilt(area)
+	local to = K.arrivalOf(area)
+	local tile = to and Tile(P(to))
+	return tile ~= nil and tile:getGround() ~= nil
+end
+
+-- placed: the plan's arrival is set and on the map, and a gate tile (`gate`, a staff override) or gate towns (cityportals.lua)
 local function areaReady(area)
-	return K.arrivalOf(area) ~= nil and (K.gateOf(area) ~= nil or #(cfg.gateTowns or {}) > 0)
+	return areaBuilt(area) and (K.gateOf(area) ~= nil or #(cfg.gateTowns or {}) > 0)
 end
 
 function X.openArea(key)
@@ -547,7 +554,7 @@ function step.onStepIn(creature, item, position, fromPosition)
 	end
 	local index = item:getActionId() - cfg.gateAid + 1
 	local area = cfg.areas[index]
-	if not area or not X.world.open[area.key] or not K.arrivalOf(area) then
+	if not area or not X.world.open[area.key] or not areaBuilt(area) then
 		player:teleportTo(fromPosition, true)
 		lockMark(position, player)
 		player:sendCancelMessage(Chaos.t(player, "The way is sealed."))

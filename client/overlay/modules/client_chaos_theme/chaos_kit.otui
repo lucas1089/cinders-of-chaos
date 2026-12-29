@@ -318,7 +318,7 @@ ChaosKitIconButton < UIButton
     size: 32 32
 
 // ---------------------------------------------------------------- tabs
-// underline tabs: the checked one has a 2 px ember line and the selected tint
+// underline tabs: the checked one has a 2 px bone line on a warm neutral
 ChaosKitTab < UIButton
   font: verdana-11px-rounded
   color: #b5a68e
@@ -491,7 +491,7 @@ ChaosKitTextEdit < UITextEdit
   image-clip: 0 0 24 24
   image-border: 4
   selection-color: #1e1006
-  selection-background-color: #ec8233
+  selection-background-color: #f0e4d0
   change-cursor-image: true
 
   $hover !disabled !focus:

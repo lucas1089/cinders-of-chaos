@@ -609,8 +609,8 @@ return {
 			"%s não vive neste mundo. Seu contrato agora é: %d x %s. Os abates que você já fez continuam valendo.",
 		["Bounty rerolled: now %d x %s."] = "Bounty sorteado de novo: agora %d x %s.",
 		["Kill task rerolls: %d. Use one on the task board of the Bestiary."] =
-			"Novos sorteios de kill task: %d. Use um no quadro de tasks do Bestiary.",
-		["You have no kill task reroll."] = "Você não tem novo sorteio de kill task.",
+			"Novos sorteios de tarefa de caça: %d. Use um no quadro do Bestiário.",
+		["You have no kill task reroll."] = "Você não tem um novo sorteio de tarefa de caça.",
 		["The task board was drawn again."] = "O quadro de tasks foi sorteado de novo.",
 		["Not sure where to start? Open Next Goals in the top menu."] =
 			"Não sabe por onde começar? Abra Next Goals no menu superior.",
@@ -1808,7 +1808,7 @@ return {
 		["Discover 25 bestiary entries."] = "Descubra 25 entradas do bestiário.",
 		["Complete a bestiary entry."] = "Complete uma entrada do bestiário.",
 		["Complete 50 bestiary entries."] = "Complete 50 entradas do bestiário.",
-		["Complete 50 kill tasks."] = "Complete 50 kill tasks.",
+		["Complete 50 kill tasks."] = "Conclua 50 tarefas de caça.",
 		["Help slay Kaelgor the Infernal Warlord."] = "Ajude a matar Kaelgor the Infernal Warlord.",
 		["Help slay Skaldra the Rime Queen."] = "Ajude a matar Skaldra the Rime Queen.",
 		["Help slay The Rotmother."] = "Ajude a matar The Rotmother.",
@@ -3027,36 +3027,36 @@ return {
 		["Stand against an invasion"] = "Enfrente uma invasão",
 		-- Bestiary: kill tasks, stages, refusals (bestiary.lua, bestiary_core.lua, bestiary_config.lua stage names)
 		["%d %s of level %d-%d"] = "%d %s de nível %d-%d",
-		["Kill task accepted: %s."] = "Kill task aceita: %s.",
+		["Kill task accepted: %s."] = "Tarefa de caça aceita: %s.",
 		["Another character from your connection is online: you may hunt, but this task will pay no reward."] =
-			"Outro personagem da sua conexão está online: você pode caçar, mas esta task não dará recompensa.",
-		["Kill task abandoned: %s."] = "Kill task abandonada: %s.",
+			"Outro personagem da sua conexão está online: você pode caçar, mas esta tarefa de caça não dará recompensa.",
+		["Kill task abandoned: %s."] = "Tarefa de caça abandonada: %s.",
 		["Kill task completed: %s. Another character from your connection was online during the hunt: no reward."] =
-			"Kill task concluída: %s. Outro personagem da sua conexão estava online durante a caçada: sem recompensa.",
+			"Tarefa de caça concluída: %s. Outro personagem da sua conexão estava online durante a caçada: sem recompensa.",
 		["%s bestiary points"] = "%s pontos de bestiário",
-		["Kill task completed: %s. Reward: %s.%s"] = "Kill task concluída: %s. Recompensa: %s.%s",
-		["Kill task completed: %d %s."] = "Kill task concluída: %d %s.",
+		["Kill task completed: %s. Reward: %s.%s"] = "Tarefa de caça concluída: %s. Recompensa: %s.%s",
+		["Kill task completed: %d %s."] = "Tarefa de caça concluída: %d %s.",
 		["Bestiary: %s discovered (+%d points)."] = "Bestiário: %s descoberto (+%d pontos).",
 		["Bestiary: %s completed (+%d points). You deal %d%% more damage to it and gain %d%% more experience from it."] =
 			"Bestiário: %s completo (+%d pontos). Você causa %d%% a mais de dano a ele e ganha %d%% a mais de experiência com ele.",
 		["Bestiary: %s %s (+%d points)."] = "Bestiário: %s %s (+%d pontos).",
 		["studied"] = "estudado",
 		["mastered"] = "dominado",
-		["Kill task %s: %d%% done (%d/%d)."] = "Kill task %s: %d%% feita (%d/%d).",
+		["Kill task %s: %d%% done (%d/%d)."] = "Tarefa de caça %s: %d%% feita (%d/%d).",
 		["That monster is not in the bestiary."] = "Esse monstro não está no bestiário.",
-		["Bosses cannot be taken as kill tasks."] = "Chefes não podem ser pegos como kill tasks.",
+		["Bosses cannot be taken as kill tasks."] = "Chefes não podem ser alvos de tarefas de caça.",
 		["That monster does not live anywhere you can hunt it."] =
 			"Esse monstro não vive em nenhum lugar onde você possa caçá-lo.",
 		["Kill one first: its bestiary entry must be discovered."] =
 			"Mate um primeiro: a entrada dele no bestiário precisa estar descoberta.",
 		["That monster is not for your level (hunting level %d, yours: %d-%d)."] =
 			"Esse monstro não é para o seu nível (nível de caça %d, o seu: %d-%d).",
-		["That task is not on your board."] = "Essa task não está no seu quadro.",
-		["You already hold that task."] = "Você já tem essa task.",
-		["You already completed that task today."] = "Você já concluiu essa task hoje.",
-		["You can hold at most %d kill tasks at once."] = "Você pode ter no máximo %d kill tasks ao mesmo tempo.",
-		["You can complete at most %d kill tasks a day."] = "Você pode concluir no máximo %d kill tasks por dia.",
-		["You can complete at most %d kill tasks a week."] = "Você pode concluir no máximo %d kill tasks por semana.",
+		["That task is not on your board."] = "Essa tarefa de caça não está no seu quadro.",
+		["You already hold that task."] = "Você já tem essa tarefa de caça.",
+		["You already completed that task today."] = "Você já concluiu essa tarefa de caça hoje.",
+		["You can hold at most %d kill tasks at once."] = "Você pode ter no máximo %d tarefas de caça ao mesmo tempo.",
+		["You can complete at most %d kill tasks a day."] = "Você pode concluir no máximo %d tarefas de caça por dia.",
+		["You can complete at most %d kill tasks a week."] = "Você pode concluir no máximo %d tarefas de caça por semana.",
 		-- Season pass: tiers, claims, challenges, premium and packs (seasonpass.lua, seasonpass_core.lua, seasonpass_config.lua challenges)
 		["a shader"] = "um shader",
 		["Season pass cosmetics of your account: %s."] = "Cosméticos do Season Pass da sua conta: %s.",
@@ -3492,7 +3492,7 @@ return {
 		["Bounty Reroll"] = "Novo sorteio de Bounty",
 		["Draw one bounty contract again."] = "Sorteia de novo um contrato de bounty.",
 		["Kill Task Reroll"] = "Novo sorteio de Kill Task",
-		["Draw one kill task again."] = "Sorteia de novo uma kill task.",
+		["Draw one kill task again."] = "Sorteia de novo uma tarefa de caça.",
 		["Candlelight Name"] = "Nome à Luz de Vela",
 		["Your name in chat in candlelight. For the account."] = "Seu nome no chat à luz de vela. Para a conta.",
 		["Tallow Labels"] = "Rótulos de Sebo",
@@ -4976,7 +4976,7 @@ return {
 		["Seal a tier 1 rift"] = "Sele uma Rift de tier 1",
 		["Defeat a world boss"] = "Derrote um chefe de mundo",
 		["Complete 5 bounty contracts"] = "Complete 5 contratos de recompensa",
-		["Finish a bestiary kill task"] = "Termine uma kill task do bestiário",
+		["Finish a bestiary kill task"] = "Termine uma tarefa de caça do Bestiário",
 		["Slay 50 magic, rare or legendary monsters"] = "Mate 50 monstros mágicos, raros ou lendários",
 		["Use 5 crafting orbs"] = "Use 5 orbes de criação",
 		["Magma Monocle appearance"] = "Aparência Magma Monocle",
@@ -5330,7 +5330,7 @@ return {
 		["Stuff for every class: %s and %s for Warriors, %s for Mystics and %s for Rangers."] =
 			"Equipamento para todas as classes: %s e %s para Warriors, %s para Mystics e %s para Rangers.",
 		["Azure Coins drop from the boss of the Azure portals and the Forbidden Chevalier, and some hunting tasks pay them."] =
-			"Azure Coins caem do chefe dos portais Azure e do Forbidden Chevalier, e algumas kill tasks pagam com elas.",
+			"Azure Coins caem do chefe dos portais Azure e do Forbidden Chevalier, e algumas tarefas de caça pagam com elas.",
 		-- Cursed Chest (cursedchest.lua, O244)
 		["A cursed chest rises where the %s fell! Use it within %d seconds if you dare: five hordes guard its loot."] =
 			"Um baú amaldiçoado surge onde o %s caiu! Use-o em %d segundos, se tiver coragem: cinco hordas guardam o tesouro.",
@@ -9082,7 +9082,7 @@ return {
 		["+10%% loot"] =
 			"+10%% de loot",
 		["+5%% key chance"] =
-			"+5%% de chance de key",
+			"+5%% chance de chave",
 		["+20%% reputation"] =
 			"+20%% de reputação",
 		["+10%% experience"] =

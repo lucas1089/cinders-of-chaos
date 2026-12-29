@@ -162,6 +162,7 @@ for _, def in ipairs(ag.areas) do
 		DUNGEON_SYSTEM.Dungeons[d.id] = {Name = def.name, NeedLevel = true, Level = d.level, DungeonTime = d.time, DungeonPos = P(m.arrival.x, m.arrival.y, m.arrival.z),
 			FromPos = {x = m.origin.x, y = m.origin.y, z = m.origin.z}, ToPos = {x = m.origin.x + m.w - 1, y = m.origin.y + m.h - 1, z = m.origin.z + (def.floors or 1) - 1}}
 		Chaos.dungeons.extra[d.id] = {title = d.title, bossName = def.boss.name:lower(), entry = entries[def.id], chestUpTo = d.chest and d.chest.upTo,
+			bossShown = def.boss.name, chest = d.chest,
 			bossHealth = d.bossHealth, trashHealth = d.trashHealth,
 			populate = function()
 				for _, s in ipairs(m.spawns) do
@@ -313,6 +314,28 @@ do
 		if m.action == "dungeon" and m.data.id == entries.cellars.def.dungeon.id then shown = m.data end
 	end
 	eq(shown and shown.chestUpTo, upTo, "the window's chestUpTo")
+	eq(shown and shown.bossName, "Mogrim the Lampeater", "the window's boss, as the game names it")
+	local gold = entries.cellars.def.dungeon.chest.gold
+	eq(shown and table.concat(shown.chestGold or {}, ","), table.concat({gold, math.floor(gold * 1.75), gold * 2, gold * 3, gold * 4, gold * 5}, ","),
+		"the window's chest gold, difficulty 1 to 6")
+	-- a dungeon of the base server: its boss by the name of its monster, no chest; none of them without a monster or with an empty chest
+	local ex, mtWas = Chaos.dungeons.extra[entries.cellars.def.dungeon.id], MonsterType
+	local shownWas, chestWas, nameWas = ex.bossShown, ex.chest, ex.bossName
+	local function window()
+		sent = {}
+		ChaosDungeonsOpen(p)
+		for _, m in ipairs(sent) do
+			if m.action == "dungeon" and m.data.id == entries.cellars.def.dungeon.id then return m.data end
+		end
+	end
+	ex.bossShown, ex.chest, ex.bossName = nil, nil, "the rootmaw"
+	MonsterType = function(name) return name == "the rootmaw" and {getName = function() return "The Rootmaw" end, getOutfit = function() return {lookType = 1} end} or nil end
+	local w = window()
+	ok(w and w.bossName == "The Rootmaw" and w.chestGold == nil, "a base dungeon: the monster's name, no chest")
+	ex.chest, MonsterType = {gold = 0}, mtWas
+	w = window()
+	ok(w and w.bossName == nil and w.chestGold == nil, "no such monster, no gold: neither field")
+	ex.bossShown, ex.chest, ex.bossName = shownWas, chestWas, nameWas
 	advance(15000)
 	p = enter("vault")
 	ok(not said(p, "stays closed"), "a dungeon without a limit says nothing")
