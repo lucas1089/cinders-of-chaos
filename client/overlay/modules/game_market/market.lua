@@ -588,7 +588,7 @@ local function onPage(data)
   if ES then
     p.emptyLabel:setVisible(false)
     if none then
-      ES.show(p, { over = 'listFrame', title = tr('No offers match the search and the filters.'),
+      ES.show(p, { over = 'listFrame', icon = '/images/chaos/kit/empty_market.png', title = tr('No offers match the search and the filters.'),
         hint = tr('Try other words, or clear every filter.'), action = tr('Reset'), onAction = function() resetFilters() end })
     else
       ES.hide(p)
@@ -596,6 +596,10 @@ local function onPage(data)
   else
     p.emptyLabel:setVisible(none)
   end
+  local hasOffers = pageInfo.total > 0 or not none
+  p.pagePrev:setVisible(hasOffers)
+  p.pageNext:setVisible(hasOffers)
+  p.pageLabel:setVisible(hasOffers)
   p.pageLabel:setText(V.pageText(pageInfo.page, pageInfo.pages, pageInfo.total))
   p.pagePrev:setEnabled(pageInfo.page > 1)
   p.pageNext:setEnabled(pageInfo.page < pageInfo.pages)
@@ -1033,9 +1037,22 @@ local function showOrderPage(rows, info, emptyText)
   p.orderList:destroyChildren()
   for _, r in ipairs(rows or {}) do addOrderRow(p.orderList, r) end
   orderPageInfo = info
+  local none = #(rows or {}) == 0
+  local ES = rawget(_G, 'ChaosEmptyState')
   p.orderEmpty:setText(emptyText)
-  p.orderEmpty:setVisible(#(rows or {}) == 0)
+  p.orderEmpty:setVisible(none and not ES)
+  if ES then
+    if none then
+      ES.show(p, { over = 'orderList', icon = '/images/chaos/kit/empty_market.png', title = emptyText })
+    else
+      ES.hide(p)
+    end
+  end
   local total = tonumber(info.total) or 0
+  local hasOrders = total > 0 or not none
+  p.orderPrev:setVisible(hasOrders)
+  p.orderNext:setVisible(hasOrders)
+  p.orderPageLabel:setVisible(hasOrders)
   p.orderPageLabel:setText(tr('Page %d / %d  (%d order%s)', info.page or 1, math.max(1, info.pages or 1), total, total == 1 and '' or 's'))
   p.orderPrev:setEnabled((info.page or 1) > 1)
   p.orderNext:setEnabled((info.page or 1) < (info.pages or 1))

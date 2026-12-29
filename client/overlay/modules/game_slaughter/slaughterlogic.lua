@@ -167,6 +167,21 @@ function L.boardHint(info, key)
   return tr('The highest wave cleared this season; ties by the shorter time.')
 end
 
+function L.waveMarks(info)
+  local boss, rest = num(info.bossEvery), num(info.restEvery)
+  local marks = {}
+  if boss < 1 or boss > 20 then return marks end
+  for wave = 1, boss do
+    local stop = rest > 0 and wave % rest == 0
+    marks[wave] = {
+      state = wave == boss and 'boss' or stop and 'stop' or 'normal',
+      text = wave == boss and tr('Boss') or tostring(wave),
+      tooltip = tr('Wave %d', wave),
+    }
+  end
+  return marks
+end
+
 function L.rules(info)
   return tr('Waves come from four sides, each one harder. A boss every %d waves. Every %d waves you may stop with all the loot, or go on under one of three curses that raise experience and loot. If you fall, you keep %d%% of the loot. Solo or in a group of up to %d.',
     num(info.bossEvery), num(info.restEvery), num(info.fall), num(info.max))

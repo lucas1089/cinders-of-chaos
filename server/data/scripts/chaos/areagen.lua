@@ -505,7 +505,9 @@ local function registerDungeon(entry)
 		-- the boss shows its own name (Chaos.createMonsterNamed); the dungeon matches the kill by that name
 		bossName = b and ((Chaos.createMonsterNamed and b.name or b.monster):lower()) or nil,
 		bossType = b and b.monster or nil,
+		bossShown = b and (Chaos.createMonsterNamed and b.name) or nil, -- the same name as a player reads it (the window)
 		chestUpTo = d.chest and d.chest.upTo or nil, -- said at the entry and in the window (dungeons.lua)
+		chest = d.chest, -- the gold of each difficulty in the window
 		entry = entry, -- the mechanisms on the way to the boss read the entry (dungeon_mechs.lua)
 		loot = d.loot, challenges = d.challenges, bossHealth = d.bossHealth, trashHealth = d.trashHealth,
 		-- the boss chest and the achievement counters of a won run (dungeons.lua endRun, per finisher); the Weekly

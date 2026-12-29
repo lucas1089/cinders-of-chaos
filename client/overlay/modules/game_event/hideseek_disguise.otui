@@ -23,12 +23,12 @@ HideSeekDisguiseCell < UIWidget
   $on:
     border: 1 #5fb35a
 
-  // Gold border = the cell selected to wear next (click to select). Declared
+  // Bone border = the cell selected to wear next (click to select). Declared
   // last so it wins when a cell is both worn and selected. Uses $checked
   // (not $focus) so selecting never grabs keyboard focus from the game map.
   $checked:
-    background-color: #3a1d0e
-    border: 1 #e3c04f
+    background-color: #332b23
+    border: 1 #f0e4d0
 
   UIItem
     id: item

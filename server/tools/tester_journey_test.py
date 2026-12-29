@@ -687,6 +687,39 @@ class Integration(unittest.TestCase):
         self.assertTrue(any(m[:1] == b'\x82' for m in bot.conn.sent) and bot.conn.sent[-1] == b'\x87\x00')
         self.assertFalse(self.patched(w, lambda: asyncio.run(io.open_locker({'x': 1}))))
 
+    def test_two_purchases_in_a_row(self):
+        """the NPC of O1267: under 0.8 s after the last purchase it gives nothing, charges nothing and says so. `late`: the seconds the
+        network adds to each packet, so two sent apart can arrive together"""
+        def shop(order, late=(), words=T.TC.BUY_TOO_SOON[0], shut=False):
+            w = World()
+            bot = self.bot(w)
+            io, late = T.JourneyIO(bot, {'stop': False, 'until': 1e9}), list(late)
+            got, sent, last = [], [], [-10.0]
+            real = bot.conn.send
+
+            def send(pkt):
+                real(pkt)
+                if pkt[:1] == b'\x7a':
+                    sent.append(w.t)
+                    at = w.t + (late.pop(0) if late else 0)
+                    if shut or at - last[0] < 0.8:
+                        bot.read(b'\xb4' + T.LT.string(words.decode('latin-1')))
+                    else:
+                        last[0] = at
+                        got.append((int.from_bytes(pkt[1:3], 'little'), pkt[4]))
+            bot.conn.send = send
+            r = self.patched(w, lambda: asyncio.run(io.shop_here('Veyra the Apothecary', order=order)))
+            return got, r['bought'], [b - a for a, b in zip(sent, sent[1:])]
+        want = [(7618, 100), (7618, 50), (7620, 100)]
+        got, bought, gaps = shop((150, 100))
+        self.assertEqual((got, bought), (want, 250))
+        self.assertTrue(gaps and min(gaps) >= 1.0, gaps)
+        for words in T.TC.BUY_TOO_SOON:   # the first packet 0.9 s late: the second is refused, sent again, and nothing is lost
+            got, bought, gaps = shop((150, 100), late=(0.9,), words=words)
+            self.assertEqual((got, bought, len(gaps)), (want, 250, 3))
+        got, bought, gaps = shop((100, 0), shut=True)   # refused every time: BUY_TRIES sends, then it stops
+        self.assertEqual((got, bought, len(gaps)), ([], 0, T.TC.BUY_TRIES - 1))
+
     def test_the_report_has_the_journey(self):
         import tempfile
         d = tempfile.mkdtemp()

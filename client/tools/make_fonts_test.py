@@ -82,7 +82,10 @@ class Shipped(unittest.TestCase):
     """the bitmap fonts in overlay/data/fonts/chaos/ (make_ofl_fonts.sh): their sheets hold every glyph from
     first-glyph to the end of the range (else the client draws nothing for the bytes past the sheet)"""
     DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'overlay', 'data', 'fonts', 'chaos')
-    RANGE = {'chaos-display-16px': 126}  # ASCII only (names): a 256 slot (MANIFEST "OFL fonts")
+    RANGE = {
+        'chaos-display-16px': 126,       # canonical place names
+        'chaos-dungeon-title-40px': 126, # canonical dungeon titles; the window falls back for other characters
+    }
     # the letters Brazilian Portuguese needs (pt_br.lua turned into cp1252 by locale_core.lua)
     PT_BR = '\xe1\xe0\xe2\xe3\xe9\xea\xed\xf3\xf4\xf5\xfa\xfc\xe7\xc1\xc0\xc2\xc3\xc9\xca\xcd\xd3\xd4\xd5\xda\xdc\xc7'
 
@@ -119,7 +122,7 @@ class Shipped(unittest.TestCase):
             self.assertFalse(os.path.exists(os.path.join(self.DIR, n + '.png')), n)
 
     def test_pt_br_glyphs(self):
-        # every font but the ASCII display font draws each pt-BR letter, and its accented forms advance like the
+        # every full-range font draws each pt-BR letter, and its accented forms advance like the
         # plain letter (the splash: "APERTE QUALQUER TECLA PARA COME\xc7AR")
         try:
             import PIL  # noqa: F401
@@ -153,7 +156,7 @@ class Shipped(unittest.TestCase):
     def test_ranges(self):
         import re
         names = self.names()
-        self.assertEqual(len(names), 9)
+        self.assertEqual(len(names), 10)
         for n in names:
             text = open(os.path.join(self.DIR, n + '.otfont'), encoding='utf-8').read()
             gw, gh = [int(x) for x in re.search(r'glyph-size: (\d+) (\d+)', text).group(1, 2)]

@@ -209,6 +209,7 @@ local function drawMoney()
   end
   local total = C.gold(items)
   local short = formatShortNumber and formatShortNumber(total) or tostring(total)
+  gold.amountText = short
   gold:setText(tr('Gold: %s', short))
   gold:setTooltip(tr('Gold in your open backpacks: %s', comma_value and comma_value(total) or tostring(total)))
   local shop = modules.game_shop
@@ -1366,7 +1367,9 @@ function updateGearSlot(w, player, slot)
   w.position = C.slotPos(slot)
   putCell(w, player:getInventoryItem(slot))
 end
-function goldText()
+function goldText(amountOnly)
   local gold = child('goldLabel')
-  return gold and gold:getText() or ''
+  if not gold then return '' end
+  if amountOnly then return gold.amountText or '' end
+  return gold:getText()
 end

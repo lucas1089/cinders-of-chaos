@@ -287,6 +287,38 @@ ChaosKitMainWindow
       step: 14
       pixels-scroll: true
 
+    ChaosKitCaption
+      id: floorPreviewCaption
+      anchors.left: parent.horizontalCenter
+      anchors.right: parent.right
+      anchors.bottom: floorPreview.top
+      margin: 0 8 4 8
+      height: 16
+      !text: tr('First clear this season')
+      visible: false
+
+    UIWidget
+      id: floorPreview
+      anchors.left: parent.horizontalCenter
+      anchors.bottom: parent.bottom
+      margin: 0 0 12 8
+      size: 148 34
+      layout:
+        type: horizontalBox
+        spacing: 4
+
+      TowerRewardItem
+        visible: false
+
+      TowerRewardItem
+        visible: false
+
+      TowerRewardItem
+        visible: false
+
+      TowerRewardItem
+        visible: false
+
   ChaosKitCard
     id: rewardPanel
     anchors.top: towerInformation.bottom

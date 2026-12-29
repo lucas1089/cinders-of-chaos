@@ -6,6 +6,7 @@ the bot through, a place no way reaches: FAIL with each reason), a run cut short
 
 Run: python3 -I server/tools/tester_worldwalk_test.py (standard library only; no server)."""
 import asyncio
+import copy
 from types import SimpleNamespace
 import json
 import math
@@ -164,6 +165,7 @@ class Map:
         if 'reach' in self.broken:
             self.walls.add((1120, 1040, 7))   # the boss room: no way in
         self.errors = 0
+        self.court = {}   # tile -> what the portal of the square there does to the bot
         self.pack = 0   # monsters boxing the bot in until `campaign clear`
 
 
@@ -230,7 +232,7 @@ class Bot:
                 return {'pos': list(self.pos), 'path': [], 'flat': 9,
                         'via': {'how': 'step', 'x': x, 'y': y - 1, 'z': z, 'last': 0, 'stair': goal[2]}}
             d = max(abs(goal[0] - x), abs(goal[1] - y))
-            special = goal in self.m.holes or goal in self.m.portals or goal == self.m.gate
+            special = goal in self.m.holes or goal in self.m.court or goal in self.m.portals or goal == self.m.gate
             if w[1] == 'pos':
                 # the engine's path to within one tile of the goal
                 if d <= 1:
@@ -284,6 +286,8 @@ class Bot:
         nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
         if nxt in self.m.holes:
             self.pos = (nxt[0], nxt[1], nxt[2] + 1)
+        elif nxt in self.m.court:
+            self.m.court[nxt](self)
         elif nxt in self.m.portals and 'full' in self.m.broken:
             # O991: campaign.lua X.enter refuses (every copy full) and sends the bot back beside the portal
             self.recent = (getattr(self, 'recent', []) + ['Every copy of Ash Gate is full (8 players each).'])[-60:]
@@ -365,6 +369,78 @@ eq((fst['retreats'][0]['key'], len(fst['retreats']), fio.walk_retreats, fio.walk
 mv = W.movement_summary(fst)
 eq((len(mv['retreats']), len(mv['boxed']), mv['blocked_spots']), (1, 1, ['40214:41631:7']), 'movement: the retreat and the boxed-in spot')
 ok(any('1 walking retreat(s), 1 boxed in (stuck)' in x for x in W.report_lines(dict(state, **fst))), 'the report counts them')
+
+# O1240: the portals of the first city's square (O1216): each one that always stands must answer, an event's bay is only reached
+SPOTS = {'hideout': (1010, 1002, 7), 'guildhall': (1010, 1006, 7), 'raid': (1014, 1002, 7), 'siege': (1014, 1006, 7)}
+HALL = (1010, 1010, 7), (1040, 1012, 8)   # the portal to the hall, the one back
+
+
+def court_world():
+    w = copy.deepcopy(world)
+    w['campaign']['places'] = {'portal.court': {'spots': {k: dict(zip('xyz', p)) for k, p in SPOTS.items()}},
+                               'portal.roulettes': {'gate': dict(zip('xyz', HALL[0])), 'back': dict(zip('xyz', HALL[1]))}}
+    return w
+
+
+def court_bot(fights=0, label=False, **dead):
+    def leads(to):
+        return lambda bot: setattr(bot, 'pos', to)
+
+    def says(bot):
+        bot.recent = (getattr(bot, 'recent', []) + ['Only guild members may enter a guild hall.'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 1
+
+    def window(bot):
+        bot.ext_seen = {'raid': getattr(bot, 'ext_seen', {}).get('raid', 0) + 1}
+
+    acts = {SPOTS['hideout']: leads((3000, 3000, 7)), SPOTS['guildhall']: says, SPOTS['raid']: window,
+            HALL[0]: leads((1022, 1014, 8)), HALL[1]: leads((1010, 1011, 7))}
+    for name in dead:
+        acts[SPOTS[name]] = leads(SPOTS[name])   # nothing on the tile: the bot stands there
+    if label:
+        def only_label(bot):
+            bot.recent = (getattr(bot, 'recent', []) + ['Guild Hall'])[-60:]
+            bot.recent_n = getattr(bot, 'recent_n', 0) + 1
+        acts[SPOTS['guildhall']] = only_label
+    left = [fights]
+
+    def after_fight(bot):
+        if left[0] <= 0:
+            bot.pos = (3000, 3000, 7)
+            return
+        left[0] -= 1
+        bot.recent = (getattr(bot, 'recent', []) + ['You cannot enter a hideout right after a fight.', 'Your Hideout',
+                                                       'The Rift in the north opens in a minute.'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 3
+        bot.pos = (SPOTS['hideout'][0], SPOTS['hideout'][1] + 1, 7)
+    if fights:
+        acts[SPOTS['hideout']] = after_fight
+
+    class CourtBot(Bot):
+        def __init__(self, m, name):
+            m.court = acts
+            Bot.__init__(self, m, name)
+    return CourtBot
+
+
+cw = court_world()
+kinds = [(r['id'], t['key'].split(':', 2)[2]) for r in W.plan(cw) for t in r['targets'] if t['kind'] == 'court' or 'roulettes' in t['key']]
+eq(kinds, [('city:ashford', k) for k in ('court:guildhall', 'court:hideout', 'court:raid', 'court:siege', 'portal:roulettes', 'portal:roulettes_back')],
+   'the portals of the square are targets of the first city only')
+s, _ = run(cw, cls=court_bot())
+eq([r for r in s['rows'] if r['kind'] in ('court', 'portal') and r['result'] != 'ok'], [], 'every portal of the square answers, the hall there and back')
+for name, bad in (('hideout', True), ('guildhall', True), ('raid', True), ('siege', False)):
+    s, _ = run(cw, cls=court_bot(**{name: True}))
+    eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], [name] if bad else [], 'nothing stands in the bay of %s' % name)
+
+ok({'Your Hideout', 'Guild Hall', 'Ember Memorial'} <= W.portal_labels() and len(W.portal_labels()) > 11, 'the labels over the portals, both languages')
+s, _ = run(cw, cls=court_bot(label=True))
+eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], ['guildhall'], 'the orange label over a portal is no answer')
+s, _ = run(cw, cls=court_bot(fights=2))
+ok(not [r for r in s['rows'] if r['result'] == 'fail'] and s.get('court_waits', 0) >= 1, 'the hideout refuses a character that just fought: wait, then again')
+s, _ = run(cw, cls=court_bot(fights=99))
+bad = [r for r in s['rows'] if r['result'] == 'fail']
+ok(len(bad) == 1 and 'the server said: You cannot enter a hideout right after a fight.' in bad[0]['reason'], 'a refusal that stays is a fail with its line (%s)' % bad[:1])
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),
@@ -1864,8 +1940,8 @@ class Treebot(Bot):
 tb = Treebot(Map(), 'Tree')
 st = W.new_state([], {})
 entry = asyncio.run(W.story_tree(tb, st))
-eq([c[:2] for c in tb.cmds], [('passivetree', 'autobuildApply')] * 2, 'the Defense build, then the damage build')
-eq([c[2:] for c in tb.cmds], [('focus_defense', 'add', 0), ('focus_damage', 'add', 0)], 'mode add, no cost, as the Auto build window')
+eq([c[:2] for c in tb.cmds if isinstance(c, tuple)], [('passivetree', 'autobuildApply')] * 2, 'the Defense build, then the damage build')
+eq([c[2:] for c in tb.cmds if isinstance(c, tuple)], [('focus_defense', 'add', 0), ('focus_damage', 'add', 0)], 'mode add, no cost, as the Auto build window')
 eq((entry['level'], bool(entry['defense']), entry['damage'], entry['notes']), (9, True, None, []), 'points spent, nothing left is no fault')
 eq(asyncio.run(W.story_tree(tb, st)), None, 'once per level')
 tb.level, tb.free = 10, 1
@@ -1873,6 +1949,48 @@ eq(asyncio.run(W.story_tree(tb, st))['level'], 10, 'again after a level up')
 eq(len(st['tree']), 2, 'every spend recorded')
 ok(not any(isinstance(c, str) and c.startswith(('gold', 'give', 'campaign go')) for c in tb.cmds), 'no test command')
 eq(asyncio.run(W.story_tree(Bot(Map(), 'Plain'), W.new_state([], {}))), None, 'an io without the window: nothing')
+
+
+eq([W.start_weapon_text(w, {23719: {'wand': 5.0}}) for w in ({'id': 8601, 'name': 'Hatchet', 'atk': 32, 'worn': True}, {'id': 23719, 'name': 'Wand', 'why': 'not worn: 9'}, {'why': 'x'})],
+   ['starts with Hatchet (item 8601, attack 32), the first unique of the game for its class and level',
+    'starts with Wand (item 23719, wand damage 5.0), the first unique of the game for its class and level; NOT in the hand: not worn: 9', 'starts without the first unique: x'],
+   'the weapon of the start in the log')
+eq([W.TX.TW.weapon_power({1: {'type': 'axe', 'attack': 21}}, 1, 'Warrior', a) for a in (None, 32)], [21.0, 32.0], "a unique counts with its own attack")
+
+
+class Looter(Treebot):
+    """a Warrior with loot weapons in the bag: a better one of its level, one of level 30, a bow, the one it holds"""
+    level, cls, free, lines = 20, 'Warrior', 0, []
+
+    def weapon_stats(self):
+        return {1: {'type': 'sword', 'attack': 21}, 2: {'type': 'club', 'attack': 28}, 3: {'type': 'axe', 'attack': 53}, 4: {'type': 'distance', 'attack': 29}}
+
+    def equip_rules(self):
+        return self.rules
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'found':
+            row = lambda i, item: {'i': i, 'id': item, 'cid': item, 'il': 1, 'sc': 1}
+            return {'hands': {'worn': [dict(row(0, 1), s=W.TX.HAND_SLOT)], 'bag': [row(1, 2), row(2, 3), row(3, 4), row(4, 1)]}}
+        return await super().helper(command, kind, wait)
+
+
+_lb, _lst, _fits = Looter(Map(), 'Looter'), W.new_state([], {}), W.TX.equip_fits
+_lb.rules, _lb.lines = None, []
+_lb.results = type('R', (), {'log': lambda self, bot, kind, text: bot.lines.append(text)})()
+W.TX.equip_fits = lambda rules, item, cls, level: level >= {2: 20, 3: 30}.get(item, 1)
+try:
+    asyncio.run(W.story_tree(_lb, _lst))
+    eq([(w['id'], w['attack'], w['need'], w['better']) for w in _lst['loot_weapons']], [(2, 28, 20, True), (3, 53, 30, False), (4, 29, 1, False)], 'the loot weapons against the hand')
+    eq(_lb.lines[0], 'loot weapon: item 2, attack 28, power 28.0, from level 20; in the hand item 1, power 21.0: a person would change', 'the line in the log')
+    _lb.level = 21
+    asyncio.run(W.story_tree(_lb, _lst))
+    eq(len(_lst['loot_weapons']), 3, 'each kind once')
+    ok(not any(c[1] not in ('autobuildApply',) for c in _lb.cmds if isinstance(c, tuple)), 'a record only: it wears, drops and sells nothing')
+    _lb.level = W.TX.GAMBLE_MIN
+    eq(asyncio.run(W.loot_weapons(_lb, W.new_state([], {}))), [], 'from the Gambler on: story_weapon looks')
+finally:
+    W.TX.equip_fits = _fits
 
 g = Grinder(Map(), 'Grinder', at=(1004, 1004, 7))
 rec = {}
@@ -1943,6 +2061,79 @@ _receipt = {}
 asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop'], _receipt))
 eq((_buyer.orders, _receipt['after'], _buyer.inventory), (1, None, []), 'two lost replies: delivery unknown, no new order')
 
+
+# O1266: the bag of a melee class: health first, a stack an order, and less mana
+class CountedShop(Shopper):
+    held, gold, orders = (100, 100), 63000, ()
+
+    def __init__(self, role, **kw):
+        super().__init__(Map(), 'Counted')
+        self.mana_role = lambda: role
+        self.__dict__.update(kw)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.bag = {'bank': self.gold, 'money': 0, 'free': 900000, 'slots': 20}
+            self.inventory = [self.held]
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.orders += (order,)
+        self.held = tuple(a + b for a, b in zip(self.held, order))
+        self.gold -= sum(n * W.POTION_TIERS[k][0][3] for n, k in zip(order, ('health', 'mana')))
+        return {'window': True, 'bought': sum(order)}
+
+
+_act1 = dict(n='Veyra', x=1000, y=1000, z=7, mana_target=500, shield_reserve=1200)
+for _role, _held, _gold, _want in [('melee', (100, 100), 63000, (300, 300)), ('melee', (20, 0), 63000, (300, 300)), ('melee', (300, 300), 63000, (300, 300)),
+                                   ('caster', (100, 100), 63000, (100, 500)), ('shield', (100, 100), 90000, (100, 1200))]:
+    _c, _r = CountedShop(_role, held=_held, gold=_gold), {}
+    asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+    eq((_c.held, max([max(o) for o in _c.orders] or [0]) <= 100), (_want, True), 'the bag of a %s from %s' % (_role, _held))
+_c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0][3]), {}
+asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
+
+# O1266: potions drunk while the window is open are no failed delivery: the gold tells
+_b = lambda gold: {'bank': gold, 'money': 0}
+eq([W.delivered((100, 398), *x) for x in [((100, 400), (0, 2), 100, (None, None)), ((100, 397), (0, 2), 100, (_b(28113), _b(28013))),
+                                          ((100, 397), (0, 2), 100, (_b(28113), _b(28113))), ((100, 397), (0, 2), 100, (None, _b(28013))),
+                                          ((100, 398), (0, 100), 5000, (_b(9000), _b(4000))), (None, (0, 2), 100, (_b(1), _b(1)))]],
+   [True, True, False, False, False, False], 'a whole delivery by the counts, or by the gold with a few drunk')
+
+
+class Thirsty(CountedShop):
+    async def shop_here(self, name, order, names=None):
+        got = await super().shop_here(name, order, names)
+        self.held = self.held[0], self.held[1] - (3 if len(self.orders) == 1 else 0)
+        return got
+
+
+_c, _r = Thirsty('shield', held=(100, 398), gold=90000), {}
+asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+eq(_c.held, (100, 1200), 'three potions drunk at the counter: the reserve goes on')
+
+# O1266: the nearest town's vendors, a farther road for a town that is not the act's own
+_v = lambda x, y, n, z=7: dict(key=n, x=x, y=y, z=z, n=n, kind='npc')
+_own = dict(_v(40163, 41360, 'Veyra'), mana_target=500, shield_reserve=1200, buyer=_v(40150, 41360, 'Buyer'), gambler=_v(40137, 41338, 'Mordecai'),
+            towns=[{'apothecary': _v(40967, 41946, 'Veyra O'), 'loot_buyer': _v(40980, 41946, 'Buyer O'), 'gambler': _v(40975, 41946, 'Mordecai O')}])
+for _here, _name in [((40788, 41914, 7), 'Veyra O'), ((40931, 42131, 7), 'Veyra O'), ((40895, 42266, 9), 'Veyra O'), ((40576, 41846, 7), 'Veyra'),
+                     ((40360, 41839, 7), 'Veyra'), ((40174, 41350, 7), 'Veyra'), (None, 'Veyra'), ((40895, 42266, 5), 'Veyra')]:
+    eq(W.near_shop(_own, _here)['n'], _name, 'the nearest town from %s' % (_here,))
+_near = W.near_shop(_own, (40788, 41914, 7))
+eq((_near['buyer']['n'], _near['gambler']['n'], _near['mana_target'], _near['shield_reserve'], 'towns' in _near, _own['n']),
+   ('Buyer O', 'Mordecai O', 500, 1200, False, 'Veyra'), 'its Loot Buyer and Gambler, the same goals, the act shop untouched')
+_stop = W.near_shop({k: v for k, v in _own.items() if k != 'gambler'}, (40931, 42131, 7))
+eq('gambler' in _stop, False, 'no Gambler where the shop names none')
+eq(W.near_shop(None, (1, 1, 7)), None, 'no shop')
+eq(W.trip_mana((40788, 41914, 7), _near), W.math.ceil(W.math.hypot(179, 32) * 2 * 0.53), 'the way to another town bends more')
+
+# O1266: a hunt leaves early enough for the worst walk where that pays, else by the old rate
+_bag = {'bank': 90000, 'money': 0, 'free': 900000, 'slots': 20}
+_worst = W.trip_mana((40788, 41914, 7), _near, W.MANA_PER_TILE_WORST)
+eq(W.trip_plan((100, 540), _bag, (40788, 41914, 7), _near)[0], _worst, 'the worst rate from the Vilas to Ostenvale')
+eq(W.trip_plan((100, 300), _bag, (40788, 41914, 7), _near)[0], W.trip_mana((40788, 41914, 7), _near), 'too few for it: the old rate')
+eq(W.trip_plan((100, 312), _bag, (40360, 41839, 7), _own)[0], W.trip_mana((40360, 41839, 7), _own), 'from Campos de Varn as before')
 
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')
@@ -2750,7 +2941,7 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100,
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 9, 'shield', 1200), (62000, 5, 'shield', 1000), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
-                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'caster', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
@@ -3000,7 +3191,7 @@ try:
     eq(_hold.server_pos, (100, 100, 7), 'remains at safe retreated position when still low on mana')
     eq(_hold.trail, [], 'trail trimmed to match held position')
     eq(_hold.step_events.get('retreat hold mana'), 1, 'logs retreat hold when rest expires unrecovered')
-    eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0}],
+    eq(_hold.walk_retreats, [{'at': [103, 100, 7], 'why': 'mana', 'steps': 3, 'back': 0, 'lost': False}],
        'the walking retreat is recorded for the report (tester_worldwalk.fold_walk)')
 
     class CutRest(_WorldwalkRetreatProbe):
@@ -3211,6 +3402,9 @@ try:
     eq((_TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, True), _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, False),
         _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST + 1, True), _TC.foot_last_flee(False, None, True)),
        ('potions', None, None, None), 'out of health potions in a fight: the last-resort flee; out of a fight or unknown: none')
+
+    eq([_TC.hit_lately(100.0, *a) for a in ((95.0,), (89.0,), (None,), (95.0, 60.0), (95.0, 94.0))], [True, False, False, True, False],
+       'no second last-resort flee without a hit since the first')
 
     # PR #816 review: keep_alive on the foot campaign end to end
     class _KA:
@@ -3430,10 +3624,11 @@ for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (10000
 
 
 # Run 51884270865: Veyra sold 100 strong health and 414 strong mana potions for 43,120 gold at level 58, 500 doses in all.
-# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP.
+# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP. O1266: but for BETTER_HEALTH
+# strong health potions, once the act's own target of mana is paid for
 for _gold, _free, _held, _goal, _strong in [
-        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 800, 0), (37699, 1781700, 86, 799, 0),
-        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 800, 0), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
+        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 760, 20), (37699, 1781700, 86, 759, 20),
+        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 791, 20), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
     _shield = ShieldCounter(Map(), 'ActOne')
     _shield.level = 58
     _shield.bag = dict(slots=41, free=_free, bank=_gold)
@@ -3443,6 +3638,13 @@ for _gold, _free, _held, _goal, _strong in [
                                dict(boss_shop, buyer=None, enough=None, mana_target=500, shield_reserve=800), _rec))
     eq((_rec['after'][1], _shield.stock.get(7588, 0)), (_goal, _strong), 'Act I shield reserve with %d gold' % _gold)
     ok(_shield.bag['bank'] >= (W.GEAR_KEEP if _goal > 500 else 0) and _shield.bag['free'] >= 0, 'the orders fit, GEAR_KEEP stays over the target')
+
+
+_bag = dict(slots=5, free=10 ** 6, bank=10000)
+eq([W.better_order(*a) for a in ((55, {7618: 100}, _bag), (80, {7588: 100}, _bag), (46, {7618: 100}, _bag), (55, {7588: 15}, _bag), (55, {7588: 20}, _bag),
+                                 (55, {}, dict(_bag, slots=0)), (55, {}, dict(_bag, bank=2100)), (55, {}, _bag, 160), (55, {}, None))],
+   [(W.POTION_TIERS['health'][1], 20), (W.POTION_TIERS['health'][2], 20), None, (W.POTION_TIERS['health'][1], 5), None, None, (W.POTION_TIERS['health'][1], 1), None, None],
+   'the better health potions a bot lacks: by level, what it holds, gold and slots')
 
 
 mixed = MixedStock(Map(), 'Mixed')
@@ -4448,11 +4650,31 @@ try:
     # the first Gambler visit is no reason to walk home dry either
     _miner.mana_role, _miner.level = (lambda: 'shield'), 40
     _miner.pos = _miner.last_pos = _vilas
-    for _mana, _want in [(150, 0), (500, 1)]:
-        _visits = len(visits)
-        asyncio.run(W.credit_supplies(_miner, _miner, W.new_state([], {}),
-                                      dict(_mine, restock=dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})), {}, None))
-        eq(len(visits) - _visits, _want, 'the Gambler from Vilas with %d doses' % _mana)
+    # ... nor to leave act I's far hunts for (O1266: an hour on the road from Vilas): it waits for the next refill, near the town it does not
+    _with = dict(_mine['restock'], gambler={'n': 'Mordecai Ashwager'})
+    _near_town = (_town[0] + 200, _town[1], 7)
+    for _at, _act, _mana, _want in [(_vilas, 1, 150, 0), (_vilas, 1, 700, 0), (_near_town, 1, 150, 1), (_near_town, 1, 100, 0), (_vilas, 2, 700, 1)]:
+        _visits, _st, _prep = len(visits), W.new_state([], {}), {}
+        _miner.pos = _miner.last_pos = _at
+        asyncio.run(W.credit_supplies(_miner, _miner, _st, dict(_mine, act_index=_act, restock=_with), _prep, None))
+        eq(len(visits) - _visits, _want, 'the Gambler from %s in act %d with %d doses' % (_at, _act, _mana))
+        eq(('gear_put_off' in _st, 'gear_put_off' in _prep), (_at == _vilas and _act == 1,) * 2, 'put off and said so')
+        if _want:
+            eq(_prep['restocks'][0]['why'], 'gear', 'the record names the reason of the trip')
+    eq('gambler' in W.hunt_shop(_with, W.new_state([], {}), _miner), True, 'the next refill goes by the Gambler')
+    # a bot that never needs a refill: the visit comes before the act's boss, once, and only when the mana pays for the way
+    _boss = dict(kind='boss', act_index=1, key='act:a1:boss', shop=dict(_mine['restock'], enough=W.BOSS_SUPPLIES))
+    _miner.pos = _miner.last_pos = _vilas
+    for _role, _mana, _st, _want in [('shield', 1000, {'gear_put_off': {'n': 'G'}}, True), ('shield', 100, {'gear_put_off': {'n': 'G'}}, False),
+                                     ('melee', 20, {'gear_put_off': {'n': 'G'}}, True), ('shield', 1000, {}, False),
+                                     ('shield', 1000, {'gear_put_off': {'n': 'G'}, 'gear_at': 45}, False)]:
+        _miner.mana_role, _prep = (lambda role=_role: role), {}
+        _shop = asyncio.run(W.gear_before_boss(_miner, _st, _boss, _prep))
+        eq((_shop is not None, 'gear_blocked' in _prep), (_want, _role == 'shield' and _mana == 100), 'gear before the boss: %s, %d doses, %s' % (_role, _mana, _st))
+        if _want:
+            eq((_shop['gambler'], 'enough' in _shop), ({'n': 'G'}, False), 'the Gambler, and a full bag')
+    eq(asyncio.run(W.gear_before_boss(_miner, {'gear_put_off': {'n': 'G'}}, dict(_boss, kind='zone'), {})), None, 'no such stop before a hunt')
+    _miner.mana_role = lambda: 'shield'
 
     # the level gate: the same rule. Out of reach of the shop it hunts on, with no trip and no loop
     _reads = [(200, 91), (200, 40), (200, 14)]
@@ -4572,6 +4794,46 @@ text = '\n'.join(W.report_lines(run3))
 ok('test gold of X, given and not earned: 81725 (61725 setup, 19990 helper, 10 kit)' in text, 'the report names the test gold')
 ok('death of X (level 37, act:ato1:kill): at 1,2,7; health 0/300, mana 2/900; wore nothing; potions none; 4 monsters near, 3 on it, '
    '5 in view; hit by Ghoul 3x 210 (server)' in text, 'the report names every death: ' + text)
+
+
+async def gear_story(put_off):
+    """the way to an act's boss (walk_foot) of a bot that never needed a refill -> [(where, Gambler)] of its shop trips, the legs"""
+    b = Bot(Map(), 'Rich')
+    b.args, b.level, b.died, b.deaths_total = SimpleNamespace(foot_campaign=True), 60, False, 0
+    b.mana_role = lambda: 'melee'
+    shop = dict(n='V', x=1000, y=1000, z=7, mana_target=500, enough=W.BOSS_SUPPLIES)
+    targets = [W.target('act:ato1:%s' % k, k, 'act:ato1', (1000 + i, 1000, 7), k, act_index=1, step=i + 1, shop=shop) for i, k in enumerate(('boss', 'spot'))]
+    region = dict(id='story', kind='story', name='test', acts=[1, 1], start=b.pos, targets=targets)
+    sub = W.new_state([region], {})
+    if put_off:
+        sub['gear_put_off'] = {'n': 'G'}
+    trips, old = [], (W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock)
+
+    async def leg(io, ex, state, t, near):
+        trips.append(t['kind'])
+        io.pos = t['x'], t['y'], t['z']
+        return 'foot'
+
+    async def camp(io, ex, state, shop, record):
+        trips.append(('shop', (shop.get('gambler') or {}).get('n'), 'enough' in shop))
+        if shop.get('gambler'):
+            state['gear_at'] = io.level
+        return 'foot'
+
+    async def stock(*args):
+        return (100, 500)
+
+    async def earned(*args):
+        return 'foot'
+    try:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = leg, earned, camp, stock
+        await W.walk_foot(b, b, sub, region)
+    finally:
+        W.continuous_leg, W.story_credit, W.camp_supplies, W.potion_stock = old
+    return trips
+_way = asyncio.run(gear_story(True))
+eq((_way[0], sum(1 for w in _way if w[:2] == ('shop', 'G'))), (('shop', 'G', False), 1), 'the Gambler once, before the way to the boss: %s' % _way)
+eq([w for w in asyncio.run(gear_story(False)) if w[:2] == ('shop', 'G')], [], 'no visit owed: none')
 
 
 async def relog_story(deaths, wrong_temple=False):
@@ -5070,6 +5332,21 @@ for _gold, _mana, _road_cost, _visits in [(48000, 800, None, 0), (48000, 800, 1,
 _far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
 eq(W.potion_flow(road_walk(_far, _road[:1]))['used'][1], _far.tally['potion:mana'], 'the purchase on the way counts in the potion report')
 
+# O1266: the first Gambler visit falls due on the way: asked once, near the shop, with the mana for it; not where the walk starts
+_shop = dict(_road[0].get('restock') or _road[0]['shop'])
+_shop.setdefault('gambler', {'x': _shop['x'], 'y': _shop['y'], 'z': 7})
+for _lvl, _dx, _held, _st, _want in ((46, 100, 800, {}, True), (39, 100, 800, {}, False), (46, 301, 800, {}, False), (46, 100, 20, {}, False), (46, 100, 800, {'gear_at': 41}, False)):
+    _far = RoadHunt((_shop['x'] + _dx, _shop['y'], 7), _held, 0, None, per_kill=1)
+    _far.level = _lvl
+    eq(W.gear_near(_road[0], _st, _far, _far.pos, _shop, _held), _want, 'gear on the way: level %d, %d tiles, %d mana, %r' % (_lvl, _dx, _held, _st))
+_t = dict(_road[0], shop=_shop, restock=_shop)
+for _st, _start, _want in (({}, 400, True), ({'gear_asked': True}, 400, False), ({}, 100, False)):
+    _far = RoadHunt((_shop['x'] + _start, _shop['y'], 7), 800, 0, None, per_kill=1)
+    _far.level = 46
+    _low = W.approach_watch(_far, _t, (100, 800), {}, _st)
+    _far.pos = (_shop['x'] + 90, _shop['y'], 7)
+    eq(_low(), _want, 'the walk stops for gear: %r from %d tiles' % (_st, _start))
+
 # the last kill made before the watch fires: the walk ends, the departure decides
 _far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
 _far.goal_kills = 18
@@ -5082,6 +5359,405 @@ _rows = road_walk(_far, _road[:1])
 _sup = _rows[0]['supplies']
 eq(sum(len((_sup.get(k) or {}).get('far_trips') or []) for k in ('approach', 'credit')) <= W.TRIP_MAX, True, 'at most TRIP_MAX in one target')
 eq(getattr(_far, 'trip_watch', None), None, 'no watch left behind')
+
+# O1266: the potions watched on the way to any target, a hunt or a boss, for every class (road_watch, road_trip). Numbers of the proof of 2026-12-29
+class RoadBag(RoadHunt):
+    """`role`; `rates`: (health, mana) doses a tile, or a call of the distance to the target; `pay`: gold a tile walked away from the shop"""
+    def __init__(self, at, held, gold, role='shield', rates=(0, 0.6), pay=0, level=48):
+        super().__init__(at, held[1], gold, None)
+        self.stock[7618], self.role, self.rates, self.pay, self.level = held[0], role, rates, pay, level
+        self.owe, self.empty, self.burst = [0.0, 0.0], 0, 0   # burst: mana potions the fight takes while the walk breaks off
+
+    def mana_role(self):
+        return self.role
+
+    @property
+    def health_held(self):
+        return sum(self.stock.get(i, 0) for i in (7618, 7588, 7591))
+
+    async def walk(self, ex, state, t, near):
+        goal, shopping = (t['x'], t['y'], t['z']), t.get('n') == 'Veyra'
+        while self.pos != goal:
+            if W.supplies_low(self):
+                self.stock[7620] -= self.burst
+                self.tally['potion:mana'] = self.tally.get('potion:mana', 0) + self.burst
+                self.burst = 0
+                return 'fled'
+            d = math.hypot(goal[0] - self.pos[0], goal[1] - self.pos[1])
+            part = min(1.0, 10 / d)
+            self.pos = goal if part == 1.0 else (round(self.pos[0] + (goal[0] - self.pos[0]) * part), round(self.pos[1] + (goal[1] - self.pos[1]) * part), 7)
+            self.tiles += min(d, 10)
+            self.clock += 3
+            self.gold += 0 if shopping else round(10 * self.pay)
+            rates = self.rates(self.pos, shopping) if callable(self.rates) else self.rates
+            for i, (kind, ids) in enumerate((('health', (7591, 7588, 7618)), ('mana', (7590, 7589, 7620)))):
+                self.owe[i] += rates[i] * min(d, 10)
+                while self.owe[i] >= 1:
+                    self.owe[i] -= 1
+                    item = next((x for x in ids if self.stock.get(x)), None)
+                    if item is None:
+                        self.empty += 1
+                        continue
+                    self.stock[item] -= 1
+                    self.tally['potion:' + kind] = self.tally.get('potion:' + kind, 0) + 1
+        return 'foot'
+
+
+def road_to(bot, target, state=None):
+    saved, record = W.continuous_leg, {}
+    state = state if state is not None else dict(W.new_state([], {}), gear_at=200)
+    W.continuous_leg = RoadBag.walk
+    try:
+        held = bot.health_held, bot.mana_held if hasattr(bot, 'mana_held') else sum(bot.stock.get(i, 0) for i in (7620, 7589, 7590))
+        bag = dict(bank=bot.gold, money=0, slots=37, free=1676720)
+        how = asyncio.run(asyncio.wait_for(W.approach(bot, bot, state, target, 3, held, bag, record), 60))
+    finally:
+        W.continuous_leg = saved
+    return how, record.get('approach') or {}, state
+
+
+_TEMPLE = (40174, 41350, 7)
+_VEYRA = {'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7, 'mana_target': 500, 'shield_reserve': 1200}
+_grael = dict(kind='boss', key='act:ato1:boss', act_index=1, step=6, n='Grael', x=40895, y=42266, z=7, shop=dict(_VEYRA))
+_mines = dict(far_step(_MINAS, 1200), key='act:ato1:kill:minas')
+
+# the Mystic: 498 mana potions, 27 gold, about 107 gold earned a tile. The gold of the departure is no longer what decides
+_b = RoadBag(_TEMPLE, (100, 498), 27, pay=107, level=80)
+_how, _rec, _ = road_to(_b, _grael)
+_trips = _rec.get('restocks') or []
+eq((_how, _b.pos[:2], _b.empty), ('foot', (40895, 42266), 0), 'the Mystic reaches Grael and is never without mana')
+eq((1 <= len(_trips) <= 2, all(r['at_shop'][1] > 0 for r in _trips), all(r['after'][1] - r['at_shop'][1] >= 100 for r in _trips)), (True, True, True),
+   'back to the shop in time, for a purchase worth it: %r' % ([(r['held'], r['at_shop'], r['after']) for r in _trips],))
+
+# the Warrior: 300 health potions, few on the road, 242 in the pass of Varn (the 100 tiles before 540 from the shop)
+def _varn(at, shopping):
+    far = math.hypot(at[0] - 40133, at[1] - 41316)
+    return (2.4 if 440 < far < 540 and not shopping else 0.11, 0)
+
+
+_b = RoadBag(_TEMPLE, (300, 300), 107212, 'melee', _varn, level=41)
+_how, _rec, _ = road_to(_b, _mines)
+_trips = _rec.get('restocks') or []
+eq((_how, _b.pos[:2], _b.empty, len(_trips)), ('foot', _MINAS[:2], 0, 1), 'the Warrior reaches the Minas after one trip')
+eq((_trips[0]['why'], _trips[0]['at_shop'][0] > 0, _trips[0]['after'][0] >= 450), ('road health', True, True), 'more health potions for the longer way: %r' % (_trips[0]['after'],))
+
+# no gold: on as before, no trip
+for _role, _held, _t, _rates in (('shield', (100, 498), _grael, (0, 0.6)), ('melee', (300, 300), _mines, _varn)):
+    _b = RoadBag(_TEMPLE, _held, 27, _role, _rates)
+    _how, _rec, _ = road_to(_b, _t)
+    eq((_how, _rec.get('restocks'), _b.pos[:2]), ('foot', None, (_t['x'], _t['y'])), 'no trip without gold: ' + _role)
+    eq((_rec.get('road_refused') or {}).get('gold'), 27, 'the record says why')
+
+# the fight takes more potions while the walk breaks off: under what the way back asks, the bot walks on; the step does not end as a flee
+_b = RoadBag(_TEMPLE, (100, 498), 27, pay=107, level=80)
+_b.burst = 90
+_how, _rec, _ = road_to(_b, _grael)
+eq((_how, _b.burst, _b.pos[:2]), ('foot', 0, (40895, 42266)), 'a watch that fired is answered: %r' % (_rec.get('road_refused'),))
+
+# to and fro: a road that eats every bag. Few trips, each nearer to the target than the last, and the walk ends
+for _role, _held, _t, _rates in (('shield', (100, 1200), _grael, (0, 3)), ('melee', (300, 300), _mines, (2, 0))):
+    _b = RoadBag(_TEMPLE, _held, 10 ** 6, _role, _rates)
+    _how, _rec, _ = road_to(_b, _t)
+    _left = [r['left'] for r in _rec.get('restocks') or []]
+    eq((_how, len(_left) <= W.TRIP_MAX, all(a - b >= W.ROAD_NEARER for a, b in zip(_left, _left[1:]))), ('foot', True, True), 'no walking to and fro: %s %r' % (_role, _left))
+
+# road_low by itself: near the target with enough, far from it, no way back left, the shield bot's health, the other roles and acts
+_far = RoadBag(_TEMPLE, (100, 500), 0)
+_near, _half = (40860, 42200, 7), (40400, 41640, 7)
+for _held, _at, _bag, _want in (((100, 300), _near, None, None), ((100, 330), _half, None, 'mana'), ((100, 1100), _half, None, None), ((100, 60), _half, None, None),
+                                ((30, 1000), _half, None, 'health'), ((30, 60), _half, None, None), ((40, 1100), _half, None, None),
+                                ((100, 330), _half, dict(bank=27, slots=30, free=10 ** 6), None), ((100, 330), _half, dict(bank=90000, slots=0, free=10 ** 6), None),
+                                ((100, 330), _half, dict(bank=90000, slots=30, free=10 ** 6), 'mana')):
+    _got = W.road_low(_grael, _far, _at, _VEYRA, _held, _bag)
+    eq(_got and _got[0], _want, 'road_low: %r at %r with %r' % (_held, _at, _bag))
+eq(W.road_low(_grael, _far, None, _VEYRA, (100, 300)), None, 'no position, no trip')
+eq((W.road_watch(_far, dict(_grael, act_index=2), _VEYRA, (100, 300)), W.road_watch(_far, _grael, None, (100, 300))), (None, None), 'the rates are of act I; no shop, no watch')
+_far.pos = _half
+eq([W.road_watch(_far, _grael, _VEYRA, (100, 330), _a)() for _a in (None, (100, 330), (100, 355))], [True, False, True], 'a trip refused is asked again RESTOCK_POTIONS later')
+_war = RoadBag(_TEMPLE, (300, 300), 0, 'melee')
+eq((W.road_goal(_mines, _war, _VEYRA), W.road_goal(_grael, _far, _VEYRA), W.bag_goal(dict(_VEYRA, road_health=500), _war), W.bag_goal(_VEYRA, _war)),
+   (500, 0, (500, 300), (300, 300)), 'the health potions of a long way are for a melee class only')
+
+# O1266: the ways of a player (owner 2026-12-29): waypoint seals and the Town Portal. Places of the published map; the server's rules in the test double
+def _zone(zid, start, seal, act='ato1'):
+    return {'id': zid, 'act': act, 'hub': 'brenmoor', 'start': list(start), 'copies': [
+        {'start': list(start), 'waypoint': list(seal)}, {'start': [start[0] + 2217, start[1] + 677, start[2]], 'waypoint': [seal[0] + 2217, seal[1] + 677, seal[2]]}]}
+
+
+_TRAVEL_WORLD = {'campaign': {
+    'acts': [{'id': 'prologo', 'zones': ['chamas']}, {'id': 'ato1', 'zones': ['campos', 'minas', 'vilas', 'fortaleza']}],
+    'cities': [{'id': 'brenmoor', 'temple': [40174, 41350, 7], 'waypoint': [40178, 41356, 7], 'serves': ['prologo', 'ato1']}],
+    'zones': [_zone('chamas', (40316, 41278, 7), (40318, 41278, 7), 'prologo'), _zone('campos', (40360, 41839, 7), (40358, 41839, 7)),
+              _zone('minas', (40576, 41846, 7), (40574, 41845, 7)), _zone('vilas', (40788, 41914, 7), (40790, 41914, 7)),
+              _zone('fortaleza', (40931, 42131, 7), (40933, 42131, 7))]}}
+_marks = W.seal_marks(_TRAVEL_WORLD)
+eq((len(_marks['seals']), _marks['starts']['minas'][0], _marks['first']['brenmoor']), (6, (40576, 41846, 7), [(0, 'chamas'), (1, 'campos')]), 'the seals of the installed map')
+eq((W.seal_marks({'campaign': {'cities': [{'id': 'x', 'temple': [1, 1, 7]}], 'zones': []}}), W.travel_state(None)), (None, None), 'a map without seals: on foot as before')
+
+
+class TravelBot(RoadBag):
+    """the server's side: `open` the zones discovered; `fight` refusals of `go` for a fight; `deny` {row id: its refusal}; `blank` seals that open no
+    window; `copy` the instance a ride lands in; `hits` casts broken off; `slow` seconds the shopping takes; `lost` the way back does not take it"""
+    def __init__(self, at, held, gold, zones=(), **kw):
+        given = {k: kw.pop(k, d) for k, d in dict(fight=0, deny={}, blank=(), copy=0, hits=0, slow=0, lost=False).items()}
+        super().__init__(at, held, gold, **kw)
+        self.__dict__.update(given)
+        self.open, self.last_ext, self.portal, self.back, self.casts, self.asks = set(zones), {}, None, None, [], []
+        self.args = type('A', (), {'ops': {'campaign': 131}})()
+        self.recent_n = 0
+
+    def seal_here(self, r=1):
+        return next((s for s in _marks['seals'] if s['at'][2] == self.pos[2] and W.cheb(s['at'], self.pos) <= r), None)
+
+    async def step(self, dx, dy):
+        self.pos = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
+        seal = self.seal_here(0)
+        if seal and seal['id'] not in self.blank:
+            rows = [{'z': z['id']} for z in _TRAVEL_WORLD['campaign']['zones'] if z['id'] in self.open or not seal['zone'] and z['id'] in ('chamas', 'campos')]
+            self.last_ext[(131, 'list')] = {'rows': ([{'z': 'city:brenmoor'}] if seal['zone'] else []) + rows}
+        if self.portal and self.pos == self.portal[0]:
+            self.pos = _TEMPLE
+        elif self.back and self.pos == self.back and self.clock - self.portal[2] <= 300 and not self.lost:
+            self.pos, self.portal, self.back = self.portal[1], None, None
+
+    async def request(self, op, action, data, expect, wait):
+        self.asks.append((action, data.get('z')))
+        no = lambda text: {'action': 'msg', 'data': {'ok': False, 'text': text}}
+        zid = data.get('z')
+        if action == 'instgo':
+            self.pos = next(s[0] for s in _marks['starts'].values() if s[1] == self.pos)
+            return {'action': 'msg', 'data': {'ok': True, 'text': 'x'}}
+        if not self.seal_here():
+            return no('Stand on a city waypoint to travel.')
+        if self.fight:
+            self.fight -= 1
+            return no('You cannot travel during a fight.')
+        if zid in self.deny:
+            return no(self.deny[zid])
+        self.pos = _TEMPLE if zid.startswith('city:') else _marks['starts'][zid][self.copy]
+        self.open.add(zid)
+        return {'action': 'msg', 'data': {'ok': True, 'text': 'x'}}
+
+    def camp(self):
+        """the protection zone round a zone's start and the temple"""
+        return any(p[2] == self.pos[2] and W.cheb(p, self.pos) <= 8 for p in [_TEMPLE] + [s for c in _marks['starts'].values() for s in c])
+
+    async def said_and_heard(self, text, wait=1.5, kind=1):
+        self.casts.append(self.clock)
+        at, self.clock = self.clock, self.clock + wait
+        if self.camp():
+            return ['You are already in a protection zone.']
+        if self.hits:
+            self.hits -= 1
+            return ['You were hit: the portal fizzles.', '[tester-helper] a portal']
+        self.portal, self.back = ((self.pos[0] + 1, self.pos[1], self.pos[2]), self.pos, at), (40175, 41350, 7)
+        return ['A portal to your temple opened beside you.']
+
+    async def helper(self, command, kind, wait=4.0):
+        if command == 'journey':
+            pair = {'field': dict(zip('xyz', self.portal[0])), 'back': dict(zip('xyz', self.back))} if self.portal else None
+            return {'pos': list(self.pos), 'pz': self.camp(), 'town': pair}
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.clock += self.slow
+        return await super().shop_here(name, order, names)
+
+
+def travelling(been=()):
+    state = dict(W.new_state([], {}), gear_at=200, travel=W.travel_state(_marks))
+    state['travel']['been'].update(been)
+    state['travel']['known'].update(been)
+    return state
+
+
+def _by(state):
+    return [(r['by'], r.get('to') or r.get('back'), bool(r.get('first'))) for r in state['travel']['trips']]
+
+
+_seen = ('campos', 'minas', 'vilas', 'fortaleza')
+# back after a death: from the temple by the seal of the plaza to the zone of the boss
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, level=80)
+_how, _rec, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _b.pos[:2], _by(_st), _b.tiles < 250), ('foot', (40895, 42266), [('waypoint', 'fortaleza', False)], True), 'the way back to Grael: %d tiles on foot' % _b.tiles)
+ok(_st['travel']['trips'][0]['saved'] > 900, 'the tiles saved are counted: %r' % (_st['travel']['trips'],))
+eq((_st['teleports'], _b.casts), (0, []), 'no helper teleport, no portal')
+
+# a zone not discovered: the bot rides to the nearest the server offers and walks on; the first zone of the act is offered at the plaza from the start
+_b = TravelBot(_TEMPLE, (100, 1200), 0)
+_how, _rec, _st = road_to(_b, _mines, travelling())
+eq((_how, _b.pos[:2], _by(_st)), ('foot', _MINAS[:2], [('waypoint', 'campos', True)]), 'the Minas are not open: by the Campos, their first visit')
+ok(('go', 'minas') not in _b.asks and 'minas' in _st['travel']['been'], 'never asks for a zone that is not offered; standing there discovers it')
+eq(W.travel_fold(_st)['first'], ['campos'], 'the report names the first visits by a waypoint')
+_b = TravelBot(_TEMPLE, (100, 1200), 0)
+_, _, _st = road_to(_b, _mines, travelling(('minas',)))
+eq((_by(_st)[:1], [r['why'] for r in _st['travel']['refused']], len(W.travel_fold(_st)['findings'])), ([('waypoint', 'campos', True)], ['not in the window'], 1),
+   'a zone it stood in and the window does not list is a finding')
+
+# farther by the waypoint than on foot
+_b = TravelBot((40500, 41800, 7), (100, 1200), 0, ('campos',))
+_how, _, _st = road_to(_b, _mines, travelling(('campos',)))
+eq((_how, _by(_st), _b.asks), ('foot', [], []), 'near the target it walks')
+eq(W.seal_picks(travelling(_seen)['travel'], (40700, 42000, 7), (40788, 41914, 7)), [], 'no detour for less than SEAL_GAIN')
+
+# refused in a fight: it waits, asks again a few times and then walks
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, fight=2)
+_, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_by(_st), len(_b.asks), _st['travel']['refused']), ([('waypoint', 'fortaleza', False)], 3, []), 'a fight that ends: the third ask goes')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, fight=10 ** 6)
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), len(_b.asks) <= W.SEAL_TRIES * W.SEAL_ASKS, W.travel_fold(_st)['findings']), ('foot', [], True, []), 'a fight without end: on foot, no finding, %d asks' % len(_b.asks))
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, deny={'fortaleza': 'That waypoint is not open to you.'})
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), len(_st['travel']['findings'])), ('foot', [('waypoint', 'vilas', False)], 1), 'refused for no reason: the next zone, and a finding')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, blank=('brenmoor',))
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _by(_st), _st['travel']['findings']), ('foot', [('waypoint', 'fortaleza', False)], ['waypoint brenmoor to fortaleza: no window on its middle tile']),
+   'a seal that opens nothing is a finding, the bot goes to the next')
+_b = TravelBot(_TEMPLE, (100, 1200), 0, _seen, copy=1)
+_how, _, _st = road_to(_b, _grael, travelling(_seen))
+eq((_how, _b.pos[:2], ('instgo', None) in _b.asks), ('foot', (40895, 42266), True), 'another copy of the zone: the instance picker leads to the first')
+
+# potions low on the way: by the Town Portal, back through it, on to the target. No walk home
+for _role, _held, _t, _rates, _pay in (('shield', (100, 498), _grael, (0, 0.6), 107), ('melee', (300, 300), _mines, _varn, 10)):
+    _b = TravelBot(_TEMPLE, _held, 9000, role=_role, rates=_rates, pay=_pay, level=48)
+    _st = travelling()
+    _st['travel']['bad'].add('brenmoor')   # the plaza's seal left out: the whole road is walked
+    _how, _rec, _ = road_to(_b, _t, _st)
+    _got = _rec.get('restocks') or []
+    eq((_how, _b.pos[:2], _b.empty, len(_got)), ('foot', (_t['x'], _t['y']), 0, 1), 'one trip by the portal, never without potions: %s %r' % (_role, _got))
+    eq((_by(_st), _got[0]['travel']['home'], _got[0]['travel']['back']), ([('portal', True, False)], 'portal', 'portal'), 'there and back')
+    ok(_b.tiles < 1.2 * W.in_line(_TEMPLE, (_t['x'], _t['y'])) + 60, 'the road is walked once: %d tiles' % _b.tiles)
+
+_low = lambda **kw: TravelBot((40700, 41960, 7), (100, 105), 90000, ('campos', 'minas', 'vilas'), rates=(0, 0.3), **kw)
+# the pair closed before the shopping was done: back by the waypoint
+_b, _st = _low(slow=200), travelling(('campos', 'minas', 'vilas'))
+_how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st)[:2]), ('foot', [('portal', False, False), ('waypoint', 'vilas', False)]), 'the portal had closed: by the waypoint')
+ok(any('closed' in r['why'] for r in _st['travel']['refused']) and _rec['restocks'][0]['travel']['back'] == 'waypoint', 'and the record says so: %r' % (_st['travel']['refused'],))
+_b, _st = _low(slow=200, blank=('brenmoor', 'chamas', 'campos', 'minas', 'vilas', 'fortaleza')), travelling(('campos', 'minas', 'vilas'))
+eq((road_to(_b, _grael, _st)[0], _by(_st)), ('foot', [('portal', False, False)]), 'no waypoint either: on foot')
+_b, _st = _low(lost=True), travelling(('campos', 'minas', 'vilas'))
+eq((road_to(_b, _grael, _st)[0], _by(_st)[:2]), ('foot', [('portal', False, False), ('waypoint', 'vilas', False)]), 'the return portal does not take it: by the waypoint')
+# the channel broken off by hits: cast again; never: it goes on with what it holds and does not ask without end
+_b, _st = _low(hits=2), travelling()
+eq((road_to(_b, _grael, _st)[0], len(_b.casts), _by(_st)), ('foot', 3, [('portal', True, False)]), 'the third cast opens it')
+_b, _st = _low(hits=10 ** 6), travelling()
+_how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st)[:2], _rec['restocks'][0]['travel']), ('foot', [('waypoint', 'city:brenmoor', False), ('waypoint', 'vilas', True)], {'home': 'waypoint', 'back': 'waypoint'}),
+   'no portal: to town and back by the waypoints')
+_b, _st = _low(hits=10 ** 6, blank=('brenmoor', 'chamas', 'campos', 'minas', 'vilas', 'fortaleza')), travelling()
+_how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st), len(_b.casts) <= W.PORTAL_TRIES ** 2, _b.pos[:2]), ('foot', [], True, (40895, 42266)), 'no portal at all: on foot, %d casts' % len(_b.casts))
+_text = W.travel_text(W.travel_fold(_st))
+ok('You were hit: the portal fizzles.' in _text, "the server's answer is in the report")
+ok('0 trip(s) by Town Portal' in _text and 'town portal: the channel' in _text, 'the report: ' + _text)
+# the switch of the short live run: two trips from the first road, one back through the portal and one by a waypoint; off: the ride alone
+for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('waypoint', 'campos', True)]), ('0', [('waypoint', 'campos', True)])):
+    os.environ[W.TRAVEL_CHECK] = _on
+    try:
+        _b, _st = TravelBot(_TEMPLE, (300, 1200), 90000), travelling()
+        _how, _rec, _ = road_to(_b, _mines, _st)
+    finally:
+        os.environ.pop(W.TRAVEL_CHECK, None)
+    eq((_how, _b.pos[:2], _by(_st), len(_rec.get('restocks') or [])), ('foot', _MINAS[:2], _want, 2 * int(_on)), 'the travel check: ' + _on)
+    ok(_on == '0' or _b.casts[1] - _b.casts[0] >= 60, 'the second portal waits for its cooldown')
+# the live run of 2026-12-29 (03:09): the server refuses the portal in the camp of a zone ("You are already in a protection zone."): by its seal, no cast
+_b, _st, _rec = TravelBot(_MINAS, (300, 200), 90000, ('campos', 'minas')), travelling(('campos', 'minas')), {}
+saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
+try:
+    _how = asyncio.run(W.town_trip(_b, _b, _st, _mines, dict(_VEYRA, portal=True), _rec, (300, 200)))
+finally:
+    W.continuous_leg = saved
+eq((_how, _b.casts, _by(_st), _rec['travel'], _st['travel']['refused']),
+   ('foot', [], [('waypoint', 'city:brenmoor', False), ('waypoint', 'minas', False)], {'home': 'waypoint', 'back': 'waypoint'}, []), 'from a camp by its waypoint')
+# 30 tiles past the camp its seal is nearer than a quiet moment for the portal; 90 tiles past it the portal, and in a fight without end the seal
+for _dx, _hits, _casts, _want in ((30, 0, 0, 'waypoint'), (90, 0, 1, 'portal'), (90, 10 ** 6, 3, 'waypoint')):
+    _b, _st, _rec = TravelBot((_MINAS[0] + _dx, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas'), hits=_hits), travelling(('campos', 'minas')), {}
+    saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
+    try:
+        _how = asyncio.run(W.town_trip(_b, _b, _st, _mines, dict(_VEYRA, portal=True), _rec, (300, 400)))
+    finally:
+        W.continuous_leg = saved
+    eq((_how, len(_b.casts), _rec['travel']['home'], _rec['travel']['back']), ('foot', _casts, _want, _want), 'to town from %d tiles past the camp, %d hits' % (_dx, _hits))
+# a pack that never leaves: the asking for a portal ends by the clock
+_b, _st = TravelBot((_MINAS[0] + 90, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas'), hits=10 ** 6), travelling(('campos', 'minas'))
+_b.foes_on = lambda: 5
+_t0 = _b.clock
+eq(asyncio.run(W.portal_home(_b, _st, _VEYRA)), None, 'no portal under a pack')
+ok(_b.clock - _t0 <= W.PORTAL_SECS + 5 and 'no quiet moment' in _st['travel']['refused'][-1]['why'], 'after %d s it gives up: %r' % (_b.clock - _t0, _st['travel']['refused'][-1:]))
+# the first hunt of a Warrior in the Campos de Varn: north of the camp, in any copy; the shield classes, another zone and a later pick: the nearest
+_cs = _marks['starts']['campos']
+_cz = dict(kind='zone', key='act:ato1:kill:campos_de_varn', act_index=1, step=2, n='Campos', x=_cs[0][0], y=_cs[0][1], z=7)
+_full = [(_cs[0][0] + dx, _cs[0][1] + dy, 7) for dx, dy in ((19, 10), (8, -21), (14, -27))]
+_fst = travelling()
+_fst['travel']['marks'] = dict(_marks, starts=dict(_marks['starts'], campos_de_varn=_cs))
+_melee, _shield = TravelBot(_cs[0], (300, 300), 0, role='melee'), TravelBot(_cs[0], (100, 1200), 0, role='shield')
+eq([W.first_hunt(_fst, z, b, at, full) for z, b, at, full in (
+    (_cz, _melee, _cs[0], _full), (_cz, _melee, _cs[1], _full), (_cz, _shield, _cs[0], _full), (_mines, _melee, _cs[0], _full),
+    (_cz, _melee, (_cs[0][0] + 30, _cs[0][1], 7), _full), (_cz, _melee, _cs[0], _full[:1]))],
+   [(_cs[0][0] + 7, _cs[0][1] - 20, 7), (_cs[1][0] + 7, _cs[1][1] - 20, 7), None, None, None, None], 'the first hunt north of the camp')
+# the level gate: from the temple to its hunt by a waypoint, as every other way. The run of 2026-12-29: the Warrior (19 of 24, hunt in the Campos)
+# and the Ranger (66 of 67, hunt in the Fortaleza) walked after a flee or a death; the Mystic at 53 of 57 did not leave its hunt
+
+
+def gate_from(bot, zone, need, been, travel=True, near=((12, 6), (20, -8), (-9, 14))):
+    """the level gate from where `bot` stands: (its answer, its record, its state, the hunts it held). A level for every hunt"""
+    start, held = _marks['starts'][zone][0], []
+    goal = dict(_grael, level=need, grind=[(start[0] + dx, start[1] + dy, 7) for dx, dy in near])
+    state, saved = travelling(been) if travel else dict(W.new_state([], {}), gear_at=200), (W.continuous_leg, W.hunt_hold, W.story_tree)
+
+    async def hold(io, ex, st, t, p, spots, empty, record):
+        held.append(p)
+        bot.level += 1
+        bot.clock += 60
+
+    async def tree(io, st):
+        return None
+
+    W.continuous_leg, W.hunt_hold, W.story_tree = RoadBag.walk, hold, tree
+    rec = {}
+    try:
+        return asyncio.run(asyncio.wait_for(W.level_gate(bot, bot, state, goal, rec), 60)), rec, state, held
+    finally:
+        W.continuous_leg, W.hunt_hold, W.story_tree = saved
+
+
+for _what, _role, _lv, _need, _zone_id, _been in (('Warrior', 'melee', 19, 24, 'campos', ('campos',)), ('Ranger', 'shield', 66, 67, 'fortaleza', _seen),
+                                                  ('Mystic', 'shield', 53, 57, 'vilas', ('campos', 'minas', 'vilas'))):
+    _b = TravelBot(_TEMPLE, (300, 1200), 0, _been, role=_role, rates=(0, 0), level=_lv)
+    _how, _rec, _st, _held = gate_from(_b, _zone_id, _need, _been)
+    eq((_how, _rec['to'], _rec.get('rides'), _by(_st), len(_held)), ('foot', _need, 1, [('waypoint', _zone_id, False)], _need - _lv), 'the gate %d of %d rides to its hunt: %s' % (_lv, _need, _what))
+    ok(_b.tiles < 150, '%s: %d tiles on foot' % (_what, _b.tiles))
+    _f = TravelBot(_TEMPLE, (300, 1200), 0, _been, role=_role, rates=(0, 0), level=_lv)
+    eq((gate_from(_f, _zone_id, _need, _been, travel=False)[0], _f.asks), ('foot', []), '... a map without seals: on foot as before')
+    ok(_f.tiles > 3 * _b.tiles, '... which was %d tiles' % _f.tiles)
+_b = TravelBot(_marks['starts']['campos'][0], (300, 300), 0, ('campos',), role='melee', rates=(0, 0), level=19)
+_how, _rec, _st, _ = gate_from(_b, 'campos', 24, ('campos',))
+eq((_how, _rec.get('rides'), _b.asks), ('foot', None, []), 'in its hunt it takes no waypoint')
+_b = TravelBot(_TEMPLE, (300, 300), 0, ('campos',), role='melee', rates=(0, 0), level=19, fight=10 ** 6)
+eq((gate_from(_b, 'campos', 24, ('campos',))[0], len(_b.asks) <= W.SEAL_TRIES * W.SEAL_ASKS), ('foot', True), 'a waypoint that refuses: on foot, no endless asking')
+# a restock in the gate leads back to its hunt, not to the zone it is not ready for
+_b, _got, _saved_trip = TravelBot(_marks['starts']['vilas'][0], (300, 5), 90000, _seen, rates=(0, 0), level=66), [], W.town_trip
+
+
+async def _trip(io, ex, state, t, shop, record, held=None):
+    _got.append((t['key'], t['kind'], (t['x'], t['y'])))
+    io.stock[7620] = 1200
+    return 'foot'
+
+
+W.town_trip = _trip
+_grael_shop, _grael['restock'] = _grael.get('restock'), dict(_VEYRA)
+try:
+    eq((gate_from(_b, 'vilas', 67, _seen, near=((12, 6),))[0], _got), ('foot', [('act:ato1:boss', 'spot', (_marks['starts']['vilas'][0][0] + 12, _marks['starts']['vilas'][0][1] + 6))]),
+       'a restock in the gate leads back to its hunt')
+finally:
+    W.town_trip = _saved_trip
+    _grael.pop('restock')
+# beside the shop it walks, and a bot without the travel record is as before
+eq([bool((W.town_shop(_VEYRA, at, s) or {}).get('portal')) for at, s in ((_TEMPLE, travelling()), (_MINAS, travelling()), (_MINAS, {}), (None, travelling()))],
+   [False, True, False, False], 'the portal is for a far shop')
 
 # the next departure after Campos: 55 reach neither the shop (302) nor the Minas (116): the step stops there with the numbers, 253 go on
 for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the shop is 303 away, the next hunt 115)'), (253, None)]:
@@ -5257,6 +5933,428 @@ for _why, _walks in (('last-resort flee (boxed)', True), ('died on the way', Tru
 eq([W.story_end_note(o) for o in ('done', 'failed', 'ended', 'stuck', 'cut', 'refused', None)],
    ['its story is through'] + ['its story ended (%s)' % o for o in ('failed', 'ended', 'stuck', 'cut', 'refused', 'no outcome')],
    'only a bot that did every target is through its story')
+
+
+# O1266: the record of a retreat: the pools, the pack, the damage both ways, and why the rest did not end well
+_foe = lambda i, d, me=True: {'id': i, 'name': 'Orc Spearman', 'lvl': 10, 'hp': 100, 'dist': d, 'onMe': me}   # noqa: E731
+_log = None
+for _t, _dealt, _aim, _foes in ((0, 100, 1, [_foe(1, 4)]), (2, 100, 1, [_foe(1, 4), _foe(2, 1)]), (4, 180, 2, [_foe(2, 1)]), (6, 180, 9, [_foe(2, 1, False)])):
+    _log = _TC.fight_push(_log, float(_t), {'foes': _foes, 'aim': _aim, 'dealt': _dealt})
+eq(_log['looks'], {'far': 1, 'far, one beside': 1, 'beside': 1}, 'where its target stood, only while something aims at it')
+eq(_TC.aim_shares(_log), {'beside': 33, 'far': 33, 'far, one beside': 33, 'looks': 3}, 'the shares of the looks')
+eq((_TC.aim_shares(None), _TC.fight_push(None, 0.0, {'foes': []})['looks']), (None, {}), 'an old helper: nothing recorded')
+_bot = SimpleNamespace(health=60, mana=10, mana_max=100, level=17, hits=[(1.0, 30, 'Bear'), (5.0, 20, 'Bear')], fight_log=_log)
+_note = _TC.retreat_note('pack', (1, 2, 7), _bot, [_foe(1, 4)], 6.0)
+eq((_note['health'], _note['mana'], _note['taken'], _note['dealt'], _note['pack']), (60, 10, 5.0, 13.3, [['Orc Spearman', 10, 100, 4, True]]), 'a retreat as it begins')
+_TC.retreat_rest(_note, 'pack', _bot, [], 66.0, 6.0, False, False, True)
+eq((_note['end']['secs'], _note['end']['rest']), (60, 'under attack, health 60, mana 10'), 'every cause a rest did not end well')
+eq(_TC.retreat_line(_note, _log), 'retreat record (pack): health 60, mana 10, took 5.0/s, dealt 13.3/s, on it: 1 Orc Spearman L10; after 60 s under attack, '
+   'health 60, mana 10: health 60, mana 10, took 0.0/s, dealt ?/s, on it: none; aim beside 33, far 33, far, one beside 33, looks 3', 'the line of the log')
+_bot.health, _bot.mana = 90, 80
+_TC.retreat_rest(_note, 'pack', _bot, [], 30.0, 6.0, True, False, False)
+eq(_note['end']['rest'], 'rested', 'a rest that ended well')
+
+
+# O1266: the Warrior's fight: whom it hits, when it steps back, what its rest waits for, and its chase
+_near = lambda *rows: [dict(_foe(i, d, me), hp=hp) for i, d, hp, me in rows]   # noqa: E731
+for _rows, _aim, _want, _what in (
+        (((1, 4, 100, True), (2, 1, 90, True), (3, 1, 40, False)), 1, 3, 'an archer held as the target gives way to the weakest beside it'),
+        (((2, 1, 90, True), (3, 1, 40, True)), 2, 2, 'a target beside it is kept'),
+        (((1, 5, 100, True), (4, 3, 100, True)), 1, 4, 'nobody beside: the nearest that aims at it'),
+        (((1, 3, 100, True), (4, 3, 100, True)), 1, 1, '... its own target when no other is nearer'),
+        (((1, 3, 100, False),), None, None, 'one that leaves it alone is not pulled'), ((), 1, None, 'nothing in view')):
+    eq(_TC.melee_aim(_near(*_rows), _aim), _want, _what)
+# the 150 min run of 2026-12-29: a Troll Legionnaire is invisible most of a fight and the engine drops an invisible target
+_hid = lambda rows, *ids: [dict(f, unseen=True) if f['id'] in ids else f for f in rows]   # noqa: E731
+_three = _near((1, 1, 90, True), (2, 4, 100, True), (3, 5, 100, True))
+eq([_TC.melee_aim(_hid(_three, *h), a) for h, a in (((), None), ((1,), None), ((1,), 1), ((1, 2), 2), ((1, 2, 3), None))], [1, 2, 2, 3, None],
+   'a Warrior clicks only what it sees')
+eq([_TC.ranged_aim(_hid(_three, *h), a) for h, a in (((1,), None), ((1,), 1), ((1,), 2), ((1, 2, 3), 1))], [2, 2, None, None], '... a ranged class too')
+_log = None
+for _aim, _ids in ((1, ()), (None, (1,)), (None, (2,)), (None, (1, 2, 3)), (None, ())):
+    if _ids == (1, 2, 3):
+        _log['last_aim'] = 9   # its last target has left the view
+    _log = _TC.fight_push(_log, 1.0, {'foes': _hid(_three, *_ids), 'aim': _aim, 'dealt': 0})
+eq(_log['looks'], {'beside': 1, 'none, went unseen': 1, 'none, some unseen': 1, 'none, all unseen': 1, 'none': 1}, 'why it had no target')
+eq((_TC.king_steps((0, 0, 7), (3, -1, 7)), _TC.king_steps((0, 0, 7), (9, 0, 7)), _TC.king_steps((0, 0, 7), (1, 0, 6))),
+   ([(1, -1), (1, 0), (1, 0)], [], []), 'the steps of a chase, none for a jump or a stair')
+_dozen = [_foe(i, 4) for i in range(12)]
+eq([_TC.story_retreat_due('melee', h, 10, 100, _dozen, True) for h in (100, 71, 70, 50)], [None, None, 'pack', 'pack'],
+   'a Warrior steps back on its health, not on their number')
+eq(_TC.story_retreat_due('shield', 100, 100, 100, _dozen, True), 'pack', 'a shield bot still does on their number')
+eq((_TC.foot_rested('pack', 80, 5, 100, 'melee'), _TC.foot_rested('pack', 79, 100, 100, 'melee'), _TC.foot_rested('pack', 80, 5, 100, 'shield')),
+   (True, False, False), 'a Warrior rests for its health only')
+
+
+class _Chaser(_WorldwalkRetreatProbe):
+    role, pulls, foes = 'melee', [], 3
+    in_fight = lambda self, now: True   # noqa: E731
+
+    def mana_role(self):
+        return self.role
+
+    def foes_now(self):
+        return [_foe(i, 4) for i in range(self.foes)]
+
+    async def chase(self, on):
+        self.switches = getattr(self, 'switches', []) + [(on, self.server_pos)]
+        self.chasing = on
+
+    async def sleep(self, seconds):
+        await super().sleep(seconds)
+        self.hit_at = self.clock if self.foes else None
+        if getattr(self, 'chasing', False) and self.pulls:
+            self.server_pos = tuple(a + b for a, b in zip(self.server_pos, (*self.pulls.pop(0), 0)))
+        elif not self.pulls:
+            self.foes = 0
+
+
+for _role, _pulls, _on, _off, _trail in (
+        ('melee', [(1, 0), (1, 1), (0, 0)], (103, 100, 7), (105, 101, 7), [(-1, -1), (-1, 0)]),
+        ('melee', [(1, 0)] * 12, (103, 100, 7), (108, 100, 7), [(-1, 0)] * 5),
+        ('shield', [], None, None, [])):
+    _c = _Chaser()
+    _c.role, _c.pulls, _c.trail, _c.hit_at = _role, list(_pulls), [], _c.clock
+    asyncio.run(_c.finish_skirmish())
+    if _on is None:
+        ok(not hasattr(_c, 'switches'), 'a class that fights from afar never turns the chase on')
+        continue
+    eq((_c.switches[0], _c.switches[-1], _c.fight_home), ((True, _on), (False, _off), None), 'the chase of %d steps ends at the leash' % len(_pulls))
+    eq((_c.sent, _c.server_pos, _c.last_pos, _c.trail), (_trail, _on, _on, []), '... and it walks back to its way, on foot')
+# the way back blocked: it stays there with the rest of its trail, and the log says so
+_c = _Chaser(tile_fn=lambda dest, bot: {'creature': 'monster'} if dest == (104, 100, 7) else {})
+_c.role, _c.pulls, _c.trail, _c.hit_at, _c.step_events = 'melee', [(1, 0)] * 3, [(0, 1)], _c.clock, {}
+asyncio.run(_c.finish_skirmish())
+eq((_c.last_pos, _c.trail, _c.step_events.get('off its way after a chase')), ((105, 100, 7), [(0, 1), (1, 0), (1, 0)], 1), 'the way back blocked')
+
+# three retreats round one spot: no fourth from their number alone, and it walks on between two fights
+_here, _spots = (100, 100, 7), [(0.0, (90, 100, 7)), (60.0, (100, 110, 7)), (120.0, (110, 95, 7))]
+eq([_TC.press_on(*a) for a in ((_spots, _here, 130), (_spots[:2], _here, 130), (_spots, (130, 100, 7), 130), (_spots, (100, 100, 6), 130),
+                               (_spots, _here, 601), (_spots, None, 130), (None, _here, 0))], [True] + [False] * 6, 'round here, lately, on this floor')
+for _mana, _spots_n, _did in ((90, 3, False), (90, 2, True), (50, 3, False), (40, 3, True)):
+    _p = _WorldwalkRetreatProbe(regen=50)
+    _p.trail, _p.mana, _p.hit_at = [(1, 0)] * 3, _mana, _p.clock
+    _p.foes_now = lambda: [_foe(i, 4) for i in range(9)]
+    _p.retreat_spots = [(_p.clock - 10, _p.server_pos)] * _spots_n
+    eq((asyncio.run(_p.retreat_if_due()), len(_p.retreat_spots)), (_did, _spots_n + _did), '%d retreats before, %d %% mana' % (_spots_n, _mana))
+for _n, _waits in ((3, False), (2, True)):
+    _c = _Chaser()
+    _c.role, _c.foes, _c.hit_at, _c.skirmish_waited, _c.skirmish_left = 'shield', 9, _c.clock, True, 3
+    _c.retreat_spots, _c.trail = [(_c.clock, _c.server_pos)] * _n, []
+    _t0 = _c.clock
+    asyncio.run(_c.finish_skirmish())
+    eq(_c.clock > _t0, _waits, '%d retreats: %s' % (_n, 'it stands and fights' if _waits else 'it walks on with them behind it'))
+eq([_TC.ranged_aim(_near(*r), a) for r, a in ((((1, 6, 100, True), (2, 3, 100, True), (3, 1, 100, False)), None), (((1, 6, 100, True),), 1), ((), 1),
+                                              (((3, 1, 100, False),), None))], [2, None, None, None], 'a target only for a bot that has none in view')
+
+# the second live look (27 archers round one tile): the rest of a Warrior ends on its health, long fights press on too, and short fights then
+eq([_TC.rest_over('pack', h, 5, 100, r, at) for h, r, at in ((92, 'melee', True), (79, 'melee', False), (100, 'shield', True), (100, 'shield', False))],
+   [True, False, False, False], 'a Warrior fights on once its health is up, whatever is at it')
+eq([_TC.rest_over('pack', 100, m, 100, 'shield', True, n) for m, n in ((100, 3), (100, 4), (100, 0), (60, 1))], [True, False, False, False],
+   'a full shield bot goes on with a few on it, not with a pack, an unknown number or a low shield')
+_fights = [(0.0, (95, 100, 7), 45.0), (60.0, (100, 104, 7), 45.0), (120.0, (100, 100, 7), 60.0)]
+eq([_TC.press_on(None, _here, _n, _f) for _n, _f in ((130, _fights), (130, _fights[:2]), (601, _fights))], [True, False, False], '150 s of fights round here press on')
+for _role, _hp, _spots_n, _secs in (('melee', 90, 3, _TC.PRESS_SKIRMISH), ('melee', 90, 2, _TC.STORY_SKIRMISH), ('melee', 60, 3, _TC.STORY_SKIRMISH), ('shield', 90, 3, _TC.STORY_SKIRMISH)):
+    _c = _Chaser()
+    _c.role, _c.health, _c.mana, _c.trail, _c.hit_at = _role, _hp, 100, [], _c.clock
+    _c.foes, _c.pulls = 4, [(0, 0)] * 99
+    _c.retreat_spots = [(_c.clock, _c.server_pos)] * _spots_n
+
+    async def _no_retreat():
+        return False
+    _c.retreat_if_due = _no_retreat
+    asyncio.run(_c.skirmish())
+    eq(round(_c.fight_spots[-1][2]), _secs, 'the fight of a %s at %d %% health after %d retreats' % (_role, _hp, _spots_n))
+
+# O1266: the death of 2026-12-28, 23:11, in Campos de Varn: a level 25 Warrior (556 health, stock potions) with 17 monsters on it at 95 damage a
+# second, 24 at 148 and 21 at 145, dead with 170 health potions and 7 of 160 mana. Matrix: (damage a second, health, level, most health) -> hard
+eq([_TC.hard_hit(*a) for a in ((95.4, 100, 556, 25), (145.0, 69, 572, 26), (3.0, 100, 556, 25), (3.0, 30, 556, 25), (60.0, 100, 556, 25), (95.4, 100, 4000, 25),
+                               (95.4, 100, 4000, 200), (None, 50, 556, 25), (95.4, 100, None, 25))],
+   [True, True, False, False, False, False, False, False, False], 'hard: the health is gone within the wait of a fight, half the potions drunk on it')
+_seventeen = [_foe(i, 4) for i in range(17)]
+eq([_TC.story_retreat_due('melee', 100, 20, 100, _seventeen, True, h) for h in (True, False)], ['pack', None],
+   'at full health it steps back from 17 that win, and fights 17 that do not')
+eq([_TC.rest_over('pack', 96, 20, 100, 'melee', True, 17, h) for h in (True, False)], [False, True], 'no way back into a pack that wins')
+eq([_TC.overrun(*a) for a in ((3.0, 50, 21, True), (2.0, 27, 21, True), (3.0, 51, 21, True), (3.0, 30, 7, True), (3.0, 30, 21, False), (3.0, None, 21, True))],
+   [True, False, False, False, False, False], 'overrun: rested, still under half, a swarm on it and losing')
+eq([_TC.foot_last_flee(False, 170, True, x) for x in (True, 'doomed', False)], ['overrun', 'doomed', None], 'the flee has its reason, so the report counts it')
+_rot = [{'group': 'support', 'mana': 5}, {'group': 'attack', 'mana': 30, 't5': 5.0}, {'group': 'attack', 'mana': 20, 't5': 3.0}, {'group': 'attack', 'mana': 10, 't5': 1.0}]
+eq((_TC.area_cost(_rot, {'mana': 20}), _TC.area_cost(_rot[3:], None)), (40, None), 'the cheapest area attack and one heal')
+eq([_TC.melee_mana_first(*a) for a in ((100, 556, 95.4, 32, 40, 17), (56, 556, 95.4, 32, 40, 17), (80, 556, 148.0, 32, 40, 24), (100, 556, 95.4, 40, 40, 17),
+                                       (100, 556, 95.4, 32, 40, 2), (39, 556, 1.0, 0, 40, 17), (100, None, 95.4, 0, 40, 17))],
+   [True, False, False, False, False, False, False], 'mana first only while its health lasts three potion waits')
+_rec, _line = _TC.pack_push(None, 0.0, 9, 12.0, {'cast:attack': 4, 'cast:area': 1})
+_rec, _line = _TC.pack_push(_rec, 30.0, 17, 95.4, {})
+_rec, _line = _TC.pack_push(_rec, 60.0, 2, 1.0, {'cast:attack': 10, 'cast:area': 5, 'potion:health': 37})
+eq(_line, 'pack minute: at most 17 on it, at most 95.4 damage/s; area casts 4 of 6, 0 cures, potions 37 health, 0 mana', 'a minute of the fight in the log')
+# what it dealt in the fight and in the retreat, the peak of 3 s and why it had no target
+_log = _rec = None
+for _t, _back, _dealt, _aim, _foes in ((0, False, 100, 1, [_foe(1, 1)]), (2, False, 160, 1, [_foe(1, 1)]), (4, True, 200, None, [_foe(2, 1)]), (6, True, 230, None, [_foe(2, 1)]),
+                                       (8, False, 10, 2, [_foe(2, 1)]), (10, False, 30, None, [_foe(3, 5, False)])):
+    _log = _TC.fight_push(_log, float(_t), {'foes': _foes, 'aim': _aim, 'dealt': _dealt}, _back)
+    _rec, _line = _TC.pack_push(_rec, float(_t), 1, 20.0, {}, (), None, 100.0 + _t, _log)
+eq(_log['by'], {'fight': [90, 4.0], 'back': [70, 4.0]}, 'dealt by what it was doing; a count that fell began anew; seconds with a monster on it')
+_rec, _line = _TC.pack_push(_rec, 60.0, 1, 20.0, {}, (), None, 5.0, _log)
+ok(_line.endswith('; dealt 90 in 4 s of fight, 70 in 4 s of retreat; peak of 3 s: 110.0 damage/s; no target in 2 of 4 looks (no reason seen 2)'), _line)
+_log = _TC.fight_push(_log, 62.0, {'foes': [dict(_foe(2, 1), unseen=True)], 'aim': None, 'dealt': 55}, False)
+_line = _TC.pack_push(_rec, 120.0, 1, 1.0, {}, (), None, 0.0, _log)[1]
+ok(_line.endswith('; dealt 25 in 10 s of fight, 0 in 0 s of retreat; peak of 3 s: 5.0 damage/s; no target in 1 of 1 looks (went unseen 1)'), 'the next minute has its own share: ' + _line)
+_rec, _line = _TC.pack_push(None, 0.0, 9, 12.0, {'cast:attack': 4, 'cast:area': 1})
+_rec, _line = _TC.pack_push(_rec, 60.0, 2, 1.0, {'cast:attack': 10, 'cast:area': 5, 'potion:health': 37})
+eq((_rec['on'], _TC.pack_push(dict(_rec, on=0), 120.0, 0, 0, {})[1]), (2, None), 'a new minute; none for a minute without a monster')
+
+
+class _Varn(_Chaser):
+    """the fight of that death: `foes` monsters that never leave, `rate` damage a second, `heal` health a second drunk"""
+    level, health_max, rate, heal, pulls = 25, 556, 95.4, 95.4, []
+
+    async def sleep(self, seconds):
+        await _WorldwalkRetreatProbe.sleep(self, seconds)
+        self.rest_flags = getattr(self, 'rest_flags', set()) | {getattr(self.bot, 'falling_back', None)}
+        self.hit()
+        self.health = max(1, min(100, self.health + 100.0 * (self.heal - self.rate) * seconds / self.health_max))
+        if self.overrun_at is not None:
+            self.last_resort = (self.clock, 'overrun')   # keep_alive's beat
+
+    def moved(self):
+        super().moved()
+        self.hit()   # they go on hitting it on the way
+
+    def hit(self):
+        self.hit_at = self.clock
+        self.hits = [(self.clock - n - 0.5, self.rate, 'Chitterkin') for n in range(10)]
+
+
+def _varn(**over):
+    c = _Varn()
+    c.overrun_at, c.last_resort, c.mana, c.regen, c.trail, c.step_events = None, None, 4, 0, [(1, 0)] * 6, {}
+    for k, v in over.items():
+        setattr(c, k, v)
+    c.hit()
+    return c
+
+
+_saved_pause_1266, _T.TE.step_pause = _T.TE.step_pause, lambda rng: (0, False)
+_c = _varn(foes=17)
+eq((asyncio.run(_c.retreat_if_due()), _c.retreat_notes[0]['why'], _c.retreat_notes[0]['back']), (True, 'pack', 0),
+   '17 monsters, 95 a second, 100 % health: it steps back and does not walk into them again')
+eq((_c.rest_flags, _c.bot.falling_back), ({True}, False), 'its rest counts as retreat in the minute record, the time after it does not')
+eq(_c.overrun_at, None, '... and its potions hold it there: no flee')
+_c = _varn(foes=21, health=45, rate=145.0, heal=110.0)
+_t0 = _c.clock
+eq((asyncio.run(_c.retreat_if_due()), _c.overrun_at is not None, _c.clock - _t0 < 10), (True, True, True), '21 monsters, 145 a second, 45 %: it leaves in seconds, not after 29')
+_c = _varn(foes=27, rate=4.0, heal=4.0)
+eq((asyncio.run(_c.retreat_if_due()), getattr(_c, 'retreat_notes', [])), (False, []), '27 archers at 4 damage a second: it fights on, no step back')
+_c = _varn(foes=27, rate=4.0, heal=4.0, health=70)
+asyncio.run(_c.retreat_if_due())
+_c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
+eq((_c.pressing(), _c.overrun_at), (True, None), '... and it presses on through them (the loop O1266 ended)')
+_c = _varn(foes=17)
+_c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
+eq(_c.pressing(), False, 'it does not walk on with a pack behind it that wins: that is how the pack grew')
+# the second death, 2026-12-29, 00:26:43 to 00:27:13: level 27, 587 health, 14 to 18 monsters on it. 1: its rest saw 92, then 81, then 174 damage a second
+_c = _varn(foes=15, health=89, rate=92.0, health_max=587, level=27)
+eq(_c.hard_hit(), True, '92 a second among 15: a lost fight')
+_c.rate = 76.0
+_c.hit()
+eq((_TC.hard_hit(76.0, 89, 587, 27), _c.hard_hit()), (False, True), 'the damage dips under the mark: it stays a lost fight, no way back')
+_c.rate = 30.0
+_c.hit()
+eq(_c.hard_hit(), False, 'a quarter of its potions heals it: over')
+_c.rate = 92.0
+_c.hit()
+_c.hard_hit()
+_c.rate, _c.foes = 60.0, 3
+_c.hit()
+eq(_c.hard_hit(), False, 'three left: over')
+eq([_TC.still_losing(True, False, 15, 37.0, 27, m) for m in (587, 0)], [False, True], 'the quarter counts the 3 % of the most health')
+eq(_TC.still_losing(True, False, None, 76.0, 27), True, 'an unknown number on it ends nothing')
+# 2: a lost fight has no count of retreats; another one keeps it
+for _rate, _hp, _did in ((92.0, 90, True), (4.0, 70, False)):
+    _c = _varn(foes=15, health=_hp, rate=_rate, heal=_rate, health_max=587, level=27)
+    _c.retreat_times = [_c.clock - 60, _c.clock - 20]
+    eq(asyncio.run(_c.retreat_if_due()), _did, 'a third retreat in 90 s at %d damage a second: %s' % (_rate, _did))
+# 3: it leaves while it still can: more damage than its potion can heal, and less than a flee's time left. The two deaths, and the same at other levels
+eq([_TC.doomed(*a) for a in (
+    (145.0, 84, 556, 25, 24, True), (174.0, 89, 587, 27, 18, True), (174.0, 100, 587, 27, 18, False), (174.0, 50, 587, 27, 18, False),
+    (130.0, 40, 587, 27, 18, True), (174.0, 89, 587, 27, 7, True), (174.0, 89, 1500, 60, 18, True), (330.0, 89, 1500, 60, 18, True), (300.0, 100, 4000, 80, 18, True),
+    (5.0, 60, 587, 27, 30, True), (None, 60, 587, 27, 30, True))],
+   [False, True, False, True, False, False, False, True, False, False, False], 'doomed: by the cure of its level and its own health')
+# over half its health a peak of 3 s is no lost fight while its potions last: flees 2 and 3 of the Warrior of 2026-12-29 (89 and 73 a second in 10 s; the
+# peak and the most health are not in the log: 160 and 700, 720 stand in), its death of 00:27:13 (173.8 in 10 s) and the same three at half health
+eq([_TC.doomed(*a) for a in ((160.0, 64, 700, 33, 13, True, 89.0, 200), (160.0, 74, 720, 35, 14, True, 73.0, 200), (173.8, 89, 587, 27, 18, True, 173.8, 276),
+                             (160.0, 50, 700, 33, 13, True, 89.0, 200), (160.0, 64, 700, 33, 13, True, 89.0, 54), (160.0, 64, 700, 33, 13, True, 89.0, 55),
+                             (160.0, 64, 700, 33, 13, True, 89.0, None))], [False, False, True, True, True, False, True], 'doomed: the mean over half its health')
+
+
+# ... and a peak over DOOM_PEAK times the cure is one all the same (1.1 times 152.4 at level 27) when its health lasts under DOOM_LAST seconds of it
+eq([_TC.doomed(p, 80, 587, 27, 18, True, 73.0, 276) for p in (160.0, 167.0, 168.0, 200.0)], [False, False, True, True], 'doomed: a peak over 1.1 times the cure')
+# O1300: the flee of 10:24 that ended the Warrior's story (level 36, 692 of 824 health = 3.8 s of a peak of 182.7, cure 158.8, mean 114.2, 304 potions)
+# stays; the same with under 3 s of health flees; so do a peak over 1.3 times the cure, half health and a bag that does not last
+eq([_TC.doomed(p, h, 824, 36, 28, True, m, n) for p, h, m, n in (
+    (182.7, 84, 114.2, 304), (182.7, 66, 114.2, 304), (182.7, 67, 114.2, 304), (207.0, 84, 114.2, 304), (182.7, 50, 114.2, 304), (182.7, 84, 160.0, 304),
+    (182.7, 84, 114.2, 54))], [False, True, False, True, True, True, True], 'doomed: up to 1.3 times the cure while its health lasts 3 s')
+
+
+def _nest(rate, new, health=0.89 * 587, most=587, level=27, before=80.9):
+    """a nest that wakes at 0 s (`before` to `rate` a second), a potion every POTION_EVERY: (seconds to the flee, health left half a
+    second later: the three flees of that run stood in the temple within the second of their line)"""
+    size, t, drink = _TC.potion_size(level, most), 0.0, 0.0
+    while t < 60 and health > 0:
+        t += 0.25
+        health -= rate * 0.25
+        if t >= drink and health < 0.8 * most:
+            health, drink = min(most, health + size), t + _TC.POTION_EVERY
+        peak, mean = (before + (rate - before) * min(1.0, t / w) for w in (_TC.FLEE_RATE_WINDOW, _TC.HIT_WINDOW))
+        if _TC.doomed(max(peak, mean), 100 * health / most, most, level, 18, True, *((mean, 276) if new else ())):
+            return t, round(health - rate / 2)
+    return None, round(health)
+
+
+for _rate, _late in ((174.0, 0.5), (200.0, 0.25), (220.0, 0.25), (260.0, 0.25), (300.0, 0.25)):
+    _old, _new = _nest(_rate, False), _nest(_rate, True)
+    ok(_new[0] is not None and _new[0] - _old[0] <= _late, 'the nest at %d a second: at most %s s later than by the peak alone (%s, before %s)' % (_rate, _late, _new, _old))
+    ok(_new[0] is not None and _new[1] > 0, 'the nest at %d a second: it leaves alive (%s, before %s)' % (_rate, _new, _old))
+# the real cure (potions_config.lua amount): the Warrior of both deaths and the Ranger of 00:31:49
+eq([round(_TC.potion_heal(*a), 1) for a in ((26, 572), (27, 587), (46, 690), (60, 1500), (27,))], [152.0, 152.4, 155.2, 320.5, 136.4], 'health a second by potion')
+eq(_TC.overrun(3.0, 50, 21, _TC.hard_hit(145.0, 50, 572, 26)), True, 'the first death: 145 a second is under the cure of 152, its lost rest sends it home')
+# 4: out of the reach of a nest: a lost fight walks back a second section of its trail while the pack is on it, another fight one
+for _rate, _steps in ((92.0, 24), (60.0, 12)):
+    _c = _varn(foes=15, health=54, rate=_rate, heal=_rate, health_max=2000, level=27, trail=[(1, 0)] * 24)
+    _c.losing = _rate > 90
+    asyncio.run(_c.retreat_if_due())
+    eq((_c.walk_retreats[0]['steps'], _c.walk_retreats[0]['lost'], _c.stepped_back), (_steps, _rate > 90, _rate > 90), 'back %d tiles at %d a second' % (_steps, _rate))
+# the big pack that does little keeps its fight: 30 archers at 5 a second, for a minute
+_c = _varn(foes=30, rate=5.4, heal=5.4, health_max=520, level=21)
+eq((_c.hard_hit(), asyncio.run(_c.retreat_if_due()), _TC.doomed(5.4, 100, 520, 21, 30, True)), (False, False, False), '30 archers of the 00:07 look: it fights')
+# the Ranger, 00:31:37 to 00:31:49: 690 health, 735 mana, level 46; the last is the Ranger of the run before, 30 s at 0 % mana among ten, alive
+eq([_TC.shield_lost(*a) for a in ((176.0, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, 110, 735, 46, 5), (176.0, 60, 690, 111, 735, 46, 5), (176.0, 60, 690, 0, 735, 46, 2),
+                                  (124.0, 60, 690, 0, 735, 46, 5), (176.0, 100, 2000, 0, 735, 46, 5), (None, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, None, 735, 46, 5),
+                                  (145.9, 87, 600, 0, 640, 39, 10))],
+   [True, True, False, False, False, False, False, False, False], 'an empty shield is lost only when no potion can win and little health is left')
+eq((round(_TC.empty_shield_potion_at(690, 46)), _TC.empty_shield_potion_at(None, 46)), (75, 0), 'health is drunk as soon as a whole potion fits')
+# where it happened, in the report
+_z = W.zone_counts({'retreats': [{'key': 'act:ato1:kill:varn', 'lost': True}, {'key': 'act:ato1:kill:varn', 'lost': False}],
+                    'rows': [{'key': 'act:ato1:kill:varn', 'result': 'fail', 'reason': 'died', 'attempts': [{'result': 'fail', 'reason': W.FLED + ' (overrun)'}]}],
+                    'death_log': [{'target': 'act:ato1:kill:varn'}]})
+eq(_z, {'act:ato1:kill:varn': {'retreats': 2, 'lost': 1, 'flees': 1, 'deaths': 1}}, 'retreats, flees and deaths by zone')
+ok('By zone: varn: 2 retreat(s), 1 from a lost fight, 1 flee(s), 1 death(s)' in W.flee_text({'zones': _z}), W.flee_text({'zones': _z}))
+_rec, _ = _TC.pack_push(None, 0.0, 9, 1.0, {}, [{'name': 'Chitterkin', 'x': 40376, 'y': 41788}])
+ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; at the peak: Chitterkin 40376,41788'), 'where the pack stood at its peak')
+_rec, _ = _TC.pack_push(None, 0.0, 3, 1.0, {})
+ok('under the potion mark 50 % of the time, a ready one not drunk 2 %' in _TC.pack_push(_rec, 60.0, 3, 1.0, {'beat:foes': 200, 'beat:low': 100, 'beat:unfed': 4})[1], 'the potion mark in the minute')
+_rec = None
+for _i, (_on, _view) in enumerate(((3, {'shield': True, 'slow': True}), (3, {'shield': False, 'slow': False}), (0, {'shield': True, 'slow': True}), (3, None))):
+    _rec, _ = _TC.pack_push(_rec, float(_i), _on, 1.0, {}, (), _view)
+ok(_TC.pack_push(_rec, 60.0, 1, 1.0, {})[1].endswith('; shield up 50 %, slowed 50 % of the time'), 'the shield and the slowness of the minute, among monsters only')
+
+
+_n = 0
+_c = _varn(foes=17)
+for _ in range(20):   # ten minutes in the same pack: the retreats stay few and none leads back into it
+    _c.trail = [(1, 0)] * 6
+    _n += bool(asyncio.run(_c.retreat_if_due()))
+    _c.clock += 30
+    _c.hit()
+ok(_n and all(n['back'] == 0 for n in _c.retreat_notes), 'no to and fro: %d retreats, none walked back into the pack' % _n)
+for _role in ('shield', 'caster'):
+    _c = _varn(foes=27, rate=4.0, heal=4.0, role=_role, mana=100)
+    eq(_c.hard_hit(), False, 'a %s bot with a pack that does little: nothing changes' % _role)
+eq(_varn(foes=17, role='shield').hard_hit(), False, 'the Mystic keeps its mana marks')
+
+
+_T.TE.step_pause = _saved_pause_1266
+
+
+# a bot that stays on one spot without a credit is stuck, whatever its level
+_w = {}
+eq([W.held_due(_w, (1, 15 + n, (100 + 10 * (n % 2), 100, 7), 0), n * 300, stuck=900) for n in range(4)], [False, False, False, True],
+   'levels and steps to and fro are no way made')
+for _what, _marks, _gated in (('a credit', (1, 18, (100, 100, 7), 1), False), ('a target done', (2, 18, (100, 100, 7), 0), False),
+                              ('25 tiles', (1, 18, (125, 100, 7), 0), False), ('a stair', (1, 18, (100, 100, 6), 0), False),
+                              ('the hunt of a level gate', (1, 18, (100, 100, 7), 0), True)):
+    _w = {}
+    W.held_due(_w, (1, 15, (100, 100, 7), 0), 0, stuck=900)
+    eq((W.held_due(_w, _marks, 900, _gated, 900), W.held_due(_w, _marks, 1799, False, 900)), (False, False), _what + ' starts the clock again')
+eq(W.held_due(_w, (1, 18, None, 0), 1800, False, 900), True, 'a lost reading is no way made')
+
+
+# O1300: the potions a melee class sets out with and leaves the pack with
+_even = lambda n, secs, now=1000.0: [now - secs + (i + 1) * secs / n for i in range(n)]   # noqa: E731
+eq([round(_TC.drink_rate(t, 1000.0), 1) for t in (None, _even(14, 60), _even(70, 300), _even(25, 60, 900.0))], [0, 14, 15, 5], 'potions a minute: the worse of one and five minutes')
+eq([_TC.leave_floor(t, 1000.0, 25) for t in (None, _even(5, 60), _even(70, 300), _even(25, 60))], [25, 25, 40, 60], 'two minutes of drinking over the ten of the flee')
+eq(_TC.drink_push([1.0, 2.0, 1900.0], 1000.0 + _TC.DRINK_KEEP), [1900.0, 1000.0 + _TC.DRINK_KEEP], 'the old ones are forgotten')
+_drinker = Bot(Map(), 'Drinker')
+_drinker.mana_role = lambda: 'melee'
+_now = W.time.monotonic()
+_drinker.drinks = _even(28, 119, _now)   # 14 a minute
+_act1, _act2 = {'act_index': 1}, {'act_index': 2}
+_stage = lambda n, **more: dict({'stage_drunk': {'potions': n}}, **more)   # noqa: E731
+for _what, _st, _t, _held, _dep, _want in (
+        ('24 potions at 14 a minute', {}, _act1, (24, 0), False, 'leave'), ('60 in a patrol', _stage(280), _act1, (60, 0), False, None),
+        ('60 at a departure, the stage before cost 280', _stage(280), _act1, (60, 0), True, 'stage'), ('290 cover it', _stage(280), _act1, (290, 0), True, None),
+        ('260 of 280: the trip brings 40', _stage(280), _act1, (260, 0), True, None), ('a stage of 500 asks for a full bag', _stage(500), _act1, (300, 0), True, None),
+        ('nothing measured yet', {}, _act1, (60, 0), True, None), ('a trip that brought nothing', _stage(280, short_off=True), _act1, (24, 0), True, None),
+        ('act II keeps its rules', _stage(280), _act2, (24, 0), True, None), ('an unread bag', _stage(280), _act1, None, True, None)):
+    eq(W.melee_short(_st, _t, _drinker, _held, _dep), _want, 'melee_short: ' + _what)
+for _role in ('shield', 'heal'):
+    _drinker.mana_role = lambda: _role
+    eq((W.leave_at(_drinker), W.melee_short(_stage(280), _act1, _drinker, (24, 0), True)), (W.GRIND_HEALTH_FLOOR, None), _role + ': as before')
+for _short, _after, _want in (('stage', (300, 0), None), ('stage', (70, 0), True), ('leave', None, True), (None, (24, 0), None)):
+    _st = {}
+    W.short_trip(_st, _short, (24, 0), _after)
+    eq(_st.get('short_off'), _want, 'a trip that brings under ROAD_GAIN is the last: %s %s' % (_short, _after))
+
+# ... the departure buys, the patrol does not: through credit_supplies itself
+_saved = W.potion_stock, W.camp_supplies
+_bought = []
+try:
+    async def _sixty(io, record, stage):
+        record[stage + '_bag'] = {'bank': 60000, 'slots': 37, 'free': 1673710}
+        return 60, 300
+
+    async def _fills(io, ex, state, shop, record):
+        _bought.append(shop.get('n'))
+        record['after'] = (300, 300)
+        return 'foot'
+    W.potion_stock, W.camp_supplies = _sixty, _fills
+    _drinker.mana_role = lambda: 'melee'
+    _drinker.level, _drinker.drinks = 19, None
+    _drinker.pos = _drinker.last_pos = (40359, 41838, 7)
+    for _leaving, _want in ((False, (0, None)), (True, (1, 'stage'))):
+        _rec, _was = {}, len(_bought)
+        asyncio.run(W.credit_supplies(_drinker, _drinker, dict(W.new_state([], {}), **_stage(280)), dict(gear_step, act_index=1, restock={
+            'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7}), _rec, None, departure=_leaving))
+        eq((len(_bought) - _was, _rec.get('melee_short')), _want, '60 potions, the stage before cost 280, departure %s' % _leaving)
+finally:
+    W.potion_stock, W.camp_supplies = _saved
+
+# O1300: a flee for want of potions on the way to a target does not count for that target; the limits themselves stay
+_fled = lambda why, reached: dict(result='fail', reason='last-resort flee (%s)' % why, reached=reached)   # noqa: E731
+eq([W.dry_flee(r) for r in (_fled('potions', False), _fled('potions', True), _fled('doomed', False), dict(_fled('potions', False), reached=None),
+                            dict(result='fail', reason='no path', reached=False))], [True, False, False, False, False], 'only a flee for potions, only before the target')
+_dry2 = dict(_fled('doomed', True), attempts=[_fled('potions', False), _fled('doomed', True)])
+eq((W.flees_of([_dry2]), W.flees_counted(_dry2)), (3, 2), 'the report counts all three, the limit two')
+_story = SimpleNamespace(died=False)
+eq([W.retry_flee(dict(rows=[r], teleports=0, flee_retries=n), dict(id='story'), _story) for r, n in (
+    (_dry2, 2), (dict(_dry2, attempts=[_fled('doomed', True)] * 2), 2), (_dry2, W.STORY_WALK_FLEES))], [True, False, False],
+   'the Warrior of 2026-12-29 gets its third try; three real ones end the walk, and so does the limit of the walk')
+out, st, b, reg = flee_story({2: ['flee', 'ok']})
+eq([a['reached'] for a in W.attempts_of(st['rows'][1])], [False, True], 'a row says whether it got to its target')
+
+# O1300: by monster: the looks, what stood beside, the damage and the kills of one target
+_log = None
+for _t, _aim, _foes in ((0, 1, [_foe(1, 4)]), (2, 1, [_foe(1, 1)]), (4, 2, [dict(_foe(2, 4), name='Chitterkin')]), (60, 2, [dict(_foe(2, 4), name='Chitterkin')])):
+    _log = _TC.fight_push(_log, float(_t), {'foes': _foes, 'aim': _aim, 'dealt': 0})
+eq(_TC.aim_kinds(_log), {'orc spearman': [2, 1, 2.0], 'chitterkin': [2, 0, 2.0 + _TC.HIT_WINDOW]}, 'a gap between two looks counts HIT_WINDOW at most')
+eq(_TC.aim_kinds(None), {}, 'no log')
+_kb = SimpleNamespace(fight_log=_log, hurt_by={'chitterkin': 90, 'bear': 5})
+_k = W.kinds_now(_kb, {'xp': {'reads': [{'by': {'chitterkin': 3}}]}})
+eq(_k['chitterkin'], [2, 0, 2.0 + _TC.HIT_WINDOW, 90, 3], 'the numbers of a monster together')
+eq(W.kinds_since({'chitterkin': [1, 0, 2.0, 40, 1], 'bear': [0, 0, 0.0, 5, 0]}, _k),
+   {'orc spearman': dict(looks=2, beside=1, secs=2, hurt=0, kills=0), 'chitterkin': dict(looks=1, beside=0, secs=round(_TC.HIT_WINDOW), hurt=50, kills=2)},
+   'only what this target added')
+eq(W.kinds_now(SimpleNamespace(), {}), {}, 'nothing known')
 
 
 if FAILS:

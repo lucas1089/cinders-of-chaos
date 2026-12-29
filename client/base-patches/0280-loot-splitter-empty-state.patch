@@ -1,0 +1,36 @@
+--- a/mods/game_lootsplitter/lootsplitter.lua
++++ b/mods/game_lootsplitter/lootsplitter.lua
+@@ -2,9 +2,25 @@
+ advancedOptions = nil
+ advancedConfig = {}
+ 
++local function showResultState()
++  local panel = lootsplitter.contentPanel
++  local empty = not lootsplitter.fullResultText
++  panel:getChildById('copy'):setEnabled(not empty)
++  local ES = rawget(_G, 'ChaosEmptyState')
++  if ES then
++    if empty then
++      ES.show(panel, { over = 'resultLogContent', icon = '/images/chaos/kit/empty_loot_splitter.png',
++        title = tr('No loot split yet.'), hint = tr('Use the Party Hunt Analyzer to send a session here.') })
++    else
++      ES.hide(panel)
++    end
++  end
++end
++
+ function init()
+   lootsplitter = g_ui.displayUI('lootsplitter')
+   lootsplitter:hide()
++  showResultState()
+   advancedOptions = g_ui.loadUI('advanced', g_ui.getRootWidget())
+   advancedOptions:hide()
+ end
+@@ -200,6 +216,7 @@
+ 
+   resultLogContent:setText(resultText)
+   lootsplitter.fullResultText = resultText
++  showResultState()
+ end
+ 
+ function copyResultText()

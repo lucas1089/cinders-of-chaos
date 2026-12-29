@@ -1,0 +1,9 @@
+Font
+  name: chaos-dungeon-title-40px
+  texture: chaos-dungeon-title-40px
+  height: 52
+  glyph-size: 45 52
+  first-glyph: 32
+  y-offset: 2
+  spacing: -2 6
+  space-width: 12

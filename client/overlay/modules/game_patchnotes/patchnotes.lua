@@ -177,7 +177,11 @@ end
 
 local function select(id)
   selectedId = id
-  for key, e in pairs(entries) do e:setChecked(key == id) end
+  for key, e in pairs(entries) do
+    local active = key == id
+    e:setChecked(active)
+    e.selectionLine:setVisible(active)
+  end
   if not id then
     showEmpty(tr('No patch notes yet.'))
     return
@@ -441,7 +445,11 @@ local function onList(data)
   if id and not entries[id] then id = weeks[1] and weeks[1].id end
   -- the note itself follows as its own message; keep a cached copy on screen until then
   selectedId = id
-  for key, e in pairs(entries) do e:setChecked(key == id) end
+  for key, e in pairs(entries) do
+    local active = key == id
+    e:setChecked(active)
+    e.selectionLine:setVisible(active)
+  end
   if id and notes[id] then renderNote(notes[id]) elseif not id then showEmpty(tr('No patch notes yet.')) end
   if data.open then
     auto = nil
