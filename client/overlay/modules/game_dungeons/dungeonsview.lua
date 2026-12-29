@@ -390,7 +390,7 @@ end
 
 -- Gray when locked, otherwise red from 6 players, orange from 3 and green below.
 function V.queueTone(players, locked)
-  if locked then return '#a0a0a0' end
+  if locked then return ChaosKit and ChaosKit.color('text.muted') or '#9b8c77' end
   players = V.queuePlayers(players)
   if players >= 6 then return 'red' end
   if players >= 3 then return 'orange' end

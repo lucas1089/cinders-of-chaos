@@ -470,7 +470,7 @@ eq(card(5):getChildById('lock').visible, true, 'a level 800 dungeon is veiled fo
 eq(card(4):getChildById('lock').visible, false, 'a level 600 dungeon is open')
 eq(card(4):getChildById('level').text, 'Level 600+', 'the English level comes before the value')
 eq(card(5):getChildById('queue').text, 'Queue: Locked', 'a level lock overrides an open queue on the card')
-eq(card(5):getChildById('queue').color, '#a0a0a0', 'a level lock is gray on the card')
+eq(card(5):getChildById('queue').color, '#9b8c77', 'a level lock is gray on the card')
 eq(card(1):getChildById('lock').visible, false, 'a level 150 dungeon is open')
 
 -- ---------------------------------------------------------------- a click on a card
