@@ -6,6 +6,7 @@ the bot through, a place no way reaches: FAIL with each reason), a run cut short
 
 Run: python3 -I server/tools/tester_worldwalk_test.py (standard library only; no server)."""
 import asyncio
+import copy
 from types import SimpleNamespace
 import json
 import math
@@ -164,6 +165,7 @@ class Map:
         if 'reach' in self.broken:
             self.walls.add((1120, 1040, 7))   # the boss room: no way in
         self.errors = 0
+        self.court = {}   # tile -> what the portal of the square there does to the bot
         self.pack = 0   # monsters boxing the bot in until `campaign clear`
 
 
@@ -230,7 +232,7 @@ class Bot:
                 return {'pos': list(self.pos), 'path': [], 'flat': 9,
                         'via': {'how': 'step', 'x': x, 'y': y - 1, 'z': z, 'last': 0, 'stair': goal[2]}}
             d = max(abs(goal[0] - x), abs(goal[1] - y))
-            special = goal in self.m.holes or goal in self.m.portals or goal == self.m.gate
+            special = goal in self.m.holes or goal in self.m.court or goal in self.m.portals or goal == self.m.gate
             if w[1] == 'pos':
                 # the engine's path to within one tile of the goal
                 if d <= 1:
@@ -284,6 +286,8 @@ class Bot:
         nxt = (self.pos[0] + dx, self.pos[1] + dy, self.pos[2])
         if nxt in self.m.holes:
             self.pos = (nxt[0], nxt[1], nxt[2] + 1)
+        elif nxt in self.m.court:
+            self.m.court[nxt](self)
         elif nxt in self.m.portals and 'full' in self.m.broken:
             # O991: campaign.lua X.enter refuses (every copy full) and sends the bot back beside the portal
             self.recent = (getattr(self, 'recent', []) + ['Every copy of Ash Gate is full (8 players each).'])[-60:]
@@ -365,6 +369,78 @@ eq((fst['retreats'][0]['key'], len(fst['retreats']), fio.walk_retreats, fio.walk
 mv = W.movement_summary(fst)
 eq((len(mv['retreats']), len(mv['boxed']), mv['blocked_spots']), (1, 1, ['40214:41631:7']), 'movement: the retreat and the boxed-in spot')
 ok(any('1 walking retreat(s), 1 boxed in (stuck)' in x for x in W.report_lines(dict(state, **fst))), 'the report counts them')
+
+# O1240: the portals of the first city's square (O1216): each one that always stands must answer, an event's bay is only reached
+SPOTS = {'hideout': (1010, 1002, 7), 'guildhall': (1010, 1006, 7), 'raid': (1014, 1002, 7), 'siege': (1014, 1006, 7)}
+HALL = (1010, 1010, 7), (1040, 1012, 8)   # the portal to the hall, the one back
+
+
+def court_world():
+    w = copy.deepcopy(world)
+    w['campaign']['places'] = {'portal.court': {'spots': {k: dict(zip('xyz', p)) for k, p in SPOTS.items()}},
+                               'portal.roulettes': {'gate': dict(zip('xyz', HALL[0])), 'back': dict(zip('xyz', HALL[1]))}}
+    return w
+
+
+def court_bot(fights=0, label=False, **dead):
+    def leads(to):
+        return lambda bot: setattr(bot, 'pos', to)
+
+    def says(bot):
+        bot.recent = (getattr(bot, 'recent', []) + ['Only guild members may enter a guild hall.'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 1
+
+    def window(bot):
+        bot.ext_seen = {'raid': getattr(bot, 'ext_seen', {}).get('raid', 0) + 1}
+
+    acts = {SPOTS['hideout']: leads((3000, 3000, 7)), SPOTS['guildhall']: says, SPOTS['raid']: window,
+            HALL[0]: leads((1022, 1014, 8)), HALL[1]: leads((1010, 1011, 7))}
+    for name in dead:
+        acts[SPOTS[name]] = leads(SPOTS[name])   # nothing on the tile: the bot stands there
+    if label:
+        def only_label(bot):
+            bot.recent = (getattr(bot, 'recent', []) + ['Guild Hall'])[-60:]
+            bot.recent_n = getattr(bot, 'recent_n', 0) + 1
+        acts[SPOTS['guildhall']] = only_label
+    left = [fights]
+
+    def after_fight(bot):
+        if left[0] <= 0:
+            bot.pos = (3000, 3000, 7)
+            return
+        left[0] -= 1
+        bot.recent = (getattr(bot, 'recent', []) + ['You cannot enter a hideout right after a fight.', 'Your Hideout',
+                                                       'The Rift in the north opens in a minute.'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 3
+        bot.pos = (SPOTS['hideout'][0], SPOTS['hideout'][1] + 1, 7)
+    if fights:
+        acts[SPOTS['hideout']] = after_fight
+
+    class CourtBot(Bot):
+        def __init__(self, m, name):
+            m.court = acts
+            Bot.__init__(self, m, name)
+    return CourtBot
+
+
+cw = court_world()
+kinds = [(r['id'], t['key'].split(':', 2)[2]) for r in W.plan(cw) for t in r['targets'] if t['kind'] == 'court' or 'roulettes' in t['key']]
+eq(kinds, [('city:ashford', k) for k in ('court:guildhall', 'court:hideout', 'court:raid', 'court:siege', 'portal:roulettes', 'portal:roulettes_back')],
+   'the portals of the square are targets of the first city only')
+s, _ = run(cw, cls=court_bot())
+eq([r for r in s['rows'] if r['kind'] in ('court', 'portal') and r['result'] != 'ok'], [], 'every portal of the square answers, the hall there and back')
+for name, bad in (('hideout', True), ('guildhall', True), ('raid', True), ('siege', False)):
+    s, _ = run(cw, cls=court_bot(**{name: True}))
+    eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], [name] if bad else [], 'nothing stands in the bay of %s' % name)
+
+ok({'Your Hideout', 'Guild Hall', 'Ember Memorial'} <= W.portal_labels() and len(W.portal_labels()) > 11, 'the labels over the portals, both languages')
+s, _ = run(cw, cls=court_bot(label=True))
+eq([r['key'].split(':')[-1] for r in s['rows'] if r['result'] == 'fail'], ['guildhall'], 'the orange label over a portal is no answer')
+s, _ = run(cw, cls=court_bot(fights=2))
+ok(not [r for r in s['rows'] if r['result'] == 'fail'] and s.get('court_waits', 0) >= 1, 'the hideout refuses a character that just fought: wait, then again')
+s, _ = run(cw, cls=court_bot(fights=99))
+bad = [r for r in s['rows'] if r['result'] == 'fail']
+ok(len(bad) == 1 and 'the server said: You cannot enter a hideout right after a fight.' in bad[0]['reason'], 'a refusal that stays is a fail with its line (%s)' % bad[:1])
 
 for broken, kind, word in (('npc', 'npc', 'did not answer'), ('portal', 'portal', 'landed at'), ('ladder', 'ladder', 'not reached'),
                            ('gate', 'gate', 'sealed it let the bot through'), ('reach', 'boss', 'not reached on foot'),
