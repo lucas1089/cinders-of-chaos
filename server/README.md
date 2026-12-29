@@ -47059,6 +47059,9 @@ Three more queue dungeons of `areagen_config.lua`, for the levels that had only 
 - **Against farming:** `chest.upTo` is the level above which the boss chest stays shut (the run and its records still count). It goes by the
   level at the entry, is told there, and the window has it as `chestUpTo` in the `dungeon` message (O1182).
   `chest.maxRarity = 4` keeps the chest at Epic.
+- **Boss and chest gold in the window.** The `dungeon` message has two optional fields. `bossName` is the boss as the game names it (its own name,
+  else its monster's). `chestGold` is six numbers, the gold the chest pays at difficulty 1 to 6 (`DIFF.chest`, the rule of `AG.giveChest`). A dungeon
+  without a chest (the four of the base server) has no `chestGold`. Old clients ignore both, and the client works without them.
 - The goal "Clear a dungeon" opens at level 50 now. Achievements Lights On, Out of Habit and Out of the Cold.
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Moldra also stacks Mould, Aldemar also calls the Last Hearth, a circle to
   stand in. Lengths held by `boss_length_model.py`.
