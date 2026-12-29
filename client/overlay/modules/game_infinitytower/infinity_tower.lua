@@ -15,14 +15,8 @@ local AUTO_SKIP_KEY = 'chaosTowerAutoSkip' -- global per client install
 local panelDrag = nil       -- { offX, offY, fromX, fromY } while the player drags the tower panel
 local panelRoot = nil       -- the parent the geometry watch is connected to
 
--- Milestones padrão espelhados do servidor, exibidos antes dos dados chegarem
-local DEFAULT_MILESTONES = {
-  { points = 60000,  items = { { id = 3043,  count = 30, name = "Gold Coin" } } },
-  { points = 120000, items = { { id = 51964, count = 1,  name = "Prize" } } },
-  { points = 180000, items = { { id = 63185, count = 1,  name = "Prize" } } },
-  { points = 240000, items = { { id = 51956, count = 10, name = "Prize" } } },
-  { points = 300000, items = { { id = 43895, count = 1,  name = "Prize" } } },
-}
+local selectedTab = 'tower'
+local populateFloorPreview
 
 function init()
   -- V12 (seen in a client 2026-11-25): the panel's style lived in infinity_tower.otui, which only the tower window loads
@@ -258,7 +252,7 @@ local function updateWindowButtons()
   local leave = infinityTowerWindow:recursiveGetChildById('leaveButton')
   if leave then leave:setVisible(inRun) end
   local enter = infinityTowerWindow:recursiveGetChildById('enterButton')
-  if enter then enter:setEnabled(not inRun) end
+  if enter then enter:setVisible(not inRun) end
 end
 
 function updateSkipButton()
@@ -363,65 +357,9 @@ function onExtendedOpcode(protocol, opcode, buffer)
   elseif data.action == "update" then
     cachedTowerData = data
     if infinityTowerWindow and infinityTowerWindow:isVisible() then
-      scheduleEvent(function()
-        if data.milestones then
-          populateMilestones(data.milestones, data.playerPoints or 0)
-        end
-        if data.rankings then
-          populateRankings(data.rankings)
-        end
-        populatePodium(data.topRewards)
-        populateSeasonInfos(data)
-      end, 50)
+      refreshWindow(data)
     end
   end
-end
-
-local function fixAcentos(str)
-  return str:fixEncoding()
-end
-
--- the description box shows whole lines: the scroll area's foot moves up by what is left over a whole line
--- (TowerPanelPos.wholeLines), the scroll bar steps one line. margin 6 of descriptionScroll in infinity_tower.otui.
-local DESC_MARGIN = 6
-local descPitch = nil
-
-local function snapDescription()
-  if not infinityTowerWindow then return end
-  local frame = infinityTowerWindow:recursiveGetChildById('descriptionFrame')
-  local scroll = infinityTowerWindow:recursiveGetChildById('descriptionScroll')
-  if not frame or not scroll or not descPitch then return end
-  local room = frame:getHeight() - 2 * DESC_MARGIN
-  if room <= 0 then return end
-  local fit = TowerPanelPos.wholeLines(room, descPitch)
-  scroll:setMarginBottom(DESC_MARGIN + math.max(0, room - fit))
-end
-
-function setupDescription()
-  local backdrop = infinityTowerWindow:recursiveGetChildById('backdrop')
-  backdrop:setImageSource('/images/activities/stage/InfinityTower.png')
-  local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
-  if not descLabel then return end
-  -- the pitch of the wrapped text: two lines less one (TowerPanelPos.linePitch; measured unwrapped: the label may have
-  -- no width yet). One line alone is the glyph height, without the font's line spacing.
-  pcall(descLabel.setTextWrap, descLabel, false)
-  descLabel:setText('0')
-  local h1 = descLabel:getTextSize().height
-  descLabel:setText('0\n0')
-  local h2 = descLabel:getTextSize().height
-  pcall(descLabel.setTextWrap, descLabel, true)
-  descPitch = TowerPanelPos.linePitch(h1, h2)
-  local bar = infinityTowerWindow:recursiveGetChildById('descriptionScrollBar')
-  if bar and descPitch then bar:setStep(descPitch) end
-  local frame = infinityTowerWindow:recursiveGetChildById('descriptionFrame')
-  if frame then
-    frame.onGeometryChange = function() snapDescription() end
-  end
-  scheduleEvent(snapDescription, 1)
-
-  local text = tr("Enter Tower at level 100 or higher, solo or in a group of up to 4.\n\nAll monsters on a floor appear together. Defeat them to reach the next floor. There is a boss every 10 floors and a reward every 5.\n\nEarn Tower Points and claim milestone rewards. The season's top 3 earn prize chests.")
-
-  descLabel:parseColoredText(text, '#f0e4d0')
 end
 
 function enterTower()
@@ -454,56 +392,65 @@ function toggle()
   end
 end
 
-function showLoadingState()
-  local seasonLabel = infinityTowerWindow:recursiveGetChildById('seasonLabel')
-  if seasonLabel then seasonLabel:setText(tr('Current Season: --')) end
-  local endLabel = infinityTowerWindow:recursiveGetChildById('seasonEndLabel')
-  if endLabel then endLabel:setText(tr('Season Ends In: --')) end
-  local tryLabel = infinityTowerWindow:recursiveGetChildById('nextTryLabel')
-  if tryLabel then tryLabel:setText(tr('Next Try Available: --')) end
-  local pointsLabel = infinityTowerWindow:recursiveGetChildById('towerPointsLabel')
-  if pointsLabel then pointsLabel:setText(tr('Your Tower Points: 0')) end
+function selectTab(tab)
+  if not infinityTowerWindow then return end
+  selectedTab = tab
+  local function widget(id) return infinityTowerWindow:recursiveGetChildById(id) end
+  local season = tab == 'season'
+  local loaded = cachedTowerData ~= nil
+  widget('towerTab'):setChecked(not season)
+  widget('seasonTab'):setChecked(season)
+  widget('rankPanel'):setVisible(not season)
+  widget('towerInformation'):setVisible(not season)
+  widget('rewardPanel'):setVisible(not season and loaded)
+  widget('ownInfos'):setVisible(season and loaded)
+  widget('podiumPanel'):setVisible(season and loaded)
+  widget('loadingLabel'):setVisible(not loaded)
+end
 
-  populateMilestones(DEFAULT_MILESTONES, 0)
+function refreshWindow(data)
+  scheduleEvent(function()
+    -- An obsolete callback must not replace the data of a newer response or session.
+    if data ~= cachedTowerData or not infinityTowerWindow or not infinityTowerWindow:isVisible() then return end
+    selectTab(selectedTab)
+    populateMilestones(data.milestones or {}, data.playerPoints or 0)
+    populateRankings(data.rankings or {})
+    populatePodium(data.topRewards)
+    populateSeasonInfos(data)
+  end, 50)
 end
 
 function show(data)
   if not infinityTowerWindow then
     infinityTowerWindow = g_ui.displayUI('infinity_tower')
-    pcall(function() modules.game_howitworks.attach(infinityTowerWindow, 'tower') end) -- game_howitworks: the ? button
     if not infinityTowerWindow then return end
-    setupDescription()
-    populatePodium()
+    pcall(function() modules.game_howitworks.attach(infinityTowerWindow, 'tower') end)
+    infinityTowerWindow:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/InfinityTower.png')
   end
-
-  local backdrop = infinityTowerWindow:recursiveGetChildById('backdrop')
-  backdrop:setImageClip(rootWidget:getWidth() < 1100 and {x = 205, y = 126, width = 707, height = 316}
-    or {x = 0, y = 0, width = 912, height = 442})
+  local w, h = rootWidget:getWidth(), rootWidget:getHeight()
+  local width, height = math.min(1160, w - 20), math.min(648, h - 20)
+  infinityTowerWindow:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
+  local stage = infinityTowerWindow:recursiveGetChildById('towerInformation')
+  scheduleEvent(function() ChaosEndlessStage.place(stage, 'tower', w < 1100) end, 0)
+  selectTab(selectedTab)
   updateWindowButtons()
   infinityTowerWindow:show()
   infinityTowerWindow:raise()
   infinityTowerWindow:focus()
-  startShimmer()
-
   if data then
-    -- Delay to ensure layout is calculated
-    scheduleEvent(function()
-      if data.milestones then
-        populateMilestones(data.milestones, data.playerPoints or 0)
-      end
-      if data.rankings then
-        populateRankings(data.rankings)
-      end
-      populatePodium(data.topRewards)
-      populateSeasonInfos(data)
-    end, 50)
+    refreshWindow(data)
   else
-    scheduleEvent(showLoadingState, 50)
+    -- Empty on first open and after relog until this character's server response arrives.
+    clearMilestoneWidgets()
+    populateFloorPreview(nil)
+    infinityTowerWindow:recursiveGetChildById('rankList'):destroyChildren()
+    infinityTowerWindow:recursiveGetChildById('emptyRank'):hide()
+    infinityTowerWindow:recursiveGetChildById('nextStageReward'):setText('')
+    infinityTowerWindow:recursiveGetChildById('seasonTab'):setText(tr('Season'))
   end
 end
 
 function hide()
-  stopShimmer()
   if seasonTimerEvent then
     removeEvent(seasonTimerEvent)
     seasonTimerEvent = nil
@@ -563,7 +510,6 @@ function populateMilestones(milestones, playerPoints)
   local maxPoints = milestones[#milestones] and milestones[#milestones].points or 1
   local barWidth = progressPanel:getWidth()
   local barX = progressPanel:getX() - track:getX()
-  local barY = progressPanel:getY() - track:getY()
 
   for i, milestone in ipairs(milestones) do
     local ratio = milestone.points / maxPoints
@@ -572,7 +518,7 @@ function populateMilestones(milestones, playerPoints)
     -- White vertical divider above the bar (grows upward, does not enter the bar)
     local divider = g_ui.createWidget('UIWidget', track)
     divider:setId('milestoneDivider' .. i)
-    divider:setSize({width = 2, height = 50})
+    divider:setSize({width = 2, height = 36})
     divider:setBackgroundColor('#9b8c77')
     divider:addAnchor(AnchorBottom, 'pointsProgress', AnchorTop)
     divider:addAnchor(AnchorLeft, 'parent', AnchorLeft)
@@ -590,7 +536,7 @@ function populateMilestones(milestones, playerPoints)
     pointsLbl:setTextAlign(AlignCenter)
     pointsLbl:addAnchor(AnchorBottom, 'pointsProgress', AnchorTop)
     pointsLbl:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-    pointsLbl:setMarginBottom(58)
+    pointsLbl:setMarginBottom(46)
     pointsLbl:setMarginLeft(xPos - 25)
     table.insert(milestoneWidgets, pointsLbl)
 
@@ -599,7 +545,7 @@ function populateMilestones(milestones, playerPoints)
     itemSlot:setId('milestoneItem' .. i)
     itemSlot:addAnchor(AnchorBottom, 'pointsProgress', AnchorTop)
     itemSlot:addAnchor(AnchorLeft, 'parent', AnchorLeft)
-    itemSlot:setMarginBottom(12)
+    itemSlot:setMarginBottom(4)
     itemSlot:setMarginLeft(xPos - 17)
     table.insert(milestoneWidgets, itemSlot)
 
@@ -674,7 +620,8 @@ function populateRankings(rankings)
 
   rankList:destroyChildren()
 
-  if not rankings or #rankings == 0 then return end
+  local empty = infinityTowerWindow:recursiveGetChildById('emptyRank')
+  if empty then empty:setVisible(#rankings == 0) end
 
   local rankColors = { '#e8b84a', '#a8b4c8', '#c87a3a' } -- rank.gold, rank.silver, rank.bronze
 
@@ -709,42 +656,6 @@ function populateRankings(rankings)
   end
 end
 
--- Shimmer animation
-local shimmerEvent = nil
-local shimmerDirection = -1
-local shimmerOpacity = 1.0
-
-function startShimmer()
-  if shimmerEvent then return end
-
-  local function animate()
-    if not infinityTowerWindow then return end
-    local label = infinityTowerWindow:recursiveGetChildById('topRankLabel')
-    if not label then return end
-
-    shimmerOpacity = shimmerOpacity + (shimmerDirection * 0.03)
-    if shimmerOpacity <= 0.4 then
-      shimmerOpacity = 0.4
-      shimmerDirection = 1
-    elseif shimmerOpacity >= 1.0 then
-      shimmerOpacity = 1.0
-      shimmerDirection = -1
-    end
-
-    label:setOpacity(shimmerOpacity)
-    shimmerEvent = scheduleEvent(animate, 50)
-  end
-
-  animate()
-end
-
-function stopShimmer()
-  if shimmerEvent then
-    removeEvent(shimmerEvent)
-    shimmerEvent = nil
-  end
-end
-
 local function formatTimeRemaining(seconds)
     if seconds <= 0 then return "Now" end
     local days = math.floor(seconds / (24 * 60 * 60))
@@ -768,7 +679,7 @@ local function rewardItemsText(items)
   return table.concat(parts, ', ')
 end
 
-local function populateFloorPreview(floorRewards)
+populateFloorPreview = function(floorRewards)
   local panel = infinityTowerWindow:recursiveGetChildById('floorPreview')
   local caption = infinityTowerWindow:recursiveGetChildById('floorPreviewCaption')
   local items = type(floorRewards) == 'table' and floorRewards.first
@@ -796,6 +707,10 @@ function populateNextReward(floorRewards)
   populateFloorPreview(floorRewards)
   local label = infinityTowerWindow:recursiveGetChildById('nextRewardLabel')
   if not label then return end
+  local stage = infinityTowerWindow:recursiveGetChildById('nextStageReward')
+  if stage then
+    stage:setText(floorRewards and floorRewards.nextFloor and tr('Next reward: floor %s', floorRewards.nextFloor) or '')
+  end
   if not floorRewards or not floorRewards.nextFloor then
     label:setText(tr('Next reward: --'))
     return
@@ -820,7 +735,9 @@ function populateSeasonInfos(data)
   local tryLabel = infinityTowerWindow:recursiveGetChildById('nextTryLabel')
   local pointsLabel = infinityTowerWindow:recursiveGetChildById('towerPointsLabel')
   
-  if seasonLabel then seasonLabel:setText(tr('Current Season: %s', (data.seasonNum or 1))) end
+  local season = data.seasonNum or 1
+  infinityTowerWindow:recursiveGetChildById('seasonTab'):setText(tr('Season %s', season))
+  if seasonLabel then seasonLabel:setText(tr('Current Season: %s', season)) end
   if pointsLabel then
     pointsLabel:setText(tr('Your Tower Points: %s', formatShortNumber(data.playerPoints or 0)))
     pointsLabel:setTooltip(tr('Your Tower Points: %s', comma_value(data.playerPoints or 0)))
@@ -845,7 +762,7 @@ function populateSeasonInfos(data)
       if endLabel then
           local remainEnd = targetSeasonEnd - now
           if targetSeasonEnd <= 0 then
-              endLabel:setText(tr('Season Ends In: Coming soon'))
+              endLabel:setText(tr('Season %s ends soon', season))
           elseif remainEnd > 0 then
               endLabel:setText(tr('Season Ends In: %s', formatTimeRemaining(remainEnd)))
           else

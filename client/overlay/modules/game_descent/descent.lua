@@ -45,12 +45,11 @@ function showPage(key)
   local w, h = rootWidget:getWidth(), rootWidget:getHeight()
   local mobile = g_app.isMobile()
   local width = current == 'info' and math.min(1160, w - 20) or math.min(640, w - 20)
-  local height = current == 'info' and math.min(620, h - 20) or math.min(mobile and 440 or 424, h - 20)
+  local height = current == 'info' and math.min(648, h - 20) or math.min(mobile and 440 or 424, h - 20)
   window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
   if current == 'info' then
-    local backdrop = window:recursiveGetChildById('backdrop')
-    backdrop:setImageClip(w < 1100 and {x = 205, y = 126, width = 707, height = 316}
-      or {x = 0, y = 0, width = 912, height = 442})
+    local stage = window:recursiveGetChildById('descentStage')
+    scheduleEvent(function() ChaosEndlessStage.place(stage, 'descent', w < 1100) end, 0)
   end
 end
 
@@ -328,13 +327,13 @@ local function onInfo(d)
   if not infoWindow then return end
   local lines = child(infoWindow, 'lines')
   lines:destroyChildren()
-  for _, l in ipairs(M.infoLines(d)) do
-    local w = g_ui.createWidget('DescentWrap', lines)
-    w:setWidth(lines:getWidth())
-    w:setMarginBottom(4)
-    w:setText(l.text)
-    w:setColor(l.color)
+  for _, record in ipairs(M.infoRecords(d)) do
+    local row = g_ui.createWidget('DescentRecordRow', lines)
+    row:getChildById('label'):setText(record.label)
+    row:getChildById('value'):setText(record.value)
+    row:setTooltip(record.tooltip or '')
   end
+  child(infoWindow, 'limits'):setText(M.entryLimits(d))
   local rewards = child(infoWindow, 'rewardStrip')
   if rewards then
     child(infoWindow, 'rewardCaption'):setVisible(ChaosActivityRewards.render(rewards, d.rewardItems, rewardTooltip))
@@ -350,6 +349,21 @@ local function onInfo(d)
   weekly:setEnabled(b.weekly.can)
   if not isOpen('info') then child(infoWindow, 'message'):setText('') end
   openPage('info')
+  local track = child(infoWindow, 'roomTrack')
+  track:destroyChildren()
+  local rooms = type(d.rooms) == 'table' and d.rooms or {}
+  local first = math.max(1, math.min(8, math.floor(tonumber(rooms[1]) or 8)))
+  local marks = {}
+  for room = 1, first do marks[#marks + 1] = tostring(room) end
+  if (tonumber(rooms[2]) or 12) > first then marks[#marks + 1] = '...' end
+  marks[#marks + 1] = tr('Boss')
+  local width = math.floor((track:getWidth() - (#marks - 1) * 4) / #marks)
+  for i, name in ipairs(marks) do
+    local mark = g_ui.createWidget('DescentRoomMark', track)
+    mark:setWidth(math.max(1, width))
+    mark:setText(name)
+    if i == #marks then mark:setBackgroundColor('#5a3c2a') end
+  end
 end
 
 function toggle()

@@ -34,8 +34,8 @@ TowerRankRow < ChaosKitRow
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     anchors.left: rank.right
-    width: 140
-    margin-left: 6
+    anchors.right: floor.left
+    margin: 0 4 0 4
     text-align: left
     phantom: true
 
@@ -43,8 +43,8 @@ TowerRankRow < ChaosKitRow
     id: floor
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.left: name.right
-    width: 44
+    anchors.right: time.left
+    width: 40
     text-align: right
     phantom: true
 
@@ -52,8 +52,8 @@ TowerRankRow < ChaosKitRow
     id: time
     anchors.top: parent.top
     anchors.bottom: parent.bottom
-    anchors.left: floor.right
     anchors.right: parent.right
+    width: 56
     text-align: right
     phantom: true
 
@@ -66,10 +66,9 @@ TowerPodiumSlot < ChaosKitSlot
 
 ChaosKitMainWindow
   id: infinityTowerWindow
-  size: 960 600
-  // phone interface is 540 high: 940 x 536; the cards shrink, the rank list and the description scroll
+  size: 1160 620
   $mobile:
-    size: 940 536
+    size: 940 520
   !text: tr('Infinity Tower')
   @onEscape: modules.game_infinitytower.hide()
 
@@ -79,16 +78,44 @@ ChaosKitMainWindow
     anchors.right: parent.right
     @onClick: modules.game_infinitytower.hide()
 
-  // ------------------------------------------------------------- left column: the ranking and the season
-  ChaosKitCard
-    id: rankPanel
+  UIWidget
+    id: tabs
     anchors.top: parent.top
     anchors.left: parent.left
-    width: 310
-    height: 262
+    anchors.right: parent.right
+    height: 28
+
+    ChaosKitTab
+      id: towerTab
+      anchors.top: parent.top
+      anchors.left: parent.left
+      width: 96
+      !text: tr('Tower')
+      @onClick: modules.game_infinitytower.selectTab('tower')
+
+    ChaosKitTab
+      id: seasonTab
+      anchors.top: parent.top
+      anchors.left: towerTab.right
+      width: 126
+      !text: tr('Season')
+      @onClick: modules.game_infinitytower.selectTab('season')
+
+    ChaosKitCaption
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      text-auto-resize: true
+      !text: tr('Level 100+, up to 4 players')
+
+  ChaosKitCard
+    id: rankPanel
+    anchors.top: tabs.bottom
+    anchors.left: parent.left
+    anchors.bottom: parent.bottom
+    margin-top: 6
+    width: 232
     $mobile:
-      width: 300
-      height: 220
+      width: 216
 
     ChaosKitHeading
       id: rankTitle
@@ -109,28 +136,28 @@ ChaosKitMainWindow
       TowerRankHeader
         id: headerRank
         anchors.left: parent.left
-        width: 32
+        width: 24
         text-align: center
         !text: tr('#')
 
       TowerRankHeader
         id: headerName
         anchors.left: headerRank.right
-        width: 146
+        anchors.right: headerFloor.left
         text-align: left
         !text: tr('Name')
 
       TowerRankHeader
         id: headerFloor
-        anchors.left: headerName.right
-        width: 44
+        anchors.right: headerTime.left
+        width: 41
         text-align: right
         !text: tr('Floor')
 
       TowerRankHeader
         id: headerTime
-        anchors.left: headerFloor.right
         anchors.right: parent.right
+        width: 56
         margin-right: 8
         text-align: right
         !text: tr('Time')
@@ -163,17 +190,25 @@ ChaosKitMainWindow
       step: 22
       pixels-scroll: true
 
+    ChaosKitCaption
+      id: emptyRank
+      anchors.top: rankTable.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin-top: 32
+      height: 22
+      text-align: center
+      !text: tr('Nobody is on this ladder yet.')
+      visible: false
+
   ChaosKitCard
     id: ownInfos
-    anchors.top: rankPanel.bottom
+    anchors.top: tabs.bottom
     anchors.left: parent.left
-    anchors.right: rankPanel.right
-    anchors.bottom: bottomSeparator.top
-    margin-top: 8
-    margin-bottom: 8
-    $mobile:
-      margin-top: 6
-      margin-bottom: 6
+    width: 310
+    anchors.bottom: enterButton.top
+    margin: 6 0 8 0
+    visible: false
 
     ChaosKitHeading
       id: seasonTitle
@@ -188,7 +223,7 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 8
-      !text: tr('Current Season: Loading...')
+
 
     ChaosKitLabel
       id: seasonEndLabel
@@ -197,7 +232,7 @@ ChaosKitMainWindow
       anchors.right: parent.right
       margin-top: 4
       color: #ec8233
-      !text: tr('Season Ends In: --')
+
 
     ChaosKitSeparator
       id: seasonSep
@@ -212,7 +247,7 @@ ChaosKitMainWindow
       anchors.left: parent.left
       anchors.right: parent.right
       margin-top: 10
-      !text: tr('Next Try Available: --')
+
 
     ChaosKitLabelSecondary
       id: nextRewardLabel
@@ -222,86 +257,72 @@ ChaosKitMainWindow
       margin-top: 8
       height: 64
       text-wrap: true
-      !text: tr('Next reward: --')
+
       $mobile:
         height: 48
 
-    ChaosKitLabel
-      id: towerPointsLabel
-      anchors.bottom: parent.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      color: #e3c04f
-      !text: tr('Your Tower Points: 0')
-
-  // ------------------------------------------------------------- right column: how it works and the rewards
-  ChaosActivityStage
+  ChaosEndlessActivityStage
     id: towerInformation
-    anchors.top: parent.top
+    anchors.top: tabs.bottom
     anchors.left: rankPanel.right
     anchors.right: parent.right
-    margin-left: 8
-    height: 220
-    $mobile:
-      margin-left: 6
-      height: 170
+    anchors.bottom: rewardPanel.top
+    margin: 6 0 8 10
 
-    ChaosKitHeading
+    ChaosEndlessStageTitle
       id: infoTitle
       anchors.top: parent.top
       anchors.left: parent.left
-      text-auto-resize: true
+      anchors.right: parent.right
       margin: 12 12 0 16
-      !text: tr('Tower Information')
+      !text: tr('Infinity Tower')
 
-    UIWidget
-      id: descriptionFrame
+    ChaosEndlessStageHelp
+      @onClick: modules.game_howitworks.show('tower', self:getParent():getParent())
+
+    ChaosEndlessStageLead
+      id: stageLead
       anchors.top: infoTitle.bottom
-      anchors.left: parent.left
+      anchors.left: infoTitle.left
+      anchors.right: parent.right
+      !text: tr('Floor by floor, with no ceiling.')
+
+    ChaosKitLabel
+      id: descriptionLabel
+      anchors.top: stageLead.bottom
+      anchors.left: infoTitle.left
       anchors.right: parent.horizontalCenter
-      anchors.bottom: parent.bottom
-      margin: 4 0 8 10
+      margin-top: 4
+      text-align: topLeft
+      text-wrap: true
+      text-vertical-auto-resize: true
+      !text: tr('A boss every 10 floors.\nA reward every 5 floors.')
 
-    UIScrollArea
-      id: descriptionScroll
-      anchors.top: descriptionFrame.top
-      anchors.left: descriptionFrame.left
-      anchors.right: descriptionScrollBar.left
-      anchors.bottom: descriptionFrame.bottom
-      margin: 6
-      vertical-scrollbar: descriptionScrollBar
-      layout:
-        type: verticalBox
-
-      ChaosKitLabel
-        id: descriptionLabel
-        text-wrap: true
-        text-auto-resize: true
-
-    ChaosKitScrollBar
-      id: descriptionScrollBar
-      anchors.top: descriptionFrame.top
-      anchors.right: descriptionFrame.right
-      anchors.bottom: descriptionFrame.bottom
-      margin: 3
-      step: 14
-      pixels-scroll: true
+    ChaosKitCaption
+      id: nextStageReward
+      anchors.top: descriptionLabel.bottom
+      anchors.left: infoTitle.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 2
+      height: 18
+      text-align: left
 
     ChaosKitCaption
       id: floorPreviewCaption
-      anchors.left: parent.horizontalCenter
-      anchors.right: parent.right
+      anchors.left: infoTitle.left
+      anchors.right: parent.horizontalCenter
       anchors.bottom: floorPreview.top
-      margin: 0 8 4 8
+      margin-bottom: 4
       height: 16
+      text-align: left
       !text: tr('First clear this season')
       visible: false
 
     UIWidget
       id: floorPreview
-      anchors.left: parent.horizontalCenter
+      anchors.left: infoTitle.left
       anchors.bottom: parent.bottom
-      margin: 0 0 12 8
+      margin-bottom: 12
       size: 148 34
       layout:
         type: horizontalBox
@@ -319,28 +340,69 @@ ChaosKitMainWindow
       TowerRewardItem
         visible: false
 
-  ChaosKitCard
+  UIWidget
     id: rewardPanel
-    anchors.top: towerInformation.bottom
-    anchors.left: towerInformation.left
-    anchors.right: parent.right
-    anchors.bottom: bottomSeparator.top
-    margin-top: 8
-    margin-bottom: 8
-    $mobile:
-      margin-top: 6
-      margin-bottom: 6
+    anchors.left: rankPanel.right
+    anchors.right: enterButton.left
+    anchors.bottom: parent.bottom
+    margin: 0 10 0 10
+    height: 104
 
-    ChaosKitHeading
-      id: rewardTitle
+    ChaosKitLabel
+      id: towerPointsLabel
       anchors.top: parent.top
       anchors.left: parent.left
-      text-auto-resize: true
-      !text: tr('Rewards')
+      anchors.right: parent.right
+      color: #e3c04f
+      text-align: left
+
+    // the milestones: infinity_tower.lua places a divider, the points, the prize and the Claim button of each
+    // milestone along the bar by its share of the last milestone's points
+    UIWidget
+      id: milestoneTrack
+      anchors.fill: parent
+      margin: 0 6 0 6
+
+      ChaosKitProgressTrack
+        id: pointsProgress
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        margin-right: 26
+        margin-left: 26
+        margin-bottom: 33
+        height: 13
+        $mobile:
+          height: 13
+
+        UIWidget
+          id: progressBar
+          anchors.top: parent.top
+          anchors.left: parent.left
+          anchors.bottom: parent.bottom
+          width: 0
+          margin: 3
+          background-color: #ec8233
+          phantom: true
+
+        ChaosKitCaption
+          id: progressLabel
+          anchors.centerIn: parent
+          color: #f0e4d0
+          text-auto-resize: true
+
+  ChaosKitCard
+    id: podiumPanel
+    anchors.top: tabs.bottom
+    anchors.left: ownInfos.right
+    anchors.right: parent.right
+    anchors.bottom: ownInfos.bottom
+    margin: 6 0 0 10
+    visible: false
 
     ChaosKitLabel
       id: topRankLabel
-      anchors.top: rewardTitle.bottom
+      anchors.top: parent.top
       anchors.left: parent.left
       width: 210
       margin-top: 8
@@ -416,80 +478,34 @@ ChaosKitMainWindow
       width: 64
       margin-top: 4
 
-    ChaosKitSeparator
-      id: rewardSeparator
-      anchors.top: rewardTitle.bottom
-      anchors.bottom: parent.bottom
-      anchors.left: rewardSlot3.right
-      margin-left: 12
-      margin-top: 6
-      width: 1
-
-    // the milestones: infinity_tower.lua places a divider, the points, the prize and the Claim button of each
-    // milestone along the bar by its share of the last milestone's points
-    UIWidget
-      id: milestoneTrack
-      anchors.top: rewardTitle.bottom
-      anchors.left: rewardSeparator.right
-      anchors.right: parent.right
-      anchors.bottom: parent.bottom
-      margin-left: 12
-      margin-right: 6
-
-      ChaosKitProgressTrack
-        id: pointsProgress
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.verticalCenter: parent.verticalCenter
-        margin-right: 26
-        margin-left: 26
-        margin-top: 14
-        height: 20
-        $mobile:
-          height: 20
-
-        UIWidget
-          id: progressBar
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.bottom: parent.bottom
-          width: 0
-          margin: 3
-          background-color: #ec8233
-          phantom: true
-
-        ChaosKitCaption
-          id: progressLabel
-          anchors.centerIn: parent
-          color: #f0e4d0
-          text-auto-resize: true
-
-  // ------------------------------------------------------------- the bottom row
-  ChaosKitSeparator
-    id: bottomSeparator
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.bottom: enterButton.top
-    margin-bottom: 8
-    $mobile:
-      margin-bottom: 6
+  ChaosKitLabel
+    id: loadingLabel
+    anchors.centerIn: parent
+    text-auto-resize: true
+    !text: tr('Loading...')
+    visible: false
 
   ChaosKitPrimaryButton
     id: enterButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    width: 120
+    width: 224
+    height: 52
     !text: tr('Enter Tower')
     @onClick: modules.game_infinitytower.enterTower()
     $mobile:
-      width: 140
+      width: 204
+      height: 48
 
   ChaosKitDangerButton
     id: leaveButton
-    anchors.right: enterButton.left
-    anchors.bottom: parent.bottom
-    margin-right: 8
-    width: 120
+    anchors.right: enterButton.right
+    anchors.bottom: enterButton.bottom
+    width: 224
+    height: 52
+    $mobile:
+      width: 204
+      height: 48
     !text: tr('Leave Tower')
     !tooltip: tr('Leave the tower run you are in (your progress so far counts).')
     @onClick: modules.game_infinitytower.leaveTower()

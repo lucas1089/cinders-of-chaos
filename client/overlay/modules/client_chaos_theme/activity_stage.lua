@@ -1,0 +1,29 @@
+local Stage = {}
+
+-- Illustrations from the approved stage mockups, independent of the encounter.
+local looks = { slaughter = {244, 256, 192}, descent = {2111, 384, 288}, tower = {557, 448, 320} }
+
+function Stage.place(stage, activity, compact)
+  local backdrop = stage:getChildById('backdrop')
+  backdrop:setImageClip(compact and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442})
+  local actor = stage:getChildById('actor')
+  local art = looks[activity]
+  local width, height = stage:getWidth(), stage:getHeight()
+  if width <= 0 or height <= 0 or not g_things.isValidDatId(art[1], ThingCategoryCreature) then
+    actor:hide()
+    return
+  end
+  local size = math.floor(math.min(art[compact and 3 or 2], width * .47, height * .96))
+  if actor.stageLook ~= art[1] then
+    actor:setOutfit({type = art[1]})
+    actor.stageLook = art[1]
+  end
+  actor:setSize({width = size, height = size})
+  actor:setPosition({x = stage:getX() + math.floor(width * .73 - size / 2),
+    y = stage:getY() + math.floor(height * .90 - size)})
+  actor:show()
+end
+
+ChaosEndlessStage = Stage
+_G.ChaosEndlessStage = Stage
