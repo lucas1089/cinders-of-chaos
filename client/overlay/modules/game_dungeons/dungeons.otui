@@ -139,6 +139,10 @@ ChaosDifficultyLock < UIWidget
   visible: false
   phantom: true
 
+DungeonQueueButton < ChaosKitPrimaryButton
+  $checked:
+    color: #f0e4d0
+    image-source: /images/chaos/kit/button_secondary
 DungeonSectionHeading < UILabel
   font: verdana-11px-rounded
   color: #e3c04f
@@ -1032,7 +1036,7 @@ ChaosKitMainWindow
       text: ------
       phantom: true
 
-    ChaosKitPrimaryButton
+    DungeonQueueButton
       id: queueButton
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter

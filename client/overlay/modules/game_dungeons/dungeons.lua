@@ -42,6 +42,7 @@ local sideTab = 1
 local compactStage = false
 local stageArt = nil
 local stageActor = nil
+local previewedDifficulty = nil
 
 local rootHooked = nil -- the root widget whose resize picks the layout again
 
@@ -173,6 +174,8 @@ function create()
   setMobilePage(1)
   showSideTab(1)
   hookRailWheel()
+  ui('infoPanel').onMouseMove = function(_, pos) previewDifficulty(pos) end
+  ui('difficulties').onMouseRelease = function(_, pos) previewDifficulty(pos) end
   local stage = ui('stage')
   if stage then stage.onGeometryChange = function() refreshStageGeometry() end end
   compactStage = false
@@ -899,12 +902,36 @@ function bannerFor(title)
   return DungeonsView.bannerFor(title, function(path) return g_resources.fileExists(path) end)
 end
 
+local function showDifficultySummary(dungeon, difficulty, locked)
+  local summary, panel = ui('difficultySummary'), currentUI.difficultiesPanel
+  local button = panel and panel:getChildByIndex(difficulty)
+  if not summary or not button then return end
+  local title = button:getText()
+  if locked then title = title .. ' (' .. tr('Locked') .. ')' end
+  local bonuses = DungeonsView.panelText(difficulty, dungeon.health)
+  summary:setText(title .. '  /  ' .. bonuses:gsub('\n', '  /  '))
+end
+
+-- A locked tile still explains its bonuses on pointer or touch. Join keeps the
+-- last unlocked selection and uses the original protocol action.
+function previewDifficulty(pos)
+  local dungeon, panel = Dungeons[selectedDungeonId], currentUI.difficultiesPanel
+  if not dungeon or not panel then return end
+  local locked
+  if pos then
+    for i, tile in ipairs(panel:getChildren()) do
+      if not tile:isEnabled() and tile:containsPoint(pos) then locked = i break end
+    end
+  end
+  if locked == previewedDifficulty then return end
+  previewedDifficulty = locked
+  showDifficultySummary(dungeon, locked or selectedDifficulty, locked ~= nil)
+end
 -- the six panel texts: the dungeon's own health curves when the server sent them, else the table's
 function applyDifficultyTexts(dungeon)
   local panel = currentUI.difficultiesPanel
   if not panel or not dungeon then return end
   local active = selectedDifficulty
-  local summary = ui('difficultySummary')
   for i = 1, 6 do
     local button = panel:getChildByIndex(i)
     local info, fill = button:getChildById('info'), button:getChildById('rampFill')
@@ -919,8 +946,9 @@ function applyDifficultyTexts(dungeon)
       fill:setBorderColor('#f0e4d0')
       fill:setBorderWidth(i == active and not locked and 1 or 0)
     end
-    if summary and i == active then summary:setText(button:getText() .. '  /  ' .. text:gsub('\n', '  /  ')) end
   end
+  previewedDifficulty = nil
+  showDifficultySummary(dungeon, active, false)
   local gold = ui('stageGold')
   if gold then
     local amount = DungeonStage.gold(dungeon, active, playerLevel())
@@ -1152,8 +1180,9 @@ function onDungeonQueue(data)
   local queueButton = safeRecursiveGet(window, "queueButton")
   if not queueDungeon or not queueButton then return end
 
+  queueButton:setChecked(data.joined == true)
   if data.joined then
-    queueButton:setText(tr("Leave"))
+    queueButton:setText(tr("Leave queue"))
     local dungeon = Dungeons[data.id]
     if dungeon then
       queueDungeon:setText(dungeon.title)
@@ -1178,7 +1207,10 @@ function onStopQueue()
 
   local queueDungeon = safeRecursiveGet(window, "queueDungeon")
   local queueButton = safeRecursiveGet(window, "queueButton")
-  if queueButton then queueButton:setText(tr("Join")) end
+  if queueButton then
+    queueButton:setChecked(false)
+    queueButton:setText(tr("Join"))
+  end
   if queueDungeon then queueDungeon:setText("------") end
   if timerEvent then
     removeEvent(timerEvent)
@@ -1212,7 +1244,10 @@ function onDungeonStart(data)
 
   local queueDungeon = safeRecursiveGet(window, "queueDungeon")
   local queueButton = safeRecursiveGet(window, "queueButton")
-  if queueButton then queueButton:setText(tr("Join")) end
+  if queueButton then
+    queueButton:setChecked(false)
+    queueButton:setText(tr("Join"))
+  end
   if queueDungeon then queueDungeon:setText("------") end
   if timerEvent then
     removeEvent(timerEvent)
