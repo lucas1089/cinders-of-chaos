@@ -191,7 +191,7 @@ end
 -- ---------------------------------------------------------------- the window
 local function drawWindow()
   if not window or not info then return end
-  window:getChildById('rules'):setText(L.rules(info))
+  window:recursiveGetChildById('rules'):setText(L.rules(info))
   window:getChildById('mineSolo'):setText(L.mine(info, 1))
   window:getChildById('mineGroup'):setText(L.mine(info, 2))
   local tabs = window:getChildById('tabs')
@@ -229,6 +229,12 @@ end
 
 function show()
   if not window then return end
+  local w, h = rootWidget:getWidth(), rootWidget:getHeight()
+  local width, height = math.min(1160, w - 20), math.min(620, h - 20)
+  window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
+  local backdrop = window:recursiveGetChildById('backdrop')
+  backdrop:setImageClip(w < 1100 and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442})
   send('query')
   window:show()
   window:raise()
@@ -290,6 +296,7 @@ function init()
   rest = g_ui.displayUI('slaughterrest')
   rest:hide()
   window = g_ui.displayUI('slaughter')
+  window:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/SlaughteringGrounds.png')
   window:hide()
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, onMessage)
   connect(g_game, { onGameStart = onGameStart, onGameEnd = onGameEnd })

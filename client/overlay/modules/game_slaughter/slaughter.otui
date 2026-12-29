@@ -29,7 +29,7 @@ SlaughterRow < ChaosKitRow
     id: value
     anchors.right: extra.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 90
+    width: 68
     height: 18
     text-align: right
     color: #e3c04f
@@ -40,7 +40,7 @@ SlaughterRow < ChaosKitRow
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
-    width: 70
+    width: 66
     height: 18
     text-align: right
     phantom: true
@@ -51,44 +51,69 @@ SlaughterTab < ChaosKitTab
 
 ChaosKitMainWindow
   id: slaughterWindow
-  size: 560 480
+  size: 1160 620
   !text: tr('Slaughtering Grounds')
   @onEscape: modules.game_slaughter.hide()
 
   ChaosKitCloseButton
     @onClick: modules.game_slaughter.hide()
 
-  UILabel
-    id: rules
-    anchors.top: parent.top
+  UIWidget
+    id: ladderColumn
     anchors.left: parent.left
+    anchors.top: tabs.bottom
+    anchors.bottom: parent.bottom
+    width: 298
+    phantom: true
+
+  ChaosActivityStage
+    id: scene
+    anchors.top: tabs.bottom
+    anchors.left: ladderColumn.right
     anchors.right: parent.right
-    font: verdana-11px-rounded
-    color: #f0e4d0
-    text-align: left
-    text-wrap: true
-    height: 78
+    anchors.bottom: enter.top
+    margin: 8 0 8 12
+
+    ChaosKitHeading
+      id: sceneTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin: 12 12 0 16
+      font: chaos-splash-20px
+      !text: tr('Slaughtering Grounds')
+
+    UILabel
+      id: rules
+      anchors.top: sceneTitle.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 8
+      font: verdana-11px-rounded
+      color: #f0e4d0
+      text-align: topLeft
+      text-wrap: true
+      text-vertical-auto-resize: true
 
   ChaosKitLabelSecondary
     id: mineSolo
-    anchors.top: rules.bottom
+    anchors.bottom: mineGroup.top
     anchors.left: parent.left
-    anchors.right: parent.right
-    margin-top: 4
+    anchors.right: ladderColumn.right
     text-align: left
     height: 18
 
   ChaosKitLabelSecondary
     id: mineGroup
-    anchors.top: mineSolo.bottom
+    anchors.bottom: parent.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: ladderColumn.right
     text-align: left
     height: 18
 
   UIWidget
     id: tabs
-    anchors.top: mineGroup.bottom
+    anchors.top: parent.top
     anchors.left: parent.left
     anchors.right: parent.right
     margin-top: 6
@@ -119,7 +144,7 @@ ChaosKitMainWindow
     id: hint
     anchors.top: tabs.bottom
     anchors.left: parent.left
-    anchors.right: parent.right
+    anchors.right: ladderColumn.right
     margin-top: 4
     text-align: left
     height: 16
@@ -129,7 +154,7 @@ ChaosKitMainWindow
     anchors.top: hint.bottom
     anchors.left: parent.left
     anchors.right: listScroll.left
-    anchors.bottom: enter.top
+    anchors.bottom: mineSolo.top
     margin-top: 4
     margin-bottom: 8
     vertical-scrollbar: listScroll
@@ -139,8 +164,8 @@ ChaosKitMainWindow
   ChaosKitScrollBar
     id: listScroll
     anchors.top: hint.bottom
-    anchors.bottom: enter.top
-    anchors.right: parent.right
+    anchors.bottom: mineSolo.top
+    anchors.right: ladderColumn.right
     margin-top: 4
     margin-bottom: 8
     step: 24
