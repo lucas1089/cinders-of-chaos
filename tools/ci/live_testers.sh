@@ -15,11 +15,15 @@
 #   LT_MINUTES   wall minutes of the bots (default 60, 5 to 300); a guided run ends sooner when every row has its verdict
 #   LT_MAX_MINUTES the most LT_MINUTES may be (default 300; tools/ci/story_e2e.sh: a long local run)
 #   LT_STORY_END optional last story act of a worldwalk with LT_ONLY=story (0 the prologue .. 6 Act VI; campaign-matrix.yml: the job's act)
+#   LT_STORY_ACT the act the server's bots start in (campaign-matrix.yml). 1 with LT_ONLY=story: every bot must hold its first unique at its first
+#                login, or the run stops at once with an error (O1303, testers.py --need-unique)
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
 #                queued at one NPC in run 50917783128)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
 #
-# FAIL rows are the findings, not an error: the exit code is 1 only when the bots could not run (testers.py refused or stopped with an error, no run.json).
+# While the bots run the job log shows one line a bot, at its first login (O1303): name, class, level, weapon in the hand, the expected unique or not.
+# FAIL rows are the findings, not an error: the exit code is 1 only when the bots could not run (testers.py refused or stopped with an error, no run.json)
+# or a bot of Act I had no first unique.
 set -euo pipefail
 
 ENVF=${1:?testers env file}
@@ -70,6 +74,7 @@ WORK=$(mktemp -d)
 SECRETS="$WORK/secrets.txt"
 SNAP="$WORK/botlive"
 SNAPPID=""
+LOGPID=""
 
 envvalue() {
   # shellcheck disable=SC1090
@@ -104,6 +109,7 @@ LIVE="$SERVER/data/chaos_botlive"
 # shellcheck disable=SC2317,SC2329 # run by the trap
 cleanup() {
   if [ -n "$SNAPPID" ]; then kill "$SNAPPID" 2> /dev/null || true; fi
+  if [ -n "$LOGPID" ]; then kill "$LOGPID" 2> /dev/null || true; fi
   rm -rf "$WORK"
 }
 trap cleanup EXIT
@@ -148,8 +154,13 @@ if [ -n "$ONLY" ]; then args+=(--only "${ONLY// /}"); fi
 if [ -n "$BOSS" ]; then args+=(--boss "$BOSS"); fi
 if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
+if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [ "${LT_STORY_ACT:-}" = 1 ]; then args+=(--need-unique); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
+# the login lines go to the job log as they are written, nothing else of the console does (its secrets are cut only at the end)
+: > "$WORK/testers.out"
+tail -n +1 -f "$WORK/testers.out" > >(grep --line-buffered -E '^bot login( FAIL)?: ') 2> /dev/null &
+LOGPID=$!
 rc=0
 (
   set -a
@@ -158,7 +169,11 @@ rc=0
   set +a
   # SIGTERM at the end of the minutes and ten more: the bots log out and write their report (testers.py stops on the signal)
   exec timeout --signal=TERM --kill-after=120 "$(((MINUTES + 10) * 60))" python3 -I "$TESTERS" "${args[@]}"
-) > "$WORK/testers.out" 2>&1 || rc=$?
+) >> "$WORK/testers.out" 2>&1 || rc=$?
+sleep 1   # the last lines
+kill "$LOGPID" 2> /dev/null || true
+wait "$LOGPID" 2> /dev/null || true
+LOGPID=""
 python3 -I "$REPO/tools/ci/boss_video_report.py" redact --in "$WORK/testers.out" --secrets-file "$SECRETS" --state-json "$STATE/state.json" \
   --out "$OUT/testers-console.txt" || true
 tail -n 40 "$OUT/testers-console.txt" || true
@@ -177,6 +192,10 @@ if [ "$MODE" = checks ]; then grep -E '^\| (FAIL|SKIP|PASS) \|' "$OUT/live-teste
 if [ "$rc" = 124 ]; then
   echo "::warning::the bots were stopped at the time limit; the report holds what they got through"
   rc=0
+fi
+if [ "$rc" = 7 ]; then   # testers.py NO_UNIQUE_EXIT
+  echo "::error::Act I: a bot does not hold its first unique, so the run stopped early. $(grep -m 1 '^bot login FAIL: ' "$WORK/testers.out" || true)"
+  exit 1
 fi
 if [ "$rc" != 0 ]; then
   echo "::error::testers.py ended with exit $rc (the bots could not run: testers-console.txt)"

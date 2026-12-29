@@ -426,6 +426,36 @@ eq(b2.cid, 0, 'no creature id before the info')
 b2.on_text('[tester-helper] info {"cid":268435999,"level":30}')
 eq((b2.cid, T.ONLINE.get(268435999)), (268435999, b2), 'the creature id from the info, online under it')
 b2.read(b'\x8c' + struct.pack('<I', 268435999) + b'\x37')
+
+# O1303: one console line at the first login; with --need-unique a bot without the expected unique stops the run
+def _login_bot(need, *infos):
+    args, res1 = A(), T.Results(1)
+    args.need_unique = need
+    b = T.TesterBot(7, dict(bot), args, 1, res1, {'rotation': [], 'heal': None})
+    b.clock = {'stop': False}
+    with contextlib.redirect_stdout(io.StringIO()) as said:
+        for i in infos:
+            b.login_told() if i is None else b.on_text('[tester-helper] info ' + json.dumps(dict(i, level=15)))
+    return said.getvalue(), b.clock['stop'], res1.d.get('no_unique', 0)
+
+
+_lu = {'id': 8601, 'name': 'Hatchet of the First Winter', 'worn': True}
+_with = {'hand': {'id': 8601, 'name': 'Hatchet of the First Winter', 'unique': True}, 'supply': {'weapon': _lu}}
+_without = {'hand': {'id': 8602, 'name': 'jagged sword', 'unique': False}, 'supply': {'weapon': dict(_lu, worn=False, why='not worn: 9')}}
+_said, _stop, _n = _login_bot(True, _with, _without)
+eq((_said.count('\n'), 'expected unique: yes' in _said, _stop, _n), (1, True, False, 0), 'the unique in the hand: one line, at the first answer only, and the run goes on')
+_said, _stop, _n = _login_bot(True, _without)
+eq((_said.startswith('bot login FAIL: '), _stop, _n), (True, True, 1), 'no unique in the hand: the run stops')
+_said, _stop, _n = _login_bot(True, None)
+eq(('not told by the helper' in _said, _stop), (True, True), 'a helper that never answers is no proof: the run stops')
+_said, _stop, _n = _login_bot(False, _without)
+eq((_said.startswith('bot login: '), _stop, _n), (True, False, 0), 'without --need-unique the line is only told')
+for _argv, _good in ((['--worldwalk', '--only', 'story', '--closed'], True), (['--worldwalk', '--only', 'foot', '--closed'], False), (['--closed'], False)):
+    try:
+        T.parse(['run', '--server-dir', '/s', '--key-file', '/k', '--need-unique'] + _argv)
+        eq(_good, True, '--need-unique with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_good, '--need-unique' in str(_e)), (False, True), '--need-unique refused with ' + ' '.join(_argv))
 eq(b2.health, 55, 'and its health packets are read')
 T.ONLINE.pop(268435999, None)
 eq(res.d['deaths'], 1, 'the death text after the window is the same death')
