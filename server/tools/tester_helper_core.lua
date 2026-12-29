@@ -215,6 +215,8 @@ end
 -- at least once from the ordinary monsters of the acts before (monster files plus the rows of chaos_class_loot.lua and chaos_gear_sets.lua, no
 -- boss), that the class may wear at the act's first level; of equals the commonest. Plain pieces, no modifier. The story itself pays orbs and
 -- gold, no gear. A slot without a row had no piece to expect (boots in Acts II and III).
+-- One piece is the Game Designer's pick: the body armour of the Act IV Warrior and Ranger. The rule gave the magic plate armor at 1.03 expected,
+-- which about one player in three would still lack; they wear the knight armor (armor 12; 3.4 pieces of 12 or more are expected by then).
 -- {slot, item id, level it asks for, item level, name} -- the monsters that drop it most, with the hunting level of the first
 H.ACT_KITS = {
 	[2] = {
@@ -268,7 +270,7 @@ H.ACT_KITS = {
 			{"weapon", 28712, 220, 267, "candy axe"}, -- Seraphiel, Hellflayer, Guardian of Tales (Act III), level 267
 			{"offhand", 25382, 0, 158, "rift shield"}, -- Grimeleech (Act II), level 158
 			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
-			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"armor", 2476, 0, 48, "knight armor"}, -- Giant Spider (Act I), level 48; the Game Designer's pick (above)
 			{"legs", 2647, 0, 48, "plate legs"}, -- Giant Spider, Werewolf (Act I), level 48
 			{"boots", 11240, 70, 200, "guardian boots"} -- Azure Guard (Act III), level 200
 		},
@@ -276,7 +278,7 @@ H.ACT_KITS = {
 			{"weapon", 8852, 100, 233, "the devileye"}, -- Hellflayer, Guardian of Tales (Act III), level 233
 			{"offhand", 27686, 200, 267, "blightroot quiver"}, -- Seraphiel, Hellflayer, Brontosaurus (Act III), level 267
 			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
-			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"armor", 2476, 0, 48, "knight armor"}, -- Giant Spider (Act I), level 48; the Game Designer's pick (above)
 			{"legs", 2647, 0, 48, "plate legs"}, -- Giant Spider, Werewolf (Act I), level 48
 			{"boots", 11240, 70, 200, "guardian boots"} -- Azure Guard (Act III), level 200
 		},
