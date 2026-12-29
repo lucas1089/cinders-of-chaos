@@ -12982,6 +12982,11 @@ What the bot does now:
   `FOOT_BACK_HEALTH` whatever is at it (`rest_over`). Any other class ends its rest with full pools and at most 3 monsters on it.
 - **Health potions.** A melee class that rests drinks them up to 80 % health. In the story it drinks at 75 % and casts its heal spell at 50 %
   (`STORY_MELEE_HEAL`): with the usual marks (70, 50) the heal spell took all of its mana and left none for its attack spells.
+- **The bag of a melee class.** From act I on a refill takes it to 300 health and at most 300 mana potions (`MELEE_POTIONS`), a stack an order,
+  with `GEAR_KEEP` left in the purse. It took 100 and 500 like every class: that Warrior fled twice for want of health potions and its story
+  ended with 63,000 gold unspent.
+- **One flee, not two.** The last-resort flee asks for a hit in the last 10 s, after the one before it (`hit_lately`). The Warrior and the
+  Mystic stood in the temple unhurt, not yet at the shop, and fled again within a minute, which counts toward the end of the story.
 - **The same spot.** After `PRESS_AFTER` 3 retreats within `PRESS_TILES` 24 tiles and `PRESS_SPAN` 600 s it no longer steps back from their
   number alone, and walks on between two fights. `PRESS_FIGHT` 150 s of fight waits round there do the same. A melee class above 70 %
   health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back:

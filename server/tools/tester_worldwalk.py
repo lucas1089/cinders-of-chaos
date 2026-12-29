@@ -1498,6 +1498,18 @@ def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD, mana=100):
     return floor + max(0, 100 - h) * prices[0] + max(0, max(100, mana) - m) * prices[1]
 
 
+MELEE_POTIONS = (300, 300)   # health and mana potions a melee class leaves an act's shop with (any other: 100 health, the act's mana). The Warriors
+#                              of the local runs of 2026-12-28 took 100 health and 500 mana, ran out of health twice and ended with 63,000 gold
+
+
+def bag_goal(shop, bot):
+    """O1266: (health, mana) potions of a refill, before a shield bot's reserve"""
+    mana = shop.get('mana_target', 300)
+    if shop.get('prologue') or not hasattr(bot, 'mana_role') or bot.mana_role() != 'melee':
+        return 100, mana
+    return MELEE_POTIONS[0], min(mana, MELEE_POTIONS[1])
+
+
 async def camp_potions(io, ex, state, shop, record):
     """Normal NPC transaction. Only the observed inventory changes confirm a purchase."""
     async def stock(stage):
@@ -1530,7 +1542,7 @@ async def camp_potions(io, ex, state, shop, record):
 
     before = await stock('before')
     record['before'] = before
-    mana_target = shop.get('mana_target', 300)
+    health_goal, mana_target = bag_goal(shop, bot_of(io))
     record['mana_target'] = mana_target
     record['potions'] = list(names)
     # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
@@ -1563,7 +1575,7 @@ async def camp_potions(io, ex, state, shop, record):
         amount = 100 - before[1] % 100
         if not extra_amount('before', amount, extra_budget()):
             reserve_target = mana_target
-    enough = shop.get('enough') or (100, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
+    enough = shop.get('enough') or (health_goal, reserve_target)   # a boss's stop only tops up a bag under BOSS_SUPPLIES
     # 51833062206: the prologue boss and the return through the well share one supply.
     # Only detour for an optional stack when both the purse and bag can cover it.
     if before and shop.get('prologue') and shop.get('enough') and shield_bot(bot_of(io)):
@@ -1657,6 +1669,19 @@ async def camp_potions(io, ex, state, shop, record):
             if (not record['window'] or not record.get('retry_window', True)
                     or record['after'] != (held[0] + hp, held[1] + mp)):
                 previous = None  # never build a reserve on a partial delivery
+        # O1266: a melee class's further health potions, a stack an order, before the mana it needs less; GEAR_KEEP and the first 100 mana stay
+        while health_goal > 100 and previous and io.alive() and story_health(bot_of(io), record['after'][0]) < health_goal:
+            held, bag, row = record['after'], record.get(previous + '_bag', {}), tier[0]
+            amount = min(100, health_goal - story_health(bot_of(io), held[0]), ((gold_of(bag) or 0) - GEAR_KEEP) // row[3], bag.get('free', 0) // row[4])
+            if amount <= 0 or bag.get('slots', 0) <= 0:
+                break
+            hp += amount
+            record['requested'] = hp, mp
+            order = await io.shop_here(shop['n'], order=(amount, 0), names=names)
+            stage = 'health%d' % (held[0] + amount)
+            record[stage] = record['after'] = await stock(stage)
+            record['after_bag'] = record.get(stage + '_bag', {})
+            previous = stage if order and order.get('window') and record['after'] == (held[0] + amount, held[1]) else None
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
         stages = {200: 'reserve', 300: 'return', 400: 'boss', 500: 'home'}

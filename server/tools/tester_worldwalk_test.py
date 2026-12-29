@@ -1867,6 +1867,38 @@ asyncio.run(W.camp_potions(_buyer, _buyer, W.new_state([], {}), stops[2]['shop']
 eq((_buyer.orders, _receipt['after'], _buyer.inventory), (1, None, []), 'two lost replies: delivery unknown, no new order')
 
 
+# O1266: the bag of a melee class: health first, a stack an order, and less mana
+class CountedShop(Shopper):
+    held, gold, orders = (100, 100), 63000, ()
+
+    def __init__(self, role, **kw):
+        super().__init__(Map(), 'Counted')
+        self.mana_role = lambda: role
+        self.__dict__.update(kw)
+
+    async def helper(self, command, kind, wait=4.0):
+        if kind == 'count':
+            self.bag = {'bank': self.gold, 'money': 0, 'free': 900000, 'slots': 20}
+            self.inventory = [self.held]
+        return await super().helper(command, kind, wait)
+
+    async def shop_here(self, name, order, names=None):
+        self.orders += (order,)
+        self.held = tuple(a + b for a, b in zip(self.held, order))
+        self.gold -= sum(n * W.POTION_TIERS[k][0][3] for n, k in zip(order, ('health', 'mana')))
+        return {'window': True, 'bought': sum(order)}
+
+
+_act1 = dict(n='Veyra', x=1000, y=1000, z=7, mana_target=500, shield_reserve=1200)
+for _role, _held, _gold, _want in [('melee', (100, 100), 63000, (300, 300)), ('melee', (20, 0), 63000, (300, 300)), ('melee', (300, 300), 63000, (300, 300)),
+                                   ('caster', (100, 100), 63000, (100, 500)), ('shield', (100, 100), 90000, (100, 1200))]:
+    _c, _r = CountedShop(_role, held=_held, gold=_gold), {}
+    asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+    eq((_c.held, max([max(o) for o in _c.orders] or [0]) <= 100), (_want, True), 'the bag of a %s from %s' % (_role, _held))
+_c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0][3]), {}
+asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
+ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
+
 for after in [(100, 100), (90, 0)]:
     shopper = Shopper(Map(), 'Buyer')
     shopper.inventory = [(92, 5), (90, 0), after]
@@ -2673,7 +2705,7 @@ for _lv, _orders in [(35, [100, 100, 87]), (39, [100, 100, 87]), (40, [100, 100,
 
 # Act I, run 51680016384. The walk back for the first weapon exhausted the shield before reaching town.
 for bank, slots, role, end in [(62000, 9, 'shield', 1200), (62000, 5, 'shield', 1000), (17000, 5, 'shield', 800), (12000, 5, 'shield', 700),
-                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'melee', 500)]:
+                               (7000, 5, 'shield', 600), (2049, 5, 'shield', 500), (62000, 1, 'shield', 600), (62000, 5, 'caster', 500)]:
     shopper = Seller(Map(), 'WayHome')
     shopper.mana_role = lambda: role
     shopper.visits = []
@@ -3134,6 +3166,9 @@ try:
     eq((_TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, True), _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST, False),
         _TC.foot_last_flee(False, _TC.FOOT_POTIONS_LAST + 1, True), _TC.foot_last_flee(False, None, True)),
        ('potions', None, None, None), 'out of health potions in a fight: the last-resort flee; out of a fight or unknown: none')
+
+    eq([_TC.hit_lately(100.0, *a) for a in ((95.0,), (89.0,), (None,), (95.0, 60.0), (95.0, 94.0))], [True, False, False, True, False],
+       'no second last-resort flee without a hit since the first')
 
     # PR #816 review: keep_alive on the foot campaign end to end
     class _KA:

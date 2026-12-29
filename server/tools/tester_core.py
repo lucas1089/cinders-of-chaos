@@ -887,6 +887,12 @@ def foot_boxed_in(box, now):
     return bool(box) and box.get('n', 0) >= FOOT_BOXED and now - box.get('last', now) <= FOOT_BOXED_GAP
 
 
+def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
+    """O1266: True when a damage line came within `window` seconds and after its last flee. The Warrior and the Mystic of the local run of
+    2026-12-28 fled for want of potions, stood in the temple unhurt and fled again half a minute on, before they had bought any: story over"""
+    return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
+
+
 def foot_last_flee(boxed, health_left, fight):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
     when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer; None. The flee is counted (flee_log) and the target ends"""
