@@ -1229,6 +1229,9 @@ local function kitReview(view, done)
       local list = w:recursiveGetChildById('spellList')
       local before = list:getFocusedChild()
       assert(#list:getChildren() > 4, 'Spellbook did not supply a list')
+      local search = assert(w:recursiveGetChildById('searchEdit'), 'Spellbook search is missing')
+      local r = search:getRect()
+      log(('kit click %d %d'):format(r.x + math.floor(r.width / 2), r.y + math.floor(r.height / 2)))
       log('kit keyboard Down')
       waitFor(function()
         local now = list:getFocusedChild()
@@ -1246,6 +1249,7 @@ local function kitReview(view, done)
       end)
     end)
   end
+  if cfg.only.kit_keyboard then return keyboard(done) end
   chronicle(function() crafting(function() rank(function() keyboard(done) end) end) end)
 end
 
@@ -1261,6 +1265,7 @@ local function tourView(view, done)
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
   end
+  if cfg.only and cfg.only.kit_keyboard then return kitReview(view, done) end
   if cfg.only and cfg.only.number_font then return numberFontTour(view, done) end
   if cfg.only and cfg.only.bothud_preview then return botHudTour(view, done) end
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end

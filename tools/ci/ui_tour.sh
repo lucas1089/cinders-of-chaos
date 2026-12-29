@@ -109,13 +109,15 @@ done_lines=0
 start=$(date +%s)
 kit_inputs=0
 while kill -0 "$CLIENT" 2>/dev/null; do
-  if [[ ",${UT_ONLY:-}," == *,kit_review,* ]]; then
-    mapfile -t inputs < <(sed -nE 's/.*uitour: kit (pointer [0-9]+ [0-9]+|keyboard Down)$/\1/p' "$LOG")
+  if [[ ",${UT_ONLY:-}," == *,kit_review,* || ",${UT_ONLY:-}," == *,kit_keyboard,* ]]; then
+    mapfile -t inputs < <(sed -nE 's/.*uitour: kit ((pointer|click) [0-9]+ [0-9]+|keyboard Down)$/\1/p' "$LOG")
     while [ "$kit_inputs" -lt "${#inputs[@]}" ]; do
       read -r kind arg1 arg2 <<< "${inputs[$kit_inputs]}"
       kit_inputs=$((kit_inputs + 1))
       if [[ "$kind" == pointer ]]; then
         xdotool mousemove "$arg1" "$arg2" || echo "could not move the pointer"
+      elif [[ "$kind" == click ]]; then
+        xdotool mousemove "$arg1" "$arg2" click 1 || echo "could not focus the search box"
       else
         xdotool key --clearmodifiers Down || echo "could not send the Down key"
       fi
