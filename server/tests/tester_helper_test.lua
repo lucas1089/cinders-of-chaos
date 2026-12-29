@@ -499,7 +499,7 @@ do
 			if n then ChaosUniqueByName[n] = {name = n, id = tonumber(id), level = tonumber(lv)} end
 		end
 		ChaosMakeUnique = function(it) it.unique = true return true end
-		function ItemType(id) return {getWeaponType = function() return ({[8602] = 1, [2456] = 5, [2190] = 6, [2525] = 4})[id] or 0 end} end
+		function ItemType(id) return {getWeaponType = function() return ({[8602] = 1, [8601] = 3, [2456] = 5, [2190] = 6, [2525] = 4})[id] or 0 end} end
 		local function item(id) return {id = id, getId = function() return id end, getAttribute = function() return 32 end,
 			moveTo = function(self, b) b.got = b.got or {}; b.got[#b.got + 1] = self.id; self.holder.slots[self.slot] = nil return true end} end
 		Game = {createItem = function(id) return item(id) end}
@@ -520,6 +520,18 @@ do
 			check(w.worn and p.slots[CONST_SLOT_LEFT].id == c[4] and p.slots[CONST_SLOT_LEFT].unique, c[1] .. ": in the hand, made a unique")
 			check(#bag.got == 1 and bag.got[1] == c[2], c[1] .. ": the kit weapon goes into the bag")
 			check(not c[3] or p.slots[CONST_SLOT_RIGHT].id == c[3], c[1] .. ": the other hand stays")
+		end
+		do -- O1303: the hand as it is now, for the login line
+			local p, _, w = starter("Warrior", 15, 8602, 2525)
+			local it = p.slots[CONST_SLOT_LEFT]
+			it.getName = function() return w.name end
+			it.getCustomAttribute = function(self, key) return key == "chaos_unique" and self.unique and 1 or nil end
+			local h = T.hand(p)
+			check(h.id == 8601 and h.id == w.id and h.name == w.name and h.unique == true, "hand: the unique it holds")
+			it.unique = nil
+			eq(T.hand(p).unique, false, "hand: a plain copy is no unique")
+			p.slots[CONST_SLOT_LEFT] = nil
+			eq(T.hand(p).id, 0, "hand: a shield is no weapon")
 		end
 		local p, bag, w = starter("Warrior", 15, 8602, 2525, false)
 		check(not w.worn and w.why == "not worn: 9" and bag.got[2] == 8601, "refused by the server: said, and the piece is in the bag")

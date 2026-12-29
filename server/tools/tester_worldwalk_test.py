@@ -1951,6 +1951,19 @@ ok(not any(isinstance(c, str) and c.startswith(('gold', 'give', 'campaign go')) 
 eq(asyncio.run(W.story_tree(Bot(Map(), 'Plain'), W.new_state([], {}))), None, 'an io without the window: nothing')
 
 
+# O1303: the login line of the job log
+_lw, _lh = {'id': 8601, 'name': 'Hatchet of the First Winter', 'worn': True}, {'id': 8601, 'name': 'Hatchet of the First Winter', 'unique': True}
+eq(W.login_line('Tester Aa', 'Warrior', 15, _lh, _lw, True),
+   ('bot login: Tester Aa, Warrior, level 15, hand: Hatchet of the First Winter (item 8601), expected unique: yes', True), 'login line: the unique in the hand')
+for _h, _w, _want in (({'id': 8602, 'name': 'jagged sword', 'unique': False}, dict(_lw, worn=False), 'hand: jagged sword (item 8602), expected unique: NO, it should be Hatchet'),
+                      (dict(_lh, unique=False), _lw, 'expected unique: NO'), ({'id': 0, 'unique': False}, {'why': 'no first unique on this server'}, 'hand: empty, expected unique: NO, no first'),
+                      (_lh, None, 'expected unique: NO, the helper named none'), (None, _lw, 'hand: not told by the helper, expected unique: NO')):
+    _l, _ok = W.login_line('Tester Aa', 'Warrior', 15, _h, _w, True)
+    eq((_ok, _l.startswith('bot login FAIL: Tester Aa, '), _want in _l), (False, True, True), 'login line without the unique: ' + _want)
+eq(W.login_line('Tester Aa', 'Mystic', 40, {'id': 2190, 'name': 'wand', 'unique': False}, None, False),
+   ('bot login: Tester Aa, Mystic, level 40, hand: wand (item 2190), expected unique: none in this run', True), 'another act asks for none')
+_l = W.login_line('T\n::error::x', 'Mystic', 1, {'id': 1, 'name': 'a%0A<b>\r', 'unique': False}, None, False)[0]
+eq(('\n' in _l, '\r' in _l, '::' in _l, '%' in _l), (False, False, False, False), 'no name starts a line or a workflow command')
 eq([W.start_weapon_text(w, {23719: {'wand': 5.0}}) for w in ({'id': 8601, 'name': 'Hatchet', 'atk': 32, 'worn': True}, {'id': 23719, 'name': 'Wand', 'why': 'not worn: 9'}, {'why': 'x'})],
    ['starts with Hatchet (item 8601, attack 32), the first unique of the game for its class and level',
     'starts with Wand (item 23719, wand damage 5.0), the first unique of the game for its class and level; NOT in the hand: not worn: 9', 'starts without the first unique: x'],

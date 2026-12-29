@@ -65,6 +65,8 @@
 #                   pair steps). The start places of the run (TEMPLE_AT) are the world's first temple; WORK/world.env names the world for the bots
 #   UL_SWITCH_ON    `all` or KEY,KEY: the systems that ship OFF (tools/ci/live_switches.py SWITCHES: Realm War, Soul Album, Rarity Forge, ...) are switched ON in this run's
 #                   server copy only, before tfs starts; WORK/switches.txt lists what went on. Unset: the shipped switches
+#   UL_XMAS=off     (O1301) the Christmas event and its decor stay shut in this run's server copy, whatever the date: its monsters are not in the beta. The run
+#                   stops when the switch did not take; WORK/switches.txt gets "off christmas". Unset: the date decides, as in the game
 #   UL_XP_RATE=1|3  (UL_TESTER_RUN, O1190) the experience stages of this run's config.lua x N, for a story run of Acts II to VI only (LT_STORY_ACT 2..6).
 #                   Any other run stays at 1: the prologue and Act I are judged at the natural pace. The game's own rates and the beta's are not touched.
 #   UL_WIDE_SPELL_IDS=1  config.lua chaosWideSpellIds = true in the run copy before install_all.py (O998): register_spells.py then registers the new
@@ -436,6 +438,11 @@ install_switches() {
   if [ -n "${UL_SWITCH_ON:-}" ]; then
     python3 -I "$REPO/tools/ci/live_switches.py" apply "$SERVER" --only "$UL_SWITCH_ON" > "$WORK/switches.txt" || { cat "$WORK/switches.txt"; die "live_switches.py apply failed"; }
   fi
+  case "${UL_XMAS:-}" in
+    "") ;;
+    off) python3 -I "$REPO/tools/ci/live_switches.py" xmas "$SERVER" off >> "$WORK/switches.txt" || { cat "$WORK/switches.txt"; die "the Christmas event is not off"; } ;;
+    *) die "UL_XMAS must be off or unset" ;;
+  esac
   if [ -f "$WORK/widespellids.txt" ]; then cat "$WORK/widespellids.txt" >> "$WORK/switches.txt"; fi   # O998: set before install_all.py
   sed 's/^/   /' "$WORK/switches.txt"
 }
