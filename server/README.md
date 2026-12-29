@@ -12495,6 +12495,12 @@ Not covered: a stair that ends inside a nest, since the trail of a new floor is 
 (`live_switches.py xmas SERVER_DIR off`), so the Christmas monsters, which the beta will not have, give no bot any experience. A run whose switch did
 not take stops. The game keeps its date window.
 
+**The login line (O1303).** `live_testers.sh` shows the bots' console only at the end, so a wrongly prepared run could not be cancelled early. Now each
+bot's first login is one line in the job log at once: `bot login: Tester Aa, Warrior, level 15, hand: Hatchet of the First Winter (item 8601), expected
+unique: yes`. The hand is read on the server when the bot logs in (`tester_helper.lua` `T.hand`, helper v103). In Act I of the story (`LT_STORY_ACT=1`,
+`testers.py --need-unique`) a bot without its first unique in the hand, or one whose helper does not answer in 90 s, stops the run: the job fails with
+`Act I: a bot does not hold its first unique` and that bot's line, and the report is still written. The bots play as before.
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".

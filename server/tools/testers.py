@@ -3195,6 +3195,25 @@ class TesterBot(LT.Bot):
                 pause = min(120, pause * 2)  # the server is down or restarting: try again, slower each time
             await asyncio.sleep(pause * (0.5 + random.random()))
 
+    def login_told(self, data=None):
+        """O1303: one line on the console at the bot's first login: name, class, level, the weapon in the hand, whether it is the expected unique.
+        With --need-unique a bot without it stops the run (run() ends with NO_UNIQUE_EXIT). `data` the helper's info, None when none came"""
+        if getattr(self, 'login_said', False):
+            return
+        self.login_said = True
+        line, good = TWW.login_line(self.name, self.cls, self.level, (data or {}).get('hand'), ((data or {}).get('supply') or {}).get('weapon'),
+                                    getattr(self.args, 'need_unique', False))
+        print(line, flush=True)
+        if not good:
+            self.results.d['no_unique'] = self.results.d.get('no_unique', 0) + 1
+            if getattr(self, 'clock', None) is not None:
+                self.clock['stop'] = True
+
+    async def login_wait(self):
+        """O1303: a bot in the game whose helper never answers has no proof of its weapon either"""
+        await asyncio.sleep(LOGIN_TOLD_WAIT)
+        self.login_told()
+
     async def session(self, clock):
         try:
             session, world = await self.login_server()
@@ -3226,6 +3245,7 @@ class TesterBot(LT.Bot):
         ONLINE[self.cid] = self
         reader = asyncio.ensure_future(self.drain())
         guard = asyncio.ensure_future(self.guard())
+        told = asyncio.ensure_future(self.login_wait()) if getattr(self.args, 'need_unique', False) and not getattr(self, 'login_said', False) else None
         self.conn.send(b'\xA0\x01\x01\x01\x00')  # offensive, chase on, secure mode on (never a player)
         self.say('!tester info')
         if self.checks_stay() or self.video():   # O660: the checks run from the temple, not from a hunt spot of a bot with no gear; O689: the video run never hunts
@@ -3272,6 +3292,8 @@ class TesterBot(LT.Bot):
                 self.settle(kind, 'expected')
             reader.cancel()
             guard.cancel()
+            if told is not None:
+                told.cancel()
             if self.alive:
                 try:
                     self.conn.send(b'\x14')
@@ -3695,6 +3717,7 @@ class TesterBot(LT.Bot):
                     ONLINE.pop(self.cid, None)
                     self.cid = cid
                     ONLINE[cid] = self
+                self.login_told(data)   # O1303
             if hk == 'error':
                 self.results.count('failures', 'helper: ' + str(data.get('err'))[:80], self)
         elif kind == 'lua_error':
@@ -11342,6 +11365,8 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
+LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
+NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand; tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
 
 
@@ -11595,6 +11620,7 @@ async def run_bots(a, entries):
                             ways=len(NAV.nav.portals) if NAV.nav else None, fight=fight_total)
     results.d['ended'] = time.strftime('%Y-%m-%d %H:%M:%S')
     save_results(a, results)
+    a.no_unique = results.d.get('no_unique', 0)
     results.close()
     # the report of the run, written next to its activity log (the server log is read up to now)
     try:
@@ -11759,6 +11785,8 @@ def run(a):
         guild_finish(a, entries)   # O808: the run's tester guilds and wars
         if getattr(a, 'pvp_played', False):
             pvp_finish(a, entries)   # O811: the walking run's tester arena records, ratings, honor and Marches rows
+    if getattr(a, 'no_unique', 0):
+        sys.exit(NO_UNIQUE_EXIT)   # O1303: after the report and the clean-up
 
 
 # ------------------------------------------------------------------------------------------------ report
@@ -11926,7 +11954,7 @@ def parse(argv):
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -11984,6 +12012,9 @@ def parse(argv):
         sys.exit('--story-act N is a setup option of a world walk: setup --worldwalk --story-act N (0 the prologue .. 6 Act VI)')
     if a.story_end >= 0 and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--story-end N is a run option of the story walk: run --worldwalk --only story --story-end N')
+    a.need_unique = flags['--need-unique']   # O1303: Act I of the campaign: a bot without its first unique in the hand ends the run at once
+    if a.need_unique and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
+        sys.exit('--need-unique is a run option of the story walk: run --worldwalk --only story --need-unique')
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')
