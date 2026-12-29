@@ -293,8 +293,8 @@ jobs:
               sleep 5
               UT_LANGUAGE="$locale" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
             fi
-            test -s "$out/stills/desktop/orb_exchange_long.png"
-            test -s "$out/stills/mobile/orb_exchange_long.png"
+            test -s "$out/stills/desktop/game_skills.png"
+            test -s "$out/stills/mobile/game_skills.png"
             sleep 5
           done
 
