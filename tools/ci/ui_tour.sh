@@ -107,7 +107,20 @@ duration=21
 if [[ ",${UT_ONLY:-}," == *,pouches_preview,* ]]; then duration=43; fi
 done_lines=0
 start=$(date +%s)
+kit_inputs=0
 while kill -0 "$CLIENT" 2>/dev/null; do
+  if [[ ",${UT_ONLY:-}," == *,kit_review,* ]]; then
+    mapfile -t inputs < <(sed -nE 's/.*uitour: kit (pointer [0-9]+ [0-9]+|keyboard Down)$/\1/p' "$LOG")
+    while [ "$kit_inputs" -lt "${#inputs[@]}" ]; do
+      read -r kind arg1 arg2 <<< "${inputs[$kit_inputs]}"
+      kit_inputs=$((kit_inputs + 1))
+      if [[ "$kind" == pointer ]]; then
+        xdotool mousemove "$arg1" "$arg2" || echo "could not move the pointer"
+      else
+        xdotool key --clearmodifiers Down || echo "could not send the Down key"
+      fi
+    done
+  fi
   mapfile -t lines < <(grep -a 'uitour: still ' "$LOG" | sed -nE 's/.*uitour: still ([a-z]+)\/([a-z0-9_]+) ([0-9]+)x([0-9]+)( (.*))?$/\1 \2 \3 \4/p')
   while [ "$done_lines" -lt "${#lines[@]}" ]; do
     read -r view name sw sh <<< "${lines[$done_lines]}"
