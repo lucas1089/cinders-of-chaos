@@ -326,19 +326,37 @@ DescentShopPage < UIWidget
 
 // ---------------------------------------------------------------- the entry page (the city portal)
 DescentInfoPage < UIWidget
-  DescentWrap
-    id: intro
+  ChaosActivityStage
+    id: descentStage
     anchors.top: parent.top
-    anchors.left: parent.left
+    anchors.left: linesFrame.right
     anchors.right: parent.right
-    color: #b5a68e
-    !text: tr('Eight to twelve rooms of fire below the city. After each room choose one of three boons; take a curse for richer spoils. A fall ends your descent, the boss in the last hall ends it in glory. The deeper you go, the more you carry out.')
+    anchors.bottom: message.top
+    margin: 0 0 8 12
+
+    ChaosKitHeading
+      id: sceneTitle
+      anchors.top: parent.top
+      anchors.left: parent.left
+      anchors.right: parent.right
+      margin: 12 12 0 16
+      font: chaos-splash-20px
+      !text: tr('The Ember Descent')
+
+    DescentWrap
+      id: intro
+      anchors.top: sceneTitle.bottom
+      anchors.left: sceneTitle.left
+      anchors.right: parent.horizontalCenter
+      margin-top: 8
+      color: #f0e4d0
+      !text: tr('Eight to twelve rooms below the city. After clearing a combat, elite or treasure room, choose one of three boons. Take a curse after combat or elite rooms for better spoils. A fall ends the run. Defeat the final boss to finish.')
 
   ChaosKitPanel
     id: linesFrame
-    anchors.top: intro.bottom
+    anchors.top: parent.top
     anchors.left: parent.left
-    anchors.right: parent.right
+    width: 290
     anchors.bottom: craftLine.top
     margin-top: 8
     margin-bottom: 6
