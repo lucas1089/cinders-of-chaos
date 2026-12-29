@@ -83,3 +83,14 @@
  function terminate()
 +  if ChaosLocale then ChaosLocale.watch('skill-window-text', nil) end
    if healthUpdateEvent then
+@@ -644,3 +654,3 @@
+     else
+-        expLabel:setText("Experience")
++        expLabel:setText(tr('Experience'))
+     end
+--- a/modules/game_skills/skills.otui
++++ b/modules/game_skills/skills.otui
+@@ -11,2 +11,3 @@
+   id: nameLabel
++  text-horizontal-auto-resize: true
+   font: $var-cip-font
