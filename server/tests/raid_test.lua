@@ -1885,6 +1885,35 @@ do
 	setMode("off")
 end
 
+-- O1278: the journal of the window has the client id of every orb and unique; the server ids and counts stay
+do
+	local realType, p = ItemType, newCreature({player = true, name = "Reader", level = 900, storage = {}, bag = {}, guid = 77, hp = 1, maxhp = 1, pos = Position(1, 1, 7)})
+	ItemType = function(id) return {getId = function() return id == 8865 and 0 or id end, getName = function() return "item " .. id end, getClientId = function() return id + 700 end} end
+	X.sendJournal(p)
+	ItemType = realType
+	local msg = p.sent[#p.sent]
+	eq(msg.action, "journal", "journal: sent")
+	for i, page in ipairs(msg.data.bosses) do
+		local spoils, uniques = K.spoils(cfg, cfg.bosses[i]).items, {}
+		eq(#page.loot.items, #spoils, page.k .. ": every orb")
+		for n, it in ipairs(page.loot.items) do
+			eq(it.id .. "x" .. it.count .. "/" .. it.clientId, spoils[n].id .. "x" .. spoils[n].count .. "/" .. (spoils[n].id + 700), page.k .. ": server id, count and client id")
+		end
+		for _, u in ipairs(K.uniquesOf(cfg, page.k)) do
+			if u.id ~= 8865 then -- the type this server does not know
+				uniques[#uniques + 1] = (u.id + 700) .. u.name
+			end
+		end
+		local got = {}
+		for n, u in ipairs(page.loot.uniqueItems or {}) do
+			got[n] = u.clientId .. u.name
+		end
+		eq(table.concat(got, ","), table.concat(uniques, ","), page.k .. ": the uniques of the boss with their client ids")
+		eq(#page.loot.uniques, #K.uniquesOf(cfg, page.k), page.k .. ": the names stay as they were")
+	end
+	eq(msg.data.bosses[2].loot.uniqueItems, nil, "no known unique: no field")
+end
+
 -- O774: the city portal opens the window once per approach
 do
 	local K = ChaosRaidCore

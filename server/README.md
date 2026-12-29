@@ -13139,6 +13139,22 @@ hand; the bot does not wear it, and no shop sells a weapon before the Gambler op
 A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
 
+### Loot pictures for the activity windows (O1278)
+
+Four windows can draw what an activity pays. Every field is new and optional; a client that does not know it shows the window as before. `clientId` is the
+item's client (DAT) id, `ItemType:getClientId()`. A type the server does not know gets no field, so no wrong picture. No reward changes.
+
+| Message | Field | From |
+|---|---|---|
+| raid `journal` | `bosses[].loot.items[].clientId`, beside `id` (server id), `n`, `count` | the orbs of `raid_config.lua` |
+| raid `journal` | `bosses[].loot.uniqueItems` `[{clientId, name}]`, beside the names in `uniques` | `K.uniquesOf` |
+| Slaughtering Grounds `info` | `rewardItems` `[{clientId, name}]` by level | the uniques with `grounds = true` in `chaos_unique_items.lua`: nothing else brings them |
+| Ember Descent `info` | `rewardItems` `[{clientId, name, everyDepth}]`, then `[{clientId, name, minDepth, rare}]` | `cfg.rewards.orbs`, `cfg.rewards.uniques` |
+| Infinity Tower | `topRewards[].items[].clientId`, beside `name`, `count` | the season chests |
+
+The grounds' list holds all eight, whatever the character's level; a card holds only the ones of its level (`X.giftPool`), and a rolled or set piece is not in
+the list. With the gifts off there is no list. The four `boards` stay.
+
 ### The potions, flees and area spells of a melee story bot (O1300)
 
 In the 85 minutes of 2026-12-29 (three classes, the published map) the Warrior ended with 2 of 6 targets. It drank 14 health potions a minute in the
