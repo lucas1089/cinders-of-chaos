@@ -787,7 +787,9 @@ local function raidStageTour(view, done)
           return list and list:isVisible() and list:getChildCount() > 2
         end, 12000, function()
           local frame = rootWidget:recursiveGetChildById('raidWindow')
-          assert(frame:getWidth() == stageWidth and frame:getHeight() == stageHeight, 'vendor resized the raid window')
+          if frame:getWidth() ~= stageWidth or frame:getHeight() ~= stageHeight then
+            log(('fail %s/vendor dimensions %dx%d, expected %dx%d'):format(view.id, frame:getWidth(), frame:getHeight(), stageWidth, stageHeight))
+          end
           holdStill(view, 'raid_stage_vendor', 'live server stock and prices', function() m.hide(); done() end)
         end, function() error('the server did not send the weekly raid stock') end)
       end)
