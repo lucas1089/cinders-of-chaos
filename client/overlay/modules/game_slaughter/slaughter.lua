@@ -226,7 +226,11 @@ local function drawWindow()
     tab:setText(b.name())
     tab:setChecked(b.key == board)
   end
-  window:getChildById('hint'):setText(L.boardHint(info, board))
+  window:getChildById('hint'):setTooltip(L.boardHint(info, board))
+  local columns = window:getChildById('rankingColumns')
+  local byTime = board:find('_time', 1, true) ~= nil
+  columns:getChildById('rankingValue'):setText(byTime and tr('Time') or tr('Wave'))
+  columns:getChildById('rankingTime'):setVisible(not byTime)
   local list = window:getChildById('list')
   list:destroyChildren()
   local rows = L.boardRows(info, board)

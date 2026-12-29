@@ -22,11 +22,13 @@ ChaosEndlessActivityStage < ChaosActivityStage
     phantom: true
 
 ChaosEndlessStageTitle < ChaosKitHeading
-  font: chaos-dungeon-title-40px
-  height: 48
+  font: chaos-splash-20px
+  height: 30
+
+ChaosEndlessPrimaryAction < ChaosKitPrimaryButton
+  font: chaos-heading-14px
   $mobile:
-    font: chaos-splash-20px
-    height: 30
+    font: chaos-heading-14px
 
 ChaosEndlessStageLead < ChaosKitCaption
   color: #e3c04f

@@ -361,7 +361,7 @@ local function onInfo(d)
   for i, name in ipairs(marks) do
     local mark = g_ui.createWidget('DescentRoomMark', track)
     mark:setText(name)
-    if i == #marks then mark:setBackgroundColor('#5a3c2a') end
+    if i == #marks then mark:setBackgroundColor('#4d4237') end
   end
   local function fitTrack()
     if track:isDestroyed() then return end
