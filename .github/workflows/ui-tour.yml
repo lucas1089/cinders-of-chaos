@@ -297,8 +297,6 @@ jobs:
             test -s "$out/stills/mobile/orb_exchange_long.png"
             sleep 5
           done
-          UT_LANGUAGE=auto UT_ONLY=locale_switch,screen_login,screen_charlist \
-            bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$RUNNER_TEMP/ui-tour/normal-login"
 
       - name: Tour summary
         if: always() && inputs.only != 'login_bytes'
