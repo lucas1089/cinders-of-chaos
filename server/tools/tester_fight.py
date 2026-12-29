@@ -141,6 +141,22 @@ def reach_of(info):
     return info['size'] if info.get('size') is not None and info.get('shape') != 'single' else base
 
 
+AREA_OWN = {'kah grund krak': 2}   # words -> tiles round the caster its script reaches (ground_slam.lua, AREA_CIRCLE2X2); the client's table says 1
+
+
+def in_reach(rotation, data, foes):
+    """O1300: a melee class's rotation without the spells round itself that would hit nobody: no monster it can see stands in their reach. The
+    Warrior of 2026-12-29 cast ten a minute among archers four tiles off, at 0 damage. `foes` None (no fresh look): as it is"""
+    if foes is None:
+        return list(rotation)
+    near = min([f.get('dist', 99) for f in foes if not f.get('unseen')], default=99)
+
+    def hits(s):
+        info = data.get(s['words']) or {}
+        return s.get('group') != 'attack' or info.get('shape') != 'around' or near <= (AREA_OWN.get(s['words']) or reach_of(info))
+    return [s for s in rotation if hits(s)]
+
+
 def spell_value(spell, info, foes, target, book=None):
     """what one cast does: the hits it lands, each worth 1 - resistance / 100 (a weak spot counts more)"""
     if target is None:

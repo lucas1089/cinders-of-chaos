@@ -3637,6 +3637,9 @@ class TesterBot(LT.Bot):
         if TC.HIT_RE.search(text):
             self.hit_at = time.monotonic()   # O1009: a hit taken, the fight the mana rules ask for
             self.hits = TC.hit_push(getattr(self, 'hits', None), self.hit_at, text)   # O1010: who and how hard, for the flee line
+            if self.hits and self.hits[-1][0] == self.hit_at and TC.HIT_RE.search(str(text)):   # O1300: by monster (TWW.kinds_now)
+                hurt = self.__dict__.setdefault('hurt_by', {})
+                hurt[self.hits[-1][2].lower()] = hurt.get(self.hits[-1][2].lower(), 0) + self.hits[-1][1]
         del self.recent[:-60]
         kind, detail = TC.classify(text)
         if self.grun is not None and kind != 'helper':
@@ -4063,6 +4066,8 @@ class TesterBot(LT.Bot):
         """O695: one more of `kind` in the bot's tally: cast:attack / cast:heal / cast:support / potion:health / potion:mana, refused:<kind of TC.FAILURES>,
         beat:no_spell (a beat the rotation had no ready spell it could pay), beat:held (an attack held for a heal). Cheap, always on, TEST ONLY bots"""
         self.tally[kind] = self.tally.get(kind, 0) + n
+        if kind == 'potion:health':
+            self.drinks = TC.drink_push(getattr(self, 'drinks', None), time.monotonic())   # O1300
 
     def keep_alive(self, now):
         """heal by spell under 60 %, by potion (hotkey: use with creature at 0xFFFF on its own id) under 40 %; under
@@ -4287,7 +4292,10 @@ class TesterBot(LT.Bot):
         if self.rotation and not TC.hold_attack(self.health, self.heal, healed or (
                 self.heal and can_heal and self.ready.get('heal', 0) <= now and self.ready.get(self.heal['group'], 0) <= now)) \
                 and not TC.heal_first_hold(self.health, self.heal_first, self.heal, healed, pot_ready):   # O663: the heal on cooldown, the attack goes
-            spell = LT.next_spell(self.fight_rotation(foes, now), self.ready, now, mana=available)
+            attacks = self.fight_rotation(foes, now)
+            if story and role == 'melee' and foes is not None:
+                attacks = FT.in_reach(attacks, FIGHT['data'], [f for f in foes.get('foes') or () if isinstance(f, dict)])   # O1300
+            spell = LT.next_spell(attacks, self.ready, now, mana=available)
             if spell:
                 self.say(spell['words'])
                 self.mark_act('spell ' + spell['words'])

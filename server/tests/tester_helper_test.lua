@@ -821,6 +821,19 @@ do -- O1190: "!tester xp": the bonuses of the day and what the bot's own kills g
 	check(a:find('"kills":2', 1, true) and a:find('"base":250', 1, true) and a:find('"got":400', 1, true), "xp: only its monster kills: " .. a)
 	check(a:find('"stage":180', 1, true) and a:find('"name":"Blood Moon","xp":1.5', 1, true) and a:find('"name":"Loot Frenzy","xp":1', 1, true)
 		and a:find('"name":"Weekend Ritual","xp":1.25', 1, true), "xp: the stage and the events: " .. a)
+	do -- O1300 (v102): the kills by monster, for the story bots only
+		local realStory = H.storyWalk
+		local chit = {isMonster = function() return true end, getName = function() return "Chitterkin" end}
+		T.xpGot(tester, chit, 100, 50)
+		T.xpGot(tester, chit, 100, 50)
+		H.storyWalk = function() return false end
+		talks["!tester"].onSay(tester, "!tester", "xp")
+		check(not last(tester):find('"by"', 1, true), "xp: no list outside the story: " .. last(tester))
+		H.storyWalk = function() return true end
+		talks["!tester"].onSay(tester, "!tester", "xp")
+		check(last(tester):find('"by":{"chitterkin":2}', 1, true), "xp: the kills by monster: " .. last(tester))
+		H.storyWalk = realStory
+	end
 	local stranger = creature(990, "Somebody", {})
 	stranger.getGuid = function() return 5 end
 	T.xpGot(stranger, mon, 300, 100)
