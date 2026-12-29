@@ -1,0 +1,10 @@
+// The same PT Sans bitmap and spacing as verdana-11px-rounded, with the first two rows left visible.
+Font
+  name: verdana-11px-rounded-full-height
+  texture: chaos/chaos-ui-soft-13px
+  height: 16
+  glyph-size: 16 16
+  first-glyph: 32
+  y-offset: 0
+  spacing: -2 -3
+  space-width: 6

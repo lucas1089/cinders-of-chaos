@@ -2560,10 +2560,10 @@ local function vendorView(guid, player)
 			if ok and F and F.gearMods and ChaosItemMods then
 				for _, m in ipairs(F.gearMods(o, ChaosItemMods)) do
 					local text = F.modText(m)
-				if player and ChaosItemDescI18n and Chaos.tx then
-					text = ChaosItemDescI18n.translate(text, function(key) return Chaos.tx(player, key) end)
-				end
-				e.mods[#e.mods + 1] = text .. " (T" .. m.tier .. ")"
+					if player and ChaosItemDescI18n and Chaos.tx then
+						text = ChaosItemDescI18n.translate(text, function(key) return Chaos.tx(player, key) end)
+					end
+					e.mods[#e.mods + 1] = text .. " (T" .. m.tier .. ")"
 				end
 			end
 			local it = ItemType(o.id)
