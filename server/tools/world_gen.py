@@ -2459,6 +2459,12 @@ def main(argv):
         except world_extras.ExtraError as e:
             print('ERROR sent maps: %s' % e)
             return 1
+        import world_fixed      # O1290: the Memorial's plaza, the Chronicle's areas, the Idle Hall
+        try:
+            world_fixed.join(world, paths, log=log)
+        except world_fixed.FixedError as e:
+            print('ERROR fixed areas: %s' % e)
+            return 1
     print_summary(world, log)
     for k in sorted(paths):
         if isinstance(paths[k], list):

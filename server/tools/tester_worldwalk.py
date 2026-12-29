@@ -70,6 +70,14 @@ NEAR_BOSS = 9          # tiles from a boss spot: the edge of its room is reached
 WP_NEAR = 1            # tiles from a waypoint of a route that count as there
 REPLANS = 2            # routes planned in one walk (the second from where the first ended)
 LAND = 2               # tiles from a portal's destination that count as its landing
+# O1240: the portals of the systems on the first city's square (campaign_square.py PORTALS, O1216) and what proves each one answers:
+# 'moved' it led the bot away, 'text' it said why not (a tester of no guild), an opcode name its window came. The others stand only while
+# their event runs, so the walk proves the way to their bay and takes whatever stands there
+COURT = {'hideout': ('moved',), 'memorial': ('moved',), 'guildhall': ('moved', 'text'), 'descent': ('descent',), 'raid': ('raid',)}
+COURT_FIGHT = re.compile(r'right after a fight|logo após uma luta', re.I)   # hideout.lua: a character that fought a moment ago waits
+COURT_WAITS, COURT_WAIT = 5, 20     # that many times, seconds each: the fight of the way (config.lua pzLocked, 60 s) is over after it
+COURT_OPS = ('descent', 'raid')   # testers.py on_extended counts the messages of these on bot.ext_seen
+HALL_LAND = 20         # the hall of the roulettes is 39 x 18 tiles: how far from its way back the portal may land
 FINISH = 18             # tiles from the goal on its floor where the last tiles go by `path pos` (the helper's TOWARD.near is 16)
 SETTLE = 2.5           # seconds after a step onto a hole, a portal or a gate
 ANSWER = 8.0           # seconds to wait for the helper
@@ -290,7 +298,7 @@ TEMPLE_NEAR = 12       # O1008: tiles round a city temple (its room and plaza) w
 TEMPLE_FAR = 60        # O1008: a target farther than this from the temple the bot stands in is not walked from there (a skip of
                        # three flees left the bot in the Brenmoor temple, its anchor moved there, and the next walk was 1500-3900 tiles)
 NOISE = re.compile(r'you gained \d+|you healed|hit points|\bmana\b|protection zone|you are exhausted|you advanced|loot of', re.I)
-KINDS = ('temple', 'npc', 'portal', 'zone', 'boss', 'hole', 'cave', 'ladder', 'gate', 'stairs')
+KINDS = ('temple', 'npc', 'portal', 'court', 'zone', 'boss', 'hole', 'cave', 'ladder', 'gate', 'stairs')
 
 
 # ------------------------------------------------------------------------------------------------ the installed world
@@ -386,6 +394,24 @@ def _links_of(man):
     return out
 
 
+def court_targets(rid, places, temple):
+    """O1240: the portals of the first city's square, then the one to the hall of the roulettes and, from inside it, the one back"""
+    out = []
+    spots = (places.get('portal.court') or {}).get('spots') or {}
+    for name in sorted(spots):
+        if pos(spots[name]):
+            out.append(target('%s:court:%s' % (rid, name), 'court', rid, pos(spots[name]), 'portal of the square: %s' % name,
+                              answers=list(COURT.get(name) or ()), back=list(temple)))
+    hall = places.get('portal.roulettes') or {}
+    gate, back = pos(hall.get('gate')), pos(hall.get('back'))
+    if gate and back:
+        out.append(target('%s:portal:roulettes' % rid, 'portal', rid, gate, 'portal to the hall of the roulettes', to=list(back),
+                          lands=[list(back)], land=HALL_LAND, back=list(back)))
+        out.append(target('%s:portal:roulettes_back' % rid, 'portal', rid, back, 'portal back from the hall of the roulettes',
+                          to=[gate[0], gate[1] + 1, gate[2]], back=list(temple), after=True))
+    return out
+
+
 def plan(world):
     """[{'id', 'kind', 'name', 'start': (x, y, z), 'targets': [...]}] in the order a person meets them; every target has key, kind, region,
     x, y, z, n and what its kind needs (to: a portal's destination; from / to: a gate's sides; below: a hole's floor)"""
@@ -421,6 +447,8 @@ def plan(world):
                 lands = lands_of.get(p.get('target')) if p.get('kind', 'zone') == 'zone' else None
                 ts.append(target('%s:portal:%s' % (rid, p.get('target')), 'portal', rid, pos(p['at']), 'portal to %s' % p.get('target'),
                                  to=list(pos(p['to'])), back=list(temple), lands=lands or [list(pos(p['to']))]))
+        if not regions:
+            ts += court_targets(rid, camp.get('places') or {}, temple)
         npcs = [t for t in ts if t['kind'] == 'npc']
         for t in npcs:   # O995: the other NPCs near it, for the nearest-NPC rule of a greeting (chaos_npc_focus.lua)
             t['others'] = [[o['x'], o['y'], o['n']] for o in npcs if o is not t and o['z'] == t['z']
@@ -3412,7 +3440,7 @@ def weight(region):
     """the walk a region asks, in plain units: a target, more for one that crosses a floor or a long way"""
     w = 0
     for t in region['targets']:
-        w += {'stairs': 6, 'zone': 3, 'boss': 3, 'gate': 3, 'portal': 2}.get(t['kind'], 1)
+        w += {'stairs': 6, 'zone': 3, 'boss': 3, 'gate': 3, 'portal': 2, 'court': 2}.get(t['kind'], 1)
     return w
 
 
@@ -4238,14 +4266,18 @@ async def go_back(io, state, at, why):
     return None
 
 
-def heard_since(io, n0):
+def heard_since(io, n0, skip=(), first=None):
     """O991: the newest server text the bot read after its counter stood at n0 ('' when none): a refused
     portal or hole (campaign.lua X.enter: every copy full, a sealed act) sends the bot back beside it with a
-    line that says why, and the report row carries it. O995: the texts are the bot's (io.bot.recent), not the io's: the rows of
+    line that says why, and the report row carries it. `first`: a pattern whose newest line goes before every other text. O995: the texts are the bot's (io.bot.recent), not the io's: the rows of
     live run 48980742083 never carried a server line"""
     b = bot_of(io)
     recent, n = getattr(b, 'recent', None) or [], getattr(b, 'recent_n', 0) or 0
-    new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and TC.classify(x)[0] != 'helper']
+    new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and x.strip() not in skip and TC.classify(x)[0] != 'helper']
+    if first is not None:
+        for text in reversed(new):
+            if first.search(text):
+                return text.strip()[:140]
     # O999: a refusal line first: potion, spell and experience texts of the same seconds hid it in live run 49034546621
     for text in reversed(new):
         if TC.classify(text)[0] not in ('xp', 'loot', 'sold', 'advance') and not NOISE.search(text):
@@ -4351,14 +4383,16 @@ async def judge(io, ex, state, t, t0=None):
         after = await where(io)
         dest = tuple(t['to'])
         lands = [tuple(q) for q in t.get('lands') or [t['to']]]
-        ok = after is not None and any(after[2] == q[2] and cheb(after, q) <= LAND for q in lands)
+        ok = after is not None and any(after[2] == q[2] and cheb(after, q) <= t.get('land', LAND) for q in lands)
         why = '' if ok else said(io, n0)
         if not ok and not (t0 is not None and fled_since(io, t0)):
             TE.add_finding(state['explore'], 'a portal did not lead to its destination', (t['x'], t['y'], t['z']),
                            '%s: landed %s' % (t['n'], after), ex.name)
         await go(io, state, t['back'], 'world walk: back to the portal room after a portal')
         return ('ok', '') if ok else ('fail', 'landed at %s, not within %d of %s%s%s' % (
-            after, LAND, list(dest), ' or the start of another copy of its zone' if len(lands) > 1 else '', why))
+            after, t.get('land', LAND), list(dest), ' or the start of another copy of its zone' if len(lands) > 1 else '', why))
+    if k == 'court':
+        return await judge_court(io, ex, state, t, t0)
     if k == 'gate':
         return await judge_gate(io, ex, state, t)
     if k in ('zone', 'temple', 'boss'):
@@ -4369,6 +4403,51 @@ async def judge(io, ex, state, t, t0=None):
                 TE.add_finding(state['explore'], 'the bot stands on no ground', here, t['n'], ex.name)
                 return 'fail', 'on no ground'
     return 'ok', ''
+
+
+def court_seen(io):
+    seen = getattr(bot_of(io), 'ext_seen', None) or {}
+    return {op: seen.get(op, 0) for op in COURT_OPS}
+
+
+def portal_labels(server=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))):
+    """the orange words over the city portals (cityportals_config.lua), in English and pt-BR: the bots read them like any server text, and
+    they come every few seconds, so they are no answer to a step (the city test of 2026-12-29 took them for one)"""
+    chaos = os.path.join(server, 'data', 'scripts', 'chaos')
+    with open(os.path.join(chaos, 'cityportals_config.lua'), encoding='utf-8') as f:
+        out = set(re.findall(r'\blabel = "([^"]+)"', f.read()))
+    with open(os.path.join(chaos, 'i18n_strings.lua'), encoding='utf-8') as f:
+        text = f.read()
+    for en in sorted(out):
+        out.update(re.findall(r'\["%s"\] = "([^"]+)"' % re.escape(en), text))
+    return frozenset(out)
+
+
+async def judge_court(io, ex, state, t, t0=None):
+    """O1240: a step onto a portal of the square. One that always stands must answer as COURT says; the bay of an event's portal is
+    empty while the event is not on, so there the way to it is the whole question"""
+    answers = t.get('answers') or ()
+    labels = portal_labels()
+    for k in range(COURT_WAITS + 1):
+        n0, seen = heard_n(io), court_seen(io)
+        if not await step_on(io, (t['x'], t['y'], t['z']), STEP_TRIES, state):
+            return 'fail', 'no step onto the portal from where the walk ended'
+        after = await where(io)
+        moved = after is not None and (after[2] != t['z'] or cheb(after, (t['x'], t['y'], t['z'])) > LAND)
+        now, text = court_seen(io), heard_since(io, n0, labels, COURT_FIGHT)   # O1290: any later text hid the refusal, and the bot did not wait
+        got = {'moved': moved, 'text': bool(text)}
+        got.update((op, now[op] > seen[op]) for op in COURT_OPS)
+        ok = not answers or any(got[a] for a in answers)
+        if ok or k == COURT_WAITS or not COURT_FIGHT.search(text) or (t0 is not None and fled_since(io, t0)):
+            break
+        state['court_waits'] = state.get('court_waits', 0) + 1
+        await io.sleep(COURT_WAIT)
+    if not ok and not (t0 is not None and fled_since(io, t0)):
+        TE.add_finding(state['explore'], 'a portal of the square did not answer', (t['x'], t['y'], t['z']), t['n'], ex.name)
+    if moved:
+        await go(io, state, t['back'], 'world walk: back to the city after a portal of the square')
+    return ('ok', '') if ok else ('fail', 'no answer (%s) after the step, the bot at %s%s' % (
+        ' or '.join(answers), after, '; the server said: %s' % text if text else ''))
 
 
 async def judge_gate(io, ex, state, t):
@@ -4658,7 +4737,7 @@ async def walk_region(io, ex, state, region, again=0, keys=None):
     done = [t for t in region['targets'] if t['key'] in book]
     # the region's start, or after a new login the last target done in it (the walk from there on is still on foot)
     start = (done[-1]['x'], done[-1]['y'], done[-1]['z']) if done else tuple(region['start'])
-    if done and done[-1]['kind'] == 'boss' and done[-1].get('back'):
+    if done and done[-1]['kind'] in ('boss', 'portal', 'court') and done[-1].get('back'):
         start = tuple(done[-1]['back'])
     if here is None or here[2] != start[2] or cheb(here, start) > 3:
         await go_back(io, state, start, 'world walk: to the start of %s' % region['id'])
@@ -4717,7 +4796,7 @@ async def recheck_skips(io, ex, state, regions):
             bot.world_guard = True
             recheck_of(state, t['key'])['walks'] += 1
             j = i - 1 if t['kind'] == 'cave' and i and region['targets'][i - 1]['kind'] == 'hole' else i   # a cave is entered by its hole
-            before = region['targets'][j - 1] if j and region.get('kind') != 'city' else None
+            before = region['targets'][j - 1] if j and (region.get('kind') != 'city' or t.get('after')) else None
             start = region['start'] if before is None else before.get('back') or (before['x'], before['y'], before['z'])
             if not await walk_region(io, ex, state, dict(region, start=tuple(start), targets=region['targets'][j:i + 1]), again=RECHECK_ROUND):
                 return False
@@ -4964,7 +5043,7 @@ def hold(router, regions, only=()):
                 here = (goal[0], goal[1], t['below'])
             elif t['kind'] == 'ladder':
                 here = goal
-            elif t['kind'] in ('portal', 'boss') and t.get('back'):
+            elif t['kind'] in ('portal', 'court', 'boss') and t.get('back'):
                 here = tuple(t['back'])
             else:
                 here = path[-1]
@@ -5022,7 +5101,7 @@ def walk_offline(router, regions, only=(), start=None, creatures=None):
                 goal = (t['x'], t['y'], t['z'])
                 if t['kind'] == 'hole':
                     io.pos = (goal[0], goal[1], t['below'])
-                elif t['kind'] in ('portal', 'boss') and t.get('back'):
+                elif t['kind'] in ('portal', 'court', 'boss') and t.get('back'):
                     io.pos = tuple(t['back'])
                 elif t['kind'] in ('ladder', 'gate') or how != 'foot':
                     io.pos = tuple(t['to']) if t['kind'] == 'gate' else goal   # the step after a fail: the TEST ONLY go to the target

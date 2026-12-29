@@ -10,6 +10,8 @@
 --                       client's panel shows the table's 100-1300%
 --                       weekly = {label, theme, seed, current, resetIn, boards}: the Weekly Challenge (weekly_challenge.lua)
 --                       chestUpTo = N: the boss chest opens for who enters up to level N; absent: no limit
+--                       bossName = "Forgewarden Kharzun": the boss as the game names it (English, UTF-8); absent: no known boss
+--                       chestGold = {six numbers}: the gold of the boss chest at difficulty 1-6; absent: no chest with gold
 --                     solo / group {id,diff,top=[{name,time,self?}]}      (time in ms)
 --                     queue {id,joined}   stopQueue   queueUpdate {id,queue,estimated}
 --                     prepare            start {boss,left,duration,objectives,need}
@@ -442,6 +444,29 @@ local function bossLootPanel(extra)
 	return loot
 end
 
+-- the boss's name as the game shows it: its own name (areagen.lua), else its monster's; nil when the server has no such monster
+local function bossShown(extra)
+	if extra.bossShown then
+		return extra.bossShown
+	end
+	local name = extra.bossType or extra.bossName
+	local mt = name and MonsterType and MonsterType(name)
+	local shown = mt and mt.getName and mt:getName()
+	return shown and shown ~= "" and shown or nil
+end
+
+-- the gold AG.giveChest pays at each difficulty, by the same rule (DIFF.chest); nil without a chest or without gold in it
+local function chestGold(chest)
+	if not chest or (chest.gold or 0) <= 0 then
+		return nil
+	end
+	local out = {}
+	for i = 1, #DIFF.levels do
+		out[i] = DIFF.chest(chest, i).gold
+	end
+	return out
+end
+
 local function dungeonPayload(player, id, dg)
 	local extra = extraOf(id)
 	local progress = loadProgress(player:getGuid(), id)
@@ -471,7 +496,10 @@ local function dungeonPayload(player, id, dg)
 		-- the Weekly Challenge (weekly_challenge.lua): {label, theme, seed, current, resetIn, boards} (old clients ignore it)
 		weekly = extra.weeklyInfo and extra.weeklyInfo(player) or nil,
 		-- the highest level at the entry that still gets the boss chest (areagen_config.lua chest.upTo); nil: no limit
-		chestUpTo = extra.chestUpTo
+		chestUpTo = extra.chestUpTo,
+		-- old clients ignore both
+		bossName = bossShown(extra),
+		chestGold = chestGold(extra.chest)
 	}
 end
 

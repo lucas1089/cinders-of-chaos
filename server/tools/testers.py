@@ -3790,6 +3790,10 @@ class TesterBot(LT.Bot):
             return
         if not isinstance(msg, dict):
             return
+        for name in TWW.COURT_OPS:   # O1240: the windows the portals of the city square open
+            if op == self.args.ops.get(name):
+                seen = self.__dict__.setdefault('ext_seen', {})
+                seen[name] = seen.get(name, 0) + 1
         if getattr(self, 'trade_ext', None) is not None and self.walking():
             self.trade_ext(op, msg)   # O805: the market wallet and the sale toast
         for name in ('groundLoot', 'lootfilter'):   # O678: the explode, tiles and beam messages the loot burst check reads

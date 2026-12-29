@@ -203,7 +203,8 @@ local function renderBook(b)
   end
   local s = p.statsFrame
   local unit = V.assetName(meta, quote)
-  s.lastCaption:setText(tr('Last price per %s', V.shortName(meta, base)))
+  s.lastCaption:setText(tr('Last price'))
+  s.lastCaption:setTooltip(tr('Last price per %s', V.assetName(meta, base)))
   s.lastValue:setText(b.last and (V.priceText(b.last) .. ' ' .. unit) or tr('No trades yet'))
   local ct, cc = V.changeText(b.change)
   s.changeValue:setText(tr('24h change: %s', ct))
@@ -247,8 +248,9 @@ local function selectBase(key)
   for _, w in ipairs(orbWidgets) do w:setChecked(w.key == key) end
   fillQuotes()
   local f = window.bookPanel.formFrame
-  f.qtyUnit:setText(V.shortName(meta, base))
-  f.priceUnit:setText(V.shortName(meta, quote) .. ' ' .. tr('each'))
+  f.qtyEdit:setTooltip(V.assetName(meta, base))
+  f.priceUnit:setText(quote == V.GOLD and V.assetName(meta, quote) or '')
+  f.priceEdit:setTooltip(tr('Price per %s in %s', V.assetName(meta, base), V.assetName(meta, quote)))
   window.bookPanel.pairLabel:setText(string.format('%s / %s', V.assetName(meta, base), V.assetName(meta, quote)))
   updateWallet()
   updatePreview()
@@ -491,7 +493,8 @@ function init()
     if updating or not data then return end
     quote = data
     setIcon(p.quoteIcon, quote)
-    p.formFrame.priceUnit:setText(V.shortName(meta, quote) .. ' ' .. tr('each'))
+    p.formFrame.priceUnit:setText(quote == V.GOLD and V.assetName(meta, quote) or '')
+    p.formFrame.priceEdit:setTooltip(tr('Price per %s in %s', V.assetName(meta, base), V.assetName(meta, quote)))
     updateWallet()
     updatePreview()
     requestBook()
