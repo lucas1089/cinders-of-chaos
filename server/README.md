@@ -12491,6 +12491,16 @@ aims at the bot too: it steps back at `STORY_SWARM` = 8, or at 3 with its pool a
 is hit, and takes no step on with three or more on it, except after `STORY_HOLDS` = 3 fights in a row that made them no fewer.
 Not covered: a stair that ends inside a nest, since the trail of a new floor is empty.
 
+**No Christmas event (O1301).** The matrix sets `UL_XMAS=off`: the run's own copy of `xmas_decor_config.lua` gets `C.mode = "off"`
+(`live_switches.py xmas SERVER_DIR off`), so the Christmas monsters, which the beta will not have, give no bot any experience. A run whose switch did
+not take stops. The game keeps its date window.
+
+**The login line (O1303).** `live_testers.sh` shows the bots' console only at the end, so a wrongly prepared run could not be cancelled early. Now each
+bot's first login is one line in the job log at once: `bot login: Tester Aa, Warrior, level 15, hand: Hatchet of the First Winter (item 8601), expected
+unique: yes`. The hand is read on the server when the bot logs in (`tester_helper.lua` `T.hand`, helper v103). In Act I of the story (`LT_STORY_ACT=1`,
+`testers.py --need-unique`) a bot without its first unique in the hand, or one whose helper does not answer in 90 s, stops the run: the job fails with
+`Act I: a bot does not hold its first unique` and that bot's line, and the report is still written. The bots play as before.
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".
@@ -13138,6 +13148,22 @@ it had no target, by reason. A line "loot weapon"
 hand; the bot does not wear it, and no shop sells a weapon before the Gambler opens at 40. The line of a last-resort flee has the numbers of its rule: peak of 3 s, mean of 10 s, cure, most health, health potions.
 A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
+
+### Loot pictures for the activity windows (O1278)
+
+Four windows can draw what an activity pays. Every field is new and optional; a client that does not know it shows the window as before. `clientId` is the
+item's client (DAT) id, `ItemType:getClientId()`. A type the server does not know gets no field, so no wrong picture. No reward changes.
+
+| Message | Field | From |
+|---|---|---|
+| raid `journal` | `bosses[].loot.items[].clientId`, beside `id` (server id), `n`, `count` | the orbs of `raid_config.lua` |
+| raid `journal` | `bosses[].loot.uniqueItems` `[{clientId, name}]`, beside the names in `uniques` | `K.uniquesOf` |
+| Slaughtering Grounds `info` | `rewardItems` `[{clientId, name}]` by level | the uniques with `grounds = true` in `chaos_unique_items.lua`: nothing else brings them |
+| Ember Descent `info` | `rewardItems` `[{clientId, name, everyDepth}]`, then `[{clientId, name, minDepth, rare}]` | `cfg.rewards.orbs`, `cfg.rewards.uniques` |
+| Infinity Tower | `topRewards[].items[].clientId`, beside `name`, `count` | the season chests |
+
+The grounds' list holds all eight, whatever the character's level; a card holds only the ones of its level (`X.giftPool`), and a rolled or set piece is not in
+the list. With the gifts off there is no list. The four `boards` stay.
 
 ### The potions, flees and area spells of a melee story bot (O1300)
 
@@ -51129,4 +51155,15 @@ The base monster `Troll Legionnaire` stays invisible 4 seconds instead of 20 (ow
   targetdistance, damage, health and loot stay. Colossal Ice Monkey and Shadowreaper stay as they were.
 - A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
 - Test: `python3 -I server/tools/patch_troll_invisibility_test.py`. CI also runs the step twice on the real base file.
+- A server gets it at its next update and restart. Not seen in a client yet.
+
+## Act I target distance (O1302) (`tools/patch_act1_targetdistance.py`, install step `act1targetdistance`)
+
+The `Troll Legionnaire` and the `Chitterkin` keep 2 tiles off instead of 4 (owner's approval, 2026-12-29, for the beta).
+Measured with test bots of three classes in Act I only.
+
+- Only `<flag targetdistance>` of the two base monsters changes. Attacks, speed, health and loot stay. It is the monster type,
+  so it holds everywhere the two spawn.
+- A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
+- Test: `python3 -I server/tools/patch_act1_targetdistance_test.py`. CI also runs the step twice on the real base files.
 - A server gets it at its next update and restart. Not seen in a client yet.

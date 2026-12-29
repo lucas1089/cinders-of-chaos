@@ -70,6 +70,12 @@ local function clientIdOf(id)
 	return it and it:getId() ~= 0 and it:getClientId() or id
 end
 
+-- nil for an item the server does not know: no picture instead of a wrong one (O1278)
+local function itemClientIdOf(id)
+	local it = ItemType(id)
+	return it and it:getId() ~= 0 and it:getClientId() or nil
+end
+
 local function loadPlayerRow(guid, season)
 	db.query("INSERT IGNORE INTO `" .. T .. "` (`player_id`, `season`) VALUES (" .. guid .. ", " .. season .. ")")
 	local rows = Chaos.select(
@@ -150,7 +156,7 @@ local function buildPayload(player)
 		playerPoints = row.points,
 		milestones = milestones,
 		rankings = rankings,
-		topRewards = cfg.seasonEnd and K.topRewards(cfg.seasonEnd, clientIdOf) or nil,
+		topRewards = cfg.seasonEnd and K.topRewards(cfg.seasonEnd, clientIdOf, itemClientIdOf) or nil,
 		floorRewards = floorRewards
 	}
 end

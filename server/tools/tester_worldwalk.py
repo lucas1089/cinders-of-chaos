@@ -3467,6 +3467,29 @@ def start_weapon_text(w, stats=None):
         w['name'], w.get('id'), power, '' if w.get('worn') else '; NOT in the hand: %s' % w.get('why'))
 
 
+LOGIN_LINE = 'bot login: '        # tools/ci/live_testers.sh shows these lines, and no other, in the job log while the bots run
+LOGIN_FAIL = 'bot login FAIL: '
+
+
+def login_line(name, cls, level, hand, weapon, need):
+    """O1303: a bot's first login for the job log -> (line, True when the run may go on). `hand` what it holds now (tester_helper.lua T.hand),
+    `weapon` the first unique the game's rule chose for it (T.firstUnique; only in Act I), `need` True when the run asks for it.
+    Letters, digits and plain signs only: no name can start a second line or a workflow command"""
+    hand, weapon = hand if isinstance(hand, dict) else None, weapon if isinstance(weapon, dict) else {}
+    holds = 'not told by the helper' if hand is None else 'empty' if not hand.get('id') else '%s (item %s)' % (hand.get('name') or '?', hand['id'])
+    good = bool(hand and hand.get('unique') and weapon.get('name') and hand.get('id') == weapon.get('id'))
+    if weapon.get('name'):
+        want = 'expected unique: %s' % ('yes' if good else 'NO, it should be %s (item %s)' % (weapon['name'], weapon.get('id')))
+    elif weapon or need:
+        want = 'expected unique: NO, %s' % (weapon.get('why') or 'the helper named none')
+    else:
+        want = 'expected unique: none in this run'
+    text = '%s, %s, level %s, hand: %s, %s' % (name, cls, level, holds, want)
+    text = re.sub(r"[^\w '.,:()-]", '?', re.sub(':{2,}', ':', text))[:300]
+    ok = good or not need
+    return (LOGIN_LINE if ok else LOGIN_FAIL) + text, ok
+
+
 def gold_text(g):
     """a test_gold as the reports print it"""
     if not isinstance(g, dict):

@@ -460,7 +460,7 @@ class Report(unittest.TestCase):
 
 
 FAKE_TESTERS = r'''
-import json, os, sys
+import json, os, sys, time
 args = sys.argv[1:]
 def opt(k):
     return args[args.index(k) + 1] if k in args else ''
@@ -474,6 +474,17 @@ assert opt('--host') == '127.0.0.1' and opt('--port') == '17171', args
 mode = 'guided' if '--guided' in args else 'worldwalk' if '--worldwalk' in args else 'checks'
 assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
 assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
+assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
+if os.environ.get('FAKE_LOGIN'):
+    print('guard key and other console text')
+    print(os.environ['FAKE_LOGIN'], flush=True)
+    if os.environ.get('FAKE_GATE'):   # the walk goes on until the test saw the line in the job log
+        for _ in range(600):
+            if os.path.exists(os.environ['FAKE_GATE']):
+                break
+            time.sleep(0.1)
+        else:
+            sys.exit(9)
 os.makedirs(os.path.join(state, 'runs'), exist_ok=True)
 os.makedirs(live, exist_ok=True)
 json.dump({'name': 'Tester Aka', 'goal': 'guided'}, open(os.path.join(live, 'Tester Aka.json'), 'w'))
@@ -488,6 +499,8 @@ else:
 json.dump(run, open(os.path.join(state, 'run.json'), 'w'))
 open(os.path.join(state, 'runs', 'run-1.log'), 'w').write('db %s\n' % os.environ.get('CHAOS_DB_PASS'))
 print('run over')
+if 'FAIL' in os.environ.get('FAKE_LOGIN', ''):
+    sys.exit(7)
 '''
 
 
@@ -553,6 +566,37 @@ class Script(unittest.TestCase):
         md = read(os.path.join(out, 'live-testers-report.md'))
         self.assertIn('| FAIL | act:a | zone | Z |', md)
         self.assertIn('## Live tester run (worldwalk)', md)
+
+    def test_login_line_in_real_time(self):
+        """O1303: the line is in the job log while the bots still walk, and nothing else of the console is"""
+        gate, out = os.path.join(self.tmp, 'gate'), os.path.join(self.tmp, 'out')
+        line = 'bot login: Tester Aka, Warrior, level 15, hand: Hatchet (item 8601), expected unique: yes'
+        env = dict(os.environ, LT_TESTERS=self.fake, LT_MINUTES='5', LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1',
+                   WANT_UNIQUE='1', FAKE_LOGIN=line, FAKE_GATE=gate)
+        env.pop('GITHUB_STEP_SUMMARY', None)
+        p = subprocess.Popen(['bash', os.path.join(HERE, 'live_testers.sh'), self.env, out], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+        before = []
+        for row in p.stdout:
+            before.append(row.rstrip('\n'))
+            if row.startswith('bot login'):
+                break
+        self.assertEqual(before[-1], line)
+        self.assertFalse([r for r in before if 'console text' in r], 'only the login line')
+        open(gate, 'w').close()   # the fake bots end only now (exit 9 without it)
+        rest = p.communicate(timeout=120)[0]
+        self.assertEqual(p.returncode, 0, rest)
+
+    def test_no_unique_stops_the_job(self):
+        line = 'bot login FAIL: Tester Aka, Warrior, level 15, hand: jagged sword (item 8602), expected unique: NO, it should be Hatchet (item 8601)'
+        p, out = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', FAKE_LOGIN=line)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn('::error::Act I: a bot does not hold its first unique, so the run stopped early. ' + line, p.stdout)
+        self.assertTrue(os.path.isfile(os.path.join(out, 'live-testers-report.md')), 'the report is still written')
+
+    def test_only_act_one_asks_for_the_unique(self):
+        for env in ({'LT_STORY_ACT': '2'}, {'LT_STORY_ACT': '0'}, {'LT_STORY_ACT': '1', 'LT_ONLY': 'act:a', 'WANT_ONLY': 'act:a'}):
+            p, _ = self.run_script(**dict({'LT_MODE': 'worldwalk', 'LT_ONLY': 'story', 'WANT_ONLY': 'story'}, **env))
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)   # the fake refuses an unasked --need-unique
 
     def test_a_boss_by_name(self):
         p, out = self.run_script(LT_MODE='checks', LT_ONLY='boss_copy_walk', WANT_ONLY='boss_copy_walk', LT_BOSS='caelith', WANT_BOSS='caelith')
@@ -657,6 +701,40 @@ class Workflow(unittest.TestCase):
         self.assertEqual(run('3', '2', testers=''), ('1', False, True))
         self.assertEqual(run('1', '4'), ('1', False, True), 'the default changes nothing')
         self.assertEqual(run('1', '4', kept='3'), ('1', False, True))
+
+    def test_xmas_off(self):
+        # O1301: the matrix plays without the Christmas event, in the run's own copy only, and stops when the switch did not take
+        name = os.path.join('data', 'scripts', 'chaos', 'xmas_decor_config.lua')
+        stock = read(os.path.join(REPO, 'server', name))
+        self.assertIn('C.mode = "auto"', stock, 'the game keeps the date')
+        self.assertIn('          UL_XMAS: "off"', read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml')))
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        fn = 'install_switches() {' + text.split('\ninstall_switches() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
+
+        def run(config, xmas='off'):
+            """(exit code of install_switches, the config afterwards, what it printed)"""
+            with tempfile.TemporaryDirectory() as d:
+                os.makedirs(os.path.join(d, os.path.dirname(name)))
+                if config is not None:
+                    with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+                        f.write(config)
+                script = 'set -euo pipefail\ndie() { echo "$*"; exit 9; }\n%s\ninstall_switches\n' % fn
+                env = dict(os.environ, SERVER=d, WORK=d, REPO=REPO, UL_XMAS=xmas, UL_SWITCH_ON='')
+                p = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True)
+                return p.returncode, read(os.path.join(d, name)) if config is not None else None, p.stdout
+        if bash_runs() and os.name != 'nt':
+            code, after, out = run(stock)
+            self.assertEqual((code, after), (0, stock.replace('C.mode = "auto"', 'C.mode = "off"')), out)
+            self.assertIn('off christmas xmas_decor_config.lua', out)
+            self.assertEqual(run(stock, '')[:2], (0, stock), 'unset: nothing changes')
+            self.assertEqual(run(stock, 'on')[:2], (9, stock), 'only off')
+            for broken in (None, 'C.mod = "auto"\n', 'C.mode = "auto"\nC.mode = "on"\n'):
+                code, after, out = run(broken)
+                self.assertEqual((code, after), (9, broken), 'the run stops: ' + out)
+                self.assertIn('the Christmas event is not off', out)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(LS.main(['xmas', os.path.join(REPO, 'server'), 'off']), 2, 'never the repository')
+            self.assertEqual([LS.main(a) for a in (['xmas'], ['xmas', 'x'], ['xmas', 'x', 'on'])], [2, 2, 2])
 
     def test_campaign_matrix(self):
         # Item 16: one job per story act, 15 Mystic bots each, the report job merges the acts

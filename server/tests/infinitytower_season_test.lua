@@ -166,6 +166,8 @@ do
 	eq(#top, 3, "podium of three")
 	eq(top[1].id, 1746 + 732, "chest look as client id")
 	eq(top[2].name, "Silver Tower Chest", "podium names")
+	eq(top[1].items[1].clientId, nil, "no client id without the item lookup")
+	eq(K.topRewards(cfg.seasonEnd, nil, function() return nil end)[1].items[1].clientId, nil, "an unknown item has no client id")
 	check(top[3].text:find("Orb of Fate", 1, true) ~= nil, "podium tooltip lists the contents")
 end
 
@@ -415,6 +417,12 @@ do
 	check(sent and sent.topRewards and #sent.topRewards == 3, "payload topRewards")
 	eq(sent.topRewards[1].id, 1746 + 732, "podium: chest client id from ItemType")
 	eq(sent.topRewards[3].name, "Copper Tower Chest", "podium names")
+	for place, reward in ipairs(sent.topRewards) do -- O1278: the picture of each content
+		for i, it in ipairs(cfg.seasonEnd.chests[place].items) do
+			eq(reward.items[i].clientId, it.id + 732, "podium " .. place .. ": client id of " .. it.name)
+			eq(reward.items[i].count, it.count, "podium " .. place .. ": the count stays")
+		end
+	end
 	eq(sent.seasonNum, 1, "the payload season (real clock: before the epoch)")
 
 	-- staff command

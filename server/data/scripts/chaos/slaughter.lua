@@ -471,6 +471,44 @@ local function boards()
 	return list
 end
 
+-- O1278: the client (DAT) id of an item type for the window's picture; nil when the server does not know the type
+local function clientIdOf(id)
+	local it = ItemType(id)
+	if not it or not it.getClientId or (it.getId and it:getId() == 0) then
+		return nil
+	end
+	local cid = it:getClientId()
+	return cid and cid > 0 and cid or nil
+end
+
+-- the uniques only the grounds bring (chaos_unique_items.lua `grounds = true`), by level, for the window: {clientId, name}. All of them, whatever the
+-- character's level: a card holds the ones of its level (X.giftPool). nil with the gifts off or none. A unique of another season stays out
+function X.rewardItems(player)
+	local own, out = {}, {}
+	if not cfg.gift.enabled or not (ChaosLoot and ChaosLoot.uniqueList) then
+		return nil
+	end
+	for _, e in ipairs(ChaosLoot.uniqueList() or {}) do
+		local blocked = e.season and ChaosSeason and ChaosSeason.uniqueBlocked and ChaosSeason.uniqueBlocked(e.season, player)
+		if e.grounds and not e.ascended and not blocked then
+			own[#own + 1] = {id = e.id, name = e.name, level = tonumber(e.level) or 0}
+		end
+	end
+	table.sort(own, function(a, b)
+		if a.level ~= b.level then
+			return a.level < b.level
+		end
+		return a.id < b.id
+	end)
+	for _, e in ipairs(own) do
+		local cid = clientIdOf(e.id)
+		if cid then
+			out[#out + 1] = {clientId = cid, name = e.name}
+		end
+	end
+	return #out > 0 and out or nil
+end
+
 function X.info(player)
 	local mine = {}
 	for mode = 0, 1 do
@@ -478,7 +516,8 @@ function X.info(player)
 		mine[mode + 1] = r and {w = r.wave, t = r.wave_time, m = r.mark_time, runs = r.runs} or {w = 0, t = 0, m = 0, runs = 0}
 	end
 	send(player, "info", {min = cfg.minLevel, max = cfg.maxPlayers, bossEvery = cfg.bossEvery, restEvery = cfg.restEvery, mark = cfg.markWave,
-		fall = math.floor(cfg.keepFall * 100), inside = L.runOf[player:getId()] ~= nil, mine = mine, boards = boards(), season = season()})
+		fall = math.floor(cfg.keepFall * 100), inside = L.runOf[player:getId()] ~= nil, mine = mine, boards = boards(), season = season(),
+		rewardItems = X.rewardItems(player)})
 end
 
 -- ------------------------------------------------------------------ leaving a run
