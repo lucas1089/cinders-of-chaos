@@ -755,6 +755,36 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function modeStageTour(view, done)
+  local steps = {
+    {module = 'game_descent', id = 'descentWindow', shot = 'ember_descent_stage', label = 'craftLine',
+      close = 'hideWindow'},
+    {module = 'game_infinitytower', id = 'infinityTowerWindow', shot = 'infinity_tower_stage',
+      label = 'descriptionLabel', close = 'hide'},
+  }
+  local i = 0
+  local function nextMode()
+    i = i + 1
+    local step = steps[i]
+    if not step then return done() end
+    local mod = modules[step.module]
+    mod.toggle()
+    waitFor(function()
+      local w = rootWidget:recursiveGetChildById(step.id)
+      local label = w and w:recursiveGetChildById(step.label)
+      return w and w:isVisible() and label and label:getText() ~= ''
+    end, 12000, function()
+      hideById('howWindow')
+      holdStill(view, step.shot, 'activity stage and its existing controls', function()
+        mod[step.close]()
+        later(250, nextMode)
+      end)
+    end, function() error(step.id .. ' did not open with its description') end)
+  end
+  closeStrayWindows()
+  nextMode()
+end
+
 local function slaughterStageTour(view, done)
   local mod = modules.game_slaughter
   local function window() return rootWidget:recursiveGetChildById('slaughterWindow') end
@@ -1190,6 +1220,9 @@ local function tourView(view, done)
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_stage then return slaughterStageTour(view, done) end
+  if cfg.only and cfg.only.endless_stage then
+    return slaughterStageTour(view, function() modeStageTour(view, done) end)
+  end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
