@@ -12507,6 +12507,8 @@ wore the starter kit of level 1. Now each wears one fixed set for its act and cl
 
 - Each piece is the strongest one that 740 kills an act (the mean of the nine Act I bots of run 52575354806) are expected to drop at least once, counted
   from Act I on, that the class may wear at the act's first level. Of equally strong pieces the commonest is taken.
+- One exception, the Game Designer's: the body armour of the Act IV Warrior and Ranger. The rule gave the magic plate armor (1.03 expected), which about one
+  player in three would still lack; they wear the knight armor (armor 12; 3.4 pieces of armor 12 or more are expected by then).
 - The chances are those of the installed server: the monster files plus the rows of `chaos_class_loot.lua` and `chaos_gear_sets.lua`, weighted by the
   spawns of each act. No boss counts. The story itself pays orbs and gold, no gear.
 - Every piece is plain: no rarity, no modifier (70% of the gear drops are). Some ids are also the base of a unique; the bot gets the ordinary copy.
@@ -12552,13 +12554,13 @@ The prologue and Act I are unchanged. **Results of Acts II to VI from before O13
 | IV | Warrior | weapon | candy axe (28712) | 220 | Seraphiel, Hellflayer, Guardian of Tales (Act III) |
 | IV | Warrior | shield | rift shield (25382) | any | Grimeleech (Act II) |
 | IV | Warrior | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
-| IV | Warrior | armor | magic plate armor (2472) | any | Azure Guard, Hellflayer (Act III) |
+| IV | Warrior | armor | knight armor (2476), the designer's pick | any | Giant Spider (Act I) |
 | IV | Warrior | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
 | IV | Warrior | boots | guardian boots (11240) | 70 | Azure Guard (Act III) |
 | IV | Ranger | weapon | the devileye (8852) | 100 | Hellflayer, Guardian of Tales (Act III) |
 | IV | Ranger | quiver | blightroot quiver (27686) | 200 | Seraphiel, Hellflayer, Brontosaurus (Act III) |
 | IV | Ranger | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
-| IV | Ranger | armor | magic plate armor (2472) | any | Azure Guard, Hellflayer (Act III) |
+| IV | Ranger | armor | knight armor (2476), the designer's pick | any | Giant Spider (Act I) |
 | IV | Ranger | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
 | IV | Ranger | boots | guardian boots (11240) | 70 | Azure Guard (Act III) |
 | IV | Mystic | weapon | venom rod (26757) | 100 | Brontosaurus, Azure Guard, Shadowreaper (Act III) |
