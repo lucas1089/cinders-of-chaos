@@ -269,6 +269,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                later, once, as an introduction (intros.lua; README "Quiet first login (O761)")
   loginlook    tools/patch_base_login_look.py    creaturescripts/scripts/login.lua: the look stored at a logout comes back only when the saved
                look cannot be worn (a ship look); a death left an older session's look there (README "The chosen look survives a relog (O822)")
+  npcbuy       tools/patch_base_npc_buy.py       npc/lib/npcsystem/npchandler.lua: the 0.8 s between two purchases are measured in milliseconds and a
+               purchase that comes sooner is refused with a word (README "Two purchases in a row (O1267)")
   premiumxp    tools/patch_premium_xp.py         events/scripts/player.lua: the stock premium x1.5 experience on green stamina is off, the low
                stamina x0.5 stays; free to play, no experience sold (README "Free to play store (O868)")
   widespellids tools/patch_wide_spell_ids.py     config.lua chaosWideSpellIds = false when the key is missing (the owner's value is kept): 16-bit spell
@@ -1613,6 +1615,13 @@ def step_loginlook(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('loginoutfit') + 1, 'loginlook')  # login.lua: the stored look only for a look that cannot be worn (O822)
+
+
+def step_npcbuy(server, data, ctx):
+    return tool_result(run_tool([tool('patch_base_npc_buy.py'), data], 'patch_base_npc_buy.py'))
+
+
+STEPS.insert(STEPS.index('loginlook') + 1, 'npcbuy')  # npchandler.lua: the wait between two purchases in ms, and said (O1267)
 
 
 def step_premiumxp(server, data, ctx):

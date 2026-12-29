@@ -37797,6 +37797,17 @@ mostrar primeiro como funciona o helper. depois introduza as outras coisas."
   `newplayer` checks it on the wire (O761c): Daily Reward (Login 1) only, no first-hint, outfit or modal window, `closed`, step 1 on 178 with its toast, `mqHelper`,
   step 2. Neither has run live yet.
 
+## Two purchases in a row (O1267, `tools/patch_base_npc_buy.py`, install step `npcbuy`)
+
+The base NPC library (`data/npc/lib/npcsystem/npchandler.lua`, `NpcHandler:onBuy`) keeps 0.8 s between two purchases of a character in
+the trade window, against a flood of requests. It compared `os.time()` values, whole seconds: the second purchase in the same second of
+the clock was dropped without a word (nothing charged, nothing given; QA, 2026-12-28, at Veyra the Apothecary).
+
+The patch measures the 0.8 s in milliseconds (`os.mtime`), per character, in memory. A purchase that comes sooner is still refused, and the NPC
+says "One purchase at a time. Try again in a moment." to that player (Portuguese through `i18n_strings.lua`), at most every 250 ms; the trade
+window shows the line. Sales never had this wait and are as they were. A second run changes nothing; a file without the stock block is
+reported and left alone. Test: `python3 -I server/tools/patch_base_npc_buy_test.py`.
+
 ## The chosen look survives a relog (O822, `tools/patch_base_login_look.py`, install step `loginlook`)
 
 The base `data/creaturescripts/scripts/logout.lua` writes the worn look into the storages 709919-709923 (look type, addons, wings,
