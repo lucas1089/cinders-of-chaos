@@ -30,7 +30,7 @@ server/data/scripts/chaos/bossspawns_config.lua,227,15880,15517,7,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,231,16641,16021,11,grid:content
 server/data/scripts/chaos/bossspawns_config.lua,236,16038,15509,5,grid:content
 server/data/scripts/chaos/bossspawns_core.lua,58,5000,5000,7,grid:worldboss
-server/data/scripts/chaos/chaos_constants.lua,1063,5000,5000,7,grid:worldboss
+server/data/scripts/chaos/chaos_constants.lua,1071,5000,5000,7,grid:worldboss
 server/data/scripts/chaos/chronicle_config.lua,97,14910,15140,7,grid:areagen
 server/data/scripts/chaos/chronicle_config.lua,99,15100,15140,9,grid:areagen
 server/data/scripts/chaos/descent_config.lua,60,10000,10000,7,grid:descent
