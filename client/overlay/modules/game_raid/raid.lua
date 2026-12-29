@@ -87,6 +87,13 @@ local function placeRaidBoss()
   stage:getChildById('backdrop'):setImageClip(compact and {x = 205, y = 126, width = 707, height = 316}
     or {x = 0, y = 0, width = 912, height = 442})
   local rect = RaidStage.actor(stage.bossKey, compact, stage:getWidth(), stage:getHeight())
+  if rect and g_things and stage.bossKey == 'hexmaw' then
+    local thing = g_things.getThingType(rect.look, ThingCategoryCreature)
+    if thing and thing:getWidth() == 2 and thing:getHeight() == 2 then
+      local pixels = thing:getExactSize(0, math.min(2, thing:getNumPatternX() - 1), 0, 0, 0)
+      rect = RaidStage.actor(stage.bossKey, compact, stage:getWidth(), stage:getHeight(), pixels)
+    end
+  end
   actor:setVisible(rect ~= nil)
   if rect then
     if actor.stageLook ~= rect.look then
@@ -96,6 +103,24 @@ local function placeRaidBoss()
     actor:setPosition({x = stage:getX() + rect.x, y = stage:getY() + rect.y})
     actor:setSize({width = rect.width, height = rect.height})
   end
+end
+
+-- verdana-11px-rounded: glyph height 16, then a 13 px line advance.
+local NOTES_GLYPH, NOTES_LINE = 16, 13
+
+local function updateWeekNotes()
+  local notes = child(window, 'weekNotes')
+  if not notes then return end
+  local scroll = child(window, 'weekNotesScroll')
+  -- The two paragraphs share the same font and line grid.
+  local title, loot = child(window, 'weekBossName'), child(window, 'weekBossLoot')
+  local room = math.max(0, loot:getY() - title:getY() - title:getHeight() - 6)
+  local content = child(window, 'weekBossIntro'):getHeight()
+  local overflow = content > room
+  local inset = overflow and math.max(0, room - NOTES_GLYPH) % NOTES_LINE or 0
+  notes:setMarginBottom(4 + inset)
+  scroll:setMarginBottom(4 + inset)
+  scroll:setVisible(overflow)
 end
 
 local function renderStage()
@@ -129,8 +154,7 @@ local function renderStage()
   local stage = child(window, 'weekStage')
   stage.bossKey = boss.k
   child(window, 'weekBossName'):setText(boss.n and V.bossName(boss.n) or '')
-  child(window, 'weekBossIntro'):setText(j and j.intro or '')
-  child(window, 'weekBossRoles'):setText(j and j.roles or '')
+  child(window, 'weekBossIntro'):setText(j and table.concat({tostring(j.intro or ''), tostring(j.roles or '')}, '\n\n') or '')
   child(window, 'weekBossLoot'):setText(j and V.stageRewardSummary(j.loot, journalCur) or '')
   local rewards = V.stageItems(j and j.loot)
   local slots = child(window, 'weekLootItems')
@@ -146,6 +170,7 @@ local function renderStage()
     end
   end
   placeRaidBoss()
+  scheduleEvent(updateWeekNotes, 0)
 
   child(window, 'weekSummary'):setText(V.lockSummary(info))
   for i, segment in ipairs(child(window, 'weekSegments'):getChildren()) do
@@ -218,7 +243,7 @@ local function renderVendor(list)
   local v = type(info.vendor) == 'table' and info.vendor or {}
   addLabel(list, 'RaidHead', V.walletLine(v), '#ec8233')
   addLabel(list, 'RaidWrap', tr('The stock changes with the weekly reset. Gear is fixed: these modifiers at these tiers.'),
-    '#9b8c77')
+    '#9b8c77'):setMarginBottom(8)
   for _, e in ipairs(type(v.stock) == 'table' and v.stock or {}) do
     local r = V.vendorRow(e, v.marks, v.cur)
     local key = e.k
@@ -293,11 +318,13 @@ local function onInfo(d)
   if not window:isVisible() then
     child(window, 'message'):setText('')
     journalRequested = false
-    window:setWidth(math.min(1160, rootWidget:getWidth() - 20))
-    window:setHeight(math.min(650, rootWidget:getHeight() - 56))
+    window:show()
+    local width, height = rootWidget:getWidth(), rootWidget:getHeight()
+    local w, h = math.min(1160, width - 20), RaidStage.windowHeight(height)
+    window:setSize({width = w, height = h})
+    window:setPosition({x = math.floor((width - w) / 2), y = math.floor((height - h) / 2)})
   end
   render()
-  window:show()
   window:raise()
   window:focus()
 end
@@ -510,7 +537,16 @@ function init()
   if window then
     local stage = child(window, 'weekStage')
     stage:getChildById('backdrop'):setImageSource('/images/activities/stage/AshenSepulchre.png')
-    stage.onGeometryChange = placeRaidBoss
+    local scroll = child(window, 'weekNotesScroll')
+    connect(scroll, {onValueChange = function(widget, value)
+      if value > 0 and value < widget:getMaximum() and value % NOTES_LINE ~= 0 then
+        widget:setValue(math.floor(value / NOTES_LINE) * NOTES_LINE)
+      end
+    end})
+    stage.onGeometryChange = function()
+      placeRaidBoss()
+      scheduleEvent(updateWeekNotes, 0)
+    end
   end
   pcall(function() modules.game_howitworks.attach(window, 'raid') end) -- game_howitworks: the ? button
   ProtocolGame.registerExtendedJSONOpcode(OPCODE, handlers.opcode)

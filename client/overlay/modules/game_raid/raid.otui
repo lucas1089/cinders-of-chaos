@@ -32,12 +32,13 @@ RaidRow < ChaosKitRow
   phantom: false
   $mobile:
     height: 48
-  margin-bottom: 3
+  margin-bottom: 4
 
   RaidText
     id: title
     anchors.top: parent.top
     anchors.left: parent.left
+    margin: 4 0 0 8
     color: #e3c04f
 
   RaidDim
@@ -60,6 +61,7 @@ RaidRow < ChaosKitRow
     id: button
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
+    margin-right: 8
     width: 96
     $mobile:
       width: 112
@@ -218,19 +220,16 @@ RaidWindow < ChaosKitMainWindow
         anchors.left: weekBossName.left
         anchors.right: weekNotesScroll.left
         anchors.bottom: weekBossLoot.top
-        margin: 2 4 4 0
+        margin: 2 2 4 0
         clipping: true
         vertical-scrollbar: weekNotesScroll
         layout:
           type: verticalBox
-          spacing: 4
+          spacing: 0
 
         RaidWrap
           id: weekBossIntro
-          color: #b5a68e
-
-        RaidWrap
-          id: weekBossRoles
+          color: #f0e4d0
 
       ChaosKitScrollBar
         id: weekNotesScroll
@@ -238,8 +237,9 @@ RaidWindow < ChaosKitMainWindow
         anchors.right: parent.horizontalCenter
         anchors.bottom: weekBossLoot.top
         margin: 2 0 4 0
-        step: 12
+        step: 13
         pixels-scroll: true
+        visible: false
 
       RaidWrap
         id: weekBossLoot
@@ -271,7 +271,7 @@ RaidWindow < ChaosKitMainWindow
       margin-left: 8
       anchors.right: parent.right
       anchors.bottom: savedFrame.top
-      margin-bottom: 4
+      margin-bottom: 8
       height: 32
 
       RaidText
@@ -315,6 +315,7 @@ RaidWindow < ChaosKitMainWindow
         anchors.left: parent.left
         anchors.right: savedScroll.left
         anchors.bottom: parent.bottom
+        margin-top: 4
         vertical-scrollbar: savedScroll
         layout:
           type: verticalBox
@@ -324,6 +325,7 @@ RaidWindow < ChaosKitMainWindow
         anchors.top: savedHeading.bottom
         anchors.right: parent.right
         anchors.bottom: parent.bottom
+        margin-top: 4
         step: 24
         pixels-scroll: true
 

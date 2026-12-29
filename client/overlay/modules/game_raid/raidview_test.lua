@@ -32,7 +32,7 @@ eq(#V.lockRows({}), 0, 'no lock data')
 
 -- saved raids: continue, cleared, join, inside
 local r = V.savedRow(info.saved[1])
-eq(r.title, 'Raid #12 (Ash)', 'title'); eq(r.progress, '1 / 2 slain  [X-]', 'progress'); eq(r.action, 'continue', 'continue')
+eq(r.title, 'Raid #12 (Ash)', 'title'); eq(r.progress, '1 / 2 slain', 'progress'); eq(r.action, 'continue', 'continue')
 eq(r.next, 'Next: Morwen the Ash-Sister', 'next boss')
 r = V.savedRow(info.saved[2])
 eq(r.action, nil, 'a cleared raid has no button'); eq(r.next, 'Cleared', 'cleared')
@@ -43,7 +43,7 @@ eq(V.actionText('join'), 'Join', 'button text'); eq(V.actionText(nil), '', 'no b
 eq(V.startState(info).can, true, 'can open')
 eq(V.startState({ minLevel = 800, level = 700 }).can, false, 'level')
 eq(V.startState({ inRaid = true, minLevel = 1, level = 2 }).text, 'In a raid', 'inside')
-eq(V.recordLine(info), 'Sepulchre Marks: 1,234   Bosses looted: 7   Full clears: 1   Best clear: 25:00', 'record')
+eq(V.recordLine(info), 'Sepulchre Marks: 1,234   Total bosses looted: 7   Full clears: 1   Best clear: 25:00', 'record')
 
 -- the journal
 local j = V.journalBoss({ n = 'Varkhul the Ashen Sovereign', final = true, intro = 'i', roles = 'r', enrage = 780,
@@ -90,7 +90,7 @@ eq(V.vendorRow({ kind = 'orbs', price = 60, weekly = 2, bought = 0, items = {} }
 eq(V.walletLine({ marks = 1234, cur = 'tokens' }), 'Conquest Tokens: 1,234', 'token balance line')
 eq(V.walletLine({ marks = 5 }), 'Sepulchre Marks: 5', 'marks balance line')
 eq(V.recordLine({ marks = 1234, kills = 7, clears = 1, best = 0, cur = 'tokens' }),
-  'Conquest Tokens: 1,234   Bosses looted: 7   Full clears: 1', 'record line in tokens')
+  'Conquest Tokens: 1,234   Total bosses looted: 7   Full clears: 1', 'record line in tokens')
 eq(V.journalBoss({ n = 'X', loot = { gold = 1000, marks = 20, items = {} } }, 1, 'tokens').loot[1],
   '1,000 gold to the bank, 20 Conquest Tokens', 'journal in tokens')
 local o = V.vendorRow({ n = 'Ashen Upheaval (10)', kind = 'orbs', price = 40, weekly = 3, bought = 3,
@@ -145,3 +145,5 @@ eq(RaidStage.actor(nil, true, 690, 204), nil, 'no invented boss without a server
 
 if fails > 0 then os.exit(1) end
 print('raid view tests OK (' .. checks .. ' checks)')
+eq(RaidStage.actor('hexmaw', false, 900, 255, 64).width, 192, 'Vhoss uses the largest fitting integral scale')
+eq(RaidStage.windowHeight(540), 520, 'compact window fits the viewport')
