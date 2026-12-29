@@ -1186,6 +1186,94 @@ local function textTour(view, done)
   end)
 end
 
+-- Focused copy review. Use the same window order and fixtures for every revision.
+local function copyReview(view, done)
+  closeStrayWindows()
+  local notify = modules.game_chaosnotify
+  local opts = modules.client_chaos_options
+  local orb = modules.game_orbexchange
+  local function clearPopups()
+    hideById('helpWindow')
+    notify.hideAllNotifications()
+  end
+  local function deliver(opcode, action, data)
+    ProtocolGame.onExtendedOpcode(g_game.getProtocolGame(), opcode, json.encode({action = action, data = data}))
+  end
+  local shots = {
+    {'settings_access', function(nextFn)
+      opts.openSettings('access')
+      holdStill(view, 'settings_access', 'Accessibility', function()
+        opts.escape()
+        nextFn()
+      end)
+    end},
+    {'game_crafting__salvage', function(nextFn)
+      local crafting = modules.game_crafting
+      crafting.openCrafting('salvage')
+      later(L.DRAW_MS, function()
+        local win = rootWidget:recursiveGetChildById('craftingWindow')
+        local page = win and win:recursiveGetChildById('salvagePanel')
+        assert(win and win:isVisible() and page and page:isVisible(), 'Crafting did not show Salvage')
+        local rect = win:getRect()
+        log(('copy review Salvage %s #%d: y=%d h=%d screen=%d'):format(view.id, view.width, rect.y, rect.height, view.height))
+        local line = L.fitLine(view, 'game_crafting__salvage', win:getId(), win.chaosFitTried)
+        if line then log(line) end
+        holdStill(view, 'game_crafting__salvage', 'Salvage opened directly after Accessibility', function()
+          crafting.hideCrafting()
+          nextFn()
+        end)
+      end)
+    end},
+    {'orb_exchange_long', function(nextFn)
+      orb.show()
+      later(L.DRAW_MS, function()
+        local win = rootWidget:recursiveGetChildById('orbExchangeWindow')
+        assert(win and win:isVisible(), 'Orb Exchange did not open')
+        local form = win.bookPanel.formFrame
+        deliver(209, 'wallet', {gold = 999999999999, have = {transmutation = 100000}})
+        form.qtyEdit:setText('100000')
+        form.priceEdit:setText('19999.99')
+        holdStill(view, 'orb_exchange_long', 'Long wallet and amounts', function()
+          orb.hide()
+          nextFn()
+        end)
+      end)
+    end},
+    {'game_bestiary__kill_tasks', function(nextFn)
+      tourEntry(view, {name = 'game_bestiary__kill_tasks', text = 'Kill Tasks'}, nextFn, false)
+    end},
+    {'game_skills', function(nextFn)
+      -- The unlike balances in the first round came from asynchronous server state.
+      -- Seed the same real HUD update before showing Skills in both revisions.
+      deliver(176, 'hud', {b = 16, p = 0, n = 0, e = true, m = true})
+      local chip = findWidget(rootWidget, function(w)
+        return w.getText and w:isVisible() and w:getText() == '16 Tokens'
+      end)
+      assert(chip, 'expected the 16 Tokens fixture to be visible')
+      local rect = chip:getRect()
+      log(('copy review Tokens %s: x=%d y=%d w=%d h=%d'):format(view.id, rect.x, rect.y, rect.width, rect.height))
+      tourEntry(view, {name = 'game_skills', text = 'Skills'}, nextFn, false)
+    end},
+    {'task_notice', function(nextFn)
+      notify.addNotification('TASK_COMPLETE', tr('You completed the Dragon task and received 100 points!'), nil, 718)
+      holdStill(view, 'task_notice', 'Legacy task toast', function()
+        clearPopups()
+        nextFn()
+      end)
+    end},
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = shots[i]
+    if not shot then return done() end
+    if not wanted(shot[1]) then return step() end
+    clearPopups()
+    shot[2](step)
+  end
+  step()
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -1194,6 +1282,7 @@ local function tourView(view, done)
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
   assert(not expected or level == expected, 'wrong character level')
   if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
+  if cfg.only and cfg.only.copy_review then return copyReview(view, done) end
   if cfg.only and cfg.only.menu_audit then
     closeStrayWindows()
     return T.audit(view, done, topbarGlobal, later, waitFor, still, log)
@@ -1243,6 +1332,19 @@ end
 local function screenStills(name, extra, after)
   if not wanted(name) then return after() end
   eachView(function(view, done) holdStill(view, name, extra, done) end, after)
+end
+
+local function reviewReconnect(after)
+  if not (cfg.only and cfg.only.copy_review and wanted('screen_charlist')) then return after() end
+  local button = rootWidget:recursiveGetChildById('autoReconnect')
+  assert(button and button:isVisible(), 'Reconnect button is missing')
+  if not g_settings.getBoolean('autoReconnect', false) then button.onClick() end
+  log('copy review reconnect on: ' .. button:getText())
+  screenStills('charlist_reconnect_on', 'Auto reconnect on', function()
+    button.onClick()
+    log('copy review reconnect off: ' .. button:getText())
+    after()
+  end)
 end
 
 local function enter(nextFn)
@@ -1326,6 +1428,7 @@ local function start()
           return T.finish('no character list')
         end
         screenStills(L.SCREENS.charlist, 'character list', function()
+          reviewReconnect(function()
           enter(function()
             if not topBar() or not topBar().runRaw then
               log('fail no ChaosTopBar.runRaw')
@@ -1341,6 +1444,7 @@ local function start()
               end)
             end
             eachView(tourView, function() T.finish('ok') end)
+          end)
           end)
         end)
       end)

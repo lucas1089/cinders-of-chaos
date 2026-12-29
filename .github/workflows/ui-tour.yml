@@ -293,8 +293,12 @@ jobs:
               sleep 5
               UT_LANGUAGE="$locale" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"
             fi
-            test -s "$out/stills/desktop/orb_exchange_long.png"
-            test -s "$out/stills/mobile/orb_exchange_long.png"
+            for view in ${UT_VIEWS//,/ }; do
+              for shot in ${UT_ONLY//,/ }; do
+                if [[ "$shot" != copy_review ]]; then test -s "$out/stills/$view/$shot.png"; fi
+                if [[ "$shot" == screen_charlist ]]; then test -s "$out/stills/$view/charlist_reconnect_on.png"; fi
+              done
+            done
             sleep 5
           done
 
