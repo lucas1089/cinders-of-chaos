@@ -773,7 +773,7 @@ function refreshQueueStatus()
     status:setText(lockText)
     status:setColor('#f07a66')
   else
-    status:setText(players == 0 and tr('Queue: Open') or DungeonsView.queueShort(players))
+    status:setText(players == 0 and DungeonsView.queueText(players) or DungeonsView.queueShort(players))
     status:setColor(DungeonsView.queueTone(players))
   end
 end
