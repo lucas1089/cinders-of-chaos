@@ -212,7 +212,7 @@ function V.areaLines(s)
     end
     local where = a.near and tr('near %s', a.near) or ''
     out[#out + 1] = {
-      title = a.h and string.format('%s (%s, %s)', a.n, t.n, tr('hunt')) or string.format('%s (%s)', a.n, t.n),
+      title = a.h and string.format('%s (%s, %s)', a.n, tr(t.n), tr('hunt')) or string.format('%s (%s)', a.n, tr(t.n)),
       color = t.col or V.COLORS.text,
       text = (#parts > 0 and table.concat(parts, ', ') or tr('no nodes')) .. (where ~= '' and ('; ' .. where) or ''),
       tip = tr('%s%s\nPosition %d, %d, %d', a.n, a.m and (tr(': hunting ground of %s', a.m)) or '', num(a.x),

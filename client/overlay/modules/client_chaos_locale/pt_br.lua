@@ -488,7 +488,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Tasks"] = "Tasks",
   ["No task yet: Adventure > Kill Tasks or Adventure > Bounty Board."] = "Nenhuma task ainda: Aventura > Kill Tasks ou Aventura > Bounty Board.",
   ["No task yet."] = "Nenhuma task ainda.",
-  ["Task tracker off."] = "Rastreador de tasks desligado.",
+  ["Task tracker off."] = "Rastreador de tarefas desligado.",
   ["Bestiary"] = "Bestiário",
   ["Kill Tasks"] = "Kill Tasks",
   -- game_bestiary/bestiary.otui
@@ -498,9 +498,9 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Today's board"] = "Quadro de hoje",
   ["No offers for your level today."] = "Nenhuma oferta para o seu nível hoje.",
   ["Your tasks"] = "Suas tarefas",
-  ["No kill tasks. Take one from the board or from a discovered bestiary entry."] = "Nenhuma kill task. Pegue uma no quadro ou em uma entrada descoberta do bestiário.",
+  ["No kill tasks. Take one from the board or from a discovered bestiary entry."] = "Sem tarefas de caça. Pegue uma no quadro ou em uma entrada descoberta do bestiário.",
   ["Your kills and kills of party members near you count. A completed entry gives more damage and experience against that monster."] = "Contam os seus abates e os dos membros do grupo perto de você. Uma entrada completa dá mais dano e experiência contra aquele monstro.",
-  ["Task tracker"] = "Rastreador de tasks",
+  ["Task tracker"] = "Rastreador de tarefas",
   -- game_bestiary/bestiaryview.lua
   [" Orbs of Upheaval"] = " Orbs of Upheaval",
   [" Orb of Upheaval"] = " Orb of Upheaval",
@@ -809,7 +809,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["%d %s -> 1 %s (you have %d).\nCtrl+click: as many as you can, up to %d."] = "%d %s -> 1 %s (você tem %d).\nCtrl+clique: o máximo que puder, até %d.",
   ["Rune shards: %s"] = "Rune shards: %s",
   ["Salvage is not installed on this server."] = "O Salvage não está instalado neste servidor.",
-  ["Salvage gear into shards, shards into orbs."] = "Desmanche equipamento em shards e shards em orbes.",
+  ["Salvage gear into shards, shards into orbs."] = "Transforme equipamento em fragmentos e combine-os em orbes.",
   ["Put an item on the bench, or salvage a whole bag below."] = "Coloque um item na bancada ou faça salvage de uma bolsa inteira abaixo.",
   ["%s: %d %s, %s%% chance of an orb."] = "%s: %d %s, %s%% de chance de um orbe.",
   ["%s: %s"] = "%s: %s",
@@ -835,7 +835,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Orbs"] = "Orbes",
   ["Shift+click: recycle your %s into %d %s each."] = "Shift+clique: recicle seus %s em %d %s cada.",
   ["Your %s: %s."] = "Seus %s: %s.",
-  ["Break rolled gear down into rune shards and combine the shards into orbs."] = "Desmanche equipamento rolado em rune shards e junte os shards em orbes.",
+  ["Break rolled gear down into rune shards and combine the shards into orbs."] = "Desmanche equipamento com modificadores e junte os fragmentos em orbes.",
   ["Salvage all in"] = "Desmanchar em",
   ["up to"] = "até",
   ["Combine shards into orbs (Ctrl: up to 10)"] = "Juntar shards em orbes (Ctrl: até 10)",
@@ -2838,7 +2838,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["You have no %s yet: Store > Convenience. These rules are kept for when you do."] = "Você ainda não tem uma %s: Store > Convenience. Estas regras ficam guardadas para quando tiver.",
   -- game_professions/professions.lua
   ["%s\nTool: %s\n%s gathered in total"] = "%s\nFerramenta: %s\n%s coletados no total",
-  ["%s tier %d, %s"] = "%s tier %d, %s",
+  ["%s tier %d, %s"] = "%s grau %d, %s",
   ["Sell %d for %s gold"] = "Vender %d por %s de ouro",
   ["Nothing to sell, or the daily limit is reached"] = "Nada para vender, ou o limite diário foi alcançado",
   ["Stand next to a Material Broker"] = "Fique ao lado de um Material Broker",
@@ -9561,5 +9561,6 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Goblins"] = "Goblins",
   ["Fastest"] = "Melhor tempo",
   ["Depth"] = "Profundidade",
+  ["Chat On*"] = "Chat lig.*",
 }
 return ChaosLocaleStrings['pt-BR']

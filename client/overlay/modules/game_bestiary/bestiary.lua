@@ -326,7 +326,8 @@ local function createTaskRow(parent, t, state)
   row.name:setText(t.kind == 'family' and tr('%s family', tostring(t.label)) or tostring(t.label))
   row.task:setText(V.taskText(t))
   row.reward:setText(V.rewardText(t.reward))
-  if row.reward:getTextSize().width > row.reward:getWidth() then
+  local width = tonumber(row.reward:getWidth())
+  if width and (tonumber(row.reward:getTextSize().width) or 0) > width then
     row.reward:setText(V.rewardShort(t.reward))
   end
   row.reward:setTooltip(tr('Reward: %s (gold to your bank)', V.rewardText(t.reward)))
