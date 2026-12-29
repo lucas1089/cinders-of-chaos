@@ -443,7 +443,7 @@ eq(find(window, 'soloTable').rows[2].cols[1].text, 2, 'my own rank')
 eq(#find(window, 'groupTable').rows, 1, 'group rows')
 
 -- ---------------------------------------------------------------- the status of the queue and the level veil
-eq(find(window, 'queueStatus').text, 'Open', 'status of an open queue')
+eq(find(window, 'queueStatus').text, 'Ready to join', 'status of an open queue')
 eq(card(5):getChildById('lock').visible, true, 'a level 800 dungeon is veiled for a level 600 character')
 eq(card(5):getChildById('lock'):getChildById('lockText').text, 'Needs level 800', 'the veil text')
 eq(card(4):getChildById('lock').visible, false, 'a level 600 dungeon is open')

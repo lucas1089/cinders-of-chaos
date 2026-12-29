@@ -321,11 +321,14 @@ local function createTaskRow(parent, t, state)
   else
     row.creature:setVisible(false)
   end
-  row.kind:setText(V.KIND_TEXT[t.kind] or tostring(t.kind))
+  row.kind:setText(tr(V.KIND_TEXT[t.kind] or tostring(t.kind)))
   row.kind:setColor(t.kind == 'family' and kit('element.energy', '#b070ff') or kit('text.muted', '#9b8c77'))
   row.name:setText(t.kind == 'family' and tr('%s family', tostring(t.label)) or tostring(t.label))
   row.task:setText(V.taskText(t))
-  row.reward:setText(V.rewardShort(t.reward))
+  row.reward:setText(V.rewardText(t.reward))
+  if row.reward:getTextSize().width > row.reward:getWidth() then
+    row.reward:setText(V.rewardShort(t.reward))
+  end
   row.reward:setTooltip(tr('Reward: %s (gold to your bank)', V.rewardText(t.reward)))
   local progress = num(t.progress)
   row.progress:setPercent(math.floor(progress * 100 / math.max(1, num(t.required))))

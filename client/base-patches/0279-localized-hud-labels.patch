@@ -1,0 +1,32 @@
+# Localize the latency text at its source and render the translated minimap title in the existing slot.
+--- a/modules/game_stats/stats.lua
++++ b/modules/game_stats/stats.lua
+@@ -40,13 +40,13 @@
+     ui.imagePing:setImageSource('/images/latency/latency-medium')
+   else
+     if ping >= 500 then
+-      text = "High lag (".. ping .." ms)"
++      text = tr('High lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-high')
+     elseif ping >= 250 then
+-      text = "Medium lag (".. ping .." ms)"
++      text = tr('Medium lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-medium')
+     else
+-      text = "Low lag (".. ping .." ms)"
++      text = tr('Low lag (%d ms)', ping)
+       ui.imagePing:setImageSource('/images/latency/latency-low')
+     end
+   end
+--- a/modules/game_minimap/minimap.otui
++++ b/modules/game_minimap/minimap.otui
+@@ -22,5 +22,8 @@
+     anchors.top: parent.top
+     anchors.horizontalCenter: parent.horizontalCenter
+     margin-top: 3
+-    image-source: /images/game/minimap/mapview-label
++    !text: tr('Map View')
++    font: verdana-11px-rounded
++    color: #bc8c60
++    text-align: center
+     phantom: true
