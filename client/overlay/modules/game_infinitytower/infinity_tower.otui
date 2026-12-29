@@ -66,9 +66,9 @@ TowerPodiumSlot < ChaosKitSlot
 
 ChaosKitMainWindow
   id: infinityTowerWindow
-  size: 1160 620
+  size: 960 600
   $mobile:
-    size: 940 520
+    size: 940 536
   !text: tr('Infinity Tower')
   @onEscape: modules.game_infinitytower.hide()
 
