@@ -299,7 +299,7 @@ jobs:
             fi
             shots="$UT_ONLY"
             if [[ "$shots" == dungeons_stage ]]; then
-              shots="stage_pick,stage_queued,stage_small_boss,stage_ysmera,stage_weekly,stage_chest_limit"
+              shots="stage_pick,stage_queued,stage_small_boss,stage_locked,stage_ysmera,stage_weekly,stage_chest_limit"
             fi
             for view in ${UT_VIEWS//,/ }; do
               for shot in ${shots//,/ }; do

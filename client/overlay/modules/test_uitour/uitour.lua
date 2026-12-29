@@ -769,7 +769,7 @@ local function dungeonsStageTour(view, done)
   end
   local plan = {
     { 7, 'stage_pick' }, { 7, 'stage_queued', true }, { 11, 'stage_small_boss' },
-    { 15, 'stage_ysmera' }, { 10, 'stage_weekly' }, { 13, 'stage_chest_limit' },
+    { 7, 'stage_locked', false, true }, { 15, 'stage_ysmera' }, { 10, 'stage_weekly' }, { 13, 'stage_chest_limit' },
   }
   local i = 0
   local function step()
@@ -777,6 +777,7 @@ local function dungeonsStageTour(view, done)
     local shot = plan[i]
     if not shot then m.hide() return done() end
     emit('stopQueue', {})
+    m.previewDifficulty(nil)
     assert(get('dungeon' .. shot[1]), 'server gave no card for dungeon ' .. shot[1])
     m.doSelection(shot[1])
     if shot[3] then emit('queue', { id = shot[1], joined = true }) end
@@ -790,7 +791,13 @@ local function dungeonsStageTour(view, done)
         'no usable boss outfit from the server')
       assert(get('stageTagline'):isVisible(), 'no tagline for dungeon ' .. shot[1])
       assert(get('difficulties'):getChildByIndex(6):getChildById('lockImg'):isVisible(), 'locked difficulty missing')
-      assert(not shot[3] or get('queueButton'):getText() == tr('Leave'), 'leave action missing')
+      assert(not shot[3] or get('queueButton'):getText() == tr('Leave queue'), 'leave action missing')
+      if shot[4] then
+        local locked = get('difficulties'):getChildByIndex(6):getRect()
+        m.previewDifficulty({ x = locked.x + 10, y = locked.y + 10 })
+        assert(get('difficultySummary'):getText():find(tr('Locked'), 1, true), 'locked bonuses are not shown')
+        assert(get('queueButton'):getText() == tr('Join'), 'a locked preview changed the queue action')
+      end
       hideById('howWindow')
       local stage, actor = get('stage'):getRect(), boss:getRect()
       log(('stage position %s/%s box=%d,%d,%d,%d boss=%d,%d,%d,%d'):format(
