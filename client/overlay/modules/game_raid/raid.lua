@@ -103,15 +103,24 @@ local function renderStage()
   local bosses = type(lock.bosses) == 'table' and lock.bosses or {}
   bossTab = math.max(1, math.min(bossTab, #bosses))
   local rail = child(window, 'weekBosses')
-  rail:destroyChildren()
-  for i, row in ipairs(V.lockRows(info)) do
-    local choice = g_ui.createWidget('RaidBossChoice', rail)
-    choice:setWidth(214)
+  local rows = V.lockRows(info)
+  for i = rail:getChildCount(), #rows + 1, -1 do
+    rail:getChildByIndex(i):destroy()
+  end
+  for i, row in ipairs(rows) do
+    local choice = rail:getChildByIndex(i)
+    if not choice then
+      choice = g_ui.createWidget('RaidBossChoice', rail)
+      choice:setWidth(214)
+      choice.onClick = function()
+        bossTab = i
+        renderStage()
+      end
+    end
     choice:setText(row.text .. '\n' .. row.state)
     choice:setChecked(i == bossTab)
     choice:setTooltip(row.looted and tr('You can still help others: no loot until the reset.')
       or tr('Kill it this week for personal loot.'))
-    choice.onClick = function() bossTab = i; render() end
   end
   local boss = type(bosses[bossTab]) == 'table' and bosses[bossTab] or {}
   local entry = journal and journal[bossTab]
