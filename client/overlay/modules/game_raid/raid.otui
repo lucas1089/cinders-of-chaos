@@ -234,9 +234,10 @@ RaidWindow < ChaosKitMainWindow
 
       ChaosKitScrollBar
         id: weekNotesScroll
-        anchors.top: weekNotes.top
+        anchors.top: weekBossName.bottom
         anchors.right: parent.horizontalCenter
-        anchors.bottom: weekNotes.bottom
+        anchors.bottom: weekBossLoot.top
+        margin: 2 0 4 0
         step: 12
         pixels-scroll: true
 
