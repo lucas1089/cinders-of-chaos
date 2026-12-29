@@ -473,7 +473,8 @@ local function fillCombos(sv)
   bagCombo:clearOptions()
   local current = 1
   for i, b in ipairs(bags) do
-    bagCombo:addOption(b.name or '?', b.path or '')
+    local name = b.path == '' and tr('Main backpack') or b.name
+    bagCombo:addOption(name or '?', b.path or '')
     if (b.path or '') == (batch.bag or '') then current = i end
   end
   if #bags > 0 then bagCombo:setCurrentIndex(current) end
@@ -508,7 +509,12 @@ local function updateRecipes(sv)
     local have = R.have(r, sv)
     row.icon:setItemId(tonumber(r.clientId) or 0)
     -- the full name is in the tooltip; a name too long for the cell is shortened at a word
-    fitText(row.name, ((r.name or r.key):gsub('^Orb of ', '')))
+    local name = r.name or r.key
+    row.name:setText(name)
+    local width = tonumber(row.name:getWidth())
+    if width and (tonumber(row.name:getTextSize().width) or 0) > width then
+      fitText(row.name, (name:gsub('^Orb of ', '')))
+    end
     -- a shard recipe (Ember / Crown Shards) names its shards in amber, a rune shard recipe in violet
     fitText(row.cost, R.costText(r, sv))
     row.cost:setColor(have >= cost and (R.isShardRecipe(r) and '#ec8233' or '#b48cff') or OFF)
@@ -631,7 +637,7 @@ function salvageAll()
     sv.shardName or 'shards')
   if displayGeneralBox then
     confirmBox = displayGeneralBox(tr('Salvage all'), text,
-      { { text = tr('Salvage'), callback = yes }, { text = tr('Cancel'), callback = no }, anchor = AnchorHorizontalCenter }, yes, no)
+      { { text = tr('Salvage all'), callback = yes }, { text = tr('Cancel'), callback = no }, anchor = AnchorHorizontalCenter }, yes, no)
   else
     yes()
   end

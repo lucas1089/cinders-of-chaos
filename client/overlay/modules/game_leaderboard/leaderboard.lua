@@ -387,8 +387,8 @@ local function createRow(r, b, own)
   local value, cls, tip
   if b.weekly then
     value = valueText(r.value, b)
-    tip = valueText(r.value, b, true) .. ' ' .. text(b.value):lower()
-    if b.count then tip = tip .. string.format('  -  %s: %s', text(b.count), exact(r.count)) end
+    tip = valueText(r.value, b, true) .. ' ' .. tr(text(b.value)):lower()
+    if b.count then tip = tip .. string.format('  -  %s: %s', tr(text(b.count)), exact(r.count)) end
   else
     value = tostring(tonumber(r.level or r.value) or 0)
   end
@@ -511,12 +511,12 @@ local function showBoard()
   page, pages = ClassPick.pages(current.page, current.pages)
   syncPager()
 
-  window.header.value:setText(text(b.value) ~= '' and text(b.value) or tr('Value'))
+  window.header.value:setText(tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Value'))
   window.header.cls:setText(tr('Class'))
   window.header.guild:setText(tr('Guild'))
 
   showPodium(ClassPick.podium(current.podium, rows, page), b, function(r)
-    if b.weekly then return valueText(r.value, b, true) .. ' ' .. text(b.value):lower() end
+    if b.weekly then return valueText(r.value, b, true) .. ' ' .. tr(text(b.value)):lower() end
     return tr('level %d', tonumber(r.level or r.value) or 0)
   end)
 
@@ -564,7 +564,7 @@ local function showBoard()
       line2 = tr('Hardcore characters that died, highest level first, with what killed them.')
     end
   end
-  setInfo(text(b.info), line2, hint)
+  setInfo(tr(text(b.info)), line2, hint)
 
   window.emptyText:setText(b.weekly and tr('No scores on this board yet this week.') or tr('No characters of this class yet.'))
   window.emptyText:setVisible(#rows == 0)
@@ -574,7 +574,7 @@ local function showBoard()
   if own then
     if b.weekly then
       ownText = tr('Your rank: #%d of %d   -   %s: %s', tonumber(own.rank) or 0, tonumber(current.total) or 0,
-        text(b.value) ~= '' and text(b.value) or tr('Score'), valueText(own.value, b, true))
+        tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Score'), valueText(own.value, b, true))
       if b.count then ownText = ownText .. string.format('   -   %s: %s', text(b.count), exact(own.count)) end
     else
       ownText = tr('Your rank: #%d   -   level %d', tonumber(own.rank) or 0, tonumber(own.value) or 0)
@@ -679,7 +679,7 @@ local function syncCombo(key)
   comboFilling = true
   pcall(function() combo:setCurrentOptionByData(key, true) end)
   comboFilling = false
-  combo:setTooltip(b and (b.weekly and tr('Weekly: %s', text(b.info)) or text(b.info)) or '')
+  combo:setTooltip(b and (b.weekly and tr('Weekly: %s', tr(text(b.info))) or tr(text(b.info))) or '')
 end
 
 -- the weekly boards (Category dropdown) or the Records view (category tabs)
@@ -900,7 +900,7 @@ local function showRecords(data)
     window.emptyText:setText(tr('No boss has fallen yet this season.'))
   else
     local b = rBoardMeta() or { name = '?' }
-    window.header.value:setText(text(b.value) ~= '' and text(b.value) or tr('Best'))
+    window.header.value:setText(tr(text(b.value)) ~= '' and tr(text(b.value)) or tr('Best'))
     for _, r in ipairs(rows) do
       local rank = tonumber(r.rank) or 0
       local party = tonumber(r.party) or 1

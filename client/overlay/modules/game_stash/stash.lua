@@ -448,8 +448,8 @@ Stash.Define = function()
 		Stash.QueueEmpty()
 	end
 
-	Stash.UI.Filter:addOption("Amount", 1)
-	Stash.UI.Filter:addOption("Name", 2)
+	Stash.UI.Filter:addOption(tr('Amount'), 1)
+	Stash.UI.Filter:addOption(tr('Name'), 2)
 
 	Stash.FillCategories = function()
 		if not Stash.UI then
@@ -457,15 +457,15 @@ Stash.Define = function()
 		end
 		if Stash.CategoryData then
 			Stash.UI.Filter:clearOptions()
-			Stash.UI.Filter:addOption("Amount", 1)
-			Stash.UI.Filter:addOption("Name", 2)
+			Stash.UI.Filter:addOption(tr('Amount'), 1)
+			Stash.UI.Filter:addOption(tr('Name'), 2)
 			for i = 1,#Stash.CategoryData.list do
 				Stash.UI.Filter:addOption(Stash.CategoryData.list[i].name, Stash.CategoryData.list[i].value)
 			end
 		else
 			Stash.UI.Filter:clearOptions()
-			Stash.UI.Filter:addOption("Amount", 1)
-			Stash.UI.Filter:addOption("Name", 2)
+			Stash.UI.Filter:addOption(tr('Amount'), 1)
+			Stash.UI.Filter:addOption(tr('Name'), 2)
 		end
 	end
 

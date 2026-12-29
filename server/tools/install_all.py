@@ -1423,7 +1423,7 @@ OLD_MAP_STEPS = {
     'towns': 'base town names by base town id (tools/base_towns.csv)',
     'houses': 'base street names by base house id (tools/base_house_names.csv)',
     'rewardchests': 'quest chests of the base map and the placed areas, by position',
-    'contentareas': 'planned areas placed into the map with hall portals at base map positions',
+    'contentareas': 'planned areas placed into the map with hall portals at base map positions (a campaign world carries the four it needs: world_fixed.py, O1290)',
     'importrooms': 'imported rooms with teleports to base map positions',
     'realmfrontier': 'the Realm War Frontier zones and their portals on the base map',
     'mapfixes': 'teleport fixes of tools/teleport_fixes.csv at base map positions',

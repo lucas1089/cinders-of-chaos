@@ -322,8 +322,34 @@ def check_map(world):
     return out, keys
 
 
+# O1290: the planned areas a campaign world carries at their own origin, inside the grid `content` (world_fixed.py lays them)
+PLANS = os.path.join(HERE, 'areaplan')
+FIXED = ('chronicle/capital_memorial', 'chronicle/chronicle_cinderscar_breach', 'chronicle/chronicle_ossuary_stair', 'rooms/idle_hall')
+FIXED_FRAME = 12        # tiles round a plan its view frame may take
+
+
+def fixed_plan(name):
+    path = os.path.join(PLANS, *name.split('/')) + '.json'
+    with open(path, encoding='utf-8') as f:
+        return path, json.load(f)
+
+
+def fixed_box(plan):
+    """(x1, y1, x2, y2): where the tiles of a fixed area may lie, its view frame too"""
+    o, (w, h) = plan['origin'], plan['size']
+    return o['x'] - FIXED_FRAME, o['y'] - FIXED_FRAME, o['x'] + w - 1 + FIXED_FRAME, o['y'] + h - 1 + FIXED_FRAME
+
+
+def fixed_boxes():
+    return [fixed_box(fixed_plan(n)[1]) for n in FIXED]
+
+
+def in_boxes(x, y, boxes):
+    return any(b[0] <= x <= b[2] and b[1] <= y <= b[3] for b in boxes)
+
+
 def grid_overlap(keys):
-    """[(grid name, tile count)] of the instance grids the world's tiles fall into"""
+    """[(grid name, tile count)] of the instance grids the world's tiles fall into, the fixed areas left out"""
     import numpy as np
     import check_world_coords as CW
     if keys is None or not len(keys):
@@ -331,6 +357,9 @@ def grid_overlap(keys):
     k = np.asarray(keys, np.uint64)
     x = (k & np.uint64(0xFFFF)).astype(np.int64)
     y = ((k >> np.uint64(16)) & np.uint64(0xFFFF)).astype(np.int64)
+    for x1, y1, x2, y2 in fixed_boxes():
+        free = ~((x >= x1) & (x <= x2) & (y >= y1) & (y <= y2))
+        x, y = x[free], y[free]
     out = []
     for name, x1, y1, x2, y2, _src, _pin in CW.GRIDS:
         n = int(((x >= x1) & (x <= x2) & (y >= y1) & (y <= y2)).sum())

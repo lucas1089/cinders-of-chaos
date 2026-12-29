@@ -332,7 +332,7 @@ DescentInfoPage < UIWidget
     anchors.left: parent.left
     anchors.right: parent.right
     color: #b5a68e
-    !text: tr('Eight to twelve rooms of fire below the city. After each room choose one of three boons; take a curse for richer spoils. A fall ends your descent, the boss in the last hall ends it in glory. The deeper you go, the more you carry out.')
+    !text: tr('Eight to twelve rooms below the city. After clearing a combat, elite or treasure room, choose one of three boons. Take a curse after combat or elite rooms for better spoils. A fall ends the run. Defeat the final boss to finish.')
 
   ChaosKitPanel
     id: linesFrame

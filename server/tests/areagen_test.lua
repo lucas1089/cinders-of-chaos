@@ -955,6 +955,7 @@ do
 		eq(#made, 3, "difficulty 6: three pieces")
 		ok(made[1].rarity == 5 and made[1].level == 143, "difficulty 6: Legendary rarity, item level + 5")
 		eq(stats.dungeon_throne, 2, "two clears counted")
+		ok(x.chest == th.def.dungeon.chest and (x.bossShown == nil or x.bossShown:lower() == x.bossName), "the window reads the same chest and boss")
 		-- a leveling dungeon's chest goes by the level at the entry (O1182)
 		do
 			local c = AG.areas.cellars.def.dungeon
