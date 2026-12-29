@@ -658,6 +658,40 @@ class Workflow(unittest.TestCase):
         self.assertEqual(run('1', '4'), ('1', False, True), 'the default changes nothing')
         self.assertEqual(run('1', '4', kept='3'), ('1', False, True))
 
+    def test_xmas_off(self):
+        # O1301: the matrix plays without the Christmas event, in the run's own copy only, and stops when the switch did not take
+        name = os.path.join('data', 'scripts', 'chaos', 'xmas_decor_config.lua')
+        stock = read(os.path.join(REPO, 'server', name))
+        self.assertIn('C.mode = "auto"', stock, 'the game keeps the date')
+        self.assertIn('          UL_XMAS: "off"', read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml')))
+        text = read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh'))
+        fn = 'install_switches() {' + text.split('\ninstall_switches() {', 1)[1].split('\n}\n', 1)[0] + '\n}\n'
+
+        def run(config, xmas='off'):
+            """(exit code of install_switches, the config afterwards, what it printed)"""
+            with tempfile.TemporaryDirectory() as d:
+                os.makedirs(os.path.join(d, os.path.dirname(name)))
+                if config is not None:
+                    with open(os.path.join(d, name), 'w', encoding='utf-8') as f:
+                        f.write(config)
+                script = 'set -euo pipefail\ndie() { echo "$*"; exit 9; }\n%s\ninstall_switches\n' % fn
+                env = dict(os.environ, SERVER=d, WORK=d, REPO=REPO, UL_XMAS=xmas, UL_SWITCH_ON='')
+                p = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True)
+                return p.returncode, read(os.path.join(d, name)) if config is not None else None, p.stdout
+        if bash_runs() and os.name != 'nt':
+            code, after, out = run(stock)
+            self.assertEqual((code, after), (0, stock.replace('C.mode = "auto"', 'C.mode = "off"')), out)
+            self.assertIn('off christmas xmas_decor_config.lua', out)
+            self.assertEqual(run(stock, '')[:2], (0, stock), 'unset: nothing changes')
+            self.assertEqual(run(stock, 'on')[:2], (9, stock), 'only off')
+            for broken in (None, 'C.mod = "auto"\n', 'C.mode = "auto"\nC.mode = "on"\n'):
+                code, after, out = run(broken)
+                self.assertEqual((code, after), (9, broken), 'the run stops: ' + out)
+                self.assertIn('the Christmas event is not off', out)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(LS.main(['xmas', os.path.join(REPO, 'server'), 'off']), 2, 'never the repository')
+            self.assertEqual([LS.main(a) for a in (['xmas'], ['xmas', 'x'], ['xmas', 'x', 'on'])], [2, 2, 2])
+
     def test_campaign_matrix(self):
         # Item 16: one job per story act, 15 Mystic bots each, the report job merges the acts
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
