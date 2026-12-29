@@ -10,11 +10,29 @@ PatchWeekEntry < UIWidget
   focusable: true
   background-color: #0c0a08
 
+  border: 0 alpha
+
+  $focus:
+    border: 1 #f0e4d0
+
   $hover !checked:
     background-color: #26201b
 
   $checked:
-    background-color: #3a1d0e
+    background-color: #332b23
+
+  UIWidget
+    id: selectionLine
+    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    width: 2
+    margin-left: -8
+    margin-top: -4
+    margin-bottom: -4
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
 
   UILabel
     id: date

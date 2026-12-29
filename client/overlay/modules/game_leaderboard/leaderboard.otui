@@ -10,14 +10,14 @@ LeaderboardRow < UIWidget
   phantom: false
   background-color: #26201b
 
-  // the accent mark of the selected row (leaderboard.lua selectRow)
+  // the bone line of the selected row (leaderboard.lua selectRow)
   UIWidget
     id: mark
     anchors.left: parent.left
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     width: 3
-    background-color: #ec8233
+    background-color: #f0e4d0
     visible: false
     phantom: true
 
@@ -233,9 +233,19 @@ LeaderboardClassRow < UIWidget
   $hover:
     background-color: #302821
   $checked:
-    background-color: #3a1d0e
+    background-color: #332b23
   $mobile:
     height: 32
+
+  UIWidget
+    id: selectionLine
+    anchors.left: parent.left
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    width: 2
+    background-color: #f0e4d0
+    visible: false
+    phantom: true
 
   // the tree connector of an ascended class: the stem down from its header, the tick to the name
   UIWidget

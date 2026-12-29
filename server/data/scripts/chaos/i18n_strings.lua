@@ -2185,6 +2185,7 @@ return {
 		["I can give back your {health} or your {mana} flask. Which one?"] =
 			"Posso devolver seu frasco de {vida} ou de {mana}. Qual?",
 		["You do not have enough money."] = "Você não tem dinheiro suficiente.",
+		["One purchase at a time. Try again in a moment."] = "Uma compra de cada vez. Tente de novo em um instante.",
 		["You have no room for it."] = "Você não tem espaço para ela.",
 		["%d days of the Chaos Pact added: it runs until %s."] = "%d dias de Chaos Pact adicionados: ele vale até %s.",
 		["Your Chaos Pact runs until %s. Claim your %d Pact Marks every day in Hero > Chaos Pact."] =

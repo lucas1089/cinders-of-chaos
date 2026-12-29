@@ -416,8 +416,9 @@ local function buildGear()
     setTip(slot, tip)
     if current and current.path == it.path then
       slot:setBorderWidth(1)
-      slot:setBorderColor('#ec8233') -- the item on the bench
-      slot:setBackgroundColor('#3a1d0e')
+      local kit = rawget(_G, 'ChaosKit')
+      slot:setBorderColor(kit and kit.color('text.primary', '#f0e4d0') or '#f0e4d0') -- the item on the bench
+      slot:setBackgroundColor(kit and kit.color('surface.active', '#332b23') or '#332b23')
     end
     local path, id = it.path, it.id
     slot.onMouseRelease = function(self, mousePos, button)

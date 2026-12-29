@@ -7,7 +7,7 @@
 --   * engine: E.show(host, opts) puts the state centred over `host` (made once, kept as host's child 'chaosEmpty'),
 --     E.hide(host) hides it. opts = {title = text, hint = text, action = button text, onAction = function,
 --     over = id of a child of host to centre on (the list itself when host is its frame; default: host),
---     width = the text block's width (default E.WIDTH)}.
+--     width = the text block's width (default E.WIDTH), icon = optional image path}.
 --     host must have no layout of its own: give the frame of a list, not the list.
 -- The texts are passed translated (tr() at the call site, so check_locales sees them).
 -- The module is sandboxed: the table is set on _G too. Modules read it with rawget(_G, 'ChaosEmptyState').
@@ -16,6 +16,7 @@ local E = ChaosEmptyState
 if rawget(_G, 'ChaosEmptyState') ~= E then _G.ChaosEmptyState = E end
 
 E.ID = 'chaosEmpty'
+E.DEFAULT_ICON = '/images/chaos/kit/empty'
 E.WIDTH = 280 -- the text block: the hint wraps inside it
 E.MAX = 120   -- bytes of one line; a longer text belongs in a help card (section 8), it is cut here
 
@@ -34,7 +35,8 @@ function E.model(opts)
   if not title then return nil end
   local action = clean(opts.action)
   local hasAction = action ~= nil and type(opts.onAction) == 'function'
-  return { title = title, hint = clean(opts.hint), action = hasAction and action or nil, hasAction = hasAction }
+  return { title = title, hint = clean(opts.hint), action = hasAction and action or nil, hasAction = hasAction,
+    icon = type(opts.icon) == 'string' and clean(opts.icon) or E.DEFAULT_ICON }
 end
 
 local function alive(w)
@@ -86,6 +88,9 @@ function E.show(host, opts)
     return nil
   end
   if not alive(box) then box = build(host, opts.over, opts.width) end
+  local icon = m.icon
+  if icon ~= E.DEFAULT_ICON and not g_resources.fileExists(icon) then icon = E.DEFAULT_ICON end
+  box:getChildById('icon'):setImageSource(icon)
   box:getChildById('title'):setText(m.title)
   local hint = box:getChildById('hint')
   hint:setText(m.hint or '')

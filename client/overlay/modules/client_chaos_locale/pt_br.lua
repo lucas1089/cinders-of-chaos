@@ -2329,6 +2329,12 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Fee %s gold (%s%%) on the gold you receive."] = "Taxa de %s de ouro (%s%%) sobre o ouro que você recebe.",
   ["Orb-for-orb orders cost %s gold from your bank."] = "Ordens de orbe por orbe custam %s de ouro do seu banco.",
   ["No orders"] = "Sem ordens",
+  ["Try another pair or create an order."] = "Escolha outro par ou crie uma ordem.",
+  ["No open orders."] = "Nenhuma ordem aberta.",
+  ["Place an order on the Book tab."] = "Crie uma ordem na aba Livro.",
+  ["No closed orders yet."] = "Nenhuma ordem encerrada ainda.",
+  ["No loot split yet."] = "Nenhuma divisão de loot ainda.",
+  ["Use the Party Hunt Analyzer to send a session here."] = "Envie uma sessão pelo Party Hunt Analyzer para dividir o loot.",
   ["One side only"] = "Só um lado",
   ["%s gold per %s"] = "%s de ouro por %s",
   -- game_pact/pact.lua
