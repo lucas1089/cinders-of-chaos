@@ -83,10 +83,8 @@ end
 -- {title, progress, next, action = 'continue' | 'join' | 'inside' | nil, color}
 function RaidView.savedRow(s)
   local done, total = num(s.done) or 0, type(s.killed) == 'table' and #s.killed or 0
-  local marks = {}
-  for i = 1, total do marks[i] = s.killed[i] and 'X' or '-' end
   local row = { title = tr('Raid #%d (%s)', num(s.id) or 0, tostring(s.leader or '?')),
-    progress = tr('%d / %d slain  [%s]', done, total, table.concat(marks)),
+    progress = tr('%d / %d slain', done, total),
     next = s.cleared and tr('Cleared') or tr('Next: %s', RaidView.bossName(s.next)), color = s.cleared and '#9b8c77' or '#e3c04f' }
   if s.inside then
     row.action = 'inside'
@@ -119,10 +117,10 @@ function RaidView.recordLine(info)
   local best = num(info.best) or 0
   local bestText = best > 0 and (tr('   Best clear: %s', RaidView.clock(best))) or ''
   if info.cur == 'tokens' then -- O871: the marks are merged into Conquest Tokens
-    return tr('Conquest Tokens: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
+    return tr('Conquest Tokens: %s   Total bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
       num(info.kills) or 0, num(info.clears) or 0, bestText)
   end
-  return tr('Sepulchre Marks: %s   Bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
+  return tr('Sepulchre Marks: %s   Total bosses looted: %d   Full clears: %d%s', RaidView.number(info.marks),
     num(info.kills) or 0, num(info.clears) or 0, bestText)
 end
 
@@ -178,8 +176,7 @@ function RaidView.stageRewardSummary(loot, cur)
     or tr('%s gold to the bank, %d Sepulchre Marks', gold, marks)}
   local levels = loot.gearLevel
   if type(levels) == 'table' and num(levels[1]) and num(levels[2]) and num(loot.gearRolls) then
-    lines[#lines + 1] = tr('%d gear rolls, item level %d-%d (%d base items)', loot.gearRolls, levels[1], levels[2],
-      type(loot.gear) == 'table' and #loot.gear or 0)
+    lines[#lines + 1] = tr('%d gear rolls (ilvl %d-%d)', loot.gearRolls, levels[1], levels[2])
   end
   if type(loot.uniques) == 'table' and #loot.uniques > 0 then
     lines[#lines + 1] = tr('Rare raid unique: %s', table.concat(loot.uniques, ', '))
