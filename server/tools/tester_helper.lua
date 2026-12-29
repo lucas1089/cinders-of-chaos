@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 101
+HELPER_VERSION = 102
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -523,6 +523,11 @@ function T.xpGot(player, source, exp, rawExp)
 	T.xpGain[player:getGuid()] = g
 	if base and base > 0 then -- a kill whose base is unknown is in neither sum: the ratio stays true
 		g.kills, g.base, g.got = g.kills + 1, g.base + base, g.got + exp
+		local okN, name = pcall(function() return source:getName():lower() end)
+		if okN then -- O1300 (v102): the kills by monster
+			g.by = g.by or {}
+			g.by[name] = (g.by[name] or 0) + 1
+		end
 	end
 	return exp
 end
@@ -555,6 +560,7 @@ function commands.xp(player)
 	end
 	local g = T.xpGain[player:getGuid()] or {}
 	out.kills, out.base, out.got = g.kills or 0, math.floor(g.base or 0), math.floor(g.got or 0)
+	out.by = H.storyWalk() and g.by or nil
 	tell(player, "xp", out)
 end
 

@@ -50,6 +50,7 @@ import math
 import os
 import re
 import sys
+import time
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # run as a script with -I (tester_worldwalk.py --hold)
@@ -1225,6 +1226,36 @@ def restock_move(held, gold, dry, now, level, shield):
     return 'hunt'
 
 
+def leave_at(bot):
+    """O1300: the health potions at which a hunting bot goes for more: a melee class by what it drinks (TC.leave_floor), the others GRIND_HEALTH_FLOOR"""
+    if not melee_bot(bot):
+        return GRIND_HEALTH_FLOOR
+    return TC.leave_floor(getattr(bot, 'drinks', None), time.monotonic(), GRIND_HEALTH_FLOOR)
+
+
+def stage_need(state):
+    """O1300: the health potions a melee class sets out with for its next target: what the last zone cost it, at most what the shop trip fills to. 0 unknown"""
+    return min(MELEE_POTIONS[0], (state.get('stage_drunk') or {}).get('potions') or 0)
+
+
+def melee_short(state, t, bot, held, departure=False):
+    """O1300: why a melee class goes to the shop now: 'leave' (leave_at: it still gets out of the pack), 'stage' (at a departure, stage_need is not covered
+    and the trip brings ROAD_GAIN), None. The Warrior of 2026-12-29 went on to the Minas with 24 potions and fled 29 s later"""
+    if not held or not melee_bot(bot) or t.get('act_index') != MANA_TRIP_ACT or state.get('short_off'):
+        return None
+    if held[0] < leave_at(bot):
+        return 'leave'
+    if departure and held[0] < stage_need(state) and MELEE_POTIONS[0] - held[0] >= ROAD_GAIN:
+        return 'stage'
+    return None
+
+
+def short_trip(state, short, held, after):
+    """after a trip of melee_short: one that brought under ROAD_GAIN (no gold, no room) is the last of its kind, else the bot would walk to and fro"""
+    if short and (not after or after[0] - held[0] < ROAD_GAIN):
+        state['short_off'] = True
+
+
 def restock_failed(trip):
     """True when a trip to town left the bag under GRIND_RESTOCK with the gold of RESTOCK_POTIONS plain potions in hand: the purchase
     failed. An order of nothing is no failure: the bag had no room or capacity for more"""
@@ -1657,6 +1688,9 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         kills = (state.get('credit', {}).get(t['key']) or {}).get('kills')
         if far_trip(state, t, bot, here, shop, held, read.get('credit_bag'), record, ('kills', kills)):
             move = 'trip'
+    short = melee_short(state, t, bot, held, departure) if move == 'hunt' and not dry else None
+    if short:
+        move, record['melee_short'] = 'trip', short
     if ask or move == 'trip' or first_gear:
         if trip_blocked(t, bot, here, shop, held, record):
             move, first_gear = stranded_move(held) if move == 'trip' else move, False
@@ -1683,6 +1717,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     after = trip.get('after') or trip.get('before')
     if after:
         record['held'] = list(after)
+    short_trip(state, short, held, after)
     dry = state['dry'] = dry_after(trip, io.now(), dry)   # it outlives the step: the next one knows the trip was made
     return 'foot', dry, after
 
@@ -1706,7 +1741,8 @@ async def watch_supplies(io, held, dry, trip_floor=None):
             n > 0 and not pots.get(line) for line, n in zip(('health', 'mana'), held)):
         await io.helper('info', 'info', ANSWER)
     if held and held[0] >= POTION_RESERVE[0]:
-        io.grind_health_watch = (held[0], sent_health,
+        leave = leave_at(bot) if not dry else GRIND_HEALTH_FLOOR
+        io.grind_health_watch = (held[0], sent_health, leave if held[0] >= leave else
                                  GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
         floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
@@ -2149,7 +2185,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
     empty = {}
     gained, seen = started, level
     consecutive_blocks = 0
-    dry = state.get('dry')   # the last trip that left the bag under GRIND_RESTOCK (restock_move)
+    dry, asked = state.get('dry'), False   # the last trip that left the bag under GRIND_RESTOCK (restock_move)
     while io.alive():
         if last_resort(io):
             return 'grind fled'   # the last-resort flee took the bot to the temple: no free trip to the apothecary, the step ends
@@ -2184,6 +2220,10 @@ async def _level_gate(io, ex, state, t, record, name, key):
             state['trip_floor'] = None
             if move == 'hunt' and not dry and far_trip(state, t, bot, here, shop, held, read.get('grind_bag'), record, ('level', lv)):
                 move = 'trip'
+            short = melee_short(state, t, bot, held, not asked) if move == 'hunt' and not dry else None   # the gate begins: a departure
+            asked = True
+            if short:
+                move, record['melee_short'] = 'trip', short
             gear = not dry and gear_due(shop, state, bot)
             if (move == 'trip' or gear) and trip_blocked(t, bot, here, shop, held, record):
                 move, gear = stranded_move(held) if move == 'trip' else move, False
@@ -2200,6 +2240,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
+                short_trip(state, short, held, trip.get('after') or trip.get('before'))
                 dry = state['dry'] = dry_after(trip, io.now(), dry)
                 todo = []
                 continue
@@ -2839,6 +2880,16 @@ def flees_of(rows):
     return sum(1 for r in rows for a in attempts_of(r) if fled_row(a))
 
 
+def dry_flee(r):
+    """O1300: True for a flee for want of potions in a target the bot had not reached yet: those potions were drunk in the target before"""
+    return fled_row(r) and '(potions)' in str(r.get('reason')) and r.get('reached') is False
+
+
+def flees_counted(r):
+    """the flees of a row and its attempts that count for STORY_FLEES"""
+    return sum(1 for a in attempts_of(r) if fled_row(a) and not dry_flee(a))
+
+
 def retry_story(state, region, bot):
     """Keep the failed row until the next login. A run ending before that login still reports the death."""
     if region['id'] != 'story' or not state['rows'] or state['teleports']:
@@ -2851,11 +2902,11 @@ def retry_story(state, region, bot):
 
 def retry_flee(state, region, bot):
     """O1190: a last-resort flee is a lost fight, not a lost walk: the bot stands in its temple alive, so it buys at the apothecary and
-    walks back to the same target on foot. No teleport back, no quest reset; STORY_FLEES a target and STORY_WALK_FLEES a walk"""
+    walks back to the same target on foot. No teleport back, no quest reset; STORY_FLEES a target (flees_counted) and STORY_WALK_FLEES a walk"""
     if region['id'] != 'story' or not state['rows'] or state['teleports'] or getattr(bot, 'died', False):
         return False
     last = state['rows'][-1]
-    return fled_row(last) and flees_of([last]) <= STORY_FLEES and state.get('flee_retries', 0) < STORY_WALK_FLEES
+    return fled_row(last) and flees_counted(last) <= STORY_FLEES and state.get('flee_retries', 0) < STORY_WALK_FLEES
 
 
 def flee_shop(region, t):
@@ -2922,6 +2973,8 @@ async def walk_foot(io, ex, state, region):
         near = 3 if region['id'] == 'story' and t['kind'] == 'boss' else near_of(t)
         leaving = None, None   # the bag read at the departure (approach_watch)
         credited = False   # the server gave the act for the boss's death
+        reached = False    # O1300: it got to the target itself (dry_flee)
+        kinds0, drunk0 = kinds_now(io, state), (getattr(bot_of(io), 'tally', None) or {}).get('potion:health', 0)
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
             await story_tree(io, state)   # O1048
@@ -2986,6 +3039,7 @@ async def walk_foot(io, ex, state, region):
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
             credit = supplies['credit'] = {}
+            reached = True
             how = await story_credit(io, ex, state, t, credit)
             if not credit:
                 supplies.pop('credit')
@@ -3018,19 +3072,47 @@ async def walk_foot(io, ex, state, region):
                           'blocked_spawns': list(state.get('blocked_spawns', {}).get(t['key'], [])),
                           'skirmish_seconds': getattr(io, 'skirmish_seconds', 0) - waited,
                           'step_events': getattr(io, 'step_events', {}),
-                          'credit': state.get('credit', {}).get(t['key']), 'deaths': died,
+                          'credit': state.get('credit', {}).get(t['key']), 'deaths': died, 'reached': reached,
                           'tree': state.get('tree', [])[trees:]})
         if region['id'] == 'story':
             result.update(route_report(state, ex.name))
         state.pop('pending_supplies', None)
         if region['id'] == 'story' and io.alive():
             await xp_note(io, state)
+        if region['id'] == 'story':
+            result['kinds'] = kinds_since(kinds0, kinds_now(io, state))
+            if t['kind'] == 'zone' and ok:   # what this stage cost, for the next one (stage_need)
+                drunk = (getattr(bot_of(io), 'tally', None) or {}).get('potion:health', 0) - drunk0
+                state['stage_drunk'] = {'potions': drunk, 'secs': round(io.now() - began)}
         if prior:
             finish_retry(state, result)
         fold_walk(state, io, t)
         if not ok:
             break
         expected = end
+
+
+def kinds_now(io, state):
+    """O1300: {monster: [looks as the target, of those beside the bot, seconds as the target, damage taken from it, kills]} so far"""
+    bot, out = bot_of(io), {}
+    for name, row3 in TC.aim_kinds(getattr(bot, 'fight_log', None)).items():
+        out.setdefault(name, [0, 0, 0.0, 0, 0])[:3] = row3
+    for name, n in (getattr(bot, 'hurt_by', None) or {}).items():
+        out.setdefault(name, [0, 0, 0.0, 0, 0])[3] = n
+    reads = (state.get('xp') or {}).get('reads') or []
+    for name, n in ((reads[-1].get('by') if reads else None) or {}).items():
+        out.setdefault(name, [0, 0, 0.0, 0, 0])[4] = n
+    return out
+
+
+def kinds_since(was, now):
+    """kinds_now of one target: what came on top, as {monster: {looks, beside, secs, hurt, kills}}"""
+    out = {}
+    for name, new in now.items():
+        diff = [b - a for a, b in zip(was.get(name) or [0] * 5, new)]
+        if any(diff):
+            out[name] = dict(zip(('looks', 'beside', 'secs', 'hurt', 'kills'), (*diff[:2], round(diff[2]), *diff[3:])))
+    return out
 
 
 async def xp_note(io, state):
@@ -3043,7 +3125,7 @@ async def xp_note(io, state):
     for e in r.get('events') or ():
         if isinstance(e, dict) and e.get('name'):
             reads['events'][str(e['name'])] = e.get('xp') or 1   # a run over midnight has both days
-    reads['reads'][1:] = [{'at': io.now(), **{k: r.get(k) for k in ('level', 'stage', 'kills', 'base', 'got')}}]
+    reads['reads'][1:] = [{'at': io.now(), **{k: r.get(k) for k in ('level', 'stage', 'kills', 'base', 'got', 'by')}}]
 
 
 def xp_fold(xp, rows):

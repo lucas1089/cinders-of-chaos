@@ -5,6 +5,7 @@ No I/O here: the behaviour scheduler, the anomaly rules of what a bot sees, the 
 messages, the server log parsing (the same grouping as chaos-ctl.sh errors) and the report.
 """
 import json
+import math
 import random
 import re
 import struct
@@ -696,6 +697,8 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 POTION_EVERY = 1.1        # seconds between two potions (keep_alive): the health and the mana potion share the wait
 POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (level, mean health) of the stock health potions (data/actions/scripts/other/potions.lua)
 DOOM_PEAK = 1.1           # times the cure a peak of FLEE_RATE_WINDOW may be over half its health before it is a lost fight all the same (doomed)
+DOOM_CALM = 1.3           # O1300: ... while the health it has left lasts DOOM_LAST seconds of that peak (doomed)
+DOOM_LAST = 3.0
 DOOM_STOCK = 60.0         # seconds of drinking at every wait its health potions must last for their whole cure to count (doomed)
 OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
 
@@ -750,13 +753,48 @@ def doomed(taken, health, health_max, level, on, stepped_back, mean=None, potion
     left lasts less than the FLEE_LOOK seconds a flee takes to save it. Not before it stepped back in this fight, unless it is under FLEE_SOFT percent.
     `taken` is the higher of two windows (hit_rate). Over FLEE_SOFT percent a peak alone is no lost fight while `potions` last DOOM_STOCK seconds: the
     `mean` of HIT_WINDOW must be over the cure too, or the peak over DOOM_PEAK times it: from 200 a second up it leaves at most 0.25 s later than by
-    the peak alone. The Warrior of 2026-12-29 left at 64 and 74 % health with 89 and 73 a second against 155"""
+    the peak alone. The Warrior of 2026-12-29 left at 64 and 74 % health with 89 and 73 a second against 155. O1300: DOOM_CALM times it while the
+    health left lasts DOOM_LAST seconds of the peak: that Warrior ended its story at 10:24 with 692 health, 304 potions, 183 a second against 159"""
     cure = potion_heal(level, health_max)
     if on < STORY_SWARM or health is None or not health_max or not taken or taken <= cure:
         return False
-    if health > FLEE_SOFT and taken <= DOOM_PEAK * cure and mean is not None and mean <= cure and (potions or 0) * POTION_EVERY >= DOOM_STOCK:
+    left = health * health_max / 100.0
+    if health > FLEE_SOFT and taken <= (DOOM_CALM if left >= DOOM_LAST * taken else DOOM_PEAK) * cure and mean is not None and mean <= cure and (potions or 0) * POTION_EVERY >= DOOM_STOCK:
         return False
-    return health * health_max / 100.0 <= taken * FLEE_LOOK and (bool(stepped_back) or health <= FLEE_SOFT)
+    return left <= taken * FLEE_LOOK and (bool(stepped_back) or health <= FLEE_SOFT)
+
+
+# ------------------------------------------------------------------------------------------------ the potions a melee class needs (O1300)
+LEAVE_MINUTES = 2.0       # of drinking at its rate a hunting melee class keeps to break off and reach the way to the shop: two waits of FOOT_RETREAT_REST
+DRINK_KEEP = 1800.0       # seconds of potions remembered
+
+
+def drink_push(times, now):
+    """the times of the health potions a bot drank (tally_count), the old ones gone"""
+    times = times if times is not None else []
+    times.append(now)
+    while times and now - times[0] > DRINK_KEEP:
+        times.pop(0)
+    return times
+
+
+def drink_rate(times, now, since=None):
+    """health potions a minute: the higher of the last minute and the last five; with `since`, of the whole time from then on"""
+    times = times or ()
+    if since is not None:
+        return 60.0 * sum(1 for t in times if t >= since) / max(60.0, now - since)
+    return max(sum(1 for t in times if now - t <= w) / (w / 60.0) for w in (60.0, 300.0))
+
+
+def leave_floor(times, now, least):
+    """O1300: the health potions at which a hunting melee class goes for more: LEAVE_MINUTES at its rate over FOOT_POTIONS_LAST, never under `least`. The
+    Warrior of 2026-12-29 drank 14 a minute in Campos and 25 at its end, and left at 24 potions: 10 were left 40 s later, still in the pack"""
+    return max(least, math.ceil(drink_rate(times, now) * LEAVE_MINUTES) + FOOT_POTIONS_LAST)
+
+
+def aim_kinds(log):
+    """{monster: [looks with it as the target, those with it beside the bot, seconds it was the target]} of a fight log"""
+    return {k: list(v) for k, v in ((log or {}).get('kinds') or {}).items()}
 
 
 def flee_numbers(bot, now, potions):
@@ -1115,6 +1153,7 @@ def fight_push(log, now, view, back=False):
     if view.get('err') or 'dealt' not in view:
         return log
     dealt, last = int(view['dealt'] or 0), log['recent'][-1] if log['recent'] else None
+    was = last[0] if last else None
     log['recent'] = [r for r in log['recent'] if now - r[0] <= HIT_WINDOW * 3] + [(now, dealt)]
     foes = [f for f in view.get('foes') or () if isinstance(f, dict)]
     if last:   # a count that fell began anew at a login
@@ -1130,6 +1169,11 @@ def fight_push(log, now, view, back=False):
             key = ('none, went unseen' if any(f.get('id') == last for f in unseen) else 'none, all unseen' if all(f.get('unseen') for f in foes if f.get('onMe'))
                    else 'none, some unseen' if unseen else 'none')
         log['looks'][key] = log['looks'].get(key, 0) + 1
+        if aim is not None and aim.get('name'):   # O1300: by monster
+            kind = log.setdefault('kinds', {}).setdefault(str(aim['name']).lower(), [0, 0, 0.0])
+            kind[0] += 1
+            kind[1] += aim.get('dist', 99) <= 1
+            kind[2] += min(HIT_WINDOW, now - was) if was is not None else 0.0
     if view.get('aim'):
         log['last_aim'] = view['aim']
     return log

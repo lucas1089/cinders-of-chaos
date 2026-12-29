@@ -13139,6 +13139,25 @@ hand; the bot does not wear it, and no shop sells a weapon before the Gambler op
 A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
 target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
 
+### The potions, flees and area spells of a melee story bot (O1300)
+
+In the 85 minutes of 2026-12-29 (three classes, the published map) the Warrior ended with 2 of 6 targets. It drank 14 health potions a minute in the
+Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one target closed its story. The third left 304 potions and 692 health behind.
+
+- **When to buy.** A hunting melee class goes to the shop when its potions last under `LEAVE_MINUTES` (2) at its own rate, over the ten at which a bot in
+  a fight flees (`leave_floor`; the rate is the higher of the last one and five minutes). Never under 25. Act I only.
+- **Before the next target.** It sets out with the potions the last zone cost it (`stage_need`, at most the 300 of a full bag). The trip is made when it
+  brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
+- **When a fight is lost (`doomed`).** Over half its health it stands a peak of up to `DOOM_CALM` 1.3 times its cure, if the health it has left lasts
+  `DOOM_LAST` 3 s of that peak; else `DOOM_PEAK` 1.1. The other conditions are as before: potions for a minute, and the mean of ten seconds under the cure.
+- **Flees that count.** A flee for want of potions on the way to a target does not count for the `STORY_FLEES` 2 of that target (`dry_flee`; `reached` in
+  the row). It still counts for the six of the walk, and the report names every flee.
+- **Spells round itself.** A melee class casts an attack round itself only with a monster it can see in reach (`tester_fight.in_reach`). Single-target
+  spells, heals, the Ranger and the Mystic are as before.
+- **By monster.** A target's row has `kinds`: per monster the looks as its target, those with it beside the bot, the seconds, the damage taken from it and
+  the kills (helper v102, `by` in `!tester xp`, story walk only).
+- **Which map.** A live run with a generated world prints `map sha256:` with the hashes of its OTBM and spawn XML (`unity_live_check.sh`, the matrix too).
+
 ### World walk on a wide stair (O1017)
 
 In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.
