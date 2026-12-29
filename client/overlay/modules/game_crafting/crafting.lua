@@ -510,7 +510,8 @@ local function updateRecipes(sv)
     -- the full name is in the tooltip; a name too long for the cell is shortened at a word
     local name = r.name or r.key
     row.name:setText(name)
-    if row.name:getTextSize().width > row.name:getWidth() then
+    local width = tonumber(row.name:getWidth())
+    if width and (tonumber(row.name:getTextSize().width) or 0) > width then
       fitText(row.name, (name:gsub('^Orb of ', '')))
     end
     -- a shard recipe (Ember / Crown Shards) names its shards in amber, a rune shard recipe in violet
