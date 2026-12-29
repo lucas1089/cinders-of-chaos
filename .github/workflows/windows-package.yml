@@ -1272,8 +1272,31 @@ jobs:
           fi
           cd / && rm -rf "$RUNNER_TEMP/smoke"
 
+      - name: Build Linux Rust services (wsbridge-rs, clientservices-rs, O1304)
+        run: |
+          set -euo pipefail
+          command -v cargo
+          bash chaos/server/services/wsbridge-rs/build.sh "$RUNNER_TEMP/wsbridge-rs-linux-x86_64"
+          bash chaos/server/services/clientservices-rs/build.sh "$RUNNER_TEMP/clientservices-rs-linux-x86_64"
+          python3 -I chaos/tools/linux/check_rust_bin_compat.py \
+            "$RUNNER_TEMP/wsbridge-rs-linux-x86_64" \
+            "$RUNNER_TEMP/clientservices-rs-linux-x86_64" \
+            --max-glibc 2.39 --run-help
+          pushd "$RUNNER_TEMP" >/dev/null
+          sha256sum wsbridge-rs-linux-x86_64 > wsbridge-rs-linux-x86_64.sha256
+          sha256sum clientservices-rs-linux-x86_64 > clientservices-rs-linux-x86_64.sha256
+          popd >/dev/null
+          cat "$RUNNER_TEMP/wsbridge-rs-linux-x86_64.sha256" "$RUNNER_TEMP/clientservices-rs-linux-x86_64.sha256"
+
       - name: Publish the Linux server on the release
-        run: gh release upload "$PKG_TAG" CindersOfChaos-Server-Linux.tar.gz -R "$GITHUB_REPOSITORY" --clobber
+        run: |
+          gh release upload "$PKG_TAG" \
+            CindersOfChaos-Server-Linux.tar.gz \
+            "$RUNNER_TEMP/wsbridge-rs-linux-x86_64" \
+            "$RUNNER_TEMP/wsbridge-rs-linux-x86_64.sha256" \
+            "$RUNNER_TEMP/clientservices-rs-linux-x86_64" \
+            "$RUNNER_TEMP/clientservices-rs-linux-x86_64.sha256" \
+            -R "$GITHUB_REPOSITORY" --clobber
 
   client-linux:
     name: Linux client (Ubuntu 22.04)
@@ -1580,6 +1603,8 @@ jobs:
               line CindersOfChaos-MapFiles.zip "the map files alone for a 10.98 map editor: the .otbm with its spawns and houses, Tibia.dat / Tibia.spr / Tibia.otfi, items.otb / items.xml, creatures.xml, versions.xml (no editor)."
               line CindersOfChaos-Server-Linux.tar.gz "the Linux server (Ubuntu 22.04+, Debian 12+) with its own MariaDB: ./start-server.sh."
               line CindersOfChaos-Client-Linux.tar.gz "the Linux client (Ubuntu 22.04+, Debian 12+): ./run-client.sh, connects to $SERVER_HOST."
+              line wsbridge-rs-linux-x86_64 "prebuilt Linux WebSocket bridge for the Cloudflare tunnel (Ubuntu 22.04+/24.04+, SHA-256 in wsbridge-rs-linux-x86_64.sha256; used by chaos-ctl.sh wsbridge start)."
+              line clientservices-rs-linux-x86_64 "prebuilt Linux login-screen services in Rust (Ubuntu 22.04+/24.04+, SHA-256 in clientservices-rs-linux-x86_64.sha256; used by chaos-ctl.sh clientservices-impl rust)."
               editor_line
               echo
               echo "Client build $CLIENT_BUILD, built with $KEY_STATE. Server host of the separate downloads: $SERVER_HOST."

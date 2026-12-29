@@ -761,6 +761,135 @@ if ! declare -F chaos_gh_api >/dev/null; then
 fi
 need_gh() { declare -F chaos_gh_api >/dev/null || die "no chaos_github.sh next to $SELF (the whole server/deploy folder of the repository is needed)"; }
 GH_REPO=$(setting CHAOS_RELEASE_REPO lucas1089/cinders-of-chaos)
+# O1304: prebuilt Linux x86_64 Rust services (wsbridge-rs, clientservices-rs) from the newest winpkg-* release,
+# checked against their .sha256 asset; local cargo build remains a fallback when no prebuilt asset is available.
+CHAOS_PREBUILT_TAG="" CHAOS_PREBUILT_BIN_ID="" CHAOS_PREBUILT_SHA_ID="" CHAOS_PREBUILT_LOCAL="" CHAOS_PREBUILT_WHY=""
+chaos_has_cargo() {
+  if [ -n "${CHAOS_CARGO_BIN:-}" ]; then [ -x "$CHAOS_CARGO_BIN" ]; return $?; fi
+  if command -v cargo >/dev/null 2>&1; then return 0; fi
+  local c
+  for c in "$HOME/.cargo/bin/cargo" /root/.cargo/bin/cargo; do
+    [ -x "$c" ] && return 0
+  done
+  return 1
+}
+chaos_find_prebuilt_rs() {
+  local name=$1 aname sname body code found
+  CHAOS_PREBUILT_TAG="" CHAOS_PREBUILT_BIN_ID="" CHAOS_PREBUILT_SHA_ID="" CHAOS_PREBUILT_LOCAL="" CHAOS_PREBUILT_WHY=""
+  aname="${name}-linux-x86_64"
+  sname="${aname}.sha256"
+  if [ -n "${CHAOS_PREBUILT_DIR:-}" ] && [ -f "$CHAOS_PREBUILT_DIR/$aname" ] && [ -f "$CHAOS_PREBUILT_DIR/$sname" ]; then
+    CHAOS_PREBUILT_LOCAL=1
+    CHAOS_PREBUILT_TAG="local"
+    return 0
+  fi
+  if ! declare -F chaos_gh_api >/dev/null; then
+    CHAOS_PREBUILT_WHY="chaos_github.sh not available"
+    return 1
+  fi
+  if ! command -v python3 >/dev/null 2>&1; then
+    CHAOS_PREBUILT_WHY="python3 not found"
+    return 1
+  fi
+  body=$(mktemp) || { CHAOS_PREBUILT_WHY="no temporary file"; return 1; }
+  code=$(chaos_gh_api GET "/repos/$GH_REPO/releases?per_page=20" "$body")
+  if [ "$code" != 200 ]; then
+    CHAOS_PREBUILT_WHY=$(chaos_gh_explain "$code" "$GH_REPO")
+    [ -n "$CHAOS_PREBUILT_WHY" ] || CHAOS_PREBUILT_WHY="HTTP $code from GitHub releases API"
+    rm -f "$body"
+    return 1
+  fi
+  found=$(python3 -I - "$body" "$aname" "$sname" <<'PY' 2>/dev/null
+import json, sys
+try:
+    rels = json.load(open(sys.argv[1], encoding='utf-8'))
+except Exception:
+    sys.exit(0)
+if not isinstance(rels, list):
+    sys.exit(0)
+aname, sname = sys.argv[2], sys.argv[3]
+for rel in rels:
+    if not isinstance(rel, dict):
+        continue
+    tag = rel.get('tag_name') or ''
+    if not tag.startswith('winpkg-'):
+        continue
+    assets = {a.get('name'): a.get('id') for a in (rel.get('assets') or []) if isinstance(a, dict)}
+    bid, sid = assets.get(aname), assets.get(sname)
+    if isinstance(bid, int) and isinstance(sid, int):
+        print('%s %d %d' % (tag, bid, sid))
+        break
+PY
+  )
+  rm -f "$body"
+  if [ -z "$found" ]; then
+    CHAOS_PREBUILT_WHY="no winpkg-* release in $GH_REPO carries $aname and $sname"
+    return 1
+  fi
+  read -r CHAOS_PREBUILT_TAG CHAOS_PREBUILT_BIN_ID CHAOS_PREBUILT_SHA_ID <<< "$found"
+  return 0
+}
+# Downloads (or copies from CHAOS_PREBUILT_DIR), verifies SHA-256, and atomically installs DEST.
+# Return: 0 installed, 1 unavailable (caller may fall back to cargo), 2 SHA-256 mismatch (hard refusal).
+chaos_fetch_prebuilt_rs() {
+  local name=$1 dest=$2 aname sname ptmp got rc=0
+  aname="${name}-linux-x86_64"
+  sname="${aname}.sha256"
+  chaos_find_prebuilt_rs "$name" || return 1
+  ptmp=$(mktemp -d) || { CHAOS_PREBUILT_WHY="no temporary folder"; return 1; }
+  if [ "$CHAOS_PREBUILT_LOCAL" = 1 ]; then
+    cp -f "$CHAOS_PREBUILT_DIR/$aname" "$ptmp/bin" && cp -f "$CHAOS_PREBUILT_DIR/$sname" "$ptmp/sha" || {
+      rm -rf "$ptmp"; CHAOS_PREBUILT_WHY="cannot read local prebuilt files in $CHAOS_PREBUILT_DIR"; return 1;
+    }
+  else
+    if ! chaos_gh_download "$GH_REPO" "$CHAOS_PREBUILT_BIN_ID" "$ptmp/bin" 67108864; then
+      CHAOS_PREBUILT_WHY=${CHAOS_GH_WHY:-download-failed}
+      rm -rf "$ptmp"
+      return 1
+    fi
+    if ! chaos_gh_download "$GH_REPO" "$CHAOS_PREBUILT_SHA_ID" "$ptmp/sha" 65536; then
+      CHAOS_PREBUILT_WHY=${CHAOS_GH_WHY:-sha256-download-failed}
+      rm -rf "$ptmp"
+      return 1
+    fi
+  fi
+  got=$(python3 -I - "$ptmp/bin" "$ptmp/sha" 2>&1 <<'PY'
+import hashlib, re, sys
+bin_p, sha_p = sys.argv[1], sys.argv[2]
+raw = open(sha_p, encoding='utf-8', errors='replace').read()
+m = re.search(r'\b([0-9a-fA-F]{64})\b', raw)
+if not m:
+    sys.exit('bad-sha256-file: no 64-hex digest found')
+want = m.group(1).lower()
+h = hashlib.sha256()
+with open(bin_p, 'rb') as f:
+    while True:
+        b = f.read(1 << 20)
+        if not b:
+            break
+        h.update(b)
+got = h.hexdigest()
+if got != want:
+    sys.exit('sha256-mismatch: expected %s got %s' % (want, got))
+print(got)
+PY
+  ) || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    CHAOS_PREBUILT_WHY="prebuilt $name ($CHAOS_PREBUILT_TAG) verification failed: $got"
+    rm -rf "$ptmp"
+    return 2
+  fi
+  if ! { mkdir -p "$(dirname "$dest")" && install -m 0755 "$ptmp/bin" "$dest.new" && mv -f "$dest.new" "$dest"; }; then
+    CHAOS_PREBUILT_WHY="cannot install $dest"
+    rm -rf "$ptmp"
+    return 1
+  fi
+  rm -rf "$ptmp"
+  echo "binary_source=prebuilt"
+  echo "prebuilt_release=$CHAOS_PREBUILT_TAG"
+  echo "prebuilt_sha256=$got"
+  return 0
+}
 # the Linux kit: CHAOS_KIT_DIR is also the root (server/, chaos.env, logs/, run/) unless those are set themselves
 KIT=$(setting CHAOS_KIT_DIR "")
 ROOT=$(setting CHAOS_ROOT "${KIT:-/opt/chaos}")
@@ -3840,9 +3969,18 @@ PY
         [ -f "$csbuild" ] || die "no $csbuild (CHAOS_REPO; the checkout must be at a release with the Rust crate)"
         if [ "$sub" = rebuild ]; then
           [ -f "$csdrop" ] || { echo "clientservices_impl=python (nothing to rebuild)"; exit 0; }
+          # explicit rebuild uses local cargo
+          bash "$csbuild" "$csbin" || die "the Rust build failed (cargo needed on this machine); nothing changed"
+        else
+          # O1304: prefer prebuilt Linux binary from winpkg-* (SHA-256 verified); local cargo build is fallback
+          cfrc=0
+          chaos_fetch_prebuilt_rs clientservices-rs "$csbin" || cfrc=$?
+          if [ "$cfrc" -eq 2 ]; then
+            die "$CHAOS_PREBUILT_WHY; nothing changed"
+          elif [ "$cfrc" -ne 0 ]; then
+            bash "$csbuild" "$csbin" || die "the Rust build failed (no prebuilt binary in $GH_REPO winpkg-* and cargo needed on this machine); nothing changed"
+          fi
         fi
-        # build first: a failed build changes nothing and the unit keeps running on python
-        bash "$csbuild" "$csbin" || die "the Rust build failed (cargo needed on this machine); nothing changed"
         if [ ! -f "$csdrop" ]; then
           mkdir -p "$SYSD/$csunit.service.d" || die "cannot create $SYSD/$csunit.service.d"
           if ! printf '%s\n' \
@@ -3935,22 +4073,48 @@ PY
       proxy_trusted || die "proxyProtocolTrusted still lacks $wbsrc in $cfg"
       echo "proxy_trusted=added (applies at the next restart of the game server, or /reload config)"
     }
+    cf_partial=""
     wb_health() { curl -sS --max-time 5 "$wbhealth" 2>/dev/null | head -n 1; }
     wb_build() {
-      [ -f "$wbbuild" ] || die "no $wbbuild (CHAOS_REPO; the checkout must be at a release with O826)"
-      bash "$wbbuild" "$wbbin" || die "the Rust build failed (cargo needed on this machine); nothing changed"
+      if [ ! -f "$wbbuild" ]; then
+        if [ -n "$cf_partial" ]; then
+          die "no $wbbuild (CHAOS_REPO; $cf_partial)"
+        fi
+        die "no $wbbuild (CHAOS_REPO; the checkout must be at a release with O826)"
+      fi
+      if ! bash "$wbbuild" "$wbbin"; then
+        if [ -n "$cf_partial" ]; then
+          die "the Rust build failed (cargo needed on this machine; $cf_partial)"
+        fi
+        die "the Rust build failed (cargo needed on this machine); nothing changed"
+      fi
+    }
+    wb_ensure_bin() {
+      [ -x "$wbbin" ] && return 0
+      # O1304: prefer prebuilt Linux binary from winpkg-* (SHA-256 verified); local cargo build is fallback
+      local frc=0
+      chaos_fetch_prebuilt_rs wsbridge-rs "$wbbin" || frc=$?
+      if [ "$frc" -eq 0 ]; then
+        return 0
+      elif [ "$frc" -eq 2 ]; then
+        if [ -n "$cf_partial" ]; then
+          die "$CHAOS_PREBUILT_WHY ($cf_partial)"
+        fi
+        die "$CHAOS_PREBUILT_WHY; nothing changed"
+      fi
+      wb_build
     }
     wb_start() {
-      [ -x "$wbbin" ] || wb_build
+      wb_ensure_bin
       unit_install "$wbunit"
       trust_bridge
       systemctl enable "$wbunit" >/dev/null 2>&1 || true
-      systemctl restart "$wbunit" || die "the bridge did not start (chaos-ctl.sh service-log $wbunit)"
+      systemctl restart "$wbunit" || die "the bridge did not start (chaos-ctl.sh service-log $wbunit)${cf_partial:+ ($cf_partial)}"
       sleep "${CHAOS_WB_SETTLE:-2}"
-      systemctl is-active --quiet "$wbunit" || die "the bridge did not stay up (chaos-ctl.sh service-log $wbunit)"
+      systemctl is-active --quiet "$wbunit" || die "the bridge did not stay up (chaos-ctl.sh service-log $wbunit)${cf_partial:+ ($cf_partial)}"
       local h
       h=$(wb_health)
-      [[ $h == ok* ]] || die "the bridge is up but $wbhealth does not answer ok (${h:-no answer})"
+      [[ $h == ok* ]] || die "the bridge is up but $wbhealth does not answer ok (${h:-no answer})${cf_partial:+ ($cf_partial)}"
       echo "wsbridge=active"
       echo "health=$h"
     }
@@ -4021,24 +4185,41 @@ PY
           unset ctok
           die "that is not a tunnel token (the long text that starts with eyJ); nothing changed"
         fi
-        cf_install || die "cloudflared-install-failed: could not install cloudflared from pkg.cloudflare.com; nothing else changed"
+        # O1304: check that wsbridge-rs is available (installed, prebuilt in winpkg-*, or cargo fallback) BEFORE
+        # installing cloudflared or writing the token, so a missing cargo leaves the VPS untouched.
+        if [ ! -x "$wbbin" ]; then
+          if ! chaos_find_prebuilt_rs wsbridge-rs; then
+            if ! { [ -f "$wbbuild" ] && chaos_has_cargo; }; then
+              unset ctok
+              die "wsbridge-rs unavailable: no prebuilt binary in $GH_REPO winpkg-* (${CHAOS_PREBUILT_WHY:-not found}) and cargo not found; nothing changed"
+            fi
+          fi
+        fi
+        cf_had_bin=0
+        command -v cloudflared >/dev/null 2>&1 && cf_had_bin=1
+        cf_applied=""
+        cf_install || { unset ctok; die "cloudflared-install-failed: could not install cloudflared from pkg.cloudflare.com; nothing else changed"; }
+        [ "$cf_had_bin" -eq 0 ] && cf_applied="cloudflared installed"
         if [ -n "$ctok" ]; then
-          mkdir -p "$(dirname "$cfenv")" || die "cannot create $(dirname "$cfenv")"
+          mkdir -p "$(dirname "$cfenv")" || { unset ctok; die "cannot create $(dirname "$cfenv")${cf_applied:+ (already applied: $cf_applied)}"; }
           (umask 077; printf '# Cloudflare tunnel token (chaos-ctl.sh cf-tunnel-setup); root only\nTUNNEL_TOKEN=%s\n' "$ctok" > "$cfenv.new") ||
-            { unset ctok; die "cannot write $cfenv"; }
+            { unset ctok; die "cannot write $cfenv${cf_applied:+ (already applied: $cf_applied)}"; }
           unset ctok
-          { chmod 600 "$cfenv.new" && mv -f "$cfenv.new" "$cfenv"; } || die "cannot write $cfenv"
+          { chmod 600 "$cfenv.new" && mv -f "$cfenv.new" "$cfenv"; } || die "cannot write $cfenv${cf_applied:+ (already applied: $cf_applied)}"
+          cf_applied="${cf_applied:+$cf_applied, }token saved to $cfenv"
           echo "token=saved"
         else
           echo "token=kept"
         fi
-        { mkdir -p "$cfstate" && printf '%s\n' "$cfhost" > "$cfstate/hostname"; } || die "cannot write $cfstate/hostname"
+        { mkdir -p "$cfstate" && printf '%s\n' "$cfhost" > "$cfstate/hostname"; } || die "cannot write $cfstate/hostname${cf_applied:+ (already applied: $cf_applied)}"
+        cf_applied="${cf_applied:+$cf_applied, }hostname saved"
+        cf_partial="already applied: $cf_applied; services not started"
         wb_start
         unit_install "$cfunit"
         systemctl enable "$cfunit" >/dev/null 2>&1 || true
-        systemctl restart "$cfunit" || die "the tunnel did not start (chaos-ctl.sh service-log $cfunit)"
+        systemctl restart "$cfunit" || die "the tunnel did not start (chaos-ctl.sh service-log $cfunit) ($cf_partial)"
         sleep "${CHAOS_CF_SETTLE:-3}"
-        systemctl is-active --quiet "$cfunit" || die "the tunnel did not stay up: check the token (chaos-ctl.sh service-log $cfunit)"
+        systemctl is-active --quiet "$cfunit" || die "the tunnel did not stay up: check the token (chaos-ctl.sh service-log $cfunit) ($cf_partial)"
         echo "cf_tunnel=active"
         echo "host=$cfhost"
         echo "next: in Cloudflare, the tunnel's Public Hostname $cfhost -> http://127.0.0.1:8099; then cf-tunnel-status (edge=ok), then cf-tunnel-firewall on"
