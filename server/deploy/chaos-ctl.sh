@@ -783,12 +783,33 @@ chaos_installed_release() {
   [ -r "$st" ] || return 0
   sed -n 's/^installed_release=//p' "$st" | tail -n 1 | tr -d '\r\n'
 }
+# O1305: chaos_kit_update.sh writes bare numbers (e.g. installed_release=186); accept both "186" and "winpkg-186",
+# normalize to "winpkg-186", and return 1 on any non-empty unknown format so callers refuse to guess newest.
+chaos_normalize_release_tag() {
+  local raw=${1:-}
+  if [ -z "$raw" ]; then
+    return 0
+  elif [[ $raw =~ ^[0-9]+$ ]]; then
+    printf 'winpkg-%s' "$raw"
+    return 0
+  elif [[ $raw =~ ^winpkg-[0-9]+$ ]]; then
+    printf '%s' "$raw"
+    return 0
+  fi
+  return 1
+}
 chaos_find_prebuilt_rs() {
-  local name=$1 want_tag aname sname body code found
+  local name=$1 raw_tag want_tag="" aname sname body code found
   CHAOS_PREBUILT_TAG="" CHAOS_PREBUILT_BIN_ID="" CHAOS_PREBUILT_SHA_ID="" CHAOS_PREBUILT_LOCAL="" CHAOS_PREBUILT_WHY=""
   aname="${name}-linux-x86_64"
   sname="${aname}.sha256"
-  want_tag=$(chaos_installed_release)
+  raw_tag=$(chaos_installed_release)
+  if [ -n "$raw_tag" ]; then
+    if ! want_tag=$(chaos_normalize_release_tag "$raw_tag"); then
+      CHAOS_PREBUILT_WHY="installed_release has unknown format ($raw_tag); refusing to guess newest release"
+      return 1
+    fi
+  fi
   if [ -n "${CHAOS_PREBUILT_DIR:-}" ] && [ -f "$CHAOS_PREBUILT_DIR/$aname" ] && [ -f "$CHAOS_PREBUILT_DIR/$sname" ]; then
     CHAOS_PREBUILT_LOCAL=1
     CHAOS_PREBUILT_TAG="${want_tag:-local}"
@@ -803,7 +824,7 @@ chaos_find_prebuilt_rs() {
     return 1
   fi
   body=$(mktemp) || { CHAOS_PREBUILT_WHY="no temporary file"; return 1; }
-  if [[ $want_tag =~ ^winpkg-[0-9]+$ ]]; then
+  if [ -n "$want_tag" ]; then
     # O1305: match the exact installed winpkg-* release instead of blindly pulling a newer one
     code=$(chaos_gh_api GET "/repos/$GH_REPO/releases/tags/$want_tag" "$body")
     if [ "$code" != 200 ]; then
@@ -4155,6 +4176,8 @@ PY
               echo "warning: keeping existing $wbbin ($CHAOS_PREBUILT_WHY)" >&2
             fi
           fi
+        elif [[ $CHAOS_PREBUILT_WHY == *"unknown format"* ]]; then
+          echo "warning: keeping existing $wbbin ($CHAOS_PREBUILT_WHY)" >&2
         fi
         return 0
       fi

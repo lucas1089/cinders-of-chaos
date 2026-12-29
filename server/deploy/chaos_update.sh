@@ -537,24 +537,6 @@ if [ "$CHECK_ONLY" = 1 ]; then
 fi
 
 ask "Install $REF on $SERVER ($([ "$MODE" = now ] && echo "stop now" || echo "at the next stop: daily save or admin panel countdown"))?"
-# the Rust login-screen services (server/README.md "Rust services (O153)", O1305), only when the owner switched them on
-# (chaos-ctl.sh clientservices-impl rust): prefer the prebuilt binary of the installed winpkg-* release (SHA-256
-# verified) via chaos-ctl.sh clientservices-impl rebuild, with local cargo as fallback; the old binary stays running if
-# both fail without aborting the server update
-CSDROP="${CHAOS_SYSTEMD_DIR:-/etc/systemd/system}/chaos-clientservices.service.d/10-rust.conf"
-if [ -f "$CSDROP" ]; then
-	CSBIN="$(dirname "$SERVER")/bin/clientservices-rs"
-	CSCTL="$(dirname "$SELF")/chaos-ctl.sh"
-	log "Rust login-screen services are switched on: updating $CSBIN"
-	if [ -f "$CSCTL" ] && CHAOS_ROOT="$(dirname "$SERVER")" CHAOS_SERVER_DIR="$SERVER" CHAOS_REPO="$REPO" \
-		bash "$CSCTL" clientservices-impl rebuild; then
-		log "chaos-clientservices updated"
-	elif [ ! -f "$CSCTL" ] && bash "$REPO/server/services/clientservices-rs/build.sh" "$CSBIN"; then
-		systemctl restart chaos-clientservices || log "warning: chaos-clientservices did not restart"
-	else
-		log "warning: updating clientservices-rs failed; the previous binary keeps running (chaos-ctl.sh clientservices-impl python goes back)"
-	fi
-fi
 stop_server
 stop_timers
 FINAL_DUMP=""
@@ -588,6 +570,25 @@ start_timers
 state_write "deployed=$NEW" "previous=$DEPLOYED" "target=$NEW" "status=deployed" "data_archive=$ARCHIVE" \
 	"db_dump=$DB_DUMP" "final_dump=$FINAL_DUMP" "engine_backup=$ENGINE_BACKUP" "time=$(date '+%F %T')"
 log "started $SERVICE on $REF ($(short "$NEW"))"
+# O1305: update clientservices-rs AFTER the new server version is installed and started, targeting the incoming
+# release ($REF when it is a winpkg-* tag; never a stale kit-update state). Failure warns and keeps the old binary.
+CSDROP="${CHAOS_SYSTEMD_DIR:-/etc/systemd/system}/chaos-clientservices.service.d/10-rust.conf"
+if [ -f "$CSDROP" ]; then
+	CSBIN="$(dirname "$SERVER")/bin/clientservices-rs"
+	CSCTL="$(dirname "$SELF")/chaos-ctl.sh"
+	CSREL=""
+	if [[ $REF =~ ^(winpkg-)?[0-9]+$ ]]; then CSREL=$REF; fi
+	log "Rust login-screen services are switched on: updating $CSBIN (${CSREL:-latest winpkg})"
+	if [ -f "$CSCTL" ] && CHAOS_ROOT="$(dirname "$SERVER")" CHAOS_SERVER_DIR="$SERVER" CHAOS_REPO="$REPO" \
+		CHAOS_INSTALLED_RELEASE="$CSREL" CHAOS_KIT_STATE="${CHAOS_KIT_STATE:-/nonexistent}" \
+		bash "$CSCTL" clientservices-impl rebuild; then
+		log "chaos-clientservices updated"
+	elif [ ! -f "$CSCTL" ] && bash "$REPO/server/services/clientservices-rs/build.sh" "$CSBIN"; then
+		systemctl restart chaos-clientservices || log "warning: chaos-clientservices did not restart"
+	else
+		log "warning: updating clientservices-rs failed; the previous binary keeps running (chaos-ctl.sh clientservices-impl python goes back)"
+	fi
+fi
 CHECKS=0
 after_start_checks "$FROM" || CHECKS=2
 # the beta's explored map follows the installed world (O1254): never a reason for the update to fail

@@ -36893,11 +36893,13 @@ systemd (`EnvironmentFile`), never on a command line; the unit runs as a dynamic
 **Prebuilt Linux Rust binaries and setup preflight (O1304, O1305):** `windows-package.yml` (`server-linux` on Ubuntu 22.04,
 glibc <= 2.39 for Ubuntu 24.04 compatibility, checked by `tools/linux/check_rust_bin_compat.py`) publishes
 `wsbridge-rs-linux-x86_64` and `clientservices-rs-linux-x86_64` alongside their `.sha256` files on every `winpkg-N`
-release. `chaos-ctl.sh wsbridge start`, `wsbridge build|rebuild`, `clientservices-impl rust|rebuild` and
-`chaos_update.sh` download and verify the SHA-256 of the prebuilt binary matching the installed `winpkg-*` release
-(`CHAOS_KIT_STATE/state` `installed_release`, or the newest `winpkg-*` when unknown) first, with local `cargo`
-(`build.sh`) as fallback. Any download or checksum failure while upgrading an existing binary keeps the working binary
-in place without failing the server update. `cf-tunnel-setup` checks that `wsbridge-rs` is available (already
+release. `chaos-ctl.sh wsbridge start`, `wsbridge build|rebuild`, `clientservices-impl rust|rebuild`,
+`chaos_kit_update.sh` (`apply` and `rollback`, only when a service is already in use) and `chaos_update.sh` (after
+`status=deployed`, targeting the incoming release) download and verify the SHA-256 of the prebuilt binary matching the
+installed `winpkg-*` release (`$KSTATE/state` `installed_release`, accepting both bare numbers like `186` and
+`winpkg-186`, normalized to `winpkg-186` in `.prebuilt`; unknown non-empty formats warn and keep the existing binary
+without guessing the newest release), with local `cargo` (`build.sh`) as fallback. Any download or checksum failure
+while upgrading an existing binary keeps the working binary in place without failing the server update or rollback. `cf-tunnel-setup` checks that `wsbridge-rs` is available (already
 installed, prebuilt in `winpkg-*`, or `cargo` present) before installing `cloudflared` or saving the token, and any
 later error reports what was already applied instead of claiming `nothing changed`. Tests: `chaos_ctl_test.py`
 `test_cf_tunnel`, `tools/linux/check_rust_bin_compat_test.py`, and the Ubuntu 24.04 `Native checks` CI job.

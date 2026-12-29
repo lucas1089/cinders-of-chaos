@@ -7071,14 +7071,15 @@ def test_cf_tunnel():
               'clientservices-impl rebuild prebuilt: ' + r.stdout + r.stderr)
         check('cs-build ' not in calls(), 'clientservices-impl rebuild prebuilt must not call build.sh')
 
-        # 9) installed_release in CHAOS_KIT_STATE/state selects the exact installed release (winpkg-186),
-        #    NOT blindly a newer release (winpkg-187) returned by GitHub API
+        # 9) installed_release in CHAOS_KIT_STATE/state in the REAL bare-number format written by chaos_kit_update.sh
+        #    ("installed_release=186", which failed on dd28a400 by falling through to winpkg-187):
+        #    must select winpkg-186, NOT newer winpkg-187, and write normalized "release=winpkg-186" in .prebuilt
         gh_stub = os.path.join(tmp, 'gh_stub')
         os.makedirs(gh_stub)
         kit_state = os.path.join(tmp, 'kit_state')
         os.makedirs(kit_state)
         with open(os.path.join(kit_state, 'state'), 'w') as f:
-            f.write('installed_release=winpkg-186\n')
+            f.write('installed_release=186\n')
         rel186_bin = b'#!/bin/sh\necho from-winpkg-186\n'
         rel186_sha = hashlib.sha256(rel186_bin).hexdigest()
         rel187_bin = b'#!/bin/sh\necho from-winpkg-187\n'
@@ -7128,14 +7129,46 @@ sys.exit(22)
         k = kv(r)
         clog = open(os.path.join(gh_stub, 'curl.log')).read() if os.path.exists(os.path.join(gh_stub, 'curl.log')) else '<no curl.log>'
         check(r.returncode == 0 and k.get('prebuilt_release') == 'winpkg-186' and k.get('prebuilt_sha256') == rel186_sha,
-              'installed_release must pick winpkg-186 over newer winpkg-187: ' + r.stdout + r.stderr + ' | curl.log: ' + clog)
+              'bare installed_release=186 must pick winpkg-186 over newer winpkg-187: ' + r.stdout + r.stderr + ' | curl.log: ' + clog)
         check(open(os.path.join(root6, 'bin', 'wsbridge-rs'), 'rb').read() == rel186_bin,
-              'installed_release binary must be from winpkg-186')
+              'installed_release=186 binary must be from winpkg-186')
+        check('release=winpkg-186\n' in open(os.path.join(root6, 'bin', 'wsbridge-rs.prebuilt')).read(),
+              '.prebuilt must store normalized winpkg-186 tag')
 
-        # 10) chaos_update.sh delegates Rust clientservices update to chaos-ctl.sh clientservices-impl rebuild
+        # 9b) prefixed format installed_release=winpkg-186 also works and normalizes cleanly
+        with open(os.path.join(kit_state, 'state'), 'w') as f:
+            f.write('installed_release=winpkg-186\n')
+        root6b = os.path.join(tmp, 'root6b')
+        os.makedirs(root6b)
+        r = run('wsbridge', 'start',
+                extra={'PATH': gh_stub + ':' + env['PATH'], 'GH_STUB': gh_stub,
+                       'CHAOS_ROOT': root6b, 'CHAOS_KIT_STATE': kit_state,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('prebuilt_release') == 'winpkg-186',
+              'prefixed installed_release=winpkg-186 must also work: ' + r.stdout + r.stderr)
+
+        # 9c) unknown installed_release format must warn and keep existing binary, NOT silently pull winpkg-187
+        with open(os.path.join(kit_state, 'state'), 'w') as f:
+            f.write('installed_release=custom-weird\n')
+        r = run('wsbridge', 'start',
+                extra={'PATH': gh_stub + ':' + env['PATH'], 'GH_STUB': gh_stub,
+                       'CHAOS_ROOT': root6, 'CHAOS_KIT_STATE': kit_state,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and 'unknown format' in r.stderr and 'keeping existing' in r.stderr,
+              'unknown installed_release format must warn and keep existing binary: ' + r.stdout + r.stderr)
+        check(open(os.path.join(root6, 'bin', 'wsbridge-rs'), 'rb').read() == rel186_bin,
+              'unknown installed_release format must not replace existing binary with winpkg-187')
+
+        # 10) chaos_update.sh updates clientservices-rs AFTER status=deployed (with incoming release);
+        #     chaos_kit_update.sh syncs in-use Rust services on apply and rollback without failing updates
         cu_txt = open(os.path.join(HERE, 'chaos_update.sh'), encoding='utf-8').read()
         check('clientservices-impl rebuild' in cu_txt and 'the previous binary keeps running' in cu_txt,
               'chaos_update.sh must use prebuilt-first clientservices-impl rebuild and keep old binary on failure')
+        check(cu_txt.index('status=deployed') < cu_txt.index('clientservices-impl rebuild'),
+              'chaos_update.sh must update clientservices-rs AFTER the new version is installed (status=deployed)')
+        ku_txt = open(os.path.join(HERE, 'chaos_kit_update.sh'), encoding='utf-8').read()
+        check('sync_rust_services "$LATEST"' in ku_txt and 'sync_rust_services "$was"' in ku_txt,
+              'chaos_kit_update.sh must sync in-use Rust services on apply and rollback')
 
 
 def test_site_cloudflare():
