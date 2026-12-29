@@ -113,8 +113,9 @@ local function renderStage()
       or tr('Kill it this week for personal loot.'))
     choice.onClick = function() bossTab = i; render() end
   end
-  local boss = bosses[bossTab] or {}
-  local j = journal and journal[bossTab]
+  local boss = type(bosses[bossTab]) == 'table' and bosses[bossTab] or {}
+  local entry = journal and journal[bossTab]
+  local j = type(entry) == 'table' and entry or nil
   local stage = child(window, 'weekStage')
   stage.bossKey = boss.k
   child(window, 'weekBossName'):setText(boss.n and (ChaosLocale and ChaosLocale.bossName(boss.n) or boss.n) or '')
@@ -138,7 +139,7 @@ local function renderStage()
 
   child(window, 'weekSummary'):setText(V.lockSummary(info))
   for i, segment in ipairs(child(window, 'weekSegments'):getChildren()) do
-    local row = bosses[i]
+    local row = type(bosses[i]) == 'table' and bosses[i] or nil
     segment:setVisible(row ~= nil)
     segment:setBackgroundColor(row and row.l == true and '#f0e4d0' or '#2f2821')
   end
