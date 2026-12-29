@@ -5242,6 +5242,124 @@ _sup = _rows[0]['supplies']
 eq(sum(len((_sup.get(k) or {}).get('far_trips') or []) for k in ('approach', 'credit')) <= W.TRIP_MAX, True, 'at most TRIP_MAX in one target')
 eq(getattr(_far, 'trip_watch', None), None, 'no watch left behind')
 
+# O1266: the potions watched on the way to any target, a hunt or a boss, for every class (road_watch, road_trip). Numbers of the proof of 2026-12-29
+class RoadBag(RoadHunt):
+    """`role`; `rates`: (health, mana) doses a tile, or a call of the distance to the target; `pay`: gold a tile walked away from the shop"""
+    def __init__(self, at, held, gold, role='shield', rates=(0, 0.6), pay=0, level=48):
+        super().__init__(at, held[1], gold, None)
+        self.stock[7618], self.role, self.rates, self.pay, self.level = held[0], role, rates, pay, level
+        self.owe, self.empty, self.burst = [0.0, 0.0], 0, 0   # burst: mana potions the fight takes while the walk breaks off
+
+    def mana_role(self):
+        return self.role
+
+    @property
+    def health_held(self):
+        return sum(self.stock.get(i, 0) for i in (7618, 7588, 7591))
+
+    async def walk(self, ex, state, t, near):
+        goal, shopping = (t['x'], t['y'], t['z']), t.get('n') == 'Veyra'
+        while self.pos != goal:
+            if W.supplies_low(self):
+                self.stock[7620] -= self.burst
+                self.tally['potion:mana'] = self.tally.get('potion:mana', 0) + self.burst
+                self.burst = 0
+                return 'fled'
+            d = math.hypot(goal[0] - self.pos[0], goal[1] - self.pos[1])
+            part = min(1.0, 10 / d)
+            self.pos = goal if part == 1.0 else (round(self.pos[0] + (goal[0] - self.pos[0]) * part), round(self.pos[1] + (goal[1] - self.pos[1]) * part), 7)
+            self.tiles += min(d, 10)
+            self.clock += 3
+            self.gold += 0 if shopping else round(10 * self.pay)
+            rates = self.rates(self.pos, shopping) if callable(self.rates) else self.rates
+            for i, (kind, ids) in enumerate((('health', (7591, 7588, 7618)), ('mana', (7590, 7589, 7620)))):
+                self.owe[i] += rates[i] * min(d, 10)
+                while self.owe[i] >= 1:
+                    self.owe[i] -= 1
+                    item = next((x for x in ids if self.stock.get(x)), None)
+                    if item is None:
+                        self.empty += 1
+                        continue
+                    self.stock[item] -= 1
+                    self.tally['potion:' + kind] = self.tally.get('potion:' + kind, 0) + 1
+        return 'foot'
+
+
+def road_to(bot, target, state=None):
+    saved, record = W.continuous_leg, {}
+    state = state if state is not None else dict(W.new_state([], {}), gear_at=200)
+    W.continuous_leg = RoadBag.walk
+    try:
+        held = bot.health_held, bot.mana_held if hasattr(bot, 'mana_held') else sum(bot.stock.get(i, 0) for i in (7620, 7589, 7590))
+        bag = dict(bank=bot.gold, money=0, slots=37, free=1676720)
+        how = asyncio.run(asyncio.wait_for(W.approach(bot, bot, state, target, 3, held, bag, record), 60))
+    finally:
+        W.continuous_leg = saved
+    return how, record.get('approach') or {}, state
+
+
+_TEMPLE = (40174, 41350, 7)
+_VEYRA = {'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7, 'mana_target': 500, 'shield_reserve': 1200}
+_grael = dict(kind='boss', key='act:ato1:boss', act_index=1, step=6, n='Grael', x=40895, y=42266, z=7, shop=dict(_VEYRA))
+_mines = dict(far_step(_MINAS, 1200), key='act:ato1:kill:minas')
+
+# the Mystic: 498 mana potions, 27 gold, about 107 gold earned a tile. The gold of the departure is no longer what decides
+_b = RoadBag(_TEMPLE, (100, 498), 27, pay=107, level=80)
+_how, _rec, _ = road_to(_b, _grael)
+_trips = _rec.get('restocks') or []
+eq((_how, _b.pos[:2], _b.empty), ('foot', (40895, 42266), 0), 'the Mystic reaches Grael and is never without mana')
+eq((1 <= len(_trips) <= 2, all(r['at_shop'][1] > 0 for r in _trips), all(r['after'][1] - r['at_shop'][1] >= 100 for r in _trips)), (True, True, True),
+   'back to the shop in time, for a purchase worth it: %r' % ([(r['held'], r['at_shop'], r['after']) for r in _trips],))
+
+# the Warrior: 300 health potions, few on the road, 242 in the pass of Varn (the 100 tiles before 540 from the shop)
+def _varn(at, shopping):
+    far = math.hypot(at[0] - 40133, at[1] - 41316)
+    return (2.4 if 440 < far < 540 and not shopping else 0.11, 0)
+
+
+_b = RoadBag(_TEMPLE, (300, 300), 107212, 'melee', _varn, level=41)
+_how, _rec, _ = road_to(_b, _mines)
+_trips = _rec.get('restocks') or []
+eq((_how, _b.pos[:2], _b.empty, len(_trips)), ('foot', _MINAS[:2], 0, 1), 'the Warrior reaches the Minas after one trip')
+eq((_trips[0]['why'], _trips[0]['at_shop'][0] > 0, _trips[0]['after'][0] >= 450), ('road health', True, True), 'more health potions for the longer way: %r' % (_trips[0]['after'],))
+
+# no gold: on as before, no trip
+for _role, _held, _t, _rates in (('shield', (100, 498), _grael, (0, 0.6)), ('melee', (300, 300), _mines, _varn)):
+    _b = RoadBag(_TEMPLE, _held, 27, _role, _rates)
+    _how, _rec, _ = road_to(_b, _t)
+    eq((_how, _rec.get('restocks'), _b.pos[:2]), ('foot', None, (_t['x'], _t['y'])), 'no trip without gold: ' + _role)
+    eq((_rec.get('road_refused') or {}).get('gold'), 27, 'the record says why')
+
+# the fight takes more potions while the walk breaks off: under what the way back asks, the bot walks on; the step does not end as a flee
+_b = RoadBag(_TEMPLE, (100, 498), 27, pay=107, level=80)
+_b.burst = 90
+_how, _rec, _ = road_to(_b, _grael)
+eq((_how, _b.burst, _b.pos[:2]), ('foot', 0, (40895, 42266)), 'a watch that fired is answered: %r' % (_rec.get('road_refused'),))
+
+# to and fro: a road that eats every bag. Few trips, each nearer to the target than the last, and the walk ends
+for _role, _held, _t, _rates in (('shield', (100, 1200), _grael, (0, 3)), ('melee', (300, 300), _mines, (2, 0))):
+    _b = RoadBag(_TEMPLE, _held, 10 ** 6, _role, _rates)
+    _how, _rec, _ = road_to(_b, _t)
+    _left = [r['left'] for r in _rec.get('restocks') or []]
+    eq((_how, len(_left) <= W.TRIP_MAX, all(a - b >= W.ROAD_NEARER for a, b in zip(_left, _left[1:]))), ('foot', True, True), 'no walking to and fro: %s %r' % (_role, _left))
+
+# road_low by itself: near the target with enough, far from it, no way back left, the shield bot's health, the other roles and acts
+_far = RoadBag(_TEMPLE, (100, 500), 0)
+_near, _half = (40860, 42200, 7), (40400, 41640, 7)
+for _held, _at, _bag, _want in (((100, 300), _near, None, None), ((100, 330), _half, None, 'mana'), ((100, 1100), _half, None, None), ((100, 60), _half, None, None),
+                                ((30, 1000), _half, None, 'health'), ((30, 60), _half, None, None), ((40, 1100), _half, None, None),
+                                ((100, 330), _half, dict(bank=27, slots=30, free=10 ** 6), None), ((100, 330), _half, dict(bank=90000, slots=0, free=10 ** 6), None),
+                                ((100, 330), _half, dict(bank=90000, slots=30, free=10 ** 6), 'mana')):
+    _got = W.road_low(_grael, _far, _at, _VEYRA, _held, _bag)
+    eq(_got and _got[0], _want, 'road_low: %r at %r with %r' % (_held, _at, _bag))
+eq(W.road_low(_grael, _far, None, _VEYRA, (100, 300)), None, 'no position, no trip')
+eq((W.road_watch(_far, dict(_grael, act_index=2), _VEYRA, (100, 300)), W.road_watch(_far, _grael, None, (100, 300))), (None, None), 'the rates are of act I; no shop, no watch')
+_far.pos = _half
+eq([W.road_watch(_far, _grael, _VEYRA, (100, 330), _a)() for _a in (None, (100, 330), (100, 355))], [True, False, True], 'a trip refused is asked again RESTOCK_POTIONS later')
+_war = RoadBag(_TEMPLE, (300, 300), 0, 'melee')
+eq((W.road_goal(_mines, _war, _VEYRA), W.road_goal(_grael, _far, _VEYRA), W.bag_goal(dict(_VEYRA, road_health=500), _war), W.bag_goal(_VEYRA, _war)),
+   (500, 0, (500, 300), (300, 300)), 'the health potions of a long way are for a melee class only')
+
 # the next departure after Campos: 55 reach neither the shop (302) nor the Minas (116): the step stops there with the numbers, 253 go on
 for _mana, _want in [(55, 'insufficient departure potions (55 mana held: the shop is 303 away, the next hunt 115)'), (253, None)]:
     _far = RoadHunt(_CAMPOS, _mana, 57046, None, per_kill=1)

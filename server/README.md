@@ -13023,6 +13023,13 @@ What the bot does now:
   18 min of hunting, 35 on a walk home for gear that ran dry, the rest on two walks back from Brenmoor and a second refill.
 - **Mana for the way.** A hunt leaves for the shop while the bag still pays for the worst walk (`MANA_PER_TILE_WORST` 1.4 a tile, that walk home),
   where such a trip gains anything; else by `MANA_PER_TILE` 0.53 as before. The other walks of that run read 0.32 to 0.56.
+- **Potions for the way (`road_watch`).** The walk to any target of act I, a hunt or Grael, watches the potions a class lives on: health for a melee
+  class, mana and health for a shield bot. In the 150 min run of 2026-12-29 the Mystic went back to Grael with 498 mana potions, enough for half of the
+  way, earned 124,507 gold on it and was dry at 01:45; the Warrior fled twice with 10 health potions before the Minas, with 107,212 gold. Now the bot
+  buys at the nearest shop when what it holds does not cover the rest of the way (`ROAD_RATES`, worst rate) but still covers the way to the shop,
+  and it has the gold for at least `ROAD_GAIN` 50 potions more at the same spot. The gold is read on the road, not at the departure. At most
+  `TRIP_MAX` 3 trips a target, each `ROAD_NEARER` 30 tiles nearer to it than the last; without the gold it walks on as before. A melee class
+  leaves the shop with the health potions its way may cost, 300 to `ROAD_HEALTH_MAX` 600.
 - **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
   Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
 - **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under

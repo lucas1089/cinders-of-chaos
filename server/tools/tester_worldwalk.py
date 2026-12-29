@@ -153,6 +153,14 @@ TRIP_MARGIN = 10
 TRIP_LEAD = 60
 TRIP_MAX = 3              # such trips in one hunt of a target, each after a new credited kill (a level in the gate): no walking to and fro
 MANA_TRIP_ACT = 1         # the story act (index) those walks were measured in; the others keep the plain thresholds
+# O1266: the walk to any target of that act watches the potions a class lives on (road_low): (usual, worst) doses per tile in line. The proof of
+# 2026-12-29: the Mystic went back to Grael with 498 mana potions for 1,165 tiles, drank about 0.6 a tile and was dry half way with 124,507 gold
+# earned on the road (0.7: a margin for a fight on the way back; with 0.53 it came to the shop with 13 in the test); the Warrior drank 49 health
+# potions on 437 tiles of road (0.11), then 242 within ten minutes in the pass of Varn (0.65 over the whole way)
+ROAD_RATES = {'health': (0.15, 0.65), 'mana': (0.7, MANA_PER_TILE_WORST)}
+ROAD_GAIN = 50            # potions more than now, back at the same spot, that a trip from the road must bring
+ROAD_NEARER = 30          # tiles nearer to the target than at the last such trip: no walking to and fro
+ROAD_HEALTH_MAX = 600     # health potions a melee class buys at most for a long way (road_goal)
 BOSS_FLOOR = (25, 40)     # health and a shield bot's mana potions without which no bot leaves for a boss (it cannot shop in the fight)
 RECOVER_SECS = 30         # seconds a bot restores its pools, and ends the fight it is in, before the next pack
 RECOVER_RETREATS = 3      # steps back in that wait at which it goes on all the same
@@ -837,7 +845,8 @@ def far_trip(state, t, bot, here, shop, held, bag, record, mark):
     if level is None:
         return False
     trips = state.setdefault('far_trips', {}).setdefault('%s:%s' % (t['key'], mark[0]), [])
-    if len(trips) >= TRIP_MAX or trips and not (mark[1] or 0) > (trips[-1] or 0):
+    road = len(state.get('road_trips', {}).get(t['key'], ()))
+    if len(trips) + road >= TRIP_MAX or trips and not (mark[1] or 0) > (trips[-1] or 0):
         if held[1] <= level:
             record['trip_refused'] = {'held': held[1], 'trips': len(trips), mark[0]: mark[1]}
         return False
@@ -849,6 +858,118 @@ def far_trip(state, t, bot, here, shop, held, bag, record, mark):
     trips.append(mark[1])
     record.setdefault('far_trips', []).append({'held': held[1], 'cost': cost, 'gain': trip_gain(held, bag or {}, shop, cost), mark[0]: mark[1]})
     return True
+
+
+def melee_bot(bot):
+    return hasattr(bot, 'mana_role') and bot.mana_role() == 'melee'
+
+
+def road_rest(t, here, line):
+    """the potions of `line` the rest of the way to the target may cost at the worst rate, with what the target itself asks for"""
+    end = BOSS_SUPPLIES if t['kind'] == 'boss' else GRIND_RESTOCK
+    return math.ceil(math.hypot(here[0] - t['x'], here[1] - t['y']) * ROAD_RATES[line][-1]) + end[line == 'mana']
+
+
+def road_goal(t, bot, shop):
+    """the health potions a melee class leaves the shop with for the way to `t` (bag_goal): a bag that does not reach the target turns back again"""
+    if not melee_bot(bot) or t.get('act_index') != MANA_TRIP_ACT or not isinstance(shop.get('x'), int):
+        return 0
+    return min(ROAD_HEALTH_MAX, math.ceil(road_rest(t, (shop['x'], shop['y']), 'health') / 100) * 100)
+
+
+def road_gain(line, held, bag, goal, cost):
+    """trip_gain for either line: the potions held back at the same spot after a trip, over those held now. `bag` None: gold and room for all"""
+    row, basic = POTION_TIERS[line][0], POTION_TIERS['health'][0]
+    left = held[line == 'mana'] - cost
+    room = goal
+    if bag is not None:
+        base = max(0, 100 - held[0]) if line == 'mana' else 0
+        room = min(((gold_of(bag) or 0) - GEAR_KEEP - base * basic[3]) // row[3], ((bag.get('free') or 0) - base * basic[4]) // row[4],
+                   (bag.get('slots') or 0) * 100)
+    return min(goal, left + max(0, room)) - cost - held[line == 'mana']
+
+
+def road_low(t, bot, here, shop, held, bag=None):
+    """(line, cost of the way to the shop, gain) when the bot on its way to `t` is to buy now, else None: what it holds does not cover the rest of the way
+    (road_rest), it still covers the way to the shop, and the purchase is worth it (ROAD_GAIN). Health for a melee class; mana and
+    health for a shield bot, whose health potions are only drunk with an empty shield: they have no rate, only GRIND_RESTOCK"""
+    if not here or not shop or not isinstance(shop.get('x'), int) or not isinstance(shop.get('y'), int):
+        return None
+    home = math.hypot(here[0] - shop['x'], here[1] - shop['y']) * shop.get('way', 1)
+    shield = shield_bot(bot)
+    if not shield and not melee_bot(bot):
+        return None
+    line = 'mana' if shield else 'health'
+    have = held[line == 'mana']
+    goal = max(shop.get('mana_target', 0), shop.get('shield_reserve', 0)) if shield else max(MELEE_POTIONS[0], road_goal(t, bot, shop))
+    if have < road_rest(t, here, line):
+        for rate in reversed(ROAD_RATES[line]):   # the worst rate wherever such a trip still pays, as trip_plan
+            cost = math.ceil(home * rate)
+            gain = road_gain(line, held, bag, goal, cost)
+            if trip_need(cost) <= have <= trip_need(cost) + TRIP_LEAD and gain >= ROAD_GAIN:
+                return line, cost, gain
+    if shield and held[0] < GRIND_RESTOCK[0] and held[1] >= trip_need(math.ceil(home * MANA_PER_TILE)):
+        gain = road_gain('health', held, bag, 100, 0)
+        if gain >= ROAD_GAIN:
+            return 'health', 0, gain
+    return None
+
+
+def road_watch(io, t, shop, held, asked=None):
+    """road_low as a call for the walk (io.trip_watch), from the bag read less the potions drunk since. It takes the gold for granted: the bag of the
+    departure does not know what the hunts on the way paid. `asked`: the count at a trip refused; it asks again RESTOCK_POTIONS later"""
+    bot = bot_of(io)
+    if not held or not shop or shop.get('prologue') or t.get('act_index') != MANA_TRIP_ACT:
+        return None
+    drunk = lambda: tuple((getattr(bot, 'tally', None) or {}).get('potion:' + k, 0) for k in ('health', 'mana'))
+    sent = drunk()
+
+    def low():
+        now = drunk()
+        left = tuple(max(0, h - (n - s)) for h, n, s in zip(held, now, sent))
+        if asked and all(n > a - RESTOCK_POTIONS for n, a in zip(left, asked)):
+            return False
+        here = getattr(bot, 'last_pos', None)
+        return bool(road_low(t, bot, here, near_shop(shop, here), left))
+    return low
+
+
+async def road_trip(io, ex, state, t, shop, record):
+    """the bag read again on the road, and the trip to the nearest shop when road_low still says so with the gold it really has. At most TRIP_MAX a
+    target, each ROAD_NEARER nearer to it than the last. -> (how, held, asked)"""
+    bot, read = bot_of(io), {}
+    held = await hunt_stock(io, read, 'road')
+    here = await where(io)
+    if held is None or not here:
+        return 'foot', None, None
+    shop = near_shop(shop, here)
+    due = road_low(t, bot, here, shop, held, read.get('road_bag') or {})
+    trips = state.setdefault('road_trips', {}).setdefault(t['key'], [])
+    left = math.hypot(here[0] - t['x'], here[1] - t['y'])
+    if not due or trips_of(state, t) >= TRIP_MAX or trips and left > trips[-1] - ROAD_NEARER:
+        record['road_refused'] = {'held': list(held), 'gold': gold_of(read.get('road_bag')), 'trips': len(trips), 'left': round(left)}
+        return 'foot', held, held
+    trips.append(left)
+    line, cost, gain = due
+    trip = {'level': getattr(bot, 'level', None), 'held': list(held), 'why': 'road ' + line, 'cost': cost, 'gain': gain, 'left': round(left)}
+    trip_said(bot, 'walks to the shop at %s,%s for %s potions: holds %d health, %d mana potions, %d tiles from %s' % (
+        shop['x'], shop['y'], line, held[0], held[1], left, t.get('n') or t['key']))
+    record.setdefault('restocks', []).append(trip)
+    how = await camp_supplies(io, ex, state, dict(hunt_shop(shop, state, bot), road_health=road_goal(t, bot, shop)), trip)
+    trip.pop('before_bag', None)
+    if how != 'foot':
+        return 'road restock ' + how, None, None
+    held = trip.get('after') or trip.get('before')
+    if held:
+        record['held'] = list(held)
+    state['dry'] = dry_after(trip, io.now(), state.get('dry'))
+    return 'foot', held, held
+
+
+def trips_of(state, t):
+    """the trips to the shop for want of potions in a target: on the way (road_trip) and by the mana of its hunt (far_trip)"""
+    return len(state.get('road_trips', {}).get(t['key'], ())) + sum(
+        len(v) for k, v in state.get('far_trips', {}).items() if k.rsplit(':', 1)[0] == t['key'])
 
 
 def gear_near(t, state, bot, here, shop, left):
@@ -885,31 +1006,48 @@ def approach_watch(io, t, held, bag, state=None):
     return None if low() else low
 
 
-async def approach(io, ex, state, t, near, held, bag, record):
-    """the walk to a hunt with its mana watched (approach_watch): it breaks off for the shop as a hunt does (far_trip through credit_supplies:
-    one count of trips for the way and the hunt) and starts again. No trip once the server has the step's kills: the walk ends, and the
-    next departure decides. The bag is read only when the watch fires"""
-    started = io.now()
+async def approach(io, ex, state, t, near, held, bag, record, shop=None):
+    """the walk to a target with its potions watched (approach_watch, road_watch): it breaks off for the shop as a hunt does (far_trip through
+    credit_supplies: one count of trips for the way and the hunt) or by road_trip, and starts again. No trip once the server has the step's
+    kills: the walk ends, and the next departure decides. The bag is read only when a watch fires"""
+    started, asked = io.now(), None
+    shop = t.get('restock') or t.get('shop') or shop
     while True:
-        low = io.trip_watch = approach_watch(io, t, held, bag, state)
+        low, road = approach_watch(io, t, held, bag, state), road_watch(io, t, shop, held, asked)
+        fired = []   # a watch that broke the walk off stays so: the fight may take the bag out of its range before the bag is read
+
+        def watch():
+            if not fired:
+                fired.extend(w for w in (low, road) if w and w())
+            return bool(fired)
+        io.trip_watch = watch if low or road else None
         try:
             how = await continuous_leg(io, ex, state, dict(t, kind='spot'), near)
         finally:
             io.trip_watch = None
-        if how == 'foot' or low is None or not low() or not io.alive() or fled_since(io, started) or state['teleports']:
+        hunt = low in fired
+        if how == 'foot' or not fired or not io.alive() or fled_since(io, started) or state['teleports']:
             return how
         spot = getattr(bot_of(io), 'last_pos', None)
-        state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, near_shop(t.get('restock') or t.get('shop'), spot), math.inf)
-        held = None   # the walk goes on unwatched unless the hunt's step is still open
-        info = await io.helper('campaign state', 'campaign', ANSWER)
-        if not isinstance(info, dict) or info.get('err') or info.get('step') != t.get('step'):
+        held, info = None, None   # the walk goes on unwatched unless the hunt's step is still open
+        if hunt:
+            state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, near_shop(t.get('restock') or t.get('shop'), spot), math.inf)
+        if t['kind'] == 'zone':
+            info = await io.helper('campaign state', 'campaign', ANSWER)
+            if not isinstance(info, dict) or info.get('err') or info.get('step') != t.get('step'):
+                continue
+            state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'step', 'kills', 'finished')}
+        if not hunt:
+            how, held, asked = await road_trip(io, ex, state, t, shop, record.setdefault('approach', {}))
+            if how != 'foot':
+                return how
+            bag = None   # approach_watch: gold unknown, so the road's watch alone goes on
             continue
-        state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'step', 'kills', 'finished')}
         how, _, _ = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'), here=pos(info.get('pos')))
         if how != 'foot':
             return how
         read = {}
-        held = await hunt_stock(io, read, 'approach')
+        asked = held = await hunt_stock(io, read, 'approach')
         bag = read.get('approach_bag')
 
 
@@ -1604,7 +1742,7 @@ def bag_goal(shop, bot):
     mana = shop.get('mana_target', 300)
     if shop.get('prologue') or not hasattr(bot, 'mana_role') or bot.mana_role() != 'melee':
         return 100, mana
-    return MELEE_POTIONS[0], min(mana, MELEE_POTIONS[1])
+    return max(MELEE_POTIONS[0], shop.get('road_health', 0)), min(mana, MELEE_POTIONS[1])
 
 
 def delivered(before, after, order, price, bags):
@@ -2235,7 +2373,8 @@ async def walk_foot(io, ex, state, region):
             if prior:
                 shop = flee_shop(region, t) if after_flee else t.get('restock') or t.get('shop')
                 if shop:
-                    how = await camp_supplies(io, ex, state, dict(near_shop(shop, start), enough=None), supplies.setdefault('recovery', {}))
+                    shop = near_shop(shop, start)
+                    how = await camp_supplies(io, ex, state, dict(shop, enough=None, road_health=road_goal(t, bot_of(io), shop)), supplies.setdefault('recovery', {}))
             gate = {}
             if how == 'foot' and t.get('level'):
                 supplies['level_gate'] = gate
@@ -2278,11 +2417,13 @@ async def walk_foot(io, ex, state, region):
                             await recover_before_pull(io)
                             sent = (getattr(bot_of(io), 'tally', None) or {}).get('potion:mana', 0) - sent
                             leaving = (held[0], held[1] - sent), supplies.get('departure_bag')
+                elif held:
+                    leaving = held, supplies.get('departure_bag')
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
                 if t['kind'] == 'npc':
                     how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
                 else:
-                    how = await approach(io, ex, state, t, near, *leaving, supplies)
+                    how = await approach(io, ex, state, t, near, *leaving, supplies, flee_shop(region, t))
         if how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
