@@ -114,6 +114,7 @@ local function renderStage()
       choice:setWidth(214)
       choice.onClick = function()
         bossTab = i
+        child(window, 'weekNotesScroll'):setValue(0)
         renderStage()
       end
     end
@@ -179,7 +180,7 @@ local function renderSaved(list)
     end
     hasAction = hasAction or action == 'continue' or action == 'join'
   end
-  return hasAction
+  return hasAction, #saved
 end
 
 local function renderJournal(list)
@@ -242,7 +243,9 @@ function render()
     renderStage()
     local saved = child(window, 'savedRaids')
     saved:destroyChildren()
-    savedAction = renderSaved(saved)
+    local savedCount
+    savedAction, savedCount = renderSaved(saved)
+    child(window, 'savedFrame'):setHeight(savedCount == 0 and 38 or savedCount == 1 and 61 or 107)
   elseif tab == 'journal' then
     renderJournal(list)
   else
