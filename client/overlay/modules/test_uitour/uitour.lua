@@ -755,6 +755,32 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function slaughterStageTour(view, done)
+  local mod = modules.game_slaughter
+  local function window() return rootWidget:recursiveGetChildById('slaughterWindow') end
+  local function screenshot(board, name, following)
+    mod.pick(board)
+    later(450, function()
+      local w = window()
+      assert(w:getChildById('tabs'):getChildById(board):isChecked(), 'wrong ranking tab')
+      assert(w:getChildById('enter'):isVisible(), 'the entry button is missing')
+      assert(w:getChildById('scene'):getWidth() > 450, 'the activity stage is too narrow')
+      holdStill(view, name, 'Slaughtering Grounds stage and ranking', following)
+    end)
+  end
+  closeStrayWindows()
+  mod.show()
+  waitFor(function()
+    local w = window()
+    return w and w:isVisible() and w:recursiveGetChildById('rules'):getText() ~= ''
+  end, 12000, function()
+    hideById('howWindow')
+    screenshot('solo_wave', 'slaughter_stage_solo', function()
+      screenshot('group_time', 'slaughter_stage_group', function() mod.hide(); done() end)
+    end)
+  end, function() error('server did not send the Slaughtering Grounds rules') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1163,6 +1189,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
+  if cfg.only and cfg.only.slaughter_stage then return slaughterStageTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
