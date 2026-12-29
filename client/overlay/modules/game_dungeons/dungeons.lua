@@ -680,10 +680,9 @@ local function applyHeader(dungeonId)
   if not g_resources.fileExists(path) then art, path = 'Underworld', '/images/dungeons/stage/Underworld.png' end
   if backdrop and stageArt ~= art then backdrop:setImageSource(path) end
   stageArt = art
-  local outfit = entry and entry.boss
+  local outfit = entry and DungeonStage.outfit(entry.boss)
   stageActor = nil
-  if actor and type(outfit) == 'table'
-      and ((tonumber(outfit.lookType or outfit.type) or 0) > 0 or (tonumber(outfit.lookTypeEx) or 0) > 0) then
+  if actor and outfit then
     actor:setOutfit(outfit)
     stageActor = dungeon and dungeon.weekly and 'Weekly' or art
   end
@@ -915,7 +914,7 @@ function applyDifficultyTexts(dungeon)
     button:setTooltip(locked and (tr('Locked') .. '\n' .. text) or text)
     if fill then
       fill:setHeight((compactStage and 12 or 17) + i * (compactStage and 5 or 6))
-      fill:setBackgroundColor(locked and '#1a1714' or DungeonStage.rampColors[i])
+      fill:setBackgroundColor(locked and '#26201b' or DungeonStage.rampColors[i])
       fill:setOpacity(locked and 1 or (i == active and 1 or 0.65))
       fill:setBorderColor('#f0e4d0')
       fill:setBorderWidth(i == active and not locked and 1 or 0)

@@ -342,7 +342,7 @@ local specs = {
 local payloads, list = {}, {}
 for _, s in ipairs(specs) do
   payloads[s[1]] = dungeon(s[1], s[2], s[3], s[4])
-  list[#list + 1] = { id = s[1], title = s[2], level = s[3], boss = { type = 100 + s[1] }, queue = (s[4] or {}).queue or 0 }
+  list[#list + 1] = { id = s[1], title = s[2], level = s[3], boss = { lookType = 100 + s[1], lookHead = 12 }, queue = (s[4] or {}).queue or 0 }
 end
 local function opcode(action, data) onExtendedOpcode(nil, 109, { action = action, data = data }) end
 for _, s in ipairs(specs) do opcode('dungeon', payloads[s[1]]) end
@@ -392,6 +392,7 @@ eq(card(2).checked, false, 'only one card is chosen')
 eq(find(window, 'bannerTitle').text, 'Bones Dungeon', 'the header title')
 eq(find(window, 'backdrop').image, '/images/dungeons/stage/Bones.png', 'stage art')
 eq(find(window, 'actor').outfit.type, 101, 'the boss uses the list outfit')
+eq(find(window, 'actor').outfit.head, 12, 'the server outfit colors reach the renderer')
 eq(find(window, 'stageBossName').visible, false, 'an old payload has no invented boss name')
 eq(find(window, 'stageGold').visible, false, 'an old payload has no invented reward')
 eq(find(window, 'stagePreview'):getChildByIndex(2).itemId, 3002, 'the stage shows actual loot')

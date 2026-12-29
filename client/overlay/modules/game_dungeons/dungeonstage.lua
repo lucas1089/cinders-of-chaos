@@ -44,6 +44,20 @@ S.lines = {
   [16] = "Waxen host crowned in burning candles.",
 }
 
+function S.outfit(payload)
+  if type(payload) ~= 'table' then return nil end
+  local creature = tonumber(payload.lookType or payload.type) or 0
+  local item = tonumber(payload.lookTypeEx or payload.auxType) or 0
+  if creature <= 0 and item <= 0 then return nil end
+  return {
+    type = creature, auxType = item,
+    head = tonumber(payload.lookHead or payload.head) or 0,
+    body = tonumber(payload.lookBody or payload.body) or 0,
+    legs = tonumber(payload.lookLegs or payload.legs) or 0,
+    feet = tonumber(payload.lookFeet or payload.feet) or 0,
+    addons = tonumber(payload.lookAddons or payload.addons) or 0,
+  }
+end
 function S.gold(dungeon, difficulty, level)
   if type(dungeon) ~= 'table' or type(dungeon.chestGold) ~= 'table' then return nil end
   local cap = tonumber(dungeon.chestUpTo)
