@@ -12998,6 +12998,147 @@ attempt's and `cut_attempts` has the three of the new one. A bot in the temple s
 "its story ended (failed)" or the outcome it had. The report has a line `walk (O1261)`. `tester_worldwalk_grael.json` holds the walkable tiles round the
 three long legs for the test.
 
+### Story bots that step back round one spot (O1266)
+
+Local run of 2026-12-28 (act I, 45 min): a Warrior spent 34 min round one tile of the Campos de Varn and a Mystic 17 min in the Minas
+Rachadas. Both kept gaining levels, so the stuck watch saw progress. Nothing of the game was changed for this; what was measured lies with the bot:
+
+- **Warrior, levels 15 to 18:** it stepped back at 72 to 84 % health with 5 to 12 monsters on it that took 0.4 to 4 health a second. The
+  chase is off on a story walk (O995) and the helper gives a target only to a bot that has none, so it stood beside its target in about a
+  tenth of the looks. Its rest asked for 70 % mana, which it never had, and ran the full 60 s.
+- **Mystic and Ranger:** they stepped back at full health and 67 to 100 % mana, from the number of monsters alone.
+
+What the bot does now:
+
+- **Target.** Once a look a melee class takes a monster beside it, else the nearest that aims at it (`melee_aim`). A class that fights from
+  afar takes the nearest that aims at it when its target is out of view (`ranged_aim`).
+- **Chase.** A melee class chases only during the fight wait, at most `CHASE_LEASH` 5 tiles from where the fight began, and then walks back to
+  that tile (`chase_home`). In the first live run with the chase (8 tiles, no way back) the Warrior drifted 14 tiles off its way in a minute, into
+  a nest of 27 Orc Spearmen that its route passes by.
+- **Retreat and rest of a melee class.** It does not step back above `STORY_PACK_POOL` health. Its rest ends at
+  `FOOT_BACK_HEALTH` whatever is at it (`rest_over`). Any other class ends its rest with full pools and at most 3 monsters on it.
+- **Health potions.** A melee class that rests drinks them up to 80 % health. In the story it drinks at 75 % and casts its heal spell at 50 %
+  (`STORY_MELEE_HEAL`): with the usual marks (70, 50) the heal spell took all of its mana and left none for its attack spells.
+- **The bag of a melee class.** From act I on a refill takes it to 300 health and at most 300 mana potions (`MELEE_POTIONS`), a stack an order,
+  with `GEAR_KEEP` left in the purse. It took 100 and 500 like every class: that Warrior fled twice for want of health potions and its story
+  ended with 63,000 gold unspent.
+- **The nearest shop.** In act I a refill, the Gambler visit and the stop before Grael go to the town nearest to the bot (`near_shop`), Brenmoor
+  or Ostenvale. By road, on the map of that day: from the Vilas Dizimadas 499 tiles to Ostenvale and 1,081 to Brenmoor, from the Fortaleza 265 and
+  1,372, from the Minas 691 and 801 (Brenmoor stays), from the Campos de Varn 933 and 582. The Mystic of that run spent 2 h 10 min on the Vilas:
+  18 min of hunting, 35 on a walk home for gear that ran dry, the rest on two walks back from Brenmoor and a second refill.
+- **Mana for the way.** A hunt leaves for the shop while the bag still pays for the worst walk (`MANA_PER_TILE_WORST` 1.4 a tile, that walk home),
+  where such a trip gains anything; else by `MANA_PER_TILE` 0.53 as before. The other walks of that run read 0.32 to 0.56.
+- **Potions for the way (`road_watch`).** The walk to any target of act I, a hunt or Grael, watches the potions a class lives on: health for a melee
+  class, mana and health for a shield bot. In the 150 min run of 2026-12-29 the Mystic went back to Grael with 498 mana potions, enough for half of the
+  way, earned 124,507 gold on it and was dry at 01:45; the Warrior fled twice with 10 health potions before the Minas, with 107,212 gold. Now the bot
+  buys at the nearest shop when what it holds does not cover the rest of the way (`ROAD_RATES`, worst rate) but still covers the way to the shop,
+  and it has the gold for at least `ROAD_GAIN` 50 potions more at the same spot. The gold is read on the road, not at the departure. At most
+  `TRIP_MAX` 3 trips a target, each `ROAD_NEARER` 30 tiles nearer to it than the last; without the gold it walks on as before. A melee class
+  leaves the shop with the health potions its way may cost, 300 to `ROAD_HEALTH_MAX` 600.
+- **The ways of a player (`seal_ride`, `town_trip`; owner 2026-12-29 "Faça eles usarem os waypoints pra se locomoverem melhor").** A story bot no longer
+  walks a road twice. No helper teleport is part of this.
+  - **Waypoint seal.** Before a walk to a target (the first way there, after a death, a flee or a purchase) it compares the way on foot with the
+    way to a seal, `SEAL_COST` 20 tiles and the rest, by the map's route, and rides when that saves `SEAL_GAIN` 40 tiles. It steps on the middle
+    tile, reads the window (opcode 131 `list`), sends `go` and looks where it stands. The seals come from the installed `*-campaign.json`. It takes
+    what the window lists: the zones it discovered and the first zone of the act, which the plaza offers from the start (`K.openAt`).
+    In a fight the server refuses: it asks again every `SEAL_WAIT` 10 s, `SEAL_ASKS` 7 times, then tries another seal or walks.
+  - **Town Portal.** A purchase farther than `PORTAL_FAR` 80 tiles from the act's shop goes by `ash domh` and back through the return portal while the
+    pair is open (5 min). When that fails: a waypoint, then on foot. `PORTAL_TRIES` 3 casts a trip; after 3 trips without a portal it walks.
+    The server refuses the portal in a protection zone, the camp round a zone's start included: from there, and when no portal opened, the bot goes
+    to town by the nearest waypoint and back the same way (`seal_home`). So it does first with a seal within `SEAL_NEAR` 60 tiles, and it asks for a
+    portal in a fight for at most `PORTAL_SECS` 60 s. `!tester journey` (helper v100) tells it both sides of its own pair (`town`).
+    The potions of the way home no longer count, so the bot leaves at 110 mana (90 health) potions, not with half its bag.
+  - **Report.** `travel of <bot>`: rides, trips by portal, first visits by a waypoint (that road was not walked, so times of older runs do not
+    compare), tiles and minutes saved, refusals, and `TO CHECK IN THE GAME` for a seal that opens nothing, cannot be reached or refuses without
+    a fight. The helper's teleports and the flees stay in their own lines.
+  - **Short live run.** `TESTERS_TRAVEL_CHECK=1`: each bot walks its first road and makes two trips from it, back by the portal and back by a waypoint.
+- **First hunt in the Campos de Varn (`first_hunt`).** A melee class that arrives at the camp hunts first at its north, (40367, 41819, 7) or the same
+  place of its copy: two Troll Legionnaires. The nearest spawn is in reach of nine Chitterkins, which hit from 7 tiles. The other classes hunt the nearest.
+- **Is it drinking enough?** The minute record says how much of a fight the health was under the potion mark, and how much of it a ready potion was not
+  drunk. In the short run of 2026-12-29 the Warrior drank 22 and 31 a minute, not the 54 the wait allows, because each potion put it over the mark (75 %).
+- **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
+  Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
+- **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under
+  the 0.8 s the NPC keeps, O1267). A purchase the NPC refuses for its haste is sent again, three times in all, and is no failed purchase.
+- **One flee, not two.** The last-resort flee asks for a hit in the last 10 s, after the one before it (`hit_lately`). The Warrior and the
+  Mystic stood in the temple unhurt, not yet at the shop, and fled again within a minute, which counts toward the end of the story.
+- **The same spot.** After `PRESS_AFTER` 3 retreats within `PRESS_TILES` 24 tiles and `PRESS_SPAN` 600 s it no longer steps back from their
+  number alone, and walks on between two fights. `PRESS_FIGHT` 150 s of fight waits round there do the same. A melee class above 70 %
+  health then fights `PRESS_SKIRMISH` 20 s and walks `PRESS_TOW` 12 steps in turn. A low pool still sends it back:
+  `PRESS_POOL` 40 % mana for a shield bot, `STORY_POOL` 55 % health for any other.
+- **A pack that wins (`hard_hit`).** The two rules above leave out how hard the pack hits. In the 60 min run of the same day the level 25 Warrior had
+  17 monsters on it in the Campos de Varn, at 100 % health and 95 damage a second. It stepped back too late, walked back into them three
+  times in 22 s, then rested 29 s under 145 damage a second and died with 170 health potions and 7 mana left. The spawns near that tile are
+  few: the pack came from the groups along its way. A fight is hard when the damage a second, less half of what the health potion of
+  its level heals a second (`potion_heal`; the other half is for its mana), takes the health it has left within one fight wait
+  (`STORY_SKIRMISH` 45 s). A dozen archers at 1 to 4 a second are never that. In a hard fight a class whose health takes the hits steps back
+  at any health, does not walk on with the pack behind it, and a melee class does not walk back into it (`rest_over`). The Mystic keeps its mana marks.
+- **A lost rest (`overrun`).** With 8 or more still on it in a hard fight, and after `OVERRUN_REST` 3 s of rest not over 50 % health, it leaves for the
+  temple by the last-resort flee (reason `overrun`), which the report counts like the others.
+- **What the 150 min run of 2026-12-29 still showed.** With the two points above the level 27 Warrior died again in the Campos de Varn: 18 Chitterkins on it,
+  174 damage a second, more than its potion heals at all (152). Its rest ended when the damage fell to 81 for a moment, its two retreats per 90 s
+  were used up, and the flee wanted 3 s of rest first. Since then, for a melee class:
+  - A fight once lost stays lost (`still_losing`) until at most `STORY_PACK` 3 monsters aim at it or the damage is under a quarter of what its
+    potion heals. The damage a second is the higher of the last 3 and 10 s (`hit_rate`), so a nest that wakes shows at once.
+  - Retreats from a lost fight are not held by `FOOT_RETREAT_MAX`, and such a retreat goes back a second section of its trail, out of the
+    reach of a nest of shooters, so that it fights only what follows.
+  - It flees at once (`doomed`) with 8 or more on it, more damage than its potion can heal at its level, and health for less than
+    `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health. Over 50 % the mean of 10 s must be over the cure too, while its
+    potions last `DOOM_STOCK` 60 s: in the next 150 min run a peak of 3 s sent it home at 64 and 74 % health, with 89 and 73 damage a second
+    against a cure of 155, and the third flee ended its way to the Minas. A peak over `DOOM_PEAK` 1.1 times the cure sends it home all the same: a
+    nest of 200 to 300 a second is left at most 0.25 s later than by the peak alone, one of 174 at most 0.5 s. The flee's reason is the rule: `overrun`, `doomed` or `shield lost`.
+- **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
+  potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
+  The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
+- **An empty shield (`shield_empty`, `shield_lost`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
+  with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
+  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last resort: more damage than
+  the health potion can heal and health for less than `FLEE_LOOK` seconds.
+  The level 80 Mystic of that run died the same way in the Descent before Grael (four Werewolves, 277 damage a second, ten mana potions at 0 % mana).
+- **Better health potions (`better_order`).** The Mystic held 95 plain ones at level 80. `health_order` buys a tier by the whole 100 or not at all, after the mana
+  reserve. In act I a shield bot now takes `BETTER_HEALTH` 20 of the best its level drinks before that reserve, once the act's own mana target is paid for.
+- **Gear on the way (`gear_near`).** That Ranger left for the Vilas at level 34 and was 46 before it got there, in its first gear: the bag is read at a departure
+  and in a hunt. The walk to a hunt now stops once for the first Gambler visit, for a shield bot within `GEAR_FAR` tiles of the shop with
+  the mana for the way.
+- **The log** has the health and the mana at each potion; the line "pack minute" also has how long the mana shield was up and the bot was slowed.
+- **Counts by zone (`zone_counts`).** The story line of the report gives retreats, those from a lost fight, flees and deaths for each target, so that a
+  bot that leaves in time does not hide a place that is too hard.
+- **Mana for the area attack.** With 3 or more on it, a melee class that cannot pay its cheapest area attack drinks mana first, while its health
+  lasts three potion waits at the damage it takes (`melee_mana_first`).
+- **No cure for a poison that comes back.** The Mystic of that 60 min run drank 422 mana potions (about 42,000 mana) in 15 min on its way from the Minas to the shop
+  and got some 180 tiles nearer in line, 2.35 a tile. 85 casts of Purifying Wellspring took 8,075 of it, a fifth, against a poison of 1 health
+  a second that the Chitterkins renewed; the rest went to the shield and to its attacks (not told apart by that log). A story shield bot now leaves
+  poison alone while a monster aims at it. Other conditions are cured as before. The reserve (`MANA_PER_TILE_WORST`) stays: at 2.35 a tile the way from
+  the Minas would ask for more than the 1,200 potions a bag takes.
+- **The first Gambler visit in act I.** A bot that reaches level 40 over `GEAR_FAR` 300 tiles from the shop leaves it to its next potion refill
+  (`gear_far`): the Ranger of that day left the Vilas Dizimadas with about 700 mana potions and was an hour on the road. A bot that needs no refill
+  goes there before the act's boss (`gear_before_boss`), so no boss is fought in the first gear, unless the mana does not pay for the way
+  (`gear_blocked`). The log and `restocks` (`why`) name the reason of each trip: `gear` or `potions`.
+- **Stuck.** `held_due`: `STORY_STUCK` 900 s within `HELD_TILES` 24 tiles with no kill credit and no target done ends the row with
+  "stuck: no way made", whatever its level. The hunt for a level the target asks for (`level_gate`) is left out.
+- **Invisible monsters.** A Troll Legionnaire has an 18 % chance every 2 s to be invisible for 20 s, and the engine drops an invisible target
+  (`Creature::onThink`). The bots clicked those too. Now the helper (v101) marks them `unseen` and neither the bot nor the helper's loop aims at them;
+  they still count as monsters on the bot. `fight_aim` says why there was no target: `went unseen` (its last one is invisible), `all unseen`,
+  `some unseen`, or plain `none`.
+- **The way to the hunt of `level_gate`.** From the temple (a flee, a death, a restock) the gate now rides a waypoint to its hunt (`seal_ride`) as every
+  other way does, and a restock in it leads back to that hunt, not to the zone above the bot's level. In the run of 2026-12-29 the Warrior (level 19
+  of 24) and the Ranger (66 of 67) walked.
+- **The first unique.** The game gives each character a leveling unique of its class at its 150th kill (`retention_loot_config.lua` `firstUnique`) and
+  leaves tester bots out. A story bot of Act I starts at level 15, where a player has it, so the helper (`T.firstUnique`) puts it in its hand with the
+  starter kit, chosen by that rule and list. The log ("starts with") and `start_weapon` name it. Runs before 2026-12-29 08:00 had the kit weapon
+  only: their times and experience do not compare. The rule of the game is unchanged. The backpack and hand rows (`hands`) now carry a unique's own attack (`atk`).
+- **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
+
+**The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and
+the monsters near (name, level, health, distance, on the bot) as it began and as its rest ended, and every cause the rest did not end well.
+A line "pack minute" gives, for each minute with a monster on it, the most of them, the most damage a second, its casts (area of all, cures) and
+its potions, then the damage it dealt and the seconds with a monster on it, in the fight and in the retreat with its rest, the peak of 3 s and how often
+it had no target, by reason. A line "loot weapon"
+(`loot_weapons`, under level 40, read at each new level) names each weapon in the backpack, its attack and level, and whether it beats the one in the
+hand; the bot does not wear it, and no shop sells a weapon before the Gambler opens at 40. The line of a last-resort flee has the numbers of its rule: peak of 3 s, mean of 10 s, cure, most health, health potions.
+A story row has `end_stock` (health potions, mana potions, gold with the bank), also when the clock ends the run, and `fight_aim` (where the
+target stood, percent of the looks). The helper (v99) sends `lvl`, `aim`, `dealt` and `stock` with its `foes` answer.
+
 ### World walk on a wide stair (O1017)
 
 In run 49280420695 both attempts at the Descent stopped at 41782,40692,5 before the landing at 41780,40689,6.
@@ -37656,6 +37797,17 @@ mostrar primeiro como funciona o helper. depois introduza as outras coisas."
   `newplayer` checks it on the wire (O761c): Daily Reward (Login 1) only, no first-hint, outfit or modal window, `closed`, step 1 on 178 with its toast, `mqHelper`,
   step 2. Neither has run live yet.
 
+## Two purchases in a row (O1267, `tools/patch_base_npc_buy.py`, install step `npcbuy`)
+
+The base NPC library (`data/npc/lib/npcsystem/npchandler.lua`, `NpcHandler:onBuy`) keeps 0.8 s between two purchases of a character in
+the trade window, against a flood of requests. It compared `os.time()` values, whole seconds: the second purchase in the same second of
+the clock was dropped without a word (nothing charged, nothing given; QA, 2026-12-28, at Veyra the Apothecary).
+
+The patch measures the 0.8 s in milliseconds (`os.mtime`), per character, in memory. A purchase that comes sooner is still refused, and the NPC
+says "One purchase at a time. Try again in a moment." to that player (Portuguese through `i18n_strings.lua`), at most every 250 ms; the trade
+window shows the line. Sales never had this wait and are as they were. A second run changes nothing; a file without the stock block is
+reported and left alone. Test: `python3 -I server/tools/patch_base_npc_buy_test.py`.
+
 ## The chosen look survives a relog (O822, `tools/patch_base_login_look.py`, install step `loginlook`)
 
 The base `data/creaturescripts/scripts/logout.lua` writes the worn look into the storages 709919-709923 (look type, addons, wings,
@@ -50949,3 +51101,13 @@ Two places for the map, drawn by code (client/MANIFEST.md "Abyss and astral heav
 - **Editors.** Palettes "Cinders abyss" and "Cinders astral heaven", the scenario words `abismo`, `carne`, `almas`, `brasa`, `astral`, `nuvem`,
   `noite`, and the Forge themes "Abismo em brasa" and "Céu astral".
 - **Tests.** `tests/areagen_tworealms_test.lua` and `tools/area_plan_tworealms_test.py` (`picture BIOME OUT.png` draws a compiled area).
+
+## Troll Legionnaire invisibility (O1291) (`tools/patch_troll_invisibility.py`, install step `trollinvisibility`)
+
+The base monster `Troll Legionnaire` stays invisible 4 seconds instead of 20 (owner's approval, 2026-12-29, before the beta).
+
+- Only the `duration` of its `<defense name="invisible">` changes. Every 2 seconds it still has an 18% chance to vanish; its
+  targetdistance, damage, health and loot stay. Colossal Ice Monkey and Shadowreaper stay as they were.
+- A second run changes nothing. A file that is not the expected one stops the step and writes nothing.
+- Test: `python3 -I server/tools/patch_troll_invisibility_test.py`. CI also runs the step twice on the real base file.
+- A server gets it at its next update and restart. Not seen in a client yet.
