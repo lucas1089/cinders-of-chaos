@@ -394,6 +394,9 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                largest value whose mean bite of both together is at most 10% of the median auto attack roll of the level (a boss 20%; a
                value under the cap is never raised); config monster_defence_config.lua flatShare / flatRollCurve, bounty_pool.lua for the
                level (README "Flat armour, weapon spells and the Monk's fist (O505)"; after monsterresists, and so after files)
+  trollinvisibility tools/patch_troll_invisibility.py  the Troll Legionnaire of the base server stays invisible 4 s instead of 20 (only that
+               duration; a file that is not the expected one stops the step; README "Troll Legionnaire invisibility (O1291)";
+               after basemonsters)
   baselooks    tools/patch_base_looks.py         pair 30 sheet looks and pair 33 kit looks on matching base monsters (rows of family
                "base" of client/tools/sprites/monster_looks/picks.csv; README "Pack 30 monsters in the hunts")
   monsterdonorlooks tools/install_monster_donor_looks.py  28 hunt monsters wear a polished creature outfit of the donor client (client pair
@@ -1936,6 +1939,14 @@ def step_monsterflat(server, data, ctx):
 # the flat armour and defence of every monster file capped by a level rule (O505): right after the resistance caps, the other rule of the
 # monster files, and after `files` (it reads the installed bounty_pool.lua and monster_defence_config.lua) and `monsternames`
 STEPS.insert(STEPS.index('monsterresists') + 1, 'monsterflat')
+
+
+def step_trollinvisibility(server, data, ctx):
+    return tool_result(run_tool([tool('patch_troll_invisibility.py'), data], 'patch_troll_invisibility.py'))
+
+
+# the Troll Legionnaire of the base server stays invisible 4 s (O1291)
+STEPS.insert(STEPS.index('monsterflat') + 1, 'trollinvisibility')
 
 
 def step_gnometeleports(server, data, ctx):
