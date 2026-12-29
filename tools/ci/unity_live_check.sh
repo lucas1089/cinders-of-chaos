@@ -325,6 +325,9 @@ world_facts() {
   local facts
   facts=$(python3 -I "$REPO/tools/ci/live_world.py" facts "$SERVER") || die "the installed world is not the asked one (live_world.py facts)"
   printf '%s\n' "$facts" | sed 's/^/   /'
+  # O1300: which map this run plays, to compare it with another run or a release: the world's own files, before the install steps
+  (cd "$WORLD_DIR" && sha256sum -- *.otbm *-spawn.xml) | sed 's/^/   map sha256: /'
+  [ "${PIPESTATUS[0]}" = 0 ] || die "no map or spawn file in $WORLD_DIR"
   TEMPLE_AT=$(printf '%s\n' "$facts" | sed -n 's/^temple=//p')
   [ -n "$TEMPLE_AT" ] || die "the installed world names no temple"
   printf '%s\n' "$facts" > "$WORK/world.env"

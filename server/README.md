@@ -13156,6 +13156,7 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   spells, heals, the Ranger and the Mystic are as before.
 - **By monster.** A target's row has `kinds`: per monster the looks as its target, those with it beside the bot, the seconds, the damage taken from it and
   the kills (helper v102, `by` in `!tester xp`, story walk only).
+- **Which map.** A live run with a generated world prints `map sha256:` with the hashes of its OTBM and spawn XML (`unity_live_check.sh`, the matrix too).
 
 ### World walk on a wide stair (O1017)
 
