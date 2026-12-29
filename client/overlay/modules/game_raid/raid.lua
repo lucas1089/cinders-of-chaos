@@ -106,22 +106,34 @@ local function placeRaidBoss()
   end
 end
 
--- verdana-11px-rounded: glyph height 16, then a 13 px line advance.
-local NOTES_GLYPH, NOTES_LINE = 16, 13
+-- Display only complete lines. The scrollbar's units are lines, not pixels.
+local function showNoteLines()
+  local stage = child(window, 'weekStage')
+  if not stage or not stage.noteLines then return end
+  local scroll = child(window, 'weekNotesScroll')
+  local first = math.floor(scroll:getValue()) + 1
+  local last = math.min(first + stage.notePage - 1, #stage.noteLines)
+  child(window, 'weekBossIntro'):setText(table.concat(stage.noteLines, '\n', first, last))
+end
 
 local function updateWeekNotes()
-  local notes = child(window, 'weekNotes')
-  if not notes then return end
-  local scroll = child(window, 'weekNotesScroll')
-  -- The two paragraphs share the same font and line grid.
-  local title, loot = child(window, 'weekBossName'), child(window, 'weekBossLoot')
-  local room = math.max(0, loot:getY() - title:getY() - title:getHeight() - 6)
-  local content = child(window, 'weekBossIntro'):getHeight()
-  local overflow = content > room
-  local inset = overflow and math.max(0, room - NOTES_GLYPH) % NOTES_LINE or 0
-  notes:setMarginBottom(4 + inset)
-  scroll:setMarginBottom(4 + inset)
+  local stage = child(window, 'weekStage')
+  if not stage then return end
+  local notes, scroll = child(window, 'weekNotes'), child(window, 'weekNotesScroll')
+  local width, height = notes:getWidth(), notes:getHeight()
+  if width <= 0 or height <= 0 then return end
+  local measure = child(window, 'weekNoteMeasure')
+  local lines = RaidView.wrapNotes(stage.noteText or '', width, function(text)
+    measure:setText(text)
+    return measure:getTextSize().width
+  end)
+  -- The 16 px glyphs advance by 13 px in verdana-11px-rounded.
+  stage.noteLines = lines
+  stage.notePage = math.max(0, 1 + math.floor((height - 18) / 13))
+  local overflow = stage.notePage > 0 and #lines > stage.notePage
+  scroll:setMaximum(overflow and (#lines - stage.notePage) or 0)
   scroll:setVisible(overflow)
+  showNoteLines()
 end
 
 local function renderStage()
@@ -155,7 +167,7 @@ local function renderStage()
   local stage = child(window, 'weekStage')
   stage.bossKey = boss.k
   child(window, 'weekBossName'):setText(boss.n and V.bossName(boss.n) or '')
-  child(window, 'weekBossIntro'):setText(j and table.concat({tostring(j.intro or ''), tostring(j.roles or '')}, '\n\n') or '')
+  stage.noteText = j and table.concat({tostring(j.intro or ''), tostring(j.roles or '')}, '\n\n') or ''
   child(window, 'weekBossLoot'):setText(j and V.stageRewardSummary(j.loot, journalCur) or '')
   local rewards = V.stageItems(j and j.loot)
   local slots = child(window, 'weekLootItems')
@@ -541,11 +553,12 @@ function init()
     local stage = child(window, 'weekStage')
     stage:getChildById('backdrop'):setImageSource('/images/activities/stage/AshenSepulchre.png')
     local scroll = child(window, 'weekNotesScroll')
-    connect(scroll, {onValueChange = function(widget, value)
-      if value > 0 and value < widget:getMaximum() and value % NOTES_LINE ~= 0 then
-        widget:setValue(math.floor(value / NOTES_LINE) * NOTES_LINE)
-      end
-    end})
+    connect(scroll, {onValueChange = showNoteLines})
+    child(window, 'weekNotes').onMouseWheel = function(_, _, direction)
+      if not scroll:isVisible() then return false end
+      scroll:setValue(scroll:getValue() + (direction == MouseWheelUp and -1 or 1))
+      return true
+    end
     stage.onGeometryChange = function()
       placeRaidBoss()
       scheduleEvent(updateWeekNotes, 0)
