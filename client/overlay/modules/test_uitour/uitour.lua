@@ -755,6 +755,92 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+-- The real Dungeons list and detail come from the disposable server. Replay the
+-- queue notification to hold the view without starting an instance for the shot.
+local function dungeonsStageTour(view, done)
+  local m = modules.game_dungeons
+  local proto = g_game.getProtocolGame()
+  local function get(id)
+    local window = rootWidget:recursiveGetChildById('dungeonsWindow')
+    return window and window:recursiveGetChildById(id)
+  end
+  local function emit(action, data)
+    ProtocolGame.onExtendedOpcode(proto, 109, json.encode({ action = action, data = data }))
+  end
+  local plan = {
+    { 7, 'stage_pick' }, { 7, 'stage_queued', true }, { 11, 'stage_small_boss' },
+    { 7, 'stage_locked', false, true }, { 15, 'stage_ysmera' },
+  }
+  local i = 0
+  local function step()
+    i = i + 1
+    local shot = plan[i]
+    if not shot then m.hide() return done() end
+    emit('stopQueue', {})
+    m.previewDifficulty(nil)
+    assert(get('dungeon' .. shot[1]), 'server gave no card for dungeon ' .. shot[1])
+    m.doSelection(shot[1])
+    if shot[3] then emit('queue', { id = shot[1], joined = true }) end
+    if shot[2] == 'stage_pick' then
+      get('dungeonsRailScroll'):setValue(0)
+      later(125, function() m.hide(); m.show() end)
+    elseif shot[2] == 'stage_open_difficulties' then
+      emit('difficulty', {id = shot[1], difficulty = 4})
+      get('difficulties'):focusChild(get('difficulties'):getChildByIndex(3))
+    end
+    later(850, function()
+      local checked = get('dungeon' .. shot[1])
+      assert(checked:isChecked(), 'dungeon card was not selected')
+      local card, rail = checked:getRect(), get('dungeonsRail'):getRect()
+      assert(card.y >= rail.y - 1 and card.y + card.height <= rail.y + rail.height + 1,
+        ('selected card clipped: card y%d h%d, rail y%d h%d'):format(card.y, card.height, rail.y, rail.height))
+      assert(get('filter_all'):isChecked() and not get('filter_weekly'):isChecked(), 'weekly appears selected alongside all')
+      assert(not get('filter_weekly'):getChildById('keyboardFocus'):isVisible(), 'automatic focus looks selected')
+      if shot[3] then
+        assert(get('dungeonCaption'):getText() == tr('In queue for'), 'the caption for the queued dungeon is wrong')
+      end
+      assert(get('queueWaiting'):isVisible() == (shot[3] == true), 'waiting timer shown outside the queue')
+      assert(get('queueDungeon'):isVisible() == (shot[3] == true), 'queued dungeon shown outside the queue')
+      if shot[1] == 7 then
+        assert(get('reqLevel'):getText():find('1300', 1, true), 'the minimum level is abbreviated')
+        assert(checked:getChildById('level'):getText():find('1300', 1, true), 'the rail level is abbreviated')
+      end
+      if shot[2] == 'stage_open_difficulties' then
+        for index = 1, 4 do
+          assert(get('difficulties'):getChildByIndex(index):isEnabled(), 'an expected difficulty is locked')
+        end
+      end
+      if shot[2] == 'stage_long_title' and view.id == 'desktop' then
+        assert(get('bannerTitle'):getHeight() == 58, 'the longest title fell back to the compact size')
+      end
+      assert(get('stageBossName'):isVisible(), 'no canonical boss name from the server')
+      local boss = get('actor')
+      local outfit = boss:getOutfit()
+      assert(boss:isVisible() and ((outfit.type or 0) > 0 or (outfit.auxType or 0) > 0),
+        'no usable boss outfit from the server')
+      assert(get('stageTagline'):isVisible(), 'no tagline for dungeon ' .. shot[1])
+      assert(get('difficulties'):getChildByIndex(6):getChildById('lockImg'):isVisible(), 'locked difficulty missing')
+      assert(not shot[3] or get('queueButton'):getText() == tr('Leave queue'), 'leave action missing')
+      if shot[4] then
+        local locked = get('difficulties'):getChildByIndex(6):getRect()
+        m.previewDifficulty({ x = locked.x + 10, y = locked.y + 10 })
+        assert(get('difficultySummary'):getText():find(tr('Locked'), 1, true), 'locked bonuses are not shown')
+        assert(get('queueButton'):getText() == tr('Join'), 'a locked preview changed the queue action')
+      end
+      hideById('howWindow')
+      local stage, actor = get('stage'):getRect(), boss:getRect()
+      log(('stage position %s/%s box=%d,%d,%d,%d boss=%d,%d,%d,%d'):format(
+        view.id, shot[2], stage.x, stage.y, stage.width, stage.height, actor.x, actor.y, actor.width, actor.height))
+      holdStill(view, shot[2], 'real server list and detail; controlled queue state', step)
+    end)
+  end
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  m.show()
+  waitFor(function() return get('dungeon7') and get('dungeon15') end, 12000, step,
+    function() error('Dungeons list did not arrive') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1162,6 +1248,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.walk_probe then return walkTour(view, done) end
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
+  if cfg.only and cfg.only.dungeons_stage then return dungeonsStageTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
