@@ -29,7 +29,7 @@ SlaughterRow < ChaosKitRow
     id: value
     anchors.right: extra.left
     anchors.verticalCenter: parent.verticalCenter
-    width: 68
+    width: 50
     height: 18
     text-align: right
     color: #e3c04f
@@ -40,7 +40,7 @@ SlaughterRow < ChaosKitRow
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
     margin-right: 8
-    width: 66
+    width: 53
     height: 18
     text-align: right
     phantom: true
@@ -195,19 +195,62 @@ ChaosKitMainWindow
       id: group_time
       @onClick: modules.game_slaughter.pick('group_time')
 
-  ChaosKitCaption
+  ChaosKitHeading
     id: hint
-    text-wrap: true
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: ladderColumn.right
-    margin-top: 4
+    margin: 8 0 0 4
     text-align: left
-    height: 30
+    height: 18
+    !text: tr('Rankings')
+
+  UIWidget
+    id: rankingColumns
+    anchors.top: hint.bottom
+    anchors.left: hint.left
+    anchors.right: ladderColumn.right
+    margin-right: 14
+    height: 20
+    phantom: true
+
+    ChaosKitCaption
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      width: 24
+      text-align: left
+      !text: tr('#')
+
+    ChaosKitCaption
+      anchors.left: parent.left
+      anchors.verticalCenter: parent.verticalCenter
+      margin-left: 30
+      text-auto-resize: true
+      !text: tr('Name')
+
+    ChaosKitCaption
+      id: rankingValue
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 63
+      text-auto-resize: true
+
+    ChaosKitCaption
+      id: rankingTime
+      anchors.right: parent.right
+      anchors.verticalCenter: parent.verticalCenter
+      margin-right: 10
+      text-auto-resize: true
+      !text: tr('Time')
+
+    ChaosKitSeparator
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
 
   ScrollablePanel
     id: list
-    anchors.top: hint.bottom
+    anchors.top: rankingColumns.bottom
     anchors.left: parent.left
     anchors.right: listScroll.left
     anchors.bottom: mineSolo.top
@@ -219,7 +262,7 @@ ChaosKitMainWindow
 
   ChaosKitScrollBar
     id: listScroll
-    anchors.top: hint.bottom
+    anchors.top: rankingColumns.bottom
     anchors.bottom: mineSolo.top
     anchors.right: ladderColumn.right
     margin-top: 4
@@ -227,15 +270,28 @@ ChaosKitMainWindow
     step: 24
     pixels-scroll: true
 
-  ChaosKitCaption
+  UIWidget
     id: empty
     anchors.top: list.top
     anchors.left: list.left
     anchors.right: list.right
-    margin-top: 40
-    text-align: center
-    height: 18
-    !text: tr('Nobody is on this ladder yet.')
+    margin-top: 24
+    height: 70
+    phantom: true
+
+    ChaosKitEmptyIcon
+      id: emptyIcon
+      anchors.top: parent.top
+      anchors.horizontalCenter: parent.horizontalCenter
+      image-source: /images/chaos/kit/empty
+
+    ChaosKitCaption
+      anchors.top: emptyIcon.bottom
+      anchors.left: parent.left
+      anchors.right: parent.right
+      text-align: center
+      height: 18
+      !text: tr('Nobody is on this ladder yet.')
 
   UIWidget
     id: waveTrack
@@ -256,7 +312,7 @@ ChaosKitMainWindow
     text-align: left
     height: 16
 
-  ChaosKitPrimaryButton
+  ChaosEndlessPrimaryAction
     id: enter
     anchors.bottom: parent.bottom
     anchors.right: parent.right

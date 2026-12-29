@@ -1,9 +1,12 @@
 local Stage = {}
 
 -- Illustrations from the approved stage mockups, independent of the encounter.
-local looks = { slaughter = {244, 256, 192}, descent = {2111, 384, 288}, tower = {557, 448, 320} }
+local looks = { slaughter = {244, 256, 192}, descent = {2111, 256, 192}, tower = {557, 256, 192} }
 
 function Stage.place(stage, activity, compact)
+  local title = stage:getChildById('sceneTitle')
+  title:setFont(compact and 'chaos-splash-20px' or 'chaos-dungeon-title-40px')
+  title:setHeight(compact and 30 or 48)
   local backdrop = stage:getChildById('backdrop')
   backdrop:setImageClip(compact and {x = 205, y = 126, width = 707, height = 316}
     or {x = 0, y = 0, width = 912, height = 442})
@@ -20,8 +23,8 @@ function Stage.place(stage, activity, compact)
     actor.stageLook = art[1]
   end
   actor:setSize({width = size, height = size})
-  actor:setPosition({x = stage:getX() + math.floor(width * .73 - size / 2),
-    y = stage:getY() + math.floor(height * .90 - size)})
+  actor:setPosition({x = stage:getX() + math.floor(width * (compact and .69 or .73) - size / 2),
+    y = stage:getY() + math.floor(math.max(4, height * .92 - size))})
   actor:show()
 end
 

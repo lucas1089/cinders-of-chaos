@@ -489,7 +489,7 @@ DescentInfoPage < UIWidget
       width: 204
       height: 84
 
-    ChaosKitPrimaryButton
+    ChaosEndlessPrimaryAction
       id: normalButton
       anchors.left: parent.left
       anchors.right: parent.right

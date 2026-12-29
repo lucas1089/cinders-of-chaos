@@ -122,7 +122,7 @@ ChaosKitMainWindow
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
-      !text: tr('Rank')
+      !text: tr('Rankings')
 
     UIWidget
       id: rankTable
@@ -190,16 +190,29 @@ ChaosKitMainWindow
       step: 22
       pixels-scroll: true
 
-    ChaosKitCaption
+    UIWidget
       id: emptyRank
       anchors.top: rankTable.bottom
       anchors.left: parent.left
       anchors.right: parent.right
-      margin-top: 32
-      height: 22
-      text-align: center
-      !text: tr('Nobody is on this ladder yet.')
+      margin-top: 24
+      height: 70
       visible: false
+      phantom: true
+
+      ChaosKitEmptyIcon
+        id: emptyIcon
+        anchors.top: parent.top
+        anchors.horizontalCenter: parent.horizontalCenter
+        image-source: /images/chaos/kit/empty
+
+      ChaosKitCaption
+        anchors.top: emptyIcon.bottom
+        anchors.left: parent.left
+        anchors.right: parent.right
+        text-align: center
+        height: 18
+        !text: tr('Nobody is on this ladder yet.')
 
   ChaosKitCard
     id: ownInfos
@@ -270,7 +283,7 @@ ChaosKitMainWindow
     margin: 6 0 8 10
 
     ChaosEndlessStageTitle
-      id: infoTitle
+      id: sceneTitle
       anchors.top: parent.top
       anchors.left: parent.left
       anchors.right: parent.right
@@ -282,15 +295,15 @@ ChaosKitMainWindow
 
     ChaosEndlessStageLead
       id: stageLead
-      anchors.top: infoTitle.bottom
-      anchors.left: infoTitle.left
+      anchors.top: sceneTitle.bottom
+      anchors.left: sceneTitle.left
       anchors.right: parent.right
       !text: tr('Floor by floor, with no ceiling.')
 
     ChaosKitLabel
       id: descriptionLabel
       anchors.top: stageLead.bottom
-      anchors.left: infoTitle.left
+      anchors.left: sceneTitle.left
       anchors.right: parent.horizontalCenter
       margin-top: 4
       text-align: topLeft
@@ -301,7 +314,7 @@ ChaosKitMainWindow
     ChaosKitCaption
       id: nextStageReward
       anchors.top: descriptionLabel.bottom
-      anchors.left: infoTitle.left
+      anchors.left: sceneTitle.left
       anchors.right: parent.horizontalCenter
       margin-top: 2
       height: 18
@@ -309,7 +322,7 @@ ChaosKitMainWindow
 
     ChaosKitCaption
       id: floorPreviewCaption
-      anchors.left: infoTitle.left
+      anchors.left: sceneTitle.left
       anchors.right: parent.horizontalCenter
       anchors.bottom: floorPreview.top
       margin-bottom: 4
@@ -320,7 +333,7 @@ ChaosKitMainWindow
 
     UIWidget
       id: floorPreview
-      anchors.left: infoTitle.left
+      anchors.left: sceneTitle.left
       anchors.bottom: parent.bottom
       margin-bottom: 12
       size: 148 34
@@ -485,7 +498,7 @@ ChaosKitMainWindow
     !text: tr('Loading...')
     visible: false
 
-  ChaosKitPrimaryButton
+  ChaosEndlessPrimaryAction
     id: enterButton
     anchors.right: parent.right
     anchors.bottom: parent.bottom
