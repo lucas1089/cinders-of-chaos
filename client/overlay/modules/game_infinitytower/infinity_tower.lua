@@ -402,8 +402,6 @@ end
 function setupDescription()
   local backdrop = infinityTowerWindow:recursiveGetChildById('backdrop')
   backdrop:setImageSource('/images/activities/stage/InfinityTower.png')
-  backdrop:setImageClip(rootWidget:getWidth() < 1100 and {x = 205, y = 126, width = 707, height = 316}
-    or {x = 0, y = 0, width = 912, height = 442})
   local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
   if not descLabel then return end
   -- the pitch of the wrapped text: two lines less one (TowerPanelPos.linePitch; measured unwrapped: the label may have
@@ -480,6 +478,9 @@ function show(data)
     populatePodium()
   end
 
+  local backdrop = infinityTowerWindow:recursiveGetChildById('backdrop')
+  backdrop:setImageClip(rootWidget:getWidth() < 1100 and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442})
   updateWindowButtons()
   infinityTowerWindow:show()
   infinityTowerWindow:raise()

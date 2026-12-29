@@ -142,12 +142,13 @@ ChaosKitMainWindow
 
   ChaosKitCaption
     id: hint
+    text-wrap: true
     anchors.top: tabs.bottom
     anchors.left: parent.left
     anchors.right: ladderColumn.right
     margin-top: 4
     text-align: left
-    height: 16
+    height: 30
 
   ScrollablePanel
     id: list
