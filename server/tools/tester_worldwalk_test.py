@@ -409,8 +409,9 @@ def court_bot(fights=0, label=False, **dead):
             bot.pos = (3000, 3000, 7)
             return
         left[0] -= 1
-        bot.recent = (getattr(bot, 'recent', []) + ['You cannot enter a hideout right after a fight.', 'Your Hideout'])[-60:]
-        bot.recent_n = getattr(bot, 'recent_n', 0) + 2
+        bot.recent = (getattr(bot, 'recent', []) + ['You cannot enter a hideout right after a fight.', 'Your Hideout',
+                                                       'The Rift in the north opens in a minute.'])[-60:]
+        bot.recent_n = getattr(bot, 'recent_n', 0) + 3
         bot.pos = (SPOTS['hideout'][0], SPOTS['hideout'][1] + 1, 7)
     if fights:
         acts[SPOTS['hideout']] = after_fight

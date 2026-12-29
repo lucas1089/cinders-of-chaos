@@ -3347,14 +3347,18 @@ async def go_back(io, state, at, why):
     return None
 
 
-def heard_since(io, n0, skip=()):
+def heard_since(io, n0, skip=(), first=None):
     """O991: the newest server text the bot read after its counter stood at n0 ('' when none): a refused
     portal or hole (campaign.lua X.enter: every copy full, a sealed act) sends the bot back beside it with a
-    line that says why, and the report row carries it. O995: the texts are the bot's (io.bot.recent), not the io's: the rows of
+    line that says why, and the report row carries it. `first`: a pattern whose newest line goes before every other text. O995: the texts are the bot's (io.bot.recent), not the io's: the rows of
     live run 48980742083 never carried a server line"""
     b = bot_of(io)
     recent, n = getattr(b, 'recent', None) or [], getattr(b, 'recent_n', 0) or 0
     new = [x for x in (recent[-(n - n0):] if n > n0 else []) if x and x.strip() not in skip and TC.classify(x)[0] != 'helper']
+    if first is not None:
+        for text in reversed(new):
+            if first.search(text):
+                return text.strip()[:140]
     # O999: a refusal line first: potion, spell and experience texts of the same seconds hid it in live run 49034546621
     for text in reversed(new):
         if TC.classify(text)[0] not in ('xp', 'loot', 'sold', 'advance') and not NOISE.search(text):
@@ -3511,7 +3515,7 @@ async def judge_court(io, ex, state, t, t0=None):
             return 'fail', 'no step onto the portal from where the walk ended'
         after = await where(io)
         moved = after is not None and (after[2] != t['z'] or cheb(after, (t['x'], t['y'], t['z'])) > LAND)
-        now, text = court_seen(io), heard_since(io, n0, labels)
+        now, text = court_seen(io), heard_since(io, n0, labels, COURT_FIGHT)   # O1290: any later text hid the refusal, and the bot did not wait
         got = {'moved': moved, 'text': bool(text)}
         got.update((op, now[op] > seen[op]) for op in COURT_OPS)
         ok = not answers or any(got[a] for a in answers)
