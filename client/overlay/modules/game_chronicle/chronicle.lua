@@ -92,9 +92,17 @@ local function paragraph(text, style)
   return w
 end
 
+local function emptySection(text)
+  local ES = rawget(_G, 'ChaosEmptyState')
+  if not ES then return paragraph(text, 'ChronicleNote') end
+  local frame = g_ui.createWidget('UIWidget', window.page)
+  frame:setHeight(88)
+  ES.show(frame, { icon = '/images/chaos/kit/empty_chronicle.png', title = text })
+end
+
 local function topList(rows, empty)
   if #rows == 0 then
-    paragraph(empty, 'ChronicleNote')
+    emptySection(empty)
     return
   end
   for _, r in ipairs(rows) do
@@ -158,8 +166,9 @@ local function renderChapters()
   local l = lang()
   window.entryList:destroyChildren()
   if not data or not data.active then
-    window.headLabel:setText(tr('No Chronicle is being written now. It begins with the next season.'))
+    window.headLabel:setText('')
     clearPage(tr('The Ashen Chronicle'), '')
+    emptySection(tr('No Chronicle is being written now. It begins with the next season.'))
     paragraph(tr('Each season the whole realm writes a story together: world bosses, rifts, Omens, the Sepulchre and new heroes fill its chapters, and every written chapter changes the world.'))
     return
   end
@@ -191,7 +200,7 @@ local function renderRecord()
   local seasons = V.recordSeasons(data)
   if #seasons == 0 then
     clearPage(tr('The record'), '')
-    paragraph(tr('No season has been closed yet. When one ends, the Chronicler writes down who carried each chapter.'), 'ChronicleNote')
+    emptySection(tr('No season has been closed yet. When one ends, the Chronicler writes down who carried each chapter.'))
     return
   end
   if not seasons[selected.record] then selected.record = 1 end
@@ -236,7 +245,7 @@ end
 
 local function memorialRows(rows, empty)
   if #rows == 0 then
-    paragraph(empty, 'ChronicleNote')
+    emptySection(empty)
     return
   end
   for _, r in ipairs(rows) do
