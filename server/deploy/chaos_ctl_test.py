@@ -5745,6 +5745,7 @@ def test_world_fetch():
     """chaos-ctl.sh world-fetch NAME (owner 2026-12-17): the release asset NAME.tar.gz of world-NAME, through chaos_github.sh,
     unpacked into the worlds dir; a path out of the folder, a link or no manifest refused; a folder there replaced only once
     the new one unpacked; a missing release refused with its reason; bad names run nothing."""
+    import hashlib
     import io
     import tarfile
     with tempfile.TemporaryDirectory() as tmp:
