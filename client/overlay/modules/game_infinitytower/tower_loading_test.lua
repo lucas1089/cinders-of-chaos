@@ -21,7 +21,7 @@ end
 
 g_ui = {displayUI = function() return widget('window') end}
 rootWidget = {getWidth = function() return 1280 end, getHeight = function() return 720 end}
-ChaosEndlessStage = {place = noop}
+ChaosEndlessStage = {bind = noop}
 tr = function(s) return s end
 json = {decode = function(payload) return payload end}
 scheduleEvent = function(fn) scheduled[#scheduled + 1] = fn end

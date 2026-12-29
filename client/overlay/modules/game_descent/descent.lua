@@ -42,6 +42,7 @@ function showPage(key)
   current = key
   applyPages()
   if not window then return end
+  window:getChildById('infoLimits'):setVisible(current == 'info')
   local w, h = rootWidget:getWidth(), rootWidget:getHeight()
   local mobile = g_app.isMobile()
   local width = current == 'info' and math.min(1160, w - 20) or math.min(640, w - 20)
@@ -49,7 +50,7 @@ function showPage(key)
   window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
   if current == 'info' then
     local stage = window:recursiveGetChildById('descentStage')
-    scheduleEvent(function() ChaosEndlessStage.place(stage, 'descent', w < 1100) end, 0)
+    ChaosEndlessStage.bind(stage, 'descent')
   end
 end
 
@@ -333,7 +334,7 @@ local function onInfo(d)
     row:getChildById('value'):setText(record.value)
     row:setTooltip(record.tooltip or '')
   end
-  child(infoWindow, 'limits'):setText(M.entryLimits(d))
+  window:getChildById('infoLimits'):setText(M.entryLimits(d))
   local rewards = child(infoWindow, 'rewardStrip')
   if rewards then
     child(infoWindow, 'rewardCaption'):setVisible(ChaosActivityRewards.render(rewards, d.rewardItems, rewardTooltip))
@@ -357,13 +358,18 @@ local function onInfo(d)
   for room = 1, first do marks[#marks + 1] = tostring(room) end
   if (tonumber(rooms[2]) or 12) > first then marks[#marks + 1] = '...' end
   marks[#marks + 1] = tr('Boss')
-  local width = math.floor((track:getWidth() - (#marks - 1) * 4) / #marks)
   for i, name in ipairs(marks) do
     local mark = g_ui.createWidget('DescentRoomMark', track)
-    mark:setWidth(math.max(1, width))
     mark:setText(name)
     if i == #marks then mark:setBackgroundColor('#5a3c2a') end
   end
+  local function fitTrack()
+    if track:isDestroyed() then return end
+    local width = math.max(1, math.floor((track:getWidth() - (#marks - 1) * 4) / #marks))
+    for _, mark in ipairs(track:getChildren()) do mark:setWidth(width) end
+  end
+  track.onGeometryChange = fitTrack
+  scheduleEvent(fitTrack, 0)
 end
 
 function toggle()

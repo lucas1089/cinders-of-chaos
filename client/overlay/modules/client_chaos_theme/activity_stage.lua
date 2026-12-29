@@ -25,5 +25,14 @@ function Stage.place(stage, activity, compact)
   actor:show()
 end
 
+function Stage.bind(stage, activity)
+  local function place()
+    if stage:isDestroyed() then return end
+    Stage.place(stage, activity, g_app.isMobile() or rootWidget:getWidth() < 1100)
+  end
+  stage.onGeometryChange = place
+  scheduleEvent(place, 0)
+end
+
 ChaosEndlessStage = Stage
 _G.ChaosEndlessStage = Stage

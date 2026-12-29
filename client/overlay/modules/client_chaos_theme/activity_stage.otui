@@ -18,7 +18,7 @@ ChaosEndlessActivityStage < ChaosActivityStage
   UIWidget
     id: stageScrim
     anchors.fill: parent
-    image-source: /images/dungeons/scrim
+    image-source: /images/activities/stage/text-shade.png
     phantom: true
 
 ChaosEndlessStageTitle < ChaosKitHeading

@@ -9622,5 +9622,6 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Floor by floor, with no ceiling."] = "Andar por andar, sem teto.",
   ["A boss every 10 floors.\nA reward every 5 floors."] = "Chefe a cada 10 andares.\nPrêmio a cada 5 andares.",
   ["Season %s ends soon"] = "Temporada %s termina em breve",
+  ["Go deeper for better rewards. The final boss varies by theme."] = "Vá mais fundo por prêmios melhores. O chefe muda com o tema.",
 }
 return ChaosLocaleStrings['pt-BR']
