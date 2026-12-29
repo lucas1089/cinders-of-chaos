@@ -181,6 +181,25 @@ function RaidView.stageRewardSummary(loot, cur)
   return table.concat(lines, '\n')
 end
 
+-- The stage needs client sprite IDs. The journal still carries the text when an
+-- older server has only server IDs and item names.
+function RaidView.stageItems(loot)
+  local out = {}
+  if type(loot) ~= 'table' then return out end
+  for _, group in ipairs({'items', 'uniqueItems'}) do
+    for _, entry in ipairs(type(loot[group]) == 'table' and loot[group] or {}) do
+      local id = type(entry) == 'table' and num(entry.clientId)
+      if id and id > 0 and id <= 65535 and id == math.floor(id) then
+        local count = num(entry.count)
+        local name = entry.name or entry.n
+        out[#out + 1] = {id = id, count = count and count > 0 and count < math.huge and math.floor(count) or 1,
+          name = type(name) == 'string' and name or nil, rare = group == 'uniqueItems'}
+      end
+    end
+  end
+  return out
+end
+
 -- the item names the journal knows (orbs by server id); the rest stay "item <id>"
 RaidView.ITEMS = { [29856] = 'Orbs of Upheaval', [29857] = 'Orbs of Fate', [29855] = 'Exalted Orb' } -- proper names: stay English
 function RaidView.lootText(line)

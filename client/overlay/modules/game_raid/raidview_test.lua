@@ -60,6 +60,12 @@ eq(j.loot[5], 'Rare raid unique: A, B', 'uniques')
 eq(V.stageRewardSummary({gold = 1200, marks = 2, uniques = {'A'}}, 'tokens'),
   '1,200 gold to the bank, 2 Conquest Tokens\nRare raid unique: A', 'the stage uses actual currency and avoids fixed odds')
 eq(V.stageRewardSummary(nil, 'tokens'), '', 'absent loot leaves the preview empty')
+local stageItems = V.stageItems({items = {{id = 1234}, {clientId = 3000, count = 2, n = 'Orbs'}},
+  uniqueItems = {{clientId = 4000, name = 'Prize'}}})
+eq(#stageItems, 2, 'server item IDs alone never become stage sprites')
+eq(stageItems[1].count, 2, 'loot uses the server count')
+eq(stageItems[2].name, 'Prize', 'the rare item keeps its canonical name')
+eq(stageItems[2].rare, true, 'uniques get the rare label')
 eq(V.journalBoss(nil, 1).title, '1. ?', 'empty boss')
 
 -- the vendor

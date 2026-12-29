@@ -86,6 +86,9 @@ RaidBossChoice < UIButton
     background-color: #302821
     color: #f0e4d0
 
+RaidPreviewItem < Item
+  size: 34 34
+
 RaidWeekSegment < UIWidget
   size: 78 7
   background-color: #2f2821
@@ -228,9 +231,25 @@ RaidWindow < ChaosKitMainWindow
         id: weekBossLoot
         anchors.left: weekBossName.left
         anchors.right: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        margin-bottom: 13
+        anchors.bottom: weekLootItems.top
+        margin-bottom: 5
         color: #f0e4d0
+
+      UIWidget
+        id: weekLootItems
+        anchors.left: weekBossName.left
+        anchors.bottom: parent.bottom
+        margin-bottom: 10
+        height: 34
+        width: 154
+        layout:
+          type: horizontalBox
+          spacing: 4
+
+        RaidPreviewItem
+        RaidPreviewItem
+        RaidPreviewItem
+        RaidPreviewItem
 
     UIWidget
       id: weekProgress

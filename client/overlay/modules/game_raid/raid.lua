@@ -121,6 +121,19 @@ local function renderStage()
   child(window, 'weekBossIntro'):setText(j and j.intro or '')
   child(window, 'weekBossRoles'):setText(j and j.roles or '')
   child(window, 'weekBossLoot'):setText(j and V.stageRewardSummary(j.loot, journalCur) or '')
+  local rewards = V.stageItems(j and j.loot)
+  local slots = child(window, 'weekLootItems')
+  slots:setHeight(#rewards > 0 and 34 or 0)
+  for i, slot in ipairs(slots:getChildren()) do
+    local item = rewards[i]
+    slot:setVisible(item ~= nil)
+    if item then
+      slot:setItemId(item.id)
+      slot:setItemCount(item.count)
+      local name = item.name
+      slot:setTooltip(name and (item.rare and tr('Rare raid unique: %s', name) or name) or '')
+    end
+  end
   placeRaidBoss()
 
   child(window, 'weekSummary'):setText(V.lockSummary(info))
