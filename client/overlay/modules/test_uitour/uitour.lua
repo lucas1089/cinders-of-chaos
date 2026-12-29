@@ -755,6 +755,76 @@ local function dungeonsTour(view, done)
   later(1200, step)
 end
 
+local function activityItemCount(window, id)
+  local row = window:recursiveGetChildById(id)
+  if not row or not row:isVisible() then return 0 end
+  local count = 0
+  for _, slot in ipairs(row:getChildren()) do
+    if slot:getChildById('item'):getItemId() > 0 then count = count + 1 end
+  end
+  return count
+end
+
+local function modeStageTour(view, done)
+  local steps = {
+    {module = 'game_descent', id = 'descentWindow', shot = 'ember_descent_stage', label = 'craftLine',
+      loot = {'rewardStrip'}, close = 'hideWindow'},
+    {module = 'game_infinitytower', id = 'infinityTowerWindow', shot = 'infinity_tower_stage',
+      label = 'descriptionLabel', loot = {'podiumContents1', 'podiumContents2', 'podiumContents3'}, close = 'hide'},
+  }
+  local i = 0
+  local function nextMode()
+    i = i + 1
+    local step = steps[i]
+    if not step then return done() end
+    local mod = modules[step.module]
+    mod.toggle()
+    waitFor(function()
+      local w = rootWidget:recursiveGetChildById(step.id)
+      local label = w and w:recursiveGetChildById(step.label)
+      if not (w and w:isVisible() and label and label:getText() ~= '') then return false end
+      for _, id in ipairs(step.loot) do
+        if activityItemCount(w, id) == 0 then return false end
+      end
+      return true
+    end, 12000, function()
+      hideById('howWindow')
+      holdStill(view, step.shot, 'activity stage and its existing controls', function()
+        mod[step.close]()
+        later(250, nextMode)
+      end)
+    end, function() error(step.id .. ' did not open with its description') end)
+  end
+  closeStrayWindows()
+  nextMode()
+end
+
+local function slaughterStageTour(view, done)
+  local mod = modules.game_slaughter
+  local function window() return rootWidget:recursiveGetChildById('slaughterWindow') end
+  local function screenshot(board, name, following)
+    mod.pick(board)
+    later(450, function()
+      local w = window()
+      assert(w:getChildById('tabs'):getChildById(board):isChecked(), 'wrong ranking tab')
+      assert(w:getChildById('enter'):isVisible(), 'the entry button is missing')
+      assert(w:getChildById('scene'):getWidth() > 450, 'the activity stage is too narrow')
+      holdStill(view, name, 'Slaughtering Grounds stage and ranking', following)
+    end)
+  end
+  closeStrayWindows()
+  mod.show()
+  waitFor(function()
+    local w = window()
+    return w and w:isVisible() and w:recursiveGetChildById('rules'):getText() ~= '' and activityItemCount(w, 'rewardStrip') == 8
+  end, 12000, function()
+    hideById('howWindow')
+    screenshot('solo_wave', 'slaughter_stage_solo', function()
+      screenshot('group_time', 'slaughter_stage_group', function() mod.hide(); done() end)
+    end)
+  end, function() error('server did not send the Slaughtering Grounds rules') end)
+end
+
 -- Test-only Slaughtering Grounds texts (O1177, only=slaughter_preview): the HUD, a boss wave and the rest between waves
 -- with sample messages of slaughter.lua's own shape (opcode 135), nothing asked of the server.
 local function slaughterTour(view, done)
@@ -1163,6 +1233,10 @@ local function tourView(view, done)
   if cfg.only and cfg.only.settings_search then return settingsSearchTour(view, done) end
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
+  if cfg.only and cfg.only.slaughter_stage then return slaughterStageTour(view, done) end
+  if cfg.only and cfg.only.endless_stage then
+    return slaughterStageTour(view, function() modeStageTour(view, done) end)
+  end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
