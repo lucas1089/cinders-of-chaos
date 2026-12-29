@@ -118,7 +118,7 @@ local function renderStage()
   local j = type(entry) == 'table' and entry or nil
   local stage = child(window, 'weekStage')
   stage.bossKey = boss.k
-  child(window, 'weekBossName'):setText(boss.n and (ChaosLocale and ChaosLocale.bossName(boss.n) or boss.n) or '')
+  child(window, 'weekBossName'):setText(boss.n and V.bossName(boss.n) or '')
   child(window, 'weekBossIntro'):setText(j and j.intro or '')
   child(window, 'weekBossRoles'):setText(j and j.roles or '')
   child(window, 'weekBossLoot'):setText(j and V.stageRewardSummary(j.loot, journalCur) or '')

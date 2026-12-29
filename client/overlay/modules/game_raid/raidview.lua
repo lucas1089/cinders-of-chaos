@@ -54,6 +54,11 @@ function RaidView.number(n)
   return lnum(((n < 0 and '-' or '') .. out))
 end
 
+function RaidView.bossName(name)
+  name = tostring(name or '?')
+  return ChaosLocale and ChaosLocale.bossName(name) or name
+end
+
 -- ---------------------------------------------------------------- lockouts
 -- one row per boss: {text, state, color}
 function RaidView.lockRows(info)
@@ -62,7 +67,7 @@ function RaidView.lockRows(info)
   for i, b in ipairs(type(lock.bosses) == 'table' and lock.bosses or {}) do
     b = type(b) == 'table' and b or {}
     local looted = b.l == true
-    out[#out + 1] = { text = string.format('%d. %s', i, tostring(b.n or '?')), state = looted and tr('Looted this week') or tr('Loot available'),
+    out[#out + 1] = { text = string.format('%d. %s', i, RaidView.bossName(b.n)), state = looted and tr('Looted this week') or tr('Loot available'),
       color = looted and '#9b8c77' or '#5fb35a', looted = looted }
   end
   return out
@@ -82,7 +87,7 @@ function RaidView.savedRow(s)
   for i = 1, total do marks[i] = s.killed[i] and 'X' or '-' end
   local row = { title = tr('Raid #%d (%s)', num(s.id) or 0, tostring(s.leader or '?')),
     progress = tr('%d / %d slain  [%s]', done, total, table.concat(marks)),
-    next = s.cleared and tr('Cleared') or tr('Next: %s', tostring(s.next or '?')), color = s.cleared and '#9b8c77' or '#e3c04f' }
+    next = s.cleared and tr('Cleared') or tr('Next: %s', RaidView.bossName(s.next)), color = s.cleared and '#9b8c77' or '#e3c04f' }
   if s.inside then
     row.action = 'inside'
   elseif s.open then
@@ -159,7 +164,7 @@ function RaidView.journalBoss(b, index, cur)
     loot[#loot + 1] = tr('Rare raid unique: %s',
       table.concat(u, ', '))
   end
-  return { title = string.format('%d. %s%s', index or 0, tostring(b.n or '?'), b.final and (' ' .. tr('(final)')) or ''),
+  return { title = string.format('%d. %s%s', index or 0, RaidView.bossName(b.n), b.final and (' ' .. tr('(final)')) or ''),
     intro = tostring(b.intro or ''), roles = tr('Roles: %s', tostring(b.roles or '')),
     phases = tr('Phases: %s%s', table.concat(phases, ', '), tr('. Enrage at %s.', RaidView.clock(b.enrage))),
     mech = mech, loot = loot }
