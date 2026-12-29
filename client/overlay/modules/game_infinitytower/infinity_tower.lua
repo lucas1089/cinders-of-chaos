@@ -370,9 +370,7 @@ function onExtendedOpcode(protocol, opcode, buffer)
         if data.rankings then
           populateRankings(data.rankings)
         end
-        if data.topRewards then
-          populatePodium(data.topRewards)
-        end
+        populatePodium(data.topRewards)
         populateSeasonInfos(data)
       end, 50)
     end
@@ -496,9 +494,7 @@ function show(data)
       if data.rankings then
         populateRankings(data.rankings)
       end
-      if data.topRewards then
-        populatePodium(data.topRewards)
-      end
+      populatePodium(data.topRewards)
       populateSeasonInfos(data)
     end, 50)
   else
@@ -528,8 +524,15 @@ local DEFAULT_TOP_REWARDS = {
 
 function populatePodium(topRewards)
   if not infinityTowerWindow then return end
-  for _, entry in ipairs(topRewards or DEFAULT_TOP_REWARDS) do
-    local place = tonumber(entry.place)
+  local byPlace = {}
+  for _, entry in ipairs(type(topRewards) == 'table' and topRewards or {}) do
+    local place = type(entry) == 'table' and tonumber(entry.place)
+    if place and place >= 1 and place <= 3 and place == math.floor(place) then byPlace[place] = entry end
+  end
+  for place = 1, 3 do
+    local entry = byPlace[place] or DEFAULT_TOP_REWARDS[place]
+    local contents = infinityTowerWindow:recursiveGetChildById('podiumContents' .. place)
+    ChaosActivityRewards.render(contents, entry.items)
     local item = place and infinityTowerWindow:recursiveGetChildById('podiumItem' .. place)
     if item and tonumber(entry.id) then
       item:setItemId(tonumber(entry.id))
