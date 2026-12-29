@@ -4205,9 +4205,53 @@ PY
       fi
       wb_build
     }
+    # O1305: chaos-wsbridge.service hardcodes /opt/chaos/bin/wsbridge-rs and runs as User=chaos; on the Linux kit
+    # (/opt/chaos-trial) write a drop-in with the real $wbbin path and ensure $ROOT/bin is traversable (0755).
+    wb_unit_dropin() {
+      local ddir="$SYSD/$wbunit.service.d" dfile="$SYSD/$wbunit.service.d/10-path.conf"
+      chmod 0755 "$(dirname "$wbbin")" 2>/dev/null || true
+      chmod 0755 "$wbbin" 2>/dev/null || true
+      if [ "$SYSD" = /etc/systemd/system ]; then
+        mkdir -p /var/log/chaos 2>/dev/null || true
+      fi
+      if [ "$wbbin" != "/opt/chaos/bin/wsbridge-rs" ]; then
+        mkdir -p "$ddir" || die "cannot create $ddir"
+        if ! printf '%s\n' \
+          "# written by chaos-ctl.sh wsbridge start (O1305)" \
+          "[Service]" "ExecStart=" \
+          "ExecStart=$wbbin --listen 127.0.0.1:8099 --route /login=127.0.0.1:7171 --route /game=127.0.0.1:7172 --source $wbsrc" > "$dfile.new"; then
+          die "cannot write $dfile"
+        fi
+        mv -f "$dfile.new" "$dfile" || die "cannot write $dfile"
+        systemctl daemon-reload || die "systemctl daemon-reload failed"
+      elif [ -f "$dfile" ]; then
+        rm -f "$dfile"
+        rmdir "$ddir" 2>/dev/null || true
+        systemctl daemon-reload || die "systemctl daemon-reload failed"
+      fi
+    }
+    cf_unit_dropin() {
+      local ddir="$SYSD/$cfunit.service.d" dfile="$SYSD/$cfunit.service.d/10-env.conf"
+      if [ "$cfenv" != "/etc/chaos/cloudflared.env" ]; then
+        mkdir -p "$ddir" || die "cannot create $ddir"
+        if ! printf '%s\n' \
+          "# written by chaos-ctl.sh cf-tunnel-setup (O1305)" \
+          "[Service]" "EnvironmentFile=" \
+          "EnvironmentFile=$cfenv" > "$dfile.new"; then
+          die "cannot write $dfile"
+        fi
+        mv -f "$dfile.new" "$dfile" || die "cannot write $dfile"
+        systemctl daemon-reload || die "systemctl daemon-reload failed"
+      elif [ -f "$dfile" ]; then
+        rm -f "$dfile"
+        rmdir "$ddir" 2>/dev/null || true
+        systemctl daemon-reload || die "systemctl daemon-reload failed"
+      fi
+    }
     wb_start() {
       wb_ensure_bin
       unit_install "$wbunit"
+      wb_unit_dropin
       trust_bridge
       systemctl enable "$wbunit" >/dev/null 2>&1 || true
       systemctl restart "$wbunit" || die "the bridge did not start (chaos-ctl.sh service-log $wbunit)${cf_partial:+ ($cf_partial)}"
@@ -4317,6 +4361,7 @@ PY
         cf_partial="already applied: $cf_applied; services not started"
         wb_start
         unit_install "$cfunit"
+        cf_unit_dropin
         systemctl enable "$cfunit" >/dev/null 2>&1 || true
         systemctl restart "$cfunit" || die "the tunnel did not start (chaos-ctl.sh service-log $cfunit) ($cf_partial)"
         sleep "${CHAOS_CF_SETTLE:-3}"

@@ -7170,6 +7170,57 @@ sys.exit(22)
         check('sync_rust_services "$LATEST"' in ku_txt and 'sync_rust_services "$was"' in ku_txt,
               'chaos_kit_update.sh must sync in-use Rust services on apply and rollback')
 
+        # 11) Linux kit layout (CHAOS_KIT_DIR / CHAOS_ROOT outside /opt/chaos): effective ExecStart of
+        #     chaos-wsbridge.service must point to $KIT/bin/wsbridge-rs (via drop-in), bin dir must be 0755,
+        #     and chaos-cloudflared.service effective EnvironmentFile must match CHAOS_CF_ENV.
+        #     (Fails before O1305 drop-in fix because chaos-wsbridge.service hardcodes /opt/chaos/bin/wsbridge-rs.)
+        def effective_unit_val(unit_dir, unit_name, key):
+            vals = []
+            paths = [os.path.join(unit_dir, unit_name + '.service')]
+            ddir = os.path.join(unit_dir, unit_name + '.service.d')
+            if os.path.isdir(ddir):
+                for fn in sorted(os.listdir(ddir)):
+                    if fn.endswith('.conf'):
+                        paths.append(os.path.join(ddir, fn))
+            for p in paths:
+                if not os.path.isfile(p):
+                    continue
+                for line in open(p, encoding='utf-8'):
+                    s = line.strip()
+                    if s.startswith(key + '='):
+                        v = s.split('=', 1)[1].strip()
+                        if not v:
+                            vals = []
+                        else:
+                            vals.append(v)
+            return vals[-1] if vals else ''
+
+        kit_root = os.path.join(tmp, 'opt-chaos-trial')
+        kit_srv = os.path.join(kit_root, 'server')
+        kit_sysd = os.path.join(tmp, 'kit-sysd')
+        kit_cfenv = os.path.join(tmp, 'kit-etc', 'cloudflared.env')
+        kit_cfstate = os.path.join(tmp, 'kit-cfstate')
+        os.makedirs(kit_srv)
+        with open(os.path.join(kit_srv, 'config.lua'), 'w') as f:
+            f.write('ip = "203.0.113.5"\n')
+        r = run('cf-tunnel-setup', 'play.example.org', stdin=token + '\n',
+                extra={'CHAOS_KIT_DIR': kit_root, 'CHAOS_ROOT': kit_root, 'CHAOS_SERVER_DIR': kit_srv,
+                       'CHAOS_SYSTEMD_DIR': kit_sysd, 'CHAOS_CF_ENV': kit_cfenv, 'CHAOS_CF_STATE': kit_cfstate,
+                       'CHAOS_PREBUILT_DIR': pb_dir, 'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('cf_tunnel') == 'active',
+              'kit-layout cf-tunnel-setup failed: ' + r.stdout + r.stderr)
+        expected_bin = os.path.join(kit_root, 'bin', 'wsbridge-rs')
+        eff_exec = effective_unit_val(kit_sysd, 'chaos-wsbridge', 'ExecStart')
+        check(eff_exec.split()[0] == expected_bin,
+              'kit-layout chaos-wsbridge effective ExecStart mismatch: got %r, expected %r' % (eff_exec, expected_bin))
+        check(os.path.isfile(expected_bin) and os.access(expected_bin, os.X_OK),
+              'kit-layout wsbridge binary missing or not executable: ' + expected_bin)
+        check((stat.S_IMODE(os.stat(os.path.dirname(expected_bin)).st_mode) & 0o755) == 0o755,
+              'kit-layout bin dir must be traversable (0755) for User=chaos')
+        eff_env = effective_unit_val(kit_sysd, 'chaos-cloudflared', 'EnvironmentFile')
+        check(eff_env == kit_cfenv,
+              'kit-layout chaos-cloudflared effective EnvironmentFile mismatch: got %r, expected %r' % (eff_env, kit_cfenv))
+
 
 def test_site_cloudflare():
     """chaos-ctl.sh site-cloudflare (O1137): harden_vps.sh --site-cloudflare and nothing else of it, the status lines, the

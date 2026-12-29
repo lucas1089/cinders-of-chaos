@@ -36901,8 +36901,12 @@ installed `winpkg-*` release (`$KSTATE/state` `installed_release`, accepting bot
 without guessing the newest release), with local `cargo` (`build.sh`) as fallback. Any download or checksum failure
 while upgrading an existing binary keeps the working binary in place without failing the server update or rollback. `cf-tunnel-setup` checks that `wsbridge-rs` is available (already
 installed, prebuilt in `winpkg-*`, or `cargo` present) before installing `cloudflared` or saving the token, and any
-later error reports what was already applied instead of claiming `nothing changed`. Tests: `chaos_ctl_test.py`
-`test_cf_tunnel`, `tools/linux/check_rust_bin_compat_test.py`, and the Ubuntu 24.04 `Native checks` CI job.
+later error reports what was already applied instead of claiming `nothing changed`. On non-`/opt/chaos` layouts (such as
+the Linux kit `/opt/chaos-trial`), `wsbridge start` writes a systemd drop-in (`chaos-wsbridge.service.d/10-path.conf`)
+pointing `ExecStart` at `$ROOT/bin/wsbridge-rs` and ensures `$ROOT/bin` is `0755` for `User=chaos`, and `cf-tunnel-setup`
+writes `chaos-cloudflared.service.d/10-env.conf` when `CHAOS_CF_ENV` differs from `/etc/chaos/cloudflared.env`. Tests:
+`chaos_ctl_test.py` `test_cf_tunnel`, `chaos_kit_update_test.py` `test_rust_services_sync`,
+`tools/linux/check_rust_bin_compat_test.py`, and the Ubuntu 24.04 `Native checks` CI job.
 
 **Client:** `wsHost = "wss://play.DOMAIN"` on the server entry of init.lua (`client/tools/set_server_host.py --ws-url`;
 the release workflows read the repository variable `CHAOS_WS_URL`, empty = plain TCP as before). The client logs in at
