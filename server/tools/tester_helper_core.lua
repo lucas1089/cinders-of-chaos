@@ -2897,7 +2897,7 @@ function H.handReport(rows, worn)
 	local bag = {}
 	for _, r in ipairs(rows or {}) do
 		if H.HAND_WEAPON_TYPES[r.wt] then
-			bag[#bag + 1] = {i = r.i, id = r.id, cid = r.cid, wt = r.wt, il = r.il or 0, sc = r.sc or 0, two = r.two and true or nil}
+			bag[#bag + 1] = {i = r.i, id = r.id, cid = r.cid, wt = r.wt, il = r.il or 0, sc = r.sc or 0, two = r.two and true or nil, atk = r.atk}
 		end
 	end
 	table.sort(bag, function(a, b)
@@ -2911,7 +2911,7 @@ function H.handReport(rows, worn)
 	end
 	local out = {}
 	for _, w in ipairs(worn or {}) do
-		out[#out + 1] = {s = w.s, id = w.id, cid = w.cid, wt = w.wt, il = w.il or 0, sc = w.sc or 0, two = w.two and true or nil}
+		out[#out + 1] = {s = w.s, id = w.id, cid = w.cid, wt = w.wt, il = w.il or 0, sc = w.sc or 0, two = w.two and true or nil, atk = w.atk}
 	end
 	table.sort(out, function(a, b) return a.s < b.s end)
 	return {bag = bag, worn = out}

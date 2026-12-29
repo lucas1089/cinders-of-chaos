@@ -3347,6 +3347,16 @@ def test_gold(setup, supply):
     return out
 
 
+def start_weapon_text(w, stats=None):
+    """the weapon the helper put in the hand of a story bot of Act I (tester_helper.lua T.firstUnique), for the log and the report"""
+    if not w.get('name'):
+        return 'starts without the first unique: %s' % w.get('why')
+    base = (stats or {}).get(w.get('id')) or {}
+    power = 'attack %s' % w['atk'] if w.get('atk') else 'wand damage %s' % base['wand'] if base.get('wand') else 'attack %s' % (base.get('attack') or '?')
+    return 'starts with %s (item %s, %s), the first unique of the game for its class and level%s' % (
+        w['name'], w.get('id'), power, '' if w.get('worn') else '; NOT in the hand: %s' % w.get('why'))
+
+
 def gold_text(g):
     """a test_gold as the reports print it"""
     if not isinstance(g, dict):
@@ -4828,6 +4838,8 @@ def report_lines(state, server_errors=0):
             out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
         if v.get('test_gold'):
             out.append('test gold of %s, given and not earned: %s' % (b, gold_text(v['test_gold'])))
+        if v.get('start_weapon'):
+            out.append('%s %s' % (b, start_weapon_text(v['start_weapon'])))
     for e in state.get('death_log') or []:
         out.append('death of %s (level %s, %s): %s' % (e.get('bot'), e.get('level'), e.get('target'), TC.death_line(e)))
     by = {}

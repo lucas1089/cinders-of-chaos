@@ -16051,7 +16051,7 @@ def weapon_power_fn(io, cls):
     stats = stats or WEAPON_STATS[0]
     if not stats or TW is None or cls not in TW.WEAPON_KIND:
         return None
-    return lambda row: TW.weapon_power(stats, row.get('id'), cls)
+    return lambda row: TW.weapon_power(stats, row.get('id'), cls, row.get('atk'))
 
 
 def weapon_better(row, worn_il, power, worn_power, il_key):

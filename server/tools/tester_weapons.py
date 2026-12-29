@@ -59,10 +59,11 @@ def load_weapon_stats(server_dir):
     return out
 
 
-def weapon_power(stats, item_id, cls):
+def weapon_power(stats, item_id, cls, attack=None):
     """what the weapon is worth to the class's spells: the attack plus the element damage for a melee class (a sword, axe or club), the bow's attack for a distance
     class, the wand's mean damage for a caster; 0 for a weapon of another kind (a bow in the hand of a Warrior); None when the class has no rule
-    (the fist classes) or the weapon is not in `stats`: the bot then goes by item level as before"""
+    (the fist classes) or the weapon is not in `stats`: the bot then goes by item level as before. `attack`: the piece's own (a unique's, helper v101),
+    else its item type's"""
     kind = WEAPON_KIND.get(cls)
     row = (stats or {}).get(item_id) if item_id is not None else None
     if kind is None or row is None:
@@ -71,7 +72,7 @@ def weapon_power(stats, item_id, cls):
         return 0.0
     if kind == 'wand':
         return float(row.get('wand') or 0.0)
-    return float(max(WEAPON_FLOOR, (row.get('attack') or 0) + ELEMENT_SHARE * (row.get('element') or 0)))
+    return float(max(WEAPON_FLOOR, (attack or row.get('attack') or 0) + ELEMENT_SHARE * (row.get('element') or 0)))
 
 
 def weapon_beats(power, worn_power):

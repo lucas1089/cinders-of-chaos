@@ -13118,6 +13118,10 @@ What the bot does now:
 - **The way to the hunt of `level_gate`.** From the temple (a flee, a death, a restock) the gate now rides a waypoint to its hunt (`seal_ride`) as every
   other way does, and a restock in it leads back to that hunt, not to the zone above the bot's level. In the run of 2026-12-29 the Warrior (level 19
   of 24) and the Ranger (66 of 67) walked.
+- **The first unique.** The game gives each character a leveling unique of its class at its 150th kill (`retention_loot_config.lua` `firstUnique`) and
+  leaves tester bots out. A story bot of Act I starts at level 15, where a player has it, so the helper (`T.firstUnique`) puts it in its hand with the
+  starter kit, chosen by that rule and list. The log ("starts with") and `start_weapon` name it. Runs before 2026-12-29 08:00 had the kit weapon
+  only: their times and experience do not compare. The rule of the game is unchanged. The backpack and hand rows (`hands`) now carry a unique's own attack (`atk`).
 - **Classes.** Story bots share the classes out evenly in each job (6 bots: 2 each; before, 3, 1 and 2).
 
 **The record.** Each retreat writes a line "retreat record" and an entry of `retreat_notes`: health, mana, damage taken and dealt a second and

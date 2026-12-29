@@ -1875,6 +1875,13 @@ ok(not any(isinstance(c, str) and c.startswith(('gold', 'give', 'campaign go')) 
 eq(asyncio.run(W.story_tree(Bot(Map(), 'Plain'), W.new_state([], {}))), None, 'an io without the window: nothing')
 
 
+eq([W.start_weapon_text(w, {23719: {'wand': 5.0}}) for w in ({'id': 8601, 'name': 'Hatchet', 'atk': 32, 'worn': True}, {'id': 23719, 'name': 'Wand', 'why': 'not worn: 9'}, {'why': 'x'})],
+   ['starts with Hatchet (item 8601, attack 32), the first unique of the game for its class and level',
+    'starts with Wand (item 23719, wand damage 5.0), the first unique of the game for its class and level; NOT in the hand: not worn: 9', 'starts without the first unique: x'],
+   'the weapon of the start in the log')
+eq([W.TX.TW.weapon_power({1: {'type': 'axe', 'attack': 21}}, 1, 'Warrior', a) for a in (None, 32)], [21.0, 32.0], "a unique counts with its own attack")
+
+
 class Looter(Treebot):
     """a Warrior with loot weapons in the bag: a better one of its level, one of level 30, a bow, the one it holds"""
     level, cls, free, lines = 20, 'Warrior', 0, []

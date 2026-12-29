@@ -3679,6 +3679,8 @@ class TesterBot(LT.Bot):
                 self.hunt_since = None
             if hk == 'info':
                 if isinstance(data.get('supply'), dict):
+                    if getattr(self, 'supply', None) is None and isinstance(data['supply'].get('weapon'), dict):
+                        self.results.log(self, 'do', TWW.start_weapon_text(data['supply']['weapon'], getattr(self.args, 'checks_weapons', None)))
                     self.supply = data['supply']   # what the helper gave a story bot at its first login (the report's test gold)
                 self.level = data.get('level', self.level)
                 self.follow_vocation(data.get('voc'))   # O685: an ascension in the run changes the class
@@ -11318,6 +11320,7 @@ def worldwalk_end(bots, results):
             extra['class'] = getattr(bot, 'cls', None)
             extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
+            extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}

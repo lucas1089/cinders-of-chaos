@@ -192,7 +192,7 @@ HELPER_VERSION = 101
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
-T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit} (the answer `info` carries it)
+T.supply = T.supply or {} -- tester name -> what `supplies` gave a story bot: {gold, kitGold, health, mana, kit, weapon} (the answer `info` carries it)
 T.hot = T.hot or {} -- O802: hunt cells where a monster far above a tester was seen or killed one (H.rememberHot)
 T.seq = T.seq or {} -- player id -> the number of the bot's newest numbered command ("!tester <cmd> #N"): the answers carry it (O579)
 
@@ -5605,6 +5605,50 @@ function T.starterKit(player)
 	return true
 end
 
+-- a story bot of Act I starts at level 15 (LT_STORY_ACT 1). A player of that level has the weapon of retention_loot.lua's first unique (their
+-- 150th kill); the game leaves tester bots out of it. The game's own rule and list choose it here: firstUniqueStep on the last kill, pickUnique.
+-- -> {id, name, atk, worn, why}, nil in any other run
+function T.firstUnique(player, bag)
+	if not H.storyWalk() or os.getenv("LT_STORY_ACT") ~= "1" then
+		return nil
+	end
+	local C, cfg = rawget(_G, "RetentionLootCore"), rawget(_G, "ChaosRetentionLootConfig")
+	if not C or not cfg or not cfg.firstUnique or not ChaosUniqueByName or not ChaosMakeUnique then
+		return {why = "no first unique on this server"}
+	end
+	if C.firstUniqueStep(cfg, (tonumber(cfg.firstUnique.kills) or 150) - 1, player:getLevel(), false) ~= "give" then
+		return {why = "the rule gives none at level " .. player:getLevel()}
+	end
+	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
+	local item = entry and Game.createItem(entry.id, 1)
+	if not item then
+		return {why = "no first unique for the class"}
+	end
+	ChaosMakeUnique(item)
+	local out = {id = entry.id, name = entry.name, atk = item:getAttribute(ITEM_ATTRIBUTE_ATTACK)}
+	local slot, old = CONST_SLOT_LEFT, nil -- the hand of the kit's weapon, else the left one
+	for _, s in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
+		local held = player:getSlotItem(s)
+		if held and H.HAND_WEAPON_TYPES[ItemType(held:getId()):getWeaponType()] then
+			slot, old = s, held
+			break
+		end
+	end
+	if old and (not bag or old:moveTo(bag) == false) then
+		out.why = "the kit weapon stayed in the hand"
+	else
+		local rv = player:addItemEx(item, false, slot)
+		out.worn = rv == RETURNVALUE_NOERROR
+		if not out.worn then
+			out.why = "not worn: " .. tostring(rv)
+		end
+	end
+	if not out.worn and bag then
+		bag:addItemEx(item)
+	end
+	return out
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -5635,6 +5679,10 @@ local function supplies(player)
 		if id and not player:getSlotItem(slot) then
 			player:addItem(id, 1, false, 1, slot) -- the plain item: no ChaosMakeUnique
 		end
+	end
+	if supply then
+		local okW, weapon = pcall(T.firstUnique, player, bag)
+		supply.weapon = okW and weapon or not okW and {why = tostring(weapon)} or nil
 	end
 	for _, s in ipairs(SUPPLIES) do
 		if bag then
@@ -6309,7 +6357,9 @@ local function handRow(item)
 		local ok, v = pcall(function() return ChaosCrafting.levelOf(item) end)
 		ilvl = ok and tonumber(v) or 0
 	end
-	return {id = item:getId(), cid = it:getClientId(), wt = wt, il = ilvl, sc = pieceScore(item, it), two = math.floor(bits / 2048) % 2 == 1}
+	local atk = H.storyWalk() and tonumber(item:getAttribute(ITEM_ATTRIBUTE_ATTACK)) or 0 -- v101: a unique's own attack, not its base item's
+	return {id = item:getId(), cid = it:getClientId(), wt = wt, il = ilvl, sc = pieceScore(item, it), two = math.floor(bits / 2048) % 2 == 1,
+		atk = atk > 0 and atk or nil}
 end
 
 function H.handRows(bag)
