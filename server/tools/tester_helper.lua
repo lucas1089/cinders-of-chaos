@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 102
+HELPER_VERSION = 103
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -241,6 +241,17 @@ local function tierPotions()
 	return out
 end
 
+-- O1303: the weapon in the hand now (not what the helper meant to give): {id, name, unique}; id 0 with empty hands
+function T.hand(player)
+	for _, s in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do
+		local held = player:getSlotItem(s)
+		if held and H.HAND_WEAPON_TYPES[ItemType(held:getId()):getWeaponType()] then
+			return {id = held:getId(), name = held:getName(), unique = held:getCustomAttribute("chaos_unique") ~= nil}
+		end
+	end
+	return {id = 0, unique = false}
+end
+
 local function info(player)
 	local voc = player:getVocation()
 	local data = {cid = player:getId(), level = player:getLevel(), voc = voc and voc:getId() or nil, pos = posOf(player:getPosition()), -- O685: the class changes in a run (ascension)
@@ -287,6 +298,8 @@ local function info(player)
 	end
 	data.monster = best
 	data.supply = T.supply[player:getName()]
+	local okH, hand = pcall(T.hand, player)
+	data.hand = okH and hand or nil
 	tell(player, "info", data)
 end
 

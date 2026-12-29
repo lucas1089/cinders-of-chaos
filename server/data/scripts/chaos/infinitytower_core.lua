@@ -8,7 +8,7 @@
 --   K.awards(rows, seasonEnd)            -> {{guid, place, floor, time, chest}} for places 1..#chests
 --   K.pendingSeasons(done, current)      -> seasons to pay out (each ended season once), or nil on a new server
 --   K.chestText(chest)                   "Gold Tower Chest (15 Orb of Fate, 25 Orb of Upheaval)"
---   K.topRewards(seasonEnd, clientIdOf)  the podium for the client window (place, name, chest client id, items)
+--   K.topRewards(seasonEnd, clientIdOf, itemClientIdOf)  the podium for the client window (place, name, chest client id, items {name, count, clientId})
 --   K.claimReward(api, row, index, milestone)  milestone claim, mark first: -> "claimed" | "already" | "points" | "room" | "db"
 --                                        api.mark(bit) sets the claimed bit only while it is clear and returns true on success,
 --                                        api.unmark(bit) clears it, api.give(item) -> count given, api.take(id, count)
@@ -212,13 +212,14 @@ end
 
 K.placeNames = {"1st", "2nd", "3rd"}
 
--- the podium of the client window: place 1..n, chest name, chest look (client id), contents text
-function K.topRewards(seasonEnd, clientIdOf)
+-- the podium of the client window: place 1..n, chest name, chest look (client id), contents text; itemClientIdOf (O1278, optional): the look
+-- of each content, nil for an item the server does not know
+function K.topRewards(seasonEnd, clientIdOf, itemClientIdOf)
 	local out = {}
 	for place, chest in ipairs(seasonEnd.chests) do
 		local items = {}
 		for _, it in ipairs(chest.items) do
-			items[#items + 1] = {name = it.name, count = it.count}
+			items[#items + 1] = {name = it.name, count = it.count, clientId = itemClientIdOf and itemClientIdOf(it.id) or nil}
 		end
 		out[place] = {place = place, name = chest.name, id = clientIdOf and clientIdOf(chest.chestId) or chest.chestId,
 			text = K.chestText(chest), items = items}

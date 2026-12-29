@@ -1903,6 +1903,34 @@ step:aid(ChaosDescentConfig.aid.exit, ChaosDescentConfig.aid.portal)
 step:register()
 
 -- ======================================================================== the window
+-- O1278: the client (DAT) id of an item type for the window's picture; nil when the server does not know the type
+local function clientIdOf(id)
+	local it = ItemType(id)
+	if not it or not it.getClientId or (it.getId and it:getId() == 0) then
+		return nil
+	end
+	local cid = it:getClientId()
+	return cid and cid > 0 and cid or nil
+end
+
+-- what a run can pay, for the window: the orbs (one more every `everyDepth` rooms), then the run's own uniques (from `minDepth` rooms on, a rare roll)
+function X.rewardItems(cfg)
+	local out = {}
+	for _, o in ipairs(cfg.rewards.orbs) do
+		local cid = clientIdOf(o.id)
+		if cid then
+			out[#out + 1] = {clientId = cid, name = itemName(o.id, 1), everyDepth = o.every}
+		end
+	end
+	for _, u in ipairs(cfg.rewards.uniques) do
+		local cid = clientIdOf(u.id)
+		if cid then
+			out[#out + 1] = {clientId = cid, name = u.name, minDepth = u.minDepth, rare = true}
+		end
+	end
+	return #out > 0 and out or nil
+end
+
 function X.sendInfo(player)
 	local cfg = C()
 	local row = X.rowOf(player:getGuid())
@@ -1922,7 +1950,8 @@ function X.sendInfo(player)
 			haveGold = Chaos.totalMoney(player), name = cfg.sigil.name},
 		best = row.best, bestClear = row.bestClear == 1, runs = row.runs, clears = row.clears,
 		weekBest = row.week == week and row.weekBest or 0, week = week, weekSeed = DC.weekSeed(week),
-		titles = titles, inRun = X.runOf[player:getId()] ~= nil, timeLimit = cfg.timeLimit})
+		titles = titles, inRun = X.runOf[player:getId()] ~= nil, timeLimit = cfg.timeLimit,
+		rewardItems = X.rewardItems(cfg)})
 end
 
 local ext = CreatureEvent("ChaosDescentExtended")
