@@ -779,7 +779,7 @@ chaos_installed_release() {
     printf '%s' "$CHAOS_INSTALLED_RELEASE"
     return 0
   fi
-  local st="${CHAOS_KIT_STATE:-/var/lib/chaos/kit-update}/state"
+  local st="${KSTATE:-${CHAOS_KIT_STATE:-/var/lib/chaos/kit-update}}/state"
   [ -r "$st" ] || return 0
   sed -n 's/^installed_release=//p' "$st" | tail -n 1 | tr -d '\r\n'
 }

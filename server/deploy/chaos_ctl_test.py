@@ -7093,37 +7093,30 @@ def test_cf_tunnel():
             f.write('%s  wsbridge-rs-linux-x86_64\n' % rel187_sha)
         gh_curl = os.path.join(gh_stub, 'curl')
         with open(gh_curl, 'w') as f:
-            f.write(r'''#!/usr/bin/env bash
-case "$*" in
-  *healthz*) echo "ok open=0 relays=0 relayed_bytes=0 refused=0"; exit 0 ;;
-esac
-cfg=""; out=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    -K) cfg=$(cat); shift 2 ;;
-    -o) out=$2; shift 2 ;;
-    -w) shift 2 ;;
-    *) shift ;;
-  esac
-done
-url=$(printf '%s\n' "$cfg" | sed -n 's/^url = "\(.*\)"$/\1/p' | head -n 1)
-case "$url" in
-  */releases/tags/winpkg-186)
-    printf '{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}' > "$out"
-    printf '200'; exit 0 ;;
-  */releases?*)
-    printf '[{"tag_name":"winpkg-187","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1871},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1872}]},{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}]' > "$out"
-    printf '200'; exit 0 ;;
-  */releases/assets/1861) printf '302 https://dl.example/186.bin'; exit 0 ;;
-  */releases/assets/1862) printf '302 https://dl.example/186.sha'; exit 0 ;;
-  */releases/assets/1871) printf '302 https://dl.example/187.bin'; exit 0 ;;
-  */releases/assets/1872) printf '302 https://dl.example/187.sha'; exit 0 ;;
-  https://dl.example/186.bin) cp "$GH_STUB/186.bin" "$out"; exit 0 ;;
-  https://dl.example/186.sha) cp "$GH_STUB/186.sha" "$out"; exit 0 ;;
-  https://dl.example/187.bin) cp "$GH_STUB/187.bin" "$out"; exit 0 ;;
-  https://dl.example/187.sha) cp "$GH_STUB/187.sha" "$out"; exit 0 ;;
-  *) exit 22 ;;
-esac
+            f.write(r'''#!/usr/bin/env python3
+import os, re, shutil, sys
+args = sys.argv[1:]
+if any('healthz' in a for a in args):
+    print('ok open=0 relays=0 relayed_bytes=0 refused=0')
+    sys.exit(0)
+cfg = sys.stdin.read() if '-K' in args else ''
+out = args[args.index('-o') + 1] if '-o' in args else None
+m = re.search(r'url = "([^"]+)"', cfg)
+url = m.group(1) if m else ''
+gh_stub = os.environ['GH_STUB']
+open(os.path.join(gh_stub, 'curl.log'), 'a').write(url + '\n')
+if url.endswith('/releases/tags/winpkg-186'):
+    open(out, 'w').write('{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}')
+    sys.stdout.write('200'); sys.exit(0)
+if '/releases?' in url:
+    open(out, 'w').write('[{"tag_name":"winpkg-187","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1871},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1872}]},{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}]')
+    sys.stdout.write('200'); sys.exit(0)
+for aid, fname in (('1861', '186.bin'), ('1862', '186.sha'), ('1871', '187.bin'), ('1872', '187.sha')):
+    if url.endswith('/releases/assets/' + aid):
+        sys.stdout.write('302 https://dl.example/' + fname); sys.exit(0)
+    if url == 'https://dl.example/' + fname:
+        shutil.copy(os.path.join(gh_stub, fname), out); sys.exit(0)
+sys.exit(22)
 ''')
         os.chmod(gh_curl, 0o755)
         root6 = os.path.join(tmp, 'root6')
@@ -7133,8 +7126,9 @@ esac
                        'CHAOS_ROOT': root6, 'CHAOS_KIT_STATE': kit_state,
                        'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
         k = kv(r)
+        clog = open(os.path.join(gh_stub, 'curl.log')).read() if os.path.exists(os.path.join(gh_stub, 'curl.log')) else '<no curl.log>'
         check(r.returncode == 0 and k.get('prebuilt_release') == 'winpkg-186' and k.get('prebuilt_sha256') == rel186_sha,
-              'installed_release must pick winpkg-186 over newer winpkg-187: ' + r.stdout + r.stderr)
+              'installed_release must pick winpkg-186 over newer winpkg-187: ' + r.stdout + r.stderr + ' | curl.log: ' + clog)
         check(open(os.path.join(root6, 'bin', 'wsbridge-rs'), 'rb').read() == rel186_bin,
               'installed_release binary must be from winpkg-186')
 
