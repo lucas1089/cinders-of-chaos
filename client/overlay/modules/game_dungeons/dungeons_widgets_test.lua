@@ -418,10 +418,9 @@ do
   eq(find(window, 'stageBossName').visible, false, 'a legacy detail payload clears the old boss name')
 end
 eq(card(1):getChildById('title').text, 'Bones Dungeon', 'card title')
-eq(card(1):getChildById('level').text, '150+ Level', 'card level')
+eq(card(1):getChildById('level').text, 'Level 150+', 'card level')
 eq(card(4):getChildById('queue').text, 'Queue: 4 Players', 'card queue')
 eq(card(4):getChildById('queue').color, 'orange', 'queue 4 is orange')
-eq(card(5):getChildById('queue').color, 'red', 'queue 7 is red')
 eq(card(1):getChildById('queue').text, 'Queue: Open', 'an open queue')
 eq(card(1):getChildById('queue').color, 'green', 'an open queue is green')
 eq(card(1):getChildById('selection').visible, true, 'the selected row has a visible marker')
@@ -429,7 +428,7 @@ eq(card(2):getChildById('selection').visible, false, 'the marker appears only on
 eq(card(1):getChildById('best').visible, true, 'Bones was beaten on Expert')
 eq(card(1):getChildById('best').text, ' Best: Expert ', 'best difficulty chip')
 eq(card(2):getChildById('best').visible, false, 'nothing to say on the first difficulty')
-eq(find(window, 'chipLevel').text, ' 150+ Level ', 'header level chip')
+eq(find(window, 'chipLevel').text, ' Level 150+ ', 'header level chip')
 eq(find(window, 'chipBest').visible, true, 'header best chip')
 eq(find(window, 'reqLevel').text, ' Level: 150 ', 'requirement chip: level')
 eq(find(window, 'reqParty').text, ' Party: 1-2 ', 'requirement chip: party')
@@ -469,6 +468,9 @@ previewDifficulty(nil)
 eq(find(window, 'queueStatus').text, 'Queue: Open', 'status of an open queue')
 eq(card(5):getChildById('lock').visible, true, 'a level 800 dungeon is veiled for a level 600 character')
 eq(card(4):getChildById('lock').visible, false, 'a level 600 dungeon is open')
+eq(card(4):getChildById('level').text, 'Level 600+', 'the English level comes before the value')
+eq(card(5):getChildById('queue').text, 'Queue: Locked', 'a level lock overrides an open queue on the card')
+eq(card(5):getChildById('queue').color, '#9b8c77', 'a level lock is gray on the card')
 eq(card(1):getChildById('lock').visible, false, 'a level 150 dungeon is open')
 
 -- ---------------------------------------------------------------- a click on a card
@@ -491,6 +493,7 @@ eq(click(card(5)), true, 'a veiled card can still be looked at')
 eq(find(window, 'queueStatus').text, 'Needs level 800', 'the status says what is missing')
 eq(find(window, 'queueStatus').color, '#f07a66', 'in red')
 eq(find(window, 'chipLevel').color, '#f07a66', 'the level chip turns red')
+eq(find(window, 'chipQueue').text, ' Queue: Locked ', 'the header also shows the lock')
 for i = 2, 6 do eq(diffs:getChildByIndex(i).enabled, true, 'vault tile ' .. i) end
 eq(diffs:getChildByIndex(6).focused, true, 'the Vault lights Hell')
 -- the Weekly Challenge: difficulty 2-6 locked whatever the progress
