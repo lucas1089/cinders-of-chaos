@@ -13,3 +13,55 @@ ChaosActivityStage < UIWidget
     old-scaling: true
     phantom: true
     visible: false
+
+ChaosEndlessActivityStage < ChaosActivityStage
+  UIWidget
+    id: stageScrim
+    anchors.fill: parent
+    image-source: /images/activities/stage/text-shade.png
+    phantom: true
+
+ChaosEndlessStageTitle < ChaosKitHeading
+  font: chaos-splash-20px
+  height: 30
+
+ChaosEndlessPrimaryAction < ChaosKitPrimaryButton
+  font: chaos-heading-14px
+  $mobile:
+    font: chaos-heading-14px
+
+ChaosEndlessStageLead < ChaosKitCaption
+  color: #e3c04f
+  height: 20
+  text-align: left
+
+ChaosEndlessStageHelp < UIButton
+  anchors.top: parent.top
+  anchors.right: parent.right
+  size: 102 24
+  margin: 10 12 0 0
+  font: verdana-11px-rounded
+  color: #f0e4d0
+  !text: tr('How it works')
+  $hover:
+    background-color: #312921
+  $focus:
+    border-width: 1
+    border-color: #f0e4d0
+
+ChaosActivityRewardSlot < ChaosKitSlot
+  size: 28 28
+
+  UIItem
+    id: item
+    anchors.fill: parent
+    margin: 1
+    virtual: true
+    phantom: true
+
+ChaosActivityRewardStrip < UIWidget
+  height: 28
+  visible: false
+  layout:
+    type: horizontalBox
+    spacing: 4
