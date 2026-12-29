@@ -2332,7 +2332,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Place an order on the Book tab."] = "Crie uma ordem na aba Livro.",
   ["No closed orders yet."] = "Nenhuma ordem encerrada ainda.",
   ["No loot split yet."] = "Nenhuma divisão de loot ainda.",
-  ["Use the Party Hunt Analyzer to send a session here."] = "Envie uma sessão pelo Party Hunt Analyzer para dividir o loot."
+  ["Use the Party Hunt Analyzer to send a session here."] = "Envie uma sessão pelo Party Hunt Analyzer para dividir o loot.",
   ["One side only"] = "Só um lado",
   ["%s gold per %s"] = "%s de ouro por %s",
   -- game_pact/pact.lua
