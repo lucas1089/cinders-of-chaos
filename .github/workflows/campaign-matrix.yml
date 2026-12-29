@@ -162,6 +162,7 @@ jobs:
           UL_IDENTITIES: chaos
           UL_CLIENT_PAIR: assets
           UL_WORLD: campaign
+          UL_XMAS: "off"   # O1301: the beta has no Christmas event; its monsters (1 Dec to 6 Jan) gave a bot six levels in a minute
           UL_XP_RATE: ${{ matrix.act >= 2 && inputs.xp_rate || '1' }}   # O1190: gate F1 asks for the natural pace in Act I; the script refuses it there too
         run: |
           mkdir -p "$UL_WORK"

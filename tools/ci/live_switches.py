@@ -9,9 +9,12 @@ a new system that ships off is decided here, not forgotten.
   python3 -I tools/ci/live_switches.py list
   python3 -I tools/ci/live_switches.py check [REPO]                 every off config of the repository is named, every named file has the line
   python3 -I tools/ci/live_switches.py apply SERVER_DIR [--only all | KEY,KEY,...]
+  python3 -I tools/ci/live_switches.py xmas SERVER_DIR off
 
 `apply` turns the first top-level `enabled = false,` of each chosen config into `enabled = true,` (a comment after it is kept), prints one line a
-key (`on KEY FILE`, `already on KEY FILE`), and exits 1 when a chosen file or its line is missing. Standard library only.
+key (`on KEY FILE`, `already on KEY FILE`), and exits 1 when a chosen file or its line is missing. `xmas` (O1301) shuts the Christmas event
+and its decor in the run copy, whatever the date: `C.mode` of xmas_decor_config.lua becomes "off"; exit 1 when the file does not read so
+afterwards. Standard library only.
 """
 import os
 import re
@@ -130,8 +133,28 @@ def apply(server, keys):
     return out
 
 
+XMAS_FILE = 'xmas_decor_config.lua'
+XMAS_MODE = re.compile(r'^C\.mode = "(auto|on|off)"', re.M)
+
+
+def xmas_off(server):
+    """O1301: shut the Christmas event in this run's copy (the event is open while the decor stands, xmas_event_core.lua): its monsters give a story
+    bot levels the beta will not. None, or why the file does not say `C.mode = "off"` exactly once afterwards"""
+    path = os.path.join(server, CHAOS, XMAS_FILE)
+    if not os.path.isfile(path):
+        return 'no file %s' % XMAS_FILE
+    with open(path, encoding='utf-8', errors='surrogateescape', newline='') as f:
+        text = f.read()
+    if len(XMAS_MODE.findall(text)) != 1:
+        return '%s has %d lines C.mode = "auto" | "on" | "off", expected 1' % (XMAS_FILE, len(XMAS_MODE.findall(text)))
+    with open(path, 'w', encoding='utf-8', errors='surrogateescape', newline='') as f:
+        f.write(XMAS_MODE.sub('C.mode = "off"', text))
+    with open(path, encoding='utf-8', errors='surrogateescape', newline='') as f:
+        return None if XMAS_MODE.findall(f.read()) == ['off'] else '%s does not read C.mode = "off"' % XMAS_FILE
+
+
 def main(argv):
-    if not argv or argv[0] not in ('list', 'check', 'apply'):
+    if not argv or argv[0] not in ('list', 'check', 'apply', 'xmas'):
         print(__doc__)
         return 2
     if argv[0] == 'list':
@@ -148,12 +171,15 @@ def main(argv):
         if not problems:
             print('ok: %d switches, %d kept off' % (len(SWITCHES), len(KEEP_OFF)))
         return 1 if problems else 0
+    if argv[0] == 'xmas' and argv[2:] != ['off']:
+        print('xmas SERVER_DIR off', file=sys.stderr)
+        return 2
     if len(argv) < 2:
         print('apply SERVER_DIR [--only all | KEY,...]', file=sys.stderr)
         return 2
     server = argv[1]
     spec = 'all'
-    rest = argv[2:]
+    rest = argv[2:] if argv[0] == 'apply' else []
     if rest[:1] == ['--only'] and len(rest) >= 2:
         spec = rest[1]
     elif rest:
@@ -165,6 +191,10 @@ def main(argv):
     if in_checkout(server):
         print('%s is inside a git checkout: the switches go on in a run copy only, never in the repository' % server, file=sys.stderr)
         return 2
+    if argv[0] == 'xmas':
+        problem = xmas_off(server)
+        print('FAIL christmas: ' + problem if problem else 'off christmas %s' % XMAS_FILE)
+        return 1 if problem else 0
     try:
         keys = chosen(spec)
     except ValueError as e:
