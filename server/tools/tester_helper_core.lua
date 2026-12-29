@@ -4181,6 +4181,17 @@ end
 -- of the engine's combat types (TFS 1.4 bit values) and the conditions a cure spell or potion takes off
 H.ELEMENTS = {[1] = "physical", [2] = "energy", [4] = "earth", [8] = "fire", [32] = "lifedrain", [64] = "manadrain", [256] = "drown",
 	[512] = "ice", [1024] = "holy", [2048] = "death"}
+-- O1266: the character level the health potion `id` asks for (stock or Everfull), 0 for the plain one and an unknown one
+H.HEALTH_POTION_LEVEL = {[7618] = 0, [7588] = 50, [7591] = 80, [8473] = 130, [26031] = 200}
+function H.potionLevel(id, ever)
+	for _, e in ipairs(ever or {}) do
+		if e.id == id then
+			return e.level or 0
+		end
+	end
+	return H.HEALTH_POTION_LEVEL[id] or 0
+end
+
 H.FOE_CONDITIONS = {"poison", "fire", "energy", "bleeding", "paralyze", "drown", "freezing", "dazzled", "cursed"}
 H.FOE_RANGE = 7
 

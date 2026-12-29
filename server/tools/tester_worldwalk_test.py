@@ -3506,10 +3506,11 @@ for _gold, _free, _goal in [(47084, 1886780, 300), (12750, 1886780, 300), (10000
 
 
 # Run 51884270865: Veyra sold 100 strong health and 414 strong mana potions for 43,120 gold at level 58, 500 doses in all.
-# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP.
+# In Act I a shield bot buys plain mana up to the reserve first; stronger tiers get what is left over GEAR_KEEP. O1266: but for BETTER_HEALTH
+# strong health potions, once the act's own target of mana is paid for
 for _gold, _free, _held, _goal, _strong in [
-        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 800, 0), (37699, 1781700, 86, 799, 0),
-        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 800, 0), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
+        (48685, 1781700, 86, 800, 100), (37700, 1781700, 86, 760, 20), (37699, 1781700, 86, 759, 20),
+        (22055, 1761020, 93, 500, 0), (16000 + 23000 + 700, 1781700, 86, 791, 20), (100000, 1781700, 86, 800, 100), (48685, 300 * 270, 86, 386, 0)]:
     _shield = ShieldCounter(Map(), 'ActOne')
     _shield.level = 58
     _shield.bag = dict(slots=41, free=_free, bank=_gold)
@@ -3519,6 +3520,13 @@ for _gold, _free, _held, _goal, _strong in [
                                dict(boss_shop, buyer=None, enough=None, mana_target=500, shield_reserve=800), _rec))
     eq((_rec['after'][1], _shield.stock.get(7588, 0)), (_goal, _strong), 'Act I shield reserve with %d gold' % _gold)
     ok(_shield.bag['bank'] >= (W.GEAR_KEEP if _goal > 500 else 0) and _shield.bag['free'] >= 0, 'the orders fit, GEAR_KEEP stays over the target')
+
+
+_bag = dict(slots=5, free=10 ** 6, bank=10000)
+eq([W.better_order(*a) for a in ((55, {7618: 100}, _bag), (80, {7588: 100}, _bag), (46, {7618: 100}, _bag), (55, {7588: 15}, _bag), (55, {7588: 20}, _bag),
+                                 (55, {}, dict(_bag, slots=0)), (55, {}, dict(_bag, bank=2100)), (55, {}, _bag, 160), (55, {}, None))],
+   [(W.POTION_TIERS['health'][1], 20), (W.POTION_TIERS['health'][2], 20), None, (W.POTION_TIERS['health'][1], 5), None, None, (W.POTION_TIERS['health'][1], 1), None, None],
+   'the better health potions a bot lacks: by level, what it holds, gold and slots')
 
 
 mixed = MixedStock(Map(), 'Mixed')

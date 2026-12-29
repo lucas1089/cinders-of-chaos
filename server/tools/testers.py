@@ -2008,7 +2008,7 @@ class ExploreIO(JourneyIO):
         bot = self.bot
         if not self.story() or not hasattr(bot, 'mana_role') or bot.mana_role() == 'shield':
             return False
-        now, level = self.now(), getattr(bot, 'level', None)
+        now, level = self.now(), TC.potion_level(bot.helper.get('info') if isinstance(getattr(bot, 'helper', None), dict) else None, getattr(bot, 'level', None))
         if bot.mana_role() != 'melee':
             return TC.hard_hit(TC.fight_rates(bot, now)[0], getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
         taken = TC.hit_rate(bot, now)
@@ -4133,13 +4133,14 @@ class TesterBot(LT.Bot):
         if story:
             on = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
             taken = TC.fight_rates(self, now)[0]
+            pot_level = TC.potion_level(self.helper.get('info'), self.level)
             mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
                 self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
-            if self.mana_role() == 'melee' and TC.doomed(TC.hit_rate(self, now), self.health, self.health_max, self.level, on, self.stepped_back):
+            if self.mana_role() == 'melee' and TC.doomed(TC.hit_rate(self, now), self.health, self.health_max, pot_level, on, self.stepped_back):
                 self.overrun_at = now
             if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
-                potion_at = TC.empty_shield_potion_at(self.health_max, self.level)
-                if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, self.level, on):
+                potion_at = TC.empty_shield_potion_at(self.health_max, pot_level)
+                if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, pot_level, on):
                     self.overrun_at = now
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
                 f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes)

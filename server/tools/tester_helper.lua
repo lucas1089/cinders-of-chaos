@@ -262,6 +262,9 @@ local function info(player)
 		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
+		if line == "health" and id then
+			data.potions.health_level = H.potionLevel(id, ever) -- O1266: what it heals goes by the potion it holds, not by its own level
+		end
 	end
 	for _, e in ipairs(ever) do
 		if (e.tier or 1) <= 1 then -- the starting flasks; the O245 tiers share their key

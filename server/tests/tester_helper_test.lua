@@ -544,6 +544,9 @@ do
 	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), 900, "storyPotion: then the flask")
 	held[900] = 0
 	eq(H.storyPotion("health", ever, count, 60, H.STOCK_POTIONS.health), nil, "storyPotion: then nothing")
+	for id, level in pairs({[7618] = 0, [7588] = 50, [26031] = 200, [901] = 80, [1] = 0}) do
+		eq(H.potionLevel(id, {{id = 901, level = 80}}), level, "potionLevel of " .. id)
+	end
 	os.getenv, ChaosNewPlayer, ChaosPotionsConfig = getenv, oldNP, oldPotions
 end
 

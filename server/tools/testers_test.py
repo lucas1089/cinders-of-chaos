@@ -3737,9 +3737,24 @@ ok('!tester town' not in _vs, 'an old lost rest sends nobody away')
 for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 0, 124, 5, 268, False), (74, 130, 124, 5, 268, False), (74, 0, 124, 2, 268, False), (60, 0, 176, 5, 266, True)):
     _vb, _vs, _vr = _varn_bot(_hp, _mana, _rate, _on, 'Ranger')
     _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 46, 690, 735, lambda: True
+    _vb.helper['info']['potions']['health_level'] = 0   # 124 plain ones, the best of its level
     _vb.keep_alive(1000.1)
     eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Ranger at %d %% health, %d mana, %d a second of %d' % (_hp, _mana, _rate, _on))
     ok('%d %% health' % _hp in _vr.activity.getvalue(), 'the log has the health at the potion')
+# the Warrior's second death, 00:27:13: level 27, 587 health, 276 plain potions, 18 on it at 174 a second; its cure is 152
+for _back, _hp, _rate, _flees in ((True, 89, 174, True), (False, 89, 174, False), (True, 89, 150, False)):
+    _vb, _vs, _vr = _varn_bot(_hp, 20, _rate, 18)
+    _vb.level, _vb.health_max, _vb.stepped_back = 27, 587, _back
+    _vb.helper['info']['potions']['health_level'] = 0
+    _vb.keep_alive(1000.1)
+    eq('!tester town' in _vs, _flees, 'the Warrior at %d a second, stepped back: %s' % (_rate, _back))
+# the Mystic of 2026-12-29, 01:03:09: level 80, 728 health, mana gone, four Werewolves at 277 a second, plain potions (level 0) in the bag
+for _held, _rate, _hp, _want, _flees in ((0, 277, 95, 268, True), (0, 120, 70, 266, False), (50, 277, 50, 266, False), (50, 277, 60, 268, False)):
+    _vb, _vs, _vr = _varn_bot(_hp, 0, _rate, 4, 'Mystic')
+    _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 80, 728, 2562, lambda: True
+    _vb.helper['info']['potions']['health_level'] = _held
+    _vb.keep_alive(1000.1)
+    eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Mystic with potions of level %d at %d %% health, %d a second' % (_held, _hp, _rate))
 eq(TC.parse_stats_all(_stats663)[:2], TC.parse_stats(_stats663), 'the most health comes with the mana')
 
 

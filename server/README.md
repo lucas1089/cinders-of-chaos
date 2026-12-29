@@ -13053,10 +13053,14 @@ What the bot does now:
     `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health.
 - **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
   potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
+  The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
 - **An empty shield (`shield_empty`, `shield_lost`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
   with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
   or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last resort: more damage than
   the health potion can heal and health for less than `FLEE_LOOK` seconds.
+  The level 80 Mystic of that run died the same way in the Descent before Grael (four Werewolves, 277 damage a second, ten mana potions at 0 % mana).
+- **Better health potions (`better_order`).** The Mystic held 95 plain ones at level 80. `health_order` buys a tier by the whole 100 or not at all, after the mana
+  reserve. In act I a shield bot now takes `BETTER_HEALTH` 20 of the best its level drinks before that reserve, once the act's own mana target is paid for.
 - **Gear on the way (`gear_near`).** That Ranger left for the Vilas at level 34 and was 46 before it got there, in its first gear: the bag is read at a departure
   and in a hunt. The walk to a hunt now stops once for the first Gambler visit, for a shield bot within `GEAR_FAR` tiles of the shop with
   the mana for the way.

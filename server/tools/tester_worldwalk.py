@@ -1578,9 +1578,25 @@ def potion_keep(held, floor=GEAR_KEEP, prices=POTION_GOLD, mana=100):
     return floor + max(0, 100 - h) * prices[0] + max(0, max(100, mana) - m) * prices[1]
 
 
+BETTER_HEALTH = 20          # health potions of its level's best tier a bot leaves the shop with, bought before a shield bot's mana reserve (better_order)
 DRUNK_AT_SHOP = 10          # potions a bot may drink while the shop's window is open, with the delivery still whole (delivered)
 MELEE_POTIONS = (300, 300)   # health and mana potions a melee class leaves an act's shop with (any other: 100 health, the act's mana). The Warriors
 #                              of the local runs of 2026-12-28 took 100 health and 500 mana, ran out of health twice and ended with 63,000 gold
+
+
+def better_order(level, counts, bag, mana=0):
+    """O1266: (row, amount) of the better health potions a bot still lacks at the counter, None for none. health_order buys a tier by the whole 100 or
+    not at all: the Mystic of 2026-12-29 left the shop at level 55 with 100 plain ones (150 each, strong ones 300), was at 0 % mana 14 s
+    in the Descent and died with 95 of them. The gold and the capacity of `mana` plain mana potions (what is short of the act's target) and
+    GEAR_KEEP stay"""
+    usable = potion_ids(level)['health']
+    row = [r for r in POTION_TIERS['health'] if r[1] in usable][-1]
+    if row[0] == 0 or not (bag or {}).get('slots'):
+        return None
+    plain = POTION_TIERS['mana'][0]
+    amount = min(BETTER_HEALTH - (counts or {}).get(row[1], 0), ((gold_of(bag) or 0) - GEAR_KEEP - mana * plain[3]) // row[3],
+                 (bag.get('free', 0) - mana * plain[4]) // row[4])
+    return (row, amount) if amount > 0 else None
 
 
 def bag_goal(shop, bot):
@@ -1779,6 +1795,18 @@ async def camp_potions(io, ex, state, shop, record):
             record['after_bag'] = record.get(stage + '_bag', {})
             previous = stage if order and order.get('window') and delivered(held, record['after'], (amount, 0), amount * row[3],
                                                                                    (bag, record['after_bag'])) else None
+        better = better_order(level, getattr(bot_of(io), 'health_counts', None), record.get(previous + '_bag'),
+                              max(0, mana_target - record['after'][1])) if previous and io.alive() and shield_first(shop, bot_of(io)) else None
+        if better:
+            held, bag, (row, amount) = record['after'], record.get(previous + '_bag', {}), better
+            hp += amount
+            record['requested'] = hp, mp
+            record['better_health'] = [row[2], amount]
+            order = await io.shop_here(shop['n'], order=(amount, 0), names=(row[2], names[1]))
+            record['better'] = record['after'] = await stock('better')
+            record['after_bag'] = record.get('better_bag', {})
+            previous = 'better' if order and order.get('window') and delivered(held, record['after'], (amount, 0), amount * row[3],
+                                                                                (bag, record['after_bag'])) else None
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
         stages = {200: 'reserve', 300: 'return', 400: 'boss', 500: 'home'}

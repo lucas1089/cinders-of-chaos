@@ -698,6 +698,14 @@ POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (lev
 OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
 
 
+def potion_level(info, level):
+    """the level of the health potion a bot holds (helper info potions.health_level), its own level when the helper does not say. The level 80
+    Mystic of 2026-12-29, 01:03:23, held plain potions (level 0): 172 health each, not the 528 of its level's best"""
+    potions = info.get('potions') if isinstance(info, dict) else None
+    held = potions.get('health_level') if isinstance(potions, dict) else None
+    return held if isinstance(held, int) else level
+
+
 def potion_size(level, health_max=0):
     """the mean health one stock health potion of the level gives: its roll and 3 % (0.01 more a potion level) of the most health
     (data/scripts/chaos/potions_config.lua amount)"""
