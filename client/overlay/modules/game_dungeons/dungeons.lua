@@ -37,13 +37,13 @@ local Entries = {} -- the "list" payload: {id, title, level, boss, queue}
 local cards = {} -- [dungeon id] = its card widget
 local railFilter = 'all' -- 'all' or a DungeonsView group key
 local railSignature = nil -- the group of every dungeon (the rail is rebuilt when it changes)
-local CARD_GAP = 8
-local GROUP_GAP = 16 -- DungeonGroup margin-right
-local ART_CLIP = { x = 408, y = 0, width = 148, height = 100 } -- DungeonCardArt image-clip
-local ART_CLIP_MOBILE = { x = 423, y = 19, width = 120, height = 62 }
-local railWidthBuilt = nil -- the rail width the cards were fitted to (a new width fits them again)
+local railWidthBuilt = nil
 local sideTab = 1
-local layoutKey = 'full' -- DungeonsView.LAYOUTS: the sizes the window has now (a short screen: smaller ones)
+local compactStage = false
+local stageArt = nil
+local stageActor = nil
+local rampColors = {'#b0a492', '#be8674', '#bc4a40', '#ac2e2e', '#921c32', '#7a1446'}
+
 local rootHooked = nil -- the root widget whose resize picks the layout again
 
 local function isMobileUI()
@@ -116,6 +116,11 @@ function setMobilePage(n)
 end
 
 -- the Loot / Ranking tabs of the right panel (1 = loot and challenges, 2 = the two rank tables)
+function showStageLoot()
+  setMobilePage(2)
+  showSideTab(1)
+end
+
 function showSideTab(n)
   if not window then return end
   sideTab = n == 2 and 2 or 1
@@ -169,7 +174,9 @@ function create()
   setMobilePage(1)
   showSideTab(1)
   hookRailWheel()
-  layoutKey = 'full'
+  local stage = ui('stage')
+  if stage then stage.onGeometryChange = function() refreshStageGeometry() end end
+  compactStage = false
   local root = g_ui.getRootWidget and g_ui.getRootWidget() or nil
   if root then
     connect(root, { onGeometryChange = onRootResize })
@@ -228,7 +235,8 @@ function destroy()
     end
     window:destroy()
     window = nil
-    layoutKey = 'full'
+    compactStage = false
+    stageArt, stageActor = nil, nil
   end
 
   if killCounter then
@@ -328,78 +336,45 @@ local function chipText(text)
 end
 
 -- one card: the picture slice of the dungeon, the boss, the group tag, name, level and queue
-local function fillCard(card, entry, groupKey)
-  local info = Dungeons[entry.id]
-  local art = card:getChildById('art')
-  if art then art:setImageSource(bannerFor(DungeonsView.bannerTitle(info or entry))) end
-  local boss = card:getChildById('boss')
-  if boss and entry.boss then boss:setOutfit(entry.boss) end
-  card:getChildById('group'):setText(chipText(DungeonsView.groupTag(groupKey)))
-  -- a long name ends in '..' inside the card instead of being cut at its edge (seen in a client 2026-11-25:
-  -- "Master of the Element"); the whole name is the tooltip
-  -- the name of a narrow card takes the smaller font before it is cut (DungeonsView.fitTitle); the caller sets the card's
-  -- width first, so the name is fitted to the card it is drawn on
+local function fillCard(card, entry)
   local title = card:getChildById('title')
   local full = entry.title or ''
-  -- a name too long for one line takes two lines of the caption font; the level then moves into the group chip and its
-  -- line folds away, so the card keeps its height (UI audit 21)
-  local fit = DungeonsView.titleLines(full, card:getWidth() - 14, function(t, f)
-    title:setFont(f)
-    title:setText(t)
+  local fit = DungeonsView.titleLines(full, card:getWidth() - 24, function(text, font)
+    title:setFont(font)
+    title:setText(text)
     return title:getTextSize().width
   end)
-  local two = #fit.lines > 1
   title:setFont(fit.font)
   title:setText(table.concat(fit.lines, '\n'))
-  title:setHeight(two and 26 or 14)
+  title:setHeight(#fit.lines > 1 and 24 or 15)
   title:setTooltip(full)
-  local level = card:getChildById('level')
-  level:setText(two and '' or DungeonsView.levelText(entry.level))
-  level:setHeight(two and 0 or 12)
-  level:setMarginTop(two and 0 or 2)
-  if two then
-    card:getChildById('group'):setText(chipText(DungeonsView.groupTag(groupKey) .. ' ' .. DungeonsView.levelText(entry.level)))
-  end
-  card.dungeonId = entry.id
+  card:getChildById('level'):setText(DungeonsView.levelText(entry.level))
 end
 
--- the parts of a card that change while the window is open: queue, best difficulty, the level veil
 local function refreshCard(id)
   local card = cards[id]
   if not card then return end
   local entry
-  for _, e in ipairs(Entries) do
-    if e.id == id then entry = e break end
+  for _, candidate in ipairs(Entries) do
+    if candidate.id == id then entry = candidate break end
   end
   if not entry then return end
+
   local players = DungeonsView.queuePlayers(entry.queue)
   local queue = card:getChildById('queue')
   queue:setText(DungeonsView.queueText(players))
   queue:setColor(DungeonsView.queueTone(players))
 
   local info = Dungeons[id]
-  local party = card:getChildById('party')
-  local partyReq = info and info.req and info.req.party or nil
-  if partyReq ~= nil and not isMobileUI() and DungeonsView.cardOps(layoutKey).partyLine then
-    party:setText(tr('Party:') .. ' ' .. tostring(partyReq))
-    party:setVisible(true)
-  else
-    party:setVisible(false)
-  end
-
   local best = card:getChildById('best')
-  local bestText = info and DungeonsView.bestText(info.difficulty, info.weekly) or nil
+  local bestText = info and DungeonsView.bestText(info.difficulty, info.weekly)
   best:setText(bestText and chipText(bestText) or '')
   best:setVisible(bestText ~= nil)
 
-  local veil = card:getChildById('lock')
   local lockText = DungeonsView.lockText(entry.level, playerLevel())
-  if lockText then
-    veil:getChildById('lockText'):setText(lockText)
-    veil:setVisible(true)
-  else
-    veil:setVisible(false)
-  end
+  card:getChildById('lock'):setVisible(lockText ~= nil)
+  card:setTooltip(lockText or '')
+  card:getChildById('title'):setColor(lockText and '#b5a68e' or '#f0e4d0')
 end
 
 local function refreshAllCards()
@@ -420,15 +395,17 @@ function onPlayerLevelChange()
   refreshAllCards()
   refreshQueueStatus()
   applyChestNotice(Dungeons[selectedDungeonId])
+  applyDifficultyTexts(Dungeons[selectedDungeonId])
 end
 
 local function markSelected(dungeonId)
   for id, card in pairs(cards) do
     card:setChecked(id == dungeonId)
+    card:getChildById('selection'):setVisible(id == dungeonId)
   end
 end
 
--- sideways wheel on the rail (the base scroll area only moves up and down)
+-- Move the vertical rail by roughly one card per wheel tick.
 function hookRailWheel()
   local rail, bar = ui('dungeonsRail'), ui('dungeonsRailScroll')
   if not rail or not bar then return end
@@ -464,49 +441,35 @@ end
 function rebuildRail()
   local rail = ui('dungeonsRail')
   if not rail then return end
+  local bar = ui('dungeonsRailScroll')
+  local offset = bar and bar:getValue() or 0
   rail:destroyChildren()
   cards = {}
-  local mobile = isMobileUI()
-  local fullWidth = mobile and 128 or 156
-  -- a short screen: smaller cards (DungeonsView.cardOps; the phone has its $mobile rules)
-  local sizes = not mobile and layoutKey ~= 'full' and DungeonsView.cardOps(layoutKey) or nil
-  local artFull = mobile and ART_CLIP_MOBILE or (sizes and sizes.artClip) or ART_CLIP
-  local groups = groupsNow()
-  local counts = {}
-  for i, group in ipairs(groups) do counts[i] = #group.items end
-  -- every group in view when the cards nearly fit, else the view ends on a whole card (DungeonsView.snapCardWidth): the
-  -- art cut to the narrower card
-  local cardWidth = DungeonsView.snapCardWidth(rail:getWidth(), counts, CARD_GAP, GROUP_GAP, fullWidth)
-  local clip = cardWidth ~= fullWidth and DungeonsView.artClip(artFull, cardWidth) or (sizes and artFull) or nil
   railWidthBuilt = rail:getWidth()
-  for _, group in ipairs(groups) do
+  local width, height = railWidthBuilt - 12, 60
+  for _, group in ipairs(groupsNow()) do
     local box = g_ui.createWidget('DungeonGroup', rail)
-    box:setWidth(DungeonsView.groupWidth(#group.items, cardWidth, CARD_GAP))
+    box:setWidth(width)
+    box:setHeight(16 + height * #group.items)
     box:getChildById('heading'):setText(group.title)
     local row = box:getChildById('row')
-    if sizes then
-      box:setHeight(sizes.group)
-      row:setMarginTop(sizes.rowMargin)
-    end
     for _, entry in ipairs(group.items) do
       local card = g_ui.createWidget('DungeonCard', row)
-      card:setId('dungeon' .. entry.id)
-      cards[entry.id] = card
-      if sizes then
-        card:setHeight(sizes.card)
-        card:getChildById('art'):setHeight(sizes.art)
-        card:getChildById('scrim'):setHeight(sizes.scrim)
-        card:getChildById('boss'):setSize({ width = sizes.boss, height = sizes.boss })
-      end
-      if clip then card:setWidth(cardWidth) end -- before fillCard: the name is fitted to this width
-      fillCard(card, entry, group.key)
-      if clip then -- after fillCard: its picture is set first
-        local art = card:getChildById('art')
-        if art then art:setImageClip(clip) end
-      end
+      local id = entry.id
+      card:setId('dungeon' .. id)
+      card.dungeonId = id
+      card:setWidth(width)
+      card:setHeight(height)
+      cards[id] = card
+      fillCard(card, entry)
       card.onMouseRelease = function(self, mousePos, button)
         if button ~= MouseLeftButton or not self:containsPoint(mousePos) or not self:isEnabled() then return false end
-        doSelection(entry.id)
+        doSelection(id)
+        return true
+      end
+      card.onKeyPress = function(self, key)
+        if key ~= KeyEnter and key ~= KeySpace or not self:isEnabled() then return false end
+        doSelection(id)
         return true
       end
     end
@@ -514,60 +477,48 @@ function rebuildRail()
   railSignature = signatureNow()
   refreshAllCards()
   markSelected(selectedDungeonId)
-  local bar = ui('dungeonsRailScroll')
-  if bar and bar.setValue then bar:setValue(0) end
+  if bar then bar:setValue(offset) end
 end
 
--- ---------------------------------------------------------------- short screens (DungeonsView.LAYOUTS)
--- the sizes of a layout on the window's widgets; `full` puts the .otui sizes back
-local function applyLayout(key)
-  if not window then return end
-  for _, op in ipairs(DungeonsView.windowOps(key)) do
-    local w = ui(op.id)
-    if w then
-      if op.height then w:setHeight(op.height) end
-      if op.marginTop then w:setMarginTop(op.marginTop) end
-      if op.marginBottom then w:setMarginBottom(op.marginBottom) end
-      if op.visible ~= nil then w:setVisible(op.visible) end
-      if op.imageClip then w:setImageClip(op.imageClip) end
-    end
+function refreshStageGeometry()
+  local stage, backdrop, actor = ui('stage'), ui('backdrop'), ui('actor')
+  if not stage or not backdrop or not actor then return end
+  local clip = compactStage and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442}
+  backdrop:setImageClip(clip)
+
+  local rect = stageActor and DungeonStage.actorRect(stageActor, compactStage, stage:getWidth(), stage:getHeight())
+  if rect then
+    actor:setPosition({x = stage:getX() + rect.x, y = stage:getY() + rect.y})
+    actor:setSize({width = rect.width, height = rect.height})
   end
-  local tiles = DungeonsView.tileOps(key)
-  local box = ui('difficulties')
-  for _, tile in ipairs(box and box:getChildren() or {}) do
-    tile:setHeight(tiles.height)
-    local icon = tile:getChildByIndex(1) -- DifficultyIcon: the info text hangs under it
-    if icon then
-      icon:setVisible(tiles.icon.visible)
-      icon:setHeight(tiles.icon.height)
-      icon:setMarginTop(tiles.icon.marginTop)
-    end
-  end
-  window:setHeight(DungeonsView.LAYOUTS[key].window)
-  window:setWidth(DungeonsView.LAYOUTS[key].width)
-  layoutKey = key
-  local rail = ui('dungeonsRail')
-  if rail and rail:getChildCount() > 0 then rebuildRail() end
-  refreshAllCards()
+  actor:setVisible(rect ~= nil)
 end
 
--- the layout the screen has room for: the window's parent (the root) less the menu bar. A phone keeps its $mobile rules.
 function fitScreen()
-  if not window or isMobileUI() then return end
+  if not window then return end
   local root = window:getParent() or (g_ui.getRootWidget and g_ui.getRootWidget())
   if not root then return end
-  local barBottom
-  local ok, bar = pcall(function() return root:recursiveGetChildById('chaosMenuBar') end)
-  if ok and bar and bar:isVisible() then
-    local r = bar:getRect()
-    barBottom = r.y + r.height
+  local width, height = root:getWidth(), root:getHeight()
+  if width <= 0 or height <= 0 then return end
+  local bar = root:recursiveGetChildById('chaosMenuBar')
+  local rect = bar and bar:isVisible() and bar:getRect()
+  local layout = DungeonStage.layout(width, height, rect and rect.y + rect.height, isMobileUI())
+  compactStage = layout.compact
+  window:setWidth(layout.width)
+  window:setHeight(layout.height)
+  ui('filterRow'):setWidth(layout.rail)
+  ui('dungeonsRail'):setWidth(layout.rail)
+  local panel = ui('difficulties')
+  panel:setHeight(layout.tileHeight)
+  for _, tile in ipairs(panel:getChildren()) do
+    tile:setWidth(layout.tileWidth)
+    tile:setHeight(layout.tileHeight)
   end
-  local key = DungeonsView.layoutFor(root:getHeight(), barBottom)
-  if key ~= layoutKey then applyLayout(key) end
+  refreshStageGeometry()
+  if selectedDungeonId then applyDifficultyTexts(Dungeons[selectedDungeonId]) end
 end
 
--- the screen changed size: a window that shows takes the layout of the new height now (before client_chaos_screenfit
--- fits and places it again on its queued event); a hidden one when it opens
 function onRootResize()
   if window and window:isVisible() then fitScreen() end
 end
@@ -586,8 +537,10 @@ local function buildFilters()
   for _, f in ipairs(filters) do
     local chip = g_ui.createWidget('DungeonFilterChip', panel)
     chip:setId('filter_' .. f.key)
-    chip:setText(f.title)
-    chip:setWidth(chip:getTextSize().width + 28)
+    local compactTitles = { low = '1-499', mid = '500-999', high = '1000+', weekly = tr('Weekly') }
+    chip:setText(compactTitles[f.key] or f.title)
+    chip:setTooltip(f.title)
+    chip:setWidth(chip:getTextSize().width + 6)
     chip:setChecked(f.key == railFilter)
     chip.onClick = function() setFilter(f.key) end
   end
@@ -664,9 +617,10 @@ local function applyRequirementsUI(dungeon)
   local gold = ui('reqGold')
   if gold and req.gold then gold:setTooltip(comma_value(req.gold)) end
 
+  local hasQuests = type(req.quests) == 'table' and #req.quests > 0
   local quests = ui('quests')
   if quests then
-    if type(req.quests) == 'table' and #req.quests > 0 then
+    if hasQuests then
       quests:setText(tr('Quests') .. ': ' .. table.concat(req.quests, ', ') .. '.')
       quests:setVisible(true)
     else
@@ -675,9 +629,9 @@ local function applyRequirementsUI(dungeon)
     end
   end
 
+  local hasItems = false
   local items = ui('items')
   if items then
-    local any = false
     if type(req.items) == 'table' then
       for i = 1, 6 do
         local slot = items:getChildByIndex(i)
@@ -686,15 +640,17 @@ local function applyRequirementsUI(dungeon)
           if reqItem then
             slot:setItemId(reqItem.clientId)
             slot:setItemCount(reqItem.count)
-            any = true
+            hasItems = true
           else
             slot:setItem(nil)
           end
         end
       end
     end
-    items:setVisible(any)
+    items:setVisible(hasItems)
   end
+  local requirements = ui('requirements')
+  if requirements then requirements:setHeight((hasQuests or hasItems) and 60 or 23) end
 end
 
 -- the chosen dungeon's header: title on the picture, the chips under it
@@ -703,9 +659,53 @@ local function applyHeader(dungeonId)
   for _, e in ipairs(Entries) do
     if e.id == dungeonId then entry = e break end
   end
-  local banner, title = ui('banner'), ui('bannerTitle')
-  if banner then banner:setImageSource(bannerFor(DungeonsView.bannerTitle(dungeon or entry))) end
+  local title = ui('bannerTitle')
   if title then title:setText((dungeon and dungeon.title) or (entry and entry.title) or '') end
+  local backdrop, actor = ui('backdrop'), ui('actor')
+  local name = dungeon and dungeon.bossName
+  if type(name) ~= 'string' or not name:find('%S') then name = nil end
+  local nameLabel, tagline = ui('stageBossName'), ui('stageTagline')
+  local line = DungeonStage.lines[tonumber(dungeonId)]
+  if nameLabel then
+    nameLabel:setText(name and (ChaosLocale and ChaosLocale.bossName(name) or name) or '')
+    nameLabel:setHeight(name and 22 or 0)
+    nameLabel:setVisible(name ~= nil)
+  end
+  if tagline then
+    tagline:setText(line and tr(line) or '')
+    tagline:setHeight(line and 28 or 0)
+    tagline:setVisible(line ~= nil)
+  end
+  local art = DungeonsView.BANNERS[DungeonsView.bannerTitle(dungeon or entry)] or 'Underworld'
+  local path = '/images/dungeons/stage/' .. art .. '.png'
+  if not g_resources.fileExists(path) then art, path = 'Underworld', '/images/dungeons/stage/Underworld.png' end
+  if backdrop and stageArt ~= art then backdrop:setImageSource(path) end
+  stageArt = art
+  local outfit = entry and entry.boss
+  stageActor = nil
+  if actor and type(outfit) == 'table' and next(outfit) then
+    actor:setOutfit(outfit)
+    stageActor = dungeon and dungeon.weekly and 'Weekly' or art
+  end
+  refreshStageGeometry()
+
+  local preview, more, previewTitle = ui('stagePreview'), ui('stageMore'), ui('stageLootTitle')
+  local stageLoot = dungeon and dungeon.loot or {}
+  if preview and more and previewTitle then
+    for i, slot in ipairs(preview:getChildren()) do
+      local item = stageLoot[i]
+      slot:setVisible(item ~= nil)
+      if item then
+        slot:setItemId(item.clientId)
+        slot:setItemCount(item.count)
+        slot:setTooltip(item.name or '')
+      end
+    end
+    previewTitle:setVisible(#stageLoot > 0)
+    more:setText(tr('+%d items'):format(#stageLoot - 4))
+    more:setVisible(#stageLoot > 4)
+  end
+
   local chips = DungeonsView.headerChips(entry, dungeon, playerLevel())
   local level, queue, best = ui('chipLevel'), ui('chipQueue'), ui('chipBest')
   if level then
@@ -903,13 +903,29 @@ end
 -- the six panel texts: the dungeon's own health curves when the server sent them, else the table's
 function applyDifficultyTexts(dungeon)
   local panel = currentUI.difficultiesPanel
-  if not panel then return end
+  if not panel or not dungeon then return end
+  local active = selectedDifficulty
+  local summary = ui('difficultySummary')
   for i = 1, 6 do
     local button = panel:getChildByIndex(i)
-    local info = button and button:getChildById("info")
-    if info then
-      info:setText(DungeonsView.panelText(i, dungeon and dungeon.health))
+    local info, fill = button:getChildById('info'), button:getChildById('rampFill')
+    local text = DungeonsView.panelText(i, dungeon.health)
+    local locked = i > 1 and (dungeon.weekly or i > (tonumber(dungeon.difficulty) or 1))
+    if info then info:setText(text) end
+    button:setTooltip(locked and (tr('Locked') .. '\n' .. text) or text)
+    if fill then
+      fill:setHeight((compactStage and 12 or 17) + i * (compactStage and 5 or 6))
+      fill:setBackgroundColor(locked and '#322924' or rampColors[i])
+      fill:setOpacity(locked and 1 or (i == active and 1 or 0.65))
+      fill:setBorderColor(i == active and not locked and '#f0e4d0' or '#00000000')
     end
+    if summary and i == active then summary:setText(button:getText() .. '  /  ' .. text:gsub('\n', '  /  ')) end
+  end
+  local gold = ui('stageGold')
+  if gold then
+    local amount = DungeonStage.gold(dungeon, active, playerLevel())
+    gold:setText(amount and tr('%s gold in the boss chest'):format(comma_value(amount)) or '')
+    gold:setVisible(amount ~= nil)
   end
 end
 
@@ -919,7 +935,7 @@ function applyDifficultyLocks(dungeon)
   for i = 2, 6 do
     local diffWidget = currentUI.difficultiesPanel:getChildByIndex(i)
     if diffWidget then
-      if dungeon.difficulty < i or dungeon.weekly then
+      if (tonumber(dungeon.difficulty) or 1) < i or dungeon.weekly then
         diffWidget:disable()
         diffWidget:getChildById("lockBg"):show()
         diffWidget:getChildById("lockImg"):show()
@@ -1114,6 +1130,7 @@ function onDifficultyFocus(difficultyId, focused)
     local dungeon = Dungeons[selectedDungeonId]
     if not dungeon then return end
 
+    applyDifficultyTexts(dungeon)
     drawRanks(dungeon, diff)
   end, 50)
 end
@@ -1421,7 +1438,7 @@ function show()
   if id and id ~= selectedDungeonId and Dungeons[id] then
     selectDungeon(id)
   end
-  -- a short screen: the smaller sizes before it shows, so the window fit finds it whole (DungeonsView.layoutFor)
+  -- Apply the stage and rail dimensions before the window is placed.
   fitScreen()
   refreshAllCards()
   refreshQueueStatus()

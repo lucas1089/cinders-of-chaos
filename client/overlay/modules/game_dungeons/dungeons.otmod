@@ -6,6 +6,6 @@ Module
   sandboxed: true
   autoload: true
   dependencies: [ client_chaos_theme, game_hudmove ]
-  scripts: [ dungeonsview, dungeons ]
+  scripts: [ dungeonsview, dungeonstage, dungeons ]
   @onLoad: init()
   @onUnload: terminate()

@@ -63,6 +63,7 @@ local function parse(text, rootKey)
   roots[rootKey] = top
 end
 
+parse(readFile('../client_chaos_theme/activity_stage.otui'), 'activity_stage')
 parse(readFile('dungeons.otui'), 'dungeons')
 parse(readFile('killcounter.otui'), 'killcounter')
 parse(readFile('challenge.otui'), 'challenge')
@@ -93,6 +94,8 @@ end
 local function applyNode(node, w)
   local p = node.props
   if p.id then w.id = p.id end
+  if p.width then w.width = tonumber(p.width) end
+  if p.height then w.height = tonumber(p.height) end
   if p.visible == 'false' then w.visible = false end
   if p.checked == 'true' then w.checked = true end
   local t = p['!text'] or p.text
@@ -150,6 +153,12 @@ function Widget:destroy()
 end
 function Widget:destroyChildren() for i = #self.kids, 1, -1 do self.kids[i]:destroy() end end
 function Widget:getParent() return self.parent end
+function Widget:getX() return self:getRect().x end
+function Widget:getY() return self:getRect().y end
+function Widget:setPosition(pos) self.position = pos end
+function Widget:setBackgroundColor(color) self.background = color end
+function Widget:setBorderColor(color) self.borderColor = color end
+function Widget:setOpacity(opacity) self.opacity = opacity end
 function Widget:setText(t) self.text = t end
 function Widget:getText() return self.text end
 -- the card fonts: 6 px a character, 5 in the smaller name font (DungeonsView.TITLE_FONTS)
@@ -294,6 +303,7 @@ end
 
 -- ---------------------------------------------------------------- load the module
 dofile(here .. 'dungeonsview.lua')
+dofile(here .. 'dungeonstage.lua')
 dofile(here .. 'dungeons.lua')
 init()
 eq(topbarCalls, 1, 'the top bar button is added once')
@@ -361,27 +371,12 @@ local card2 = find(window, 'dungeon2')
 eq(card2:getChildById('title').text, 'Master of the Elements', 'a name that fits stays whole')
 eq(card2:getChildById('title').tooltip, 'Master of the Elements', 'the card name is its tooltip')
 eq(card2:getChildById('title').font, 'verdana-11px-rounded', 'a name that fits keeps the card font')
--- a narrower rail narrows the cards: the name is fitted to the narrow card, in the smaller font, whole (UI tour
--- 2026-12-10: "Master of the Eleme" cut at the card edge, fitted to the full card before it narrowed)
-do
-  local railW = rail.width
-  rail.width = 900
-  opcode('list', shuffled)
-  local c2 = find(window, 'dungeon2')
-  local t2 = c2:getChildById('title')
-  eq(c2:getWidth() < 156, true, 'a narrower card on a narrower rail')
-  eq(t2.text, 'Master of the Elements', 'the name whole on the narrow card')
-  eq(t2.font, 'verdana-9px-rounded', 'in the smaller font')
-  eq(#t2.text * 5 <= c2:getWidth() - 14, true, 'inside the card')
-  rail.width = railW
-  opcode('list', shuffled)
-end
-eq(rail.kids[1].width, 2 * (156 + 8), 'a group is as wide as its cards')
-eq(rail.kids[3].width, 4 * (156 + 8), 'a group of four')
+eq(rail.kids[1].width, rail.width - 12, 'groups leave room for the vertical scrollbar')
+eq(rail.kids[3].height, 16 + 4 * 60, 'a heading and four rows')
 local chips = find(window, 'filters')
 local chipTexts = {}
 for _, c in ipairs(chips.kids) do chipTexts[#chipTexts + 1] = c.text end
-eq(table.concat(chipTexts, '|'), 'All|Levels 1-499|Levels 500-999|Levels 1000+|Weekly', 'the filter chips')
+eq(table.concat(chipTexts, '|'), 'All|1-499|500-999|1000+|Weekly', 'the filter chips')
 eq(chips.visible, true, 'the chips show with several groups')
 eq(chips.kids[1].checked, true, 'All is chosen')
 
@@ -394,10 +389,22 @@ local function click(c) return c.onMouseRelease(c, { x = 1, y = 1 }, MouseLeftBu
 eq(card(1).checked, true, 'the lowest dungeon is chosen first')
 eq(card(2).checked, false, 'only one card is chosen')
 eq(find(window, 'bannerTitle').text, 'Bones Dungeon', 'the header title')
-eq(find(window, 'banner').image, '/images/dungeons/Bones', 'the header art')
-eq(card(1):getChildById('art').image, '/images/dungeons/Bones', 'the card art')
-eq(card(2):getChildById('art').image, '/images/dungeons/MasterElement', 'the card art of Master of the Elements')
-eq(card(10):getChildById('art').image, '/images/dungeons/MarrowCrypts', 'the weekly card shows the week theme')
+eq(find(window, 'backdrop').image, '/images/dungeons/stage/Bones.png', 'stage art')
+eq(find(window, 'actor').outfit.type, 101, 'the boss uses the list outfit')
+eq(find(window, 'stageBossName').visible, false, 'an old payload has no invented boss name')
+eq(find(window, 'stageGold').visible, false, 'an old payload has no invented reward')
+eq(find(window, 'stagePreview'):getChildByIndex(2).itemId, 3002, 'the stage shows actual loot')
+eq(find(window, 'stageMore').text, '+8 items', 'additional loot is available on its own tab')
+do
+  local updated = dungeon(1, 'Bones Dungeon', 150, { party = '1-2', difficulty = 3, challenges = payloads[1].challenges })
+  updated.bossName, updated.chestGold, updated.chestUpTo = 'Prince Skeletal', { 500, 1000, 3000 }, 500
+  opcode('dungeon', updated)
+  eq(find(window, 'stageBossName').text, 'Prince Skeletal', 'a fresh detail payload supplies the boss name')
+  eq(find(window, 'stageBossName').visible, true, 'the actual boss name is shown')
+  payloads[1].bossName, payloads[1].chestGold, payloads[1].chestUpTo = nil, nil, nil
+  opcode('dungeon', payloads[1])
+  eq(find(window, 'stageBossName').visible, false, 'a legacy detail payload clears the old boss name')
+end
 eq(card(1):getChildById('title').text, 'Bones Dungeon', 'card title')
 eq(card(1):getChildById('level').text, '150+ Level', 'card level')
 eq(card(4):getChildById('queue').text, 'Queue: 4 Players', 'card queue')
@@ -405,12 +412,8 @@ eq(card(4):getChildById('queue').color, 'orange', 'queue 4 is orange')
 eq(card(5):getChildById('queue').color, 'red', 'queue 7 is red')
 eq(card(1):getChildById('queue').text, 'Queue: Open', 'an open queue')
 eq(card(1):getChildById('queue').color, 'green', 'an open queue is green')
-eq(card(1):getChildById('party').text, 'Party: 1-2', 'card party line')
-eq(card(1):getChildById('party').visible, true, 'the party line shows when the dungeon asks for one')
-eq(card(4):getChildById('party').visible, false, 'and not when it does not')
-eq(card(1):getChildById('group').text, ' Early ', 'group tag')
-eq(card(10):getChildById('group').text, ' Weekly ', 'weekly tag')
-eq(card(1):getChildById('boss').outfit.type, 101, 'the boss outfit on the card')
+eq(card(1):getChildById('selection').visible, true, 'the selected row has a visible marker')
+eq(card(2):getChildById('selection').visible, false, 'the marker appears only on the selected row')
 eq(card(1):getChildById('best').visible, true, 'Bones was beaten on Expert')
 eq(card(1):getChildById('best').text, ' Best: Expert ', 'best difficulty chip')
 eq(card(2):getChildById('best').visible, false, 'nothing to say on the first difficulty')
@@ -445,7 +448,6 @@ eq(#find(window, 'groupTable').rows, 1, 'group rows')
 -- ---------------------------------------------------------------- the status of the queue and the level veil
 eq(find(window, 'queueStatus').text, 'Open', 'status of an open queue')
 eq(card(5):getChildById('lock').visible, true, 'a level 800 dungeon is veiled for a level 600 character')
-eq(card(5):getChildById('lock'):getChildById('lockText').text, 'Needs level 800', 'the veil text')
 eq(card(4):getChildById('lock').visible, false, 'a level 600 dungeon is open')
 eq(card(1):getChildById('lock').visible, false, 'a level 150 dungeon is open')
 
@@ -475,8 +477,9 @@ eq(diffs:getChildByIndex(6).focused, true, 'the Vault lights Hell')
 click(card(10))
 for i = 2, 6 do eq(diffs:getChildByIndex(i).enabled, false, 'weekly tile ' .. i) end
 eq(diffs:getChildByIndex(1).focused, true, 'the weekly lights Normal')
-eq(find(window, 'banner').image, '/images/dungeons/MarrowCrypts', 'the weekly header art')
+eq(find(window, 'backdrop').image, '/images/dungeons/stage/MarrowCrypts.png', 'the weekly header art')
 eq(find(window, 'challenges').kids[1].text, 'Weekly Challenge 2026-W46: Marrow Crypts', 'the weekly line')
+eq(find(window, 'backdrop').image, '/images/dungeons/stage/MarrowCrypts.png', 'Weekly uses the current theme stage')
 flush()
 
 -- ---------------------------------------------------------------- the filter chips
@@ -575,64 +578,31 @@ eq(button.on, true, 'the entry tile lights the button')
 toggle()
 eq(window.visible, false, 'toggle closes the window')
 
--- ---------------------------------------------------------------- a short screen (DungeonsView.LAYOUTS)
--- the root of the screen with the menu bar: 960 x 540 picks the short layout when the window opens
+-- ---------------------------------------------------------------- viewport variants
 local screen = new('root', nil)
-screen.height = 540
-local menuBar = new('bar', screen)
-menuBar.id = 'chaosMenuBar'
-menuBar.rect = { x = 186, y = 0, width = 588, height = 38 }
+screen.width, screen.height = 960, 540
 g_ui.getRootWidget = function() return screen end
 eq(window.visible, false, 'closed before the short screen')
 onRootResize()
-eq(window.height, nil, 'a closed window is not laid out on a resize')
 show()
-eq(window.height, 480, 'short screen: the window is 480 tall')
-eq(window.width, 940, 'and 940 wide, its frame inside the 960 screen')
-eq(find(window, 'dungeonsRail').height, 124, 'the rail is lower')
-eq(find(window, 'banner').height, 28, 'the banner is lower')
-eq(find(window, 'banner').clip.height, 28, 'and shows a 28 px slice of the picture')
-eq(find(window, 'bannerScrim').height, 28, 'its fade as tall as the banner')
-eq(find(window, 'chips').visible, false, 'no header chips')
-eq(find(window, 'difficultiesHeading').visible, false, 'no Difficulty heading')
-eq(find(window, 'queueBar').height, 40, 'the queue bar of a phone')
-for i = 1, 6 do
-  local tile = diffs:getChildByIndex(i)
-  eq(tile.height, 92, 'tile ' .. i .. ' is 92 tall')
-  eq(tile:getChildByIndex(1).visible, false, 'tile ' .. i .. ' hides its icon')
-  eq(tile:getChildByIndex(1).height, 0, 'and the text moves up under the name')
-end
-eq(card(6).height, 104, 'smaller cards')
-eq(card(6):getChildById('art').height, 50, 'a lower picture')
-eq(card(6):getChildById('art').clip.height, 50, 'a 50 px slice of it, not squeezed')
-eq(card(6):getChildById('boss').height, 44, 'the phone boss size')
-eq(rail.kids[1].height, 124, 'the group as tall as the rail')
+eq(window.height, 524, 'short screen: the window is 524 tall')
+eq(window.width, 940, 'the frame fits inside the 960 screen')
+eq(rail.width, 208, 'compact vertical rail')
+eq(find(window, 'backdrop').clip.x, 205, 'compact crop left')
+eq(find(window, 'backdrop').clip.y, 126, 'compact crop top')
+eq(find(window, 'backdrop').clip.height, 316, 'compact crop height')
+eq(find(window, 'backdrop').clip.width, 707, 'compact crop width')
+eq(diffs:getChildByIndex(1).height, 64, 'compact ramp')
 eq(card(6).checked, true, 'the chosen card stays chosen')
-click(card(1))
-eq(card(1):getChildById('party').visible, false, 'no party line on a short card')
--- every line of a short card inside it: art 4 + 50, title 3 + 14, level and queue 2 + 12 each
-eq(4 + 50 + 3 + 14 + 2 * (2 + 12) <= 104 - 2, true, 'the card lines fit its frame')
--- the screen grows to 720: the medium layout (lower banner, no heading); to 900: the .otui sizes
-screen.height = 720
+
+screen.width, screen.height = 1280, 720
 onRootResize()
-eq(window.height, 670, '720 tall: the window is 670')
-eq(find(window, 'banner').height, 52, 'medium banner')
-eq(find(window, 'chips').visible, true, 'the header chips are back')
-eq(find(window, 'difficultiesHeading').visible, false, 'no Difficulty heading')
-eq(diffs:getChildByIndex(1).height, 138, 'tiles of 138')
-eq(diffs:getChildByIndex(1):getChildByIndex(1).visible, true, 'with their icon')
-eq(card(1).height, 168, 'full cards')
-eq(card(1):getChildById('party').visible, true, 'the party line is back')
-screen.height = 900
-onRootResize()
-eq(window.height, 700, 'a tall screen: 700 as written')
-eq(window.width, 960, 'and 960 wide')
-eq(find(window, 'banner').height, 64, 'the banner as written')
-eq(find(window, 'banner').clip.y, 18, 'its slice as written')
-eq(find(window, 'difficultiesHeading').visible, true, 'the heading is back')
-eq(find(window, 'difficultiesHeading').height, 16, 'at its height')
-eq(find(window, 'dungeonsRail').height, 190, 'the rail as written')
-eq(find(window, 'queueBar').height, 46, 'the queue bar as written')
+eq(window.height, 650, 'desktop frame height')
+eq(window.width, 1160, 'desktop frame width')
+eq(rail.width, 232, 'desktop vertical rail')
+eq(find(window, 'backdrop').clip.y, 0, 'desktop shows the full stage')
+eq(find(window, 'backdrop').clip.height, 442, 'desktop backdrop height')
+eq(diffs:getChildByIndex(1).height, 82, 'desktop ramp')
 eq(#logged, 0, 'no error logged: ' .. tostring(logged[1]))
 toggle()
 g_ui.getRootWidget = nil
@@ -735,8 +705,7 @@ opcode('list', { list[1], list[2] })
 local rail2 = find(window2, 'dungeonsRail')
 eq(#rail2.kids, 1, 'two low dungeons: one group')
 eq(find(window2, 'filters').visible, false, 'one group: no chips')
-eq(rail2.kids[1].width, 2 * (128 + 8), 'phone cards are 128 wide')
-eq(find(window2, 'dungeon1'):getChildById('party').visible, false, 'no party line on a phone card')
+eq(rail2.kids[1].width, rail2.width - 12, 'phone cards leave room for the scrollbar')
 eq(find(window2, 'infoPanel').visible, true, 'phone page 1')
 eq(find(window2, 'sidePanel').visible, false, 'the pages start with page 1 (set on create)')
 setMobilePage(2)

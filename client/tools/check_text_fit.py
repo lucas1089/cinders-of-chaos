@@ -320,51 +320,47 @@ def wrapped_texts(tr):
 
 
 DUNGEONS = os.path.join(CLIENT, 'overlay', 'modules', 'game_dungeons')
-DUNGEON_PANEL = 906   # the difficulty row in the short layout: the 940 px window less its padding 12 and the panel's 5 a side
+DUNGEON_SUMMARY_WIDTH = 670  # conservative width after the rail and frame at 960 x 540
 DUNGEON_LINES = (('Monster Health %d%%', 4), ('Boss Health %d%%', 4), ('Monster Damage %d%%', 3), ('Bonus XP +%d%%', 3),
-                 ('Gold Drop +%d%%', 3), ('Loot Chance +%d%%', 2))  # dungeonsview.lua V.panelText: key, digits of its number
+                 ('Gold Drop +%d%%', 3), ('Loot Chance +%d%%', 2))
 
 
 def dungeon_tiles(tr):
-    """the six difficulty tiles of the Dungeons window: every line of V.panelText with its widest number fits the text room,
-    the six tiles fit their row, six lines fit under the name in every layout, English and pt-BR (UI tour 2026-12-22: at
-    116 px "Monster Damage 130%" lost both ends, with the percent, when the font got wider)"""
+    """Check the names and the full selected difficulty summary in both languages."""
     problems = []
-    otui = open(os.path.join(DUNGEONS, 'dungeons.otui'), encoding='utf-8').read()
-    view = open(os.path.join(DUNGEONS, 'dungeonsview.lua'), encoding='utf-8').read()
+    with open(os.path.join(DUNGEONS, 'dungeons.otui'), encoding='utf-8') as source:
+        otui = source.read()
+    with open(os.path.join(DUNGEONS, 'dungeonsview.lua'), encoding='utf-8') as source:
+        view = source.read()
     tile = re.search(r'^DifficultyButton < Panel\n(.*?)\n\n', otui, re.M | re.S)
-    info = re.search(r'^DifficultyInfo < Label\n(.*?)\n\n', otui, re.M | re.S)
-    if not tile or not info:
-        return ['dungeon tiles: DifficultyButton or DifficultyInfo not found in dungeons.otui']
+    summary = re.search(r'id: difficultySummary\n(.*?)\n\n', otui, re.S)
+    names = re.findall(r"^        DifficultyButton\n          !text: tr\('([^']+)'\)", otui, re.M)
+    if not tile or not summary or len(names) != 6:
+        return ['dungeon difficulty: six titles and the summary are required']
 
-    def number(block, field):
-        return int(re.search(r'^  %s: (\d+)' % field, block.group(1), re.M).group(1))
-    width, gap = number(tile, 'width'), number(tile, 'margin-right')
-    font = re.search(r'^  font: (\S+)', info.group(1), re.M).group(1)
-    room = width - number(info, 'margin-left') - number(info, 'margin-right')
-    if 6 * (width + gap) > DUNGEON_PANEL:
-        problems.append('dungeon tiles: six take %d px, the row has %d' % (6 * (width + gap), DUNGEON_PANEL))
-    measure = load_font(font)
-    for key, digits in DUNGEON_LINES:
+    tile_font = re.search(r'\bfont: (\S+)', tile.group(1)).group(1)
+    font = re.search(r'\bfont: (\S+)', summary.group(1)).group(1)
+    available_height = int(re.search(r'\bheight: (\d+)', summary.group(1)).group(1))
+    compact_tile_width = 112
+    longest = load_font(font)
+    tile_measure = load_font(tile_font)
+    for key, _ in DUNGEON_LINES:
         if "tr('%s'" % key not in view:
-            problems.append('dungeon tiles: V.panelText has no "%s"' % key)
-        for lang in ('en', 'pt-BR'):
-            text = key if lang == 'en' else tr.get(key)
-            if text is None:
-                problems.append('dungeon tiles: no pt-BR text for "%s"' % key)
-                continue
-            line = max((text % int(d * digits) for d in '123456789'), key=measure)
-            if measure(line) > room:
-                problems.append('dungeon tiles: "%s" is %d px in %s, the room is %d' % (line, measure(line), lang, room))
-    layouts = re.findall(r'\btile = (\d+), tileIcon = \w+, iconTop = (\d+), iconHeight = (\d+)', view)
-    if len(layouts) != 3:
-        problems.append('dungeon tiles: %d layouts found in dungeonsview.lua, not 3' % len(layouts))
-    for height, top, icon in layouts:
-        need = int(top) + int(icon) + 4 + text_height(font, len(DUNGEON_LINES))
-        if need > int(height):
-            problems.append('dungeon tiles: the text ends at %d px, the tile has %s' % (need, height))
-    return problems
+            problems.append('dungeon difficulty: V.panelText has no "%s"' % key)
+    for lang in ('en', 'pt-BR'):
+        def translated(key):
+            return key if lang == 'en' else tr.get(key) or key
 
+        title = max((translated(name) for name in names), key=tile_measure)
+        if tile_measure(title) > compact_tile_width:
+            problems.append('dungeon difficulty: "%s" does not fit a compact tile in %s' % (title, lang))
+        peak = [max((translated(key) % int(digit * digits) for digit in '123456789'), key=longest)
+                for key, digits in DUNGEON_LINES]
+        heading = max((translated(name) for name in names), key=longest)
+        lines = wrap_lines(longest, '  /  '.join([heading] + peak), DUNGEON_SUMMARY_WIDTH)
+        if text_height(font, lines) > available_height:
+            problems.append('dungeon difficulty: the full summary needs %d lines in %s' % (lines, lang))
+    return problems
 
 HELP_DATA = os.path.join(CLIENT, 'overlay', 'modules', 'game_helpsearch', 'helpsearch_data.lua')
 HELP_ROW = 690       # a HelpResult row on a phone: 940 px window, 24 padding, the 180 px rail, gap, scroll bar, margins
