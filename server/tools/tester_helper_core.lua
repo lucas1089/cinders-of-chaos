@@ -2897,7 +2897,7 @@ function H.handReport(rows, worn)
 	local bag = {}
 	for _, r in ipairs(rows or {}) do
 		if H.HAND_WEAPON_TYPES[r.wt] then
-			bag[#bag + 1] = {i = r.i, id = r.id, cid = r.cid, wt = r.wt, il = r.il or 0, sc = r.sc or 0, two = r.two and true or nil}
+			bag[#bag + 1] = {i = r.i, id = r.id, cid = r.cid, wt = r.wt, il = r.il or 0, sc = r.sc or 0, two = r.two and true or nil, atk = r.atk}
 		end
 	end
 	table.sort(bag, function(a, b)
@@ -2911,7 +2911,7 @@ function H.handReport(rows, worn)
 	end
 	local out = {}
 	for _, w in ipairs(worn or {}) do
-		out[#out + 1] = {s = w.s, id = w.id, cid = w.cid, wt = w.wt, il = w.il or 0, sc = w.sc or 0, two = w.two and true or nil}
+		out[#out + 1] = {s = w.s, id = w.id, cid = w.cid, wt = w.wt, il = w.il or 0, sc = w.sc or 0, two = w.two and true or nil, atk = w.atk}
 	end
 	table.sort(out, function(a, b) return a.s < b.s end)
 	return {bag = bag, worn = out}
@@ -3156,6 +3156,9 @@ function H.journeyAnswer(probe, extra)
 		out.pos = xyz(probe.pos)
 		for _, k in ipairs({"gate", "portal", "spot"}) do
 			out[k] = xyz(probe[k])
+		end
+		if type(probe.town) == "table" then
+			out.town = {field = xyz(probe.town.field), back = xyz(probe.town.back)}
 		end
 		local l = probe.locker
 		if type(l) == "table" then
@@ -4181,6 +4184,17 @@ end
 -- of the engine's combat types (TFS 1.4 bit values) and the conditions a cure spell or potion takes off
 H.ELEMENTS = {[1] = "physical", [2] = "energy", [4] = "earth", [8] = "fire", [32] = "lifedrain", [64] = "manadrain", [256] = "drown",
 	[512] = "ice", [1024] = "holy", [2048] = "death"}
+-- O1266: the character level the health potion `id` asks for (stock or Everfull), 0 for the plain one and an unknown one
+H.HEALTH_POTION_LEVEL = {[7618] = 0, [7588] = 50, [7591] = 80, [8473] = 130, [26031] = 200}
+function H.potionLevel(id, ever)
+	for _, e in ipairs(ever or {}) do
+		if e.id == id then
+			return e.level or 0
+		end
+	end
+	return H.HEALTH_POTION_LEVEL[id] or 0
+end
+
 H.FOE_CONDITIONS = {"poison", "fire", "energy", "bleeding", "paralyze", "drown", "freezing", "dazzled", "cursed"}
 H.FOE_RANGE = 7
 
@@ -4201,7 +4215,19 @@ end
 function H.foeRow(f, here, me)
 	local d = math.max(math.abs(f.x - here.x), math.abs(f.y - here.y))
 	return {name = f.name, id = f.id, hp = f.max > 0 and math.floor(100 * f.hp / f.max + 0.5) or 0, dist = d,
-		x = f.x, y = f.y, z = f.z, res = H.foeResists(f.elements), onMe = f.target == me or nil}
+		x = f.x, y = f.y, z = f.z, res = H.foeResists(f.elements), onMe = f.target == me or nil, lvl = f.level, unseen = f.unseen or nil}
+end
+
+-- O1266: what a bot holds, from countOf(id) over the potion ids: {hp, mp, gold}
+function H.stockRow(countOf, health, mana, gold)
+	local function sum(ids)
+		local n = 0
+		for _, id in ipairs(ids) do
+			n = n + (countOf(id) or 0)
+		end
+		return n
+	end
+	return {hp = sum(health), mp = sum(mana), gold = gold}
 end
 
 return H

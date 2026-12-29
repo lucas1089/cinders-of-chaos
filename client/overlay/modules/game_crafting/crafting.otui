@@ -544,7 +544,7 @@ ChaosKitMainWindow
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             size: 96 24
-            !text: tr('Salvage')
+            !text: tr('Salvage item')
             @onClick: modules.game_crafting.salvageItem()
             $mobile:
               size: 112 32
@@ -568,7 +568,7 @@ ChaosKitMainWindow
             $mobile:
               height: 32
             text-align: left
-            !text: tr('Salvage all in')
+            !text: tr('Items in')
 
           ChaosKitComboBox
             id: bagCombo
