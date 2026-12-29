@@ -10,6 +10,7 @@ K.colors = {
   ['surface.raisedHover'] = '#302821',
   ['surface.raisedPressed'] = '#191512',
   ['surface.selected'] = '#3a1d0e',
+  ['surface.active'] = '#332b23',
   ['surface.tooltip'] = '#110e0c',
   ['surface.disabled'] = '#1a1714',
   ['scrim'] = '#000000a0',
