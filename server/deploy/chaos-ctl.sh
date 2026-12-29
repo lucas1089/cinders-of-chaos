@@ -838,9 +838,11 @@ chaos_fetch_prebuilt_rs() {
   chaos_find_prebuilt_rs "$name" || return 1
   ptmp=$(mktemp -d) || { CHAOS_PREBUILT_WHY="no temporary folder"; return 1; }
   if [ "$CHAOS_PREBUILT_LOCAL" = 1 ]; then
-    cp -f "$CHAOS_PREBUILT_DIR/$aname" "$ptmp/bin" && cp -f "$CHAOS_PREBUILT_DIR/$sname" "$ptmp/sha" || {
-      rm -rf "$ptmp"; CHAOS_PREBUILT_WHY="cannot read local prebuilt files in $CHAOS_PREBUILT_DIR"; return 1;
-    }
+    if ! cp -f "$CHAOS_PREBUILT_DIR/$aname" "$ptmp/bin" || ! cp -f "$CHAOS_PREBUILT_DIR/$sname" "$ptmp/sha"; then
+      rm -rf "$ptmp"
+      CHAOS_PREBUILT_WHY="cannot read local prebuilt files in $CHAOS_PREBUILT_DIR"
+      return 1
+    fi
   else
     if ! chaos_gh_download "$GH_REPO" "$CHAOS_PREBUILT_BIN_ID" "$ptmp/bin" 67108864; then
       CHAOS_PREBUILT_WHY=${CHAOS_GH_WHY:-download-failed}
