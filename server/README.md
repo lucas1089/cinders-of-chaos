@@ -36995,14 +36995,22 @@ this repository; apt updates it (`--no-autoupdate`). The tunnel is remotely mana
 dashboard, run with its token. The token is in `/etc/chaos/cloudflared.env` (`TUNNEL_TOKEN=`, root, mode 600), read by
 systemd (`EnvironmentFile`), never on a command line; the unit runs as a dynamic user with the sandbox lines.
 
-**Prebuilt Linux Rust binaries and setup preflight (O1304):** `windows-package.yml` (`server-linux` on Ubuntu 22.04,
+**Prebuilt Linux Rust binaries and setup preflight (O1304, O1305):** `windows-package.yml` (`server-linux` on Ubuntu 22.04,
 glibc <= 2.39 for Ubuntu 24.04 compatibility, checked by `tools/linux/check_rust_bin_compat.py`) publishes
 `wsbridge-rs-linux-x86_64` and `clientservices-rs-linux-x86_64` alongside their `.sha256` files on every `winpkg-N`
-release. `chaos-ctl.sh wsbridge start` and `chaos-ctl.sh clientservices-impl rust` download and verify the SHA-256 of
-those prebuilt binaries first (a checksum mismatch is a hard refusal); compiling locally with `cargo` (`build.sh`)
-remains as a fallback. `cf-tunnel-setup` checks that `wsbridge-rs` is available (already installed, prebuilt in
-`winpkg-*`, or `cargo` present) before installing `cloudflared` or saving the token, and any later error reports what
-was already applied instead of claiming `nothing changed`. Tests: `chaos_ctl_test.py` `test_cf_tunnel`,
+release. `chaos-ctl.sh wsbridge start`, `wsbridge build|rebuild`, `clientservices-impl rust|rebuild`,
+`chaos_kit_update.sh` (`apply` and `rollback`, only when a service is already in use) and `chaos_update.sh` (after
+`status=deployed`, targeting the incoming release) download and verify the SHA-256 of the prebuilt binary matching the
+installed `winpkg-*` release (`$KSTATE/state` `installed_release`, accepting both bare numbers like `186` and
+`winpkg-186`, normalized to `winpkg-186` in `.prebuilt`; unknown non-empty formats warn and keep the existing binary
+without guessing the newest release), with local `cargo` (`build.sh`) as fallback. Any download or checksum failure
+while upgrading an existing binary keeps the working binary in place without failing the server update or rollback. `cf-tunnel-setup` checks that `wsbridge-rs` is available (already
+installed, prebuilt in `winpkg-*`, or `cargo` present) before installing `cloudflared` or saving the token, and any
+later error reports what was already applied instead of claiming `nothing changed`. On non-`/opt/chaos` layouts (such as
+the Linux kit `/opt/chaos-trial`), `wsbridge start` writes a systemd drop-in (`chaos-wsbridge.service.d/10-path.conf`)
+pointing `ExecStart` at `$ROOT/bin/wsbridge-rs` and ensures `$ROOT/bin` is `0755` for `User=chaos`, and `cf-tunnel-setup`
+writes `chaos-cloudflared.service.d/10-env.conf` when `CHAOS_CF_ENV` differs from `/etc/chaos/cloudflared.env`. Tests:
+`chaos_ctl_test.py` `test_cf_tunnel`, `chaos_kit_update_test.py` `test_rust_services_sync`,
 `tools/linux/check_rust_bin_compat_test.py`, and the Ubuntu 24.04 `Native checks` CI job.
 
 **Client:** `wsHost = "wss://play.DOMAIN"` on the server entry of init.lua (`client/tools/set_server_host.py --ws-url`;

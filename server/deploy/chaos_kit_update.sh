@@ -1187,6 +1187,9 @@ cmd_apply() {
       warn="$warn revealmap"; log "WARN: revealmap-build failed (above); the players' maps stay as they are"
     fi
   fi
+  # O1305: update prebuilt Rust services (wsbridge-rs, clientservices-rs) to winpkg-$LATEST only if already in use;
+  # failures warn and keep the existing binary running without failing the server update
+  sync_rust_services "$LATEST"
 
   # the commit that runs is the deployed one, never just the checkout's HEAD
   local ondep
@@ -1260,10 +1263,38 @@ update_downloads() {
   return 0
 }
 
+# O1305: align in-use Rust services (wsbridge-rs, clientservices-rs) with a winpkg release number (apply or rollback).
+# Never fails the server update or rollback: warns and keeps the existing working binary on any error.
+sync_rust_services() {
+  local target=${1:-} ctl="$REPO/server/deploy/chaos-ctl.sh"
+  if [ -z "$target" ] || [ ! -f "$ctl" ]; then return 0; fi
+  if [ -f "$SYSD/chaos-wsbridge.service" ] && { systemctl is-active --quiet chaos-wsbridge 2>/dev/null || [ -x "$KIT/bin/wsbridge-rs" ]; }; then
+    if CHAOS_ROOT="$KIT" CHAOS_KIT_DIR="$KIT" CHAOS_SERVER_DIR="$SERVER" CHAOS_REPO="$REPO" \
+        CHAOS_KIT_STATE="$STATE_DIR" CHAOS_SYSTEMD_DIR="$SYSD" CHAOS_INSTALLED_RELEASE="$target" \
+        bash "$ctl" wsbridge rebuild 2>&1 | tail -n 15; [ "${PIPESTATUS[0]}" = 0 ]; then
+      log "wsbridge-rs: synced to winpkg-$target"
+    else
+      warn="${warn:-} wsbridge"
+      log "WARN: wsbridge-rs sync to winpkg-$target failed (above); existing binary kept"
+    fi
+  fi
+  if [ -f "$SYSD/chaos-clientservices.service.d/10-rust.conf" ]; then
+    if CHAOS_ROOT="$KIT" CHAOS_KIT_DIR="$KIT" CHAOS_SERVER_DIR="$SERVER" CHAOS_REPO="$REPO" \
+        CHAOS_KIT_STATE="$STATE_DIR" CHAOS_SYSTEMD_DIR="$SYSD" CHAOS_INSTALLED_RELEASE="$target" \
+        bash "$ctl" clientservices-impl rebuild 2>&1 | tail -n 15; [ "${PIPESTATUS[0]}" = 0 ]; then
+      log "clientservices-rs: synced to winpkg-$target"
+    else
+      warn="${warn:-} clientservices-rs"
+      log "WARN: clientservices-rs sync to winpkg-$target failed (above); existing binary kept"
+    fi
+  fi
+  return 0
+}
+
 # ------------------------------------------------------------------------------------------------ rollback
 cmd_rollback() {
   lock
-  local prev real name was
+  local prev real name was warn=""
   prev=$(state_get prev_commit)
   was=$(state_get prev_release)
   [ -n "$prev" ] || die "nothing recorded to roll back to ($STATE)"
@@ -1274,6 +1305,7 @@ cmd_rollback() {
     finish failed "the rollback did not bring the server up: docs/LAUNCH.md \"Incident runbook\"" 1
   fi
   state_set "prev_commit=" "engine_backup=" "map_backup="
+  [ -n "$was" ] && sync_rust_services "$was"
   say "STEP 2/2 downloads"
   real=$(readlink -f "$DL" 2>/dev/null || true)
   if [[ "$was" =~ ^[0-9]+$ ]] && [ "$(dl_release)" -le "$was" ]; then
@@ -1289,7 +1321,7 @@ cmd_rollback() {
   else
     log "no previous downloads"
   fi
-  finish ok "rolled back; the server is online (the database and the client update were not changed)" 0
+  finish ok "rolled back; the server is online (the database and the client update were not changed${warn:+; warnings:$warn})" 0
 }
 
 # ------------------------------------------------------------------------------------------------ downloads

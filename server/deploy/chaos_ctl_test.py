@@ -7011,6 +7011,216 @@ def test_cf_tunnel():
         check(open(os.path.join(root5, 'bin', 'clientservices-rs'), 'rb').read() == cs_payload,
               'clientservices-impl rust prebuilt binary content mismatch')
 
+        # O1305: updating already-installed binaries on a VPS without cargo, matching installed_release,
+        # and keeping the existing binary working on download/checksum failure
+        # 6) wb_ensure_bin upgrades an already-installed wsbridge-rs when a new winpkg arrives (no cargo)
+        wb_payload_v2 = b'#!/bin/sh\necho prebuilt-wsbridge-v2\n'
+        wb_sha_v2 = hashlib.sha256(wb_payload_v2).hexdigest()
+        pb_dir_v2 = os.path.join(tmp, 'prebuilt_v2')
+        os.makedirs(pb_dir_v2)
+        with open(os.path.join(pb_dir_v2, 'wsbridge-rs-linux-x86_64'), 'wb') as f:
+            f.write(wb_payload_v2)
+        with open(os.path.join(pb_dir_v2, 'wsbridge-rs-linux-x86_64.sha256'), 'w') as f:
+            f.write('%s  wsbridge-rs-linux-x86_64\n' % wb_sha_v2)
+        cs_payload_v2 = b'#!/bin/sh\necho prebuilt-clientservices-v2\n'
+        cs_sha_v2 = hashlib.sha256(cs_payload_v2).hexdigest()
+        with open(os.path.join(pb_dir_v2, 'clientservices-rs-linux-x86_64'), 'wb') as f:
+            f.write(cs_payload_v2)
+        with open(os.path.join(pb_dir_v2, 'clientservices-rs-linux-x86_64.sha256'), 'w') as f:
+            f.write('%s  clientservices-rs-linux-x86_64\n' % cs_sha_v2)
+
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('wsbridge', 'start',
+                extra={'CHAOS_ROOT': root3, 'CHAOS_PREBUILT_DIR': pb_dir_v2,
+                       'CHAOS_INSTALLED_RELEASE': 'winpkg-186',
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        k = kv(r)
+        check(r.returncode == 0 and k.get('prebuilt_release') == 'winpkg-186' and k.get('prebuilt_sha256') == wb_sha_v2,
+              'wsbridge start upgrades existing binary: ' + r.stdout + r.stderr)
+        check(open(os.path.join(root3, 'bin', 'wsbridge-rs'), 'rb').read() == wb_payload_v2,
+              'wsbridge start upgraded binary content mismatch')
+        check('build ' not in calls(), 'wsbridge start upgrade must not call cargo build.sh')
+
+        # 7) download/checksum failure while upgrading an existing binary keeps the working binary intact
+        r = run('wsbridge', 'start',
+                extra={'CHAOS_ROOT': root3, 'CHAOS_PREBUILT_DIR': bad_pb,
+                       'CHAOS_INSTALLED_RELEASE': 'winpkg-187',
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('wsbridge') == 'active' and 'keeping existing' in r.stderr,
+              'wsbridge start bad upgrade must keep existing binary working: ' + r.stdout + r.stderr)
+        check(open(os.path.join(root3, 'bin', 'wsbridge-rs'), 'rb').read() == wb_payload_v2,
+              'existing working wsbridge binary must stay untouched on failed upgrade')
+
+        # 8) wsbridge rebuild and clientservices-impl rebuild both use prebuilt without cargo
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('wsbridge', 'rebuild',
+                extra={'CHAOS_ROOT': root3, 'CHAOS_PREBUILT_DIR': pb_dir,
+                       'CHAOS_INSTALLED_RELEASE': 'winpkg-185',
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('prebuilt_release') == 'winpkg-185'
+              and open(os.path.join(root3, 'bin', 'wsbridge-rs'), 'rb').read() == wb_payload,
+              'wsbridge rebuild prebuilt: ' + r.stdout + r.stderr)
+        check('build ' not in calls(), 'wsbridge rebuild prebuilt must not call build.sh')
+
+        open(os.path.join(stub, 'calls'), 'w').close()
+        r = run('clientservices-impl', 'rebuild',
+                extra={'CHAOS_ROOT': root5, 'CHAOS_SYSTEMD_DIR': sysd5, 'CHAOS_CS_SETTLE': '0',
+                       'CHAOS_PREBUILT_DIR': pb_dir_v2, 'CHAOS_INSTALLED_RELEASE': 'winpkg-186'})
+        check(r.returncode == 0 and kv(r).get('prebuilt_release') == 'winpkg-186'
+              and open(os.path.join(root5, 'bin', 'clientservices-rs'), 'rb').read() == cs_payload_v2,
+              'clientservices-impl rebuild prebuilt: ' + r.stdout + r.stderr)
+        check('cs-build ' not in calls(), 'clientservices-impl rebuild prebuilt must not call build.sh')
+
+        # 9) installed_release in CHAOS_KIT_STATE/state in the REAL bare-number format written by chaos_kit_update.sh
+        #    ("installed_release=186", which failed on dd28a400 by falling through to winpkg-187):
+        #    must select winpkg-186, NOT newer winpkg-187, and write normalized "release=winpkg-186" in .prebuilt
+        gh_stub = os.path.join(tmp, 'gh_stub')
+        os.makedirs(gh_stub)
+        kit_state = os.path.join(tmp, 'kit_state')
+        os.makedirs(kit_state)
+        with open(os.path.join(kit_state, 'state'), 'w') as f:
+            f.write('installed_release=186\n')
+        rel186_bin = b'#!/bin/sh\necho from-winpkg-186\n'
+        rel186_sha = hashlib.sha256(rel186_bin).hexdigest()
+        rel187_bin = b'#!/bin/sh\necho from-winpkg-187\n'
+        rel187_sha = hashlib.sha256(rel187_bin).hexdigest()
+        with open(os.path.join(gh_stub, '186.bin'), 'wb') as f:
+            f.write(rel186_bin)
+        with open(os.path.join(gh_stub, '186.sha'), 'w') as f:
+            f.write('%s  wsbridge-rs-linux-x86_64\n' % rel186_sha)
+        with open(os.path.join(gh_stub, '187.bin'), 'wb') as f:
+            f.write(rel187_bin)
+        with open(os.path.join(gh_stub, '187.sha'), 'w') as f:
+            f.write('%s  wsbridge-rs-linux-x86_64\n' % rel187_sha)
+        gh_curl = os.path.join(gh_stub, 'curl')
+        with open(gh_curl, 'w') as f:
+            f.write(r'''#!/usr/bin/env python3
+import os, re, shutil, sys
+args = sys.argv[1:]
+if any('healthz' in a for a in args):
+    print('ok open=0 relays=0 relayed_bytes=0 refused=0')
+    sys.exit(0)
+cfg = sys.stdin.read() if '-K' in args else ''
+out = args[args.index('-o') + 1] if '-o' in args else None
+m = re.search(r'url = "([^"]+)"', cfg)
+url = m.group(1) if m else ''
+gh_stub = os.environ['GH_STUB']
+open(os.path.join(gh_stub, 'curl.log'), 'a').write(url + '\n')
+if url.endswith('/releases/tags/winpkg-186'):
+    open(out, 'w').write('{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}')
+    sys.stdout.write('200'); sys.exit(0)
+if '/releases?' in url:
+    open(out, 'w').write('[{"tag_name":"winpkg-187","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1871},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1872}]},{"tag_name":"winpkg-186","assets":[{"name":"wsbridge-rs-linux-x86_64","id":1861},{"name":"wsbridge-rs-linux-x86_64.sha256","id":1862}]}]')
+    sys.stdout.write('200'); sys.exit(0)
+for aid, fname in (('1861', '186.bin'), ('1862', '186.sha'), ('1871', '187.bin'), ('1872', '187.sha')):
+    if url.endswith('/releases/assets/' + aid):
+        sys.stdout.write('302 https://dl.example/' + fname); sys.exit(0)
+    if url == 'https://dl.example/' + fname:
+        shutil.copy(os.path.join(gh_stub, fname), out); sys.exit(0)
+sys.exit(22)
+''')
+        os.chmod(gh_curl, 0o755)
+        root6 = os.path.join(tmp, 'root6')
+        os.makedirs(root6)
+        r = run('wsbridge', 'start',
+                extra={'PATH': gh_stub + ':' + env['PATH'], 'GH_STUB': gh_stub,
+                       'CHAOS_ROOT': root6, 'CHAOS_KIT_STATE': kit_state,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        k = kv(r)
+        clog = open(os.path.join(gh_stub, 'curl.log')).read() if os.path.exists(os.path.join(gh_stub, 'curl.log')) else '<no curl.log>'
+        check(r.returncode == 0 and k.get('prebuilt_release') == 'winpkg-186' and k.get('prebuilt_sha256') == rel186_sha,
+              'bare installed_release=186 must pick winpkg-186 over newer winpkg-187: ' + r.stdout + r.stderr + ' | curl.log: ' + clog)
+        check(open(os.path.join(root6, 'bin', 'wsbridge-rs'), 'rb').read() == rel186_bin,
+              'installed_release=186 binary must be from winpkg-186')
+        check('release=winpkg-186\n' in open(os.path.join(root6, 'bin', 'wsbridge-rs.prebuilt')).read(),
+              '.prebuilt must store normalized winpkg-186 tag')
+
+        # 9b) prefixed format installed_release=winpkg-186 also works and normalizes cleanly
+        with open(os.path.join(kit_state, 'state'), 'w') as f:
+            f.write('installed_release=winpkg-186\n')
+        root6b = os.path.join(tmp, 'root6b')
+        os.makedirs(root6b)
+        r = run('wsbridge', 'start',
+                extra={'PATH': gh_stub + ':' + env['PATH'], 'GH_STUB': gh_stub,
+                       'CHAOS_ROOT': root6b, 'CHAOS_KIT_STATE': kit_state,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('prebuilt_release') == 'winpkg-186',
+              'prefixed installed_release=winpkg-186 must also work: ' + r.stdout + r.stderr)
+
+        # 9c) unknown installed_release format must warn and keep existing binary, NOT silently pull winpkg-187
+        with open(os.path.join(kit_state, 'state'), 'w') as f:
+            f.write('installed_release=custom-weird\n')
+        r = run('wsbridge', 'start',
+                extra={'PATH': gh_stub + ':' + env['PATH'], 'GH_STUB': gh_stub,
+                       'CHAOS_ROOT': root6, 'CHAOS_KIT_STATE': kit_state,
+                       'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and 'unknown format' in r.stderr and 'keeping existing' in r.stderr,
+              'unknown installed_release format must warn and keep existing binary: ' + r.stdout + r.stderr)
+        check(open(os.path.join(root6, 'bin', 'wsbridge-rs'), 'rb').read() == rel186_bin,
+              'unknown installed_release format must not replace existing binary with winpkg-187')
+
+        # 10) chaos_update.sh updates clientservices-rs AFTER status=deployed (with incoming release);
+        #     chaos_kit_update.sh syncs in-use Rust services on apply and rollback without failing updates
+        cu_txt = open(os.path.join(HERE, 'chaos_update.sh'), encoding='utf-8').read()
+        check('clientservices-impl rebuild' in cu_txt and 'the previous binary keeps running' in cu_txt,
+              'chaos_update.sh must use prebuilt-first clientservices-impl rebuild and keep old binary on failure')
+        check(cu_txt.index('status=deployed') < cu_txt.index('clientservices-impl rebuild'),
+              'chaos_update.sh must update clientservices-rs AFTER the new version is installed (status=deployed)')
+        ku_txt = open(os.path.join(HERE, 'chaos_kit_update.sh'), encoding='utf-8').read()
+        check('sync_rust_services "$LATEST"' in ku_txt and 'sync_rust_services "$was"' in ku_txt,
+              'chaos_kit_update.sh must sync in-use Rust services on apply and rollback')
+
+        # 11) Linux kit layout (CHAOS_KIT_DIR / CHAOS_ROOT outside /opt/chaos): effective ExecStart of
+        #     chaos-wsbridge.service must point to $KIT/bin/wsbridge-rs (via drop-in), bin dir must be 0755,
+        #     and chaos-cloudflared.service effective EnvironmentFile must match CHAOS_CF_ENV.
+        #     (Fails before O1305 drop-in fix because chaos-wsbridge.service hardcodes /opt/chaos/bin/wsbridge-rs.)
+        def effective_unit_val(unit_dir, unit_name, key):
+            vals = []
+            paths = [os.path.join(unit_dir, unit_name + '.service')]
+            ddir = os.path.join(unit_dir, unit_name + '.service.d')
+            if os.path.isdir(ddir):
+                for fn in sorted(os.listdir(ddir)):
+                    if fn.endswith('.conf'):
+                        paths.append(os.path.join(ddir, fn))
+            for p in paths:
+                if not os.path.isfile(p):
+                    continue
+                for line in open(p, encoding='utf-8'):
+                    s = line.strip()
+                    if s.startswith(key + '='):
+                        v = s.split('=', 1)[1].strip()
+                        if not v:
+                            vals = []
+                        else:
+                            vals.append(v)
+            return vals[-1] if vals else ''
+
+        kit_root = os.path.join(tmp, 'opt-chaos-trial')
+        kit_srv = os.path.join(kit_root, 'server')
+        kit_sysd = os.path.join(tmp, 'kit-sysd')
+        kit_cfenv = os.path.join(tmp, 'kit-etc', 'cloudflared.env')
+        kit_cfstate = os.path.join(tmp, 'kit-cfstate')
+        os.makedirs(kit_srv)
+        with open(os.path.join(kit_srv, 'config.lua'), 'w') as f:
+            f.write('ip = "203.0.113.5"\n')
+        r = run('cf-tunnel-setup', 'play.example.org', stdin=token + '\n',
+                extra={'CHAOS_KIT_DIR': kit_root, 'CHAOS_ROOT': kit_root, 'CHAOS_SERVER_DIR': kit_srv,
+                       'CHAOS_SYSTEMD_DIR': kit_sysd, 'CHAOS_CF_ENV': kit_cfenv, 'CHAOS_CF_STATE': kit_cfstate,
+                       'CHAOS_PREBUILT_DIR': pb_dir, 'CHAOS_CARGO_BIN': os.path.join(tmp, 'no-cargo')})
+        check(r.returncode == 0 and kv(r).get('cf_tunnel') == 'active',
+              'kit-layout cf-tunnel-setup failed: ' + r.stdout + r.stderr)
+        expected_bin = os.path.join(kit_root, 'bin', 'wsbridge-rs')
+        eff_exec = effective_unit_val(kit_sysd, 'chaos-wsbridge', 'ExecStart')
+        check(eff_exec.split()[0] == expected_bin,
+              'kit-layout chaos-wsbridge effective ExecStart mismatch: got %r, expected %r' % (eff_exec, expected_bin))
+        check(os.path.isfile(expected_bin) and os.access(expected_bin, os.X_OK),
+              'kit-layout wsbridge binary missing or not executable: ' + expected_bin)
+        check((stat.S_IMODE(os.stat(os.path.dirname(expected_bin)).st_mode) & 0o755) == 0o755,
+              'kit-layout bin dir must be traversable (0755) for User=chaos')
+        eff_env = effective_unit_val(kit_sysd, 'chaos-cloudflared', 'EnvironmentFile')
+        check(eff_env == kit_cfenv,
+              'kit-layout chaos-cloudflared effective EnvironmentFile mismatch: got %r, expected %r' % (eff_env, kit_cfenv))
+
 
 def test_site_cloudflare():
     """chaos-ctl.sh site-cloudflare (O1137): harden_vps.sh --site-cloudflare and nothing else of it, the status lines, the

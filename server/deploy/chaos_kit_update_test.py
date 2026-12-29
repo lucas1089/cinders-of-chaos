@@ -192,7 +192,15 @@ print('[ok] files')
 '''
 PUBLISH = '#!/usr/bin/env bash\necho "publish $* site=${CHAOS_SITE_DIR:-} prefetched=${CHAOS_PREFETCHED_WIN_ZIP:-}" >> "$STUB/calls"\n'
 SITE = '#!/usr/bin/env bash\necho "site $*" >> "$STUB/calls"\n'
-BOTCTL = '#!/usr/bin/env bash\necho "ctl $*" >> "$STUB/calls"\n[ -z "${STUB_BOT_FAIL:-}" ]\n'
+BOTCTL = '''#!/usr/bin/env bash
+if [ "$1" = wsbridge ] || [ "$1" = clientservices-impl ]; then
+  echo "ctl $* rel=${CHAOS_INSTALLED_RELEASE:-}" >> "$STUB/calls"
+  [ -z "${STUB_RS_FAIL:-}" ] || { echo "stub rust sync failed" >&2; exit 1; }
+  exit 0
+fi
+echo "ctl $*" >> "$STUB/calls"
+[ -z "${STUB_BOT_FAIL:-}" ]
+'''
 
 FAILS = []
 
@@ -1314,10 +1322,64 @@ def test_speed_optimizations():
         shutil.rmtree(w.root, ignore_errors=True)
 
 
+def test_rust_services_sync():
+    """O1305: chaos_kit_update.sh apply and rollback sync in-use Rust services (wsbridge-rs, clientservices-rs)
+    to the exact release number; absent services are untouched; sync failures warn without failing the update."""
+    w = World()
+    try:
+        sysd = os.path.join(w.root, 'sysd')
+        os.makedirs(sysd)
+        extra = {'CHAOS_SYSTEMD_DIR': sysd}
+
+        # 1) Neither service installed: apply succeeds and does NOT invoke wsbridge or clientservices-impl
+        w.release(47, 'engine 47\n')
+        w.push('Release 47', {'server/tools/version.txt': 'v47\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra=extra)
+        check(rc == 0 and 'RESULT ok' in w.out, 'rust sync (absent): apply ok', w.out)
+        check(not any(c.startswith('ctl wsbridge') or c.startswith('ctl clientservices-impl') for c in w.calls),
+              'rust sync (absent): must not touch absent Rust services', '\n'.join(w.calls))
+
+        # 2) Both services in use: apply to 48 updates both to rel=48; rollback to 47 restores both to rel=47
+        write(os.path.join(sysd, 'chaos-wsbridge.service'), '[Unit]\nDescription=wb\n')
+        write(os.path.join(w.kit, 'bin', 'wsbridge-rs'), '#!/bin/sh\necho wb\n', 0o755)
+        write(os.path.join(sysd, 'chaos-clientservices.service.d', '10-rust.conf'), '[Service]\nExecStart=/x\n')
+
+        w.release(48, 'engine 48\n')
+        w.push('Release 48', {'server/tools/version.txt': 'v48\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra=extra)
+        check(rc == 0 and 'RESULT ok' in w.out and w.state_value('installed_release') == '48',
+              'rust sync (apply 48): ok', w.out)
+        check('ctl wsbridge rebuild rel=48' in w.calls,
+              'rust sync (apply 48): wsbridge synced to 48', '\n'.join(w.calls))
+        check('ctl clientservices-impl rebuild rel=48' in w.calls,
+              'rust sync (apply 48): clientservices-rs synced to 48', '\n'.join(w.calls))
+
+        rc = w.run('rollback', extra=extra)
+        check(rc == 0 and 'RESULT ok' in w.out and w.state_value('installed_release') == '47',
+              'rust sync (rollback 47): ok', w.out)
+        check('ctl wsbridge rebuild rel=47' in w.calls,
+              'rust sync (rollback 47): wsbridge rolled back to 47', '\n'.join(w.calls))
+        check('ctl clientservices-impl rebuild rel=47' in w.calls,
+              'rust sync (rollback 47): clientservices-rs rolled back to 47', '\n'.join(w.calls))
+
+        # 3) Sync failure during apply warns and keeps the server update green (RESULT warn, rc=3, installed_release=49)
+        w.release(49, 'engine 49\n')
+        w.push('Release 49', {'server/tools/version.txt': 'v49\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site',
+                   extra=dict(extra, STUB_RS_FAIL='1'))
+        check(rc == 3 and 'RESULT warn' in w.out and w.state_value('installed_release') == '49',
+              'rust sync (failure): apply finishes with warn, does not fail or roll back', w.out)
+        check('WARN: wsbridge-rs sync to winpkg-49 failed' in w.out
+              and 'WARN: clientservices-rs sync to winpkg-49 failed' in w.out,
+              'rust sync (failure): warnings logged for both services', w.out)
+    finally:
+        shutil.rmtree(w.root, ignore_errors=True)
+
+
 # the test functions, the slowest first (test_flow ~9 s, test_staging, test_map, test_deployed ~6 s of ~33 s in all,
 # 2026-12-18): each is a process of its own (every World is a temporary folder of its own), the output printed in this order
 TESTS = ('test_flow', 'test_whole_release', 'test_downloads_together', 'test_staging', 'test_map', 'test_deployed', 'test_bot_changes_wait', 'test_at_save', 'test_speed_optimizations',
-         'test_rollback_guard_builds', 'test_rejected', 'test_noisy_log', 'test_shallow', 'test_rates_tool')
+         'test_rust_services_sync', 'test_rollback_guard_builds', 'test_rejected', 'test_noisy_log', 'test_shallow', 'test_rates_tool')
 TEST_TIMEOUT = 600  # seconds for one test function; a stuck one fails instead of hanging the run
 
 
