@@ -479,7 +479,7 @@ function init()
     offerWindow = window:getChildById('offerPage')
     shopWindow = window:getChildById('shopPage')
     infoWindow = window:getChildById('infoPage')
-  infoWindow:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/EmberDescent.png')
+    infoWindow:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/EmberDescent.png')
     applyPages()
   end
   ProtocolGame.registerExtendedOpcode(OPCODE, handlers.opcode)
