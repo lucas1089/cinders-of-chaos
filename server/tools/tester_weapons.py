@@ -31,7 +31,7 @@ def load_weapon_stats(server_dir):
             text = f.read()
     except OSError:
         return out
-    for m in re.finditer(r'<item\s+id="(\d+)"[^>]*?>(.*?)</item>', text, re.S):
+    for m in re.finditer(r'<item\s+id="(\d+)"[^>]*(?<!/)>(.*?)</item>', text, re.S):   # an entry closed in its own tag has no weapon and no end tag
         attrs = {k.lower(): v for k, v in re.findall(r'<attribute\s+key="(\w+)"\s+value="([^"]*)"', m.group(2))}
         wt = attrs.get('weapontype')
         if wt in WEAPON_TYPES:
