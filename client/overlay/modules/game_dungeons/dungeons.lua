@@ -1418,6 +1418,7 @@ function onDungeonDifficulty(data)
     refreshCard(data.id)
     if selectedDungeonId and selectedDungeonId == data.id and window then
       applyDifficultyLocks(dungeon)
+      applyDifficultyTexts(dungeon)
       applyHeader(data.id)
     end
   end

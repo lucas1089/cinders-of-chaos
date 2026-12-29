@@ -546,6 +546,7 @@ opcode('difficulty', { id = 6, difficulty = 2 })
 eq(card(6):getChildById('best').text, ' Best: Hard ', 'a new difficulty shows on the card')
 eq(find(window, 'chipBest').visible, true, 'and on the header')
 eq(find(window, 'difficulties'):getChildByIndex(2).enabled, true, 'Hard opens')
+eq(find(window, 'difficulties'):getChildByIndex(2):getChildById('rampFill').background, DungeonStage.rampColors[2], 'an unlocked step changes color')
 playerLevel = 900
 onPlayerLevelChange()
 eq(card(5):getChildById('lock').visible, false, 'a level 900 character enters the Vault')
