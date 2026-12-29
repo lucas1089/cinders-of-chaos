@@ -16,7 +16,8 @@
 #   LT_MAX_MINUTES the most LT_MINUTES may be (default 300; tools/ci/story_e2e.sh: a long local run)
 #   LT_STORY_END optional last story act of a worldwalk with LT_ONLY=story (0 the prologue .. 6 Act VI; campaign-matrix.yml: the job's act)
 #   LT_STORY_ACT the act the server's bots start in (campaign-matrix.yml). 1 with LT_ONLY=story: every bot must hold its first unique at its first
-#                login, or the run stops at once with an error (O1303, testers.py --need-unique)
+#                login, or the run stops at once with an error (O1303, testers.py --need-unique);
+#                2 to 6: every bot must wear the whole set of its act and class (O1307, --need-kit; tester_helper_core.lua H.ACT_KITS)
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
 #                queued at one NPC in run 50917783128)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
@@ -155,6 +156,7 @@ if [ -n "$BOSS" ]; then args+=(--boss "$BOSS"); fi
 if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [ "${LT_STORY_ACT:-}" = 1 ]; then args+=(--need-unique); fi
+if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [[ "${LT_STORY_ACT:-}" =~ ^[2-6]$ ]]; then args+=(--need-kit); fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 # the login lines go to the job log as they are written, nothing else of the console does (its secrets are cut only at the end)
@@ -194,7 +196,9 @@ if [ "$rc" = 124 ]; then
   rc=0
 fi
 if [ "$rc" = 7 ]; then   # testers.py NO_UNIQUE_EXIT
-  echo "::error::Act I: a bot does not hold its first unique, so the run stopped early. $(grep -m 1 '^bot login FAIL: ' "$WORK/testers.out" || true)"
+  why="Act I: a bot does not hold its first unique"
+  if [ "${LT_STORY_ACT:-}" != 1 ]; then why="Act ${LT_STORY_ACT:-?}: a bot does not wear the whole set of its act"; fi
+  echo "::error::$why, so the run stopped early. $(grep -m 1 '^bot login FAIL: ' "$WORK/testers.out" || true)"
   exit 1
 fi
 if [ "$rc" != 0 ]; then

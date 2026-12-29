@@ -12501,6 +12501,111 @@ unique: yes`. The hand is read on the server when the bot logs in (`tester_helpe
 `testers.py --need-unique`) a bot without its first unique in the hand, or one whose helper does not answer in 90 s, stops the run: the job fails with
 `Act I: a bot does not hold its first unique` and that bot's line, and the report is still written. The bots play as before.
 
+**The set of Acts II to VI (O1307).** The bots of a matrix job are born at the first level of the act (80, 180, 240, 300, 365). Until O1307 they still
+wore the starter kit of level 1. Now each wears one fixed set for its act and class, the same for every bot, at its first login (`tester_helper_core.lua`
+`H.ACT_KITS`, `tester_helper.lua` `T.actKit`, helper v104, TEST ONLY). It stands for the gear an ordinary player has at the end of the act before:
+
+- Each piece is the strongest one that 740 kills an act (the mean of the nine Act I bots of run 52575354806) are expected to drop at least once, counted
+  from Act I on, that the class may wear at the act's first level. Of equally strong pieces the commonest is taken.
+- One exception, the Game Designer's: the body armour of the Act IV Warrior and Ranger. The rule gave the magic plate armor (1.03 expected), which about one
+  player in three would still lack; they wear the knight armor (armor 12; 3.4 pieces of armor 12 or more are expected by then).
+- The chances are those of the installed server: the monster files plus the rows of `chaos_class_loot.lua` and `chaos_gear_sets.lua`, weighted by the
+  spawns of each act. No boss counts. The story itself pays orbs and gold, no gear.
+- Every piece is plain: no rarity, no modifier (70% of the gear drops are). Some ids are also the base of a unique; the bot gets the ordinary copy.
+- It is an estimate: shops, the Gambler and rarity bonuses are not in it. A bot does not carry over the first unique of Act I, so that unique's effect is lost.
+- Launchers use no ammunition, so the Ranger's ammunition is the quiver. Boots in Acts II and III: none expected, so none worn.
+
+The login line lists the set (`set of act 4: weapon venom rod (item 26757), ..., complete: yes`), read from what the bot wears. A piece that is missing, a class without
+a set or a helper that does not answer in 90 s stops the run (`testers.py --need-kit`), as the Act I lock does: `Act 4: a bot does not wear the whole set of its act`.
+The prologue and Act I are unchanged. **Results of Acts II to VI from before O1307 (run 52066290664 among them) are not comparable with later ones**, Mystics included.
+
+| Act | Class | Slot | Item | Level it asks | Dropped most by |
+|---|---|---|---|---|---|
+| II | Warrior | weapon | drownkin squelcher (15647) | 48 | Werebear, Giant Spider, Werewolf (Act I) |
+| II | Warrior | shield | plate shield (2510) | any | Werewolf (Act I) |
+| II | Warrior | helmet | steel helmet (2457) | any | Giant Spider (Act I) |
+| II | Warrior | armor | fur armor (24741) | any | Werebear (Act I) |
+| II | Warrior | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| II | Ranger | weapon | triple bolt crossbow (21690) | 70 | Werebear, Werewolf, Sludgebrass Bandit (Act I) |
+| II | Ranger | quiver | thornhide quiver (27651) | 50 | Werebear, Giant Spider, Werewolf (Act I) |
+| II | Ranger | helmet | steel helmet (2457) | any | Giant Spider (Act I) |
+| II | Ranger | armor | fur armor (24741) | any | Werebear (Act I) |
+| II | Ranger | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| II | Mystic | weapon | muck rod (18411) | 65 | Werebear, Werewolf, Sludgebrass Bandit (Act I) |
+| II | Mystic | book | spellbook of mind control (8902) | 50 | Werebear, Giant Spider, Werewolf (Act I) |
+| II | Mystic | helmet | steel helmet (2457) | any | Giant Spider (Act I) |
+| II | Mystic | armor | fur armor (24741) | any | Werebear (Act I) |
+| II | Mystic | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| III | Warrior | weapon | blightwoven sword (26759) | 100 | Grimeleech, Black Dragon, Demon Outcast (Act II) |
+| III | Warrior | shield | demon shield (2520) | any | Grimeleech, Demon Outcast (Act II) |
+| III | Warrior | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| III | Warrior | armor | fur armor (24741) | any | Werebear (Act I) |
+| III | Warrior | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| III | Ranger | weapon | the devileye (8852) | 100 | Grimeleech, Grim Reaper, Demon Outcast (Act II) |
+| III | Ranger | quiver | splitwind quiver (27696) | 120 | Demon Outcast, Grimeleech, Grim Reaper (Act II) |
+| III | Ranger | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| III | Ranger | armor | fur armor (24741) | any | Werebear (Act I) |
+| III | Ranger | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| III | Mystic | weapon | venom rod (26757) | 100 | Grimeleech, Black Dragon, Grim Reaper (Act II) |
+| III | Mystic | book | spellbook of dark mysteries (8918) | 80 | Grimeleech, Black Dragon, Demon Outcast (Act II) |
+| III | Mystic | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| III | Mystic | armor | fur armor (24741) | any | Werebear (Act I) |
+| III | Mystic | legs | magma legs (7894) | 40 | Grimeleech, Werelioness (Act II) |
+| IV | Warrior | weapon | candy axe (28712) | 220 | Seraphiel, Hellflayer, Guardian of Tales (Act III) |
+| IV | Warrior | shield | rift shield (25382) | any | Grimeleech (Act II) |
+| IV | Warrior | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| IV | Warrior | armor | knight armor (2476), the designer's pick | any | Giant Spider (Act I) |
+| IV | Warrior | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| IV | Warrior | boots | guardian boots (11240) | 70 | Azure Guard (Act III) |
+| IV | Ranger | weapon | the devileye (8852) | 100 | Hellflayer, Guardian of Tales (Act III) |
+| IV | Ranger | quiver | blightroot quiver (27686) | 200 | Seraphiel, Hellflayer, Brontosaurus (Act III) |
+| IV | Ranger | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| IV | Ranger | armor | knight armor (2476), the designer's pick | any | Giant Spider (Act I) |
+| IV | Ranger | legs | plate legs (2647) | any | Giant Spider, Werewolf (Act I) |
+| IV | Ranger | boots | guardian boots (11240) | 70 | Azure Guard (Act III) |
+| IV | Mystic | weapon | venom rod (26757) | 100 | Brontosaurus, Azure Guard, Shadowreaper (Act III) |
+| IV | Mystic | book | spellbook of ancient arcana (16112) | 150 | Seraphiel, Hellflayer, Guardian of Tales (Act III) |
+| IV | Mystic | helmet | warrior helmet (2475) | any | Bone Warrior (Act II) |
+| IV | Mystic | armor | blue robe (2656) | any | Giant Hornet (Act III) |
+| IV | Mystic | legs | magma legs (7894) | 40 | Grimeleech, Werelioness (Act II) |
+| IV | Mystic | boots | terra boots (7886) | 35 | Seraphiel (Act III) |
+| V | Warrior | weapon | embersage sword (28102) | 300 | Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV) |
+| V | Warrior | shield | mastermind shield (2514) | any | Rotten Corpse-grub (Act IV) |
+| V | Warrior | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| V | Warrior | armor | magic plate armor (2472) | any | Azure Guard, Hellflayer (Act III) |
+| V | Warrior | legs | jadefen legs (11304) | any | Bonecleaver (Act IV) |
+| V | Warrior | boots | steel boots (2645) | any | Elder Bloodjaw (Act IV) |
+| V | Ranger | weapon | water pyrarch arbalest (29479) | 300 | Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV) |
+| V | Ranger | quiver | bonewhisper quiver (27676) | 250 | Cursed Book, Sagittarius, Bonecleaver (Act IV) |
+| V | Ranger | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| V | Ranger | armor | magic plate armor (2472) | any | Azure Guard, Hellflayer (Act III) |
+| V | Ranger | legs | jadefen legs (11304) | any | Bonecleaver (Act IV) |
+| V | Ranger | boots | steel boots (2645) | any | Elder Bloodjaw (Act IV) |
+| V | Mystic | weapon | water pyrarch rod (29489) | 300 | Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV) |
+| V | Mystic | book | umbral master spellbook (22424) | 250 | Cursed Book, Sagittarius, Bonecleaver (Act IV) |
+| V | Mystic | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| V | Mystic | armor | magma coat (7899) | 50 | Burning Book (Act IV) |
+| V | Mystic | legs | magma legs (7894) | 40 | Grimeleech, Werelioness (Act II) |
+| V | Mystic | boots | steel boots (2645) | any | Elder Bloodjaw (Act IV) |
+| VI | Warrior | weapon | moist sword (28373) | 350 | Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V) |
+| VI | Warrior | shield | mastermind shield (2514) | any | Rotten Corpse-grub (Act IV) |
+| VI | Warrior | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| VI | Warrior | armor | magic plate armor (2472) | any | Hellhunter Pyrarch (Act V) |
+| VI | Warrior | legs | jadefen legs (11304) | any | Bonecleaver (Act IV) |
+| VI | Warrior | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
+| VI | Ranger | weapon | moist crossbow (28378) | 350 | Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V) |
+| VI | Ranger | quiver | cinderflight quiver (27695) | 350 | Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V) |
+| VI | Ranger | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| VI | Ranger | armor | magic plate armor (2472) | any | Hellhunter Pyrarch (Act V) |
+| VI | Ranger | legs | jadefen legs (11304) | any | Bonecleaver (Act IV) |
+| VI | Ranger | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
+| VI | Mystic | weapon | moist wand (28376) | 350 | Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V) |
+| VI | Mystic | book | umbral master spellbook (22424) | 250 | Cursed Book (Act IV) |
+| VI | Mystic | helmet | skull helmet (5741) | any | Rotten Corpse-grub (Act IV) |
+| VI | Mystic | armor | magma coat (7899) | 50 | Burning Book (Act IV) |
+| VI | Mystic | legs | glacier kilt (7896) | 40 | Krulmash (Act V) |
+| VI | Mystic | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".

@@ -3197,12 +3197,14 @@ class TesterBot(LT.Bot):
 
     def login_told(self, data=None):
         """O1303: one line on the console at the bot's first login: name, class, level, the weapon in the hand, whether it is the expected unique.
-        With --need-unique a bot without it stops the run (run() ends with NO_UNIQUE_EXIT). `data` the helper's info, None when none came"""
+        With --need-unique a bot without it stops the run (run() ends with NO_UNIQUE_EXIT); with --need-kit (O1307, Acts II to VI) one that does
+        not wear every piece of its act's set. `data` the helper's info, None when none came"""
         if getattr(self, 'login_said', False):
             return
         self.login_said = True
+        self.start_set = (data or {}).get('set')   # O1307: for the report
         line, good = TWW.login_line(self.name, self.cls, self.level, (data or {}).get('hand'), ((data or {}).get('supply') or {}).get('weapon'),
-                                    getattr(self.args, 'need_unique', False))
+                                    getattr(self.args, 'need_unique', False), (data or {}).get('set'), getattr(self.args, 'need_kit', False))
         print(line, flush=True)
         if not good:
             self.results.d['no_unique'] = self.results.d.get('no_unique', 0) + 1
@@ -3245,7 +3247,7 @@ class TesterBot(LT.Bot):
         ONLINE[self.cid] = self
         reader = asyncio.ensure_future(self.drain())
         guard = asyncio.ensure_future(self.guard())
-        told = asyncio.ensure_future(self.login_wait()) if getattr(self.args, 'need_unique', False) and not getattr(self, 'login_said', False) else None
+        told = asyncio.ensure_future(self.login_wait()) if (getattr(self.args, 'need_unique', False) or getattr(self.args, 'need_kit', False)) and not getattr(self, 'login_said', False) else None
         self.conn.send(b'\xA0\x01\x01\x01\x00')  # offensive, chase on, secure mode on (never a player)
         self.say('!tester info')
         if self.checks_stay() or self.video():   # O660: the checks run from the temple, not from a hunt spot of a bot with no gear; O689: the video run never hunts
@@ -11356,6 +11358,7 @@ def worldwalk_end(bots, results):
             extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
+            extra['start_set'] = getattr(bot, 'start_set', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
@@ -11366,7 +11369,7 @@ def worldwalk_end(bots, results):
 
 
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
-NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand; tools/ci/live_testers.sh names it
+NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
 
 
@@ -11954,7 +11957,7 @@ def parse(argv):
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -12015,6 +12018,9 @@ def parse(argv):
     a.need_unique = flags['--need-unique']   # O1303: Act I of the campaign: a bot without its first unique in the hand ends the run at once
     if a.need_unique and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-unique is a run option of the story walk: run --worldwalk --only story --need-unique')
+    a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
+    if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
+        sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)
     if a.journey and (a.keystones or a.checks or a.closed):
         sys.exit('--journey is a run of its own: not with --keystones, --checks or --closed (server/README.md "The levelling journey on foot (O654)")')

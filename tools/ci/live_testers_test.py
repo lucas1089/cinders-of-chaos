@@ -475,6 +475,7 @@ mode = 'guided' if '--guided' in args else 'worldwalk' if '--worldwalk' in args 
 assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
 assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
+assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -593,8 +594,14 @@ class Script(unittest.TestCase):
         self.assertIn('::error::Act I: a bot does not hold its first unique, so the run stopped early. ' + line, p.stdout)
         self.assertTrue(os.path.isfile(os.path.join(out, 'live-testers-report.md')), 'the report is still written')
 
+    def test_a_missing_piece_of_the_set_stops_the_job(self):
+        line = 'bot login FAIL: Tester Aka, Mystic, level 240, hand: venom rod (item 26757), set of act 4: nothing worn, complete: NO, missing boots terra boots'
+        p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='4', WANT_KIT='1', FAKE_LOGIN=line)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn('::error::Act 4: a bot does not wear the whole set of its act, so the run stopped early. ' + line, p.stdout)
+
     def test_only_act_one_asks_for_the_unique(self):
-        for env in ({'LT_STORY_ACT': '2'}, {'LT_STORY_ACT': '0'}, {'LT_STORY_ACT': '1', 'LT_ONLY': 'act:a', 'WANT_ONLY': 'act:a'}):
+        for env in ({'LT_STORY_ACT': '2', 'WANT_KIT': '1'}, {'LT_STORY_ACT': '6', 'WANT_KIT': '1'}, {'LT_STORY_ACT': '4', 'LT_ONLY': 'act:a', 'WANT_ONLY': 'act:a'}, {'LT_STORY_ACT': '0'}, {'LT_STORY_ACT': '1', 'LT_ONLY': 'act:a', 'WANT_ONLY': 'act:a'}):
             p, _ = self.run_script(**dict({'LT_MODE': 'worldwalk', 'LT_ONLY': 'story', 'WANT_ONLY': 'story'}, **env))
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)   # the fake refuses an unasked --need-unique
 

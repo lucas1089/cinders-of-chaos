@@ -1962,6 +1962,18 @@ for _h, _w, _want in (({'id': 8602, 'name': 'jagged sword', 'unique': False}, di
     eq((_ok, _l.startswith('bot login FAIL: Tester Aa, '), _want in _l), (False, True, True), 'login line without the unique: ' + _want)
 eq(W.login_line('Tester Aa', 'Mystic', 40, {'id': 2190, 'name': 'wand', 'unique': False}, None, False),
    ('bot login: Tester Aa, Mystic, level 40, hand: wand (item 2190), expected unique: none in this run', True), 'another act asks for none')
+# O1307: the set of Acts II to VI
+_kit = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757], ['boots', 7886, 'terra boots', 7886]]}
+_rod = {'id': 26757, 'name': 'venom rod', 'unique': False}
+eq(W.login_line('Tester Aa', 'Mystic', 240, _rod, None, False, _kit, True),
+   ('bot login: Tester Aa, Mystic, level 240, hand: venom rod (item 26757), set of act 4: weapon venom rod (item 26757), boots terra boots (item 7886), complete: yes', True),
+   'login line: the whole set')
+for _k, _want in ((dict(_kit, rows=[_kit['rows'][0], ['boots', 7886, 'terra boots', 0, 'refused (9)']]), 'complete: NO, missing boots terra boots (item 7886; worn nothing; refused (9))'),
+                  (dict(_kit, rows=[_kit['rows'][0], ['boots', 7886, 'terra boots', 2643]]), 'missing boots terra boots (item 7886; worn 2643)'),
+                  ({'act': 4, 'rows': [], 'why': 'no set for a Thief'}, 'set of the act: NO, no set for a Thief'), (None, 'set of the act: NO, the helper named none')):
+    _l, _ok = W.login_line('Tester Aa', 'Mystic', 240, _rod, None, False, _k, True)
+    eq((_ok, _l.startswith('bot login FAIL: Tester Aa, '), _want in _l), (False, True, True), 'login line, set not whole: ' + _want)
+eq(W.login_line('Tester Aa', 'Mystic', 240, _rod, None, False, dict(_kit, rows=[['boots', 7886, 'terra boots', 0]]), False)[1], True, 'without --need-kit the set is only told')
 _l = W.login_line('T\n::error::x', 'Mystic', 1, {'id': 1, 'name': 'a%0A<b>\r', 'unique': False}, None, False)[0]
 eq(('\n' in _l, '\r' in _l, '::' in _l, '%' in _l), (False, False, False, False), 'no name starts a line or a workflow command')
 eq([W.start_weapon_text(w, {23719: {'wand': 5.0}}) for w in ({'id': 8601, 'name': 'Hatchet', 'atk': 32, 'worn': True}, {'id': 23719, 'name': 'Wand', 'why': 'not worn: 9'}, {'why': 'x'})],

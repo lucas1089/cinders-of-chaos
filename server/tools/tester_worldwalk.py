@@ -3471,9 +3471,24 @@ LOGIN_LINE = 'bot login: '        # tools/ci/live_testers.sh shows these lines, 
 LOGIN_FAIL = 'bot login FAIL: '
 
 
-def login_line(name, cls, level, hand, weapon, need):
+def kit_told(kit):
+    """O1307: (the text of an act's set, True when every piece is worn). `kit` the helper's T.kitNow: {act, why, rows: [slot, id, name, id worn now, why]}"""
+    kit = kit if isinstance(kit, dict) else {}
+    rows = [r for r in kit.get('rows') or [] if isinstance(r, list) and len(r) >= 4]
+    if not rows:
+        return 'set of the act: NO, %s' % (kit.get('why') or 'the helper named none'), False
+    lost = [r for r in rows if not r[1] or r[1] != r[3]]
+    text = 'set of act %s: %s' % (kit.get('act'), ', '.join('%s %s (item %s)' % (r[0], r[2], r[1]) for r in rows if r not in lost) or 'nothing worn')
+    if not lost:
+        return text + ', complete: yes', True
+    return '%s, complete: NO, missing %s' % (text, ', '.join('%s %s (item %s; worn %s%s)' % (
+        r[0], r[2], r[1], r[3] or 'nothing', '; %s' % r[4] if len(r) > 4 and r[4] else '') for r in lost)), False
+
+
+def login_line(name, cls, level, hand, weapon, need, kit=None, need_kit=False):
     """O1303: a bot's first login for the job log -> (line, True when the run may go on). `hand` what it holds now (tester_helper.lua T.hand),
     `weapon` the first unique the game's rule chose for it (T.firstUnique; only in Act I), `need` True when the run asks for it.
+    `kit` the set of Acts II to VI it wears now (T.kitNow, O1307), `need_kit` True when the run asks for it: the line then tells the set.
     Letters, digits and plain signs only: no name can start a second line or a workflow command"""
     hand, weapon = hand if isinstance(hand, dict) else None, weapon if isinstance(weapon, dict) else {}
     holds = 'not told by the helper' if hand is None else 'empty' if not hand.get('id') else '%s (item %s)' % (hand.get('name') or '?', hand['id'])
@@ -3484,9 +3499,12 @@ def login_line(name, cls, level, hand, weapon, need):
         want = 'expected unique: NO, %s' % (weapon.get('why') or 'the helper named none')
     else:
         want = 'expected unique: none in this run'
+    whole = True
+    if kit or need_kit:
+        want, whole = kit_told(kit)
     text = '%s, %s, level %s, hand: %s, %s' % (name, cls, level, holds, want)
-    text = re.sub(r"[^\w '.,:()-]", '?', re.sub(':{2,}', ':', text))[:300]
-    ok = good or not need
+    text = re.sub(r"[^\w '.,:;()-]", '?', re.sub(':{2,}', ':', text))[:600 if kit else 300]
+    ok = (good or not need) and (whole or not need_kit)
     return (LOGIN_LINE if ok else LOGIN_FAIL) + text, ok
 
 
@@ -5024,6 +5042,8 @@ def report_lines(state, server_errors=0):
             out.append('test gold of %s, given and not earned: %s' % (b, gold_text(v['test_gold'])))
         if v.get('start_weapon'):
             out.append('%s %s' % (b, start_weapon_text(v['start_weapon'])))
+        if v.get('start_set'):
+            out.append('%s starts with the %s' % (b, kit_told(v['start_set'])[0]))
     for e in state.get('death_log') or []:
         out.append('death of %s (level %s, %s): %s' % (e.get('bot'), e.get('level'), e.get('target'), TC.death_line(e)))
     by = {}
