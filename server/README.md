@@ -13039,11 +13039,13 @@ What the bot does now:
     In a fight the server refuses: it asks again every `SEAL_WAIT` 10 s, `SEAL_ASKS` 7 times, then tries another seal or walks.
   - **Town Portal.** A purchase farther than `PORTAL_FAR` 80 tiles from the act's shop goes by `ash domh` and back through the return portal while the
     pair is open (5 min). When that fails: a waypoint, then on foot. `PORTAL_TRIES` 3 casts a trip; after 3 trips without a portal it walks.
+    The server refuses the portal in a protection zone, the camp round a zone's start included: from there, and when no portal opened, the bot goes
+    to town by the nearest waypoint and back the same way (`seal_home`). `!tester journey` (helper v100) tells it both sides of its own pair (`town`).
     The potions of the way home no longer count, so the bot leaves at 110 mana (90 health) potions, not with half its bag.
   - **Report.** `travel of <bot>`: rides, trips by portal, first visits by a waypoint (that road was not walked, so times of older runs do not
     compare), tiles and minutes saved, refusals, and `TO CHECK IN THE GAME` for a seal that opens nothing, cannot be reached or refuses without
     a fight. The helper's teleports and the flees stay in their own lines.
-  - **Short live run.** `TESTERS_TRAVEL_CHECK=1`: each bot makes two trips from its first far hunt, back by the portal and back by a waypoint.
+  - **Short live run.** `TESTERS_TRAVEL_CHECK=1`: each bot makes two trips from its first far hunt, past the camp, back by the portal and back by a waypoint.
 - **Potions drunk at the counter.** A delivery is whole when the gold went down by its price and at most 10 potions are missing (`delivered`). The
   Mystic drank three while it shopped, the bot took that for a failed purchase and left with 397 of 1,200 and 28,013 gold: hence the second refill.
 - **Two purchases in a row.** Every purchase of a bot in an NPC's window waits `BUY_GAP` 1.2 s before the next (`paced_buy`; it was 0.7 s, under

@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 99
+HELPER_VERSION = 100
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -3469,6 +3469,9 @@ local function journeyProbe(player, opts)
 	end
 	local near = H.journeyFind(function(x, y, z) return journeyTile(x, y, z, true) end, pos, 4, H.journeyIsPortal)
 	probe.portal = near and {x = near.x, y = near.y, z = near.z} or nil
+	-- O1266 (v100): the tester's own open pair, both sides (the return portal beside the temple has another action id)
+	local pair = ChaosTownPortal and ChaosTownPortal.pairs and player.getGuid and ChaosTownPortal.pairs[player:getGuid()]
+	probe.town = pair and {field = pair.field, back = pair.back} or nil
 	if zone == "other" then
 		local list, around = {}, 0
 		for _, c in ipairs(Game.getSpectators(ppos, false, false, J.sight, J.sight, J.sight, J.sight) or {}) do

@@ -950,16 +950,27 @@ def travel_check(state, shop):
     return bool(travel and shop.get('portal') and os.environ.get(TRAVEL_CHECK, '0') not in ('', '0') and travel.get('checks', 0) < 2)
 
 
-async def portal_beside(io):
+async def portal_look(io, kind=None):
+    """the bot's own Town Portal (helper v100): `kind` 'field' or 'back' the tile of that side of its open pair, else True in a protection zone"""
     a = await io.helper('journey', 'journey', ANSWER)
-    p = a.get('portal') if isinstance(a, dict) else None
+    a = a if isinstance(a, dict) else {}
+    if kind is None:
+        return bool(a.get('pz'))
+    p = (a.get('town') or {}).get(kind)
     return pos([p.get(k) for k in 'xyz']) if isinstance(p, dict) else None
+
+
+def portal_said(lines):
+    """what the server answered a cast, for the report"""
+    return next((x[:90] for x in reversed(lines or []) if re.search('portal|protection zone|exhausted', x) and '[tester' not in x), 'no answer')
 
 
 async def portal_home(io, state, shop):
     """the Town Portal to the temple by the shop: the fight ended, the words, the step in. -> {'spot', 'at', 'back'} or None"""
     travel = state['travel']
     why = 'no cast'
+    if await portal_look(io):   # the camp round a zone's start: the server refuses the portal there, and its seal is near (seal_home)
+        return None
     for _ in range(PORTAL_TRIES):
         await recover_before_pull(io)   # a hit ends the channel
         spot = await where(io)
@@ -969,12 +980,11 @@ async def portal_home(io, state, shop):
         if left > 0:
             await io.sleep(left)
             continue
-        await io.say(PORTAL_WORDS)
         opened = io.now()
-        await io.sleep(PORTAL_CAST)
-        field = await portal_beside(io)
+        lines = await io.said_and_heard(PORTAL_WORDS, PORTAL_CAST)
+        field = await portal_look(io, 'field')
         if not field:
-            why = 'the channel was broken off or refused'
+            why = 'the channel was broken off or refused: ' + portal_said(lines)
             continue
         travel['portal_at'] = opened
         await step_on(io, field, STEP_TRIES)
@@ -982,7 +992,7 @@ async def portal_home(io, state, shop):
         if at and in_line(at, (shop['x'], shop['y'])) <= PORTAL_FAR and at[2] == shop['z']:
             moved_to(io, at)
             travel['portal_misses'] = 0
-            return {'spot': spot, 'at': opened, 'back': await portal_beside(io)}
+            return {'spot': spot, 'at': opened, 'back': await portal_look(io, 'back')}
         why = 'the portal beside the bot did not take it: it stands at %s' % (at,)
     travel['portal_misses'] += 1
     travel_no(state, 'town portal', why)
@@ -1009,6 +1019,16 @@ async def portal_back(io, ex, state, t, pair):
     return None
 
 
+async def seal_home(io, ex, state, t, shop, record, held):
+    """to town by a waypoint seal when no portal opened, or from a camp. -> True when it rode; never when the mana does not pay for the way to the seal"""
+    here = await where(io)
+    home = dict(t, kind='spot', x=shop['x'], y=shop['y'], z=shop['z'], n='Shop')
+    plan = await seal_plan(state, here, (home['x'], home['y'], home['z']), t.get('act_index')) if here else None
+    if not plan or held and trip_blocked(t, bot_of(io), here, {'x': plan[0]['at'][0], 'y': plan[0]['at'][1]}, held, record):
+        return False
+    return await seal_ride(io, ex, state, home)
+
+
 async def town_trip(io, ex, state, t, shop, record, held=None):
     """camp_supplies with the way there and back of a player: by the Town Portal and back through it, else by a waypoint, else on foot. A bot whose
     portal did not open and whose potions do not pay for the walk buys nothing and goes on (record['before'] is what it holds)"""
@@ -1018,6 +1038,14 @@ async def town_trip(io, ex, state, t, shop, record, held=None):
     shop = {k: v for k, v in shop.items() if k != 'portal'}
     pair = await portal_home(io, state, shop)
     if not pair:
+        if not io.alive() or fled_since(io, began):
+            return 'fled' if io.alive() else 'gone'
+        if await seal_home(io, ex, state, t, shop, record, held):
+            record['travel'] = {'home': 'waypoint'}
+            how = await camp_supplies(io, ex, state, shop, record)
+            if how == 'foot' and io.alive() and not fled_since(io, began):
+                record['travel']['back'] = 'waypoint' if await seal_ride(io, ex, state, t) else 'foot'
+            return how
         if not io.alive() or fled_since(io, began):
             return 'fled' if io.alive() else 'gone'
         here = await where(io)
@@ -1576,7 +1604,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
                 record['departure_shortfall'] = missing
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
-    check = move == 'hunt' and not departure and travel_check(state, shop)
+    check = move == 'hunt' and not departure and travel_check(state, shop) and not await portal_look(io)   # past the camp: the portal opens there
     if check:
         move, first_gear = 'trip', False
         state['travel']['checks'] = state['travel'].get('checks', 0) + 1

@@ -3984,6 +3984,14 @@ do
 	fgrid["5001,60,7"] = {aid = H.PORTAL_AID}
 	talks["!tester"].onSay(jt, "!tester", "journey #307")
 	check(last(jt):find('"zone":"other"', 1, true) and last(jt):find('"portal":{"x":5001', 1, true), "journey state at a hunt: the town portal beside the bot")
+	check(not last(jt):find('"town"', 1, true), "journey: a portal of somebody else is not the tester's own pair")
+	local savedTown = ChaosTownPortal
+	function jt:getGuid() return 7001 end
+	ChaosTownPortal = {pairs = {[jt:getGuid()] = {field = {x = 5001, y = 60, z = 7}, back = {x = 51, y = 50, z = 7}, owner = 1}}}
+	talks["!tester"].onSay(jt, "!tester", "journey #308")
+	check(last(jt):find('"town":{"back":{"x":51,"y":50,"z":7},"field":{"x":5001,"y":60,"z":7}}', 1, true), "journey: both sides of the tester's own pair: " .. last(jt))
+	ChaosTownPortal = savedTown
+	check(HELPER_VERSION >= 100, "the helper is version 100 or later (O1266: the tester's own Town Portal pair)")
 	wolf.pos = {x = 5003, y = 60, z = 7}
 	talks["!tester"].onSay(jt, "!tester", "journey #310")
 	check(last(jt):find('"monster":{"dist":3,"level":5,"name":"wolf"', 1, true) and last(jt):find('"crowd":1', 1, true) and not last(jt):find('"hot"', 1, true),

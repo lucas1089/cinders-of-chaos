@@ -5420,17 +5420,25 @@ class TravelBot(RoadBag):
         self.open.add(zid)
         return {'action': 'msg', 'data': {'ok': True, 'text': 'x'}}
 
-    async def say(self, text, kind=1):
+    def camp(self):
+        """the protection zone round a zone's start and the temple"""
+        return any(p[2] == self.pos[2] and W.cheb(p, self.pos) <= 8 for p in [_TEMPLE] + [s for c in _marks['starts'].values() for s in c])
+
+    async def said_and_heard(self, text, wait=1.5, kind=1):
         self.casts.append(self.clock)
+        at, self.clock = self.clock, self.clock + wait
+        if self.camp():
+            return ['You are already in a protection zone.']
         if self.hits:
             self.hits -= 1
-        else:
-            self.portal, self.back = ((self.pos[0] + 1, self.pos[1], self.pos[2]), self.pos, self.clock), (40175, 41350, 7)
+            return ['You were hit: the portal fizzles.', '[tester-helper] a portal']
+        self.portal, self.back = ((self.pos[0] + 1, self.pos[1], self.pos[2]), self.pos, at), (40175, 41350, 7)
+        return ['A portal to your temple opened beside you.']
 
     async def helper(self, command, kind, wait=4.0):
         if command == 'journey':
-            p = next((p for p in (self.portal and self.portal[0], self.back) if p and p[2] == self.pos[2] and W.cheb(p, self.pos) <= 4), None)
-            return {'pos': list(self.pos), 'portal': dict(zip('xyz', p)) if p else None}
+            pair = {'field': dict(zip('xyz', self.portal[0])), 'back': dict(zip('xyz', self.back))} if self.portal else None
+            return {'pos': list(self.pos), 'pz': self.camp(), 'town': pair}
         return await super().helper(command, kind, wait)
 
     async def shop_here(self, name, order, names=None):
@@ -5518,8 +5526,13 @@ _b, _st = _low(hits=2), travelling()
 eq((road_to(_b, _grael, _st)[0], len(_b.casts), _by(_st)), ('foot', 3, [('portal', True, False)]), 'the third cast opens it')
 _b, _st = _low(hits=10 ** 6), travelling()
 _how, _rec, _ = road_to(_b, _grael, _st)
+eq((_how, _by(_st)[:2], _rec['restocks'][0]['travel']), ('foot', [('waypoint', 'city:brenmoor', False), ('waypoint', 'vilas', True)], {'home': 'waypoint', 'back': 'waypoint'}),
+   'no portal: to town and back by the waypoints')
+_b, _st = _low(hits=10 ** 6, blank=('brenmoor', 'chamas', 'campos', 'minas', 'vilas', 'fortaleza')), travelling()
+_how, _rec, _ = road_to(_b, _grael, _st)
 eq((_how, _by(_st), len(_b.casts) <= W.PORTAL_TRIES ** 2, _b.pos[:2]), ('foot', [], True, (40895, 42266)), 'no portal at all: on foot, %d casts' % len(_b.casts))
 _text = W.travel_text(W.travel_fold(_st))
+ok('You were hit: the portal fizzles.' in _text, "the server's answer is in the report")
 ok('0 trip(s) by Town Portal' in _text and 'town portal: the channel' in _text, 'the report: ' + _text)
 # the switch of the short live run: two trips from the first hunt with a full bag, one back through the portal and one by a waypoint; off: none
 for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('waypoint', 'minas', False)]), ('0', [])):
@@ -5528,6 +5541,9 @@ for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('w
         _b, _st = TravelBot(_MINAS, (300, 1200), 90000, ('campos', 'minas')), travelling(('campos', 'minas'))
         saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
         try:
+            asyncio.run(W.credit_supplies(_b, _b, _st, _mines, {}, None, here=_b.pos))
+            eq((_b.pos, _b.casts, _by(_st)), (_MINAS, [], []), 'no trip from the camp of the zone, a protection zone')
+            _b.pos = (_MINAS[0] + 30, _MINAS[1], 7)
             for _ in range(3):
                 _got = asyncio.run(W.credit_supplies(_b, _b, _st, _mines, {}, None, here=_b.pos))
         finally:
@@ -5535,6 +5551,15 @@ for _on, _want in (('1', [('portal', True, False), ('portal', False, False), ('w
     finally:
         os.environ.pop(W.TRAVEL_CHECK, None)
     eq((_got[0], _by(_st)), ('foot', _want), 'the travel check: ' + _on)
+# the live run of 2026-12-29 (03:09): the server refuses the portal in the camp of a zone ("You are already in a protection zone."): by its seal, no cast
+_b, _st, _rec = TravelBot(_MINAS, (300, 200), 90000, ('campos', 'minas')), travelling(('campos', 'minas')), {}
+saved, W.continuous_leg = W.continuous_leg, RoadBag.walk
+try:
+    _how = asyncio.run(W.town_trip(_b, _b, _st, _mines, dict(_VEYRA, portal=True), _rec, (300, 200)))
+finally:
+    W.continuous_leg = saved
+eq((_how, _b.casts, _by(_st), _rec['travel'], _st['travel']['refused']),
+   ('foot', [], [('waypoint', 'city:brenmoor', False), ('waypoint', 'minas', False)], {'home': 'waypoint', 'back': 'waypoint'}, []), 'from a camp by its waypoint')
 # beside the shop it walks, and a bot without the travel record is as before
 eq([bool((W.town_shop(_VEYRA, at, s) or {}).get('portal')) for at, s in ((_TEMPLE, travelling()), (_MINAS, travelling()), (_MINAS, {}), (None, travelling()))],
    [False, True, False, False], 'the portal is for a far shop')

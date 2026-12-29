@@ -3157,6 +3157,9 @@ function H.journeyAnswer(probe, extra)
 		for _, k in ipairs({"gate", "portal", "spot"}) do
 			out[k] = xyz(probe[k])
 		end
+		if type(probe.town) == "table" then
+			out.town = {field = xyz(probe.town.field), back = xyz(probe.town.back)}
+		end
 		local l = probe.locker
 		if type(l) == "table" then
 			out.locker = {x = l.x, y = l.y, z = l.z, cid = l.cid, sp = l.sp, spot = xyz(l.spot)}
