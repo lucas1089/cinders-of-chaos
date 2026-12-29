@@ -75,6 +75,12 @@ local function textOf(w)
   return t ~= nil and tostring(t) or ''
 end
 
+local function translateLabel(text)
+  local label, delay = text:match('^(.-: )(%d+) ms$')
+  if delay then return tr(label .. '%d ms', tonumber(delay)) end
+  return tr(text)
+end
+
 local function pageWidget(key)
   if not alive(window) or not PAGE[key] then return nil end
   return window:recursiveGetChildById(PAGE[key])
@@ -113,7 +119,7 @@ local function refreshOne(b)
   if b.kind == 'preview' then return drawNumberPreview(b) end
   if b.kind == 'check' then
     m:setChecked(src:isChecked())
-    m:setText(textOf(src))
+    m:setText(translateLabel(textOf(src)))
   elseif b.kind == 'range' then
     m:setValue(src:getValue())
   elseif b.kind == 'select' then
@@ -122,10 +128,10 @@ local function refreshOne(b)
   elseif b.kind == 'input' then
     if m:getText() ~= textOf(src) then m:setText(textOf(src)) end
   elseif b.kind == 'button' then
-    m:setText(textOf(src))
+    m:setText(translateLabel(textOf(src)))
   end
   m:setEnabled(src:isEnabled())
-  if b.label and alive(b.label) and alive(b.labelBase) then b.label:setText(textOf(b.labelBase)) end
+  if b.label and alive(b.label) and alive(b.labelBase) then b.label:setText(translateLabel(textOf(b.labelBase))) end
 end
 
 local function refreshPage(key)
@@ -160,10 +166,10 @@ local function makeRow(key, r, parent, list)
     local src = c.widget
     local style = c.kind == 'select' and 'SetComboRow' or c.kind == 'range' and 'SetSliderRow' or 'SetEditRow'
     local row = g_ui.createWidget(style, parent)
-    row.label:setText(r.label and r.label.text or '')
+    row.label:setText(translateLabel(r.label and r.label.text or ''))
     local ctl = row.control
     if c.kind == 'select' then
-      for _, text in ipairs(c.options or {}) do ctl:addOption(text) end
+      for _, text in ipairs(c.options or {}) do ctl:addOption(tr(text)) end
       if src.currentIndex then ctl:setCurrentIndex(src.currentIndex, true) end
       ctl.onOptionChange = function(w)
         if syncing then return end
@@ -200,7 +206,7 @@ local function makeRow(key, r, parent, list)
   elseif r.kind == 'check' then
     local src = r.item.widget
     local box = g_ui.createWidget('SetCheck', parent)
-    box:setText(r.item.text or '')
+    box:setText(translateLabel(r.item.text or ''))
     box:setChecked(src:isChecked())
     box.onCheckChange = function(_, checked)
       if syncing then return end
@@ -215,7 +221,7 @@ local function makeRow(key, r, parent, list)
   elseif r.kind == 'button' then
     local src = r.item.widget
     local row = g_ui.createWidget('SetButtonRow', parent)
-    row.button:setText(r.item.text or '')
+    row.button:setText(translateLabel(r.item.text or ''))
     row.button.onClick = function()
       if src:isEnabled() and src.onClick then signalcall(src.onClick, src) end
       afterChange(key)
@@ -224,7 +230,7 @@ local function makeRow(key, r, parent, list)
     bind(list, 'button', src, row.button)
   elseif r.kind == 'text' or r.kind == 'para' then
     local label = g_ui.createWidget(r.kind == 'text' and 'SetText' or 'SetPara', parent)
-    label:setText(r.item.text or '')
+    label:setText(translateLabel(r.item.text or ''))
     if tip then label:setTooltip(tip) label:setPhantom(false) end
     list[#list + 1] = { kind = 'label', base = r.item.widget, mirror = label, label = label, labelBase = r.item.widget }
   elseif r.kind == 'sep' then

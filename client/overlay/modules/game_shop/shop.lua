@@ -673,7 +673,7 @@ local function addRailEntry(entry)
   end
   w.railKey = entry.key
   local label = entry.kind == 'home' and tr('Home') or tr(entry.name)
-  w.name:setText(label)
+  w.name:setText(entry.name == 'This week' and tr('Weekly') or label)
   w:setTooltip(label)
   if entry.size then w.count:setText(tostring(entry.size)) end
   -- the weekly rotation ("This week"): the timer replaces the count (refreshed every 30 s while the store is open)
