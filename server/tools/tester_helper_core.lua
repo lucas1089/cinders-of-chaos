@@ -210,6 +210,168 @@ function H.storyWalk()
 	return env("LT_ONLY") == "story" or (env("LT_STORY_ACT") or "") ~= ""
 end
 
+-- O1307: what a story bot of Acts II to VI wears at its first login, one fixed set per act and class: the gear an ordinary player has at the end
+-- of the act before. Each piece is the strongest one 740 kills an act (the mean of the nine Act I bots of run 52575354806) are expected to drop
+-- at least once from the ordinary monsters of the acts before (monster files plus the rows of chaos_class_loot.lua and chaos_gear_sets.lua, no
+-- boss), that the class may wear at the act's first level; of equals the commonest. Plain pieces, no modifier. The story itself pays orbs and
+-- gold, no gear. A slot without a row had no piece to expect (boots in Acts II and III).
+-- {slot, item id, level it asks for, item level, name} -- the monsters that drop it most, with the hunting level of the first
+H.ACT_KITS = {
+	[2] = {
+		Warrior = {
+			{"weapon", 15647, 48, 73, "drownkin squelcher"}, -- Werebear, Giant Spider, Werewolf (Act I), level 73
+			{"offhand", 2510, 0, 70, "plate shield"}, -- Werewolf (Act I), level 70
+			{"helmet", 2457, 0, 48, "steel helmet"}, -- Giant Spider (Act I), level 48
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 2647, 0, 48, "plate legs"} -- Giant Spider, Werewolf (Act I), level 48
+		},
+		Ranger = {
+			{"weapon", 21690, 70, 73, "triple bolt crossbow"}, -- Werebear, Werewolf, Sludgebrass Bandit (Act I), level 73
+			{"offhand", 27651, 50, 73, "thornhide quiver"}, -- Werebear, Giant Spider, Werewolf (Act I), level 73
+			{"helmet", 2457, 0, 48, "steel helmet"}, -- Giant Spider (Act I), level 48
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 2647, 0, 48, "plate legs"} -- Giant Spider, Werewolf (Act I), level 48
+		},
+		Mystic = {
+			{"weapon", 18411, 65, 73, "muck rod"}, -- Werebear, Werewolf, Sludgebrass Bandit (Act I), level 73
+			{"offhand", 8902, 50, 73, "spellbook of mind control"}, -- Werebear, Giant Spider, Werewolf (Act I), level 73
+			{"helmet", 2457, 0, 48, "steel helmet"}, -- Giant Spider (Act I), level 48
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 2647, 0, 48, "plate legs"} -- Giant Spider, Werewolf (Act I), level 48
+		}
+	},
+	[3] = {
+		Warrior = {
+			{"weapon", 26759, 100, 158, "blightwoven sword"}, -- Grimeleech, Black Dragon, Demon Outcast (Act II), level 158
+			{"offhand", 2520, 0, 158, "demon shield"}, -- Grimeleech, Demon Outcast (Act II), level 158
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 2647, 0, 48, "plate legs"} -- Giant Spider, Werewolf (Act I), level 48
+		},
+		Ranger = {
+			{"weapon", 8852, 100, 158, "the devileye"}, -- Grimeleech, Grim Reaper, Demon Outcast (Act II), level 158
+			{"offhand", 27696, 120, 126, "splitwind quiver"}, -- Demon Outcast, Grimeleech, Grim Reaper (Act II), level 126
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 2647, 0, 48, "plate legs"} -- Giant Spider, Werewolf (Act I), level 48
+		},
+		Mystic = {
+			{"weapon", 26757, 100, 158, "venom rod"}, -- Grimeleech, Black Dragon, Grim Reaper (Act II), level 158
+			{"offhand", 8918, 80, 158, "spellbook of dark mysteries"}, -- Grimeleech, Black Dragon, Demon Outcast (Act II), level 158
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 24741, 0, 73, "fur armor"}, -- Werebear (Act I), level 73
+			{"legs", 7894, 40, 158, "magma legs"} -- Grimeleech, Werelioness (Act II), level 158
+		}
+	},
+	[4] = {
+		Warrior = {
+			{"weapon", 28712, 220, 267, "candy axe"}, -- Seraphiel, Hellflayer, Guardian of Tales (Act III), level 267
+			{"offhand", 25382, 0, 158, "rift shield"}, -- Grimeleech (Act II), level 158
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"legs", 2647, 0, 48, "plate legs"}, -- Giant Spider, Werewolf (Act I), level 48
+			{"boots", 11240, 70, 200, "guardian boots"} -- Azure Guard (Act III), level 200
+		},
+		Ranger = {
+			{"weapon", 8852, 100, 233, "the devileye"}, -- Hellflayer, Guardian of Tales (Act III), level 233
+			{"offhand", 27686, 200, 267, "blightroot quiver"}, -- Seraphiel, Hellflayer, Brontosaurus (Act III), level 267
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"legs", 2647, 0, 48, "plate legs"}, -- Giant Spider, Werewolf (Act I), level 48
+			{"boots", 11240, 70, 200, "guardian boots"} -- Azure Guard (Act III), level 200
+		},
+		Mystic = {
+			{"weapon", 26757, 100, 217, "venom rod"}, -- Brontosaurus, Azure Guard, Shadowreaper (Act III), level 217
+			{"offhand", 16112, 150, 267, "spellbook of ancient arcana"}, -- Seraphiel, Hellflayer, Guardian of Tales (Act III), level 267
+			{"helmet", 2475, 0, 125, "warrior helmet"}, -- Bone Warrior (Act II), level 125
+			{"armor", 2656, 0, 192, "blue robe"}, -- Giant Hornet (Act III), level 192
+			{"legs", 7894, 40, 158, "magma legs"}, -- Grimeleech, Werelioness (Act II), level 158
+			{"boots", 7886, 35, 267, "terra boots"} -- Seraphiel (Act III), level 267
+		}
+	},
+	[5] = {
+		Warrior = {
+			{"weapon", 28102, 300, 343, "embersage sword"}, -- Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV), level 343
+			{"offhand", 2514, 0, 343, "mastermind shield"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"legs", 11304, 0, 267, "jadefen legs"}, -- Bonecleaver (Act IV), level 267
+			{"boots", 2645, 0, 326, "steel boots"} -- Elder Bloodjaw (Act IV), level 326
+		},
+		Ranger = {
+			{"weapon", 29479, 300, 343, "water pyrarch arbalest"}, -- Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV), level 343
+			{"offhand", 27676, 250, 277, "bonewhisper quiver"}, -- Cursed Book, Sagittarius, Bonecleaver (Act IV), level 277
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 2472, 0, 200, "magic plate armor"}, -- Azure Guard, Hellflayer (Act III), level 200
+			{"legs", 11304, 0, 267, "jadefen legs"}, -- Bonecleaver (Act IV), level 267
+			{"boots", 2645, 0, 326, "steel boots"} -- Elder Bloodjaw (Act IV), level 326
+		},
+		Mystic = {
+			{"weapon", 29489, 300, 343, "water pyrarch rod"}, -- Rotten Corpse-grub, Krulmash, Elder Bloodjaw (Act IV), level 343
+			{"offhand", 22424, 250, 277, "umbral master spellbook"}, -- Cursed Book, Sagittarius, Bonecleaver (Act IV), level 277
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 7899, 50, 262, "magma coat"}, -- Burning Book (Act IV), level 262
+			{"legs", 7894, 40, 158, "magma legs"}, -- Grimeleech, Werelioness (Act II), level 158
+			{"boots", 2645, 0, 326, "steel boots"} -- Elder Bloodjaw (Act IV), level 326
+		}
+	},
+	[6] = {
+		Warrior = {
+			{"weapon", 28373, 350, 436, "moist sword"}, -- Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V), level 436
+			{"offhand", 2514, 0, 343, "mastermind shield"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 2472, 0, 436, "magic plate armor"}, -- Hellhunter Pyrarch (Act V), level 436
+			{"legs", 11304, 0, 267, "jadefen legs"}, -- Bonecleaver (Act IV), level 267
+			{"boots", 2646, 0, 436, "golden boots"} -- Hellhunter Pyrarch (Act V), level 436
+		},
+		Ranger = {
+			{"weapon", 28378, 350, 436, "moist crossbow"}, -- Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V), level 436
+			{"offhand", 27695, 350, 436, "cinderflight quiver"}, -- Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V), level 436
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 2472, 0, 436, "magic plate armor"}, -- Hellhunter Pyrarch (Act V), level 436
+			{"legs", 11304, 0, 267, "jadefen legs"}, -- Bonecleaver (Act IV), level 267
+			{"boots", 2646, 0, 436, "golden boots"} -- Hellhunter Pyrarch (Act V), level 436
+		},
+		Mystic = {
+			{"weapon", 28376, 350, 436, "moist wand"}, -- Hellhunter Pyrarch, Infernal Phantom, Infernal Demon (Act V), level 436
+			{"offhand", 22424, 250, 277, "umbral master spellbook"}, -- Cursed Book (Act IV), level 277
+			{"helmet", 5741, 0, 343, "skull helmet"}, -- Rotten Corpse-grub (Act IV), level 343
+			{"armor", 7899, 50, 262, "magma coat"}, -- Burning Book (Act IV), level 262
+			{"legs", 7896, 40, 313, "glacier kilt"}, -- Krulmash (Act V), level 313
+			{"boots", 2646, 0, 436, "golden boots"} -- Hellhunter Pyrarch (Act V), level 436
+		}
+	}
+}
+H.ACT_KIT_LEVEL = {[2] = 80, [3] = 180, [4] = 240, [5] = 300, [6] = 365} -- the level the bots of the act start at (tester_worldwalk.py story_start)
+
+-- the act whose set a bot of this run gets (LT_STORY_ACT 2 to 6 of the story walk), or nil: the prologue and Act I keep their start
+function H.kitAct()
+	local act = H.storyWalk() and tonumber(os.getenv("LT_STORY_ACT") or "")
+	return act and H.ACT_KITS[act] and act or nil
+end
+
+-- nil when the class may wear the item at the level by the server's own rules (data/lib/chaos_equip_rules.lua; an id without a rule is free),
+-- else the reason
+function H.kitRefused(rules, id, class, level)
+	local r = type(rules) == "table" and type(rules.rules) == "table" and rules.rules[id]
+	if type(r) ~= "table" then
+		return nil
+	end
+	if (tonumber(level) or 0) < (tonumber(r[1]) or 0) then
+		return "asks for level " .. tostring(r[1])
+	end
+	local set = (tonumber(r[2]) or 0) > 0 and rules.sets and rules.sets[r[2]]
+	if not set then
+		return nil
+	end
+	for _, name in ipairs(set) do
+		if name == class then
+			return nil
+		end
+	end
+	return "not for a " .. tostring(class)
+end
+
 -- a story bot's potion: the stock potion it bought while one is left, then the kit's Everfull flask (tier 1 heals far less than a
 -- potion of its level, and it never runs out)
 function H.storyPotion(line, everfull, count, level, stockId)

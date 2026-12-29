@@ -544,6 +544,64 @@ do
 		end
 		env = {}
 		eq(select(3, starter("Warrior", 15, 8602, 2525)), nil, "not a story run: as before")
+		do -- O1307: the fixed set of Acts II to VI
+			local need = {} -- the level the game's own loot table gives each weapon, quiver and book
+			for _, list in pairs(dofile("data/lib/chaos_class_loot.lua").bases) do
+				for _, b in ipairs(list) do need[b[1]] = b[2] end
+			end
+			local SLOTS = {"weapon", "offhand", "helmet", "armor", "legs", "boots"}
+			for act = 2, 6 do
+				for _, class in ipairs({"Warrior", "Ranger", "Mystic"}) do
+					local rows, at, last = H.ACT_KITS[act][class], class .. " act " .. act, 0
+					for _, r in ipairs(rows) do
+						local pos = 0
+						for i, s in ipairs(SLOTS) do if s == r[1] then pos = i end end
+						check(pos > last, at .. ": each slot once, the weapon before the off hand: " .. r[1])
+						last = pos
+						check(r[3] <= H.ACT_KIT_LEVEL[act], at .. ": " .. r[5] .. " is for the level")
+						check(r[1] ~= "weapon" or need[r[2]] == r[3], at .. ": the weapon is one of chaos_class_loot.lua at its level")
+						check(not need[r[2]] or need[r[2]] == r[3], at .. ": the level of " .. r[5])
+					end
+					check(#rows >= 5, at .. ": weapon, off hand, helmet, armour and legs")
+				end
+			end
+			local crafting = ChaosCrafting
+			ChaosCrafting = {createItem = function(id, rarity, level) local it = item(id); it.rarity, it.il, it.remove = rarity, level, function() end return it end}
+			local function dress(act, class, left, right, fits)
+				env = {LT_MODE = "worldwalk", LT_STORY_ACT = act}
+				local p, bag = starter(class, H.ACT_KIT_LEVEL[tonumber(act)] or 15, left, right, fits)
+				p.getName = function() return "Tester Set" end
+				for s, it in pairs(p.slots) do it.remove = function() p.slots[s] = nil end end
+				T.supply["Tester Set"] = {set = T.actKit(p, bag)}
+				return p, T.supply["Tester Set"].set, T.kitNow(p)
+			end
+			for _, c in ipairs({{"Warrior", 8602, 2525}, {"Ranger", 2456, nil}, {"Mystic", 2190, 2175}}) do
+				local p, set, now = dress("4", c[1], c[2], c[3])
+				eq(#set.rows, 6, c[1] .. " in act IV: six pieces")
+				for i, r in ipairs(H.ACT_KITS[4][c[1]]) do
+					local it = p.slots[T.KIT_SLOTS[r[1]]]
+					check(it and it.id == r[2] and it.rarity == 0 and it.il == r[4], c[1] .. ": " .. r[5] .. " worn, plain, at its item level")
+					check(set.rows[i][4] == nil and now.rows[i][4] == r[2], c[1] .. ": told as worn")
+				end
+				p.slots[CONST_SLOT_RIGHT] = nil
+				eq(T.kitNow(p).rows[2][4], 0, c[1] .. ": a piece that is gone is told as gone")
+			end
+			local _, set, now = dress("4", "Warrior", 8602, 2525, false)
+			check(set.rows[1][4] == "refused (9)" and now.rows[1][4] == 0 and now.rows[1][5] == "refused (9)", "a refused piece: said with the reason")
+			_, set = dress("4", "Thief", 8602, 2525)
+			eq(set.why, "no set for a Thief", "a class without a set is said")
+			for _, act in ipairs({"0", "1", "7", ""}) do
+				local p, none, told = dress(act, "Warrior", 8602, 2525)
+				check(none == nil and told == nil and p.slots[CONST_SLOT_LEFT].id == (act == "1" and 8601 or 8602), "act '" .. act .. "': the start as before")
+			end
+			local rules = {sets = {{"Mystic"}}, rules = {[5] = {50, 1}, [6] = {0, 0}}}
+			eq(H.kitRefused(rules, 5, "Mystic", 50), nil, "rules: class and level fit")
+			eq(H.kitRefused(rules, 5, "Mystic", 49), "asks for level 50", "rules: too low")
+			eq(H.kitRefused(rules, 5, "Warrior", 80), "not for a Warrior", "rules: another class")
+			eq(H.kitRefused(rules, 6, "Warrior", 1), nil, "rules: every class")
+			eq(H.kitRefused(nil, 5, "Warrior", 1), nil, "no rule file: the engine decides")
+			ChaosCrafting, T.supply["Tester Set"] = crafting, nil
+		end
 		ItemType, Game, RetentionLootCore, ChaosRetentionLootConfig, ChaosUniqueByName, ChaosMakeUnique = saved.IT, saved.G, saved.C, saved.cfg, saved.by, saved.mk
 		ITEM_ATTRIBUTE_ATTACK, RETURNVALUE_NOERROR = saved.atk, saved.ok
 	end

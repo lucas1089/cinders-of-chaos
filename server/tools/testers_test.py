@@ -428,9 +428,9 @@ eq((b2.cid, T.ONLINE.get(268435999)), (268435999, b2), 'the creature id from the
 b2.read(b'\x8c' + struct.pack('<I', 268435999) + b'\x37')
 
 # O1303: one console line at the first login; with --need-unique a bot without the expected unique stops the run
-def _login_bot(need, *infos):
+def _login_bot(need, *infos, kit=False):
     args, res1 = A(), T.Results(1)
-    args.need_unique = need
+    args.need_unique, args.need_kit = need, kit
     b = T.TesterBot(7, dict(bot), args, 1, res1, {'rotation': [], 'heal': None})
     b.clock = {'stop': False}
     with contextlib.redirect_stdout(io.StringIO()) as said:
@@ -450,12 +450,22 @@ _said, _stop, _n = _login_bot(True, None)
 eq(('not told by the helper' in _said, _stop), (True, True), 'a helper that never answers is no proof: the run stops')
 _said, _stop, _n = _login_bot(False, _without)
 eq((_said.startswith('bot login: '), _stop, _n), (True, False, 0), 'without --need-unique the line is only told')
+_ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
+_said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
+eq(('complete: yes' in _said, _stop, _n), (True, False, 0), 'the whole set of the act: the run goes on')
+for _info in ({'set': dict(_ks, rows=[['weapon', 26757, 'venom rod', 2190]])}, {}, None):
+    _said, _stop, _n = _login_bot(False, _info, kit=True)
+    eq((_said.startswith('bot login FAIL: '), _stop, _n), (True, True, 1), 'a piece missing, no set or no helper: the run stops: %s' % _info)
 for _argv, _good in ((['--worldwalk', '--only', 'story', '--closed'], True), (['--worldwalk', '--only', 'foot', '--closed'], False), (['--closed'], False)):
     try:
         T.parse(['run', '--server-dir', '/s', '--key-file', '/k', '--need-unique'] + _argv)
         eq(_good, True, '--need-unique with ' + ' '.join(_argv))
     except SystemExit as _e:
         eq((_good, '--need-unique' in str(_e)), (False, True), '--need-unique refused with ' + ' '.join(_argv))
+    try:
+        eq((T.parse(['run', '--server-dir', '/s', '--key-file', '/k', '--need-kit'] + _argv).need_kit, _good), (True, True), '--need-kit with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_good, '--need-kit' in str(_e)), (False, True), '--need-kit refused with ' + ' '.join(_argv))
 eq(b2.health, 55, 'and its health packets are read')
 T.ONLINE.pop(268435999, None)
 eq(res.d['deaths'], 1, 'the death text after the window is the same death')

@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 103
+HELPER_VERSION = 104
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -252,6 +252,20 @@ function T.hand(player)
 	return {id = 0, unique = false}
 end
 
+-- O1307: the set of the act (H.ACT_KITS) as the bot wears it now: {act, rows = {{slot, id, name, id worn now, why}}}; nil when the run gives none
+function T.kitNow(player)
+	local kit = (T.supply[player:getName()] or {}).set
+	if not kit then
+		return nil
+	end
+	local rows = {}
+	for i, r in ipairs(kit.rows) do
+		local item = player:getSlotItem(T.KIT_SLOTS[r[1]])
+		rows[i] = {r[1], r[2], r[3], item and item:getId() or 0, r[4]}
+	end
+	return {act = kit.act, why = kit.why, rows = rows}
+end
+
 local function info(player)
 	local voc = player:getVocation()
 	local data = {cid = player:getId(), level = player:getLevel(), voc = voc and voc:getId() or nil, pos = posOf(player:getPosition()), -- O685: the class changes in a run (ascension)
@@ -300,6 +314,8 @@ local function info(player)
 	data.supply = T.supply[player:getName()]
 	local okH, hand = pcall(T.hand, player)
 	data.hand = okH and hand or nil
+	local okS2, set = pcall(T.kitNow, player)
+	data.set = okS2 and set or nil
 	tell(player, "info", data)
 end
 
@@ -5668,6 +5684,45 @@ function T.firstUnique(player, bag)
 	return out
 end
 
+T.KIT_SLOTS = {weapon = CONST_SLOT_LEFT, offhand = CONST_SLOT_RIGHT, helmet = CONST_SLOT_HEAD, armor = CONST_SLOT_ARMOR, legs = CONST_SLOT_LEGS,
+	boots = CONST_SLOT_FEET}
+
+-- O1307: a story bot of Acts II to VI wears the fixed set of its act and class (H.ACT_KITS) in place of the starter kit's pieces.
+-- -> {act, rows = {{slot, id, name, why not worn}}, why}, nil in any other run
+function T.actKit(player, bag)
+	local act = H.kitAct()
+	if not act then
+		return nil
+	end
+	local class = player:getVocation():getName()
+	local out = {act = act, rows = {}}
+	local rows = H.ACT_KITS[act][class]
+	if not rows then
+		out.why = "no set for a " .. tostring(class)
+		return out
+	end
+	local okR, rules = pcall(dofile, "data/lib/chaos_equip_rules.lua")
+	for _, slot in ipairs({CONST_SLOT_LEFT, CONST_SLOT_RIGHT}) do -- a two-handed starter weapon or a shield would refuse the new pair
+		local old = player:getSlotItem(slot)
+		if old then
+			old:remove()
+		end
+	end
+	for i, r in ipairs(rows) do
+		local slot, id, name = T.KIT_SLOTS[r[1]], r[2], r[5]
+		local why = H.kitRefused(okR and rules or nil, id, class, player:getLevel())
+		if not why then
+			local old = player:getSlotItem(slot)
+			if old then
+				old:remove()
+			end
+			why = grantPiece(player, bag, slot, {id = id}, 0, r[4], false)
+		end
+		out.rows[i] = {r[1], id, name, why ~= "ok" and why or nil}
+	end
+	return out
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -5702,6 +5757,8 @@ local function supplies(player)
 	if supply then
 		local okW, weapon = pcall(T.firstUnique, player, bag)
 		supply.weapon = okW and weapon or not okW and {why = tostring(weapon)} or nil
+		local okS, set = pcall(T.actKit, player, bag)
+		supply.set = okS and set or not okS and {act = H.kitAct(), rows = {}, why = tostring(set)} or nil
 	end
 	for _, s in ipairs(SUPPLIES) do
 		if bag then
