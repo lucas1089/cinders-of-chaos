@@ -189,9 +189,27 @@ local function showRest(data)
 end
 
 -- ---------------------------------------------------------------- the window
+local function drawWaves()
+  local track = window:getChildById('waveTrack')
+  track:destroyChildren()
+  local marks = L.waveMarks(info)
+  if #marks == 0 then return end
+  local width = math.floor((track:getWidth() - (#marks - 1) * 4) / #marks)
+  if width < 10 then return end
+  for _, mark in ipairs(marks) do
+    local box = g_ui.createWidget('SlaughterWaveMark', track)
+    box:setWidth(width)
+    box:setTooltip(mark.tooltip)
+    box:getChildById('name'):setText(mark.text)
+    box:getChildById('bar'):setBackgroundColor(mark.state == 'boss' and '#ec8233'
+      or mark.state == 'stop' and '#4d4237' or '#2f2821')
+  end
+end
+
 local function drawWindow()
   if not window or not info then return end
   window:recursiveGetChildById('rules'):setText(L.rules(info))
+  drawWaves()
   window:getChildById('mineSolo'):setText(L.mine(info, 1))
   window:getChildById('mineGroup'):setText(L.mine(info, 2))
   local tabs = window:getChildById('tabs')

@@ -45,6 +45,26 @@ SlaughterRow < ChaosKitRow
     text-align: right
     phantom: true
 
+SlaughterWaveMark < UIWidget
+  height: 29
+
+  UIWidget
+    id: bar
+    anchors.top: parent.top
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 7
+    background-color: #2f2821
+
+  ChaosKitCaption
+    id: name
+    anchors.top: bar.bottom
+    anchors.left: parent.left
+    anchors.right: parent.right
+    height: 16
+    margin-top: 3
+    text-align: center
+
 SlaughterTab < ChaosKitTab
   width: 126
   padding: 0 4 0 4
@@ -71,7 +91,7 @@ ChaosKitMainWindow
     anchors.top: tabs.bottom
     anchors.left: ladderColumn.right
     anchors.right: parent.right
-    anchors.bottom: enter.top
+    anchors.bottom: waveTrack.top
     margin: 8 0 8 12
 
     ChaosKitHeading
@@ -81,6 +101,7 @@ ChaosKitMainWindow
       anchors.right: parent.right
       margin: 12 12 0 16
       font: chaos-splash-20px
+      height: 30
       !text: tr('Slaughtering Grounds')
 
     UILabel
@@ -181,6 +202,25 @@ ChaosKitMainWindow
     text-align: center
     height: 18
     !text: tr('Nobody is on this ladder yet.')
+
+  UIWidget
+    id: waveTrack
+    anchors.left: sceneTitleAnchor.left
+    anchors.right: parent.right
+    anchors.bottom: enter.top
+    margin-bottom: 10
+    height: 29
+    layout:
+      type: horizontalBox
+      spacing: 4
+
+  UIWidget
+    id: sceneTitleAnchor
+    anchors.left: ladderColumn.right
+    anchors.bottom: parent.bottom
+    margin-left: 12
+    size: 1 1
+    phantom: true
 
   ChaosKitPrimaryButton
     id: enter
