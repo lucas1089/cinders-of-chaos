@@ -235,7 +235,7 @@ ChaosKitMainWindow
       !text: tr('Your Tower Points: 0')
 
   // ------------------------------------------------------------- right column: how it works and the rewards
-  ChaosKitCard
+  ChaosActivityStage
     id: towerInformation
     anchors.top: parent.top
     anchors.left: rankPanel.right
@@ -251,15 +251,16 @@ ChaosKitMainWindow
       anchors.top: parent.top
       anchors.left: parent.left
       text-auto-resize: true
+      margin: 12 12 0 16
       !text: tr('Tower Information')
 
-    ChaosKitPanel
+    UIWidget
       id: descriptionFrame
       anchors.top: infoTitle.bottom
       anchors.left: parent.left
-      anchors.right: parent.right
+      anchors.right: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      margin-top: 6
+      margin: 4 0 8 10
 
     UIScrollArea
       id: descriptionScroll

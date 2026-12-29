@@ -1039,7 +1039,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Leave the Descent now with the rewards of the depth you reached."] = "Sair da Descent agora com as recompensas da profundidade alcançada.",
   ["Take the curse too"] = "Pegar a maldição também",
   ["The Ember Merchant"] = "O Mercador de Brasas",
-  ["Eight to twelve rooms of fire below the city. After each room choose one of three boons; take a curse for richer spoils. A fall ends your descent, the boss in the last hall ends it in glory. The deeper you go, the more you carry out."] = "De oito a doze salas de fogo embaixo da cidade. Depois de cada sala, escolha uma de três bênçãos; pegue uma maldição para espólios mais ricos. Uma queda termina sua descida, o chefe do último salão a termina em glória. Quanto mais fundo, mais você leva.",
+  ["Eight to twelve rooms below the city. After clearing a combat, elite or treasure room, choose one of three boons. Take a curse after combat or elite rooms for better spoils. A fall ends the run. Defeat the final boss to finish."] = "De oito a doze salas sob a cidade. Depois de limpar uma sala de combate, elite ou tesouro, escolha uma de três bênçãos. Aceite uma maldição após salas de combate ou elite para receber espólios melhores. Uma queda encerra a descida. Derrote o chefe final para concluir.",
   ["Forge Sigil"] = "Forjar Sigil",
   ["Forge an Ember Sigil: one more descent."] = "Forjar um Ember Sigil: mais uma descida.",
   -- game_descent/descentmath.lua
@@ -5624,6 +5624,7 @@ ChaosLocaleStrings['pt-BR'] = {
   ["Dungeon"] = "Dungeon",
   ["Waystone run"] = "Expedição de Waystone",
   ["Infinity Tower"] = "Infinity Tower",
+  ["Enter Tower at level 100 or higher, solo or in a group of up to 4.\n\nAll monsters on a floor appear together. Defeat them to reach the next floor. There is a boss every 10 floors and a reward every 5.\n\nEarn Tower Points and claim milestone rewards. The season's top 3 earn prize chests."] = "Entre na torre a partir do nível 100, sozinho ou em grupo de até 4.\n\nOs monstros do andar aparecem juntos. Derrote todos para avançar. Há um chefe a cada 10 andares e uma recompensa a cada 5.\n\nGanhe pontos da torre e resgate os prêmios dos marcos. Os 3 primeiros da temporada ganham baús.",
   ["World boss or invasion"] = "Chefe mundial ou invasão",
   ["Bounty contract"] = "Contrato de recompensa",
   ["Clear a dungeon."] = "Complete uma dungeon.",

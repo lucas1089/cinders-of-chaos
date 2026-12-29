@@ -400,6 +400,10 @@ local function snapDescription()
 end
 
 function setupDescription()
+  local backdrop = infinityTowerWindow:recursiveGetChildById('backdrop')
+  backdrop:setImageSource('/images/activities/stage/InfinityTower.png')
+  backdrop:setImageClip(rootWidget:getWidth() < 1100 and {x = 205, y = 126, width = 707, height = 316}
+    or {x = 0, y = 0, width = 912, height = 442})
   local descLabel = infinityTowerWindow:recursiveGetChildById('descriptionLabel')
   if not descLabel then return end
   -- the pitch of the wrapped text: two lines less one (TowerPanelPos.linePitch; measured unwrapped: the label may have
@@ -419,29 +423,7 @@ function setupDescription()
   end
   scheduleEvent(snapDescription, 1)
 
-  local text = [[[color=#ec8233]Welcome to the Infinity Tower![/color]
-
-The Infinity Tower is a solo challenge where you will face increasingly powerful waves of monsters. Push your limits and see how far you can go!
-
-[color=#ec8233]How It Works:[/color]
-- Pull the [color=#ec8233]lever[/color] to start the event and enter your exclusive instance.
-- Each floor has [color=#ec8233]3 waves[/color] of monsters that must be defeated.
-- After clearing all waves, you will earn [color=#ec8233]Tower Points[/color] and may choose to advance to the next floor or leave.
-- Difficulty [color=#ec8233]scales progressively[/color] with each new floor reached.
-
-[color=#ec8233]Rewards and Scoring:[/color]
-- Each completed floor grants [color=#ec8233]Experience immediately[/color].
-- You will also accumulate [color=#ec8233]Tower Points[/color] for every floor cleared.
-- Reaching Tower Point milestones will unlock [color=#ec8233]special rewards[/color] on the progress bar below.
-- Simply click the [color=#ec8233]"Claim"[/color] button to collect your exclusive rewards!
-- At the end of each season, the [color=#ec8233]top 3 players[/color] will receive the [color=#ec8233]"Top Rank Rewards"[/color] chests with exclusive prizes!
-
-[color=#ec8233]Important Rules:[/color]
-- If you die during the event, [color=#ec8233]you will not lose any level or skills[/color]. You will be healed and safely returned to the temple.
-- Your time is tracked! Try to reach [color=#ec8233]as high as possible in the shortest time[/color] to earn a spot on the Ranking (Top 10).
-- The Ranking updates [color=#ec8233]immediately[/color] whenever you beat your own record of [color=#ec8233]Highest Floor or Best Time[/color].
-
-[color=#ec8233]Tip:[/color] Prepare well before entering! Bring potions, proper equipment, and good luck!]]
+  local text = tr("Enter Tower at level 100 or higher, solo or in a group of up to 4.\n\nAll monsters on a floor appear together. Defeat them to reach the next floor. There is a boss every 10 floors and a reward every 5.\n\nEarn Tower Points and claim milestone rewards. The season's top 3 earn prize chests.")
 
   descLabel:parseColoredText(text, '#f0e4d0')
 end

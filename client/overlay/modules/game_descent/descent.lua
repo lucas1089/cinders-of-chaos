@@ -41,6 +41,17 @@ function showPage(key)
   if (key == 'offer' and not offer) or (key == 'shop' and not shopOpen) then key = 'info' end
   current = key
   applyPages()
+  if not window then return end
+  local w, h = rootWidget:getWidth(), rootWidget:getHeight()
+  local mobile = g_app.isMobile()
+  local width = current == 'info' and math.min(1160, w - 20) or math.min(640, w - 20)
+  local height = current == 'info' and math.min(620, h - 20) or math.min(mobile and 440 or 424, h - 20)
+  window:setRect({x = math.floor((w - width) / 2), y = math.floor((h - height) / 2), width = width, height = height})
+  if current == 'info' then
+    local backdrop = window:recursiveGetChildById('backdrop')
+    backdrop:setImageClip(w < 1100 and {x = 205, y = 126, width = 707, height = 316}
+      or {x = 0, y = 0, width = 912, height = 442})
+  end
 end
 
 local function openPage(key)
@@ -468,6 +479,7 @@ function init()
     offerWindow = window:getChildById('offerPage')
     shopWindow = window:getChildById('shopPage')
     infoWindow = window:getChildById('infoPage')
+  infoWindow:recursiveGetChildById('backdrop'):setImageSource('/images/activities/stage/EmberDescent.png')
     applyPages()
   end
   ProtocolGame.registerExtendedOpcode(OPCODE, handlers.opcode)
