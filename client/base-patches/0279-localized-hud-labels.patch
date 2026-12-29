@@ -20,11 +20,28 @@
    end
 --- a/modules/game_minimap/minimap.otui
 +++ b/modules/game_minimap/minimap.otui
-@@ -24,3 +24,6 @@
-     margin-top: 3
--    image-source: /images/game/minimap/mapview-label
-+    !text: tr('Map View')
+@@ -25,2 +25,5 @@
+     image-source: /images/game/minimap/mapview-label
 +    font: verdana-11px-rounded
-+    color: #bc8c60
++    color: #8d5a3a
 +    text-align: center
      phantom: true
+--- a/modules/game_minimap/minimap.lua
++++ b/modules/game_minimap/minimap.lua
+@@ -865,2 +865,12 @@
+   minimapWindow = g_ui.loadUI('minimap', m_interface.getRightPanel())
++  if ChaosLocale then
++    local title = minimapWindow:getChildById('title')
++    local function updateTitle(lang)
++      local translated = lang == 'pt-BR'
++      title:setImageSource(translated and '' or '/images/game/minimap/mapview-label')
++      title:setText(translated and tr('Map View') or '')
++    end
++    updateTitle(ChaosLocale.lang)
++    ChaosLocale.watch('minimap-title', updateTitle)
++  end
+   -- The right-hand controls are pinned to the top so vertical expansion only adds map
+@@ -1000,2 +1010,3 @@
+ function terminate()
++  if ChaosLocale then ChaosLocale.watch('minimap-title', nil) end
+   if minimapDownloadOperation then
