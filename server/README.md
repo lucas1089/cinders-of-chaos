@@ -12491,6 +12491,10 @@ aims at the bot too: it steps back at `STORY_SWARM` = 8, or at 3 with its pool a
 is hit, and takes no step on with three or more on it, except after `STORY_HOLDS` = 3 fights in a row that made them no fewer.
 Not covered: a stair that ends inside a nest, since the trail of a new floor is empty.
 
+**No Christmas event (O1301).** The matrix sets `UL_XMAS=off`: the run's own copy of `xmas_decor_config.lua` gets `C.mode = "off"`
+(`live_switches.py xmas SERVER_DIR off`), so the Christmas monsters, which the beta will not have, give no bot any experience. A run whose switch did
+not take stops. The game keeps its date window.
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".
