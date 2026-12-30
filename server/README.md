@@ -8036,7 +8036,9 @@ autoloot list is needed.
   `ChaosDeathKeep.beforeDrop(player, item, corpse)` first: every store-bound item (attribute `chaos_storebound`: the pouches,
   the Everfull Ration, the nemesis trophy; any copy of a pouch or ration item) leaves the dropping container for the
   character's inbox (attribute `chaos_death_kept`), its own contents stay in the drop; a store-bound item worn in a slot stays
-  there (its contents drop). At the next login a marked item moves to the backpack when it fits, else it stays in the inbox:
+  there (its contents drop). At the next login a marked item moves to the backpack when it has a free place and the character the
+  capacity, as a pile of its own, else it stays in the inbox (one try; the Inbox button of the Stash brings it). Until O1317 it always
+  stayed: no locker is open at a login, and without one the engine moves nothing out of the inbox (needs src-patch 0119):
   "Kept through your death: your Loot bag, Everfull ration (backpack)." (pt-BR too). So a store item is never lost and never
   looted by a killer, with or without a corpse, and it does not protect its contents. Fallback without the hook: the pouch
   leaves the corpse a moment later (`onDeath` + `addEvent`) and comes back, empty, at the next login (storage 7100109).
