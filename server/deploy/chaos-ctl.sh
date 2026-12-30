@@ -3660,13 +3660,118 @@ PY
       au_set "prep_commit=${head:0:7}" "prep_engine=$eng" "prep_android=$andr" "prep_admin=$admr"
       case "$eng $andr $admr" in
         *dispatched*)
-          au_set "prep_day=$today" "prep_result=dispatched" "prep_text=engine $eng; android $andr; admin $admr"
+          au_set "prep_day=$today" "prep_dispatch_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "prep_result=dispatched" "prep_text=engine $eng; android $andr; admin $admr"
           au_dm "Preparo (${head:0:7}): engine $eng; Android $andr; app admin $admr. A instalação vem no próximo server save." ;;
         *refused*)
-          au_set "prep_day=$today" "prep_result=failed" "prep_text=engine $eng; android $andr; admin $admr"
+          au_set "prep_day=$today" "prep_dispatch_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)" "prep_result=failed" "prep_text=engine $eng; android $andr; admin $admr"
           au_dm "Preparo (${head:0:7}) com recusa: engine $eng; Android $andr; app admin $admr." ;;
         *) au_set "prep_result=nothing" "prep_text=no build needed" ;;
       esac
+      return 0
+    }
+
+    # ---- O1320: check workflows dispatched in prep and notify Discord on failure or non-start (never blocks au_save)
+    au_wf_latest() {
+      local wf=$1 since=${2:-} code
+      code=$(au_api GET "/repos/$GH_REPO/actions/workflows/$wf/runs?per_page=10&branch=$AUBRANCH")
+      if [ "$code" != 200 ]; then
+        echo "unknown 0 - -"
+        return 0
+      fi
+      python3 -I - "$AUBODY" "$since" <<'PY' 2>/dev/null || echo "unknown 0 - -"
+from datetime import datetime, timedelta, timezone
+import json, sys
+
+def parse_iso(s):
+    if not s:
+        return None
+    try:
+        return datetime.strptime(s, '%Y-%m-%dT%H:%M:%SZ').replace(tzinfo=timezone.utc)
+    except ValueError:
+        return None
+
+data = json.load(open(sys.argv[1], encoding='utf-8'))
+since = parse_iso(sys.argv[2])
+cutoff = since - timedelta(seconds=60) if since else None
+runs = [r for r in (data.get('workflow_runs') or []) if isinstance(r, dict)]
+picked = None
+for r in runs:
+    created = parse_iso(r.get('created_at') or '')
+    if cutoff and created and created < cutoff:
+        continue
+    picked = r
+    break
+if picked is None:
+    print('missing 0 - -')
+    sys.exit(0)
+rid = picked.get('id') or 0
+status = str(picked.get('status') or '')
+conc = str(picked.get('conclusion') or '-')
+url = str(picked.get('html_url') or '-').replace(' ', '')
+if status != 'completed':
+    print('running %s %s %s' % (rid, conc, url))
+elif conc == 'success':
+    print('ok %s %s %s' % (rid, conc, url))
+else:
+    print('failed %s %s %s' % (rid, conc, url))
+PY
+    }
+
+    au_check_prep_builds() {
+      local today pday pat spec key label wf rkind rpref pkey pval last_n last_good st rid conc url sig prev_sig prev_day
+      local alerts="" msg
+      today=$(date +%F)
+      pday=$(au_get prep_day)
+      pat=$(au_get prep_dispatch_at)
+      [ -n "$pday" ] || return 0
+      for spec in \
+        "win|Pacote Windows/Linux|windows-package.yml|winpkg|winpkg-|prep_engine" \
+        "android|Android|android-client.yml|android|android-|prep_android" \
+        "admin|App admin|admin-app.yml|admin|adminapp-|prep_admin"; do
+        IFS='|' read -r key label wf rkind rpref pkey <<< "$spec"
+        pval=$(au_get "$pkey")
+        case $pval in
+          dispatched*|refused:*) ;;
+          *) continue ;;
+        esac
+        read -r last_n _ <<< "$(au_newest "$rkind")"
+        if [ -n "${last_n:-}" ]; then last_good="${rpref}${last_n}"; else last_good="nenhum"; fi
+        msg=""
+        sig=""
+        if [[ $pval == refused:* ]]; then
+          msg="$label nem começou (${pval#refused: }; último build bom: $last_good)"
+          sig="refused:${pday}:${pval}"
+        else
+          read -r st rid conc url <<< "$(au_wf_latest "$wf" "$pat")"
+          case $st in
+            ok)
+              if [ -n "$(au_get "alert_${key}_sig")" ]; then
+                au_set "alert_${key}_sig=" "alert_${key}_day="
+              fi
+              continue ;;
+            running|unknown) continue ;;
+            missing)
+              msg="$label nem começou após o preparo (último build bom: $last_good)"
+              sig="missing:${pday}" ;;
+            failed)
+              msg="$label falhou ($conc): $url (último build bom: $last_good)"
+              sig="failed:${rid}" ;;
+          esac
+        fi
+        [ -n "$msg" ] || continue
+        prev_sig=$(au_get "alert_${key}_sig")
+        prev_day=$(au_get "alert_${key}_day")
+        if [ "$prev_sig" = "$sig" ] && [ "$prev_day" = "$today" ]; then
+          au_log "save: prep alert already sent today ($key: $sig)"
+          continue
+        fi
+        au_set "alert_${key}_sig=$sig" "alert_${key}_day=$today"
+        au_log "save: prep alert ($key): $msg"
+        alerts="${alerts:+$alerts; }$msg"
+      done
+      if [ -n "$alerts" ]; then
+        au_dm "Alerta de preparo (auto-update): $alerts. A atualização do servidor não foi bloqueada."
+      fi
       return 0
     }
 
@@ -3714,6 +3819,9 @@ PY
       if num "${pairnow:-}" && [ "$pairnow" -gt "$pairinst" ]; then new=1; reinstall=1; why="$why pair-$pairnow"; fi
       # a newer APK whose build is the live client's
       au_releases || AUREL=""
+      # O1320: check workflows dispatched in prep and notify Discord on failure/non-start (once on first failure, then
+      # once per day); notification only, never blocks the server update
+      au_check_prep_builds
       read -r v m vc <<< "$(au_live)"
       read -r an asha <<< "$(au_newest android)"
       if num "${an:-}" && [ "$an" -gt "${vc:-0}" ] && [ "$an" = "$m" ]; then new=1; why="$why apk"; fi

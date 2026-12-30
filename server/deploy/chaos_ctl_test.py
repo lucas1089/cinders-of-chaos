@@ -6208,6 +6208,12 @@ if '/actions/workflows/ci.yml/runs?' in url:
     answer(200, read('ci.json', '{"workflow_runs": []}'))
 if '/actions/workflows/windows-package.yml/runs?' in url:
     answer(200, read('runs.json', '{"workflow_runs": []}'))
+if '/actions/workflows/android-client.yml/runs?' in url:
+    if os.path.exists(os.path.join(stub, 'android_runs.json')):
+        answer(200, read('android_runs.json', '{"workflow_runs": []}'))
+if '/actions/workflows/admin-app.yml/runs?' in url:
+    if os.path.exists(os.path.join(stub, 'admin_runs.json')):
+        answer(200, read('admin_runs.json', '{"workflow_runs": []}'))
 if re.search(r'/actions/runs/\\d+/jobs', url):
     answer(200, '{"jobs": []}')
 if '/releases?' in url:
@@ -6613,6 +6619,87 @@ esac
         kitcheck(update_available='yes', rejected='no')
         r = run('run-save', '--foreground')
         check('kit apply' in calls() and st().get('save_result') == 'ok', 'save: a new head is installed: %s' % st())
+
+        # ---- O1320: daily Discord alerts when a prep-dispatched workflow (Android, Windows, Admin) fails or never starts
+        # 1) Android failed with run URL + last good build; server update STILL runs and succeeds
+        today_str = time.strftime('%Y-%m-%d')
+        state(prep_day=today_str, prep_dispatch_at='2026-11-25T02:55:00Z',
+              prep_engine='current', prep_android='dispatched android-33', prep_admin='current',
+              alert_android_sig='', alert_android_day='', alert_win_sig='', alert_win_day='',
+              alert_admin_sig='', alert_admin_day='')
+        put('android_runs.json', json.dumps({'workflow_runs': [
+            {'id': 901, 'status': 'completed', 'conclusion': 'failure',
+             'created_at': '2026-11-25T03:00:00Z',
+             'html_url': 'https://github.com/o/r/actions/runs/901'}
+        ]}))
+        kitcheck(update_available='yes', rejected='no')
+        n = len(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
+              'O1320: Android failure must NOT block server update: ' + r.stdout + r.stderr)
+        check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0]
+              and 'android-32' in alert_dms[0] and 'Android falhou' in alert_dms[0],
+              'O1320: first Android failure sends DM with run URL and last good build: %r' % alert_dms)
+
+        # 2) Same failure again on the same day: NO duplicate alert DM
+        n = len(dms())
+        kitcheck()
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        check(r.returncode == 0 and not any('Alerta de preparo' in m for m in new_dms),
+              'O1320: same failure same day must not repeat DM: %r' % new_dms)
+
+        # 3) Next day with the same failure: notifies once for the new day
+        state(alert_android_day='2020-01-01')
+        n = len(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0],
+              'O1320: next day with same failure sends one daily reminder DM: %r' % alert_dms)
+
+        # 4) Workflow never started (missing) + Windows package failed
+        state(prep_engine='dispatched run 902', prep_android='dispatched android-33',
+              alert_android_sig='', alert_android_day='', alert_win_sig='', alert_win_day='')
+        put('android_runs.json', json.dumps({'workflow_runs': []}))
+        put('runs.json', json.dumps({'workflow_runs': [
+            {'id': 902, 'run_number': 135, 'status': 'completed', 'conclusion': 'failure',
+             'created_at': '2026-11-25T03:00:00Z', 'updated_at': '2026-11-25T03:20:00Z',
+             'head_sha': 'a1b2c3d', 'html_url': 'https://github.com/o/r/actions/runs/902'}
+        ]}))
+        n = len(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(len(alert_dms) == 1 and 'Android nem começou' in alert_dms[0] and 'android-32' in alert_dms[0]
+              and 'Pacote Windows/Linux falhou' in alert_dms[0]
+              and 'https://github.com/o/r/actions/runs/902' in alert_dms[0] and 'winpkg-134' in alert_dms[0],
+              'O1320: missing Android and failed Windows reported with URL and last good builds: %r' % alert_dms)
+
+        # 5) Recovery clears alert state so a subsequent failure alerts immediately
+        put('android_runs.json', json.dumps({'workflow_runs': [
+            {'id': 903, 'status': 'completed', 'conclusion': 'success',
+             'created_at': '2026-11-25T03:05:00Z',
+             'html_url': 'https://github.com/o/r/actions/runs/903'}
+        ]}))
+        put('runs.json', json.dumps({'workflow_runs': [
+            {'id': 904, 'run_number': 136, 'status': 'completed', 'conclusion': 'success',
+             'created_at': '2026-11-25T03:05:00Z', 'updated_at': '2026-11-25T03:25:00Z',
+             'head_sha': 'a1b2c3d', 'html_url': 'https://github.com/o/r/actions/runs/904'}
+        ]}))
+        reset()
+        r = run('run-save', '--foreground')
+        st_raw = dict(l.split('=', 1) for l in open(os.path.join(austate, 'state')).read().splitlines() if '=' in l)
+        check(st_raw.get('alert_android_sig', '') == '' and st_raw.get('alert_win_sig', '') == '',
+              'O1320: successful run clears alert state: %s' % st_raw)
+        drop('android_runs.json')
+
         # the history, a run in the background, no token anywhere
         r = run('log', '200')
         check('save: done (ok)' in r.stdout and 'prep: engine' in r.stdout, 'auto-update log: ' + r.stdout[-300:])
