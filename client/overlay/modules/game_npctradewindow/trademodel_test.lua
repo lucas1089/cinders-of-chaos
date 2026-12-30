@@ -274,5 +274,65 @@ q:start({ { key = 'a', price = 2 } })
 money = money + 200; q:onGoods() -- the count stays 255
 eq(q.pending, nil, 'capped count: acknowledged by the credited price')
 
+-- The same player-goods packets are insufficient without a receipt. With it, advance exactly once
+-- and total only the committed units and the actual payout.
+for _, scenario in ipairs({
+  {name = 'partial', sold = 2, kept = 3, paid = 20},
+  {name = 'all kept', sold = 0, kept = 5, paid = 0},
+  {name = 'different unit price', sold = 5, kept = 0, paid = 80},
+}) do
+  for _, withReceipt in ipairs({false, true}) do
+    inventory, money, sent, errors, finished, evs, n = {a = 5, b = 1}, 0, {}, {}, nil, {}, 0
+    q = M.newQueue({
+      isValid = function() return true end, quantity = function(entry) return inventory[entry.key] end,
+      money = function() return money end, schedule = sched, cancel = unsched,
+      saleSupport = withReceipt,
+      sell = function(entry, amount) sent[#sent + 1] = entry.key .. amount end,
+      onError = function(message) errors[#errors + 1] = message end,
+      onFinish = function(sold, proceeds) finished = { sold, proceeds } end,
+    })
+    q:start({{key = 'a', cid = 100, subType = 0, price = 10}, {key = 'b', cid = 101, subType = 0, price = 100}})
+    inventory.a, money = 5 - scenario.sold, scenario.paid
+    q:onGoods()
+    run()
+    eq(#sent, 1, scenario.name .. ': goods alone are insufficient')
+    if withReceipt then
+      q:onSaleResult({item = 999, requested = 5, sold = 5, kept = 0, paid = 50})
+      run()
+      eq(#sent, 1, scenario.name .. ': wrong item ignored')
+      q:onSaleResult({item = 100, requested = 4, sold = 5, kept = 0, paid = 50})
+      run()
+      eq(#sent, 1, scenario.name .. ': wrong quantity ignored')
+      q:onSaleResult({item = 100, requested = 5, sold = 5, kept = 1, paid = 50})
+      run()
+      eq(#sent, 1, scenario.name .. ': impossible receipt ignored')
+      local receipt = {item = 100, requested = 5,
+        sold = scenario.sold, kept = scenario.kept, paid = scenario.paid}
+      eq(q.pending.receipt, nil, scenario.name .. ': no invalid receipt stored')
+      q:onSaleResult(receipt)
+      q:onSaleResult({item = 100, requested = 5, sold = 5, kept = 0, paid = 50})
+      run()
+      eq(#sent, 1, scenario.name .. ': wait for final goods')
+      q:onGoods()
+      run()
+      eq(sent[2], 'b1', scenario.name .. ': skip to the next item')
+      q:onSaleResult(receipt)
+      inventory.b = 0
+      money = money + 100
+      q:onSaleResult({item = 101, requested = 1, sold = 1, kept = 0, paid = 100})
+      q:onGoods()
+      run()
+      eq(finished and finished[1], scenario.sold + 1, scenario.name .. ': actual count')
+      eq(finished and finished[2], scenario.paid + 100, scenario.name .. ': actual payout')
+      eq(#errors, 0, scenario.name .. ': no timeout')
+    else
+      for k, ev in pairs(evs) do
+        if ev.ms == M.QUEUE_TIMEOUT then evs[k] = nil; ev.fn() end
+      end
+      eq(#errors, 1, scenario.name .. ': the legacy queue times out')
+    end
+  end
+end
+
 print(string.format('trademodel_test: %d checks, %d failed', checks, fails))
 os.exit(fails == 0 and 0 or 1)
