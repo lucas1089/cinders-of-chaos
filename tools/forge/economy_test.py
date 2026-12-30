@@ -65,8 +65,8 @@ class Economy(unittest.TestCase):
         self.assertGreater(len(view["items"]), 500)
         self.assertGreater(len(view["monsters"]), 200)
         self.assertIsNone(view["measured"])
-        out = subprocess.run([lua, "tools/loot_model.lua", "--income"], cwd=REPO / "server", capture_output=True, text=True).stdout
-        for q in same["levels"]:  # the model's own figure, plus the items the Forge gave to monsters
+        out = subprocess.run([lua, "tools/loot_model.lua", "--income", "--table-prices"], cwd=REPO / "server", capture_output=True, text=True).stdout
+        for q in same["levels"]:  # the model's own figure at today's prices, plus the items the Forge gave to monsters
             row = next(t for t in out.splitlines() if t.startswith(f"| {q['level']} |"))
             sale = int(row.split("|")[9].replace(",", ""))
             self.assertTrue(sale * 0.98 <= q["now"] <= sale * 1.08, (q, sale))
