@@ -879,7 +879,7 @@ def moved_to(io, at):
         io.forget_fight()
     bot = bot_of(io)
     if TC.teleported(getattr(bot, 'last_pos', None), at):
-        bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1314: the damage of the old place is over
+        bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1315: the damage of the old place is over
     bot.last_pos = at
 
 
@@ -3523,7 +3523,7 @@ def flee_text(v):
     n = v.get('flees') or 0
     zones, low = zone_text(v.get('zones')), v.get('low') or {}
     under = '. Under %d %% health %d time(s): 30 s on it lived %d, died %d; the flee rule said go in %d' % (
-        TC.FLEE_AT, low['n'], low['lived'], low['died'], low['losing']) if low.get('n') else ''   # O1314
+        TC.FLEE_AT, low['n'], low['lived'], low['died'], low['losing']) if low.get('n') else ''   # O1315
     return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)%s' % (
         'THROUGH ONLY AFTER A FLEE: ' if v.get('done') and n else '', n, v.get('flee_retries') or 0, v.get('death_retries') or 0,
         v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), under + ('. By zone: ' + zones if zones else ''))

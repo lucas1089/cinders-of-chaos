@@ -747,7 +747,7 @@ def still_losing(was, hard, on, taken, level, health_max=0):
 
 
 def cure_push(cures, now, before, health, health_max, keep=HIT_WINDOW * 3):
-    """O1314: one more (time, health points) the bot's health rose by: a potion, a flask or a spell as it landed, not as it was sent"""
+    """O1315: one more (time, health points) the bot's health rose by: a potion, a flask or a spell as it landed, not as it was sent"""
     cures = cures if cures is not None else []
     if before is not None and health > before and health_max:
         cures.append((now, (health - before) * health_max / 100.0))
@@ -757,14 +757,14 @@ def cure_push(cures, now, before, health, health_max, keep=HIT_WINDOW * 3):
 
 
 def net_loss(bot, now):
-    """O1314: (damage, cure) a second of the last HIT_WINDOW seconds, both as the bot really had them where it stands now"""
+    """O1315: (damage, cure) a second of the last HIT_WINDOW seconds, both as the bot really had them where it stands now"""
     here = getattr(bot, 'look_from', None) or 0.0
     cured = sum(n for t, n in getattr(bot, 'cures', None) or () if now - t <= HIT_WINDOW and t >= here)
     return fight_rates(bot, now)[0], round(cured / HIT_WINDOW, 1)
 
 
 def losing(taken, cured, health, health_max, shield=0):
-    """O1314: the one rule of the last-resort flee of a fight that is lost, for every class: under LOSS_HEALTH percent, and the mean damage less the
+    """O1315: the one rule of the last-resort flee of a fight that is lost, for every class: under LOSS_HEALTH percent, and the mean damage less the
     cure it really gets ends its health within LOSS_LAST seconds. No peak: of 25 alerts of the old rules (doomed, shield lost, overrun) in six rounds
     of 25 minutes with the flee switched off, the 19 that could be judged all lived the next 30 s, and only the peak of 3 s was over their cure. `shield`: the mana that
     still takes the hits before the health does"""
@@ -775,7 +775,7 @@ def losing(taken, cured, health, health_max, shield=0):
 
 
 def low_push(rec, now, health, lost=False, dead=False):
-    """O1314: the stays under FLEE_AT percent of a story bot on foot, counted and never acted on (the walking retreat is what that mark is for):
+    """O1315: the stays under FLEE_AT percent of a story bot on foot, counted and never acted on (the walking retreat is what that mark is for):
     {'n', 'lived', 'died', 'losing', 'open'}. `lost`: the flee rule said go at some moment of them. -> (rec, the line of a stay that ended, or None)"""
     rec = rec if rec is not None else {'n': 0, 'lived': 0, 'died': 0, 'losing': 0, 'open': None}
     row, line = rec['open'], None
@@ -1223,7 +1223,7 @@ def aim_shares(log):
 
 
 def fight_rates(bot, now, window=HIT_WINDOW):
-    """(damage taken a second, damage dealt a second) of the last `window` seconds; None for the dealt one without two looks. O1314: only the hits
+    """(damage taken a second, damage dealt a second) of the last `window` seconds; None for the dealt one without two looks. O1315: only the hits
     since it stands here (`look_from`: a flee, a waypoint, a portal), those of the old place say nothing about this one"""
     here = getattr(bot, 'look_from', None) or 0.0
     taken = sum(n for t, n, _ in getattr(bot, 'hits', None) or () if now - t <= window and t >= here)

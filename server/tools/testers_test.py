@@ -3952,7 +3952,7 @@ for _hp, _mana, _rate, _on, _want, _what in (
 _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
 _vb.cures = [(995.0, 1210.0)]
 _vb.keep_alive(1000.1)
-ok('!tester town' not in _vs, 'O1314: 145 a second against 121 cured, 45 %: 10.4 s left, no flee')
+ok('!tester town' not in _vs, 'O1315: 145 a second against 121 cured, 45 %: 10.4 s left, no flee')
 _vb.cures = [(995.0, 1190.0)]
 _vb.keep_alive(1000.4)
 eq((_vs[-1], len(_vb.flee_log), _vb.last_resort[1], _vr.d['behaviours']['flee']['tried']), ('!tester town', 1, 'losing', 1),

@@ -3237,7 +3237,7 @@ class TesterBot(LT.Bot):
         if self.in_raid or (self.back_at and not self.stay):
             return None
         if self.ready.get('flee', 0) > now:
-            self.own_skipped = getattr(self, 'own_skipped', 0) + (TWW.OWN_FLEE[0] == 'note')   # O1314: beats that said go within the 30 s of a note
+            self.own_skipped = getattr(self, 'own_skipped', 0) + (TWW.OWN_FLEE[0] == 'note')   # O1315: beats that said go within the 30 s of a note
             return None
         if TWW.OWN_FLEE[0] != 'note':
             self.own_flees = getattr(self, 'own_flees', 0) + 1
@@ -3249,7 +3249,7 @@ class TesterBot(LT.Bot):
         return None
 
     def low_watch(self, now, lost=False, dead=False):
-        """O1314: TC.low_push for this bot, a line when a stay under FLEE_AT percent ended"""
+        """O1315: TC.low_push for this bot, a line when a stay under FLEE_AT percent ended"""
         self.low_rec, line = TC.low_push(self.low_rec, now, self.health, lost, dead)
         if line:
             self.results.log(self, 'do', line)
@@ -3533,7 +3533,7 @@ class TesterBot(LT.Bot):
                 before, self.health = self.health, m.group(1)[0]
                 seen_at, self.health_at = self.health_at, time.monotonic()
                 self.health_hist = TC.health_push(self.health_hist or [], self.health_at, self.health)   # O800: the fall the flee rule measures
-                self.cures = TC.cure_push(self.cures, self.health_at, before if seen_at is not None else None, self.health, self.health_max)   # O1314
+                self.cures = TC.cure_push(self.cures, self.health_at, before if seen_at is not None else None, self.health, self.health_max)   # O1315
                 rule = TC.health_anomaly(before, self.health, False,
                                          None if seen_at is None else self.health_at - seen_at, seen_at is not None)
                 if rule:
@@ -3620,8 +3620,8 @@ class TesterBot(LT.Bot):
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
     look_from = 0.0     # a look at the monsters from before this time was of another place (a flee, a teleport): TC.aimed_here
-    cures = None        # O1314: what its health rose by, and when (TC.cure_push)
-    low_rec = None      # O1314: its stays under 40 % health (TC.low_push)
+    cures = None        # O1315: what its health rose by, and when (TC.cure_push)
+    low_rec = None      # O1315: its stays under 40 % health (TC.low_push)
     pack_rec = None     # O1266: TC.pack_push
     falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
     hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard

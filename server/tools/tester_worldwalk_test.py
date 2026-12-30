@@ -3646,7 +3646,7 @@ try:
     _kb.keep_alive(350.0)
     eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
     def _lose(at, lose, here=None):
-        """O1314: damage lines of ten seconds that end its health (or none), no cure"""
+        """O1315: damage lines of ten seconds that end its health (or none), no cure"""
         _kb.health_max, _kb.cures = 1000, []
         _kb.hits = [(at - n - 0.1, 200, 'Troll') for n in range(9)] if lose else []
         if here is not None:
@@ -3676,7 +3676,7 @@ try:
             _aims(_t, 1)
             _before = _said.count('!tester town flee')
             _kb.keep_alive(_t), _kb.keep_alive(_t + 1)
-            eq(_kb.own_skipped, int(_mode == 'note'), 'O1314: a beat within the 30 s of a note is counted, ' + _mode)
+            eq(_kb.own_skipped, int(_mode == 'note'), 'O1315: a beat within the 30 s of a note is counted, ' + _mode)
             eq((_said.count('!tester town flee') - _before, (_kb.last_resort or (0, None))[1], _kb.own_noted), _want, 'own gold, --own-flee ' + _mode)
         W.OWN_FLEE[0] = 'act'
         _lose(0, False)
@@ -3738,7 +3738,7 @@ try:
             _again()
             _lose(3080.6, True, 3080.7)
             _kb.ready['flee'] = 0
-            eq(_late(3080.8, 7, 45), 0, 'O1314: the damage of the place it left counts no more')
+            eq(_late(3080.8, 7, 45), 0, 'O1315: the damage of the place it left counts no more')
             _kb.look_from = 3051.2
             _again()
             _kb.ready['flee'], _kb.retreat_boxed = 0, {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 3080.0, 'last': 3081.0}
@@ -6511,7 +6511,7 @@ for _rate, _hp, _did in ((92.0, 90, True), (4.0, 70, False)):
     _c = _varn(foes=15, health=_hp, rate=_rate, heal=_rate, health_max=587, level=27)
     _c.retreat_times = [_c.clock - 60, _c.clock - 20]
     eq(asyncio.run(_c.retreat_if_due()), _did, 'a third retreat in 90 s at %d damage a second: %s' % (_rate, _did))
-# 3, O1314: one rule for every class, under half its health and by the net loss of 10 s, no peak: (damage, cure, health, most health, shield) -> go
+# 3, O1315: one rule for every class, under half its health and by the net loss of 10 s, no peak: (damage, cure, health, most health, shield) -> go
 eq([_TC.losing(*a) for a in ((145.0, 0.0, 49, 556), (145.0, 0.0, 50, 556), (145.0, 121.0, 45, 556), (145.0, 119.0, 45, 556), (145.0, 145.0, 10, 556), (145.0, 200.0, 5, 556),
                              (145.0, 60.0, 45, 2000), (277.0, 0.0, 45, 728, 2562), (277.0, 0.0, 45, 728, 2000), (None, 0.0, 30, 556), (145.0, 0.0, None, 556),
                              (145.0, 0.0, 30, None), (145.0, 0.0, 0, 556))],

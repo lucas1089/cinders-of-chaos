@@ -12626,7 +12626,7 @@ the player's starting gold, and test gold what the helper adds: 0.
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
-  and losing (O1314) stay. A death counts as in every run.
+  and losing (O1315) stay. A death counts as in every run.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
 - **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
@@ -13248,14 +13248,14 @@ What the bot does now:
     potion heals. The damage a second is the higher of the last 3 and 10 s (`hit_rate`), so a nest that wakes shows at once.
   - Retreats from a lost fight are not held by `FOOT_RETREAT_MAX`, and such a retreat goes back a second section of its trail, out of the
     reach of a nest of shooters, so that it fights only what follows.
-  - When it flees is one rule for every class since O1314 (`losing`, below).
+  - When it flees is one rule for every class since O1315 (`losing`, below).
 - **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
   potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
   The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
 - **An empty shield (`shield_empty`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
   with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
   or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last
-  resort (`losing`, O1314).
+  resort (`losing`, O1315).
   The level 80 Mystic of that run died the same way in the Descent before Grael (four Werewolves, 277 damage a second, ten mana potions at 0 % mana).
 - **Better health potions (`better_order`).** The Mystic held 95 plain ones at level 80. `health_order` buys a tier by the whole 100 or not at all, after the mana
   reserve. In act I a shield bot now takes `BETTER_HEALTH` 20 of the best its level drinks before that reserve, once the act's own mana target is paid for.
@@ -13326,7 +13326,7 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   a fight flees (`leave_floor`; the rate is the higher of the last one and five minutes). Never under 25. Act I only.
 - **Before the next target.** It sets out with the potions the last zone cost it (`stage_need`, at most the 300 of a full bag). The trip is made when it
   brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
-- **When a fight is lost (`losing`, O1314).** One rule for every class and every run; `doomed`, `shield lost` and `overrun` are gone. Under `LOSS_HEALTH` 50 % health a
+- **When a fight is lost (`losing`, O1315).** One rule for every class and every run; `doomed`, `shield lost` and `overrun` are gone. Under `LOSS_HEALTH` 50 % health a
   bot leaves by the last-resort flee when its net loss ends its health within `LOSS_LAST` 10 s. The net loss is the mean damage of the last 10 s less the cure it
   really got in them (`cure_push`: each rise of its health, from a potion, a flask or a spell, as it landed). The mana of a shield that is up counts before the health.
   It is worked out anew at every beat, four times a second, and the peak of 3 s is only a number in the log line. In six local rounds of 25 minutes with the flee
