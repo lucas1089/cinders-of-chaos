@@ -12635,7 +12635,7 @@ the player's starting gold, and test gold what the helper adds: 0.
   A level lost can leave a bot over its weight: then it can take nothing, neither potion nor loot, until it drinks or sells. The shop refuses a whole order over the weight, so the bot orders
   what fits, once more with half when nothing came, and with a bag cut by the weight the next trip waits 15 minutes, whatever the gold. The helper raises the capacity only in commands
   that own gold refuses. The first unique leaves the old weapon behind when both do not fit; if it does not fit alone either, the old one goes back to the hand.
-  The report's `Capacity:` line tells free and whole at the last departure for a target (from the temple or from the field), before the boss and at the end, the least free, the seconds under 10 oz, the kills whose loot stayed and the purchases cut or refused.
+  The report's `Capacity:` line tells free and whole at the last start for a target from a temple, at the last start of all when that was elsewhere (each with its tile), before the boss and at the end, the least free, the seconds under 10 oz, the kills whose loot stayed and the purchases cut or refused.
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, when its purse pays 20 doses (O1315), and again only with
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the

@@ -2211,11 +2211,13 @@ try:
     _wb = SimpleNamespace(level=15)
     for _at, _caps in ((0.0, (30000, 54000)), (1.0, (900, 54000)), (3.5, (0, 54000)), (5.0, (20000, 55000))):
         W.own_weight(_wb, _caps, _at)
-        W.own_mark(_wb, 'leaves' if _at < 1 else 'boss')
+        W.own_mark(_wb, *(('leaves', '101,100,7 (in the temple of Brenmoor)') if _at < 1 else ('leaves', '900,900,8') if _at < 2 else ('boss',)))
     W.own_weight(_wb, None, 9.0)
     eq((_wb.own_cap['least'], _wb.own_cap['full'], _wb.own_cap['now']), (0, 4.0, [20000, 55000]), 'the least free, the seconds nearly full, the last')
-    eq(W.cap_text(_wb.own_cap, 3), 'Capacity: at the last departure 300 of 540 oz free (level 15), before the boss 200 of 550 oz free (level 15), at the end 200 of 550 oz free; '
+    eq(W.cap_text(_wb.own_cap, 3), 'Capacity: last start from a temple, 101,100,7 (in the temple of Brenmoor): 300 of 540 oz free (level 15), last start, from 900,900,8: 9 of 540 oz free (level 15), before the boss 200 of 550 oz free (level 15), at the end 200 of 550 oz free; '
        'least free 0 oz, 4 s under 10 oz; kills with loot left for room or weight 3; purchases cut by the weight 0, refused 0. ', 'the line of the report')
+    _field = {'now': [100, 200], 'least': 100, 'full': 0.0, 'cuts': 0, 'refused': 0, 'marks': [['leaves', 100, 200, 15, '900,900,8']]}
+    ok('temple' not in W.cap_text(_field, 0) and 'last start, from 900,900,8: 1 of 2 oz' in W.cap_text(_field, 0), 'a start in the field is never called a start from the temple')
     ok('Capacity: not told by the server. ' in W.own_text(dict(W.own_books(SimpleNamespace(purse={'start': 1, 'by': []})))), 'never silent about it')
 
     class DearShop(OwnShop):

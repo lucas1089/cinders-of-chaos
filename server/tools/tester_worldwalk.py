@@ -1275,11 +1275,11 @@ def own_weight(bot, caps, now):
     w['least'], w['now'] = min(w['least'], caps[0]), list(caps)
 
 
-def own_mark(bot, when):
-    """O1327: the capacity at a moment the report asks for: it leaves for a target ('leaves'), it stands before an act boss ('boss')"""
+def own_mark(bot, when, origin=None):
+    """O1327: the capacity at a moment the report asks for: it leaves for a target ('leaves', from `origin`: start_label), it stands before an act boss ('boss')"""
     w = getattr(bot, 'own_cap', None)
     if OWN_GOLD[0] and w:
-        w['marks'].append([when] + w['now'] + [getattr(bot, 'level', None)])
+        w['marks'].append([when] + w['now'] + [getattr(bot, 'level', None), origin])
 
 
 def cap_text(w, left):
@@ -1288,8 +1288,13 @@ def cap_text(w, left):
         return '%d of %d oz free' % (m[0] // 100, m[1] // 100)
     if not w or not w.get('now'):
         return 'Capacity: not told by the server. '
-    marks = ['%s %s (level %s)' % (name, oz(m[1:3]), m[3]) for key, name in (('leaves', 'at the last departure'), ('boss', 'before the boss'))
-             for m in [x for x in w.get('marks') or [] if x[0] == key][-1:]]
+    rows = w.get('marks') or []
+    left_at = [m for m in rows if m[0] == 'leaves']
+    town = [m for m in left_at if 'in the temple' in (m[4] or '')][-1:]
+    last = [m for m in left_at[-1:] if m not in town]   # the last departure of all, when it was not from a temple
+    marks = ['%s %s (level %s)' % (name, oz(m[1:3]), m[3]) for name, m in
+             [('last start from a temple, %s:' % m[4], m) for m in town] + [('last start, from %s:' % (m[4] or 'a tile not told'), m) for m in last]
+             + [('before the boss', m) for m in [x for x in rows if x[0] == 'boss'][-1:]]]
     return 'Capacity: %s; least free %d oz, %d s under %d oz; kills with loot left for room or weight %d; purchases cut by the weight %d, refused %d. ' % (
         ', '.join(marks + ['at the end ' + oz(w['now'])]), w['least'] // 100, w['full'], CAP_LOW // 100, left, w['cuts'], w['refused'])
 
@@ -3446,7 +3451,8 @@ async def walk_foot(io, ex, state, region):
                 elif held:
                     leaving = held, supplies.get('departure_bag')
             if how == 'foot' and io.alive() and not fled_since(io, began) and not state['teleports']:
-                own_mark(bot_of(io), 'leaves')
+                if OWN_GOLD[0]:
+                    own_mark(bot_of(io), 'leaves', start_label(state, await where(io)))
                 if t['kind'] == 'npc':
                     await seal_ride(io, ex, state, t)
                     how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
