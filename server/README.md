@@ -12630,7 +12630,7 @@ the player's starting gold, and test gold what the helper adds: 0.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
 - **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
-  `purse`, `path`, `tile`, `explore`, `journey state`, `campaign state` (all of them only read), `campaign act N` before the first kill, and `town flee`. Everything else is refused, a command
+  `purse`, `path`, `tile`, `explore`, `found`, `journey state`, `campaign state` (all of them only read), `campaign act N` before the first kill, and `town flee`. Everything else is refused, a command
   added later too: `bag` and `bag wipe`, `give`, `shop`, `town`, `hunt`, `depot`, `enter`, `campaign go | open | seal | reach | guard | clear`, `journey jump | hall`, and all the rest.
   A refusal is printed and counted in the report. In run 52664176438 `bag` gave the Warrior 200 potions after its death and `shop` teleported it out of the temple.
 - **After a death (O1311).** The bot does no bag keeping in such a run. It goes on from the temple the server woke it in (`home` of `campaign state`, `own_respawn`), walks to the shop and
@@ -13333,7 +13333,8 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
 - **The Everfull is drunk (O1311).** The flasks are locked, and engine patch 0009 leaves a locked item out of `getItemCount(id)` without its third argument. So the
   helper never saw them: in run 52664176438 the Act I bots drank nothing once their bought potions were gone. It now asks for the locked ones too (`T.carried`).
-  A story bot drinks what it bought, then the flask. The stock that sends it to the shop counts only the bought ones. The report counts the sips of each apart.
+  They were not in the bag either: the login of a bot gives them before it has a backpack, so they lay in the inbox. The helper puts them into the backpack with the
+  starter kit (`T.flasksToBag`), where a new player has them. A story bot drinks what it bought, then the flask. The stock that sends it to the shop counts only the bought ones. The report counts the sips of each apart.
 - **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot, in a look taken where it stands now
   (`aimed_here`): a look from before a flee or a teleport is of another place, and without a look there is no such flee. The other flee rules ask for none. In that run a burn of 15 to 2 damage a second went on in
   the temple: five flees there broke off the way to the shop with 5 to 7 potions and 170,169 gold.

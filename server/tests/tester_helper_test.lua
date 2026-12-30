@@ -485,6 +485,19 @@ do
 	-- story_e2e.sh gives the server LT_STORY_ACT, not LT_ONLY
 	env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
 	check(H.storyWalk(), "storyWalk: LT_STORY_ACT alone")
+	do -- O1311: the flasks potions.lua left in the inbox, as the login of a bot without a backpack does (local server, 2026-12-30)
+		local saved, held = rawget(_G, "ChaosPotions"), {}
+		local fl = newbie(268439914, "Tester Stf")
+		fl.getItemCount = function(_, id, _, locked) return locked and held[id] or 0 end
+		local left = {[32085] = 1, [32086] = 1}
+		local function flask(id) return {id = id, item = {remove = function() left[id] = left[id] - 1 return true end, moveTo = function() return nil end}} end -- as the engine does
+		ChaosPotions = {everfullItems = function() return {flask(32085), flask(32086)} end, give = function(_, id, bag) if left[id] == 0 and bag then held[id] = 1 end end}
+		events.TesterHelperLogin.onLogin(fl)
+		eq((held[32085] or 0) + (held[32086] or 0), 2, "story: both Everfull flasks in the backpack")
+		eq(T.supply["Tester Stf"].flasks, 2, "story: and told")
+		events.TesterHelperLogout.onLogout(fl)
+		ChaosPotions, kits[#kits] = saved, nil
+	end
 	-- a failing kit is said, the bot still gets the rest
 	ChaosNewPlayer = {giveKit = function() error("boom") end}
 	local bad = newbie(268439912, "Tester Stb")
@@ -747,7 +760,7 @@ do
 				T.commands[what:match("^%a+")] = old
 				return did
 			end
-			for _, ok in ipairs({"info", "foes", "xp", "count 7618", "purse", "path pos 1 2 7", "tile 1 2 7", "explore 12", "journey", "journey state", "campaign", "campaign state", "campaign act 1", "town flee"}) do
+			for _, ok in ipairs({"info", "foes", "xp", "count 7618", "purse", "path pos 1 2 7", "tile 1 2 7", "explore 12", "found", "journey", "journey state", "campaign", "campaign state", "campaign act 1", "town flee"}) do
 				check(ran(ok), "own gold: `" .. ok .. "` runs")
 			end
 			for cmd in pairs(H.COMMANDS) do -- every command there is, a later one too

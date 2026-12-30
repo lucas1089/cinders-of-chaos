@@ -5916,6 +5916,25 @@ function T.actKit(player, bag)
 	return out
 end
 
+-- O1311: the kit's Everfull flasks from the inbox into the backpack, where a new player has them. testers.py writes a past `lastlogin`, so potions.lua gives them
+-- at the login, before the bot has a backpack, and the engine refuses them everywhere but in the inbox: no bot ever had one to drink. -> the flasks it carries now
+function T.flasksToBag(player, bag)
+	local PT, n = rawget(_G, "ChaosPotions"), 0
+	if not PT or not PT.everfullItems then
+		return nil
+	end
+	for _, x in ipairs(PT.everfullItems(player)) do
+		if T.carried(player, x.id) == 0 and bag and x.item:remove() then -- made again: moveTo refuses an item of a closed inbox
+			PT.give(player, x.id, bag)
+		end
+		n = n + (T.carried(player, x.id) > 0 and 1 or 0)
+	end
+	if n < 2 then
+		print("[tester-helper] " .. player:getName() .. " carries " .. n .. " of 2 Everfull flasks")
+	end
+	return n
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -5948,6 +5967,11 @@ local function supplies(player)
 		end
 	end
 	if supply then
+		local okF, flasks = pcall(T.flasksToBag, player, bag)
+		supply.flasks = okF and flasks or nil
+		if not okF then
+			print("[tester-helper] the flasks of " .. player:getName() .. ": " .. tostring(flasks))
+		end
 		local okW, weapon = pcall(T.firstUnique, player, bag)
 		supply.weapon = okW and weapon or not okW and {why = tostring(weapon)} or nil
 		local okS, set = pcall(T.actKit, player, bag)

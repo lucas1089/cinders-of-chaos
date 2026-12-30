@@ -381,7 +381,7 @@ end
 
 -- O1311: what a story bot on its own gold may still ask of the helper: answers that read and change nothing. Every other command, one added later too, is
 -- refused in the one place that runs them (talk.onSay), so none can give an item, a potion, gold or a teleport. Run 52664176438: `bag` gave 200 potions
-H.OWN_GOLD_READS = {info = true, foes = true, xp = true, count = true, purse = true, path = true, tile = true, explore = true}
+H.OWN_GOLD_READS = {info = true, foes = true, xp = true, count = true, purse = true, path = true, tile = true, explore = true, found = true}
 
 -- -> true (runs), or false and the reason. `started`: the bot has made its first kill. `town flee`: the last-resort flee, unless LT_OWN_FLEE=note
 function H.ownGoldAllows(cmd, arg, started)
