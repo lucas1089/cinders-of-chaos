@@ -3,7 +3,7 @@
 
 The trades: base-like NPC scripts, one of each style (gold, gnome, town, azure, silver, sweets), are patched and traded with in Lua on a
 mock of the engine: bags with a size, stacks that merge (a part that finds no room is lost with "no error", as in the engine), weight,
-worn items, the floor. After every trade the books are compared: items, money, floor. Every trade is also run again and again with one
+worn items, the floor, a player over the limit of weight. After every trade the books are compared: items, money, floor. Every trade is also run again and again with one
 step of the engine refused, or a stack taken in part only: all of it is done or nothing changed. The words are those of the base scripts.
 The tool: a clean server in the order of install_all.STEPS, an installed one, a second pass, one script that differs (nothing is
 written), --check, --dry-run, CRLF, file modes. Run: python3 -I server/tools/patch_shop_trade_test.py"""
@@ -60,7 +60,9 @@ RUN = r"""
 MESSAGE_INFO_DESCR, MESSAGE_STATUS_SMALL = 22, 21
 RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE, RETURNVALUE_NOTENOUGHCAPACITY, RETURNVALUE_NOTENOUGHROOM = 0, 1, 2, 3
 local NAMES = {[50] = "Azure Coin"}
-local STACK, FLUID, CHARGES, WEIGHT, SIZE = {[8] = true, [9] = true, [50] = true}, {[12] = true}, {[13] = 5}, {[50] = 1}, {[1988] = 20}
+INDEX_WHEREEVER, FLAG_NOLIMIT, CONST_SLOT_BACKPACK, ITEM_GOLD_COIN, ITEM_PLATINUM_COIN, ITEM_CRYSTAL_COIN = -1, 1, 3, 101, 102, 103
+local WORTH = {[101] = 1, [102] = 100, [103] = 10000}
+local STACK, FLUID, CHARGES, WEIGHT, SIZE = {[8] = true, [9] = true, [50] = true, [101] = true, [102] = true, [103] = true}, {[12] = true}, {[13] = 5}, {[50] = 1}, {[1988] = 20}
 local bad, n = {}, 0
 local function is(got, want, what)
 	n = n + 1
@@ -79,12 +81,14 @@ local function ok(partly)
 	if STEP ~= FAULT then return true end
 	return false, partly and MODE == "part"
 end
-local pack, floor, worn, cap, gold, bank, store, texts, made
+local pack, floor, worn, cap, gold, bank, store, texts, made, inbox
+local load_
 local TICKING = 0 -- clones made with time left: the engine lets them run out, held or not
 local function weightOf(it) local w = (WEIGHT[it.id] or 100) * it.count for _, x in ipairs(it.items or {}) do w = w + weightOf(x) end return w end
 local function thing(id, count, attr, sub)
 	local it = {id = id, count = count or 1, attr = attr or {}, sub = sub, items = SIZE[id] and {} or nil}
 	function it:getId() return self.id end
+	function it:weigh() return weightOf(self) end
 	function it:getCount() return self.count end
 	function it:getSubType() return self.sub or self.count end
 	function it:getAttribute(k) return self.attr[k] or 0 end
@@ -97,7 +101,17 @@ local function thing(id, count, attr, sub)
 	function it:getParent() return self.parent end
 	function it:clone() if not ok() then return nil end local c = thing(self.id, self.count, nil, self.sub) for k, v in pairs(self.attr) do c.attr[k] = v end if c.attr.duration then TICKING = TICKING + 1 end return c end
 	function it:transform(id, k) if not ok() then return false end is(self.parent ~= nil, true, "a held item is changed") self.count = k return true end
-	function it:addItemEx(x) if not ok() or #self.items >= SIZE[self.id] then return RETURNVALUE_NOTENOUGHROOM end self.items[#self.items + 1] = x x.parent = self return 0 end
+	function it:getCapacity() return SIZE[self.id] end
+	function it:addItemEx(x, index, flags) -- Container::queryAdd: the flag lifts the size and the weight of who carries it
+		assert(not x.parent, "Item already has a parent")
+		if not ok() then return RETURNVALUE_NOTPOSSIBLE end
+		if flags ~= FLAG_NOLIMIT then
+			if #self.items >= SIZE[self.id] then return RETURNVALUE_NOTENOUGHROOM end
+			local top = self while top.parent do top = top.parent end
+			if top == worn and load_() + x:weigh() > cap then return RETURNVALUE_NOTENOUGHCAPACITY end
+		end
+		if WORTH[x.id] then gold = gold + WORTH[x.id] * x.count return 0 end -- the purse of this test is a number
+		self.items[#self.items + 1] = x x.parent = self return 0 end
 	function it:remove(k)
 		if not ok() or not self.parent then return false end
 		k = k or self.count assert(k >= 1 and k <= self.count) self.count = self.count - k
@@ -112,7 +126,7 @@ Game = {createItem = function(id, sub) if not ok() then return nil end local it 
 local function walk(c, fn) for _, x in ipairs(c.items) do fn(x) if x.items then walk(x, fn) end end end
 local function all(fn) for s = 1, 10 do local x = worn.items[s] if x then fn(x) if x.items then walk(x, fn) end end end end
 local function count(id) local k = 0 all(function(x) if x.id == id then k = k + x.count end end) return k end
-local function load_() local w = 0 for s = 1, 10 do if worn.items[s] then w = w + weightOf(worn.items[s]) end end return w end
+function load_() local w = 0 for s = 1, 10 do if worn.items[s] then w = w + weightOf(worn.items[s]) end end return w end
 local function into(c, x) x.parent = c c.items[#c.items + 1] = x return x end
 local function free() if #pack.items < SIZE[1988] then return pack end local bag walk(pack, function(x) if x.items and not bag and #x.items < SIZE[x.id] then bag = x end end) return bag end
 -- Game::internalAddItem to a player
@@ -135,11 +149,12 @@ local p = {getId = function() return 5 end, getName = function() return "x" end,
 	addMoney = function(_, k) if not ok() then return nil end gold = gold + k return true end,
 	removeTotalMoney = function(_, k) if not ok() or k > gold + bank then return false end local g = math.min(gold, k) gold, bank = gold - g, bank - (k - g) return true end,
 	getItemCount = function(_, id) return count(id) end,
+	getInbox = function() return {addItemEx = function(_, it, _, flags) if flags ~= FLAG_NOLIMIT or not ok() then return 1 end inbox[#inbox + 1] = it return 0 end} end,
 	addItemEx = function(_, it, drop, slot)
 		assert(not it.parent, "Item already has a parent")
 		local fine, part = ok(STACK[it.id])
 		if not fine and not part then return RETURNVALUE_NOTPOSSIBLE end
-		if slot then if worn.items[slot] then return RETURNVALUE_NOTENOUGHROOM end worn.items[slot] = it it.parent = worn return 0 end
+		if slot then if load_() + weightOf(it) > cap then return RETURNVALUE_NOTENOUGHCAPACITY end if worn.items[slot] then return RETURNVALUE_NOTENOUGHROOM end worn.items[slot] = it it.parent = worn return 0 end
 		local ret = add(it, part and it.count > 1 and math.floor(it.count / 2) or nil)
 		if ret ~= 0 and drop then into(floor, it) return 0 end
 		return ret
@@ -163,7 +178,7 @@ local function money(k) if STYLE == "gold" or STYLE == "gnome" then if k then go
 -- items = {[id] = units}, or a list of things
 local function new(items, k, opt)
 	opt = opt or {}
-	worn, floor, texts, LOG, SAID, OLD, made = {items = {}}, {items = {}}, {}, {}, nil, nil, {}
+	worn, floor, texts, LOG, SAID, OLD, made, inbox = {items = {}}, {items = {}}, {}, {}, nil, nil, {}, {}
 	pack = thing(1988) pack.parent = worn worn.items[3] = pack
 	cap, gold, bank, store, told, TELEMETRY, REPUTATION = 1e9, 0, opt.bank or 0, {}, 0, 0, 0
 	for id, k in pairs(items) do if type(k) == "table" then into(pack, k) else while k > 0 do local c = STACK[id] and math.min(100, k) or 1 into(pack, thing(id, c)) k = k - c end end end
@@ -171,11 +186,12 @@ local function new(items, k, opt)
 	for _ = 1, opt.fill and 20 - #pack.items - opt.fill or 0 do into(pack, thing(70)) end -- opt.fill: free places
 	if opt.cap then cap = load_() + opt.cap end
 end
+local function over(k) cap = load_() - (k or 1) end -- a player over the limit
 local function buy(id, k, ignoreCap, bags, sub) return window.buy(p, id, sub or 0, k, ignoreCap or false, bags or false) end
 local function sell(id, k, ignoreEquipped, sub) return window.sell(p, id, sub or 0, k, ignoreEquipped ~= false, false) end
 local function onFloor(id) local k = 0 walk(floor, function(x) if x.id == id then k = k + x.count end end) return k end
 local function books() local t = {} all(function(x) t[#t + 1] = x.id .. "x" .. x.count .. ":" .. tostring(x.attr.rarity) .. ":" .. tostring(x.attr.duration) .. ":" .. tostring(x.attr.name) .. ":" .. tostring(x.attr.aid) end)
-	table.sort(t) for i = 1, #floor.items do t[#t + 1] = "floor " .. floor.items[i].id .. "x" .. floor.items[i].count end return table.concat(t, " ") .. " | " .. gold .. " " .. bank .. " " .. math.max(0, store[48078] or 0) end
+	table.sort(t) for i = 1, #floor.items do t[#t + 1] = "floor " .. floor.items[i].id .. "x" .. floor.items[i].count end for _, x in ipairs(inbox) do t[#t + 1] = "inbox " .. x.id end return table.concat(t, " ") .. " | " .. gold .. " " .. bank .. " " .. math.max(0, store[48078] or 0) end
 local function refused(what, trade, words) local was = books() is(trade(), false, what .. ": refused") is(books(), was, what .. ": the books") is(texts[1], words, what .. ": the words") is(#LOG, 0, what .. ": no error") end
 local function done(what, trade, id, k, m, words) is(trade(), true, what .. ": done") is(count(id), k, what .. ": items") is(money(), m, what .. ": money") is(texts[#texts], words, what .. ": the words") is(#floor.items, 0, what .. ": floor") is(#LOG, 0, what .. ": log") end
 local function full() return {rarity = 5, duration = 90, name = "x", aid = 77, decaystate = 1} end
@@ -222,6 +238,14 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 			function() return sell(7, 2) end)
 		faults(style .. " sale 11", function() new({thing(7, 1, full()), thing(7, 1, full())}, 10) worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn end,
 			function() return sell(7, style == "azure" and 2 or 3, false) end) -- azure takes no worn one
+		-- over the limit of weight, the bags full: what an undone sale gives back stays in the bags, and nothing lies on the floor
+		if not item then
+			faults(style .. " sale 12", function() new({thing(7, 1, full()), thing(7, 1, full()), thing(8, 100, full())}, 10, {fill = 0}) worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn over(500) end,
+				function() return sell(7, 3, false) end)
+			faults(style .. " sale 13", function() new({[8] = 250}, 10, {fill = 0}) over() end, function() return sell(8, 100) end)
+		else
+			new({thing(7, 1, full()), thing(7, 1, full())}, 10, {fill = 0}) over(500) worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn refused(style .. ": coins too heavy", function() return sell(7, 2) end, "cancel 3")
+		end
 		-- worn items: each shop as before
 		local function dress() new({}, 10) worn.items[6] = thing(7) worn.items[6].parent = worn end
 		dress() is(sell(7, 1, true), style == "town", style .. ": a worn one, 'ignore equipped' on") dress() is(sell(7, 1, false), style ~= "azure", style .. ": a worn one, off")
@@ -257,6 +281,12 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 		new({[8] = 60}, 1000, lack) was = books() bought = buy(8, 90, true)
 		if ({town = 1, azure = 1, silver = 1, sweets = 1})[style] then is(count(8) + onFloor(8), 150, style .. ": a stack in two") is(money(), 730, style .. ": paid") elseif not bought then is(books(), was, style .. ": nothing") end
 	end
+	for _, lack in ipairs({{}, {fill = 0}}) do -- over the limit, "ignore capacity" on: a purchase that is refused gives the whole price back
+		if not ({town = 1, azure = 1, silver = 1, sweets = 1})[style] then
+			new({}, 23456, lack) over(9999) refused(style .. ": over the limit", function() return buy(7, 3, true) end, none)
+			new({}, 60, {fill = lack.fill, bank = 900}) over(9999) refused(style .. ": over the limit, purse and bank", function() return buy(7, 3, true) end, none)
+		end
+	end
 	-- "in backpacks": where the shop knew it
 	new({}, item and 200 or 2000, {fill = 2}) if style == "gold" then
 		done("two bags", function() return buy(7, 25, false, true) end, 7, 25, 750, W.b:format(25, "wand", 1250)) is(#pack.items, 20, "two bags: two places")
@@ -284,9 +314,19 @@ use("town") new({[7] = 1}, 1999999990) refused("the top of a storage", function(
 new({[7] = 1}) is(sell(7, 1), true, "a storage never set") is(store[48078], 25, "from nothing") is(REPUTATION, 1, "the reputation window")
 use("gold") new({[7] = 2, [8] = 50}, 0) sell(7, 2) sell(8, 50) sell(7, 1) is(TELEMETRY, 150, "the telemetry hears the gold paid") is(gold, 150, "and no more")
 faults("purse and bank", function() new({}, 30, {bank = 900}) end, function() return buy(7, 2) end)
+-- where an item goes that its player cannot carry: its place, its bag, a worn bag, the inbox; never the floor
+local function back(prepare, take) new({}, 0) prepare() local undo = ChaosShopTrade.take(p, ChaosShopTrade.find(p, 7, 1, -1, false)) is(type(undo), "function", "taken") take() undo() is(#floor.items, 0, "given back: not on the floor") end
+local inner back(function() inner = into(pack, thing(1988)) into(inner, thing(7, 1, full())) over(50) end, function() end) is(#inner.items, 1, "to the bag it came from") is(#LOG, 0, "and no word")
+back(function() inner = into(pack, thing(1988)) into(inner, thing(7)) end, function() for _ = 1, 20 do into(inner, thing(70)) end end) is(#inner.items .. " " .. count(7), "20 1", "that is full now: the backpack")
+back(function() for _ = 1, 19 do into(pack, thing(70)) end into(pack, thing(7)) over(50) end, function() into(pack, thing(70)) end) is(#pack.items, 21, "every bag full: one place more, all the same")
+back(function() worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn end, function() end) is(worn.items[6] and worn.items[6].id, 7, "a worn one: worn again")
+back(function() worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn over(50) end, function() cap = 0 end) is(worn.items[6], nil, "a worn one over the limit: the engine keeps the hand empty") is(pack.items[1].id, 7, "it is in the backpack")
+back(function() for _ = 1, 20 do into(pack, thing(70)) end worn.items[10] = thing(1988) worn.items[10].parent = worn worn.items[6] = thing(7) worn.items[6].parent = worn end, function() cap = 0 end) is(#worn.items[10].items, 1, "a full backpack: the other bag, that has a place")
+back(function() worn.items[6] = thing(7) worn.items[6].parent = worn end, function() cap, worn.items[3] = 0, nil end) is(#inbox, 1, "no bag at all: the inbox") is(#LOG, 1, "the server log says it")
 -- an undoing that fails too is written down
-new({}, 1000) local add0, money0 = p.addItemEx, p.addMoney p.addItemEx = function() return 1 end p.addMoney = function() return nil end
-is(buy(7, 1), false, "nothing works") is(#LOG, 1, "the server log says it") p.addItemEx, p.addMoney = add0, money0
+new({}, 1000) local add0, bank0, put0 = p.addItemEx, p.setBankBalance, ChaosShopTrade.put p.addItemEx = function() return 1 end p.setBankBalance = function() return nil end ChaosShopTrade.put = function() return false end
+is(buy(7, 1), false, "nothing works") is(#LOG, 1, "the server log says it") ChaosShopTrade.put = put0
+new({}, 1000) p.setBankBalance = bank0 ChaosShopTrade.put = function() return false end is(buy(7, 1), false, "the coins find no place") is(gold .. " " .. bank, "950 50", "the rest goes to the bank") is(#LOG, 0, "in full") p.addItemEx, ChaosShopTrade.put = add0, put0
 is(pcall(window.sell, nil, 7, 0, 1), true, "the player is gone: no error")
 window = nil is(ChaosShopTrade.open(5, {}, nil, "none"), false, "no such style: closed") is(ChaosShopTrade.open(5, {}, {code = "X"}, "town"), false, "no currency: closed") is(window, nil, "no window")
 dofile(DATA .. "/npc/scripts/dead.lua") talk(5) is(type(window), "table", "a script without functions is left alone")

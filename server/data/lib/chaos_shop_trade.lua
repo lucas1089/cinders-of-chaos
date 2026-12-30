@@ -8,7 +8,7 @@
 -- What always holds: the item is on the list with a price, the amount is a whole number from 1 to 100. A purchase takes the price and
 -- then delivers; a sale takes the items and then pays. Every answer of the engine is read, and what arrived is counted: the engine
 -- says "no error" when only a part of a stack found room. A step that fails undoes the ones before it, so a trade is done in full or
--- not at all. Only if the undoing fails too the server log says what is missing ([Error - shop trade]). Gold is handed out by the
+-- not at all. What an undone trade gives back stays with the player whatever they weigh, never on the floor (T.put). Only if the undoing fails too the server log says what is missing ([Error - shop trade]). Gold is handed out by the
 -- engine (player:addMoney), as in the base scripts and the stock window: coins that find no room lie on the floor, and that counts as paid.
 -- The number a client sends beside the item is used for nothing but the kind of a fluid. Lua 5.1 / LuaJIT and 5.3.
 -- Tests: tools/patch_shop_trade_test.py.
@@ -288,6 +288,41 @@ local function still(item)
 	return copy, time
 end
 
+-- an item of an undone trade back to its player: to its place, to the bag it came from, else to a worn bag (the backpack first). It was
+-- theirs before, so neither the weight nor a full bag may refuse it: the engine lets a bag take it with FLAG_NOLIMIT, a worn slot never
+-- (a player over the limit finds the worn item in the backpack). Without any bag that takes it: the inbox of the depot, and the log says so
+function T.put(player, item, slot, parent)
+	if slot and player:addItemEx(item, false, slot) == RETURNVALUE_NOERROR then
+		return true
+	end
+	local bags = {}
+	if not slot and parent and parent.addItemEx then
+		if parent:addItemEx(item) == RETURNVALUE_NOERROR then
+			return true
+		end
+		bags[1] = parent
+	end
+	for i = 0, 10 do
+		local worn = player:getSlotItem(i == 0 and CONST_SLOT_BACKPACK or i)
+		if worn and worn:isContainer() then
+			bags[#bags + 1] = worn
+		end
+	end
+	for _, full in ipairs({false, true}) do -- a bag with a free place first
+		for _, bag in ipairs(bags) do
+			if (bag:getSize() >= bag:getCapacity()) == full and bag:addItemEx(item, INDEX_WHEREEVER, FLAG_NOLIMIT) == RETURNVALUE_NOERROR then
+				return true
+			end
+		end
+	end
+	local inbox = player:getInbox()
+	if inbox and inbox:addItemEx(item, INDEX_WHEREEVER, FLAG_NOLIMIT) == RETURNVALUE_NOERROR then
+		failed(player, string.format("%dx item %d of an undone trade went to the inbox", units(item), item:getId()))
+		return true
+	end
+	return false
+end
+
 -- takes those copies: a function that puts them back where they were with all they carried, or nil when nothing was taken
 function T.take(player, rows)
 	local undo = {}
@@ -309,14 +344,7 @@ function T.take(player, rows)
 				if time > 0 and copy:setAttribute("duration", time) ~= true then
 					return false
 				end
-				if slot then
-					if player:addItemEx(copy, false, slot) == RETURNVALUE_NOERROR then
-						return true
-					end
-				elseif parent and parent.addItemEx and parent:addItemEx(copy) == RETURNVALUE_NOERROR then
-					return true
-				end
-				return player:addItemEx(copy, true) == RETURNVALUE_NOERROR
+				return T.put(player, copy, slot, parent)
 			end
 		end
 	end
@@ -357,7 +385,15 @@ local function charge(player, spec, n)
 		local function back()
 			player:setBankBalance(bank)
 			local missing = carried - player:getMoney()
-			if missing > 0 and player:addMoney(missing) ~= true then
+			for _, kind in ipairs({{ITEM_CRYSTAL_COIN, 10000}, {ITEM_PLATINUM_COIN, 100}, {ITEM_GOLD_COIN, 1}}) do -- addMoney may use the floor
+				for _, row in ipairs(make(kind[1], math.floor(missing / kind[2])) or {}) do
+					if not T.put(player, row[1]) then
+						break
+					end
+					missing = missing - row[2] * kind[2]
+				end
+			end
+			if missing > 0 and player:setBankBalance(bank + missing) ~= true then
 				failed(player, missing .. " gold could not be given back")
 			end
 		end
