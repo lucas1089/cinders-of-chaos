@@ -1,0 +1,78 @@
+# An item leaves the inbox of a character that opened no depot locker (server/README.md "The inbox without a locker").
+# The engine gives the inbox a parent only when a depot locker is opened (Player::getDepotLocker). Without one
+# Item::isRemoved is true for everything in it, and item:moveTo answered nil: the Inbox button of the Stash window left there
+# what the stash does not take (an Everfull flask, a store item, a parcel, a bag). Now the item itself moves, as with an open
+# locker. Only out of the inbox itself, only into a container and only with FLAG_NOLIMIT and FLAG_IGNOREAUTOSTACK: a container
+# then takes the whole item as its own pile. Without the second the engine joins piles, and when the pile it found lies past the
+# container's nominal size (a bag filled by moves without a limit), Container::addThing drops what is left over 100.
+# With other flags, or into a player (Player::queryDestination picks a slot or a stack there, Player::queryMaxCount what it still
+# takes), Game::internalMoveItem may move a part of a stack and then frees the rest, which it takes for removed.
+# Test: server/tools/inbox_move_patch_test.py. Applies with --fuzz=0 after 0001-0118.
+diff --git a/src/luascript.cpp b/src/luascript.cpp
+--- a/src/luascript.cpp
++++ b/src/luascript.cpp
+@@ -6642,60 +6642,63 @@
+ int LuaScriptInterface::luaItemMoveTo(lua_State* L)
+ {
+ 	// item:moveTo(position or cylinder[, flags])
+ 	Item** itemPtr = getRawUserdata<Item>(L, 1);
+ 	if (!itemPtr) {
+ 		lua_pushnil(L);
+ 		return 1;
+ 	}
+ 
+ 	Item* item = *itemPtr;
+-	if (!item || item->isRemoved()) {
++	// Chaos (patch 0119): the inbox has no parent until a depot locker is opened, so the engine takes what lies in it for removed.
++	// Only a whole move leaves it (into a container, no limit, no joining of piles): else a part of a stack may be freed.
++	const bool leavesInbox = item && isUserdata(L, 2) && getUserdataType(L, 2) == LuaData_Container && hasBitSet(FLAG_NOLIMIT, getNumber<uint32_t>(L, 3, 0)) && hasBitSet(FLAG_IGNOREAUTOSTACK, getNumber<uint32_t>(L, 3, 0)) && dynamic_cast<Inbox*>(item->getParent());
++	if (!item || (item->isRemoved() && !leavesInbox)) {
+ 		lua_pushnil(L);
+ 		return 1;
+ 	}
+ 
+ 	Cylinder* toCylinder;
+ 	if (isUserdata(L, 2)) {
+ 		const LuaDataType type = getUserdataType(L, 2);
+ 		switch (type) {
+ 			case LuaData_Container:
+ 				toCylinder = getUserdata<Container>(L, 2);
+ 				break;
+ 			case LuaData_Player:
+ 				toCylinder = getUserdata<Player>(L, 2);
+ 				break;
+ 			case LuaData_Tile:
+ 				toCylinder = getUserdata<Tile>(L, 2);
+ 				break;
+ 			default:
+ 				toCylinder = nullptr;
+ 				break;
+ 		}
+ 	} else {
+ 		toCylinder = g_game.map.getTile(getPosition(L, 2));
+ 	}
+ 
+ 	if (!toCylinder) {
+ 		lua_pushnil(L);
+ 		return 1;
+ 	}
+ 
+ 	if (item->getParent() == toCylinder) {
+ 		pushBoolean(L, true);
+ 		return 1;
+ 	}
+ 
+ 	uint32_t flags = getNumber<uint32_t>(L, 3, FLAG_NOLIMIT | FLAG_IGNOREBLOCKITEM | FLAG_IGNOREBLOCKCREATURE | FLAG_IGNORENOTMOVEABLE);
+ 
+ 	if (item->getParent() == VirtualCylinder::virtualCylinder) {
+ 		pushBoolean(L, g_game.internalAddItem(toCylinder, item, INDEX_WHEREEVER, flags) == RETURNVALUE_NOERROR);
+ 	} else {
+ 		Item* moveItem = nullptr;
+ 		ReturnValue ret = g_game.internalMoveItem(item->getParent(), toCylinder, INDEX_WHEREEVER, item, item->getItemCount(), &moveItem, flags);
+ 		if (moveItem) {
+ 			*itemPtr = moveItem;
+ 		}
+ 		pushBoolean(L, ret == RETURNVALUE_NOERROR);
+ 	}
+ 	return 1;
+ }

@@ -328,6 +328,8 @@ server/
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
   src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
+  src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
+                                      locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -8034,7 +8036,9 @@ autoloot list is needed.
   `ChaosDeathKeep.beforeDrop(player, item, corpse)` first: every store-bound item (attribute `chaos_storebound`: the pouches,
   the Everfull Ration, the nemesis trophy; any copy of a pouch or ration item) leaves the dropping container for the
   character's inbox (attribute `chaos_death_kept`), its own contents stay in the drop; a store-bound item worn in a slot stays
-  there (its contents drop). At the next login a marked item moves to the backpack when it fits, else it stays in the inbox:
+  there (its contents drop). At the next login a marked item moves to the backpack when it has a free place and the character the
+  capacity, as a pile of its own, else it stays in the inbox (one try; the Inbox button of the Stash brings it). Until O1317 it always
+  stayed: no locker is open at a login, and without one the engine moves nothing out of the inbox (needs src-patch 0119):
   "Kept through your death: your Loot bag, Everfull ration (backpack)." (pt-BR too). So a store item is never lost and never
   looted by a killer, with or without a corpse, and it does not protect its contents. Fallback without the hook: the pouch
   leaves the corpse a moment later (`onDeath` + `addEvent`) and comes back, empty, at the next login (storage 7100109).
@@ -16393,6 +16397,21 @@ look, so an item of ours that copies a stock look came out as the stock one: the
 and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
 it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
 Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
+
+### The inbox without a locker (`src-patches/0119-inbox-without-a-locker.patch`, O1316)
+
+The engine gives the inbox a parent only when the character opens a depot locker (`Player::getDepotLocker`), once a login. Before
+that it takes everything in the inbox for removed, and `item:moveTo` answers nil. So the Inbox button of the Stash window (`S.collectInbox`)
+left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
+goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
+inbox. As with an open locker, the backpack's size and the capacity do not count. Without a backpack the item stays and the message says why.
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT` and `FLAG_IGNOREAUTOSTACK`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest.
+The button moves so with an open locker too, and never joins piles: 70 from the inbox and 60 in the backpack stay two piles. By default the engine
+joins them, and when the pile it found lies past the backpack's nominal size (moves without a limit can fill it so far), `Container::addThing` drops what is left over 100 and
+`moveTo` still answers true. So
+two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
+`cards.lua` (a thing inside an old deck that lies in the inbox).
+Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
@@ -40167,6 +40186,29 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
   "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
+### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
+
+Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
+Forge read it, so it stays. The alert has a small count of its own.
+
+- **Table `chaos_telemetry_gold`**, one row a day, level band and class: hunting seconds, gold paid for items by source (`npc`, `autoseller`,
+  `lootbag`) and supplies used. Bands: `telemetry_config.lua` `goldBands`, 1-29, 30-60, 61-99, then the usual ones. Kept 90 days. No character in a row;
+  staff and tester bots are left out. It is fed by the samples and sales the telemetry already takes: no new timer.
+- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included; a row of a later day is not counted). Over
+  200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
+- **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
+  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
+- **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
+  while it is HIGH (so with enough hunting hours) and at most once a day. A file a day (`gold-alert-YYYY-MM-DD.txt` in the bot's outbox), so one that still
+  waits is never overwritten. One run at a time (`gold-alert.lock`); in `CHAOS_BALANCE_DIR` the text is saved with an end line (`gold-alert-DAY.wait`), it goes to the outbox under a hidden name,
+  the day is marked (`gold-alert.day`), then the bot sees the file. A run cut short after the `.wait` is there is finished by the next, even with the rate back
+  under the limit; a `.wait` without its end line is sent as "it was high, the numbers were lost". A failure prints `gold: FAILED` and the unit ends failed, after
+  the season report. That
+  timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
+- The count starts at the update that brings the table.
+
+Tests: `tests/telemetry_test.lua`, `tools/game_health_test.py`, `deploy/chaos_ctl_test.py` (`test_health_balance`).
 
 ## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
 
