@@ -2068,8 +2068,10 @@ return {
 		["Inbox: %d item(s) into your stash, %d into your backpack, %d stay in the inbox (%s)."] =
 			"Inbox: %d item(ns) para o seu stash, %d para a mochila, %d ficam no inbox (%s).",
 		["Nothing from the inbox could be moved."] = "Nada do inbox pôde ser movido.",
-		["You are not wearing a backpack: %d item(s) stay in the inbox. Put one on and press Inbox again."] =
-			"Você está sem mochila: %d item(ns) ficam no inbox. Equipe uma e aperte Inbox de novo.",
+		["You are not wearing a backpack: 1 item stays in the inbox. Put one on and press Inbox again."] =
+			"Você está sem mochila: 1 item continua na caixa de entrada. Equipe uma mochila e aperte Inbox de novo.",
+		["You are not wearing a backpack: %d items stay in the inbox. Put one on and press Inbox again."] =
+			"Você está sem mochila: %d itens continuam na caixa de entrada. Equipe uma mochila e aperte Inbox de novo.",
 		["More inbox items wait: collect again."] = "Mais itens esperam no inbox: colete de novo.",
 		["in your stash"] = "no seu stash",
 		["in your stash (%s tab)"] = "no seu stash (aba %s)",

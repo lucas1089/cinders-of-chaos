@@ -2119,14 +2119,17 @@ local function o316()
 	p7.slots[CONST_SLOT_BACKPACK] = nil
 	req(p7, {make = "CollectInbox"})
 	eq(inbox7.children[1], flask, "no backpack: still in the inbox")
-	has(lastText(p7), "You are not wearing a backpack: 1 item(s) stay in the inbox", "and the reason")
+	has(lastText(p7), "You are not wearing a backpack: 1 item stays in the inbox.", "and the reason")
 	inbox7.children[2] = newItem(2472) inbox7.children[2].parent = inbox7
 	req(p7, {make = "CollectInbox"})
 	eq(#inbox7.children, 1, "no backpack: what the stash takes still goes there") eq(activeRows(322), rows7 + 1, "one more row")
-	has(lastText(p7), "You are not wearing a backpack: 1 item(s)", "the rest is told")
+	has(lastText(p7), "You are not wearing a backpack: 1 item stays", "the rest is told")
+	local second = flaskOf()
+	req(p7, {make = "CollectInbox"})
+	has(lastText(p7), "You are not wearing a backpack: 2 items stay in the inbox.", "two of them")
 	p7.slots[CONST_SLOT_BACKPACK] = bag7
 	req(p7, {make = "CollectInbox"})
-	eq(#inbox7.children, 0, "a backpack again: it comes") eq(bag7.children[3], flask, "the same item")
+	eq(second.parent, bag7, "the second one too") eq(#inbox7.children, 0, "a backpack again: it comes") eq(bag7.children[3], flask, "the same item")
 
 	end
 	do

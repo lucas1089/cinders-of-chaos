@@ -132,5 +132,5 @@ if t.tree:   # what the patch stands on: an inbox without a parent, and the one 
     t.check('inbox->setParent(' in epc.function(player, 'DepotLocker* Player::getDepotLocker('), 'a locker gives the inbox its parent')
     t.check('return !parent || parent->isRemoved();' in t.source('src/item.h'), 'no parent is removed')
 t.program('out of a closed inbox', CODE % move)
-t.program('without the fix', CODE % t.undo(move, '(item->isRemoved() && !leavesInbox)', '(item->isRemoved() && (true || !leavesInbox))'), good=False)
+t.program('without the patch', CODE % t.undo(move, t.added, t.removed), good=False)   # the engine's own lines back in place
 sys.exit(t.done())

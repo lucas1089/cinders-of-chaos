@@ -1932,7 +1932,7 @@ function S.collectInbox(player)
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNone))
 	end
 	if noBag then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNoBag, #rest))
+		player:sendTextMessage(MESSAGE_INFO_DESCR, #rest == 1 and Chaos.t(player, M.inboxNoBag1) or Chaos.t(player, M.inboxNoBag, #rest))
 	end
 	S.sendItems(player)
 	return {stash = toStash, backpack = toBag, left = left}
