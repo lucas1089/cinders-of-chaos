@@ -593,6 +593,17 @@ do
 			bad.addItemEx = function() return 9 end
 			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
 			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			do -- a bought potion passes no tier, the Everfull its own (potions.lua, install_potions.py): only that one is an Everfull drink
+				local oldPotions, oldWatched, got = rawget(_G, "ChaosPotions"), T.purseWatched, {}
+				ChaosPotions, T.purseWatched = {amount = function(_, _, kind, roll, level, tier) got[#got + 1] = kind .. roll .. level .. tostring(tier) return 7 end}, nil
+				local d = hunter("Tester Drinker", "Warrior", 15, 8602, 2525, true)
+				eq(ChaosPotions.amount(d, d, "health", 1, 0), 7, "a bought potion heals as before")
+				ChaosPotions.amount(d, d, "mana", 2, 0)
+				ChaosPotions.amount(d, d, "mana", 3, 0, 1)
+				eq(table.concat(got, " "), "health10nil mana20nil mana301", "the server's own arguments")
+				eq(T.purse["Tester Drinker"].flask.health .. "," .. T.purse["Tester Drinker"].flask.mana, "0,1", "only the Everfull is counted")
+				ChaosPotions, T.purseWatched = oldPotions, oldWatched
+			end
 			-- the 150th kill and a piece the server cannot make, or refuses to put on: one failure, no second try. `lua tests/tester_helper_test.lua unique`
 			-- prints what the bot reads after kill 149, 150 and 151 (testers_test.py plays it to the bot)
 			local create = Game.createItem

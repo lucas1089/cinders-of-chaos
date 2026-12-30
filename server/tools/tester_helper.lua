@@ -5712,13 +5712,13 @@ function T.purseOpen(player)
 		return
 	end
 	T.purseWatched = true
-	local amount = ChaosPotions.amount -- called once a line of every Everfull drink the server allowed (potions.lua)
-	function ChaosPotions.amount(who, target, kind, ...)
+	local amount = ChaosPotions.amount -- called once a line of every drink the server allowed; only the Everfull's names its tier (potions.lua)
+	function ChaosPotions.amount(who, target, kind, roll, level, tier, ...)
 		local p = T.purse[who:getName()]
-		if p and p.flask[kind] then
+		if p and p.flask[kind] and tier then
 			p.flask[kind] = p.flask[kind] + 1
 		end
-		return amount(who, target, kind, ...)
+		return amount(who, target, kind, roll, level, tier, ...)
 	end
 end
 
