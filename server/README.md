@@ -40200,7 +40200,8 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
   too, the server log says what is missing (`[Error - shop trade]`).
 - **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
-  floor, and that counts as paid.
+  floor, and that counts as paid. The change of a purchase is counted the same way (O1334): it is the player's, in the bag or on the floor.
+  An undone purchase gives back its price.
 - **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
   bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
 - **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The
