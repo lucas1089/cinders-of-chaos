@@ -79,6 +79,13 @@ if [ -x "$PKG/mariadb/bin/mariadb" ]; then
     printf '#!/usr/bin/env bash\n'
     if [ "${CHAOS_DB_HOST:-127.0.0.1}" = "127.0.0.1" ] \
        && "$PKG/mariadb/bin/mariadb" --help 2>&1 | grep -q -- '--skip-ssl'; then
+      # shellcheck disable=SC2016
+      printf 'if [[ ${1:-} == --defaults-* || ${1:-} == --no-defaults ]]; then\n'
+      # shellcheck disable=SC2016
+      printf '  first=$1; shift\n'
+      # shellcheck disable=SC2016
+      printf '  exec %q "$first" --skip-ssl "$@"\n' "$PKG/mariadb/bin/mariadb"
+      printf 'fi\n'
       printf 'exec %q --skip-ssl "$@"\n' "$PKG/mariadb/bin/mariadb"
     else
       printf 'exec %q "$@"\n' "$PKG/mariadb/bin/mariadb"

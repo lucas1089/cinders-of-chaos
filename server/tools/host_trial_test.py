@@ -302,10 +302,10 @@ with tempfile.TemporaryDirectory() as tmp:
         ok(r.returncode == 0, '%s: --cleanup-only rc=%d out=%r err=%r' % (name, r.returncode, r.stdout, r.stderr))
         return calls
 
-    # 2a) Modern package mariadb + 127.0.0.1: uses package mariadb WITH --skip-ssl (even when system mysql exists)
+    # 2a) Modern package mariadb + 127.0.0.1: uses package mariadb WITH --skip-ssl AFTER --defaults-extra-file
     c = run_cleanup_case('pkg_modern_local', '127.0.0.1', True, True)
-    ok('pkg_mariadb --skip-ssl ' in c and 'sys_mysql' not in c,
-       'modern package mariadb on 127.0.0.1 must pass --skip-ssl: %r' % c)
+    ok('pkg_mariadb --defaults-extra-file=' in c and ' --skip-ssl --batch ' in c and 'sys_mysql' not in c,
+       'modern package mariadb on 127.0.0.1 must keep --defaults-extra-file first and pass --skip-ssl: %r' % c)
 
     # 2b) Older package mariadb (no --skip-ssl in --help) + 127.0.0.1: uses package mariadb WITHOUT --skip-ssl
     c = run_cleanup_case('pkg_old_local', '127.0.0.1', True, False)
