@@ -593,6 +593,46 @@ eq((_ub.own_final, T.TWW.own_stock(_ub)['gold']), (True, 10), 'its number counts
 _ub.say = lambda text: _ub.on_text('[tester-helper] purse ' + json.dumps({'err': 'not a run on its own gold', 'seq': int(text.rsplit('#', 1)[1])}))
 asyncio.run(_ub.own_last())
 eq(_ub.own_final, False, 'an error is no last read')
+
+
+# a new login: the bot goes on, so the read before the last logout is no longer the last one
+class _Wire:
+    w = property(lambda self: self)
+
+    def send(self, data):
+        pass
+
+    async def drain(self):
+        pass
+
+    def close(self):
+        pass
+
+
+async def _relog():
+    async def nothing(*a):
+        return 1, 2
+
+    async def wire(*a):
+        return _Wire()
+
+    async def forever():
+        await asyncio.sleep(60)
+
+    async def act(clock):
+        seen.append((_ub.purse_ask, _ub.own_final))
+        _told(80)
+        seen.append((T.TWW.own_stock(_ub)['gold'], _ub.own_final))
+        _ub.alive = False   # it dies: no last read of this session
+    seen, _ub.say = [], lambda text: None
+    _ub.login_server, _ub.enter_game, _ub.drain, _ub.guard, _ub.act = nothing, wire, forever, forever, act
+    await _ub.session({'stop': False, 'until': 0})
+    return seen, _ub.own_final
+
+
+eq((_last((11, 0)), _ub.purse_ask is None), ((True, 11), False), 'the last read of the first session')
+eq(asyncio.run(_relog()), ([(None, False), (80, False)], False), 'a new login: not made yet, periodic answers count again, and a death leaves it unmade')
+_ub.alive = True
 _state = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {_ub.name: {'own_gold': T.TWW.own_books(_ub)}}}
 T.TWW.OWN_GOLD[0] = True
 eq((T.TWW.verdict(_state)[0], 'extrato ausente' in str(T.TWW.verdict(_state)[1])), ('FAIL', True), 'and the run fails for it')

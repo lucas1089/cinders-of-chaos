@@ -3233,6 +3233,8 @@ class TesterBot(LT.Bot):
                 await asyncio.sleep(0.1)
         except (ConnectionError, OSError):
             pass
+        self.results.log(self, 'do', 'last purse read asked as #%d: %s' % (self.purse_ask, 'answer #%d%s' % (
+            self.purse_told, '' if self.own_final else ', an error') if self.purse_told == self.purse_ask else 'no answer with that number'))
 
     def own_flee(self, why, now):
         """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
