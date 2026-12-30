@@ -4,9 +4,12 @@
 -- with a window of their own. The Loot Buyer, salvage, the market and the Auto Seller do not come through here.
 --   ChaosShopKeep.part(player, id, amount[, subType[, ignoreEquipped]])
 --       how many of `amount` this shop may take: the plain copies when some of them must stay, else `amount` untouched (the shop then
---       says itself what is missing). What stays is told to the player and to the client. 0: nothing to sell, no payment
+--       says itself what is missing). What stays is told to the player. 0: nothing to sell, no payment
 --   ChaosShopKeep.take(player, id, amount[, subType[, ignoreEquipped]])
 --       player:removeItem without the kept copies: true when all `amount` were removed, else false and nothing is touched
+--   ChaosShopKeep.kept(n)
+--       a shop with rules of its own (the Loot Buyer) says how many copies of the running sale stayed
+-- It also wraps openShopWindow: every sale of every shop is answered to the client by a receipt (README, "What the client hears").
 -- The kept item is never moved or changed. Locked items (chaos_locked) are left out of both, as the engine does; a container with a
 -- kept item inside stays too. Lua 5.1 / LuaJIT and 5.3. Tests: tools/patch_shop_keep_test.py.
 if not ChaosRarity then
@@ -19,6 +22,7 @@ local K = ChaosShopKeep
 K.FROM = 3 -- the place of Magic in the order of ChaosRarity
 K.WAIT = 700 -- ms without another sale before the player is told: "Sell all" is one packet per kind of item, and gets one message
 K.OPCODE = 113 -- ChaosOpcodes.npcCurrency, the opcode of the client's trade window
+K.sale = nil -- the sale of a trade window that runs now: {kept = n, paid = n}; paid: the gold ChaosNpcGold.sold was told
 K.told = K.told or {} -- [creature id] = {rarity = n, unique = n, seq = n}
 
 local function custom(item, key)
@@ -142,6 +146,12 @@ local function note(player, rarity, unique)
 	addEvent(tell, K.WAIT, cid, row.seq)
 end
 
+function K.kept(n)
+	if K.sale then
+		K.sale.kept = K.sale.kept + n
+	end
+end
+
 function K.part(player, id, amount, subType, ignoreEquipped)
 	local _, units, kept = K.look(player, id, subType, ignoreEquipped)
 	local stay = kept.rarity + kept.unique
@@ -153,11 +163,7 @@ function K.part(player, id, amount, subType, ignoreEquipped)
 	local unique = math.min(kept.unique, amount - units)
 	local rarity = math.min(kept.rarity, amount - units - unique)
 	note(player, rarity, unique)
-	-- the trade window waits for the whole price of what it asked to sell: it hears that this sale is smaller
-	pcall(function()
-		player:sendExtendedOpcode(K.OPCODE, string.format('{"action":"kept","data":{"item":%d,"asked":%d,"sold":%d}}',
-			ItemType(id):getClientId(), amount, units))
-	end)
+	K.kept(rarity + unique)
 	return units
 end
 
@@ -181,6 +187,55 @@ function K.take(player, id, amount, subType, ignoreEquipped)
 		end
 	end
 	return true
+end
+
+-- ---------------------------------------------------------------- the receipt of a sale
+local function send(player, text)
+	pcall(function() player:sendExtendedOpcode(K.OPCODE, text) end)
+end
+
+-- the money of the shop: gold, or the currency ChaosShopTrade.open names while it opens the window
+local function balance(player, spec)
+	return spec and ChaosShopTrade.balance(player, spec) or player:getTotalMoney()
+end
+
+-- openShopWindow with a receipt after every sale; `real` is the engine's
+function K.window(real)
+	return function(cid, list, onBuy, onSell)
+		local player = Player(cid)
+		if not (player and onSell) then
+			return real(cid, list, onBuy, onSell)
+		end
+		local spec = ChaosShopTrade and ChaosShopTrade.opening
+		send(player, '{"action":"saleSupport","data":{"version":1}}')
+		return real(cid, list, onBuy, function(who, id, subType, amount, ...)
+			local seller = Player(who)
+			if not seller then
+				return onSell(who, id, subType, amount, ...)
+			end
+			local kind = ItemType(id)
+			local sub = kind:isFluidContainer() and subType or -1
+			local had, money = seller:getItemCount(id, sub), balance(seller, spec)
+			local sale = {kept = 0, paid = 0}
+			K.sale = sale
+			local ok, res = pcall(onSell, who, id, subType, amount, ...)
+			K.sale = nil
+			-- gold that found no room lies on the floor and is in no balance: what the shop told the telemetry comes first
+			local paid = sale.paid > 0 and sale.paid or math.max(0, balance(seller, spec) - money)
+			local sold = math.max(0, had - seller:getItemCount(id, sub))
+			send(seller, string.format('{"action":"saleResult","data":{"item":%d,"requested":%d,"sold":%d,"kept":%d,"paid":%d}}', kind:getClientId(),
+				amount, sold, math.min(sale.kept, math.max(0, amount - sold)), paid)) -- never more than was asked
+			if not ok then
+				error(res, 0)
+			end
+			return res
+		end)
+	end
+end
+
+if openShopWindow and not K.wrapped then
+	K.wrapped = true
+	openShopWindow = K.window(openShopWindow)
 end
 
 return K

@@ -328,6 +328,8 @@ server/
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
   src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
+  src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
+                                      locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -779,7 +781,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)"); server -> client `kept` `{item, asked, sold}` from `data/lib/chaos_shop_keep.lua`: a sale smaller than asked ("Common shops keep rare items (O1328)") |
+| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)"); server -> client `saleSupport` `{version = 1}` before a shop that buys opens and `saleResult` `{item, requested, sold, kept, paid}` after each sale, from `data/lib/chaos_shop_keep.lua` ("Common shops keep rare items (O1328)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -8034,7 +8036,9 @@ autoloot list is needed.
   `ChaosDeathKeep.beforeDrop(player, item, corpse)` first: every store-bound item (attribute `chaos_storebound`: the pouches,
   the Everfull Ration, the nemesis trophy; any copy of a pouch or ration item) leaves the dropping container for the
   character's inbox (attribute `chaos_death_kept`), its own contents stay in the drop; a store-bound item worn in a slot stays
-  there (its contents drop). At the next login a marked item moves to the backpack when it fits, else it stays in the inbox:
+  there (its contents drop). At the next login a marked item moves to the backpack when it has a free place and the character the
+  capacity, as a pile of its own, else it stays in the inbox (one try; the Inbox button of the Stash brings it). Until O1317 it always
+  stayed: no locker is open at a login, and without one the engine moves nothing out of the inbox (needs src-patch 0119):
   "Kept through your death: your Loot bag, Everfull ration (backpack)." (pt-BR too). So a store item is never lost and never
   looted by a killer, with or without a corpse, and it does not protect its contents. Fallback without the hook: the pouch
   leaves the corpse a moment later (`onDeath` + `addEvent`) and comes back, empty, at the next login (storage 7100109).
@@ -16376,6 +16380,21 @@ look, so an item of ours that copies a stock look came out as the stock one: the
 and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
 it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
 Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
+
+### The inbox without a locker (`src-patches/0119-inbox-without-a-locker.patch`, O1316)
+
+The engine gives the inbox a parent only when the character opens a depot locker (`Player::getDepotLocker`), once a login. Before
+that it takes everything in the inbox for removed, and `item:moveTo` answers nil. So the Inbox button of the Stash window (`S.collectInbox`)
+left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
+goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
+inbox. As with an open locker, the backpack's size and the capacity do not count. Without a backpack the item stays and the message says why.
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT` and `FLAG_IGNOREAUTOSTACK`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest.
+The button moves so with an open locker too, and never joins piles: 70 from the inbox and 60 in the backpack stay two piles. By default the engine
+joins them, and when the pile it found lies past the backpack's nominal size (moves without a limit can fill it so far), `Container::addThing` drops what is left over 100 and
+`moveTo` still answers true. So
+two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
+`cards.lua` (a thing inside an old deck that lies in the inbox).
+Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
@@ -40151,6 +40170,24 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
 
+### NPC scripts with their own trade window (O1329) (`data/lib/chaos_shop_trade.lua`, `tools/patch_shop_trade.py`, install step `shoptrade`)
+
+Fifteen base scripts (six that trade in gold with a window of their own, Gnomally, the eight of "NPC currencies") each carried a copy of a
+purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, list[, currency])` and share one of each.
+
+- **What holds.** The item is on the shop's list with a price above 0, the amount is a whole number from 1 to 100, and everything is
+  checked before anything changes hands. A sale pays after the items were removed, a purchase delivers after the whole price was taken.
+  A trade that cannot be done in full does nothing.
+- **Room.** Bought items and coins that are items need room and capacity first; else the player is told and keeps what it has. With
+  "ignore capacity" on, a purchase that does not fit goes to the floor, as at every NPC. Gold goes where a stock shop puts it.
+- **Unchanged.** Prices, lists, conditions to trade, the currency in the window, the reputation window, the sales telemetry (O1312). An
+  item with charges is sold full.
+- **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
+  script that passes trade functions of its own to `openShopWindow`.
+- **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
+
+Test: `tools/patch_shop_trade_test.py`.
+
 ### Common shops keep rare items (O1328) (`data/lib/chaos_shop_keep.lua`, `tools/patch_shop_keep.py`, install step `shopkeep`)
 
 The stock sale takes copies by item id, whichever comes first in the bags, and pays the plain price for all. A Rare sword sold beside a
@@ -40159,13 +40196,18 @@ plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common
 - **What stays.** Rarity Magic or above (`ChaosRarity.rank` 3 on, an old id as the rarity it became) and every unique. The item is not
   moved nor changed. Common and Uncommon copies of the same sale are sold. A bag with a kept item inside stays too. Locked items stay as before.
 - **Where.** Every sale that pays gold: the trade window (`ShopModule:callbackOnSell`), the sale by chat (`ShopModule.onConfirm`,
-  `doPlayerSellItem`: it never reached `callbackOnSell`) and the six base scripts with a window of their own. "Sell all" is the window's
-  sale, one packet per kind of item. Not changed: the Loot Buyer, salvage, the market, the Auto Seller, quests that take an item, and the
-  NPCs that pay in another currency (azure and town coins).
+  `doPlayerSellItem`: it never reached `callbackOnSell`) and the base scripts with a window of their own (`ChaosShopTrade.sell`, O1329).
+  "Sell all" is the window's sale, one packet per kind of item. Not changed: the Loot Buyer, salvage, the market, the Auto Seller, quests
+  that take an item, and the NPCs that pay in another currency (azure and town coins).
 - **What the player reads**, once per sale, 0.7 s after the last packet of a "Sell all", in their language: "Kept 1 item with a rarity: the
   Loot Buyer pays more for it." and "Kept 1 unique item: salvage it or sell it on the market." No more are told than were asked to be sold.
-- **What the client hears.** Opcode 113, `{"action":"kept","data":{"item":client id,"asked":n,"sold":n}}`, before the list of goods. The
-  trade window's "Sell all" waits for the whole price of each packet, so a client that does not know `kept` stops there with "Sale stopped".
+- **What the client hears: a receipt of every sale**, on opcode 113. `openShopWindow` is wrapped once for all NPCs, so the Loot Buyer and
+  the coin shops send it too. A shop that buys says `{"action":"saleSupport","data":{"version":1}}` before its window opens. Each sale packet
+  that reaches the shop is answered, after the items and the money moved and before the engine's last list of goods, by
+  `{"action":"saleResult","data":{"item":client id,"requested":n,"sold":n,"kept":n,"paid":n}}`: `sold` is counted in the bags, `paid` is what the
+  shop paid in its own currency, `kept` the copies that stay for the player's sake; a sale of nothing is answered with zeros. No
+  `saleSupport`: an older server, and the client goes by the list of goods as before. The engine answers some packets itself and there is no
+  receipt then (a locked item, an amount above 100): the client sends one sale at a time and gives up after its own wait.
 - **Telemetry (O1312).** The gold told is the gold paid, for the copies sold.
 - **Limit.** The window still counts the kept copies: the engine makes that list.
 

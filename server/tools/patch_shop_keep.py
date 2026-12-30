@@ -7,7 +7,8 @@ usage: python3 -I patch_shop_keep.py DATA_DIR [--dry-run]
 Every sale that pays gold asks data/lib/chaos_shop_keep.lua how many copies it may take, and takes only those:
   npc/lib/npc.lua                  loads the library for the NPC state; doPlayerSellItem, the removal of the sale by chat
   npc/lib/npcsystem/modules.lua    ShopModule:callbackOnSell, the trade window; ShopModule.onConfirm, the "yes" of the sale by chat
-  npc/scripts/*.lua                the scripts with a trade window of their own (the ones patch_npc_gold.py knows)
+The scripts with a trade window of their own sell through data/lib/chaos_shop_trade.lua (step shoptrade), which asks the same library.
+The library also answers every sale of every trade window with a receipt for the client.
 Prices do not change. Without the library the shops sell as before. Every changed file carries a marker; a second run changes nothing;
 LF and CRLF. A library file without the stock lines is reported (exit 1) and nothing is written. install_all.py step `shopkeep`.
 """
@@ -24,8 +25,6 @@ CHAT = re.compile(r'(function doPlayerSellItem\(.*?\n[ \t]*if )player:removeItem
 WINDOW = re.compile(r'(function ShopModule:callbackOnSell\((?:(?!\n\t?function ).)*?\n)([ \t]*)(local player = Player\(cid\)[ \t]*\r?\n)'
                     r'((?:(?!\n\t?function ).)*?\n[ \t]*if )player:removeItem\((itemid, amount, subType, ignoreEquipped)\)( then)', re.S)
 CONFIRM = re.compile(r'(function ShopModule\.onConfirm\((?:(?!\n\t?function ).)*?\n)([ \t]*)(local player = Player\(cid\)[ \t]*\r?\n)', re.S)
-SCRIPT = re.compile(r'^([ \t]*)(if items\[item\]\.sellPrice then[ \t]*(\r?\n)[ \t]*return[ \t]*\r?\n[ \t]*)player:removeItem\((items\[item\]\.itemId), amount, -1, '
-                    r'ignoreEquipped\) and', re.M)
 
 
 def newline(text):
@@ -68,20 +67,6 @@ def patch_modules(text):
     return text, 'patched' if a == b == 1 else 'nothing'
 
 
-def patch_script(text):
-    if MARK in text:
-        return text, 'already'
-
-    def sale(m):
-        pad, nl = m.group(1), m.group(3)
-        head = 'if items[item].sellPrice then' + nl
-        body = m.group(2)[m.group(2).index('\n') + 1:]
-        return pad + head + lines(pad + '\t', nl, 'amount = ChaosShopKeep.part(player, %s, amount, -1, ignoreEquipped) %s' % (m.group(4), MARK),
-                                  'if amount < 1 then return true end') + body + 'ChaosShopKeep.take(player, %s, amount, -1, ignoreEquipped) and' % m.group(4)
-    new, n = SCRIPT.subn(sale, text)
-    return new, 'patched' if n else 'nothing'
-
-
 def main(argv):
     dry = '--dry-run' in argv
     args = [a for a in argv if a != '--dry-run']
@@ -90,9 +75,6 @@ def main(argv):
         return 1
     npc = os.path.join(args[0], 'npc')
     files = [(os.path.join(npc, 'lib', 'npc.lua'), patch_npc), (os.path.join(npc, 'lib', 'npcsystem', 'modules.lua'), patch_modules)]
-    folder = os.path.join(npc, 'scripts')
-    if os.path.isdir(folder):
-        files += [(os.path.join(folder, n), patch_script) for n in sorted(os.listdir(folder)) if n.endswith('.lua')]
     out, bad, tally = [], [], {'patched': 0, 'already': 0}
     for path, fn in files:
         if not os.path.isfile(path):
@@ -101,8 +83,7 @@ def main(argv):
         with open(path, encoding='utf-8', errors='surrogateescape', newline='') as f:
             new, status = fn(f.read())
         if status == 'nothing':
-            if fn is not patch_script:
-                bad.append('%s: the stock sale was not found' % os.path.basename(path))
+            bad.append('%s: the stock sale was not found' % os.path.basename(path))
             continue
         tally[status] += 1
         if status == 'patched':

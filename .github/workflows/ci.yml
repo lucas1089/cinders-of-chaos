@@ -2661,6 +2661,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/shop_item_look_patch_test.py
 
+      - name: An item leaves the inbox without an open locker (server src-patch 0119, O1316; live-pair runs the real function)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/inbox_move_patch_test.py
+
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/missile_art_patch_test.py
@@ -2710,6 +2714,9 @@ jobs:
       - name: The NPC shops tell the telemetry what they pay (patch_npc_gold.py, install_all step npcgold, O1312)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_npc_gold_test.py
+
+      - name: NPC scripts with their own trade window (patch_shop_trade.py, install_all step shoptrade, O1329)
+        run: python3 -I server/tools/patch_shop_trade_test.py
 
       - name: The common NPC shops keep rare items (patch_shop_keep.py, install_all step shopkeep, O1328)
         if: env.CI_ALL == 'true'
@@ -4585,6 +4592,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/shop_item_look_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/inbox_move_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py
