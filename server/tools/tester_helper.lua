@@ -5687,7 +5687,9 @@ function T.firstUnique(player, bag)
 end
 
 -- the piece the game's list gives this character, made and put in its hand. `late`: in the middle of a hunt, where a full bag may refuse the old
--- weapon: it is left behind then, as a player leaves it in the corpse, but only for a piece that is in the hand: a refused one gives the old one back
+-- weapon: it is left behind then, as a player leaves it in the corpse, but only for a piece
+-- that fits without it: the weights are read before anything moves, for a bot may carry more than it can after a lost level, and then the
+-- engine gives nothing back into its hand either
 function T.handUnique(player, bag, C, cfg, late)
 	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
 	local item = entry and Game.createItem(entry.id, 1)
@@ -5702,6 +5704,17 @@ function T.handUnique(player, bag, C, cfg, late)
 		if held and H.HAND_WEAPON_TYPES[ItemType(held:getId()):getWeaponType()] then
 			slot, old = s, held
 			break
+		end
+	end
+	if late and old then -- O1327
+		local free = player:getCapacity() + old:getWeight() -- without the old weapon
+		for s = 1, 10 do
+			local held = player:getSlotItem(s)
+			free = free - (held and held:getWeight() or 0)
+		end
+		if item:getWeight() > free then
+			out.why = "too heavy, the old weapon stayed in the hand"
+			return out
 		end
 	end
 	local stays = old and (not bag or old:moveTo(bag) == false)
