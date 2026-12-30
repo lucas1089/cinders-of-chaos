@@ -10326,7 +10326,7 @@ equipment) must have cooldowns that never conflict: using one never delays or bl
 - **Attack**: attack spells and attack runes share the attack group cooldown (spells.xml); attack runes also wait
   `runeChannelDelay` (1000 ms) after the last attack rune. Nothing else holds them.
 - **Heal**: healing spells and healing runes share the healing group cooldown; healing runes wait `runeChannelDelay`
-  after the last healing rune. **Potions are a channel of their own** (`potionChannelDelay`, 500 ms):
+  after the last healing rune. **Potions are a channel of their own** (`potionChannelDelay`, 1000 ms):
   a potion never waits for a heal spell or rune and never holds one, as in the stock game where potions and healing
   spells never shared a cooldown; one potion a second stays the limit (health and mana potions together). Support runes
   have their own channel the same way.
@@ -10359,7 +10359,7 @@ of `cooldown_channels_config.lua`, plus the Everfull potions of `potions_config.
 
 Config (`config.lua`, written by `tools/prod_config.py`; the engine defaults are the same): `cooldownChannels = true`
 (false: the stock shared delay and attack task), `moveItemDelay = 50`, `runeChannelDelay = 1000`,
-`potionChannelDelay = 500` (ms; also in `configKeys`). Balance note: a player may now drink a potion, use an attack rune
+`potionChannelDelay = 1000` (ms; also in `configKeys`). Balance note: a player may now drink a potion, use an attack rune
 and a healing rune in the same second (one of each per second at most).
 
 Tests: `tools/cooldown_channels_patch_test.py` (the patch: every stock gate goes, each use and move asks its channel,
