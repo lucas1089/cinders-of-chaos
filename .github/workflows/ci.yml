@@ -2091,6 +2091,7 @@ jobs:
         run: |
           python3 -I server/tools/gen_item_prices.py --check
           python3 -I server/tools/install_item_prices_test.py
+          python3 -I server/tools/gen_item_prices_test.py
           python3 -I server/tools/install_service_npcs_test.py  # the five service NPCs (hub stalls)
           python3 -I server/tools/install_forge_npcs_test.py  # the NPCs made in the Forge (O1082)
           python3 -I server/tools/install_npc_looks_test.py  # NPC looks (O1035): the table against the look facts and the monster looks, the step on synthetic NPC files
