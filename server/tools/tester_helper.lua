@@ -5820,18 +5820,56 @@ function T.oddly(player, p, what, n)
 	p.odd[#p.odd + 1] = {what, n, os.time() - p.at, player:getLevel()}
 end
 
--- O1315: every Everfull flask of the game's table by its id and tier (not one that waits in the inbox). The bot buys none: more of an id than ever before is told once, with its
--- tier (`flask_odd`), and counts as no pass, whatever gave it. The first look is what it started with
-function T.flaskWatch(player, p)
-	local first = not p.flasks
-	p.flasks, p.flaskOdd = p.flasks or {}, p.flaskOdd or {}
-	for _, e in ipairs(ChaosPotionsConfig and ChaosPotionsConfig.everfull or {}) do
-		local n, was = T.carried(player, e.id), p.flasks[e.id] or {n = 0, most = 0}
-		if n > was.most and not first then
-			p.flaskOdd[#p.flaskOdd + 1] = {e.id, e.line or e.key, e.tier or 1, n - was.most, os.time() - p.at, player:getLevel()}
-			print(string.format("[tester-helper] %s: %d Everfull flask(s) of item %d, tier %d, came in", player:getName(), n - was.most, e.id, e.tier or 1))
+-- O1315: every Everfull flask of the game's table by its id and tier (not one that waits in the inbox). A character has the two of tier 1, one of health and one of
+-- mana, and the bot buys none: any more, from the first look on, is told once with its tier (`flask_odd`) and counts as no pass, whatever gave it. A look counts only
+-- when every id was read; the statement is measured (`flask_ok`) only when the last look was read and shows both. Else `flask_why` says what is missing, never a zero
+function T.flaskPair()
+	local pair, lines = {}, {}
+	local cfg = rawget(_G, "ChaosPotionsConfig")
+	for _, e in ipairs(type(cfg) == "table" and cfg.everfull or {}) do
+		if e.tier == 1 and (e.line == "health" or e.line == "mana") and not lines[e.line] then
+			pair[e.id], lines[e.line] = 1, true
 		end
-		p.flasks[e.id] = {n = n, most = math.max(n, was.most), line = e.line or e.key, tier = e.tier or 1}
+	end
+	return lines.health and lines.mana and pair or nil
+end
+
+function T.flaskRead(player)
+	local held = {}
+	for _, e in ipairs(ChaosPotionsConfig.everfull) do
+		local ok, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
+		if not ok or type(n) ~= "number" then
+			return nil, e.id
+		end
+		held[e.id] = n
+	end
+	return held
+end
+
+function T.flaskWatch(player, p)
+	p.flasks, p.flaskOdd, p.flaskMost = p.flasks or {}, p.flaskOdd or {}, p.flaskMost or {}
+	local pair = T.flaskPair()
+	if not pair then
+		p.flaskWhy = "the game's table does not name both flasks of tier 1"
+		return
+	end
+	local held, failed = T.flaskRead(player)
+	if not held then
+		p.flaskWhy = "the count of item " .. failed .. " failed"
+		return
+	end
+	p.flasks, p.flaskWhy = {}, nil
+	for _, e in ipairs(ChaosPotionsConfig.everfull) do
+		local n, most = held[e.id], p.flaskMost[e.id] or pair[e.id] or 0
+		if n > most then
+			p.flaskOdd[#p.flaskOdd + 1] = {e.id, e.line or e.key, e.tier or 1, n - most, os.time() - p.at, player:getLevel()}
+			print(string.format("[tester-helper] %s: %d Everfull flask(s) of item %d, tier %d, more than it should have", player:getName(), n - most, e.id, e.tier or 1))
+		end
+		p.flaskMost[e.id] = math.max(n, most)
+		p.flasks[e.id] = {n = n, line = e.line or e.key, tier = e.tier or 1}
+		if pair[e.id] and n < 1 then
+			p.flaskWhy = "the bag does not show the " .. e.line .. " flask, item " .. e.id
+		end
 	end
 end
 
@@ -5900,7 +5938,7 @@ function T.purseTold(player)
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
 	T.unsourced(player, p)
 	T.flaskWatch(player, p)
-	out.flasks, out.flask_odd = {}, p.flaskOdd
+	out.flasks, out.flask_odd, out.flask_ok, out.flask_why = {}, p.flaskOdd, p.flaskWhy == nil, p.flaskWhy
 	for id, f in pairs(p.flasks) do
 		if f.n > 0 then
 			out.flasks[#out.flasks + 1] = {id, f.line, f.tier, f.n}

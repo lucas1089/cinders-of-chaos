@@ -1017,6 +1017,30 @@ do
 				Player = savedP
 				n, odd, last = row()
 				eq(odd .. "," .. last[1] .. "/" .. last[4], "2,902/1", "the look of every second sees a second one of an id")
+				-- QA of d64559419: the first look is held against the two of tier 1; what was not read is no zero
+				local fail
+				own.getItemCount = function(self, id, ...) if fail == "error" and had[id] then error("no count") end if fail and had[id] then return nil end if had[id] then return had[id] end return count(self, id, ...) end
+				local function fresh(a, b, c) local p = T.purse["Tester Own"] had[901], had[902], had[903], fail = a, b, c, nil p.flasks, p.flaskOdd, p.flaskMost, p.flaskWhy = nil, nil, nil, nil end
+				local function state() local t = T.purseTold(own) local l = {} for _, o in ipairs(t.flask_odd) do l[#l + 1] = o[1] .. "/" .. o[4] end return #t.flasks .. " " .. tostring(t.flask_ok) .. " " .. table.concat(l, ",") .. " " .. tostring(t.flask_why) end
+				fresh(2, 1, 0) eq(state(), "2 true 901/1 nil", "one too many from the start") eq(state(), "2 true 901/1 nil", "told once")
+				fresh(1, 1, 1) eq(state(), "3 true 903/1 nil", "another tier from the start")
+				fresh(1, 1, 0) eq(state(), "2 true  nil", "the two of tier 1")
+				for _, how in ipairs({"nil", "error"}) do
+					fresh(1, 1, 0) fail = how
+					eq(state(), "0 false  the count of item 901 failed", "a first count that failed (" .. how .. ") is not measured")
+					fail = nil eq(state(), "2 true  nil", "and the usual two after it are no alarm")
+					fresh(1, 2, 0) fail = how state() fail = nil eq(state(), "2 true 902/1 nil", "one too many after it is one")
+					fail = how eq(state(), "2 false 902/1 the count of item 901 failed", "a last count that failed: not measured, and what was told stays")
+				end
+				fresh(0, 0, 0) eq(state(), "0 false  the bag does not show the mana flask, item 902", "none in the bag: not measured")
+				had[901], had[902] = 1, 1 eq(state(), "2 true  nil", "they come out of the inbox")
+				local table_ = ChaosPotionsConfig
+				for i, c in ipairs({false, {}, {everfull = {}}, {everfull = {{id = 901, line = "health", tier = 1}}}, {everfull = {{id = 901, line = "health", tier = 2}, {id = 902, line = "mana", tier = 2}}}}) do
+					fresh(3, 3, 3) ChaosPotionsConfig = c or nil
+					eq(state(), "0 false  the game's table does not name both flasks of tier 1", "no table to count by, " .. i)
+				end
+				ChaosPotionsConfig = table_ eq(state(), "3 true 901/2,902/2,903/3 nil", "the table is back: held against the two")
+				fresh(1, 1, 0) state()
 				ChaosPotionsConfig, own.getItemCount = cfg, count
 			end
 			for _ = 1, 20 do own.bank = own.bank + 10 T.purseTold(own) end
