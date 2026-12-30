@@ -1232,6 +1232,7 @@ def gold_of(bag):
 OWN_GOLD = [False]
 OWN_ORDER = 100           # doses of one purchase, health and mana together
 OWN_LOW = 20              # doses of the line the class lives on (mana for a shield bot, else health) under which it goes to town
+OWN_BOSS = 300            # O1326: doses, health and mana together, it leaves the shop with for an act boss, when the purse pays them
 OWN_GAIN = 1000           # gold more than after its last visit that make another one worth it: 20 plain mana potions
 OWN_RETRY = 900.0         # s after which it goes with less: the bag has loot to sell
 OWN_FLEE = ['act']        # testers.py run --own-flee note: the last-resort flee of a bot on its own gold is noted and not done, as no player has that teleport
@@ -1245,11 +1246,16 @@ def own_line(bot):
     return 1 if shield_bot(bot) else 0
 
 
-def own_order(held, gold, free, level, shield):
+def own_order(held, gold, free, level, shield, boss=False):
     """((health, mana), (health row, mana row)) of one purchase: at most OWN_ORDER doses for the gold and the capacity, in the class's share; the
-    strongest tier its level drinks when the purse pays the whole order in it, else the plain one"""
-    hp = min(int(OWN_ORDER * OWN_SHARE[0 if shield else 1]), max(0, 100 - held[0]))
-    mp = min(OWN_ORDER - hp, max(0, 100 - held[1]))
+    strongest tier its level drinks when the purse pays the whole order in it, else the plain one. O1326: before a `boss` what it lacks of OWN_BOSS doses.
+    The Mystic of run 52743736441 left for Grael with 98 mana potions and 90,584 gold, and was on the Everfull when it got there"""
+    if boss:
+        hp = int(OWN_BOSS * OWN_SHARE[0 if shield else 1])
+        hp, mp = max(0, hp - held[0]), max(0, OWN_BOSS - hp - held[1])
+    else:
+        hp = min(int(OWN_ORDER * OWN_SHARE[0 if shield else 1]), max(0, 100 - held[0]))
+        mp = min(OWN_ORDER - hp, max(0, 100 - held[1]))
     for rows in ((potion_tier('health', level), potion_tier('mana', level)), (POTION_TIERS['health'][0], POTION_TIERS['mana'][0])):
         cost, weight = (hp * rows[0][i] + mp * rows[1][i] for i in (3, 4))
         part = min(1.0, gold / cost if cost else 0.0, free / weight if weight else 0.0)
@@ -1465,7 +1471,9 @@ async def own_potions(io, ex, state, shop, record):
     if held and io.alive():
         record['at_shop'] = record['after'] = held
         bag = record.get('shop_bag') or {}
-        order, rows = own_order(held, gold or 0, bag.get('free') or 0, getattr(bot, 'level', None), shield_bot(bot))
+        boss = str(state.get('current') or '').endswith(':boss')
+        have = (story_health(bot, held[0]), held[1]) if boss and melee_bot(bot) else held   # O1326: plain potions are no stock of a Warrior of level 80
+        order, rows = own_order(have, gold or 0, bag.get('free') or 0, getattr(bot, 'level', None), shield_bot(bot), boss)
         record['requested'], record['potions'] = order, [rows[0][2], rows[1][2]]
         if any(order) and bag.get('slots'):
             result = await io.shop_here(shop['n'], order=order, names=(rows[0][2], rows[1][2]))
@@ -1801,7 +1809,8 @@ def approach_watch(io, t, held, bag, state=None):
         line = own_line(bot)
         kind = ('potion:health', 'potion:mana')[line]
         mark = (getattr(bot, 'tally', None) or {}).get(kind, 0)
-        if not held or not shop or t['kind'] != 'zone' or held[line] < OWN_LOW:
+        # O1326: the way to a boss too. In run 52743736441 it was not watched: the Mystic drank 98 mana potions on it and walked on with none
+        if not held or not shop or t['kind'] not in ('zone', 'boss') or held[line] < OWN_LOW:
             return None
         return lambda: held[line] - ((getattr(bot, 'tally', None) or {}).get(kind, 0) - mark) < OWN_LOW
     if not held or not shop or t['kind'] != 'zone' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
@@ -1881,7 +1890,7 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
                 return how
             bag = None   # approach_watch: gold unknown, so the road's watch alone goes on
             continue
-        how, _, _ = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'), here=pos(info.get('pos')))
+        how, _, _ = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'), here=pos(info.get('pos')) if info else None)
         if how != 'foot':
             return how
         read = {}
@@ -1977,7 +1986,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     act's apothecary (t['restock'], else the departure's shop) when restock_move says so, or for its first Gambler visit once it reaches
     level 40 in the hunt (a full bag used to put that off to the next refill). `here`: the bot's tile when just read. -> (how, dry, held): how 'foot', else why the step ends"""
     shop = t.get('restock') or t.get('shop')
-    if not shop or t['kind'] == 'boss':
+    if not shop or t['kind'] == 'boss' and not OWN_GOLD[0]:
         return 'foot', dry, None
     read = {}
     held = await hunt_stock(io, read, 'credit')

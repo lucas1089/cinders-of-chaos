@@ -2129,6 +2129,11 @@ for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), (
     ok(_rows == _plain, 'the plain potions: the stronger do not fit the purse')
 eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
+# O1326: before a boss, with the gold of run 52743736441
+eq([(o, rows[1][2]) for o, rows in (W.own_order(h, g, 10 ** 6, lv, sh, True) for h, g, lv, sh in (
+    ((98, 0), 98624, 78, True), ((45, 95), 101600, 79, False), ((100, 98), 90584, 84, True), ((75, 200), 90584, 84, True), ((0, 0), 5300, 40, True)))],
+   [((0, 225), 'strong mana potion'), ((135, 25), 'strong mana potion'), ((0, 127), 'great mana potion'), ((0, 25), 'great mana potion'), ((27, 81), 'mana potion')],
+   'what it lacks of OWN_BOSS doses, of its level when the purse pays them all')
 eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 1000, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
                                                  ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
    ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
@@ -5707,7 +5712,7 @@ eq((_rows[0]['result'], 'approach' in _rows[0]['supplies']), ('ok', False), 'no 
 # O1308, a run on its own gold: the walk to a hunt breaks off for the shop under OWN_LOW doses of the class's line, and goes on after the purchase
 W.OWN_GOLD[0] = True
 try:
-    for _held, _drunk, _kind, _want in (((25, 76), 56, 'zone', False), ((25, 76), 57, 'zone', True), ((25, 19), 0, 'zone', None), ((25, 76), 57, 'boss', None), (None, 0, 'zone', None)):
+    for _held, _drunk, _kind, _want in (((25, 76), 56, 'zone', False), ((25, 76), 57, 'zone', True), ((25, 19), 0, 'zone', None), ((25, 76), 57, 'boss', True), ((25, 76), 57, 'npc', None), (None, 0, 'zone', None)):
         _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=1)
         _low = W.approach_watch(_far, dict(_road[0], kind=_kind), _held, None)
         _far.tally['potion:mana'] = _far.tally.get('potion:mana', 0) + _drunk
@@ -5717,6 +5722,20 @@ try:
     _way = (_rows[0]['supplies'].get('approach') or {}).get('restocks') or []
     eq([(r['held'][1] < W.OWN_LOW, r['after'][1], r['gold_left']) for r in _way], [(True, 100, 4000), (True, 80, 0)],
        'two purchases on the way; O1315: no third trip, the purse is empty')
+    # O1326: the walk to the boss turns back once low, buys for the boss and goes on
+    _far = RoadHunt((40130, 41328, 7), 76, 90000, None, per_kill=1)
+    _bt = dict(_road[0], kind='boss', key='act:ato1:boss')
+    _st = W.new_state([], {})
+    _st['current'] = _bt['key']
+    eq(asyncio.run(W.credit_supplies(_far, None, _st, _bt, {}, None))[0], 'foot', 'a boss with potions left: no trip')
+    _far, _rec = RoadHunt((40130, 41328, 7), 100, 90000, 9, per_kill=1), {}
+    _far.goal_kills, _leg, W.continuous_leg = 10 ** 6, W.continuous_leg, RoadHunt.walk
+    try:
+        _how = asyncio.run(W.approach(_far, _far, _st, _bt, 3, (100, 100), {}, _rec))
+    finally:
+        W.continuous_leg = _leg
+    _way = (_rec.get('approach') or {}).get('restocks') or []
+    eq((_how, [(x['held'][1] < W.OWN_LOW, x['after'][1]) for x in _way][:1]), ('foot', [(True, 225)]), 'low on the way to the boss: to the shop, the boss order, and on')
 finally:
     W.OWN_GOLD[0] = False
 

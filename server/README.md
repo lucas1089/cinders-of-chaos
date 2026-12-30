@@ -12633,6 +12633,8 @@ the player's starting gold, and test gold what the helper adds: 0.
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
   and losing (O1315) stay. A death counts as in every run.
+- **Before an act boss (O1326).** The order is what it lacks of `OWN_BOSS` (300) doses, of its level's tier when the purse pays them all. For a Warrior only
+  health potions of that tier count as held. The way to a boss is watched like the way to a hunt: under 20 doses it goes to town first. Potions only: no Gambler, no gear.
 - Potions that come into the bag while it drinks the Everfull (a gift, loot) are seen at the next look at the purse, 10 s apart, and drunk first (O1315).
 - Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). One more than it started with is named in the report and is no pass (O1315). One in the inbox is not seen.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
