@@ -12633,7 +12633,23 @@ the player's starting gold, and test gold what the helper adds: 0.
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in,
   overrun, doomed and shield lost stay. A death counts as in every run.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
-  costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
+  costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
+- **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
+  `purse`, `path`, `tile`, `explore`, `found`, `journey state`, `campaign state` (all of them only read), `campaign act N` before the first kill, and `town flee`. Everything else is refused, a command
+  added later too: `bag` and `bag wipe`, `give`, `shop`, `town`, `hunt`, `depot`, `enter`, `campaign go | open | seal | reach | guard | clear`, `journey jump | hall`, and all the rest.
+  A refusal is printed and counted in the report. In run 52664176438 `bag` gave the Warrior 200 potions after its death and `shop` teleported it out of the temple.
+- **After a death (O1311).** The bot does no bag keeping in such a run. It goes on from the temple the server woke it in (`home` of `campaign state`, `own_respawn`), walks to the shop and
+  buys with its own gold. Any other spot is still an "unexpected start".
+- **What came from nowhere (O1311).** Entries and exits are two books. Every script that puts potions into the bag or takes them out is written down as it does so (`T.wrapPotions`), and every
+  script that gives or takes gold (`T.wrapGold`). An entry with no game script behind it, the helper's own too, is told at once. The bag and the gold are then compared with the two books every
+  second and at every read (`T.unsourced`). More than the books is an entry from nowhere and fails the run, with the amount, the level and the minute; less is told as "out with no script seen".
+  So 20 potions from nowhere show although the bot sold 20 before the next look. **The limit:** an entry and an exit of the same amount within one second, both without a script (a pick-up
+  and a drop by hand), are not seen; and other items, the gear too, are not counted at all.
+- **No statement, no pass (O1311).** A run on its own gold fails when a bot's helper never told its purse (`extrato ausente`), told half of it (`OWN_NEEDS`), or did not answer the last
+  read before the logout (`own_last`). That request carries a number (`#N`), and only the answer with the same number is the last read: a periodic answer
+  still under way is dropped. A bot that died or lost its connection at the end has no last read.
+- **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (`LT_OWN_FLEE`, `testers.py run --own-flee`; the default of the scripts, while the campaign matrix sends `note`) does it, and the bot "finished with an emergency exit":
+  the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
   what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to
   Autoloot for every item (`OWN_FILTER`, the message of the client's window, free for every player): what fits goes to the backpack and then to the Loot Buyer. The line names the filter.
@@ -13323,6 +13339,16 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
 - **When a fight is lost (`doomed`).** Over half its health it stands a peak of up to `DOOM_CALM` 1.3 times its cure, if the health it has left lasts
   `DOOM_LAST` 3 s of that peak; else `DOOM_PEAK` 1.1. The other conditions are as before: potions for a minute, and the mean of ten seconds under the cure.
+- **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
+  the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
+  and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
+- **The Everfull is drunk (O1311).** The flasks are locked, and engine patch 0009 leaves a locked item out of `getItemCount(id)` without its third argument. So the
+  helper never saw them: in run 52664176438 the Act I bots drank nothing once their bought potions were gone. It now asks for the locked ones too (`T.carried`).
+  They were not in the bag either: the login of a bot gives them before it has a backpack, so they lay in the inbox. The helper puts them into the backpack with the
+  starter kit (`T.flasksToBag`), where a new player has them. A story bot drinks what it bought, then the flask. The stock that sends it to the shop counts only the bought ones. The report counts the sips of each apart.
+- **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot, in a look taken where it stands now
+  (`aimed_here`): a look from before a flee or a teleport is of another place, and without a look there is no such flee. The other flee rules ask for none. In that run a burn of 15 to 2 damage a second went on in
+  the temple: five flees there broke off the way to the shop with 5 to 7 potions and 170,169 gold.
 - **Flees that count.** A flee for want of potions on the way to a target does not count for the `STORY_FLEES` 2 of that target (`dry_flee`; `reached` in
   the row). It still counts for the six of the walk, and the report names every flee.
 - **Spells round itself.** A melee class casts an attack round itself only with a monster it can see in reach (`tester_fight.in_reach`). Single-target
