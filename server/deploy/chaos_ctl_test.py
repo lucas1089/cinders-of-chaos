@@ -2428,6 +2428,24 @@ def test_health_balance():
             os.unlink(note)
             r = run('balance-report', 'auto')
             check(r.returncode == 0 and notices() == [], 'auto: killed at %r, sent once: %s' % (step, r.stdout))
+        # a read that fails, before or after a line came: said, nothing sent or marked, the text kept; a marked day that cannot be read sends no second one
+        whole = 'ALTO: 1\nline 2\n' + end
+        for step, sick in (('gsay=$(cat "$gwait")', 'gsay=$(false)'), ('gsay=$(cat "$gwait")', 'gsay=$(head -n 1 "$gwait"; false)'),
+                           ('gmark=$(cat "$BALDIR/gold-alert.day")', 'gmark=$(false)')):
+            check(src.count(step) == 1, 'the read is there once: ' + step)
+            clean('2026-01-01')
+            put(wait, whole)
+            put(cut, src.replace(step, sick))
+            try:
+                r = subprocess.run(['bash', cut, 'balance-report', 'auto'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+            finally:
+                os.unlink(cut)
+            kept = os.path.exists(wait) and open(wait).read() == whole or notices() == ['.gold-alert-' + old]
+            check(r.returncode == 1 and 'could not be read' in r.stdout and kept and not [x for x in notices() if x.endswith('.txt')]
+                  and open(day).read() == '2026-01-01\n', 'auto: %s: %r %s' % (sick, notices(), r.stdout))
+            r = run('balance-report', 'auto')
+            check(r.returncode == 0 and notices() == ['gold-alert-%s.txt' % old] and open(os.path.join(box, notices()[0])).read() == 'ALTO: 1\nline 2\n',
+                  'auto: after %s the next run sends it whole: %r %s' % (sick, notices(), r.stdout))
         with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
             f.write(gh_rows)
         clean()
