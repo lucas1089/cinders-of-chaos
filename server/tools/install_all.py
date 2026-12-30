@@ -283,6 +283,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (ChaosInvasion.npcPrice; invasion_config.lua occupation; README "Invasions and world events")
   npcgold      tools/patch_npc_gold.py           npc/lib and npc/scripts: every shop that pays gold for an item tells the balance telemetry the amount
                (data/lib/chaos_npc_gold.lua; README "NPC sales in the telemetry (O1312)"; after occupiedprices)
+  shopkeep     tools/patch_shop_keep.py          npc/lib and npc/scripts: the shops that pay gold leave items of rarity Magic or above and uniques with
+               the player and say so (data/lib/chaos_shop_keep.lua; README "Common shops keep rare items (O1328)"; after npcgold)
   servicenpcs  tools/install_service_npcs.py    the five service NPCs (stash keeper, pocket boss NPC, banker, house broker, services
                clerk) and their shared dialogue in data/npc (README "Service NPCs")
   forgenpcs    tools/install_forge_npcs.py       the NPCs made in the Forge (forge_npcs_config.lua) and their shared dialogue in data/npc
@@ -1667,6 +1669,13 @@ def step_occupiedprices(server, data, ctx):
 
 STEPS.insert(STEPS.index('castport') + 1, 'occupiedprices')  # modules.lua: occupied town shops 1.25x / 0.75x
 STEPS.insert(STEPS.index('occupiedprices') + 1, 'npcgold')  # after it: the NPC sales tell the telemetry the price paid (O1312)
+
+
+def step_shopkeep(server, data, ctx):
+    return tool_result(run_tool([tool('patch_shop_keep.py'), data], 'patch_shop_keep.py'))
+
+
+STEPS.insert(STEPS.index('npcgold') + 1, 'shopkeep')  # after it: the common shops leave Magic or above and uniques with the player (O1328)
 
 
 def step_supports(server, data, ctx):

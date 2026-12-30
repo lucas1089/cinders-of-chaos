@@ -1,0 +1,372 @@
+#!/usr/bin/env python3
+"""Test of patch_shop_keep.py and data/lib/chaos_shop_keep.lua (O1328) on the base NPC library's lines: the patched sales run in Lua on a
+mock player with worn items, bags in bags and stacks. One item, a stack, a mixed sale, all kinds at once (one message), worn items, a
+bag with a rare item inside, locked items, old rarity ids, the sale by chat, a shop script of its own; gold paid = plain copies sold x price;
+a kept item is the same item in the same place; both languages; no library; with patch_npc_gold.py before it; idempotent, CRLF, --dry-run.
+Run: python3 -I server/tools/patch_shop_keep_test.py"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOOL = os.path.join(HERE, 'patch_shop_keep.py')
+sys.path.insert(0, HERE)
+import patch_shop_keep as P  # noqa: E402
+
+NPC = """-- Including the Advanced NPC System
+function doPlayerTakeItem(cid, itemid, count)
+	return Player(cid):removeItem(itemid, count)
+end
+
+function doPlayerSellItem(cid, itemid, count, cost)
+	local player = Player(cid)
+	if player:removeItem(itemid, count) then
+		if not player:addMoney(cost) then
+			error('Could not add money to ' .. player:getName() .. '(' .. cost .. 'gp)')
+		end
+		return true
+	end
+	return false
+end
+"""
+MODULES = """ShopModule = {}
+	function ShopModule:callbackOnBuy(cid)
+		local player = Player(cid)
+		return true
+	end
+	function ShopModule:callbackOnSell(cid, itemid, subType, amount, ignoreEquipped, _)
+		local shopItem = {sell = 10}
+		local player = Player(cid)
+		local parseInfo = {count = amount, cost = amount * shopItem.sell}
+
+		if not isItemFluidContainer(itemid) then
+			subType = -1
+		end
+
+		if player:removeItem(itemid, amount, subType, ignoreEquipped) then
+			SAID = parseInfo.count .. " for " .. parseInfo.cost
+			player:addMoney(amount * shopItem.sell)
+			self.npcHandler.talkStart[cid] = os.time()
+			return true
+		else
+			SAID = "you need more"
+			self.npcHandler.talkStart[cid] = os.time()
+			return false
+		end
+	end
+
+	function ShopModule.onConfirm(cid, message, keywords, parameters, node)
+		local module = parameters.module
+		shop_npcuid[cid] = 0
+
+		local parentParameters = node:getParent():getParameters()
+		local player = Player(cid)
+		local parseInfo = {count = shop_amount[cid], cost = shop_cost[cid] * shop_amount[cid]}
+
+		if shop_eventtype[cid] == SHOPMODULE_SELL_ITEM then
+			local ret = doPlayerSellItem(cid, shop_itemid[cid], shop_amount[cid], shop_cost[cid] * shop_amount[cid])
+			SAID = ret == true and parseInfo.count .. " for " .. parseInfo.cost or "you have none"
+		elseif shop_eventtype[cid] == SHOPMODULE_BUY_ITEM then
+			SAID = "bought " .. shop_amount[cid]
+		end
+
+		module.npcHandler:resetNpc(cid)
+		return true
+	end
+"""
+SCRIPT = """local items = {[7] = {itemId = 7, sellPrice = 25, realName = 'blade'}}
+function onSell(cid, item, subType, amount, ignoreEquipped)
+	local player = Player(cid)
+	if items[item].sellPrice then
+		return
+		player:removeItem(items[item].itemId, amount, -1, ignoreEquipped) and
+		player:addMoney(items[item].sellPrice * amount) and
+
+		player:sendTextMessage(1, 'You sold')
+	end
+	return true
+end
+"""
+OTHER = "player:removeItem(2160, 5) -- a quest\n"
+RUN = r"""
+MESSAGE_INFO_DESCR = 22
+SHOPMODULE_SELL_ITEM, SHOPMODULE_BUY_ITEM = 1, 2
+shop_npcuid, shop_eventtype, shop_itemid, shop_amount, shop_cost = {}, {}, {}, {}, {}
+local BLADE, BAG, PELT, VIAL = 7, 8, 9, 10
+local bad, n = {}, 0
+local function is(got, want, what)
+	n = n + 1
+	if got ~= want then bad[#bad + 1] = what .. ": " .. tostring(got) .. " instead of " .. tostring(want) end
+end
+function ItemType(id)
+	return {isFluidContainer = function() return id == VIAL end, getClientId = function() return id + 1000 end}
+end
+function isItemFluidContainer(id) return id == VIAL end
+
+local function item(id, opt)
+	opt = opt or {}
+	local it = {id = id, count = opt.count or 1, sub = opt.sub or 0, attr = opt.attr or {}, items = opt.items}
+	for _, child in ipairs(it.items or {}) do child.parent = it end
+	function it:getId() return self.id end
+	function it:getCount() return self.count end
+	function it:getSubType() return self.sub end
+	function it:getCustomAttribute(key) return self.attr[key] end
+	function it:setCustomAttribute() error("a sale changed an item") end
+	function it:isContainer() return self.items ~= nil end
+	function it:getSize() return #self.items end
+	function it:getItem(i) return self.items[i + 1] end
+	function it:remove(k)
+		k = k or self.count
+		assert(k >= 1 and k <= self.count)
+		self.count = self.count - k
+		if self.count == 0 then
+			local list = self.parent.items or self.parent
+			for i, x in pairs(list) do if x == self then
+				if self.parent.items then table.remove(list, i) else list[i] = nil end
+				break
+			end end
+		end
+		return true
+	end
+	return it
+end
+
+local p, gold, texts, ops, events
+local function new(worn, bag)
+	gold, texts, ops, events, SAID, ChaosShopKeep.told = 0, {}, {}, {}, nil, {}
+	local slots = {}
+	for s, it in pairs(worn) do slots[s] = it; it.parent = slots end
+	local pack = item(99, {items = bag})
+	slots[3] = pack; pack.parent = slots
+	p = {id = 500, pack = pack, lang = p and p.lang or LANG.en}
+	function p:getId() return self.id end
+	function p:getName() return "x" end
+	function p:getLevel() return 40 end
+	function p:getSlotItem(s) return slots[s] end
+	function p:addMoney(k) gold = gold + k return true end
+	function p:sendTextMessage(_, text) texts[#texts + 1] = text return true end
+	function p:sendExtendedOpcode(op, text) ops[#ops + 1] = op .. " " .. text end
+	function p:getStorageValue(k) return k == ChaosI18n.STORAGE and self.lang or -1 end
+	function p:setStorageValue() end
+	-- the engine's walk (src-patch 0009): worn, then the bags; the first copies of the id, whatever they are, without the locked ones
+	function p:removeItem(id, amount, subType, ignoreEquipped)
+		local list, units = {}, 0
+		local function see(it)
+			if it.id == id and units < amount and (it.attr.chaos_locked or 0) == 0 then list[#list + 1] = it units = units + it.count end
+		end
+		local function walk(c) for _, it in ipairs(c.items) do see(it) if it.items then walk(it) end end end
+		for s = 1, 10 do local it = slots[s] if it then
+			if not ignoreEquipped and it.id == id then see(it) elseif it.items then walk(it) end
+		end end
+		if units < amount then return false end
+		for _, it in ipairs(list) do local k = math.min(it.count, amount) it:remove(k) amount = amount - k if amount == 0 then break end end
+		return true
+	end
+	return p
+end
+function Player(cid) return p and cid == p.id and p or nil end
+function addEvent(fn, ms, ...) events[#events + 1] = {fn, ...} is(ms, ChaosShopKeep.WAIT, "the wait") return #events end
+local function later() local now = events events = {} for _, e in ipairs(now) do e[1](e[2], e[3]) end end
+local function has(it) local c = it.parent for _, x in pairs(c.items or c) do if x == it then return true end end return false end
+
+if LIB then dofile("data/scripts/chaos/i18n_core.lua") else ChaosI18n = {STORAGE = 1} end
+LANG = {} -- the stored numbers of the two languages
+for value = 0, 9 do LANG[LIB and ChaosI18n.fromStorage(value) or "en"] = value end
+if GOLD then ChaosNpcGold = {sold = function() return true end} end
+dofile(DATA .. "/npc/lib/npc.lua")
+dofile(DATA .. "/npc/lib/npcsystem/modules.lua")
+dofile(DATA .. "/npc/scripts/shop.lua")
+ShopModule.npcHandler = {talkStart = {}, resetNpc = function() RESET = true end}
+local function window(id, amount, ignore, sub) return ShopModule:callbackOnSell(500, id, sub or 0, amount, ignore ~= false) end
+local function chat(id, amount, kind)
+	shop_eventtype[500], shop_itemid[500], shop_amount[500], shop_cost[500], RESET = kind or 1, id, amount, 10, false
+	return ShopModule.onConfirm(500, "yes", nil, {module = ShopModule}, {getParent = function() return {getParameters = function() return {} end} end})
+end
+local function rare(r) return item(BLADE, {attr = {rarity = r or 4}}) end
+local function unique() return item(BLADE, {attr = {chaos_unique = 12}}) end
+
+if not LIB then -- the shops of a server without the library sell as before
+	new({}, {item(BLADE), item(BLADE)})
+	is(window(BLADE, 2), true, "no library: sold") is(gold, 20, "no library: paid")
+	chat(BLADE, 1) is(SAID, "you have none", "no library: the chat")
+	print(#bad == 0 and "ok " .. n or table.concat(bad, "\n"))
+	return
+end
+
+local EN1, PT1 = "Kept 1 item with a rarity: the Loot Buyer pays more for it.", "Guardei 1 item com raridade: o Loot Buyer paga mais por ele."
+local ENU, PTU = "Kept 1 unique item: salvage it or sell it on the market.", "Guardei 1 item único: faça salvage ou venda no market."
+
+-- plain copies: as ever, by the engine's own removal
+new({}, {item(BLADE), item(BLADE), item(BLADE)})
+is(window(BLADE, 2), true, "plain: sold") is(gold, 20, "plain: paid") is(#p.pack.items, 1, "plain: left") is(#events + #ops, 0, "plain: nothing told")
+is(window(BLADE, 2), false, "plain: too few") is(SAID, "you need more", "plain: the stock answer") is(gold, 20, "plain: nothing paid")
+
+-- one rare item alone, and every rarity
+local r = rare() new({}, {r})
+is(window(BLADE, 1), false, "rare: refused") is(gold, 0, "rare: no gold") is(has(r), true, "rare: stays") is(r.attr.rarity, 4, "rare: unchanged")
+is(#texts, 0, "rare: told after the sale") later() is(texts[1], EN1, "rare: English") is(#texts, 1, "rare: once")
+is(ops[1], '113 {"action":"kept","data":{"item":1007,"asked":1,"sold":0}}', "rare: the client hears it")
+for id, stays in pairs({[1] = false, [2] = false, [3] = true, [4] = true, [5] = true, [7] = true, [10] = true, [15] = true}) do
+	new({}, {rare(id)}) window(BLADE, 1) is(#p.pack.items, stays and 1 or 0, "rarity " .. id) is(gold, stays and 0 or 10, "rarity " .. id .. ": gold")
+end
+
+-- pt-BR and plurals
+p.lang = LANG["pt-BR"]
+new({}, {rare()}) window(BLADE, 1) later() is(texts[1], PT1, "rare: pt-BR")
+new({}, {rare(), rare(3)}) window(BLADE, 2) later() is(texts[1], "Guardei 2 itens com raridade: o Loot Buyer paga mais por eles.", "two rare: pt-BR")
+new({}, {unique()}) window(BLADE, 1) later() is(texts[1], PTU, "unique: pt-BR")
+new({}, {unique(), unique()}) window(BLADE, 2) later() is(texts[1], "Guardei 2 itens únicos: faça salvage ou venda no market.", "two uniques: pt-BR")
+p.lang = LANG.en
+
+-- mixed: the rare one comes first in the bag and stays, the plain ones go
+local a, b, c, u = rare(), item(BLADE), item(BLADE), unique()
+new({}, {a, u, item(BAG, {items = {b}}), c})
+is(window(BLADE, 4), true, "mixed: sold") is(gold, 20, "mixed: two paid") is(SAID, "2 for 20", "mixed: the shop says what it took")
+is(has(a) and has(u), true, "mixed: rare and unique stay") is(has(b) or has(c), false, "mixed: the plain ones are gone")
+later() is(texts[1], EN1 .. " " .. ENU, "mixed: one message for both") is(#texts, 1, "mixed: one message")
+is(ops[1], '113 {"action":"kept","data":{"item":1007,"asked":4,"sold":2}}', "mixed: the client hears how many")
+-- fewer asked than plain copies: no word, and never the rare one
+a = rare() new({}, {a, item(BLADE), item(BLADE)})
+is(window(BLADE, 1), true, "one of three: sold") is(has(a), true, "one of three: not the rare one") is(#events + #ops, 0, "one of three: nothing told")
+is(window(BLADE, 1), true, "the second plain one") is(window(BLADE, 1), false, "then only the rare one is left") is(gold, 20, "two paid")
+-- one asked, five rare: one is told
+new({}, {rare(), rare(), rare(), rare(), rare()}) window(BLADE, 1) later() is(texts[1], EN1, "one asked: one told")
+
+-- stacks: a stack with a rarity stays whole, a plain one is taken in part
+a, b = item(PELT, {count = 60, attr = {rarity = 5}}), item(PELT, {count = 80})
+new({}, {a, b}) is(window(PELT, 50), true, "stack: sold") is(gold, 500, "stack: paid") is(a.count .. "/" .. b.count, "60/30", "stack: from the plain one")
+is(window(PELT, 100), true, "stack: the rest") is(gold, 800, "stack: 30 more paid") is(a.count, 60, "stack: the other is whole")
+
+-- Sell all: one packet per kind, one message
+a, b = rare(), item(PELT, {attr = {rarity = 3}}) new({}, {a, b, item(PELT, {count = 5}), item(BAG)})
+window(BLADE, 1) window(PELT, 6) window(BAG, 1) is(#events, 3, "sell all: each sale puts the message off") later()
+is(#texts, 1, "sell all: one message") is(texts[1], "Kept 2 items with a rarity: the Loot Buyer pays more for them.", "sell all: the sum") is(gold, 60, "sell all: paid")
+window(BLADE, 1) later() is(#texts, 2, "the next sale has its own")
+new({}, {rare()}) window(BLADE, 1) p.id = 501 later() is(#texts, 0, "gone before the message: no error") p.id = 500
+
+-- worn items: only when the player sells those too, and a rare one never
+a, b = rare(), item(BLADE) new({[6] = a, [5] = b}, {})
+is(window(BLADE, 1, true), false, "worn: not asked for") is(#events, 0, "worn and not for sale: nothing told")
+is(window(BLADE, 2, false), true, "worn: the plain one goes") is(has(a) and not has(b), true, "worn: the rare one stays") is(gold, 10, "worn: one paid")
+
+-- a bag with a rare item inside is no plain bag; an empty one is
+a = item(BAG, {items = {item(PELT), item(BAG, {items = {rare()}})}}) new({}, {a, item(BAG)})
+is(window(BAG, 2), true, "bags: the empty one goes") is(has(a), true, "bags: the full one stays") is(gold, 10, "bags: one paid")
+later() is(texts[1], EN1, "bags: the item inside is told")
+
+-- locked copies: neither sold nor counted
+a, b = item(BLADE, {attr = {chaos_locked = 1}}), item(BLADE, {attr = {chaos_locked = 1, rarity = 4}})
+new({}, {a, b, item(BLADE), rare()}) is(window(BLADE, 2), true, "locked: the plain one") later()
+is(has(a) and has(b), true, "locked: both stay") is(gold, 10, "locked: one paid") is(texts[1], EN1, "locked: only the open rare one is told")
+
+-- a fluid of one kind
+new({}, {item(VIAL, {sub = 1}), item(VIAL, {sub = 2, attr = {rarity = 4}}), item(VIAL, {sub = 1})})
+is(window(VIAL, 2, true, 1), true, "fluid: sold") is(gold, 20, "fluid: paid") is(#events, 0, "fluid: the other kind is not part of it")
+
+-- the sale by chat
+a = rare() new({}, {a, item(BLADE), item(BLADE)})
+is(chat(BLADE, 3), true, "chat: done") is(gold, 20, "chat: two paid") is(SAID, "2 for 20", "chat: the NPC says two") is(has(a), true, "chat: the rare one stays")
+SAID = nil is(chat(BLADE, 1), true, "chat: only the rare one") is(gold, 20, "chat: nothing paid") is(SAID, nil, "chat: no lie") is(RESET, true, "chat: the talk ends")
+later() is(#texts, 1, "chat: told") new({}, {}) chat(BLADE, 1) is(SAID, "you have none", "chat: nothing carried")
+new({}, {rare()}) chat(BLADE, 3, 2) is(SAID, "bought 3", "chat: a purchase is left alone")
+
+-- a script with its own window
+a = rare() new({}, {a, item(BLADE)})
+onSell(500, BLADE, 0, 2, true) is(gold, 25, "own window: one paid") is(has(a), true, "own window: the rare one stays")
+is(onSell(500, BLADE, 0, 1, true), true, "own window: only the rare one") is(gold, 25, "own window: nothing paid")
+is(doPlayerTakeItem(500, BLADE, 1), true, "a quest that takes items by id is not a sale")
+
+print(#bad == 0 and "ok " .. n or table.concat(bad, "\n"))
+"""
+failures = []
+
+
+def check(ok, what):
+    if not ok:
+        failures.append(what)
+        print('FAIL ' + what)
+
+
+def tree(crlf=False, npc=NPC, modules=MODULES):
+    data = tempfile.mkdtemp()
+    os.makedirs(os.path.join(data, 'npc', 'lib', 'npcsystem'))
+    os.makedirs(os.path.join(data, 'npc', 'scripts'))
+    for rel, text in (('lib/npc.lua', npc), ('lib/npcsystem/modules.lua', modules), ('scripts/shop.lua', SCRIPT), ('scripts/quest.lua', OTHER)):
+        with open(os.path.join(data, 'npc', *rel.split('/')), 'w', encoding='utf-8', newline='') as f:
+            f.write(text.replace('\n', '\r\n') if crlf else text)
+    return data
+
+
+def read_all(data):
+    out = {}
+    for base, _, names in os.walk(data):
+        for n in names:
+            with open(os.path.join(base, n), encoding='utf-8', newline='') as f:
+                out[n] = f.read()
+    return out
+
+
+def tool(*args, name=TOOL):
+    r = subprocess.run([sys.executable, '-I', name] + list(args), capture_output=True, text=True)
+    return r.returncode, r.stdout
+
+
+def play(lua, data, lib=True, gold=False):
+    head = '' if lib else 'local real = dofile; dofile = function(p) if p:find("chaos_shop_keep", 1, true) then error("none") end return real(p) end\n'
+    with tempfile.NamedTemporaryFile('w', suffix='.lua', delete=False, encoding='utf-8', newline='') as f:
+        f.write('DATA, LIB, GOLD = [[%s]], %s, %s\n' % (data.replace(os.sep, '/'), str(lib).lower(), str(gold).lower()) + head + RUN)
+    try:
+        r = subprocess.run([lua, f.name], capture_output=True, text=True, encoding='utf-8', cwd=os.path.join(HERE, '..'))
+    finally:
+        os.unlink(f.name)
+    return (r.stdout + r.stderr).strip()
+
+
+luas = [x for x in ('luajit', 'lua5.3') if testskip.which(x)]
+data = tree()
+if luas:
+    check(not play(luas[0], data).startswith('ok'), 'the stock shops sell the rare item: the test sees it')
+code, out = tool(data, '--dry-run')
+check(code == 0 and '3 file(s) patched' in out and P.MARK not in read_all(data)['npc.lua'], '--dry-run writes nothing')
+code, out = tool(data)
+after = read_all(data)
+check(code == 0 and '3 file(s) patched, 0 already' in out, 'three files patched: ' + out)
+check(after['quest.lua'] == OTHER, 'an item taken for a quest is left alone')
+for lua in luas:
+    got = play(lua, data)
+    check(got.startswith('ok'), '%s: %s' % (lua, got))
+    print(lua, got)
+    got = play(lua, data, lib=False)
+    check(got.startswith('ok'), '%s, no library: %s' % (lua, got))
+code, out = tool(data)
+check(code == 0 and '0 file(s) patched, 3 already' in out and read_all(data) == after, 'a second run changes nothing')
+shutil.rmtree(data)
+
+data = tree()   # the order of install_all.py: the telemetry's lines first
+check(tool(data, name=os.path.join(HERE, 'patch_npc_gold.py'))[0] == 0 and tool(data)[0] == 0, 'after patch_npc_gold.py')
+check('ChaosNpcGold.sold(player, amount * shopItem.sell)' in read_all(data)['modules.lua'], 'the telemetry is told the gold of the smaller sale')
+for lua in luas:
+    got = play(lua, data, gold=True)
+    check(got.startswith('ok'), '%s, with the telemetry: %s' % (lua, got))
+shutil.rmtree(data)
+
+data = tree(crlf=True)
+check(tool(data)[0] == 0, 'CRLF patched')
+check(all('\n' not in t.replace('\r\n', '') for t in read_all(data).values()), 'CRLF kept')
+shutil.rmtree(data)
+for broken in ({'npc': '-- nothing here\n'}, {'modules': MODULES.replace('onConfirm', 'onOther')}):
+    data = tree(**broken)
+    before = read_all(data)
+    code, out = tool(data)
+    check(code == 1 and 'WARNING' in out and read_all(data) == before, 'an unknown library: said, nothing half done')
+    shutil.rmtree(data)
+check(tool()[0] == 1, 'bad args')
+with open(os.path.join(HERE, 'install_all.py'), encoding='utf-8') as f:
+    text = f.read()
+check("STEPS.insert(STEPS.index('npcgold') + 1, 'shopkeep')" in text and 'def step_shopkeep(' in text, 'the install step')
+print('patch_shop_keep_test: %d failure(s)%s' % (len(failures), '' if luas else ' (no Lua: the sales did not run)'))
+sys.exit(1 if failures else 0)

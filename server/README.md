@@ -779,7 +779,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)") |
+| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)"); server -> client `kept` `{item, asked, sold}` from `data/lib/chaos_shop_keep.lua`: a sale smaller than asked ("Common shops keep rare items (O1328)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -40150,6 +40150,26 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
   "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
+### Common shops keep rare items (O1328) (`data/lib/chaos_shop_keep.lua`, `tools/patch_shop_keep.py`, install step `shopkeep`)
+
+The stock sale takes copies by item id, whichever comes first in the bags, and pays the plain price for all. A Rare sword sold beside a
+plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common NPC shops keep such an item with the player and say so.
+
+- **What stays.** Rarity Magic or above (`ChaosRarity.rank` 3 on, an old id as the rarity it became) and every unique. The item is not
+  moved nor changed. Common and Uncommon copies of the same sale are sold. A bag with a kept item inside stays too. Locked items stay as before.
+- **Where.** Every sale that pays gold: the trade window (`ShopModule:callbackOnSell`), the sale by chat (`ShopModule.onConfirm`,
+  `doPlayerSellItem`: it never reached `callbackOnSell`) and the six base scripts with a window of their own. "Sell all" is the window's
+  sale, one packet per kind of item. Not changed: the Loot Buyer, salvage, the market, the Auto Seller, quests that take an item, and the
+  NPCs that pay in another currency (azure and town coins).
+- **What the player reads**, once per sale, 0.7 s after the last packet of a "Sell all", in their language: "Kept 1 item with a rarity: the
+  Loot Buyer pays more for it." and "Kept 1 unique item: salvage it or sell it on the market." No more are told than were asked to be sold.
+- **What the client hears.** Opcode 113, `{"action":"kept","data":{"item":client id,"asked":n,"sold":n}}`, before the list of goods. The
+  trade window's "Sell all" waits for the whole price of each packet, so a client that does not know `kept` stops there with "Sale stopped".
+- **Telemetry (O1312).** The gold told is the gold paid, for the copies sold.
+- **Limit.** The window still counts the kept copies: the engine makes that list.
+
+Test: `tools/patch_shop_keep_test.py`.
 
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 
