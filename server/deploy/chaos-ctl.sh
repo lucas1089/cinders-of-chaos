@@ -3374,6 +3374,25 @@ sys.exit(0 if json.load(open(sys.argv[1]))["protections"]["pair_key"] is True el
       install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$box/autoupdate-$(date +%Y%m%d-%H%M%S)-$RANDOM.md" 2>/dev/null || true
       rm -f "$f"
     }
+    # O1320: strict variant of au_dm that returns 0 ONLY when the message is actually written to the bot's outbox.
+    au_dm_checked() {
+      local box="$BOTDATA/outbox" grp f dst
+      [ -d "$BOTDATA" ] && id "$BOTUSER" >/dev/null 2>&1 || return 1
+      grp=$(id -gn "$BOTUSER") || return 1
+      install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null || return 1
+      f=$(mktemp "$AUSTATE/dm.XXXXXX") || return 1
+      if ! printf '**Atualização automática (O767)**\n%s\n' "$1" > "$f"; then
+        rm -f "$f"
+        return 1
+      fi
+      dst="$box/autoupdate-$(date +%Y%m%d-%H%M%S)-$$-$RANDOM.md"
+      if ! install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$dst" 2>/dev/null; then
+        rm -f "$f"
+        return 1
+      fi
+      rm -f "$f"
+      return 0
+    }
     au_kv() { sed -n "s/^$1=//p" <<< "$2" | head -n 1; }
     # the game's daily save: HH:MM of the serversave.lua line of globalevents.xml that is not commented out
     au_game_time() {
@@ -3672,17 +3691,17 @@ PY
       return 0
     }
 
-    # ---- O1320: check workflows dispatched in prep and notify Discord on failure or non-start (never blocks au_save)
+    # ---- O1320: check workflows dispatched in prep AFTER au_save, in an isolated bounded step (never blocks/alters apply)
     au_wf_latest() {
-      local wf=$1 since=${2:-} code
+      local wf=$1 since=${2:-} commit=${3:-} code
       code=$(au_api GET "/repos/$GH_REPO/actions/workflows/$wf/runs?per_page=10&branch=$AUBRANCH")
       if [ "$code" != 200 ]; then
         echo "unknown 0 - -"
         return 0
       fi
-      python3 -I - "$AUBODY" "$since" <<'PY' 2>/dev/null || echo "unknown 0 - -"
+      python3 -I - "$AUBODY" "$since" "$commit" <<'PY' 2>/dev/null || echo "unknown 0 - -"
 from datetime import datetime, timedelta, timezone
-import json, sys
+import json, re, sys
 
 def parse_iso(s):
     if not s:
@@ -3694,22 +3713,32 @@ def parse_iso(s):
 
 data = json.load(open(sys.argv[1], encoding='utf-8'))
 since = parse_iso(sys.argv[2])
+commit = (sys.argv[3] or '').strip().lower()
 cutoff = since - timedelta(seconds=60) if since else None
 runs = [r for r in (data.get('workflow_runs') or []) if isinstance(r, dict)]
-picked = None
+cands = []
 for r in runs:
     created = parse_iso(r.get('created_at') or '')
     if cutoff and created and created < cutoff:
         continue
-    picked = r
-    break
+    cands.append(r)
+picked = None
+if commit and re.fullmatch(r'[0-9a-f]{7,40}', commit):
+    for r in cands:
+        if str(r.get('head_sha') or '').lower().startswith(commit):
+            picked = r
+            break
+if picked is None and cands:
+    picked = cands[0]
 if picked is None:
     print('missing 0 - -')
     sys.exit(0)
 rid = picked.get('id') or 0
 status = str(picked.get('status') or '')
 conc = str(picked.get('conclusion') or '-')
-url = str(picked.get('html_url') or '-').replace(' ', '')
+url = str(picked.get('html_url') or '').strip()
+if not re.fullmatch(r'https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/actions/runs/[0-9]+', url):
+    url = 'link-indisponivel'
 if status != 'completed':
     print('running %s %s %s' % (rid, conc, url))
 elif conc == 'success':
@@ -3720,12 +3749,19 @@ PY
     }
 
     au_check_prep_builds() {
-      local today pday pat spec key label wf rkind rpref pkey pval last_n last_good st rid conc url sig prev_sig prev_day
-      local alerts="" msg
+      local today pday pat pcommit stamp spec key label wf rkind rpref pkey pval last_n last_good st conc url
+      local alerts="" msg all_ok=1 any_active=0 tmpday
       today=$(date +%F)
       pday=$(au_get prep_day)
       pat=$(au_get prep_dispatch_at)
+      pcommit=$(au_get prep_commit)
       [ -n "$pday" ] || return 0
+      stamp="$AUSTATE/prep-alert.day"
+      # At most one prep alert per day, even if a new run ID fails later the same day
+      if [ "$(head -n 1 "$stamp" 2>/dev/null || true)" = "$today" ]; then
+        return 0
+      fi
+      au_releases || AUREL=""
       # Active prep workflows only (Android game client is paused per AGENTS.md)
       for spec in \
         "win|Pacote Windows/Linux|windows-package.yml|winpkg|winpkg-|prep_engine" \
@@ -3733,46 +3769,67 @@ PY
         IFS='|' read -r key label wf rkind rpref pkey <<< "$spec"
         pval=$(au_get "$pkey")
         case $pval in
-          dispatched*|refused:*) ;;
+          dispatched*|refused:*) any_active=1 ;;
           *) continue ;;
         esac
         read -r last_n _ <<< "$(au_newest "$rkind")"
         if [ -n "${last_n:-}" ]; then last_good="${rpref}${last_n}"; else last_good="nenhum"; fi
         msg=""
-        sig=""
         if [[ $pval == refused:* ]]; then
+          all_ok=0
           msg="$label nem começou (${pval#refused: }; último build bom: $last_good)"
-          sig="refused:${pday}:${pval}"
         else
-          read -r st rid conc url <<< "$(au_wf_latest "$wf" "$pat")"
+          read -r st _ conc url <<< "$(au_wf_latest "$wf" "$pat" "$pcommit")"
           case $st in
-            ok)
-              if [ -n "$(au_get "alert_${key}_sig")" ]; then
-                au_set "alert_${key}_sig=" "alert_${key}_day="
-              fi
-              continue ;;
-            running|unknown) continue ;;
+            ok) continue ;;
+            running|unknown) all_ok=0; continue ;;
             missing)
-              msg="$label nem começou após o preparo (último build bom: $last_good)"
-              sig="missing:${pday}" ;;
+              all_ok=0
+              msg="$label nem começou após o preparo (último build bom: $last_good)" ;;
             failed)
-              msg="$label falhou ($conc): $url (último build bom: $last_good)"
-              sig="failed:${rid}" ;;
+              all_ok=0
+              msg="$label falhou ($conc): $url (último build bom: $last_good)" ;;
           esac
         fi
         [ -n "$msg" ] || continue
-        prev_sig=$(au_get "alert_${key}_sig")
-        prev_day=$(au_get "alert_${key}_day")
-        if [ "$prev_sig" = "$sig" ] && [ "$prev_day" = "$today" ]; then
-          au_log "save: prep alert already sent today ($key: $sig)"
-          continue
-        fi
-        au_set "alert_${key}_sig=$sig" "alert_${key}_day=$today"
-        au_log "save: prep alert ($key): $msg"
+        au_log "save: prep alert ($key): $msg" 2>/dev/null || true
         alerts="${alerts:+$alerts; }$msg"
       done
       if [ -n "$alerts" ]; then
-        au_dm "Alerta de preparo (auto-update): $alerts. A atualização do servidor não foi bloqueada."
+        # Mark the day ONLY after the DM is actually queued in the bot's outbox
+        if au_dm_checked "Alerta de preparo (auto-update): $alerts. A atualização do servidor não foi bloqueada."; then
+          tmpday=$(mktemp "$AUSTATE/prep-alert.XXXXXX" 2>/dev/null) || return 0
+          if printf '%s\n' "$today" > "$tmpday" 2>/dev/null; then
+            mv -f "$tmpday" "$stamp" 2>/dev/null || rm -f "$tmpday"
+          else
+            rm -f "$tmpday"
+          fi
+        fi
+      elif [ "$any_active" = 1 ] && [ "$all_ok" = 1 ]; then
+        rm -f "$stamp" 2>/dev/null || true
+      fi
+      return 0
+    }
+
+    # Runs au_check_prep_builds with a hard total time budget (default 60 s) and never fails the caller.
+    au_check_prep_builds_safe() {
+      local budget=${CHAOS_AU_ALERT_TIMEOUT:-60}
+      if command -v timeout >/dev/null 2>&1; then
+        ( set +e; au_check_prep_builds ) &
+        local apid=$! elapsed=0
+        while kill -0 "$apid" 2>/dev/null; do
+          if [ "$elapsed" -ge "$budget" ]; then
+            kill -TERM "$apid" 2>/dev/null || true
+            sleep 1
+            kill -KILL "$apid" 2>/dev/null || true
+            break
+          fi
+          sleep 1
+          elapsed=$((elapsed + 1))
+        done
+        wait "$apid" 2>/dev/null || true
+      else
+        ( set +e; au_check_prep_builds ) || true
       fi
       return 0
     }
@@ -3821,9 +3878,6 @@ PY
       if num "${pairnow:-}" && [ "$pairnow" -gt "$pairinst" ]; then new=1; reinstall=1; why="$why pair-$pairnow"; fi
       # a newer APK whose build is the live client's
       au_releases || AUREL=""
-      # O1320: check workflows dispatched in prep and notify Discord on failure/non-start (once on first failure, then
-      # once per day); notification only, never blocks the server update
-      au_check_prep_builds
       read -r v m vc <<< "$(au_live)"
       read -r an asha <<< "$(au_newest android)"
       if num "${an:-}" && [ "$an" -gt "${vc:-0}" ] && [ "$an" = "$m" ]; then new=1; why="$why apk"; fi
@@ -3999,8 +4053,11 @@ PY
           if [ "$anow" = 1 ]; then au_background run-save --now; else au_background run-save; fi
           exit 0
         fi
-        au_save "$anow"
-        exit $?
+        aurc=0
+        au_save "$anow" || aurc=$?
+        # O1320: prep failure alert runs AFTER au_save, bounded to 60 s, never altering au_save's outcome
+        au_check_prep_builds_safe
+        exit "$aurc"
         ;;
       log)
         [ $# -le 1 ] || die "auto-update log [N]"
