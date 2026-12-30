@@ -64,7 +64,7 @@ check(got == [], 'fluid entries are left out: %r' % got)
 # the repository's own NPC files pass
 check(C.main([]) == 0, 'the repository NPC files have no gold loop')
 check(C.main(['/nonexistent-folder']) == 1, 'a missing folder fails')
-check(C.table_prices().get(2456) == 75, 'the price table is read (bow 75)')
+check(C.table_prices().get(2456) == 8, 'the price table is read (bow 8: a class loot base, at 10%)')
 
 print('check_npc_prices_test: %s' % ('OK' if not failures else '%d failure(s)' % failures))
 sys.exit(1 if failures else 0)
