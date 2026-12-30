@@ -6556,8 +6556,9 @@ esac
                   'CHAOS_ENGINE_TOKEN_FILE'):
             env.pop(k, None)
 
-        def run(*args):
-            return subprocess.run(['bash', SCRIPT, 'auto-update'] + list(args), env=env, capture_output=True, text=True,
+        def run(*args, extra=None):
+            e = dict(env, **extra) if extra else env
+            return subprocess.run(['bash', SCRIPT, 'auto-update'] + list(args), env=e, capture_output=True, text=True,
                                   timeout=120)
 
         def kv(r):
