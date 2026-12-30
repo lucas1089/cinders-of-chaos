@@ -40193,7 +40193,9 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
   too, the server log says what is missing (`[Error - shop trade]`).
 - **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
-  floor, and that counts as paid.
+  floor, and that counts as paid. The change of a purchase (O1334) is the player's: the coins are taken one by one, the
+  smallest first, and the change goes to the bags after the goods, whatever it weighs. An undone purchase gives back the same coins. When the bank
+  pays a part, no change is due.
 - **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
   bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
 - **An undone trade** gives items and coins back to the player, never to the floor, also over the limit of weight or with full bags (`T.put`):

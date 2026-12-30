@@ -61,8 +61,10 @@ MESSAGE_INFO_DESCR, MESSAGE_STATUS_SMALL = 22, 21
 RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE, RETURNVALUE_NOTENOUGHCAPACITY, RETURNVALUE_NOTENOUGHROOM = 0, 1, 2, 3
 local NAMES = {[50] = "Azure Coin"}
 INDEX_WHEREEVER, FLAG_NOLIMIT, CONST_SLOT_BACKPACK, ITEM_GOLD_COIN, ITEM_PLATINUM_COIN, ITEM_CRYSTAL_COIN = -1, 1, 3, 101, 102, 103
-local WORTH = {[101] = 1, [102] = 100, [103] = 10000}
-local STACK, FLUID, CHARGES, WEIGHT, SIZE = {[8] = true, [9] = true, [50] = true, [101] = true, [102] = true, [103] = true}, {[12] = true}, {[13] = 5}, {[50] = 1}, {[1988] = 20}
+ITEM_AMBER_COIN = 104
+local WORTH = {[101] = 1, [102] = 100, [103] = 10000, [104] = 1000000}
+local COINS = false -- true: the purse holds coins that are items
+local STACK, FLUID, CHARGES, WEIGHT, SIZE = {[8] = true, [9] = true, [50] = true, [101] = true, [102] = true, [103] = true, [104] = true}, {[12] = true}, {[13] = 5}, {[50] = 1}, {[1988] = 20}
 local bad, n = {}, 0
 local function is(got, want, what)
 	n = n + 1
@@ -110,7 +112,7 @@ local function thing(id, count, attr, sub)
 			local top = self while top.parent do top = top.parent end
 			if top == worn and load_() + x:weigh() > cap then return RETURNVALUE_NOTENOUGHCAPACITY end
 		end
-		if WORTH[x.id] then gold = gold + WORTH[x.id] * x.count return 0 end -- the purse of this test is a number
+		if WORTH[x.id] and not COINS then gold = gold + WORTH[x.id] * x.count return 0 end -- the purse of this test is a number
 		self.items[#self.items + 1] = x x.parent = self return 0 end
 	function it:remove(k)
 		if not ok() or not self.parent then return false end
@@ -144,10 +146,21 @@ local function add(it, limit)
 	local home = free() if not home then return RETURNVALUE_NOTENOUGHROOM end
 	into(home, it) return 0
 end
-local p = {getId = function() return 5 end, getName = function() return "x" end, getMoney = function() return gold end, getBankBalance = function() return bank end,
-	setBankBalance = function(_, k) bank = k return true end, getTotalMoney = function() return gold + bank end,
-	addMoney = function(_, k) if not ok() then return nil end gold = gold + k return true end,
-	removeTotalMoney = function(_, k) if not ok() or k > gold + bank then return false end local g = math.min(gold, k) gold, bank = gold - g, bank - (k - g) return true end,
+local function purse() local k = 0 if COINS then for id, worth in pairs(WORTH) do k = k + count(id) * worth end end return k end
+local tile, DROP = 0, 0 -- gold on the floor; how much of a change or of a payment finds no room
+local function drop(k) k = math.min(DROP, k) gold, tile = gold - k, tile + k end
+local p = {getId = function() return 5 end, getName = function() return "x" end, getMoney = function() return gold + purse() end, getBankBalance = function() return bank end,
+	setBankBalance = function(_, k) bank = k return true end, getTotalMoney = function() return gold + purse() + bank end,
+	addMoney = function(_, k) if not ok() then return nil end gold = gold + k drop(k) return true end,
+	removeTotalMoney = function(_, k)
+		if not ok() or k > gold + purse() + bank then return false end
+		local held = purse()
+		if held > 0 then -- the engine's own way with coins that are items: here only when the bank pays a part, so all of them go
+			assert(k > held, "the coins of the purse pay one by one") for id in pairs(WORTH) do all(function(x) if x.id == id then x.gone = true end end) end
+			for i = #pack.items, 1, -1 do if pack.items[i].gone then table.remove(pack.items, i) end end bank = bank - (k - held) return true
+		end
+		local g = math.min(gold, k) gold, bank = gold - g, bank - (k - g) if g > 0 then drop(gold) end return true
+	end,
 	getItemCount = function(_, id) return count(id) end,
 	getInbox = function() return {addItemEx = function(_, it, _, flags) if flags ~= FLAG_NOLIMIT or not ok() then return 1 end inbox[#inbox + 1] = it return 0 end} end,
 	addItemEx = function(_, it, drop, slot)
@@ -163,7 +176,7 @@ local p = {getId = function() return 5 end, getName = function() return "x" end,
 	getFreeCapacity = function() return cap - load_() end, getSlotItem = function(_, s) return worn.items[s] end,
 	sendTextMessage = function(_, kind, text) texts[#texts + 1] = kind .. " " .. text return true end, sendCancelMessage = function(_, value) texts[#texts + 1] = "cancel " .. value end}
 function Player(x) return (x == 5 or x == p) and p or nil end
-local window, told, TELEMETRY, REPUTATION
+local window, told, TELEMETRY, REPUTATION, WANT_DONE
 function openShopWindow(...) assert(select("#", ...) == 4, "four arguments") local _, list, buy, sell = ... window = {list = list, buy = buy, sell = sell} return true end
 ChaosNpcCurrency = {announce = function(_, spec, again) if again then told = told + 1 end SPEC = spec end}
 ChaosNpcGold = {sold = function(_, k) TELEMETRY = TELEMETRY + k return true end}
@@ -180,7 +193,7 @@ local function new(items, k, opt)
 	opt = opt or {}
 	worn, floor, texts, LOG, SAID, OLD, made, inbox = {items = {}}, {items = {}}, {}, {}, nil, nil, {}, {}
 	pack = thing(1988) pack.parent = worn worn.items[3] = pack
-	cap, gold, bank, store, told, TELEMETRY, REPUTATION = 1e9, 0, opt.bank or 0, {}, 0, 0, 0
+	cap, gold, bank, tile, store, told, TELEMETRY, REPUTATION = 1e9, 0, opt.bank or 0, 0, {}, 0, 0, 0
 	for id, k in pairs(items) do if type(k) == "table" then into(pack, k) else while k > 0 do local c = STACK[id] and math.min(100, k) or 1 into(pack, thing(id, c)) k = k - c end end end
 	if k then money(k) end
 	for _ = 1, opt.fill and 20 - #pack.items - opt.fill or 0 do into(pack, thing(70)) end -- opt.fill: free places
@@ -204,6 +217,30 @@ local function faults(what, fresh, trade)
 			fresh() FAULT, STEP = k, 0 local gone = trade() FAULT = 0
 			local name = what .. ", " .. mode .. " " .. k .. " of " .. runs
 			is(books(), gone and after or before, name) if mode == "refuse" then is(gone, false, name .. ": the answer") end is(#LOG, 0, name .. ": undone in full")
+		end
+	end
+	MODE = "refuse"
+end
+-- all a player owns, on the floor too: money, coins, and the goods at the price of the trade
+local function fortune(id, price)
+	local function has(what) return count(what) + onFloor(what) end
+	return gold + bank + tile + math.max(0, store[48078] or 0) + has(50) + has(id) * price
+end
+-- the trade with every step refused in turn, and with every size of a change that finds no room: nothing is made and nothing is lost
+local function whole(what, fresh, trade, id, price)
+	for _, size in ipairs({0, 1, 30, 1e9}) do
+		for _, mode in ipairs({"refuse", "part"}) do
+			local k, runs = 0, 0
+			while k <= runs do
+				MODE, FAULT, DROP = mode, 0, size fresh() local was, had = fortune(id, price), count(id) + onFloor(id)
+				FAULT, STEP = k, 0 local gone = trade() FAULT, DROP = 0, 0
+				if k == 0 then runs = STEP end
+				local name = string.format("%s, change %d, %s %d of %d", what, size, mode, k, runs)
+				if WANT_DONE or k == 0 or #LOG == 0 then is(fortune(id, price), was, name .. ": the whole") is(#LOG, 0, name .. ": log") end -- else two refusals: the log tells
+				if not gone and #LOG == 0 then is(count(id) + onFloor(id), had, name .. ": the goods") end
+				if k == 0 then is(gone, WANT_DONE, name .. ": the answer") end
+				k = k + 1
+			end
 		end
 	end
 	MODE = "refuse"
@@ -297,6 +334,22 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 	faults(style .. " purchase 9", function() new({[8] = 60}, 1000) end, function() return buy(8, 90) end)
 	faults(style .. " purchase 10", function() new({thing(8, 40, {rarity = 3}), thing(8, 30)}, 1000) end, function() return buy(8, 100) end)
 	if item then faults(style .. " purchase 11", function() new({thing(50, 100, full()), thing(50, 60, full())}) end, function() return buy(7, 3) end) end
+	-- the whole: money, floor and goods, whatever fails
+	WANT_DONE = true
+	whole(style .. " whole 1", function() new({[7] = 1}, 1000) end, function() return buy(7, 3) end, 7, 50)
+	whole(style .. " whole 2", function() new({[8] = 60}, 1000) end, function() return buy(8, 90) end, 8, 3)
+	whole(style .. " whole 3", function() new({}, 300, {bank = 500}) end, function() return buy(7, (style == "gold" or style == "gnome") and 10 or 6) end, 7, 50)
+	if style == "gold" then whole("whole 4", function() new({}, 2000, {bank = 70}) end, function() return buy(7, 25, false, true) end, 7, 50) end
+	if W.s then
+		whole(style .. " whole 5", function() new({[7] = 3, [8] = 40}, 10) end, function() return sell(7, 2) end, 7, 25)
+		whole(style .. " whole 6", function() new({[8] = 250}, 10) end, function() return sell(8, 70) end, 8, 2)
+	end
+	for _, lack in ipairs({{fill = 0}, {fill = 0, bank = 30}, {cap = 10}}) do
+		WANT_DONE = false
+		whole(style .. " whole 7", function() new({}, 1000, lack) end, function() return buy(7, 3) end, 7, 50)
+		WANT_DONE = ({town = 1, azure = 1, silver = 1, sweets = 1})[style] ~= nil
+		whole(style .. " whole 8", function() new({}, 1000, lack) end, function() return buy(7, 3, true) end, 7, 50)
+	end
 	is(OLD, nil, style .. ": the old functions are not used")
 end
 
@@ -327,6 +380,35 @@ back(function() worn.items[6] = thing(7) worn.items[6].parent = worn end, functi
 new({}, 1000) local add0, bank0, put0 = p.addItemEx, p.setBankBalance, ChaosShopTrade.put p.addItemEx = function() return 1 end p.setBankBalance = function() return nil end ChaosShopTrade.put = function() return false end
 is(buy(7, 1), false, "nothing works") is(#LOG, 1, "the server log says it") ChaosShopTrade.put = put0
 new({}, 1000) p.setBankBalance = bank0 ChaosShopTrade.put = function() return false end is(buy(7, 1), false, "the coins find no place") is(gold .. " " .. bank, "950 50", "the rest goes to the bank") is(#LOG, 0, "in full") p.addItemEx, ChaosShopTrade.put = add0, put0
+-- a purse of coins that are items: the change is in the bags at the end, never on the floor, and an undone purchase gives back the same coins
+use("gold") COINS = true
+local function owned(price, id) local k = gold + bank + tile + purse() for c, worth in pairs(WORTH) do k = k + onFloor(c) * worth for _, x in ipairs(inbox) do if x.id == c then k = k + x.count * worth end end end return k + (count(id) + onFloor(id)) * price end
+local bought, undone = 0, 0
+for p1, coins in ipairs({{[103] = 10}, {[103] = 1}, {[101] = 60, [102] = 90, [103] = 10}, {[101] = 130, [102] = 2}, {[101] = 7, bank = 5000}, {[104] = 1}}) do
+	for p2, lack in ipairs({{}, {fill = 0}, {fill = 1}, {cap = 10}, {cap = -500}}) do
+		for p3, want in ipairs({{7, 1, 50}, {7, 3, 50}, {8, 90, 3}, {7, 19, 50}, {7, 3, 50, true}}) do
+			for _, mode in ipairs({"refuse", "part"}) do
+				local k, runs = 0, 0
+				while k <= runs do
+					local held = {} for c, u in pairs(coins) do if c ~= "bank" then held[c] = u end end
+					MODE, FAULT = mode, 0 new(held, nil, {fill = lack.fill, cap = lack.cap, bank = coins.bank})
+					local was, before, had = owned(want[3], want[1]), books(), count(want[1])
+					FAULT, STEP = k, 0 local gone = buy(want[1], want[2], want[4]) FAULT = 0 if k == 0 then runs = STEP end
+					local name = string.format("coins %d %d %d, %s %d of %d", p1, p2, p3, mode, k, runs)
+					if #LOG == 0 then is(owned(want[3], want[1]), was, name .. ": the whole") end
+					is(#floor.items, 0, name .. ": floor") is(k > 0 or #LOG == 0, true, name .. ": log")
+					if gone then bought = bought + 1 else undone = undone + 1 if #LOG == 0 and not coins.bank and k == 0 then is(books(), before, name .. ": the same coins") end end
+					k = k + 1
+				end
+			end
+		end
+	end
+end
+MODE = "refuse" is(bought > 50 and undone > 50, true, "both ends were seen: " .. bought .. " and " .. undone)
+for _, row in ipairs({{{[101] = 60, [102] = 90, [103] = 10}, "10 90 10"}, {{[103] = 10}, "50 99 9"}, {{[101] = 7, [102] = 3}, "57 2 0"}}) do
+	new(row[1]) is(buy(7, 1), true, "the small coins pay first") is(count(101) .. " " .. count(102) .. " " .. count(103), row[2], "no more is changed than needed")
+end
+COINS = false new({})
 is(pcall(window.sell, nil, 7, 0, 1), true, "the player is gone: no error")
 window = nil is(ChaosShopTrade.open(5, {}, nil, "none"), false, "no such style: closed") is(ChaosShopTrade.open(5, {}, {code = "X"}, "town"), false, "no currency: closed") is(window, nil, "no window")
 dofile(DATA .. "/npc/scripts/dead.lua") talk(5) is(type(window), "table", "a script without functions is left alone")
