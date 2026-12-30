@@ -93,13 +93,15 @@ end
 local COIN = 50
 function ItemType(id)
 	return {isFluidContainer = function() return id == VIAL end, getClientId = function() return id + 1000 end, isStackable = function() return id == PELT or id == COIN end,
-		getWeight = function() return 1 end, getName = function() return "Thing" end, getPluralName = function() return "Things" end}
+		getWeight = function() return 1 end, getCharges = function() return 0 end, getName = function() return "Thing" end, getPluralName = function() return "Things" end}
 end
+RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE, RETURNVALUE_NOTENOUGHROOM, MESSAGE_STATUS_SMALL = 0, 1, 3, 21
 local shop -- the window that is open: {buy, sell}
 function openShopWindow(_, _, buy, sell) shop = {buy = buy, sell = sell} return "opened" end
 function isItemFluidContainer(id) return id == VIAL end
 
-local function item(id, opt)
+local item
+function item(id, opt)
 	opt = opt or {}
 	local it = {id = id, count = opt.count or 1, sub = opt.sub or 0, attr = opt.attr or {}, items = opt.items}
 	for _, child in ipairs(it.items or {}) do child.parent = it end
@@ -111,6 +113,10 @@ local function item(id, opt)
 	function it:isContainer() return self.items ~= nil end
 	function it:getSize() return #self.items end
 	function it:getItem(i) return self.items[i + 1] end
+	function it:getAttribute() return 0 end
+	function it:getParent() return self.parent end
+	function it:clone() return item(self.id, {count = self.count, sub = self.sub, attr = self.attr}) end
+	function it:transform(_, k) self.count = k return true end
 	function it:remove(k)
 		k = k or self.count
 		assert(k >= 1 and k <= self.count)
@@ -143,6 +149,7 @@ local function new(worn, bag)
 	function p:addMoney(k) if not FULL then gold = gold + k end return true end -- FULL: the gold lies on the floor
 	function p:getTotalMoney() return gold end
 	function p:getFreeCapacity() return 1000 end
+	function p:addItemEx(x) pack.items[#pack.items + 1] = x x.parent = pack return 0 end
 	function p:addItem(id, k) pack.items[#pack.items + 1] = item(id, {count = k}) pack.items[#pack.items].parent = pack end
 	function p:getItemCount(id, subType)
 		local n = 0
@@ -153,7 +160,8 @@ local function new(worn, bag)
 	function p:sendTextMessage(_, text) texts[#texts + 1] = text return true end
 	function p:sendExtendedOpcode(op, text) ops[#ops + 1] = op .. " " .. text end
 	function p:getStorageValue(k) return k == ChaosI18n.STORAGE and self.lang or k == 48078 and self.town or -1 end
-	function p:setStorageValue(k, v) if k == 48078 then self.town = v end end
+	function p:setStorageValue(k, v) if k == 48078 then self.town = v end return true end
+	function p:sendCancelMessage(v) texts[#texts + 1] = "cancel " .. v end
 	-- the engine's walk (src-patch 0009): worn, then the bags; the first copies of the id, whatever they are, without the locked ones
 	function p:removeItem(id, amount, subType, ignoreEquipped)
 		local list, units = {}, 0
@@ -170,6 +178,7 @@ local function new(worn, bag)
 	end
 	return p
 end
+Game = {createItem = function(id, k) return item(id, {count = k}) end}
 function Player(cid) return p and cid == p.id and p or nil end
 function addEvent(fn, ms, ...) events[#events + 1] = {fn, ...} is(ms, ChaosShopKeep.WAIT, "the wait") return #events end
 local function later() local now = events events = {} for _, e in ipairs(now) do e[1](e[2], e[3]) end end
@@ -296,15 +305,21 @@ new({}, {rare()}) chat(BLADE, 3, 2) is(SAID, "bought 3", "chat: a purchase is le
 -- a script with its own window sells through chaos_shop_trade.lua
 dofile("data/lib/chaos_shop_trade.lua")
 local LIST = {{id = BLADE, sell = 25, name = "blade"}}
-a = rare() new({}, {a, item(BLADE)}) ChaosShopTrade.open(500, LIST)
+a = rare() new({}, {a, item(BLADE)}) ChaosShopTrade.open(500, LIST, nil, "gold")
 is(shop.sell(500, BLADE, 0, 2, true), true, "own window: sold") is(gold, 25, "own window: one paid") is(has(a), true, "own window: the rare one stays") receipt(BLADE, 2, 1, 1, 25, "own window: the receipt")
 is(shop.sell(500, BLADE, 0, 1, true), false, "own window: only the rare one") is(gold, 25, "own window: nothing paid") receipt(BLADE, 1, 0, 1, 0, "own window: a receipt of nothing")
 later() is(texts[#texts], "Kept 2 items with a rarity: the Loot Buyer pays more for them.", "own window: told")
 new({}, {}) shop.sell(500, BLADE, 0, 3, true) receipt(BLADE, 3, 0, 0, 0, "not carried") shop.sell(500, PELT, 0, 3, true) receipt(PELT, 3, 0, 0, 0, "not on the list")
+-- a payment that fails: all stays, and the receipt says nothing was sold
+a = rare() new({}, {a, item(BLADE), item(BLADE)}) ChaosShopTrade.open(500, LIST, nil, "gold") p.addMoney = function() return nil end
+is(shop.sell(500, BLADE, 0, 3, true), false, "own window: refused") is(p:getItemCount(BLADE), 3, "own window: all there") is(has(a), true, "own window: the rare one too") is(gold, 0, "own window: no gold") receipt(BLADE, 3, 0, 1, 0, "own window: refused")
+-- a worn rare one, and one inside a bag that is sold
+a = rare() new({[6] = a}, {item(BLADE)}) ChaosShopTrade.open(500, LIST, nil, "gold") shop.sell(500, BLADE, 0, 2, false) is(has(a), true, "own window: a worn rare one") is(gold, 25, "own window: the plain one") receipt(BLADE, 2, 1, 1, 25, "own window: worn")
+a = rare() new({}, {item(BAG, {items = {a}}), item(BAG, {items = {}})}) ChaosShopTrade.open(500, {{id = BAG, sell = 4, name = "bag"}}, nil, "gold") shop.sell(500, BAG, 0, 2, true) is(has(a), true, "own window: a bag with a rare one") is(gold, 4, "own window: the empty bag")
 -- the shops of another currency keep nothing back, and the receipt counts their coins
-a = rare() new({}, {a, item(BLADE)}) ChaosShopTrade.open(500, LIST, {item = COIN})
+a = rare() new({}, {a, item(BLADE)}) ChaosShopTrade.open(500, LIST, {item = COIN}, "azure")
 shop.sell(500, BLADE, 0, 2, true) is(p:getItemCount(COIN), 50, "coin item: paid") is(gold, 0, "coin item: no gold") receipt(BLADE, 2, 2, 0, 50, "coin item: the receipt")
-new({}, {item(BLADE), item(BLADE)}) ChaosShopTrade.open(500, LIST, {storage = 48078, name = "town coins"})
+new({}, {item(BLADE), item(BLADE)}) ChaosShopTrade.open(500, LIST, {storage = 48078, name = "town coins"}, "town")
 shop.sell(500, BLADE, 0, 2, true) is(p.town, 50, "town coins: paid") receipt(BLADE, 2, 2, 0, 50, "town coins: the receipt")
 is(ChaosShopTrade.opening, nil, "the currency is not left for the next shop") new({}, {item(BLADE)}) stock() shop.sell(500, BLADE, 0, 1, true) receipt(BLADE, 1, 1, 0, 10, "gold again")
 -- a shop with rules of its own (the Loot Buyer), an error in a shop, a player who left, a window that only sells

@@ -1673,13 +1673,6 @@ STEPS.insert(STEPS.index('castport') + 1, 'occupiedprices')  # modules.lua: occu
 STEPS.insert(STEPS.index('occupiedprices') + 1, 'npcgold')  # after it: the NPC sales tell the telemetry the price paid (O1312)
 
 
-def step_shoptrade(server, data, ctx):
-    return tool_result(run_tool([tool('patch_shop_trade.py'), data], 'patch_shop_trade.py'))
-
-
-STEPS.insert(STEPS.index('npcgold') + 1, 'shoptrade')  # after npccurrency and npcgold: the scripts with a window of their own trade in one place (O1329)
-
-
 def step_shopkeep(server, data, ctx):
     return tool_result(run_tool([tool('patch_shop_keep.py'), data], 'patch_shop_keep.py'))
 
@@ -2122,6 +2115,13 @@ def step_npccurrency(server, data, ctx):
 
 
 STEPS.insert(STEPS.index('worldtexts') + 1, 'npccurrency')  # after the world names: the set names read as they are shown
+
+
+def step_shoptrade(server, data, ctx):
+    return tool_result(run_tool([tool('patch_shop_trade.py'), data], 'patch_shop_trade.py'))
+
+
+STEPS.insert(STEPS.index('npccurrency') + 1, 'shoptrade')  # after it (and npcgold): it reads the currency of a window from the lines npccurrency writes (O1329)
 
 
 def step_npclooks(server, data, ctx):

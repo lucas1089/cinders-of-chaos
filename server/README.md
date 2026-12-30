@@ -40173,15 +40173,21 @@ Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_h
 ### NPC scripts with their own trade window (O1329) (`data/lib/chaos_shop_trade.lua`, `tools/patch_shop_trade.py`, install step `shoptrade`)
 
 Fifteen base scripts (six that trade in gold with a window of their own, Gnomally, the eight of "NPC currencies") each carried a copy of a
-purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, list[, currency])` and share one of each.
+purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, list, currency, style[, npcHandler])` and share one of each.
 
-- **What holds.** The item is on the shop's list with a price above 0, the amount is a whole number from 1 to 100, and everything is
-  checked before anything changes hands. A sale pays after the items were removed, a purchase delivers after the whole price was taken.
-  A trade that cannot be done in full does nothing.
-- **Room.** Bought items and coins that are items need room and capacity first; else the player is told and keeps what it has. With
-  "ignore capacity" on, a purchase that does not fit goes to the floor, as at every NPC. Gold goes where a stock shop puts it.
-- **Unchanged.** Prices, lists, conditions to trade, the currency in the window, the reputation window, the sales telemetry (O1312). An
-  item with charges is sold full.
+- **What holds.** The item is on the shop's list with a price above 0 and the amount is a whole number from 1 to 100. A sale pays after the
+  items were removed, a purchase delivers after the whole price was taken. A trade is done in full or not at all.
+- **A step that fails** undoes the ones before it: what was delivered is taken back, the price or the sold items return to their place with
+  all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
+  too, the server log says what is missing (`[Error - shop trade]`).
+- **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
+  floor, and that counts as paid.
+- **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
+  bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
+- **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The
+  tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
+- **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When
+  one is not as expected (no currency yet, other words, trade functions of its own), it is named and nothing is written.
 - **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
   script that passes trade functions of its own to `openShopWindow`.
 - **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
