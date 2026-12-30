@@ -37,6 +37,8 @@ if not okCfg or type(cfg) ~= "table" then
 	cfg = {appraiseLines = 12}
 end
 
+if not ChaosNpcGold then pcall(dofile, "data/lib/chaos_npc_gold.lua") end
+
 local shopModule = ShopModule:new()
 npcHandler:addModule(shopModule)
 
@@ -85,6 +87,7 @@ local function onSell(cid, itemid, subType, amount, ignoreEquipped)
 	local gold, units, kept = P.sell(player, P.carried(player, itemid), amount)
 	if gold > 0 then
 		player:addMoney(gold)
+		if ChaosNpcGold then ChaosNpcGold.sold(player, gold) end -- the balance telemetry (O1312)
 		player:sendTextMessage(MESSAGE_INFO_DESCR, t(player, "Sold %dx %s for %s gold.", units, ItemType(itemid):getName(), fmt(gold)))
 		-- the main quest step "sell loot" (O551; own Lua state: the flag is a storage bit)
 		pcall(function()
