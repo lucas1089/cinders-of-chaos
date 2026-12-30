@@ -13,6 +13,7 @@ local function sample(s, p, event)
     print(("POTQA %s %d %s hp=%d mana=%d shield=%s soulward=%s"):format(
       s.name, at - (s.first or s.armed or at), event or "sample", hp, mana, tostring(ward),
       tostring(p:hasCondition(CONDITION_MANASHIELD, 71006))))
+    io.flush()
   end
   s.hp, s.mana, s.ward = hp, mana, ward
 end
@@ -37,6 +38,8 @@ local function poll(id, s)
   elseif not s.first and p:getHealth() > s.hp then
     s.first = now
     sample(s, p, "health_used")
+    local threshold = math.floor(p:getHealth() * 100 / p:getMaxHealth()) - 2
+    tell(p, "POTQA threshold " .. threshold)
     addEvent(function(pid, state)
       local target = Player(pid)
       if not target or cases[pid] ~= state then return end
@@ -80,11 +83,14 @@ function trigger.onSay(p, _, name)
   end
   p:teleportTo(pos)
   p:setVocation(ward and 1 or 23)
+  local targetExperience = math.floor(50 * (80 ^ 3 - 6 * 80 ^ 2 + 17 * 80 - 12) / 3)
+  if p:getExperience() > targetExperience then p:removeExperience(p:getExperience() - targetExperience, false) end
   p:learnSpell("Ward of the Mind")
   for _, kind in ipairs({CONDITIONID_DEFAULT, CONDITIONID_COMBAT}) do
     p:removeCondition(CONDITION_MANASHIELD, kind, 0, true)
     p:removeCondition(CONDITION_MANASHIELD, kind, 71006, true)
     p:removeCondition(CONDITION_REGENERATION, kind, 72006, true)
+    p:removeCondition(CONDITION_REGENERATION, kind, 0, true)
     p:removeCondition(CONDITION_SPELLCOOLDOWN, kind, 44, true)
     p:removeCondition(CONDITION_SPELLCOOLDOWN, kind, 234, true)
   end

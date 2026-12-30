@@ -1180,6 +1180,10 @@ local function potionQa(view, done)
       later(1750, function() if active == case then send(runeId, 'rune') end end)
       later(2350, function() if active == case then send(manaId, 'manual') end end)
       later(1500, function() if active == case then still(view, case, 'real potion and shield test') end end)
+    elseif msg:find('^POTQA threshold') then
+      local threshold = tonumber(msg:match('(%d+)$'))
+      helper.helperConfig.potions[1].percent = assert(threshold)
+      log('POTQA ' .. active .. ' ' .. msg)
     elseif msg:find('^POTQA fail') then
       log('fail ' .. active .. ' ' .. msg)
       T.finish('potion QA fixture failed')
@@ -1204,6 +1208,7 @@ local function tourView(view, done)
   local level = me():getLevel()
   log(('actual %s level %d %s %dx%d'):format(ChaosLocale.lang, level, view.id, view.width, view.height))
   assert(not language or ChaosLocale.lang == language, 'wrong language')
+  if cfg.only and cfg.only.potion_qa then return potionQa(view, done) end
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
   assert(not expected or level == expected, 'wrong character level')
   if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
@@ -1218,7 +1223,6 @@ local function tourView(view, done)
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
-  if cfg.only and cfg.only.potion_qa then return potionQa(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then
