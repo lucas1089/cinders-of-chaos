@@ -51,7 +51,7 @@ end
 -- ---------------------------------------------------------------- the hour in memory
 function K.newAcc(hour)
 	return {hour = hour, hunt = {}, online = {}, onlineSamples = 0, boss = {}, deaths = {}, casts = {}, economy = {},
-		area = {}, class = {}, place = {}, fight = {}}
+		area = {}, class = {}, place = {}, fight = {}, gold = {}}
 end
 
 local function bucket(map, key, make)
@@ -185,6 +185,20 @@ function K.addEconomy(acc, flow, source, band, gold)
 	end)
 	b.gold = b.gold + gold
 	b.events = b.events + 1
+	return true
+end
+
+-- O1313: `what` = secs, npc, autoseller, lootbag or supplies; anything else (the estimated loot) is not counted
+K.GOLD = {secs = true, npc = true, autoseller = true, lootbag = true, supplies = true}
+function K.addGold(acc, band, voc, what, n)
+	n = floor(tonumber(n) or 0)
+	if n <= 0 or not band or not K.GOLD[what] then
+		return false
+	end
+	local b = bucket(acc.gold, band .. "|" .. voc, function()
+		return {band = band, voc = voc, secs = 0, npc = 0, autoseller = 0, lootbag = 0, supplies = 0}
+	end)
+	b[what] = b[what] + n
 	return true
 end
 
@@ -341,9 +355,12 @@ K.SCHEMA = {
 	-- O1149, daily = true: written straight into the row of the day (span 'd'), never rolled up, kept as long as the
 	-- hourly rows of the others
 	place = {daily = true, keys = {{"cx", "smallint"}, {"cy", "smallint"}, {"z", "tinyint"}}, sums = {"deaths", "hunt_seconds"}},
-	fight = {daily = true, keys = {{"boss", "varchar(64)"}}, sums = {"seen", "kills", "fallen"}}
+	fight = {daily = true, keys = {{"boss", "varchar(64)"}}, sums = {"seen", "kills", "fallen"}},
+	-- O1313: what the shops and sellers paid, the supplies used and the hunting time, by the finer goldBands
+	gold = {daily = true, keys = {{"band", "varchar(12)"}, {"voc", "smallint"}},
+		sums = {"hunt_seconds", "npc", "autoseller", "lootbag", "supplies"}}
 }
-K.ORDER = {"hunt", "online", "boss", "deaths", "casts", "economy", "area", "class", "place", "fight"}
+K.ORDER = {"hunt", "online", "boss", "deaths", "casts", "economy", "area", "class", "place", "fight", "gold"}
 
 local function cols(s)
 	local out = {}
@@ -441,6 +458,10 @@ local function rowsOf(name, acc)
 		for _, b in pairs(acc.fight) do
 			rows[#rows + 1] = {b.boss, b.seen, b.kills, b.fallen}
 		end
+	elseif name == "gold" then
+		for _, b in pairs(acc.gold) do
+			rows[#rows + 1] = {b.band, b.voc, b.secs, b.npc, b.autoseller, b.lootbag, b.supplies}
+		end
 	end
 	-- a stable order (tests, and the same statement for the same hour)
 	table.sort(rows, function(a, b)
@@ -463,17 +484,25 @@ K.rowsOf = rowsOf
 -- are emptied, in one transaction. Only sales after `written` (the last written hour had taken the older ones). `gold` is
 -- ChaosNpcGold; `real` the SQL condition of a character that counts (alias p)
 function K.npcLeftSql(tables, gold, bands, written, real, esc)
-	local names = {}
-	for i, b in ipairs(bands) do
-		names[#names + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandLabel(b)))
+	local names, fine = {}, {}
+	for i, b in ipairs(gold.bands()) do
+		names[#names + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandOf(b[1], bands)))
+		fine[#fine + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandLabel(b)))
 	end
+	local last = gold.FIRST + #names - 1
+	local from = string.format("FROM `player_storage` `s` JOIN `player_storage` `a` ON `a`.`player_id` = `s`.`player_id` AND `a`.`key` = %d " ..
+		"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` BETWEEN %d AND %d AND `s`.`value` > 0 AND `a`.`value` > %d AND %s",
+		gold.AT, gold.FIRST, last, floor(written), real)
 	return {"START TRANSACTION",
 		string.format("INSERT INTO `%s` (`span`, `at`, `flow`, `source`, `band`, `gold`, `events`) SELECT 'h', `h`, " ..
 			"'faucet', 'npc', `b`, SUM(`v`), COUNT(*) FROM (SELECT `a`.`value` - `a`.`value` %% 3600 AS `h`, " ..
-			"CASE `s`.`key` %s END AS `b`, `s`.`value` AS `v` FROM `player_storage` `s` JOIN `player_storage` `a` ON `a`.`player_id` = `s`.`player_id` AND `a`.`key` = %d " ..
-			"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` BETWEEN %d AND %d AND `s`.`value` > 0 AND `a`.`value` > %d " ..
-			"AND %s) `q` GROUP BY `h`, `b` ON DUPLICATE KEY UPDATE `gold` = `gold` + VALUES(`gold`), `events` = `events` + VALUES(`events`)",
-			tables.economy, table.concat(names, " "), gold.AT, gold.FIRST, gold.FIRST + #bands - 1, floor(written), real),
+			"CASE `s`.`key` %s END AS `b`, `s`.`value` AS `v` %s) `q` GROUP BY `h`, `b` " ..
+			"ON DUPLICATE KEY UPDATE `gold` = `gold` + VALUES(`gold`), `events` = `events` + VALUES(`events`)",
+			tables.economy, table.concat(names, " "), from),
+		string.format("INSERT INTO `%s` (`span`, `at`, `band`, `voc`, `npc`) SELECT 'd', `d`, `b`, `c`, SUM(`v`) FROM (SELECT " ..
+			"`a`.`value` - `a`.`value` %% 86400 AS `d`, CASE `s`.`key` %s END AS `b`, `p`.`vocation` AS `c`, `s`.`value` AS `v` %s) `q` " ..
+			"GROUP BY `d`, `b`, `c` ON DUPLICATE KEY UPDATE `npc` = `npc` + VALUES(`npc`)",
+			tables.gold, table.concat(fine, " "), from),
 		string.format("DELETE FROM `player_storage` WHERE `key` BETWEEN %d AND %d", gold.AT, gold.LAST),
 		"COMMIT"}
 end

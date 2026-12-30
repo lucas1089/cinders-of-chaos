@@ -75,7 +75,7 @@ local c = onSell(1, 7, -1, 2)
 has = false
 local d, e = ShopModule:callbackOnSell(1, 7, -1, 3), doPlayerSellItem(1, 7, 1, 100)
 onSell(1, 7, -1, 2)
-print(tostring(a), tostring(b), tostring(c), tostring(d), tostring(e), gold, st[7103441] or 0)
+print(tostring(a), tostring(b), tostring(c), tostring(d), tostring(e), gold, st[7103442] or 0) -- level 40: the second band of goldBands
 """
 failures = []
 

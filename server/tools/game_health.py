@@ -9,12 +9,14 @@ One read-only look at how the game is doing, from tables the server already fill
            data/chaos_poi.lua is listed, so a hunt nobody visited shows with 0), with kills and deaths there
   economy  gold in (loot, Loot Bag sales, Auto Seller, NPC shops) and out (supplies, respec) of the window (chaos_telemetry_economy);
            `sold`: the gold really paid for items, the number of the beta alert (O1312)
+  alert    (O1313) gold paid for items per hunting hour of one level band over the last days against a limit, and the supplies used
+           per hour, by class (chaos_telemetry_gold; band, limit, days and the least hunting time: gold_alert_config.json)
   funnel   the new player funnel of the last 30 days (server/tools/newplayer_report.py, O374): levels reached and where
            the ones who stopped stopped
 No row read holds a name, an account, an id or an IP. Counts of characters of 1 to 4 are written "<5" (as O374).
 
   game_health.py --sql [--days N] [--now T]          the SELECT script (one mysql call, every row tagged)
-  game_health.py [--kv | --json] [--pt] [--days N] [--now T] [--poi FILE] < rows
+  game_health.py [--kv | --json] [--pt] [--days N] [--now T] [--poi FILE] [--vocations "1:Mystic,..."] < rows
   game_health.py [--kv | --json] [--pt] --error CODE
 
 --kv: key=value lines for the admin apps (android GameHealthInfo, desktop health::Health); --json: one JSON line; else a
@@ -27,6 +29,7 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import balance_report  # noqa: E402
 import newplayer_report as npr  # noqa: E402
 
 DEFAULT_DAYS = 7
@@ -35,13 +38,14 @@ FUNNEL_DAYS = 30
 TOP = 10
 NAME_BYTES = 64        # telemetry_core.lua clip(): area names are cut to 64 bytes
 TABLES = {'online': 'chaos_telemetry_online', 'deaths': 'chaos_telemetry_deaths', 'area': 'chaos_telemetry_area',
-          'economy': 'chaos_telemetry_economy'}
+          'economy': 'chaos_telemetry_economy', 'gold': 'chaos_telemetry_gold'}
 MIN_SHOWN = npr.MIN_SHOWN
 SMALL = npr.SMALL
 
 # O1312, the beta alert's rule: the gold of the loot is what a sale really paid. `loot` is the hunt tracker's estimate of what dropped,
 # sold or not: never part of it (the same item would count twice)
 SOLD = ('autoseller', 'lootbag', 'npc')
+ALERT_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'gold_alert_config.json')
 
 SOURCES = {
     'en': {'loot': 'loot', 'lootbag': 'Loot Bag sales', 'autoseller': 'Auto Seller', 'npc': 'NPC shops', 'supplies': 'supplies',
@@ -63,6 +67,11 @@ WORDS = {
         'hunt_row': '  %-40s %5s  %7sh  %8s kills  %5s deaths',
         'economy': 'Gold: in %s, out %s, net %s',
         'sold': 'Gold paid for items (Auto Seller + Loot Bag + NPC shops, without the estimated loot): %s',
+        'alert': 'Gold alert, levels %s, last %d days: %s',
+        'alert_high': 'HIGH: %s an hour, limit %s (%s hunting hours)',
+        'alert_ok': 'ok: %s an hour, limit %s (%s hunting hours)',
+        'alert_few': 'not judged: %s of the %s hunting hours it needs',
+        'alert_row': '  %-14s %7sh  sold %10s/h  supplies %10s/h',
         'economy_row': '  %-4s %-20s %14s  (%d events)',
         'in': 'in', 'out': 'out',
         'funnel': 'New players (last %d days): %s characters; reached level %s',
@@ -82,6 +91,11 @@ WORDS = {
         'hunt_row': '  %-40s %5s  %7sh  %8s abates  %5s mortes',
         'economy': 'Ouro: entrou %s, saiu %s, saldo %s',
         'sold': 'Ouro pago por itens (Auto Seller + Loot Bag + lojas de NPC, sem o loot estimado): %s',
+        'alert': 'Alerta de ouro, níveis %s, últimos %d dias: %s',
+        'alert_high': 'ALTO: %s por hora, limite %s (%s horas de caça)',
+        'alert_ok': 'ok: %s por hora, limite %s (%s horas de caça)',
+        'alert_few': 'sem julgamento: %s das %s horas de caça necessárias',
+        'alert_row': '  %-14s %7sh  vendeu %10s/h  suprimentos %10s/h',
         'economy_row': '  %-6s %-20s %14s  (%d eventos)',
         'in': 'entra', 'out': 'sai',
         'funnel': 'Novos jogadores (últimos %d dias): %s personagens; chegaram ao nível %s',
@@ -119,12 +133,22 @@ def clip(name):
     return b.decode('utf-8', 'ignore')
 
 
+def alert_config(path=ALERT_FILE):
+    with open(path, encoding='utf-8') as f:
+        c = json.load(f)
+    if not re.match(r'^\d+(-\d+|\+)$', str(c['band'])) or not 1 <= int(c['days']) <= MAX_DAYS or int(c['limit']) <= 0 or float(c['minHours']) <= 0:
+        raise ValueError('gold_alert_config.json: band, days, limit or minHours')
+    return c
+
+
 # ---------------------------------------------------------------- SQL
 def build_sql(days, now):
     """The SELECT script. Every number comes from this file or is a checked integer; no text from outside."""
     days = check_days(days)
     since = since_of(days, int(now))
     t = TABLES
+    alert = alert_config()
+    day = int(now) - int(now) % 86400 - (int(alert['days']) - 1) * 86400
     parts = [
         "SELECT 'on', `at`, `samples`, `online_sum`, `online_max` FROM `%s` WHERE `span` = 'h' AND `band` = 'all' "
         "AND `voc` = 0 AND `at` >= %d ORDER BY `at`" % (t['online'], since),
@@ -135,6 +159,8 @@ def build_sql(days, now):
         "SELECT 'da', `area`, SUM(`deaths`) FROM `%s` WHERE `at` >= %d GROUP BY `area`" % (t['deaths'], since),
         "SELECT 'ec', `flow`, `source`, SUM(`gold`), SUM(`events`) FROM `%s` WHERE `at` >= %d GROUP BY `flow`, `source`"
         % (t['economy'], since),
+        "SELECT 'ga', `voc`, SUM(`hunt_seconds`), SUM(`npc`), SUM(`autoseller`), SUM(`lootbag`), SUM(`supplies`) FROM `%s` "
+        "WHERE `span` = 'd' AND `band` = '%s' AND `at` >= %d GROUP BY `voc`" % (t['gold'], alert['band'], day),
         "SELECT 'fn', `f`.* FROM (%s) `f`" % npr.funnel_sql(FUNNEL_DAYS, now),
     ]
     return ';\n'.join(parts) + ';'
@@ -142,7 +168,7 @@ def build_sql(days, now):
 
 def parse(lines):
     """rows of the script by tag (mysql -N -B: tab separated, \\t \\n \\\\ escaped)"""
-    out = {'on': [], 'de': [], 'hu': [], 'da': [], 'ec': [], 'fn': []}
+    out = {'on': [], 'de': [], 'hu': [], 'da': [], 'ec': [], 'ga': [], 'fn': []}
     for line in lines:
         parts = line.rstrip('\r\n').split('\t')
         if len(parts) < 2 or parts[0] not in out:
@@ -189,7 +215,32 @@ def hide(n):
     return SMALL if 0 < n < MIN_SHOWN else n
 
 
-def report(rows, days, now, hunts_known=()):
+def gold_alert(rows, vocs, cfg):
+    """O1313: gold really paid for items per hunting hour of the band, all classes together, against the limit; per class the same
+    and the supplies used. A class with little hunting time is listed but its hour rates are None, as the whole is below minHours"""
+    classes, secs, sold = [], 0, 0
+    for r in rows:
+        if len(r) < 6:
+            continue
+        voc, s, paid, used = num(r[0]), num(r[1]), num(r[2]) + num(r[3]) + num(r[4]), num(r[5])
+        secs, sold = secs + s, sold + paid
+        enough = s >= 3600
+        classes.append({'voc': voc, 'name': vocs.get(voc, str(voc)), 'hours': round(s / 3600.0, 1),
+                        'soldPerHour': int(paid * 3600 // s) if enough else None, 'suppliesPerHour': int(used * 3600 // s) if enough else None})
+    classes.sort(key=lambda c: (-c['hours'], c['voc']))
+    judged = secs >= float(cfg['minHours']) * 3600
+    rate = int(sold * 3600 // secs) if judged else None
+    return {'band': cfg['band'], 'days': int(cfg['days']), 'limit': int(cfg['limit']), 'minHours': cfg['minHours'], 'hours': round(secs / 3600.0, 1),
+            'soldPerHour': rate, 'state': 'few' if not judged else 'high' if rate > int(cfg['limit']) else 'ok', 'classes': classes}
+
+
+def alert_text(a, w):
+    if a['state'] == 'few':
+        return w['alert_few'] % (a['hours'], a['minHours'])
+    return w['alert_' + a['state']] % (gold(a['soldPerHour']), gold(a['limit']), a['hours'])
+
+
+def report(rows, days, now, hunts_known=(), vocs=None):
     now = int(now)
     since = since_of(days, now)
     # online: every hour of the window, None where no sample was written (server down, or the hour still running)
@@ -279,7 +330,7 @@ def report(rows, days, now, hunts_known=()):
     frows = npr.parse_funnel(['\t'.join(r) for r in rows['fn']])
     funnel = npr.funnel(frows, FUNNEL_DAYS)
     return {'ok': True, 'days': days, 'since': since, 'now': now, 'online': online, 'deaths': deaths, 'hunts': hunt,
-            'economy': economy, 'funnel': funnel}
+            'economy': economy, 'goldAlert': gold_alert(rows['ga'], vocs or {}, alert_config()), 'funnel': funnel}
 
 
 # ---------------------------------------------------------------- output
@@ -330,6 +381,10 @@ def kv(res, lang):
     out += ['gold_in=%d' % e['in'], 'gold_out=%d' % e['out'], 'gold_net=%d' % e['net'], 'gold_sold=%d' % e['sold']]
     for x in e['rows']:
         out.append('gold=%s %d %d %s' % (x['flow'], x['gold'], x['events'], names.get(x['source'], x['source'])))
+    a = res['goldAlert']
+    out += ['gold_alert=%s' % a['state'], 'gold_alert_text=%s' % (WORDS[lang]['alert'] % (a['band'], a['days'], alert_text(a, WORDS[lang])))]
+    for c in a['classes']:   # HOURS SOLD/H SUPPLIES/H CLASS
+        out.append('gold_alert_class=%s %s %s %s' % (c['hours'], n_or(c['soldPerHour']), n_or(c['suppliesPerHour']), c['name']))
     out += ['funnel_days=%d' % f['days'], 'funnel_characters=%s' % f['characters']]
     for r in f['reached']:
         out.append('funnel_reached=%d %s %s' % (r['level'], r['characters'], n_or(r['pct'])))
@@ -375,6 +430,10 @@ def text(res, lang):
     for x in e['rows']:
         out.append(w['economy_row'] % (w['in'] if x['flow'] == 'faucet' else w['out'],
                                        names.get(x['source'], x['source']), gold(x['gold']), x['events']))
+    a = res['goldAlert']
+    out.append(w['alert'] % (a['band'], a['days'], alert_text(a, w)))
+    for c in a['classes']:
+        out.append(w['alert_row'] % (c['name'], c['hours'], *('-' if v is None else gold(v) for v in (c['soldPerHour'], c['suppliesPerHour']))))
     out.append('')
     out.append(w['funnel'] % (f['days'], f['characters'], funnel_reached(f)))
     s = f['stopped']
@@ -390,7 +449,7 @@ def main(argv):
     mode = 'text'
     lang = 'en'
     want_sql = False
-    days, now, err, poi = DEFAULT_DAYS, int(time.time()), None, None
+    days, now, err, poi, vocs = DEFAULT_DAYS, int(time.time()), None, None, {}
     i = 0
     try:
         while i < len(argv):
@@ -401,7 +460,7 @@ def main(argv):
                 lang = 'pt'
             elif a == '--sql':
                 want_sql = True
-            elif a in ('--days', '--now', '--error', '--poi') and i + 1 < len(argv):
+            elif a in ('--days', '--now', '--error', '--poi', '--vocations') and i + 1 < len(argv):
                 i += 1
                 if a == '--days':
                     days = check_days(argv[i])
@@ -409,6 +468,8 @@ def main(argv):
                     now = int(argv[i])
                 elif a == '--poi':
                     poi = argv[i]
+                elif a == '--vocations':
+                    vocs = balance_report.vocations(argv[i])
                 else:
                     err = ''.join(c for c in argv[i] if c.isalnum() or c in '-_')[:32] or 'error'
             else:
@@ -423,7 +484,7 @@ def main(argv):
     if err:
         res = {'ok': False, 'error': err}
     else:
-        res = report(parse(sys.stdin.read().splitlines()), days, now, poi_hunts(poi))
+        res = report(parse(sys.stdin.read().splitlines()), days, now, poi_hunts(poi), vocs)
     if mode == 'json':
         print(json.dumps(res, ensure_ascii=False))
     elif mode == 'kv':

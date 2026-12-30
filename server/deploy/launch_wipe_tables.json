@@ -921,6 +921,10 @@
    "action": "wipe",
    "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"
   },
+  "chaos_telemetry_gold": {
+   "action": "wipe",
+   "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"
+  },
   "chaos_telemetry_hunt": {
    "action": "wipe",
    "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"

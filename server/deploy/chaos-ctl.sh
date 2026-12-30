@@ -2184,7 +2184,7 @@ case $cmd in
       exit 1
     fi
     printf '%s\n' "$grows" | python3 -I "$gpy" --days "$gdays" --now "$gnow" --poi "$SERVER/data/chaos_poi.lua" \
-      ${gargs[@]+"${gargs[@]}"}
+      --vocations "$(IFS=,; printf '%s' "${VOCATIONS[*]}")" ${gargs[@]+"${gargs[@]}"}
     ;;
   balance-report)
     # the season balance report (O398): classes compared over a season or the last N days from the balance telemetry,

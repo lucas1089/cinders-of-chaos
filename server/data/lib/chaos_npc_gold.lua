@@ -1,9 +1,10 @@
 -- Gold the NPC shops pay for a character's items, for the balance telemetry (O1312; server/README.md "NPC sales in the
 -- telemetry (O1312)"). NPC scripts run in their own Lua state and never see telemetry.lua, so a sale is added to a
--- storage of the character, one per level band: it counts in the band it was made in, whatever the level is later.
+-- storage of the character, one per level band (telemetry_config.lua goldBands): it counts in the band it was made in,
+-- whatever the level is later.
 -- telemetry.lua takes the storages (every sample, at the logout, before an hour is written) and empties them.
 --   ChaosNpcGold.sold(player, gold)   in the NPC state, right after the gold was paid; always true, never an error
---   ChaosNpcGold.take(player)         telemetry.lua: {{band = label, gold = n}, ...} and empties, or nil when nothing was sold
+--   ChaosNpcGold.take(player)         telemetry.lua: {{band = label, level = its first level, gold = n}, ...} and empties, or nil when nothing was sold
 -- The gold itself, the prices and the items are not touched. The storages are saved with the character, in the same
 -- save as its money: a crash takes back both or none. Lua 5.1 / LuaJIT and 5.3.
 ChaosNpcGold = ChaosNpcGold or {}
@@ -14,12 +15,12 @@ G.FIRST = G.AT + 1 -- + the number of the level band - 1
 G.LAST = 7103459
 G.MAX = 2000000000 -- a storage is a signed 32-bit number
 
--- the level bands of the telemetry (telemetry_config.lua), read once
+-- the finer level bands of the telemetry (telemetry_config.lua), read once
 function G.bands()
-	if not (ChaosTelemetryConfig and ChaosTelemetryConfig.bands) then
+	if not (ChaosTelemetryConfig and ChaosTelemetryConfig.goldBands) then
 		dofile("data/scripts/chaos/telemetry_config.lua")
 	end
-	return ChaosTelemetryConfig.bands
+	return ChaosTelemetryConfig.goldBands
 end
 
 function G.label(band)
@@ -57,7 +58,7 @@ function G.take(player)
 		local key = G.FIRST + i - 1
 		local gold = key <= G.LAST and tonumber(player:getStorageValue(key)) or 0
 		if gold > 0 then
-			out[#out + 1] = {band = G.label(b), gold = gold}
+			out[#out + 1] = {band = G.label(b), level = b[1], gold = gold}
 			player:setStorageValue(key, -1)
 		end
 	end

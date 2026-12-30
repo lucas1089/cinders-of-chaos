@@ -2183,7 +2183,7 @@ def test_health_balance():
         for d in (stub, os.path.join(repo, 'server', 'tools'), os.path.join(repo, 'server', 'deploy'),
                   os.path.join(server, 'data', 'scripts', 'chaos'), sysd, botdata):
             os.makedirs(d)
-        for f in ('game_health.py', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
+        for f in ('game_health.py', 'gold_alert_config.json', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
             shutil.copy(os.path.join(repo_root, 'server', 'tools', f), os.path.join(repo, 'server', 'tools'))
         for f in ('chaos-balance.service', 'chaos-balance.timer'):
             shutil.copy(os.path.join(HERE, f), os.path.join(repo, 'server', 'deploy'))
@@ -2198,6 +2198,7 @@ def test_health_balance():
             f.write('on\t%d\t12\t120\t14\non\t%d\t12\t240\t25\nde\t%d\t4\n' % (h - 7200, h - 3600, h - 3600))
             f.write('hu\tAshen Caves\t40\t36000\t900\nhu\tRift\t3\t1200\t50\nda\tAshen Caves\t7\n')
             f.write('ec\tfaucet\tloot\t500000\t300\nec\tsink\tsupplies\t120000\t280\n')
+            f.write('ga\t3\t360000\t30000000\t0\t0\t9000000\n')
             f.write('fn\t2\t1\t1\t1\t5\t4\t2\t8\nfn\t3\t2\t0\t1\t0\t0\t0\t12\n')
         with open(os.path.join(server, 'data', 'chaos_poi.lua'), 'w') as f:
             f.write('return {marks = {\n\t\t{k = "hunt", x = 1, y = 1, z = 7, n = "Bone Pits", r = 1},\n}}\n')
@@ -2264,6 +2265,7 @@ def test_health_balance():
         check('hunt_top=40 10.0 900 7 Ashen Caves' in kv and 'hunt_low=0 0.0 0 0 Bone Pits' in kv,
               'game-health: hunts, the installed markers included: %r' % [x for x in kv if x.startswith('hunt')])
         check('hunt_top=<5 0.3 50 0 Rift' in kv, 'game-health: small groups "<5"')
+        check('gold_alert=high' in kv and 'gold_alert_class=100.0 300000 90000 Ranger' in kv, 'game-health: the gold alert with the class names: %r' % [x for x in kv if 'alert' in x])
         q = calls()
         check('chaos_telemetry_online' in q and 'GROUP BY `reach`' in q, 'game-health: one script, telemetry and funnel')
         for column in ('`name`', 'account', 'lastip', 'email'):

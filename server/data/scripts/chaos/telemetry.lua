@@ -20,6 +20,8 @@
 --               class (combatlog.lua CL.dealtHook: every hit the combat log attributes to a character or its summon)
 --   places      (O1149, the heat map of the Forge) deaths and hunting seconds per square of cfg.placeCell tiles, outside
 --               the instances; one row per square and day
+--   gold        (O1313) gold paid for items per source, supplies used and hunting seconds per goldBands and class; one row
+--               a day (the gold alert of tools/game_health.py)
 --   fights      (O1149) monsters with the boss flag: appeared, killed, characters they killed; one row per boss and day
 --   economy     faucets: loot value (hunt tracker), Loot Bag sales (ChaosAutoSell.sellBag wrapped), the corpse Auto
 --               Seller (needs the one-line hook ChaosTelemetry.economy in autosell.lua, server/README.md), what the NPC
@@ -49,7 +51,7 @@ local T_ = cfg.tables
 ChaosTelemetry = ChaosTelemetry or {}
 local T = ChaosTelemetry
 T.acc = T.acc or K.newAcc(K.hourOf(os.time()))
-T.acc.place, T.acc.fight = T.acc.place or {}, T.acc.fight or {} -- a /reload over an older hour
+T.acc.place, T.acc.fight, T.acc.gold = T.acc.place or {}, T.acc.fight or {}, T.acc.gold or {} -- a /reload over an older hour
 T.last = T.last or {} -- guid -> the hunt counters of the last sample (memory only)
 T.firstHit = T.firstHit or {} -- boss creature id -> os.time of the first hit by a player
 T.castTick = T.castTick or 0
@@ -134,7 +136,8 @@ function T.npcTake(player)
 	end
 	if sold and counted(player) then
 		for _, s in ipairs(sold) do
-			K.addEconomy(T.acc, "faucet", "npc", s.band, s.gold)
+			K.addEconomy(T.acc, "faucet", "npc", K.bandOf(s.level, cfg.bands) or "?", s.gold)
+			K.addGold(T.acc, s.band, vocOf(player), "npc", s.gold)
 		end
 	end
 end
@@ -219,6 +222,9 @@ function T.economy(player, flow, source, gold)
 		return false
 	end
 	T.rotate()
+	if flow == "faucet" then
+		K.addGold(T.acc, K.bandOf(player:getLevel(), cfg.goldBands), vocOf(player), source, gold) -- O1313
+	end
 	return K.addEconomy(T.acc, flow, source, bandOf(player), gold)
 end
 
@@ -255,6 +261,9 @@ function T.sample(now)
 				end
 				K.addEconomy(T.acc, "faucet", "loot", band, d.loot)
 				K.addEconomy(T.acc, "sink", "supplies", band, d.sup)
+				local fine = K.bandOf(player:getLevel(), cfg.goldBands) -- O1313
+				K.addGold(T.acc, fine, voc, "supplies", d.sup)
+				K.addGold(T.acc, fine, voc, "secs", d.secs)
 			end
 		end
 	end

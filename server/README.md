@@ -40092,7 +40092,7 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
 - **Which shops.** Every one that pays gold for an item: the Loot Buyer, the stock trade window and the sale by chat (`npc/lib`), the base
   scripts with a window of their own, and the Material Broker (`professions.lua`, which pays into the bank). Quest rewards, bank changes,
   gambling and shops that pay in another currency are not sales. Prices, items and what a sale pays do not change.
-- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band (7103441 on) and the
+- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band of `goldBands` (7103441 on) and the
   time of the last sale (7103440). `telemetry.lua` takes and empties them every 5 minute sample, at the logout and before an hour is written.
   A sale therefore counts in the band it was made in, whatever the level is later. Staff and tester bots: emptied, not counted.
 - **A crash.** The storages are saved with the character's money, so a sale that was not saved is gone with its gold. What was saved and not
@@ -40104,6 +40104,22 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
   "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
+### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
+
+Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
+Forge read it, so it stays. The alert has a small count of its own.
+
+- **Table `chaos_telemetry_gold`**, one row a day, level band and class: hunting seconds, gold paid for items by source (`npc`, `autoseller`,
+  `lootbag`) and supplies used. Bands: `telemetry_config.lua` `goldBands`, 1-29, 30-60, 61-99, then the usual ones. Kept 90 days. No character in a row;
+  staff and tester bots are left out. It is fed by the samples and sales the telemetry already takes: no new timer.
+- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included). Over
+  200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
+- **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
+  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`. Nothing is sent by itself.
+- The count starts at the update that brings the table.
+
+Tests: `tests/telemetry_test.lua`, `tools/game_health_test.py`, `deploy/chaos_ctl_test.py` (`test_health_balance`).
 
 ## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
 
