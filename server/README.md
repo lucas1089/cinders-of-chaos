@@ -22811,6 +22811,19 @@ crafted equipment floors at 20% of its materials and at most an hour of hunting,
 Gilding costs 250,000. One table holds every price; the Loot Buyer, the base NPC shops and the Auto Seller
 all pay from it.
 
+**Class loot bases sell for 10% (owner, 2026-12-29).** The weapons, quivers and spellbooks the loot layer drops on top of
+the stock tables (`data/lib/chaos_class_loot.lua` `L.bases`, the stock swords, axes and clubs among them) paid a selling
+player several times the hunting gold curve, because `tools/loot_model.lua` does not count those rows. Every NPC now pays
+`CLASS_SELL_FACTOR = 0.1` (`gen_item_prices.py`, the one number to tune; applied after every floor and cap) of the full
+price for them: the Loot Buyer, the base NPC shops and the Auto Seller alike. Drop chances, item power, the
+`hunt_gold_config.lua` curve, coins, armour, jewellery and NPC asking prices did not change. A fist weapon's csv keeps
+the full price as `sell_full` and `sell` is the factor of it (`--check` names the rows to change after a new factor).
+`tools/gen_item_prices_test.py` fails when a base is left out. Calculated, not measured in play: a player who sells
+everything up to Rare earns about 1.2 to 1.6 times the curve between levels 20 and 2500 (before: 4 to 9 times). Pending:
+count the class loot rows in `loot_bands.py` / `loot_model.lua` so CI watches the curve. Without the class loot rows, the stock
+drops alone now sit 13% to 22% under the curve between levels 40 and 500 (`loot_model.lua --income --table-prices`,
+which the Forge economy test compares with); `loot_model.lua --check` still reads the older price column.
+
 **The table** (`data/lib/chaos_item_prices_data.lua`, generated, committed; the same plain prices in
 `data/scripts/chaos/sell_prices.lua` for the Auto Seller). `python3 -I server/tools/gen_item_prices.py` writes both,
 `--check` fails when they are out of date or a rule breaks (CI step "Item prices"). Inputs, all in the repo:
@@ -22845,7 +22858,7 @@ the gold per hour.
   shield, head, legs 0.9, feet, ring, amulet 0.8 ...). Other loot: by the level of the lowest monster that drops it
   (15 gold at 1, 150 at 50, 350 at 100, 900 at 200, 2,500 at 300, 6,000 at 500, 20,000 at 1200) x its best drop chance
   (x0.5 at 25%+, x1 at 5%+, x2 at 1%+, x4 at 0.2%+, x8 rarer): a rarer drop is worth more.
-- Equipment (not fixed) x0.31, the gear scale: 1 / 3.27, the expected rarity multiplier of a monster's gear drop
+- Equipment (not fixed) x0.56, the gear scale: 1 / 1.79, the expected rarity multiplier of a monster's gear drop
   (`loot_config.lua` gear: 56% of gear drops have no rarity). An average drop is worth what it was, a rare copy much more.
 - Floors: a drop of monsters of level 200+ is worth at least a quarter of its formula value (no late drop below early
   trash); a crafted item that is not equipment at least what its materials sell for; crafted equipment at least 20% of
@@ -22865,6 +22878,7 @@ the gold per hour.
   the inferniarch weapons at 14.9M before among them). A base the Gambler sells keeps its expected sale (x3.45, his rarity odds, and the item level) under 90% of his
   price at every level he offers it (152 items); at most half of what the NPCs ask for the item (the median of their
   gold prices), a fifth for supplies (potions, runes, ammunition); goods an NPC sells for 1-2 gold sell for 1.
+- Last, the class loot bases: x `CLASS_SELL_FACTOR` (above), at least 2 gold.
 
 **Price of a copy** (`ChaosItemPrices.sellPrice(item)`): base x R x L, rounded down.
 - R, the rarity: none or Common 1, Uncommon 1.5, Magic 3, Rare 6, Legendary 12, Divine 24 (an old id maps to its rarity). Charms: Faint 1, Glowing 1.5,
