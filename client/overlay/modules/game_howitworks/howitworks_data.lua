@@ -5,8 +5,8 @@ HowData = {
 	features = {
 		{key = "tower", title = {en = "Infinity Tower", pt = "Infinity Tower"}, window = "game_infinitytower", unlocks = {"tower"}, goals = {"tower10", "tower25"}, rows = {
 			{id = "who", en = "Level 100+. Go alone or with a party of up to 4.", pt = "Nível 100+. Vá sozinho ou com um grupo de até 4."},
-			{id = "levels", en = "Floor 1: level 100. Floor 10: level 300. Floor 20: level 540. Floor 40: level 900. It never stops growing. A boss waits every 10 floors.", pt = "Andar 1: nível 100. Andar 10: nível 300. Andar 20: nível 540. Andar 40: nível 900. Nunca para de crescer. Um chefe aparece a cada 10 andares."},
-			{id = "drops", en = "Gold on every floor. Every 5 floors: crystal coins. Every 10 floors: Orbs of Upheaval and Fate. Monsters can drop orbs too.", pt = "Ouro em todo andar. A cada 5 andares: crystal coins. A cada 10 andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes."},
+			{id = "levels", en = "All monsters on a floor appear together. Defeat them to advance. Floor 1: level 100. Floor 10: level 300. Floor 20: level 540. Floor 40: level 900. A boss waits every 10 floors.", pt = "Os monstros do andar aparecem juntos. Derrote todos para avançar. Andar 1: nível 100. Andar 10: nível 300. Andar 20: nível 540. Andar 40: nível 900. Um chefe aparece a cada 10 andares."},
+			{id = "drops", en = "Gold on every floor. Every 5 floors: Crystal Coins. Every 10 floors: Orbs of Upheaval and Fate. Monsters can drop orbs too. Earn Tower Points to claim milestone rewards. The season's top three earn prize chests.", pt = "Ouro em todo andar. A cada 5 andares: Crystal Coins. A cada 10 andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes. Ganhe pontos da torre para resgatar os marcos. Os três melhores da temporada ganham baús."},
 			{id = "death", en = "A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half.", pt = "Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade."},
 			{id = "often", en = "No daily limit. 300 seconds for a floor, 600 for a boss floor, 120 minutes for a whole run. The floor panel shows both clocks. The big prize of a floor is paid once per tower season.", pt = "Sem limite por dia. 300 segundos por andar, 600 num andar de chefe, 120 minutos na corrida toda. O painel do andar mostra os dois relógios. O prêmio grande de cada andar sai uma vez por temporada da torre."}
 		}},
@@ -54,7 +54,7 @@ HowData = {
 		}},
 		{key = "descent", title = {en = "Ember Descent", pt = "Ember Descent"}, window = "game_descent", unlocks = {"descent"}, goals = {"descent1", "descentclear"}, rows = {
 			{id = "who", en = "Level 100+. Alone or in a party of up to 4.", pt = "Nível 100+. Sozinho ou em grupo de até 4."},
-			{id = "levels", en = "8 to 12 rooms, each harder than the last. Taking curses gives more reward.", pt = "8 a 12 salas, cada uma mais difícil que a anterior. Aceitar maldições dá mais recompensa."},
+			{id = "levels", en = "Clear 8 to 12 rooms and defeat the final boss. Choose one of three boons after combat, elite and treasure rooms. Take a curse after combat or elite rooms for better spoils.", pt = "Passe por 8 a 12 salas e derrote o chefe final. Escolha uma de três bênçãos após salas de combate, elite e tesouro. Aceite uma maldição após salas de combate ou elite para melhorar os espólios."},
 			{id = "drops", en = "Rewards at the end of the run, by the depth you reached.", pt = "Recompensas no fim da corrida, conforme a profundidade que você alcançou."},
 			{id = "death", en = "No real death. A deadly hit ends your run, and you keep the rewards of the depth you reached. You lose no experience and no items.", pt = "Sem morte de verdade. Um golpe mortal termina a sua corrida, e você fica com as recompensas da profundidade alcançada. Você não perde experiência nem itens."},
 			{id = "often", en = "1 free run a day (up to 3 saved if you skip days) and 1 free weekly run. More runs cost 1 Ember Sigil: 25 rune shards and 50,000 gold, made in the Descent window. A run lasts 45 minutes at most.", pt = "1 corrida grátis por dia (até 3 guardadas se você pular dias) e 1 corrida grátis por semana. Mais corridas custam 1 Ember Sigil: 25 rune shards e 50.000 de ouro, feito na janela do Descent. Uma corrida dura no máximo 45 minutos."}
@@ -208,9 +208,9 @@ HowData = {
 			{id = "who", en = "Every player. Add an item by its name here, or right-click it and choose Add to Loot List.", pt = "Todo jogador. Adicione um item pelo nome aqui, ou clique com o botão direito nele e escolha Add to Loot List."},
 			{id = "often", en = "10 items on the list; premium time or the Chaos Pact raise it to 20.", pt = "10 itens na lista; tempo premium ou o Chaos Pact sobem para 20."}
 		}},
-		{key = "lootfilter", title = {en = "Loot Filter", pt = "Filtro de Saque"}, window = "game_lootfilter", rows = {
+		{key = "lootfilter", title = {en = "Loot Filter", pt = "Loot Filter"}, window = "game_lootfilter", rows = {
 			{id = "what", en = "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", pt = "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."},
-			{id = "who", en = "Every player. Start from a preset, then change any rule.", pt = "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
+			{id = "who", en = "Every player. Open Hunt > Loot > Loot Filter to reach the Filter tab in the Loot window. Start from a preset, then change any rule.", pt = "Todo jogador. Abra Caça > Saque > Loot Filter para ir à aba Filtro da janela Loot. Comece de um modelo e depois mude qualquer regra."},
 			{id = "often", en = "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", pt = "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}
 		}},
 		{key = "identify", title = {en = "Unidentified items", pt = "Itens não identificados"}, rows = {

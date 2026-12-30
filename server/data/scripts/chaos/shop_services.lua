@@ -364,9 +364,9 @@ S.unlocks = {
 	-- (lootPouch, the Bottomless Loot Pouch, is retired: storage 7100100 stays reserved, pouches.lua gives its owners a
 	-- Loot Bag item; the store pouches are the "pouch" service below)
 	autoSeller = {storage = ST.shopAutoSeller, name = "the Auto Seller",
-		done = "Mark the items to sell in Hunt > Auto Seller."},
+		done = "Mark the items to sell in Hunt > Loot > Auto Seller."},
 	rarityAutoloot = {storage = ST.shopRarityAutoloot, name = "Rarity Autoloot",
-		done = "Set it in the Loot Filter (Hunt > Loot Filter)."}
+		done = "Set it in the Loot Filter (Hunt > Loot > Loot Filter)."}
 }
 
 -- an unlock entry: S.unlocks (per character, a storage) or a class unlock (per account, class_unlocks.lua:

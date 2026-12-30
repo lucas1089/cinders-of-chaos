@@ -47,8 +47,8 @@
 			"menu": "Adventure > Infinity Tower",
 			"rows": [
 				{"id": "who", "text": {"en": "Level 100+. Go alone or with a party of up to 4.", "pt-BR": "Nível 100+. Vá sozinho ou com um grupo de até 4."}},
-				{"id": "levels", "text": {"en": "Floor 1: level 100. Floor 10: level 300. Floor 20: level 540. Floor 40: level 900. It never stops growing. A boss waits every 10 floors.", "pt-BR": "Andar 1: nível 100. Andar 10: nível 300. Andar 20: nível 540. Andar 40: nível 900. Nunca para de crescer. Um chefe aparece a cada 10 andares."}},
-				{"id": "drops", "text": {"en": "Gold on every floor. Every 5 floors: crystal coins. Every 10 floors: Orbs of Upheaval and Fate. Monsters can drop orbs too.", "pt-BR": "Ouro em todo andar. A cada 5 andares: crystal coins. A cada 10 andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes."}},
+				{"id": "levels", "text": {"en": "All monsters on a floor appear together. Defeat them to advance. Floor 1: level 100. Floor 10: level 300. Floor 20: level 540. Floor 40: level 900. A boss waits every 10 floors.", "pt-BR": "Os monstros do andar aparecem juntos. Derrote todos para avançar. Andar 1: nível 100. Andar 10: nível 300. Andar 20: nível 540. Andar 40: nível 900. Um chefe aparece a cada 10 andares."}},
+				{"id": "drops", "text": {"en": "Gold on every floor. Every 5 floors: Crystal Coins. Every 10 floors: Orbs of Upheaval and Fate. Monsters can drop orbs too. Earn Tower Points to claim milestone rewards. The season's top three earn prize chests.", "pt-BR": "Ouro em todo andar. A cada 5 andares: Crystal Coins. A cada 10 andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes. Ganhe pontos da torre para resgatar os marcos. Os três melhores da temporada ganham baús."}},
 				{"id": "death", "text": {"en": "A real death: you never lose items. Experience loss is none up to level 30, half at level 100, full from level 250; the first death of the day costs half.", "pt-BR": "Morte de verdade: você nunca perde itens. A perda de experiência é zero até o nível 30, metade no nível 100 e total a partir do nível 250; a primeira morte do dia custa metade."}},
 				{"id": "often", "text": {"en": "No daily limit. 300 seconds for a floor, 600 for a boss floor, 120 minutes for a whole run. The floor panel shows both clocks. The big prize of a floor is paid once per tower season.", "pt-BR": "Sem limite por dia. 300 segundos por andar, 600 num andar de chefe, 120 minutos na corrida toda. O painel do andar mostra os dois relógios. O prêmio grande de cada andar sai uma vez por temporada da torre."}}
 			]
@@ -131,7 +131,7 @@
 			"menu": "Adventure > Ember Descent",
 			"rows": [
 				{"id": "who", "text": {"en": "Level 100+. Alone or in a party of up to 4.", "pt-BR": "Nível 100+. Sozinho ou em grupo de até 4."}},
-				{"id": "levels", "text": {"en": "8 to 12 rooms, each harder than the last. Taking curses gives more reward.", "pt-BR": "8 a 12 salas, cada uma mais difícil que a anterior. Aceitar maldições dá mais recompensa."}},
+				{"id": "levels", "text": {"en": "Clear 8 to 12 rooms and defeat the final boss. Choose one of three boons after combat, elite and treasure rooms. Take a curse after combat or elite rooms for better spoils.", "pt-BR": "Passe por 8 a 12 salas e derrote o chefe final. Escolha uma de três bênçãos após salas de combate, elite e tesouro. Aceite uma maldição após salas de combate ou elite para melhorar os espólios."}},
 				{"id": "drops", "text": {"en": "Rewards at the end of the run, by the depth you reached.", "pt-BR": "Recompensas no fim da corrida, conforme a profundidade que você alcançou."}},
 				{"id": "death", "text": {"en": "No real death. A deadly hit ends your run, and you keep the rewards of the depth you reached. You lose no experience and no items.", "pt-BR": "Sem morte de verdade. Um golpe mortal termina a sua corrida, e você fica com as recompensas da profundidade alcançada. Você não perde experiência nem itens."}},
 				{"id": "often", "text": {"en": "1 free run a day (up to 3 saved if you skip days) and 1 free weekly run. More runs cost 1 Ember Sigil: 25 rune shards and 50,000 gold, made in the Descent window. A run lasts 45 minutes at most.", "pt-BR": "1 corrida grátis por dia (até 3 guardadas se você pular dias) e 1 corrida grátis por semana. Mais corridas custam 1 Ember Sigil: 25 rune shards e 50.000 de ouro, feito na janela do Descent. Uma corrida dura no máximo 45 minutos."}}
@@ -321,7 +321,7 @@
 		"bestiary": {
 			"title": {"en": "Bestiary", "pt-BR": "Bestiário"},
 			"level": null,
-			"menu": "Hunt > Bestiary",
+			"menu": {"en": "Hunt > Hunting > Bestiary", "pt-BR": "Caça > Caçada > Bestiário"},
 			"rows": [
 				{"id": "what", "text": {"en": "A book of every monster. Your kills fill its page in 4 stages, and each stage shows more: health, weaknesses, where it lives, then the whole loot list.", "pt-BR": "Um livro de todos os monstros. Suas mortes preenchem a página em 4 etapas, e cada etapa mostra mais: vida, fraquezas, onde vive e depois todo o saque."}},
 				{"id": "who", "text": {"en": "Every player. Party members within 30 squares of you count the kills too.", "pt-BR": "Todo jogador. Colegas de grupo a até 30 quadrados de você também contam as mortes."}},
@@ -409,7 +409,7 @@
 		"autoloot": {
 			"title": {"en": "Auto Loot", "pt-BR": "Auto Loot"},
 			"level": null,
-			"menu": "Hunt > Auto Loot",
+			"menu": {"en": "Hunt > Loot > Auto Loot", "pt-BR": "Caça > Saque > Auto Loot"},
 			"rows": [
 				{"id": "what", "text": {"en": "Items on your list go from the corpse into your backpack by themselves when you kill.", "pt-BR": "Os itens da sua lista vão do corpo para a sua mochila sozinhos quando você mata."}},
 				{"id": "who", "text": {"en": "Every player. Add an item by its name here, or right-click it and choose Add to Loot List.", "pt-BR": "Todo jogador. Adicione um item pelo nome aqui, ou clique com o botão direito nele e escolha Add to Loot List."}},
@@ -417,12 +417,12 @@
 			]
 		},
 		"lootfilter": {
-			"title": {"en": "Loot Filter", "pt-BR": "Filtro de Saque"},
+			"title": {"en": "Loot Filter", "pt-BR": "Loot Filter"},
 			"level": null,
-			"menu": "Hunt > Loot Filter",
+			"menu": {"en": "Hunt > Loot > Loot Filter", "pt-BR": "Caça > Saque > Loot Filter"},
 			"rows": [
 				{"id": "what", "text": {"en": "Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.", "pt-BR": "Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."}},
-				{"id": "who", "text": {"en": "Every player. Start from a preset, then change any rule.", "pt-BR": "Todo jogador. Comece de um modelo e depois mude qualquer regra."}},
+				{"id": "who", "text": {"en": "Every player. Open Hunt > Loot > Loot Filter to reach the Filter tab in the Loot window. Start from a preset, then change any rule.", "pt-BR": "Todo jogador. Abra Caça > Saque > Loot Filter para ir à aba Filtro da janela Loot. Comece de um modelo e depois mude qualquer regra."}},
 				{"id": "often", "text": {"en": "The loot feed keeps your last 50 kills. Click an item there to loot it while the corpse is on your screen.", "pt-BR": "O registro de saque guarda as suas últimas 50 mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}}
 			]
 		},
@@ -456,7 +456,7 @@
 		"partyfinder": {
 			"title": {"en": "Party Finder", "pt-BR": "Procurar Grupo"},
 			"level": null,
-			"menu": "Hunt > Party Finder",
+			"menu": {"en": "Hunt > Hunting > Party Finder", "pt-BR": "Caça > Caçada > Party Finder"},
 			"rows": [
 				{"id": "what", "text": {"en": "Find a group, or players for yours: post what you want to do and the roles you need (tank, healer, damage, support), or apply to a listing. Support is the buffs, auras and curses of a class. No group has to ask for it.", "pt-BR": "Ache um grupo, ou jogadores para o seu: anuncie o que quer fazer e as funções que precisa (tank, healer, dano, suporte), ou candidate-se a um anúncio. Suporte são os buffs, auras e maldições de uma classe. Nenhum grupo precisa pedir um."}},
 				{"id": "who", "text": {"en": "Every player. Activities: Hunt, Rift, Dungeon, World Boss, Omen, Infinity Tower, Raid, Trial and Battleground, or anything else.", "pt-BR": "Todo jogador. Atividades: Hunt, Rift, Dungeon, World Boss, Omen, Infinity Tower, Raid, Trial e Battleground, ou qualquer outra coisa."}},
@@ -520,7 +520,7 @@
 		"nemesis": {
 			"title": {"en": "Nemesis", "pt-BR": "Nêmesis"},
 			"level": 50,
-			"menu": "Hunt > Nemesis",
+			"menu": {"en": "Hunt > Records > Nemesis", "pt-BR": "Caça > Registros > Nêmesis"},
 			"rows": [
 				{"id": "what", "text": {"en": "A monster that kills you may become your Nemesis: stronger, with special traits, and it comes back to hunt you.", "pt-BR": "Um monstro que mata você pode virar o seu Nêmesis: mais forte, com traços especiais, e ele volta para caçar você."}},
 				{"id": "who", "text": {"en": "Level 50+. Each death to a normal monster outside instances has a 25% chance. You have at most 1 at a time.", "pt-BR": "Nível 50+. Cada morte para um monstro comum fora de instâncias tem 25% de chance. Você tem no máximo 1 por vez."}},

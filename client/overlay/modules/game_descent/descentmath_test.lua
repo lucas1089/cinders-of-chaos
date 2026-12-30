@@ -104,20 +104,24 @@ eq(M.ware(nil, 5).can, false, 'no ware')
 local info = { rooms = { 8, 12 }, timeLimit = 2700, maxPlayers = 4, minLevel = 100, level = 250, freeDaily = true,
   freeWeekly = false, nextDaily = 0, sigils = 2, craft = { name = 'Ember Sigil', shards = 25, gold = 50000, haveShards = 30,
   haveGold = 49999 }, best = 7, bestClear = false, runs = 4, clears = 0, weekSeed = 123, weekBest = 6 }
-local lines = M.infoLines(info)
-eq(lines[1].text, '8-12 rooms, 45 minutes, up to 4 players. Level 100+.', 'rules line')
-eq(lines[2].text, 'Free descent today: ready', 'daily ready')
-eq(lines[3].text, 'Free weekly descent: used this week', 'weekly used')
-eq(lines[4].text, 'Ember Sigil: 2 carried', 'sigils')
-eq(lines[5].text, 'Best depth: 7   Runs: 4   Clears: 0', 'records')
-eq(lines[6].text, 'This week (seed 123): best depth 6', 'weekly record')
+local rows = M.infoRecords(info)
+eq(M.entryLimits(info), '8-12 rooms, 45 minutes, up to 4 players. Level 100+.', 'rules line')
+eq(rows[1].value, '7', 'best depth')
+eq(rows[2].label, 'This week', 'weekly record omits the seed')
+eq(rows[2].value, '6', 'weekly best')
+eq(rows[3].value, '4', 'runs')
+eq(rows[4].label, 'Clears', 'clears label is separate from the value')
+eq(rows[4].value, '0', 'clears')
+eq(rows[5].value, '1 of 3', 'daily ready')
+eq(rows[6].value, 'Used this week', 'weekly used')
+eq(rows[7].value, '2', 'sigils')
 info.freeDailyCount = 3
-eq(M.infoLines(info)[2].text, 'Free descents: 3 ready (unused days bank up to 3)', 'banked free runs')
+eq(M.infoRecords(info)[5].value, '3 of 3', 'banked free runs')
 info.freeDailyCount = 1
-eq(M.infoLines(info)[2].text, 'Free descent today: ready', 'one free run: the old line')
+eq(M.infoRecords(info)[5].value, '1 of 3', 'one free run')
 info.freeDailyCount = nil
 info.freeDaily, info.nextDaily = false, 3 * 3600 + 600
-eq(M.infoLines(info)[2].text, 'Free descent today: used (next in 3:10 h)', 'daily used')
+eq(M.infoRecords(info)[5].tooltip, 'Free descent today: used (next in 3:10 h)', 'daily countdown')
 local c = M.craft(info)
 eq(c.can, false, 'one gold short')
 eq(c.text, 'Forge: 25 rune shards (30) and 50,000 gold (49,999)', 'craft line')

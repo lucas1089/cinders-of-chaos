@@ -59,10 +59,10 @@ P.features = {
 		end,
 		who = {"Level {min}+. Go alone or with a party of up to {party}.",
 			"Nível {min}+. Vá sozinho ou com um grupo de até {party}."},
-		levels = {"Floor 1: level {l1}. Floor 10: level {l10}. Floor 20: level {l20}. Floor 40: level {l40}. It never stops growing. A boss waits every {bossEvery} floors.",
-			"Andar 1: nível {l1}. Andar 10: nível {l10}. Andar 20: nível {l20}. Andar 40: nível {l40}. Nunca para de crescer. Um chefe aparece a cada {bossEvery} andares."},
-		drops = {"Gold on every floor. Every {mile} floors: crystal coins. Every {orbEvery} floors: Orbs of Upheaval and Fate. Monsters can drop orbs too.",
-			"Ouro em todo andar. A cada {mile} andares: crystal coins. A cada {orbEvery} andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes."},
+		levels = {"All monsters on a floor appear together. Defeat them to advance. Floor 1: level {l1}. Floor 10: level {l10}. Floor 20: level {l20}. Floor 40: level {l40}. A boss waits every {bossEvery} floors.",
+			"Os monstros do andar aparecem juntos. Derrote todos para avançar. Andar 1: nível {l1}. Andar 10: nível {l10}. Andar 20: nível {l20}. Andar 40: nível {l40}. Um chefe aparece a cada {bossEvery} andares."},
+		drops = {"Gold on every floor. Every {mile} floors: Crystal Coins. Every {orbEvery} floors: Orbs of Upheaval and Fate. Monsters can drop orbs too. Earn Tower Points to claim milestone rewards. The season's top three earn prize chests.",
+			"Ouro em todo andar. A cada {mile} andares: Crystal Coins. A cada {orbEvery} andares: Orbs of Upheaval e Fate. Os monstros também podem soltar orbes. Ganhe pontos da torre para resgatar os marcos. Os três melhores da temporada ganham baús."},
 		death = {"{gentle}", "{gentle}"},
 		often = {"No daily limit. {floorSec} seconds for a floor, {bossSec} for a boss floor, {runMin} minutes for a whole run. The floor panel shows both clocks. The big prize of a floor is paid once per tower season.",
 			"Sem limite por dia. {floorSec} segundos por andar, {bossSec} num andar de chefe, {runMin} minutos na corrida toda. O painel do andar mostra os dois relógios. O prêmio grande de cada andar sai uma vez por temporada da torre."}},
@@ -191,8 +191,8 @@ P.features = {
 				shards = D.sigil.craft.shards, gold = H.big(D.sigil.craft.gold), mins = D.timeLimit / 60}
 		end,
 		who = {"Level {min}+. Alone or in a party of up to {max}.", "Nível {min}+. Sozinho ou em grupo de até {max}."},
-		levels = {"8 to 12 rooms, each harder than the last. Taking curses gives more reward.",
-			"8 a 12 salas, cada uma mais difícil que a anterior. Aceitar maldições dá mais recompensa."},
+		levels = {"Clear 8 to 12 rooms and defeat the final boss. Choose one of three boons after combat, elite and treasure rooms. Take a curse after combat or elite rooms for better spoils.",
+			"Passe por 8 a 12 salas e derrote o chefe final. Escolha uma de três bênçãos após salas de combate, elite e tesouro. Aceite uma maldição após salas de combate ou elite para melhorar os espólios."},
 		drops = {"Rewards at the end of the run, by the depth you reached.",
 			"Recompensas no fim da corrida, conforme a profundidade que você alcançou."},
 		death = {"No real death. A deadly hit ends your run, and you keep the rewards of the depth you reached. You lose no experience and no items.",
@@ -616,13 +616,14 @@ P.features = {
 		often = {"{free} items on the list; premium time or the Chaos Pact raise it to {more}.",
 			"{free} itens na lista; tempo premium ou o Chaos Pact sobem para {more}."}},
 
-	{key = "lootfilter", title = {"Loot Filter", "Filtro de Saque"}, window = "game_lootfilter",
+	{key = "lootfilter", title = {"Loot Filter", "Loot Filter"}, window = "game_lootfilter",
 		values = function(C, H)
 			return {hist = C.lootfilter.historySize}
 		end,
 		what = {"Choose which drops stand out: rarity, uniques, orbs and more. A matching drop gets a light beam over the corpse, a sound and a line in the loot feed.",
 			"Escolha quais itens se destacam: raridade, únicos, orbes e mais. Um item escolhido ganha uma luz sobre o corpo, um som e uma linha no registro de saque."},
-		who = {"Every player. Start from a preset, then change any rule.", "Todo jogador. Comece de um modelo e depois mude qualquer regra."},
+		who = {"Every player. Open Hunt > Loot > Loot Filter to reach the Filter tab in the Loot window. Start from a preset, then change any rule.",
+			"Todo jogador. Abra Caça > Saque > Loot Filter para ir à aba Filtro da janela Loot. Comece de um modelo e depois mude qualquer regra."},
 		often = {"The loot feed keeps your last {hist} kills. Click an item there to loot it while the corpse is on your screen.",
 			"O registro de saque guarda as suas últimas {hist} mortes. Clique num item ali para pegar enquanto o corpo está na sua tela."}},
 

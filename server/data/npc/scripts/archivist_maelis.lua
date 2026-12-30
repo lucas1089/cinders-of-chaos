@@ -37,9 +37,9 @@ local LINES = {
 		pt = "Eu anoto o que o fogo devolve. Chefes, Rifts, Omens. Traga um relato verdadeiro e eu pago por ele: peça {histórias}. " ..
 		"Também guardo a {crônica} desta temporada."},
 	lore = {en = "Ask me about any of these: %s.", pt = "Pergunte sobre qualquer um destes: %s."},
-	hunt = {en = "Your map marks the hunting grounds you have walked near, with their levels. The Bestiary (Hunt > Bestiary) "
+	hunt = {en = "Your map marks the hunting grounds you have walked near, with their levels. The Bestiary (Hunt > Hunting > Bestiary) "
 		.. "shows where each creature lives, and the Bounty Board pays for the ones at your level.",
-		pt = "Seu mapa marca as áreas de caça por onde você passou, com seus níveis. O Bestiário (Caça > Bestiário) mostra onde "
+		pt = "Seu mapa marca as áreas de caça por onde você passou, com seus níveis. O Bestiário (Caça > Caçada > Bestiário) mostra onde "
 		.. "cada criatura vive, e o Quadro de Recompensas paga pelas do seu nível."},
 	switched = {en = "As you wish. We speak English now.", pt = "Como quiser. Agora falamos português."},
 	tales = {en = "Here is what I pay for.", pt = "Eis o que eu pago."},

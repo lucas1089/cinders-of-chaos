@@ -86,7 +86,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 1.11 Configure o Autoloot (nível 9)
 
 - Objetivo: Configure o Autoloot
-- Dica: Caça > Auto Loot: escolha os itens que você sempre quer. O Filtro de Saque cuida do resto.
+- Dica: Caça > Saque > Auto Loot: escolha os itens que você sempre quer. O Loot Filter cuida do resto.
 - Conclusão (Ysolde): Mãos livres. Cadeira confortável para quem caça muito.
 
 ### 1.12 Mate 15 Minotauros (nível 10)
@@ -232,7 +232,7 @@ Uma morte conta para quem deu o golpe final, para quem causou mais dano e para o
 ### 3.1 Cace em grupo (nível 30)
 
 - Objetivo: Cace em grupo
-- Dica: Convide alguém ou use o Party Finder (Caça > Party Finder): o grupo divide experiência e saque.
+- Dica: Convide alguém ou use o Party Finder (Caça > Caçada > Party Finder): o grupo divide experiência e saque.
 - Conclusão (Ysolde): Um guardião sozinho é uma vela ao vento.
 
 ### 3.2 Lute numa invasão (nível 30)
