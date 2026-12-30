@@ -553,22 +553,50 @@ eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'a piece
 _asked, _ub.alive = [], True
 
 
+def _told(gold, seq=None, **more):
+    """one purse answer as the helper says it: numbered only for a numbered command"""
+    _ub.on_text('[tester-helper] purse ' + json.dumps(dict({'start': 1, 'gold': gold, 'hp': 0, 'mp': 0, 'by': [], 'at': 10}, **dict(more, **({'seq': seq} if seq else {})))))
+
+
 def _answer(text):
     _asked.append(text)
-    _ub.own_purse({'start': 1, 'gold': 5, 'hp': 0, 'mp': 0, 'by': [], 'at': 10})
+    _told(5, int(text.rsplit('#', 1)[1]))
 
 
 _ub.say = _answer
 asyncio.run(_ub.own_last())
-eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse'], 5), 'the last read is the one before the logout')
+eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse #%d' % _ub.helper_seq], 5), 'the last read is the one before the logout')
 eq(_ub.own_final, True, 'O1311: and is told as the last')
-_ub.own_purse({'start': 1, 'gold': 6, 'hp': 0, 'mp': 0, 'by': [], 'at': 11})
-eq(_ub.own_final, False, 'a read after it: the bot went on, so it was not the last')
 _wait, T.OWN_LAST_WAIT = T.OWN_LAST_WAIT, 0.2
-for _said in (lambda text: None, lambda text: _ub.own_purse({'err': 'not a run on its own gold'})):
-    _ub.say, _ub.own_final = _said, True
+def _last(*answers):
+    """own_last with these answers to it, in this order, a moment apart: (gold, what is added to its number, or None for no number)"""
+    def said(text):
+        n = int(text.rsplit('#', 1)[1])
+        for i, (gold, add) in enumerate(answers):
+            asyncio.get_running_loop().call_later(0.02 * i, _told, gold, None if add is None else n + add)
+    _ub.say, _ub.own_final = said, True
     asyncio.run(_ub.own_last())
-    eq(_ub.own_final, False, 'no answer, or an error, is no last read')
+    return _ub.own_final, T.TWW.own_stock(_ub)['gold']
+
+
+# QA of #1077 (4e63043a6): any answer counted, also a periodic one that was under way when the last read was asked
+eq(_last(), (False, 5), 'no answer is no last read')
+eq(_last((70, None)), (False, 5), 'an old answer after the last request, and no more: no last read')
+eq(_last((71, -1)), (False, 5), 'nor one with an older number')
+eq(_last((72, None), (8, 0)), (True, 8), 'the old answer, then the right one')
+eq(_last((9, 0), (73, None), (74, -1)), (True, 9), 'the right one first: an old one after it neither counts nor takes its place')
+_told(75)
+eq((_ub.own_final, T.TWW.own_stock(_ub)['gold']), (True, 9), 'nor when it comes after the wait')
+_ub.say = lambda text: (setattr(_ub, 'helper_seq', _ub.helper_seq + 1), _told(10, int(text.rsplit('#', 1)[1])))
+asyncio.run(_ub.own_last())
+eq((_ub.own_final, T.TWW.own_stock(_ub)['gold']), (True, 10), 'its number counts, also when a newer command went out meanwhile')
+_ub.say = lambda text: _ub.on_text('[tester-helper] purse ' + json.dumps({'err': 'not a run on its own gold', 'seq': int(text.rsplit('#', 1)[1])}))
+asyncio.run(_ub.own_last())
+eq(_ub.own_final, False, 'an error is no last read')
+_state = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {_ub.name: {'own_gold': T.TWW.own_books(_ub)}}}
+T.TWW.OWN_GOLD[0] = True
+eq((T.TWW.verdict(_state)[0], 'extrato ausente' in str(T.TWW.verdict(_state)[1])), ('FAIL', True), 'and the run fails for it')
+T.TWW.OWN_GOLD[0] = False
 T.OWN_LAST_WAIT = _wait
 
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307

@@ -1321,7 +1321,7 @@ def own_faults(v):
     if b.get('lacks'):
         out.append('purse statement incomplete: no %s (extrato incompleto)' % ', '.join(b['lacks']))
     if not b.get('final'):
-        out.append('last purse read missing: the statement stops at %s, before the end of the walk (extrato sem leitura final)' % (
+        out.append('last purse read missing: the statement stops at %s, before the end of the walk (extrato ausente: sem leitura final)' % (
             time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else 'an unknown time'))
     out += ['%s %s with no source in the game (%s)' % (format(sum(r[1] for r in rows), ','), 'gold' if what == 'gold' else what + ' potions', ', '.join(
         '%d at level %s, minute %.1f' % (r[1], r[3], r[2] / 60) for r in rows[:4])) for what in ('health', 'mana', 'gold')

@@ -3198,11 +3198,14 @@ class TesterBot(LT.Bot):
             await asyncio.sleep(pause * (0.5 + random.random()))
 
     def own_purse(self, data):
-        """O1308: the helper's balance and ledger of one moment; the last one is the report's"""
+        """O1308: the helper's balance and ledger of one moment; the last one is the report's. O1311: once own_last asked, only the answer with its number
+        counts: a periodic one still under way is of before, and comes neither as the last read nor over it"""
+        ask = getattr(self, 'purse_ask', None)
+        if ask is not None and not (isinstance(data, dict) and data.get('seq') == ask):
+            return
         TWW.own_told(self, data)
-        self.purse_good = isinstance(data, dict) and not data.get('err')
-        self.own_final = False   # own_last alone says that a read was the last
-        self.purse_n = getattr(self, 'purse_n', 0) + 1
+        self.purse_told = ask
+        self.own_final = ask is not None and not data.get('err')
         self.own_unique(data.get('first'))
 
     def own_unique(self, first):
@@ -3220,16 +3223,16 @@ class TesterBot(LT.Bot):
 
     async def own_last(self):
         """O1308: the last read of the run, just before the logout"""
-        seen, self.own_final = getattr(self, 'purse_n', 0), False
+        self.helper_seq = getattr(self, 'helper_seq', 0) + 1
+        self.purse_ask, self.purse_told, self.own_final = self.helper_seq, None, False   # O1311: without own_final the run does not pass
         try:
-            self.say('!tester purse')
+            self.say('!tester purse #%d' % self.purse_ask)
             for _ in range(round(OWN_LAST_WAIT * 10)):
-                if getattr(self, 'purse_n', 0) > seen or not self.alive:
+                if self.purse_told == self.purse_ask or not self.alive:
                     break
                 await asyncio.sleep(0.1)
         except (ConnectionError, OSError):
             pass
-        self.own_final = getattr(self, 'purse_n', 0) > seen and self.purse_good   # O1311: without it the run does not pass
 
     def own_flee(self, why, now):
         """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
@@ -3302,6 +3305,7 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
+        self.purse_ask, self.own_final = None, False   # O1311: the bot goes on: its last read is still to come
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
@@ -3753,7 +3757,7 @@ class TesterBot(LT.Bot):
             # Login and stack-change info can be unsolicited. A numbered info
             # reply must not rewind a newer refresh, even after a tile request.
             newest = getattr(self, 'info_seq', 0) if hk == 'info' else self.helper_seq
-            if isinstance(seq, int) and seq < newest:
+            if isinstance(seq, int) and seq < newest and not (hk == 'purse' and seq == getattr(self, 'purse_ask', None)):
                 # the answer to a command the bot stopped waiting for (a busy server): it is not the answer to the newer
                 # command of the same kind (live run 2026-11-15: a late "chest none" read as the new chest's state)
                 self.results.helper_answer('late')
