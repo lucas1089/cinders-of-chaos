@@ -3223,6 +3223,8 @@ class TesterBot(LT.Bot):
                 self.conn.w.close()
                 self.alive = False
             if self.own_final:
+                self.own_dead_read = True   # the report tells it from a read before the death, whose gold still had what the death took
+                self.results.log(self, 'login', 'last read made after the last death: %s gold' % getattr(self, 'purse_now', None))
                 return
 
     def own_purse(self, data):

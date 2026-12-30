@@ -664,6 +664,10 @@ _purse_dead = dict(getattr(_ub, 'purse', None) or {}, gold=77)
 _saved_1325, T.OWN_DEAD_WAIT = (T.TWW.OWN_GOLD[0], T.OWN_DEAD_WAIT), 0
 eq(asyncio.run(_dead_read()), (1, ['!tester purse '], True, False), 'dead at the end: it logs in, asks for the purse and nothing else, and leaves')
 eq(T.TWW.own_stock(_ub)['gold'], 77, 'and that read is the last of the report')
+_books_1325 = T.TWW.own_books(_ub)
+ok(_books_1325['after_death'] and 'left 77 (balance and ledger read together at ' in T.TWW.own_text(_books_1325) and ', after the last death)' in T.TWW.own_text(_books_1325), 'the report says it is of after the death')
+_ub.own_dead_read = False
+ok(', after the last death' not in T.TWW.own_text(T.TWW.own_books(_ub)), 'and no other read says so')
 eq(asyncio.run(_dead_read(1)), (2, ['!tester purse '], True, False), 'a login that fails is tried again')
 eq(asyncio.run(_dead_read(9)), (T.OWN_DEAD_TRIES, [], False, False), 'and given up: the read stays unmade')
 eq((asyncio.run(_dead_read(died=False)), asyncio.run(_dead_read(own=False))), ((0, [], False, False),) * 2, 'alive at the end, or not on its own gold: no login')
