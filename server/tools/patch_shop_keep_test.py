@@ -96,6 +96,8 @@ function ItemType(id)
 		getWeight = function() return 1 end, getCharges = function() return 0 end, getName = function() return "Thing" end, getPluralName = function() return "Things" end}
 end
 RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE, RETURNVALUE_NOTENOUGHROOM, MESSAGE_STATUS_SMALL = 0, 1, 3, 21
+INDEX_WHEREEVER, FLAG_NOLIMIT, CONST_SLOT_BACKPACK = -1, 1, 3
+local OVER, FLOOR, INBOX -- OVER: the player carries more than the limit, the engine takes nothing without the flag
 local shop -- the window that is open: {buy, sell}
 function openShopWindow(_, _, buy, sell) shop = {buy = buy, sell = sell} return "opened" end
 function isItemFluidContainer(id) return id == VIAL end
@@ -120,7 +122,8 @@ function item(id, opt)
 		if self.items then inner = {} for i, x in ipairs(self.items) do inner[i] = x:clone() end end
 		return item(self.id, {count = self.count, sub = self.sub, attr = self.attr, items = inner})
 	end
-	if it.items then function it:addItemEx(x) self.items[#self.items + 1] = x x.parent = self return 0 end end
+	function it:getCapacity() return 20 end
+	if it.items then function it:addItemEx(x, _, flags) if flags ~= FLAG_NOLIMIT and (OVER or #self.items >= 20) then return 2 end self.items[#self.items + 1] = x x.parent = self return 0 end end
 	function it:transform(_, k) self.count = k return true end
 	function it:remove(k)
 		k = k or self.count
@@ -154,7 +157,13 @@ local function new(worn, bag)
 	function p:addMoney(k) if not FULL then gold = gold + k end return true end -- FULL: the gold lies on the floor
 	function p:getTotalMoney() return gold end
 	function p:getFreeCapacity() return 1000 end
-	function p:addItemEx(x) pack.items[#pack.items + 1] = x x.parent = pack return 0 end
+	OVER, FLOOR, INBOX = false, 0, 0
+	function p:addItemEx(x, drop, slot)
+		if OVER or slot and slots[slot] then if drop then FLOOR = FLOOR + 1 return 0 end return 2 end
+		if slot then slots[slot] = x x.parent = slots else pack.items[#pack.items + 1] = x x.parent = pack end
+		return 0
+	end
+	function p:getInbox() return {addItemEx = function(_, _, _, flags) if flags ~= FLAG_NOLIMIT then return 1 end INBOX = INBOX + 1 return 0 end} end
 	function p:addItem(id, k) pack.items[#pack.items + 1] = item(id, {count = k}) pack.items[#pack.items].parent = pack end
 	function p:getItemCount(id, subType)
 		local n = 0
@@ -321,6 +330,22 @@ for _, beside in ipairs({true, false}) do
 		end
 	end
 end
+-- the same over the limit of weight, bags full: the pieces stay with the player, none on the floor, a receipt of nothing
+for _, way in ipairs({"window", "chat", "own"}) do
+	for each = 2, 3 do
+		local list = {rare(), item(BLADE), item(BLADE), item(BLADE)} for _ = 1, 16 do list[#list + 1] = item(PELT, {count = 100}) end
+		local wrist = item(BLADE) new({[6] = wrist}, list) OVER = true
+		list[each == 2 and 3 or 4].remove = function() return false end
+		local what, done = way .. ", over the limit, copy " .. each .. " refused: ", nil
+		if way == "chat" then chat(BLADE, 4) done = SAID ~= "you have none" else
+			if way == "own" then ChaosShopTrade.open(500, {{id = BLADE, sell = 25, name = "blade"}}, nil, "gold") else stock() end
+			done = shop.sell(500, BLADE, 0, 4, false) receipt(BLADE, 4, 0, 0, 0, what .. "the receipt")
+		end
+		is(done, false, what .. "no sale") is(gold, 0, what .. "no gold") is(p:getItemCount(BLADE), 5, what .. "all with the player") is(FLOOR + INBOX, 0, what .. "in the bags")
+	end
+end
+new({[6] = item(BLADE), [5] = item(BLADE)}, {}) p.pack.parent[3] = nil OVER = true p:getSlotItem(6).remove = function() return false end -- no bag at all
+local out, LOG = print, nil print = function(text) LOG = text end stock() is(shop.sell(500, BLADE, 0, 2, false), false, "no bag: no sale") print = out is(LOG, "[Error - shop trade] x: 1x item 7 of an undone trade went to the inbox", "no bag: the server log") is(FLOOR .. " " .. INBOX, "0 1", "no bag: the inbox") receipt(BLADE, 2, 0, 0, 0, "no bag: the receipt says nothing was sold")
 a, b = item(PELT, {count = 30}), item(PELT, {count = 80}) new({}, {rare(), item(PELT, {count = 5, attr = {rarity = 4}}), a, b}) b.remove = function() return false end
 stock() is(shop.sell(500, PELT, 0, 60, true), false, "stacks: the second refused") is(p:getItemCount(PELT), 115, "stacks: all there") is(gold, 0, "stacks: no gold") receipt(PELT, 60, 0, 0, 0, "stacks: the receipt")
 

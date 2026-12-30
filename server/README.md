@@ -40196,6 +40196,9 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   floor, and that counts as paid.
 - **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
   bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
+- **An undone trade** gives items and coins back to the player, never to the floor, also over the limit of weight or with full bags (`T.put`):
+  to the place they had, the bag they came from, else a worn bag. A worn item of a player over the limit comes back into the backpack: the
+  engine puts nothing into a hand then. A player without any bag that takes it finds it in the inbox of the depot, and the server log says so.
 - **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The
   tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
 - **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When

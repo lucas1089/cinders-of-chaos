@@ -212,6 +212,9 @@ function K.window(real)
 			local paid = sale.paid > 0 and sale.paid or math.max(0, balance(seller, spec) - money)
 			-- no more than was asked: a bag that is sold may hold others of its kind, which go with it unpaid
 			local sold = math.min(amount, math.max(0, had - seller:getItemCount(id, sub)))
+			if not res and paid == 0 then
+				sold = 0 -- refused or undone, wherever the item went back to
+			end
 			send(seller, string.format('{"action":"saleResult","data":{"item":%d,"requested":%d,"sold":%d,"kept":%d,"paid":%d}}', kind:getClientId(),
 				amount, sold, math.min(sale.kept, amount - sold), paid)) -- never more than was asked
 			if not ok then
