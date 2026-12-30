@@ -16355,7 +16355,7 @@ that it takes everything in the inbox for removed, and `item:moveTo` answers nil
 left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
 goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
 inbox. As with an open locker, the backpack's size and the capacity do not count (moveTo's default flags). Without a backpack the item stays and the message says why.
-Only a whole move is let through (`FLAG_NOLIMIT`): with other flags the engine may move a part of a stack and would free the rest. So
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest. So
 two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
 `cards.lua` (a thing inside an old deck that lies in the inbox).
 Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
