@@ -16355,7 +16355,8 @@ Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functio
 `item:moveTo`) can fill a container past that size. With the equal pile out there, 60 + 70 became 100, 30 were gone, and the move
 answered "done". Now the rest goes in wherever there is room; a container never refuses that. Within the nominal size nothing changes.
 Who could lose items this way: the Inbox button with an open depot locker, `item:moveTo` in a script without `FLAG_IGNOREAUTOSTACK` (the loot
-filter's way back into a bag or a corpse too), and the things of a lost house, into an inbox of more than 30 things. Not: moves and loot by hand
+filter's way back into a bag or a corpse too). Not: anything moved into the inbox (the things of a lost house, the items kept at a death), because
+`Container::queryDestination` joins no piles in a locked container, and the inbox is one; moves and loot by hand
 (past the nominal size only what the pile still takes is moved), a trade (joins no piles), a normal purchase from an NPC (`Game::internalAddItem`
 adds the rest wherever there is room), the mailbox (it takes parcels and letters only, and they do not stack).
 Test: `tools/pile_rest_patch_test.py` (`SRC_TREE=DIR` runs the real functions and counts every unit, job live-pair).
