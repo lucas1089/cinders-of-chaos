@@ -980,6 +980,33 @@ do
 				T.purseTick("Nobody")
 				eq(#timers, ticks + 1, "a bot without a purse has none")
 			end
+			do -- O1315: the Everfull flasks, every one of the game's table by id and tier
+				local cfg, count = rawget(_G, "ChaosPotionsConfig"), own.getItemCount
+				local had = {[901] = 1, [902] = 1, [903] = 0}
+				ChaosPotionsConfig = {everfull = {{id = 901, line = "health", tier = 1}, {id = 902, line = "mana", tier = 1}, {id = 903, line = "spirit", tier = 2}}}
+				own.getItemCount = function(self, id, ...) if had[id] then return had[id] end return count(self, id, ...) end
+				T.purse["Tester Own"].flasks, T.purse["Tester Own"].flaskOdd = nil, nil
+				local function row() local t = T.purseTold(own) return #t.flasks, #t.flask_odd, t.flask_odd[#t.flask_odd] end
+				local n, odd = row()
+				eq(n .. "," .. odd, "2,0", "the two it starts with are no alarm")
+				had[901] = 0
+				row()
+				had[901] = 1
+				n, odd = row()
+				eq(n .. "," .. odd, "2,0", "one out of the bag and back is none either")
+				had[903] = 1
+				local last
+				n, odd, last = row()
+				eq(n .. "," .. odd .. "," .. table.concat({last[1], last[2], last[3], last[4]}, "/"), "3,1,903/spirit/2/1", "a flask of any id and tier that came in is told")
+				had[903], had[902] = 0, 2
+				local savedP = Player
+				Player = setmetatable({}, {__call = function() return own end})
+				T.purseTick("Tester Own")
+				Player = savedP
+				n, odd, last = row()
+				eq(odd .. "," .. last[1] .. "/" .. last[4], "2,902/1", "the look of every second sees a second one of an id")
+				ChaosPotionsConfig, own.getItemCount = cfg, count
+			end
 			for _ = 1, 20 do own.bank = own.bank + 10 T.purseTold(own) end
 			local o = T.purseTold(own).odd
 			local sum = 0
