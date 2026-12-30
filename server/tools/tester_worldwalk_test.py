@@ -6719,15 +6719,35 @@ _got = _due((0, 78, _here, 0, None), *[(30 * n, 78, _ring[n % len(_ring)], 0, _t
 eq(_got.index('h') * 30, 1800, 'round and round on a trip: found after 30 minutes')
 _got = _due((0, 78, _here, 0, None), *[(30 * n, 78 + n // 10, _ring[n % len(_ring)], n // 10, _trip if n == 1 else 'same') for n in range(1, 100)])
 eq(_got.index('h') * 30, 1800, 'levels and kill credits on it do not make it longer')
-for _what, _lv, _kills in (('a level', 79, 0), ('a kill credit', 78, 1)):
-    _w, _st = {}, {'trip': None}
-    for _t, _marks in ((0, (0, 78, _here, 0)), (600, (0, 78, _shop, 0)), (700, (0, 78, _shop, 0)), (900, (0, _lv, (300, 100, 7), _kills))):
-        if _t == 600:
-            _st['trip'] = dict(spot=_here, at=600.0, done=False, back=None)
-        elif _t == 700:
-            _st['trip']['done'] = True
-        W.progress_due(_st, _w, _marks, _t)
-    eq(_st['trip'], None, _what + ' after the shop, away from the spot it left: the trip is over')
+
+
+def _after_shop(p, level=78, kills=0, **more):
+    """a trip from 600 s, over at the shop at 700 s; the look at 900 s: (is it still on, since when the clock of the spot counts)"""
+    w, st = {}, {'trip': None}
+    W.progress_due(st, w, (0, 78, _here, 0), 0)
+    st['trip'] = dict(spot=_here, at=600.0, done=False, back=None, **more)
+    W.progress_due(st, w, (0, 78, _shop, 0), 600)
+    st['trip']['done'] = True
+    W.progress_due(st, w, (0, 78, _shop, 0), 700)
+    W.progress_due(st, w, (0, level, p, kills), 900)
+    return st['trip'] is not None, w['at']
+
+
+_road = (300, 100, 7)
+eq(_after_shop(_road), (True, 0), 'on the way back from the shop the trip goes on')
+eq(_after_shop(_road, level=79), (True, 0), 'a level there does not end it')
+eq(_after_shop(_road, kills=1)[0], False, 'a kill credit does')
+eq(_after_shop((110, 100, 7), level=79)[0], False, 'and the spot it left')
+eq((_after_shop((310, 100, 7), to=_road)[0], _after_shop((310, 100, 8), to=_road)[0]), (False, True), 'and its target, reached by another way')
+for _back, _look, _want in ((1799.0, 1810, ''), (1801.0, 1810, 'h'), (None, 1800, 'h')):
+    _trip = dict(spot=_here, at=0.0, done=True, back=_back)
+    eq(_due((0, 78, _here, 0, None), (30, 78, _shop, 0, dict(_trip, done=False, back=None)), (_look, 79, _here if _back else _road, 0, _trip))[-1], _want,
+       'a trip that ends at %s, seen at %s: the 30 minutes come first' % (_back, _look))
+_w, _st = {}, {'trip': dict(spot=_here, at=0.0, done=False, back=None)}
+W.progress_due(_st, _w, (0, 78, _shop, 0), 1790)
+_st['trip'].update(done=True, back=1801.0)
+_st['trip'] = dict(spot=_here, at=1805.0, done=False, back=None)
+eq(W.progress_due(_st, _w, (0, 78, _shop, 0), 1810)[1], True, 'also when the next trip has begun')
 
 
 async def _watched(st, task, now=lambda: 5.0, spot=_here):
@@ -6793,7 +6813,7 @@ async def _whole_trip():
 
 _st = {'trip': None}
 eq(asyncio.run(_whole_trip()), 'bought', 'town_trip says how the trip went')
-eq(_st['trip'], {'spot': (1, 2, 7), 'at': 5.0, 'done': True, 'back': 5.0}, 'and tells the watch where it left, and that it is over')
+eq(_st['trip'], {'spot': (1, 2, 7), 'at': 5.0, 'done': True, 'back': 5.0, 'to': None}, 'and tells the watch where it left, and that it is over')
 
 
 # O1300: the potions a melee class sets out with and leaves the pack with
