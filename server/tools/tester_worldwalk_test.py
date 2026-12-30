@@ -6882,6 +6882,16 @@ try:
 finally:
     _TE.cover = _saved_cover
 ok(_TE.NOT_FIT in W.PACK_HOW, 'and the leg is tried again as after a pack')
+_ends, _asked = ['not fit for the stair', 'not fit for the stair', 'foot'], []
+_saved_leg = W.continuous_leg, W.credit_supplies
+W.continuous_leg = lambda *a: _T.asyncio.sleep(0, _ends.pop(0))
+W.credit_supplies = lambda *a, **k: _T.asyncio.sleep(0, (_asked.append(1), ('foot', None, (50, 100)))[1])
+_w.trip_watch, _w.bot = None, SimpleNamespace(tally={}, last_pos=(103, 100, 7), last_resort=None)
+try:
+    eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), len(_asked)), ('foot', 2),
+       'not fit: it looks at its potions each time and goes on, the target does not end')
+finally:
+    W.continuous_leg, W.credit_supplies = _saved_leg
 
 # the retreat's cooldown does not close the stair; a stair that is no way out leaves the trail retreat
 _s = _Stairs(down=(16, 500.0))

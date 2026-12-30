@@ -1872,6 +1872,13 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
             foot = state['travel']['foot']
             foot[0], foot[1] = foot[0] + (in_line(left_from, at) if at else 0), foot[1] + io.now() - left_at
         hunt = low in fired
+        if how == TE.NOT_FIT and not fired and io.alive() and not fled_since(io, started) and not state['teleports']:
+            # O1324: it stays on its floor and tries again; out of potions it goes for more, as on any way. The stuck watch (story_try) is the limit
+            how, _, held = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'))
+            if how != 'foot':
+                return how
+            bag = None
+            continue
         if how == 'foot' or not fired or not io.alive() or fled_since(io, started) or state['teleports']:
             return how
         spot = getattr(bot_of(io), 'last_pos', None)
