@@ -3966,6 +3966,32 @@ ok('!tester town' not in _vs, 'the damage of the place it left sends nobody away
 _vb, _vs, _vr = _varn_bot(50, 7, 145, 21)
 _vb.keep_alive(1000.1)
 ok('!tester town' not in _vs, 'at half its health no flee')
+# O1315: a cure it had no time to drink. The Warrior of 2026-12-30, 09:13:17 (Act I, level 30, 657 health, 80 plain potions): 80 to 34 % in about a second, 375 damage
+# in 10 s, 348 of it in the last 3 s, four Chitterkins and a Dwarf Geomancer; the split of the 348 into four even hits is ours, the log has only the sums
+def _burst(hits, health, level=30, top=657, pot=0, since=None, cures=(), now=1000.1):
+    b, said, r = _varn_bot(health, 100, 0, 5)
+    b.level, b.health_max, b.hits, b.cures, b.low_since = level, top, list(hits), list(cures), since
+    b.helper['info']['potions']['health_level'] = pot
+    b.keep_alive(now)
+    return b, said, r
+
+
+_four = [(995.0, 27, 'Dwarf Geomancer')] + [(999.2 + 0.2 * n, 87, 'Chitterkin') for n in range(4)]
+_vb, _vs, _vr = _burst(_four, 34)
+eq((TC.losing(37.5, 2.0, 34, 657), _drank(_vb), '!tester town' in _vs), (True, [266], False), '80 to 34 % in a second: it drinks, it does not leave')
+eq(_burst(_four, 34, since=997.0)[1][-1:], ['!tester town'], 'three seconds under the mark and still losing: the cure it really gets counts, it leaves')
+# the next hit comes at once: 34 to 21 %, 138 health against two hits of 87. It leaves in that beat, whatever it could drink
+_vb.health, _vb.hits, _vb.hit_at = 21, _four + [(1000.3, 87, 'Chitterkin')], 1000.3
+_vb.foes_at = 1000.3
+_vb.keep_alive(1000.4)
+eq(_vs[-1:], ['!tester town'], '80 to 34 to 21 %: under two hits like the last ones it does not wait')
+eq(_burst([(999.9, 302, 'one')], 34)[1][-1:], ['!tester town'], '80 to 34 % by one hit: 223 health, two of 302 end it, it leaves at once')
+eq(_burst([(995.0, 27, 'x')] + [(999.2 + 0.2 * n, 120, 'x') for n in range(4)], 40)[1][-1:], ['!tester town'], '160 a second at the peak against 154: no potion holds that')
+# the two flees of the extra round (Act IV, level 240, plain potions): the Warrior at 08:31:27, the Ranger at 08:33:10 with its shield gone
+for _hp, _top, _mean, _peak, _cured, _n in ((36, 5733, 474.4, 702.7, 246.5, 28), (23, 3934, 451.5, 803.7, 245.7, 47)):
+    _k = _n // 2
+    _new, _old = [(998.0 + 0.1 * i, _peak * 3 / _k, 'Energetic Book') for i in range(_k)], [(991.0 + 0.1 * i, (_mean * 10 - _peak * 3) / _k, 'Burning Book') for i in range(_k)]
+    eq(_burst(_old + _new, _hp, 240, _top, 0, 1000.0, [(995.0, _cured * 10)])[1][-1:], ['!tester town'], 'a flee of the extra round stays: %d %%, peak %s' % (_hp, _peak))
 # O1266: the Ranger of 2026-12-29, 00:31:38 to 00:31:49, among five: (health, mana, damage a second, monsters) -> the potion, the flee
 for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 0, 124, 5, 268, False), (74, 130, 124, 5, 268, False), (74, 0, 124, 2, 268, False), (60, 0, 176, 5, 266, False), (49, 0, 176, 5, 266, True)):
     _vb, _vs, _vr = _varn_bot(_hp, _mana, _rate, _on, 'Ranger')

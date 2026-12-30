@@ -3624,6 +3624,7 @@ class TesterBot(LT.Bot):
     look_from = 0.0     # a look at the monsters from before this time was of another place (a flee, a teleport): TC.aimed_here
     cures = None        # O1315: what its health rose by, and when (TC.cure_push)
     pool_hist = None    # O1315: its health and mana together (TC.pool_push), the net loss of a mana shield bot
+    low_since = None    # O1315: when its health went under the potion mark (TC.drink_first)
     low_rec = None      # O1315: its stays under 40 % health (TC.low_push)
     pack_rec = None     # O1266: TC.pack_push
     falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
@@ -4274,9 +4275,14 @@ class TesterBot(LT.Bot):
             pot_level = TC.potion_level(self.helper.get('info'), self.level)
             mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
                 self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
-            lost = TC.losing(*TC.net_loss(self, now), self.health, self.health_max, self.mana if self.mana_role() == 'shield' and self.shield_on() else 0)
             if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
                 potion_at = TC.empty_shield_potion_at(self.health_max, pot_level, self.mana_max, self.level)
+            shield = self.mana_role() == 'shield' and self.shield_on()
+            lost = TC.losing(*TC.net_loss(self, now), self.health, self.health_max, self.mana if shield else 0)
+            low = self.health < max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
+            self.low_since = (now if self.low_since is None else self.low_since) if low else None
+            if lost and not shield and not mana_first and (self.helper.get('info') or {}).get('potions', {}).get('health'):
+                lost = not TC.drink_first(self, now, self.low_since, pot_level)
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
                 f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes,
                 TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))

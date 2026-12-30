@@ -699,6 +699,7 @@ POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (lev
 POTION_MANA = ((130, 500), (80, 200), (50, 150), (0, 100))   # the same of the stock mana potions
 LOSS_HEALTH = 50          # percent health under which a story bot may leave by the last-resort flee, and ...
 LOSS_LAST = 10.0          # ... the seconds in which its net loss must end it (losing)
+DRINK_WAIT = 3.0          # seconds under the potion mark in which a cure it had no time to drink still counts (drink_first)
 LOW_WATCH = 30.0          # seconds a stay under FLEE_AT percent is followed (low_push)
 
 
@@ -790,6 +791,18 @@ def losing(taken, cured, health, health_max, shield=0):
         return False
     net = (taken or 0) - (cured or 0)
     return net > 0 and (health * health_max / 100.0 + (shield or 0)) / net <= LOSS_LAST
+
+
+def drink_first(bot, now, low_since, level):
+    """O1315: True when a bot that is `losing` drinks before it leaves: under its potion mark for less than DRINK_WAIT seconds, so the cure it really
+    got says nothing yet, its health potion (of `level`) could heal the peak and the mean of the damage, and it outlives two hits as the hardest of the
+    last HIT_WINDOW seconds. The Warrior of 2026-12-30, 09:13:17: 80 to 34 % in about a second, 80 potions, 116 a second at the peak against 154"""
+    health, top = getattr(bot, 'health', None), getattr(bot, 'health_max', None)
+    if low_since is None or now - low_since >= DRINK_WAIT or not health or not top:
+        return False
+    here = getattr(bot, 'look_from', None) or 0.0
+    hardest = max((n for t, n, _ in getattr(bot, 'hits', None) or () if now - t <= HIT_WINDOW and t >= here), default=0)
+    return hit_rate(bot, now) <= potion_heal(level, top) and health * top / 100.0 > 2 * hardest
 
 
 def low_push(rec, now, health, lost=False, dead=False):

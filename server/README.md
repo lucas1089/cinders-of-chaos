@@ -13332,6 +13332,9 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   really got in them (`cure_push`: each rise of its health, from a potion, a flask or a spell, as it landed). The mana of a shield that is up counts before the health.
   A class with a mana shield is judged by its two pools together (`pool_push`): the damage lines count what the mana took, so the mana its potions gave is a cure
   too. Without that the Ranger of 2026-12-30, 08:06:27, left at 46 % health for a net loss of 546 a second; its pools had lost 107.
+  A cure it had no time to drink (`drink_first`): in its first `DRINK_WAIT` 3 s under the potion mark a bot without a shield drinks instead, when its health potion could
+  heal the damage (the higher of the 3 s and the 10 s) and it outlives two hits as the hardest of the last 10 s. Without that the Warrior of 09:13:17 the same day
+  left the Minas Rachadas at 34 % with 80 potions, a second after it had 80 %.
   It is worked out anew at every beat, four times a second, and the peak of 3 s is only a number in the log line. In six local rounds of 25 minutes with the flee
   switched off (Act VI, Warrior and Ranger, 2026-12-30) the old rules said go 25 times; the 19 that could be judged all lived the next 30 s.
   - The damage of the place it left counts no more (`look_from`, `moved_to`): after a flee, a waypoint or a portal the ten seconds start empty.
