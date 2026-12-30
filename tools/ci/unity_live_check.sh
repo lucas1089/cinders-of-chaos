@@ -1094,6 +1094,9 @@ if [ "$MODE" != serve ]; then
 fi
 
 install_tester_helper
+if [ "${UT_ONLY:-}" = loot_hint_review ]; then
+  cp "$REPO/tools/ci/ui_tour_loot_hint.lua" "$SERVER/data/scripts/zz_ui_tour_loot_hint.lua"
+fi
 install_loadtest_scripts
 install_spell_showcase
 install_film_stage

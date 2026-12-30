@@ -1145,6 +1145,43 @@ local function settingsSearchTour(view, done)
   later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
 end
 
+local function lootHintTour(view, done)
+  local pt = ChaosLocale.lang == 'pt-BR'
+  local title = tr('LOOT ON THE CORPSE')
+  local full = pt and 'Sobrou saque no corpo. Abra-o para pegar, ou escolha o que recolher em Caça > Saque > Loot Filter.'
+    or 'Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter.'
+  full = ChaosLocaleCore.toCp1252(full)
+  closeStrayWindows()
+  modules.game_chaosnotify.hideAllNotifications()
+  local console = modules.game_console
+  local tab = assert(console.g_chat:getTabByName('Server Log'))
+  tab:select()
+  local received = false
+  local function onTextMessage(_, text)
+    if text == full or (text and ChaosLocaleCore.toCp1252(text) == full) then received = true end
+  end
+  connect(g_game, {onTextMessage = onTextMessage})
+  local function visibleToast()
+    for _, w in ipairs(rootWidget:getChildren()) do
+      local label = w:getChildById('titleLabel')
+      if w:isVisible() and label and label:getText() == title then return w end
+    end
+  end
+  g_game.talk('!qaloothint')
+  waitFor(function() return received and visibleToast() end, 8000, function(toast)
+    disconnect(g_game, {onTextMessage = onTextMessage})
+    later(600, function()
+      local message = assert(toast:getChildById('messageLabel'))
+      local shown = message:getText() == full and 'full' or 'different'
+      holdStill(view, 'loot_hint', 'server chat received, toast display ' .. shown, done)
+    end)
+  end, function()
+    disconnect(g_game, {onTextMessage = onTextMessage})
+    log('fail loot hint from server, chat received: ' .. tostring(received))
+    T.finish('loot hint missing')
+  end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -1152,6 +1189,7 @@ local function tourView(view, done)
   assert(not language or ChaosLocale.lang == language, 'wrong language')
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
   assert(not expected or level == expected, 'wrong character level')
+  if cfg.only and cfg.only.loot_hint_review then return lootHintTour(view, done) end
   if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
   if cfg.only and cfg.only.menu_audit then
     closeStrayWindows()

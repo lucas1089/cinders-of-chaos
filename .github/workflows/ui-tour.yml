@@ -289,6 +289,17 @@ jobs:
           if [ "$UT_VIDEO_ON" = true ]; then
             export UT_VIDEO=1 UT_VIEWS=desktop
           fi
+          if [ "$UT_ONLY" = loot_hint_review ]; then
+            for lang in pt-BR en; do
+              mkdir -p "$out/$lang"
+              if ! UT_LANGUAGE="$lang" bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out/$lang"; then
+                grep -F "[loot hint UI test]" "$UL_WORK/tfs.log" || true
+                exit 1
+              fi
+              test -s "$out/$lang/stills/desktop/loot_hint.png"
+            done
+            exit 0
+          fi
           if ! bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
             # Retry a single early disconnect in a fresh process. Never retry
             # failed window checks, and preserve the first redacted log.
@@ -319,6 +330,8 @@ jobs:
           # the stills, their index, the ref and the client log (account and password cut out) only
           path: |
             ${{ runner.temp }}/ui-tour/stills
+            ${{ runner.temp }}/ui-tour/pt-BR
+            ${{ runner.temp }}/ui-tour/en
             ${{ runner.temp }}/ui-tour/index.json
             ${{ runner.temp }}/ui-tour/ref.txt
             ${{ runner.temp }}/ui-tour/client-log.txt
