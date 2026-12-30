@@ -5712,6 +5712,8 @@ function T.handUnique(player, bag, C, cfg, late)
 			local held = player:getSlotItem(s)
 			free = free - (held and held:getWeight() or 0)
 		end
+		local purse = player.getStoreInbox and player:getStoreInbox() -- the engine counts the store bag too (Player::updateInventoryWeight)
+		free = free - (purse and purse:getWeight() or 0)
 		if item:getWeight() > free then
 			out.why = "too heavy, the old weapon stayed in the hand"
 			return out

@@ -624,8 +624,9 @@ do
 				check(first.worn and first.left and gone == 1 and full.slots[CONST_SLOT_LEFT].id == 8601, "full by weight: the old weapon stays behind and the piece is in the hand")
 				do -- by weight, as the engine counts: capacity 100, the old weapon 15, bag full or not. Over the limit too (a lost level)
 					for _, room in ipairs({true, false}) do
-						for _, c in ipairs({{70, 15, 8601}, {80, 20, 8601}, {80, 21, 8602}, {80, 25, 8602}, {90, 10, 8601}, {90, 11, 8602}, {90, 25, 8602}, {120, 25, 8602}}) do
-							local base, new, want = c[1], c[2], c[3]
+						for _, c in ipairs({{70, 15, 8601}, {80, 20, 8601}, {80, 21, 8602}, {80, 25, 8602}, {90, 10, 8601}, {90, 11, 8602}, {90, 25, 8602}, {120, 25, 8602}, -- the last number: in the store bag
+								{80, 20, 8602, 10}, {70, 20, 8601, 10}, {70, 21, 8602, 10}, {60, 30, 8601, 0}, {40, 10, 8602, 60}}) do
+							local base, new, want, purse = c[1], c[2], c[3], c[4]
 							local q, sack, inBag = nil, {}, {}
 							local function thing(id, w) return {id = id, getId = function() return id end, getWeight = function() return w end, getAttribute = function() return 30 end} end
 							local function weapon(id, w)
@@ -635,18 +636,19 @@ do
 								it.moveTo = function(self) if not room then return false end q.slots[CONST_SLOT_LEFT] = nil inBag[#inBag + 1] = self return true end
 								return it
 							end
-							local function carried() local n = base for _, x in ipairs(inBag) do n = n + x:getWeight() end local h = q.slots[CONST_SLOT_LEFT] return n + (h and h:getWeight() or 0) end
+							local function carried() local n = base + (purse or 0) for _, x in ipairs(inBag) do n = n + x:getWeight() end local h = q.slots[CONST_SLOT_LEFT] return n + (h and h:getWeight() or 0) end
 							sack.getWeight = function() local n = base for _, x in ipairs(inBag) do n = n + x:getWeight() end return n end
 							sack.addItemEx = function(_, x) if not room then return 3 end if carried() + x:getWeight() > 100 then return 21 end inBag[#inBag + 1] = x return 0 end
 							q = {slots = {[CONST_SLOT_LEFT] = weapon(8602, 15), [CONST_SLOT_BACKPACK] = sack}, getCapacity = function() return 100 end, getLevel = function() return 23 end,
 								getVocation = function() return {getName = function() return "Warrior" end} end, getSlotItem = function(self, s) return self.slots[s] end}
 							q.slots[CONST_SLOT_BACKPACK].getId = function() return 1988 end
+							if purse then q.getStoreInbox = function() return thing(1, purse) end end
 							q.addItemEx = function(self, x, _, s) if carried() + x:getWeight() > 100 then return 21 end if self.slots[s] then return 3 end self.slots[s] = x return 0 end
 							local make = Game.createItem
 							Game.createItem = function(id) return weapon(id, new) end
 							local out = T.handUnique(q, sack, RetentionLootCore, ChaosRetentionLootConfig, true)
 							Game.createItem = make
-							local hand, what = q.slots[CONST_SLOT_LEFT], string.format("rest %d, the piece %d, %s bag: ", base, new, room and "open" or "full")
+							local hand, what = q.slots[CONST_SLOT_LEFT], string.format("rest %d, store bag %d, the piece %d, %s bag: ", base, purse or 0, new, room and "open" or "full")
 							eq(hand and hand.id, want, what .. "a weapon in the hand")
 							check((out.worn == true) == (want == 8601) and (out.worn or out.why ~= nil), what .. "told as it is")
 						end
