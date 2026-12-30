@@ -221,5 +221,12 @@ player.bp:addItemEx(mkItem(32085))
 eq(say("yes"), "I have nothing to give back.", "she checks again at yes: a flask that appeared meanwhile blocks the second one")
 eq(player:getItemCount(32085), 1, "still one") eq(player.money, 1000 - cfg.everfull[2].price, "nothing more was paid")
 
+-- O1314: with no room in the backpack she says that the flask is in the inbox
+player.bp.kids, player.inbox.kids, player.money = {}, {}, 1000
+player.bp.addItemEx = function() return RETURNVALUE_NOTENOUGHROOM or 1 end
+say("lost") say("mana")
+eq(said[#said], "Here is your everfull mana potion again. It did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there.", "a full backpack")
+eq(player.inbox.kids[1] and player.inbox.kids[1].id, 32086, "it is there")
+
 print(string.format("veyra_upgrade_test: %d checks, %d failures", count, failures))
 if failures > 0 then os.exit(1) end

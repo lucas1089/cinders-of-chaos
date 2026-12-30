@@ -614,6 +614,35 @@ do
 		end
 	end
 	ChaosCampaign, Town = nil, nil
+
+	-- O1314: the kit's message says where the Everfull flasks really are
+	if not ChaosPotionsCore then dofile("data/scripts/chaos/potions_core.lua") end
+	local savedPotions, savedType = ChaosPotions, ItemType
+	ItemType = ItemType or function() return {isStackable = function() return false end, getId = function() return 1 end} end
+	for _, w in ipairs({
+		{{health = "backpack", mana = "backpack"}, "Your Everfull potions are in your backpack.", "Suas poções Everfull estão na mochila."},
+		{{health = "inbox", mana = "inbox"}, "both are in your inbox", "as duas estão na sua caixa de entrada"},
+		{{health = "backpack", mana = "inbox"}, "Mana Potion did not fit in your backpack: it is in your inbox", "Mana Potion não coube na mochila: está na sua caixa de entrada"},
+		{{health = "inbox", mana = "backpack"}, "Health Potion did not fit in your backpack: it is in your inbox", "Health Potion não coube na mochila: está na sua caixa de entrada"}
+	}) do
+		ChaosPotions = {giveAll = function() return 2, w[1] end}
+		for i, l in ipairs({"en", "pt-BR"}) do
+			lang = l
+			local q = {st = {}}
+			function q:getLevel() return 8 end
+			function q:getVocation() return {getId = function() return 1 end} end
+			function q:getStorageValue(k) return self.st[k] or -1 end
+			function q:setStorageValue(k, v) self.st[k] = v end
+			function q:getSlotItem() return nil end
+			function q:addItem() return {isContainer = function() return true end, addItem = function() return {} end} end
+			function q:sendTextMessage(_, text) self.text = text end
+			eq(NP.giveWearable(q, true), true, "the wearable part is given")
+			ok((q.text or ""):find(w[1 + i], 1, true) ~= nil, l .. ": " .. tostring(q.text))
+			local backpack = i == 1 and "potions are in your backpack" or "Everfull estão na mochila"
+			eq((q.text or ""):find(backpack, 1, true) ~= nil, w[1].health == "backpack" and w[1].mana == "backpack", l .. ": both in the backpack only when they are")
+		end
+	end
+	ChaosPotions, ItemType = savedPotions, savedType
 end
 
 print(string.format("newplayer_test: %d checks, %d failures", checks, fails))

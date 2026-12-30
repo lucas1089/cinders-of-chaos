@@ -228,18 +228,19 @@ end
 
 -- every tier 1 Everfull potion the character does not have yet (the starter kit, the login grant); sets the grant flag.
 -- Since O273 this and Veyra's {lost} are the only ways to a tier 1 potion: nobody sells it. A slot that holds any tier
--- counts as held (an upgraded character never gets a second flask). Returns the number given.
+-- counts as held (an upgraded character never gets a second flask). Returns the number given and where each went (O1314:
+-- {health = "backpack" | "inbox", mana = ...}, only those given now; ChaosPotionsCore.inboxNote).
 function PT.giveAll(player, container)
 	local c = PT.cfg()
-	local n = 0
+	local n, places = 0, {}
 	for _, e in ipairs(c.everfull) do
-		if (e.tier or 1) == 1 and not K.isUpgrade(e) and PT.installed(e.id) and not PT.ownedSlot(player, e.key)
-			and PT.give(player, e.id, container) then
-			n = n + 1
+		if (e.tier or 1) == 1 and not K.isUpgrade(e) and PT.installed(e.id) and not PT.ownedSlot(player, e.key) then
+			places[e.key] = PT.give(player, e.id, container)
+			n = n + (places[e.key] and 1 or 0)
 		end
 	end
 	player:setStorageValue(c.storage.granted, 1)
-	return n
+	return n, places
 end
 
 -- one drink of a health or mana potion (the stock potion script, patched by install_potions.py, and potions.lua):
@@ -396,7 +397,7 @@ function PT.upgradeOffers(player)
 end
 
 -- A lost flask (not carried anywhere, though a tier was earned or the tier 1 potion was given): Veyra gives the highest
--- tier earned for that slot back, else its tier 1 potion, for its price in gold. Returns true, entry | false, text, args.
+-- tier earned for that slot back, else its tier 1 potion, for its price in gold. Returns true, entry, "backpack" | "inbox" or false, text, args.
 function PT.restore(cid, slot)
 	local player = Player(cid)
 	if not player then
@@ -425,7 +426,7 @@ function PT.restore(cid, slot)
 		player:setBankBalance(player:getBankBalance() + e.price)
 		return false, "You have no room for it."
 	end
-	return true, e
+	return true, e, where
 end
 
 -- the slots a character lost a flask in: a list of {slot = , entry = }

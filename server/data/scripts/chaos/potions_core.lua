@@ -107,6 +107,21 @@ function K.grantDue(cfg, s)
 	return (s.lastLogin or 0) > 0
 end
 
+-- O1314: what a grant says of the flasks that went to the inbox, a key of Chaos.t to put after the message, or nil when none did. places: {health =
+-- "backpack" | "inbox", mana = ...} (ChaosPotions.giveAll); a flask that was not given now is left out and is not spoken of
+function K.inboxNote(places)
+	local h, m = (places or {}).health, (places or {}).mana
+	if h == "inbox" and m == "inbox" then
+		return " Your Everfull potions did not fit in your backpack: both are in your inbox. Make room in your backpack and move them there."
+	elseif h == "inbox" then
+		return " Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."
+			.. (m and " Your Everfull Mana Potion is in your backpack." or "")
+	elseif m == "inbox" then
+		return " Your Everfull Mana Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."
+			.. (h and " Your Everfull Health Potion is in your backpack." or "")
+	end
+end
+
 -- ---------------------------------------------------------------- higher tiers (README "Potions", "Higher tiers", O245)
 -- An entry made from another one (`from`) is an upgrade: tier 2 and up, and the tier 1 spirit potion (O247, made from the
 -- tier 1 health potion). Only the others (the tier 1 health and mana potions) are given: nothing is sold (O273).
