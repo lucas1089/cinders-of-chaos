@@ -14,7 +14,7 @@ end
 -- ------------------------------------------------------------------ kinds
 eq(V.typeOfAction('sale'), 'SALE', 'sale kind')
 eq(V.typeOfAction('achievement'), 'ACHIEVEMENT', 'achievement kind')
-eq(V.typeOfAction('loothint'), 'LOOT_HINT', 'the loot left on the first corpse (O1309)')
+eq(V.typeOfAction('loothint'), 'LOOT_HINT', 'the loot left on the first corpse (O1310)')
 eq(V.isCompact('LOOT_HINT'), false, 'its three lines are shown whole')
 eq(V.typeOfAction('market'), 'MARKET', 'market kind')
 eq(V.typeOfAction('pact'), 'PACT', 'pact kind (the Chaos Pact expiry warning)')

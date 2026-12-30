@@ -962,7 +962,7 @@ local function step(name, fn, index)
 	cb:register(index)
 end
 
--- ---------------------------------------------------------------- the hint of the first corpse with loot left (O1309)
+-- ---------------------------------------------------------------- the hint of the first corpse with loot left (O1310)
 F.HINT = "Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter."
 
 local function isBoss(creature)

@@ -106,7 +106,7 @@ local NOTIFICATION_TYPES = {
         title = tr("CAUTION"),
         duration = 8000,
     },
-    -- the first corpse that kept loot (server data/scripts/chaos/lootfilter.lua, O1309): once a character, time to read three lines
+    -- the first corpse that kept loot (server data/scripts/chaos/lootfilter.lua, O1310): once a character, time to read three lines
     LOOT_HINT = {
         icon = "images/toast/announce.png",
         title = tr("LOOT ON THE CORPSE"),
@@ -1169,7 +1169,7 @@ function onExtendedOpcode(protocol, opcode, buffer)
             end
         end,
 
-        -- loot left on the first corpse (server data/scripts/chaos/lootfilter.lua, O1309)
+        -- loot left on the first corpse (server data/scripts/chaos/lootfilter.lua, O1310)
         loothint = function(data)
             if data.message then
                 addNotification("LOOT_HINT", data.message)

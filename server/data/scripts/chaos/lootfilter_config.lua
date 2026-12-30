@@ -9,7 +9,7 @@ ChaosLootFilterConfig = {
 	pickupIndex = 3.5,   -- autoloot: every "loot" item the pouches and the list did not take goes into the backpack (no room: it stays)
 	finishIndex = 4.5,   -- put the held items back, send the loot row, the rare-drop lines, start the rays
 
-	-- O1309 (owner 2026-12-29): once a character, at the first corpse of its own that keeps something it can take, chat and toast say
+	-- O1310 (owner 2026-12-29): once a character, at the first corpse of its own that keeps something it can take, chat and toast say
 	-- where the loot is and where to choose what is picked up. After the explosion (98), so what is left then stays
 	hint = {
 		enabled = true,

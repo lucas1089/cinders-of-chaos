@@ -32,7 +32,7 @@ V.MESSAGE_TYPES = {
   timeleft = 'TIME_LEFT',
   yourturn = 'YOUR_TURN',
   spellquest = 'SPELL_QUEST',
-  loothint = 'LOOT_HINT' -- once a character: loot stayed on the corpse, where the loot filter is (server lootfilter.lua, O1309)
+  loothint = 'LOOT_HINT' -- once a character: loot stayed on the corpse, where the loot filter is (server lootfilter.lua, O1310)
 }
 
 function V.typeOfAction(action)

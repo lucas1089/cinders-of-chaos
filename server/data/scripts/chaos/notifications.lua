@@ -92,7 +92,7 @@ end
 -- Deck of Cards (O570). "timeleft" (header TIME LEFT) and "yourturn" (header YOUR TURN): instance_limits.lua, the
 -- warnings before an instance's time runs out and the waiting line's turn (seen in a client 2026-11-25: the Infinity
 -- Tower's "1 minute left" came under ACHIEVEMENT UNLOCKED, the default kind). "loothint" (header LOOT): lootfilter.lua, once a
--- character (O1309).
+-- character (O1310).
 local SEND_KINDS = {achievement = true, bounty = true, newplayer = true, bestiary = true, bosspoints = true,
 	ascension = true, market = true, sale = true, seasonpass = true, journey = true, invasion = true, pact = true,
 	cursedchest = true, weeklychest = true, milestone = true, newcard = true,

@@ -158,7 +158,7 @@ function PlayerMT:sendCancelMessage(text) self.msgs[#self.msgs + 1] = text end
 function PlayerMT:registerEvent() end
 local function newPlayer(id)
 	local bp = newItem(1988)
-	local p = setmetatable({id = id, st = {[7100508] = 1}, -- O1309: the hint of the first corpse said already; its own section takes the mark off
+	local p = setmetatable({id = id, st = {[7100508] = 1}, -- O1310: the hint of the first corpse said already; its own section takes the mark off
 		 msgs = {}, bp = bp, pos = Position(100, 101, 7)}, PlayerMT)
 	players[id] = p
 	return p
@@ -212,7 +212,7 @@ for _, c in ipairs(callbacks) do
 		drops[#drops + 1] = c.prio
 	end
 end
-eq(table.concat(drops, ","), "2.5,3.5,4.5,99", "the filter's three steps and the hint (O1309)")
+eq(table.concat(drops, ","), "2.5,3.5,4.5,99", "the filter's three steps and the hint (O1310)")
 
 local monster = {getName = function() return "Demon" end, getOutfit = function() return {lookType = 35} end,
 	getType = function() return nil end}
@@ -462,7 +462,7 @@ do
 		"a card has no box in the window: it always flies")
 end
 
--- O1309: the hint of the first corpse that keeps loot
+-- O1310: the hint of the first corpse that keeps loot
 do
 	local HINT, KEY = F.HINT, cfg.hint.storage
 	eq(KEY, 7100508, "the mark lies in the loot filter's block")

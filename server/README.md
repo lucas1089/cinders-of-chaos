@@ -25540,7 +25540,7 @@ so nothing was heard; the base build without the sound framework logs one warnin
 **Not verified:** party members looting (rows and rays go to the corpse owner only; party members can click-loot only
 corpses of their own kills), corpses moved by a player (the row greys as decayed), many players at once.
 
-### The hint of the first corpse with loot left (O1309)
+### The hint of the first corpse with loot left (O1310)
 
 Owner 2026-12-29: by default common items stay in the corpse and nothing told a new player so. Once a character, chat and toast say:
 "Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter." (pt-BR in `i18n_strings.lua`; the path is the top bar's).
