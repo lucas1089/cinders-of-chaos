@@ -3,7 +3,7 @@
 -- "Tester bots"): the pure rules (eligibility, anomalies, JSON, commands) and the engine file against a mocked engine.
 -- The safety proof: a real player, a player named like a tester without the storage, and a player with the storage
 -- but another name are never targeted, teleported, given items, answered or logged; their words go on (return true).
-UNIQUE_ONLY = arg and arg[1] == "unique"
+TELL_UNIQUE = arg and arg[1] == "unique"
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -605,11 +605,11 @@ do
 					return create(id)
 				end
 				q.addItemEx = function(...) if n == 150 and case == "wear" then return 9 end return wear(...) end
-				if UNIQUE_ONLY then io.stdout:write("case ", case, "\n") end
+				if TELL_UNIQUE then io.stdout:write("case ", case, "\n") end
 				for _ = 1, 91 do
 					n = n + 1
 					ChaosRetentionLoot.finish({}, nil, q)
-					if UNIQUE_ONLY and n >= 149 then io.stdout:write(H.encode("purse", T.purseTold(q)), "\n") end
+					if TELL_UNIQUE and n >= 149 then io.stdout:write(H.encode("purse", T.purseTold(q)), "\n") end
 				end
 				local first = T.purseTold(q).first
 				eq(first.kills .. "," .. first.kill .. "," .. st[key], "151,150,1000000", case .. ": the count goes on, the one try was at the 150th")
@@ -617,7 +617,6 @@ do
 				check(case == "normal" or type(first.why) == "string", case .. ": the reason is told")
 			end
 			Game.createItem = create
-			if UNIQUE_ONLY then os.exit(0) end
 			local other = {getName = function() return "A Player" end, setStorageValue = function() error("touched") end, getStorageValue = function() error("touched") end}
 			ChaosRetentionLoot.finish({}, nil, other)
 			Player, ChaosRetentionLoot, T.killsWatched, T.purseWatched, T.purse, T.goldWraps = make, savedRL, nil, nil, {}, nil
