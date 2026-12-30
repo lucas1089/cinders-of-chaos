@@ -12638,6 +12638,7 @@ the player's starting gold, and test gold what the helper adds: 0.
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
   and losing (O1315) stay. A death counts as in every run.
 - **The way to an act boss (O1326).** It is watched like the way to a hunt: under 20 doses it goes to town first.
+  A trip to the shop and the way back stop the stuck clocks of the spot (`progress_due`) and do not renew them; the trip has clocks of its own.
   `testers.py run --own-boss N` (`LT_OWN_BOSS`) is a bigger order before that boss: what it lacks of N doses, of its level's tier when the purse pays them all; for a Warrior
   only health potions of that tier count as held. It is off, the official run does not send it, and no number is measured yet. The bots carry about 18,000 oz, a player far less
   (`data/scripts/chaos/start_stats.lua`), so an N must fit a player's capacity. Potions only: no Gambler, no gear.

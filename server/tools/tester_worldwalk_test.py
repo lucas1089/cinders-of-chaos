@@ -6658,6 +6658,43 @@ for _what, _marks, _gated in (('a credit', (1, 18, (100, 100, 7), 1), False), ('
 eq(W.held_due(_w, (1, 18, None, 0), 1800, False, 900), True, 'a lost reading is no way made')
 
 
+# O1326: the trip to the shop does not renew the clocks of the spot it left
+def _loop(gain=lambda n: (78, 0), hang=False, hours=2.0, walk_on=False):
+    """5 minutes at a spot, the shop 63 x 54 tiles off and back, again and again: (minutes until it is stuck, held?, trips)"""
+    w, st, t, n = {}, {'trip': None}, 0.0, 0
+    way = [(40909 - 9 * i, 42177, 7) for i in range(1, 8)] + [(40846, 42177 - 9 * i, 7) for i in range(1, 7)]
+    while t < hours * 3600:
+        spot = (40909, 42177 + (40 * n if walk_on else 0), 7)
+        legs = [(spot, 30)] * 10 + [('go', 0)] + [(p, 8) for p in way] + ([(way[-1], 30)] * 60 if hang else []) + [('done', 0)] + [(p, 8) for p in way[::-1]]
+        for p, dt in legs:
+            if p == 'go':
+                st['trip'] = {'spot': spot, 'done': False}
+            elif p == 'done':
+                st['trip'] and st['trip'].update(done=True)
+            else:
+                t += dt
+                still, held, _ = W.progress_due(st, w, (0, gain(n)[0], p, gain(n)[1]), t)
+                if still or held:
+                    return round(t / 60), held, n
+        n += 1
+    return None, False, n
+
+
+_got = _loop()
+ok(_got[0] is not None and 15 <= _got[0] <= 30 and _got[2] == 2, 'the same trip over and over: stuck after 15 minutes at the spot: %s' % (_got,))
+eq(_loop(gain=lambda n: (78 + n, 0))[0], None, 'a level between two trips: it goes on')
+eq(_loop(gain=lambda n: (78, n))[0], None, 'a kill credit too')
+eq(_loop(walk_on=True)[0], None, 'and a spot farther on its way')
+_got = _loop(hang=True)
+ok(_got[2] == 0 and _got[0] <= 25, 'stuck at the shop: found by the clocks of the trip: %s' % (_got,))
+_st = {'trip': None}
+try:
+    asyncio.run(W.town_trip(SimpleNamespace(bot=SimpleNamespace(last_pos=(1, 2, 7))), None, _st, {}, {}, {}))
+except Exception:
+    pass
+eq(_st['trip'], {'spot': (1, 2, 7), 'done': True}, 'town_trip tells the watch where it left, and that it is over, whatever happened on it')
+
+
 # O1300: the potions a melee class sets out with and leaves the pack with
 _even = lambda n, secs, now=1000.0: [now - secs + (i + 1) * secs / n for i in range(n)]   # noqa: E731
 eq([round(_TC.drink_rate(t, 1000.0), 1) for t in (None, _even(14, 60), _even(70, 300), _even(25, 60, 900.0))], [0, 14, 15, 5], 'potions a minute: the worse of one and five minutes')

@@ -1109,6 +1109,15 @@ async def seal_home(io, ex, state, t, shop, record, held, far=None):
 
 
 async def town_trip(io, ex, state, t, shop, record, held=None):
+    """_town_trip, told to the stuck watch (progress_due)"""
+    trip = state['trip'] = {'spot': getattr(bot_of(io), 'last_pos', None), 'done': False}
+    try:
+        return await _town_trip(io, ex, state, t, shop, record, held)
+    finally:
+        trip['done'] = True
+
+
+async def _town_trip(io, ex, state, t, shop, record, held=None):
     """camp_supplies with the way there and back of a player: by the Town Portal and back through it, else by a waypoint, else on foot. A bot whose
     portal did not open and whose potions do not pay for the walk buys nothing and goes on (record['before'] is what it holds)"""
     if not shop.get('portal'):
@@ -3639,6 +3648,40 @@ def stuck_due(watch, marks, now, stuck=STORY_STUCK):
     return now - watch['at'] >= stuck
 
 
+def progress_due(state, watch, marks, now, stuck=STORY_STUCK):
+    """O1326: (stuck_due, held_due, since when) of a story bot. A trip to the shop (town_trip) and the way back to the spot it left are no progress
+    toward the target: the clocks of the spot stop and go on when it is back, else the same trip over and over kept a walk alive for good. The trip
+    has clocks of its own, so a bot stuck on it is found as before. A target done, a level or a kill credit ends the trip here"""
+    trip, spot, gating = state.get('trip'), marks[2], bool(state.get('gating'))
+    if trip is not watch.get('trip'):
+        _trip_over(watch, now)
+        if trip and (marks[1] or 0) > (watch.get('trip_level') or marks[1] or 0):
+            watch.pop('held', None)   # a level between two trips is progress; on one spot without a trip it is none (held_due)
+        watch.update(trip=trip, left=now, gains=marks, away={}, trip_level=max(marks[1] or 0, watch.get('trip_level') or 0))
+    if trip:
+        old = watch['gains']
+        gained = marks[0] != old[0] or (marks[1] or 0) > (old[1] or 0) or marks[3] > old[3]
+        back = trip['done'] and (not trip['spot'] or spot and spot[2] == trip['spot'][2] and cheb(spot, trip['spot']) <= HELD_TILES)
+        if gained or back:
+            _trip_over(watch, now)
+            state['trip'] = None
+        else:
+            watch = watch['away']
+    still = stuck_due(watch, marks, now, stuck)
+    held = held_due(watch, marks, now, gating, stuck) and not still
+    return still, held, watch['held'][2] if held else watch['at']
+
+
+def _trip_over(watch, now):
+    if watch.get('trip'):
+        away = now - watch['left']
+        if 'at' in watch:
+            watch['at'] += away
+        if watch.get('held'):
+            watch['held'] = watch['held'][:2] + (watch['held'][2] + away,)
+    watch['trip'] = None
+
+
 async def story_open(io, state, act):
     """a bot set at story act `act` > 0: `!tester campaign act N` (TEST ONLY) marks the acts before as done, so their gates let it
     through; True when the helper did it (act 0: nothing to mark)"""
@@ -3723,13 +3766,12 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
     watch = {}
     while not task.done():
         marks = story_marks(state, io)
-        still = stuck_due(watch, marks, io.now(), stuck)
-        held = held_due(watch, marks, io.now(), bool(state.get('gating')), stuck) and not still
+        still, held, since = progress_due(state, watch, marks, io.now(), stuck)
         timed_out = still or held
         # run.json's live view (testers.py worldwalk_setup links it as run['story_progress'][bot]): small, saved every few seconds
         state.setdefault('progress', {}).update(rows=marks[0], ok=sum(1 for r in state['rows'] if r['result'] == 'ok'),
                                                 planned=state.get('planned'), current=state.get('current'), level=marks[1],
-                                                at=list(marks[2]) if marks[2] else None, since=round(io.now() - watch.get('at', io.now())))
+                                                at=list(marks[2]) if marks[2] else None, since=round(io.now() - since))
         if timed_out:
             task.cancel()
             try:
@@ -3746,7 +3788,7 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
                          'supplies': state.pop('pending_supplies', {})}
                 extra.update(route_report(state, name))
                 row(state, t, 'fail', 'stuck: %s in %d min at %s' % ('no way made' if held else 'no progress', stuck // 60, ','.join(map(str, at)) if at else '?'),
-                    name, io.now() - (watch['held'][2] if held else watch['at']), extra=extra)
+                    name, io.now() - since, extra=extra)
             state.setdefault('stuck', []).append({'key': state.get('current'), 'at': list(at) if at else None})
             return 'stuck'
         t0 = io.now()
