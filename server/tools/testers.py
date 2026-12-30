@@ -2016,8 +2016,6 @@ class ExploreIO(JourneyIO):
         taken = TC.hit_rate(bot, now)
         hard = TC.hard_hit(taken, getattr(bot, 'health', None), getattr(bot, 'health_max', None), level)
         self.losing = TC.still_losing(self.losing, hard, None if self.foes_now() is None else self.foes_on(), taken, level, getattr(bot, 'health_max', None))
-        if not self.losing:
-            bot.stepped_back = False
         return self.losing
 
     losing = False   # hard_hit of a melee class, with its memory (TC.still_losing)
@@ -2232,7 +2230,6 @@ class ExploreIO(JourneyIO):
                 taken.extend(extra[:more])
                 gone += more
             if gone:
-                bot.stepped_back = lost   # TC.doomed
                 self.retreat_fail_until = 0.0
                 started = self.now()
                 interrupted = False
@@ -2242,8 +2239,6 @@ class ExploreIO(JourneyIO):
                         # A stop on supplies or a flee supersedes the wait. When
                         # the shield lapses, replan from safety instead of waiting
                         # for a mana refill and replaying the trail into the pack.
-                        if self.story() and TC.overrun(self.now() - started, getattr(bot, 'health', None), self.foes_on(), self.hard_hit()):
-                            bot.overrun_at, bot.overrun_why = self.now(), 'overrun'   # keep_alive flees: more rest here is death
                         if TWW.fled_since(self, started) or (
                                 self.story() and getattr(bot, 'shield_lapsed', False)
                                 and not self.under_attack() and TC.foot_rested('health', getattr(bot, 'health', None), None, None)):
@@ -3239,7 +3234,10 @@ class TesterBot(LT.Bot):
     def own_flee(self, why, now):
         """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
         at most and the bot fights on, retreats and drinks. -> the reason, or None when it stays"""
-        if self.in_raid or (self.back_at and not self.stay) or self.ready.get('flee', 0) > now:
+        if self.in_raid or (self.back_at and not self.stay):
+            return None
+        if self.ready.get('flee', 0) > now:
+            self.own_skipped = getattr(self, 'own_skipped', 0) + (TWW.OWN_FLEE[0] == 'note')   # O1314: beats that said go within the 30 s of a note
             return None
         if TWW.OWN_FLEE[0] != 'note':
             self.own_flees = getattr(self, 'own_flees', 0) + 1
@@ -3249,6 +3247,12 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'do', 'last-resort flee noted, not done, at %d %% health%s (%s; %s)' % (
             self.health, ' at %s,%s,%s' % tuple(self.last_pos) if getattr(self, 'last_pos', None) else '', why, TC.flee_numbers(self, now, TWW.health_potions_left(self))))
         return None
+
+    def low_watch(self, now, lost=False, dead=False):
+        """O1314: TC.low_push for this bot, a line when a stay under FLEE_AT percent ended"""
+        self.low_rec, line = TC.low_push(self.low_rec, now, self.health, lost, dead)
+        if line:
+            self.results.log(self, 'do', line)
 
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
@@ -3311,7 +3315,7 @@ class TesterBot(LT.Bot):
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
-        self.mana_hist, self.hits, self.shield_lapsed = [], [], False   # O1010: a new login, a new fight record
+        self.mana_hist, self.hits, self.cures, self.shield_lapsed = [], [], [], False   # O1010: a new login, a new fight record
         self.clock = clock
         if getattr(self, 'idle_watch', None) is not None:
             self.idle_watch.reset(time.monotonic())   # O803: the login is no stand
@@ -3529,6 +3533,7 @@ class TesterBot(LT.Bot):
                 before, self.health = self.health, m.group(1)[0]
                 seen_at, self.health_at = self.health_at, time.monotonic()
                 self.health_hist = TC.health_push(self.health_hist or [], self.health_at, self.health)   # O800: the fall the flee rule measures
+                self.cures = TC.cure_push(self.cures, self.health_at, before if seen_at is not None else None, self.health, self.health_max)   # O1314
                 rule = TC.health_anomaly(before, self.health, False,
                                          None if seen_at is None else self.health_at - seen_at, seen_at is not None)
                 if rule:
@@ -3614,10 +3619,9 @@ class TesterBot(LT.Bot):
     shield_sent = None   # O983: the monotonic time of the last shield cast not yet confirmed by its words
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
-    stepped_back = False   # O1266: it stepped back in the fight it is losing (TC.doomed)
     look_from = 0.0     # a look at the monsters from before this time was of another place (a flee, a teleport): TC.aimed_here
-    overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
-    overrun_why = 'overrun'   # ... and the rule that said so: 'overrun', 'doomed' or 'shield lost'
+    cures = None        # O1314: what its health rose by, and when (TC.cure_push)
+    low_rec = None      # O1314: its stays under 40 % health (TC.low_push)
     pack_rec = None     # O1266: TC.pack_push
     falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
     hits = None   # O1010: the damage lines of the last half minute (TC.hit_push): the flee line names who hit and how hard
@@ -3652,6 +3656,8 @@ class TesterBot(LT.Bot):
         if self.died:
             return
         self.died = self.after_death = True
+        if self.low_rec:
+            self.low_watch(time.monotonic(), dead=True)
         self.held = False   # O992: a death ends the check's hold (raid_mode skips a dead bot); the check run again holds it again
         if isinstance(getattr(self, 'ready', None), dict):
             self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
@@ -4258,25 +4264,22 @@ class TesterBot(LT.Bot):
         if continuous and getattr(self.args, 'only', None) == 'story':
             self.aim_story(foes)
         story, on = continuous and getattr(self.args, 'only', None) == 'story', 0
-        mana_first, potion_at = False, 0
+        mana_first, potion_at, lost = False, 0, False
         if story:
             on = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
             taken = TC.fight_rates(self, now)[0]
             pot_level = TC.potion_level(self.helper.get('info'), self.level)
             mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
                 self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
-            if self.mana_role() == 'melee' and TC.doomed(TC.hit_rate(self, now), self.health, self.health_max, pot_level, on, self.stepped_back,
-                                                             taken, TWW.health_potions_left(self)):
-                self.overrun_at, self.overrun_why = now, 'doomed'
+            lost = TC.losing(*TC.net_loss(self, now), self.health, self.health_max, self.mana if self.mana_role() == 'shield' and self.shield_on() else 0)
             if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
                 potion_at = TC.empty_shield_potion_at(self.health_max, pot_level)
-                if TC.shield_lost(TC.hit_rate(self, now), self.health, self.health_max, self.mana, self.mana_max, pot_level, on):
-                    self.overrun_at, self.overrun_why = now, 'shield lost'
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
                 f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes,
                 TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))
             if line:
                 self.results.log(self, 'do', line)
+            self.low_watch(now, lost)
         if story and TWW.OWN_GOLD[0]:
             self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
@@ -4337,7 +4340,7 @@ class TesterBot(LT.Bot):
         aimed = not story or TC.aimed_here(on, self.foes_at if foes is not None else None, self.look_from)
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
                                  fight and aimed and TC.hit_lately(now, self.hit_at, fled),
-                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
+                                 lost, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
         if last and TWW.OWN_GOLD[0]:
             last = self.own_flee(last, now)
         if last:
@@ -4352,6 +4355,7 @@ class TesterBot(LT.Bot):
             self.say('!tester ' + cmd + (' flee' if last and cmd == 'town' and TWW.OWN_GOLD[0] else ''))   # O1311: the one teleport its lock lets through
             self.flee_log.append((now, self.health, cmd))
             del self.flee_log[:-20]
+            seen = TC.flee_numbers(self, now, TWW.health_potions_left(self)) if last else ''   # before its window is emptied
             self.look_from = now + TC.FLEE_LOOK   # until the server says it arrived (the answer of the command): what comes before is the old place
             self.ready['flee'] = now + 30
             self.retreat_boxed = None
@@ -4370,7 +4374,7 @@ class TesterBot(LT.Bot):
             hs = TC.hit_summary(getattr(self, 'hits', None), now)   # O1010: who hit it and how hard (live ltww6 had no word of it)
             at = ' at %s,%s,%s' % tuple(self.last_pos) if continuous and getattr(self, 'last_pos', None) else ''
             if last:   # O1266: the numbers the rule saw
-                hs += '; ' + TC.flee_numbers(self, now, TWW.health_potions_left(self))
+                hs += '; ' + seen
             self.results.log(self, 'do', 'flee at %d %% health%s (%s%s; %s)%s' % (self.health, at, why, mp, hs, '' if cmd == 'town' else ': ' + cmd))
             return
         if self.shield_sent is not None and now - self.shield_sent > TC.SHIELD_HEARD:
@@ -11451,7 +11455,8 @@ def worldwalk_end(bots, results):
         tally = getattr(bot, 'tally', None) or {}
         extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)],
-                 'flask_sent': [tally.get('flask:health', 0), tally.get('flask:mana', 0)]} if bot is not None else None
+                 'flask_sent': [tally.get('flask:health', 0), tally.get('flask:mana', 0)],
+                 'low': {k: n for k, n in (getattr(bot, 'low_rec', None) or {}).items() if k != 'open'}} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
             extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end

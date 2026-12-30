@@ -877,7 +877,10 @@ def moved_to(io, at):
     """the bot travelled: the trail and the waits of where it was are over"""
     if hasattr(io, 'forget_fight'):
         io.forget_fight()
-    bot_of(io).last_pos = at
+    bot = bot_of(io)
+    if TC.teleported(getattr(bot, 'last_pos', None), at):
+        bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1314: the damage of the old place is over
+    bot.last_pos = at
 
 
 def travel_no(state, what, why, finding=False):
@@ -1350,7 +1353,7 @@ def own_books(bot):
            'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
            'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
-           'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0),
+           'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
            'came': [list(r) for r in purse.get('came') or []], 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
@@ -1391,11 +1394,11 @@ def own_text(b):
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
-    lock = 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done. %s' % (
+    lock = 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done (%d more beats of it within 30 s of a note). %s' % (
         ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none',
         ', '.join('%d %s to %s' % (n, line, src) for line, src, n in sorted(b.get('went') or [])) or 'none', ', '.join('%d %s' % (n, what) for what, n in sorted((b.get('gone') or {}).items())) or 'none',
         ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
-        b.get('flees') or 0, b.get('flees_noted') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
+        b.get('flees') or 0, b.get('flees_noted') or 0, b.get('flees_skipped') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
@@ -3518,10 +3521,12 @@ def zone_text(zones):
 def flee_text(v):
     """the flees and the attempts of a story_fold entry, and where they were (zone_counts); a story that came through with a flee says so"""
     n = v.get('flees') or 0
-    zones = zone_text(v.get('zones'))
+    zones, low = zone_text(v.get('zones')), v.get('low') or {}
+    under = '. Under %d %% health %d time(s): 30 s on it lived %d, died %d; the flee rule said go in %d' % (
+        TC.FLEE_AT, low['n'], low['lived'], low['died'], low['losing']) if low.get('n') else ''   # O1314
     return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)%s' % (
         'THROUGH ONLY AFTER A FLEE: ' if v.get('done') and n else '', n, v.get('flee_retries') or 0, v.get('death_retries') or 0,
-        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), '. By zone: ' + zones if zones else '')
+        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), under + ('. By zone: ' + zones if zones else ''))
 
 
 def fold_walk(state, io, t):

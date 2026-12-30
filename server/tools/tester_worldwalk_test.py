@@ -2226,7 +2226,7 @@ try:
     eq(W.own_faults({'own_gold': _wb}), ['100 health potions with no source in the game (100 at level 61, minute 60.5)', '100 mana potions with no source in the game (100 at level 61, minute 60.5)'], 'the 100/100 is named')
     _st = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {'Tester Aab': {'own_gold': _wb}}}
     eq(W.verdict(_st)[0], 'FAIL', 'and fails the run'), ok('100 health potions with no source' in W.verdict(_st)[1][0], W.verdict(_st)[1][0])
-    ok('Potions by source: 50 health from newplayer. Potions out by script, drinks apart: none. Out with no script seen: none. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done. NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
+    ok('Potions by source: 50 health from newplayer. Potions out by script, drinks apart: none. Out with no script seen: none. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done (0 more beats of it within 30 s of a note). NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
     _w.own_flees, _w.purse = 1, dict(_t1, came=[], odd=[], went=[], gone={})
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_w)
     eq(W.verdict(_st), ('FAIL', ['Tester Aab: finished with an emergency exit: 1 last-resort flee(s) by the helper, which no player has']), 'a flee: not on what a player has')
@@ -3606,8 +3606,8 @@ try:
        'no second last-resort flee without a hit since the first')
     # O1308: on its own gold a lack of potions is no reason to flee; every other reason is as before
     eq([_TC.foot_last_flee(*a, own=o) for o in (False, True) for a in (
-        (False, 10, True), (False, 0, True), (True, 0, True), (False, 0, True, True), (False, 0, True, 'doomed'), (False, 0, True, 'shield_lost'))],
-       ['potions', 'potions', 'boxed', 'overrun', 'doomed', 'shield_lost', None, None, 'boxed', 'overrun', 'doomed', 'shield_lost'], 'own gold: only potions goes')
+        (False, 10, True), (False, 0, True), (True, 0, True), (False, 0, True, True))],
+       ['potions', 'potions', 'boxed', 'losing', None, None, 'boxed', 'losing'], 'own gold: only potions goes')
 
     # PR #816 review: keep_alive on the foot campaign end to end
     class _KA:
@@ -3645,16 +3645,22 @@ try:
     _kb.hit_at, _kb.back_at = 349.5, None
     _kb.keep_alive(350.0)
     eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
+    def _lose(at, lose, here=None):
+        """O1314: damage lines of ten seconds that end its health (or none), no cure"""
+        _kb.health_max, _kb.cures = 1000, []
+        _kb.hits = [(at - n - 0.1, 200, 'Troll') for n in range(9)] if lose else []
+        if here is not None:
+            _kb.look_from = here
     # O1308: the same fight at 10 and at 0 potions, then a loss, without and with own gold
     try:
         for _own, _t0 in ((False, 400.0), (True, 700.0)):
             W.OWN_GOLD[0] = _own
             for _n, (_left, _why, _want) in enumerate(((10, None, None if _own else 'potions'), (0, None, None if _own else 'potions'),
-                                                       (10, 'doomed', 'doomed'), (10, 'shield_lost', 'shield_lost'), (10, True, 'overrun'))):
+                                                       (10, 'losing', 'losing'))):
                 _at = _t0 + 50 * _n
-                _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, 60, _at - 0.5, {'potions': {'health': 266}}
+                _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, 45, _at - 0.5, {'potions': {'health': 266}}
                 _kb.potion_read = (_left, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
-                _kb.overrun_at, _kb.overrun_why = (_at, _why) if _why else (None, None)
+                _lose(_at, _why)
                 _aims(_at, 1)
                 _before = _said.count('!tester town' + (' flee' if _own else ''))
                 _kb.keep_alive(_at)
@@ -3662,22 +3668,25 @@ try:
                    'keep_alive, own gold %s, %d health potions, losing: %s' % (_own, _left, _why))
         # O1311: on its own gold the flee asks for the one teleport the lock lets through and is counted; with --own-flee note it is only written down
         W.OWN_GOLD[0] = True
-        for _t, _mode, _want in ((1100.0, 'act', (1, 'doomed', 0)), (1200.0, 'note', (0, None, 1))):
+        for _t, _mode, _want in ((1100.0, 'act', (1, 'losing', 0)), (1200.0, 'note', (0, None, 1))):
             W.OWN_FLEE[0] = _mode
-            _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.own_noted = None, None, 60, _t - 0.5, 0
-            _kb.overrun_at, _kb.overrun_why = _t, 'doomed'
+            _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.own_noted = None, None, 45, _t - 0.5, 0
+            _lose(_t, True)
+            _kb.own_skipped = 0
             _aims(_t, 1)
             _before = _said.count('!tester town flee')
             _kb.keep_alive(_t), _kb.keep_alive(_t + 1)
+            eq(_kb.own_skipped, int(_mode == 'note'), 'O1314: a beat within the 30 s of a note is counted, ' + _mode)
             eq((_said.count('!tester town flee') - _before, (_kb.last_resort or (0, None))[1], _kb.own_noted), _want, 'own gold, --own-flee ' + _mode)
         W.OWN_FLEE[0] = 'act'
+        _lose(0, False)
         # run 52625624406, Act VI, the Warrior from 23:46:30: the flee in the fight at 10 potions, then a burn of 15, 11, 8, 5 and 2 a second in the temple
         W.OWN_GOLD[0] = False
         _tally = lambda: (getattr(_kb, 'tally', None) or {}).get('potion:health', 0)
 
         def _beat(at, left, health, aims, look=True):
             _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, health, at - 0.5, {'potions': {'health': 266}}
-            _kb.potion_read, _kb.overrun_at = (left, _tally()), None
+            _kb.potion_read = (left, _tally())
             if look:
                 _aims(at, aims)
             _was = _said.count('!tester town')
@@ -3705,7 +3714,8 @@ try:
                 return _said.count('!tester town') - _was
 
             def _again():   # the temple rest is over, the next walk (to the shop) begins
-                _kb.last_resort, _kb.back_at, _kb.flee_check, _kb.overrun_at = None, None, None, None
+                _kb.last_resort, _kb.back_at, _kb.flee_check = None, None, None
+                _lose(0, False)
             _again()
             _kb.flee_log, _kb.look_from, _kb.helper = [], 0.0, {'info': {'potions': {'health': 266}}}
             eq(_late(3000.0, 7, 77), 0, 'QA: damage, seven potions and no look at all: no flee')
@@ -3721,10 +3731,15 @@ try:
             _again()
             eq(_late(3080.5, 7, 77), 0, 'QA: 30 s on, the burn, seven potions, no newer look: no second flee')
             eq((_kb.last_resort, W.last_resort(_kb)), (None, None), 'so nothing halts the walk to the shop')
-            for _why in ('doomed', 'shield lost', 'overrun'):
-                _again()
-                _kb.ready['flee'], _kb.overrun_at, _kb.overrun_why = 0, 3080.6, _why
-                eq((_late(3080.6, 7, 77), _kb.last_resort[1]), (1, _why), 'the other rules ask for no look: ' + _why)
+            _again()
+            _kb.ready['flee'] = 0
+            _lose(3080.6, True)
+            eq((_late(3080.6, 7, 45), _kb.last_resort[1]), (1, 'losing'), 'the net loss asks for no look')
+            _again()
+            _lose(3080.6, True, 3080.7)
+            _kb.ready['flee'] = 0
+            eq(_late(3080.8, 7, 45), 0, 'O1314: the damage of the place it left counts no more')
+            _kb.look_from = 3051.2
             _again()
             _kb.ready['flee'], _kb.retreat_boxed = 0, {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 3080.0, 'last': 3081.0}
             eq((_late(3081.0, 7, 77), _kb.last_resort[1]), (1, 'boxed'), 'nor does boxed')
@@ -6405,9 +6420,7 @@ _seventeen = [_foe(i, 4) for i in range(17)]
 eq([_TC.story_retreat_due('melee', 100, 20, 100, _seventeen, True, h) for h in (True, False)], ['pack', None],
    'at full health it steps back from 17 that win, and fights 17 that do not')
 eq([_TC.rest_over('pack', 96, 20, 100, 'melee', True, 17, h) for h in (True, False)], [False, True], 'no way back into a pack that wins')
-eq([_TC.overrun(*a) for a in ((3.0, 50, 21, True), (2.0, 27, 21, True), (3.0, 51, 21, True), (3.0, 30, 7, True), (3.0, 30, 21, False), (3.0, None, 21, True))],
-   [True, False, False, False, False, False], 'overrun: rested, still under half, a swarm on it and losing')
-eq([_TC.foot_last_flee(False, 170, True, x) for x in (True, 'doomed', False)], ['overrun', 'doomed', None], 'the flee has its reason, so the report counts it')
+eq([_TC.foot_last_flee(False, 170, True, x) for x in (True, False)], ['losing', None], 'the flee has its reason, so the report counts it')
 _rot = [{'group': 'support', 'mana': 5}, {'group': 'attack', 'mana': 30, 't5': 5.0}, {'group': 'attack', 'mana': 20, 't5': 3.0}, {'group': 'attack', 'mana': 10, 't5': 1.0}]
 eq((_TC.area_cost(_rot, {'mana': 20}), _TC.area_cost(_rot[3:], None)), (40, None), 'the cheapest area attack and one heal')
 eq([_TC.melee_mana_first(*a) for a in ((100, 556, 95.4, 32, 40, 17), (56, 556, 95.4, 32, 40, 17), (80, 556, 148.0, 32, 40, 24), (100, 556, 95.4, 40, 40, 17),
@@ -6443,8 +6456,6 @@ class _Varn(_Chaser):
         self.rest_flags = getattr(self, 'rest_flags', set()) | {getattr(self.bot, 'falling_back', None)}
         self.hit()
         self.health = max(1, min(100, self.health + 100.0 * (self.heal - self.rate) * seconds / self.health_max))
-        if self.overrun_at is not None:
-            self.last_resort = (self.clock, 'overrun')   # keep_alive's beat
 
     def moved(self):
         super().moved()
@@ -6457,7 +6468,7 @@ class _Varn(_Chaser):
 
 def _varn(**over):
     c = _Varn()
-    c.overrun_at, c.last_resort, c.mana, c.regen, c.trail, c.step_events = None, None, 4, 0, [(1, 0)] * 6, {}
+    c.last_resort, c.mana, c.regen, c.trail, c.step_events = None, 4, 0, [(1, 0)] * 6, {}
     for k, v in over.items():
         setattr(c, k, v)
     c.hit()
@@ -6469,16 +6480,12 @@ _c = _varn(foes=17)
 eq((asyncio.run(_c.retreat_if_due()), _c.retreat_notes[0]['why'], _c.retreat_notes[0]['back']), (True, 'pack', 0),
    '17 monsters, 95 a second, 100 % health: it steps back and does not walk into them again')
 eq((_c.rest_flags, _c.bot.falling_back), ({True}, False), 'its rest counts as retreat in the minute record, the time after it does not')
-eq(_c.overrun_at, None, '... and its potions hold it there: no flee')
-_c = _varn(foes=21, health=45, rate=145.0, heal=110.0)
-_t0 = _c.clock
-eq((asyncio.run(_c.retreat_if_due()), _c.overrun_at is not None, _c.clock - _t0 < 10), (True, True, True), '21 monsters, 145 a second, 45 %: it leaves in seconds, not after 29')
 _c = _varn(foes=27, rate=4.0, heal=4.0)
 eq((asyncio.run(_c.retreat_if_due()), getattr(_c, 'retreat_notes', [])), (False, []), '27 archers at 4 damage a second: it fights on, no step back')
 _c = _varn(foes=27, rate=4.0, heal=4.0, health=70)
 asyncio.run(_c.retreat_if_due())
 _c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
-eq((_c.pressing(), _c.overrun_at), (True, None), '... and it presses on through them (the loop O1266 ended)')
+eq(_c.pressing(), True, '... and it presses on through them (the loop O1266 ended)')
 _c = _varn(foes=17)
 _c.retreat_spots = [(_c.clock, _c.server_pos)] * 3
 eq(_c.pressing(), False, 'it does not walk on with a pack behind it that wins: that is how the pack grew')
@@ -6504,64 +6511,45 @@ for _rate, _hp, _did in ((92.0, 90, True), (4.0, 70, False)):
     _c = _varn(foes=15, health=_hp, rate=_rate, heal=_rate, health_max=587, level=27)
     _c.retreat_times = [_c.clock - 60, _c.clock - 20]
     eq(asyncio.run(_c.retreat_if_due()), _did, 'a third retreat in 90 s at %d damage a second: %s' % (_rate, _did))
-# 3: it leaves while it still can: more damage than its potion can heal, and less than a flee's time left. The two deaths, and the same at other levels
-eq([_TC.doomed(*a) for a in (
-    (145.0, 84, 556, 25, 24, True), (174.0, 89, 587, 27, 18, True), (174.0, 100, 587, 27, 18, False), (174.0, 50, 587, 27, 18, False),
-    (130.0, 40, 587, 27, 18, True), (174.0, 89, 587, 27, 7, True), (174.0, 89, 1500, 60, 18, True), (330.0, 89, 1500, 60, 18, True), (300.0, 100, 4000, 80, 18, True),
-    (5.0, 60, 587, 27, 30, True), (None, 60, 587, 27, 30, True))],
-   [False, True, False, True, False, False, False, True, False, False, False], 'doomed: by the cure of its level and its own health')
-# over half its health a peak of 3 s is no lost fight while its potions last: flees 2 and 3 of the Warrior of 2026-12-29 (89 and 73 a second in 10 s; the
-# peak and the most health are not in the log: 160 and 700, 720 stand in), its death of 00:27:13 (173.8 in 10 s) and the same three at half health
-eq([_TC.doomed(*a) for a in ((160.0, 64, 700, 33, 13, True, 89.0, 200), (160.0, 74, 720, 35, 14, True, 73.0, 200), (173.8, 89, 587, 27, 18, True, 173.8, 276),
-                             (160.0, 50, 700, 33, 13, True, 89.0, 200), (160.0, 64, 700, 33, 13, True, 89.0, 54), (160.0, 64, 700, 33, 13, True, 89.0, 55),
-                             (160.0, 64, 700, 33, 13, True, 89.0, None))], [False, False, True, True, True, False, True], 'doomed: the mean over half its health')
-
-
-# ... and a peak over DOOM_PEAK times the cure is one all the same (1.1 times 152.4 at level 27) when its health lasts under DOOM_LAST seconds of it
-eq([_TC.doomed(p, 80, 587, 27, 18, True, 73.0, 276) for p in (160.0, 167.0, 168.0, 200.0)], [False, False, True, True], 'doomed: a peak over 1.1 times the cure')
-# O1300: the flee of 10:24 that ended the Warrior's story (level 36, 692 of 824 health = 3.8 s of a peak of 182.7, cure 158.8, mean 114.2, 304 potions)
-# stays; the same with under 3 s of health flees; so do a peak over 1.3 times the cure, half health and a bag that does not last
-eq([_TC.doomed(p, h, 824, 36, 28, True, m, n) for p, h, m, n in (
-    (182.7, 84, 114.2, 304), (182.7, 66, 114.2, 304), (182.7, 67, 114.2, 304), (207.0, 84, 114.2, 304), (182.7, 50, 114.2, 304), (182.7, 84, 160.0, 304),
-    (182.7, 84, 114.2, 54))], [False, True, False, True, True, True, True], 'doomed: up to 1.3 times the cure while its health lasts 3 s')
-
-
-def _nest(rate, new, health=0.89 * 587, most=587, level=27, before=80.9):
-    """a nest that wakes at 0 s (`before` to `rate` a second), a potion every POTION_EVERY: (seconds to the flee, health left half a
-    second later: the three flees of that run stood in the temple within the second of their line)"""
-    size, t, drink = _TC.potion_size(level, most), 0.0, 0.0
-    while t < 60 and health > 0:
-        t += 0.25
-        health -= rate * 0.25
-        if t >= drink and health < 0.8 * most:
-            health, drink = min(most, health + size), t + _TC.POTION_EVERY
-        peak, mean = (before + (rate - before) * min(1.0, t / w) for w in (_TC.FLEE_RATE_WINDOW, _TC.HIT_WINDOW))
-        if _TC.doomed(max(peak, mean), 100 * health / most, most, level, 18, True, *((mean, 276) if new else ())):
-            return t, round(health - rate / 2)
-    return None, round(health)
-
-
-for _rate, _late in ((174.0, 0.5), (200.0, 0.25), (220.0, 0.25), (260.0, 0.25), (300.0, 0.25)):
-    _old, _new = _nest(_rate, False), _nest(_rate, True)
-    ok(_new[0] is not None and _new[0] - _old[0] <= _late, 'the nest at %d a second: at most %s s later than by the peak alone (%s, before %s)' % (_rate, _late, _new, _old))
-    ok(_new[0] is not None and _new[1] > 0, 'the nest at %d a second: it leaves alive (%s, before %s)' % (_rate, _new, _old))
+# 3, O1314: one rule for every class, under half its health and by the net loss of 10 s, no peak: (damage, cure, health, most health, shield) -> go
+eq([_TC.losing(*a) for a in ((145.0, 0.0, 49, 556), (145.0, 0.0, 50, 556), (145.0, 121.0, 45, 556), (145.0, 119.0, 45, 556), (145.0, 145.0, 10, 556), (145.0, 200.0, 5, 556),
+                             (145.0, 60.0, 45, 2000), (277.0, 0.0, 45, 728, 2562), (277.0, 0.0, 45, 728, 2000), (None, 0.0, 30, 556), (145.0, 0.0, None, 556),
+                             (145.0, 0.0, 30, None), (145.0, 0.0, 0, 556))],
+   [True, False, False, True, False, False, False, False, True, False, False, False, False], 'losing: the net loss ends it within 10 s, the mana of a shield first')
+_nb = SimpleNamespace(hits=[(100.0 - n, 100, 'Troll') for n in range(10)], cures=[(95.0, 300.0), (99.0, 200.0), (80.0, 999.0)], look_from=0.0)
+eq(_TC.net_loss(_nb, 100.5), (100.0, 50.0), 'the damage and the cure as they landed, of the last 10 s')
+_nb.look_from = 96.5
+eq(_TC.net_loss(_nb, 100.5), (40.0, 20.0), 'only since it stands here')
+_cu = None
+for _t, _b, _h in ((1.0, 40, 60), (2.0, 60, 50), (3.0, None, 100), (4.0, 50, 55), (33.5, 55, 56)):
+    _cu = _TC.cure_push(_cu, _t, _b, _h, 1000)
+eq([(t, round(n)) for t, n in _cu], [(4.0, 50), (33.5, 10)], 'only what the health rose by; the first look and the old ones go')
+# the stays under 40 %: counted, never acted on; a second dip within the 30 s is the same stay
+_lr, _said1314 = None, []
+for _t, _h, _l, _d in ((0.0, 80, False, False), (1.0, 40, False, False), (2.0, 39, False, False), (10.0, 29, True, False), (12.0, 70, False, False), (20.0, 35, True, False),
+                       (32.0, 90, False, False), (40.0, 90, False, False), (50.0, 20, False, False), (55.0, 20, False, True), (60.0, 100, False, False), (70.0, 12, False, False)):
+    _lr, _li = _TC.low_push(_lr, _t, _h, _l, _d)
+    _said1314 += [_li] if _li else []
+eq((_lr['n'], _lr['lived'], _lr['died'], _lr['losing'], _lr['open']['least']), (3, 1, 1, 1, 12), 'three stays: one lived, one died, one goes on')
+eq(_said1314, ['under 40 % health: lived 30 s on, least 29 %, at 90 %; the flee rule said go', 'under 40 % health: died 5 s on, least 20 %, at 0 %; the flee rule said stay'], 'a line for each')
+ok('. Under 40 % health 3 time(s): 30 s on it lived 1, died 1; the flee rule said go in 1' in W.flee_text({'low': {k: _lr[k] for k in ('n', 'lived', 'died', 'losing')}}), 'the report has them')
+ok('Under' not in W.flee_text({}), 'none: no word of it')
+_mv = SimpleNamespace(bot=SimpleNamespace(last_pos=(1000, 1000, 7), look_from=0.0), now=lambda: 50.0)
+W.moved_to(_mv, (1003, 1000, 7))
+eq(_mv.bot.look_from, 0.0, 'a few tiles: the same place')
+W.moved_to(_mv, (2000, 1000, 7))
+eq((_mv.bot.look_from, _mv.bot.last_pos), (50.0, (2000, 1000, 7)), 'a waypoint: the damage of the old place is over')
 # the real cure (potions_config.lua amount): the Warrior of both deaths and the Ranger of 00:31:49
 eq([round(_TC.potion_heal(*a), 1) for a in ((26, 572), (27, 587), (46, 690), (60, 1500), (27,))], [152.0, 152.4, 155.2, 320.5, 136.4], 'health a second by potion')
-eq(_TC.overrun(3.0, 50, 21, _TC.hard_hit(145.0, 50, 572, 26)), True, 'the first death: 145 a second is under the cure of 152, its lost rest sends it home')
 # 4: out of the reach of a nest: a lost fight walks back a second section of its trail while the pack is on it, another fight one
 for _rate, _steps in ((92.0, 24), (60.0, 12)):
     _c = _varn(foes=15, health=54, rate=_rate, heal=_rate, health_max=2000, level=27, trail=[(1, 0)] * 24)
     _c.losing = _rate > 90
     asyncio.run(_c.retreat_if_due())
-    eq((_c.walk_retreats[0]['steps'], _c.walk_retreats[0]['lost'], _c.stepped_back), (_steps, _rate > 90, _rate > 90), 'back %d tiles at %d a second' % (_steps, _rate))
+    eq((_c.walk_retreats[0]['steps'], _c.walk_retreats[0]['lost']), (_steps, _rate > 90), 'back %d tiles at %d a second' % (_steps, _rate))
 # the big pack that does little keeps its fight: 30 archers at 5 a second, for a minute
 _c = _varn(foes=30, rate=5.4, heal=5.4, health_max=520, level=21)
-eq((_c.hard_hit(), asyncio.run(_c.retreat_if_due()), _TC.doomed(5.4, 100, 520, 21, 30, True)), (False, False, False), '30 archers of the 00:07 look: it fights')
-# the Ranger, 00:31:37 to 00:31:49: 690 health, 735 mana, level 46; the last is the Ranger of the run before, 30 s at 0 % mana among ten, alive
-eq([_TC.shield_lost(*a) for a in ((176.0, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, 110, 735, 46, 5), (176.0, 60, 690, 111, 735, 46, 5), (176.0, 60, 690, 0, 735, 46, 2),
-                                  (124.0, 60, 690, 0, 735, 46, 5), (176.0, 100, 2000, 0, 735, 46, 5), (None, 60, 690, 0, 735, 46, 5), (176.0, 60, 690, None, 735, 46, 5),
-                                  (145.9, 87, 600, 0, 640, 39, 10))],
-   [True, True, False, False, False, False, False, False, False], 'an empty shield is lost only when no potion can win and little health is left')
+eq((_c.hard_hit(), asyncio.run(_c.retreat_if_due())), (False, False), '30 archers of the 00:07 look: it fights')
 eq((round(_TC.empty_shield_potion_at(690, 46)), _TC.empty_shield_potion_at(None, 46)), (75, 0), 'health is drunk as soon as a whole potion fits')
 # where it happened, in the report
 _z = W.zone_counts({'retreats': [{'key': 'act:ato1:kill:varn', 'lost': True}, {'key': 'act:ato1:kill:varn', 'lost': False}],

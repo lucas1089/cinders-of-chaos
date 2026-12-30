@@ -696,11 +696,9 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 
 POTION_EVERY = 1.1        # seconds between two potions (keep_alive): the health and the mana potion share the wait
 POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (level, mean health) of the stock health potions (data/actions/scripts/other/potions.lua)
-DOOM_PEAK = 1.1           # times the cure a peak of FLEE_RATE_WINDOW may be over half its health before it is a lost fight all the same (doomed)
-DOOM_CALM = 1.3           # O1300: ... while the health it has left lasts DOOM_LAST seconds of that peak (doomed)
-DOOM_LAST = 3.0
-DOOM_STOCK = 60.0         # seconds of drinking at every wait its health potions must last for their whole cure to count (doomed)
-OVERRUN_REST = 3.0        # seconds of rest after which a pack that still wins sends it to the temple (overrun)
+LOSS_HEALTH = 50          # percent health under which a story bot may leave by the last-resort flee, and ...
+LOSS_LAST = 10.0          # ... the seconds in which its net loss must end it (losing)
+LOW_WATCH = 30.0          # seconds a stay under FLEE_AT percent is followed (low_push)
 
 
 def potion_level(info, level):
@@ -748,20 +746,55 @@ def still_losing(was, hard, on, taken, level, health_max=0):
     return not ((on is not None and on <= STORY_PACK) or (taken or 0) <= potion_heal(level, health_max) / 4)
 
 
-def doomed(taken, health, health_max, level, on, stepped_back, mean=None, potions=None):
-    """O1266: True when a melee class must leave now: STORY_SWARM or more on it, more damage a second than its potion can heal at all, and what it has
-    left lasts less than the FLEE_LOOK seconds a flee takes to save it. Not before it stepped back in this fight, unless it is under FLEE_SOFT percent.
-    `taken` is the higher of two windows (hit_rate). Over FLEE_SOFT percent a peak alone is no lost fight while `potions` last DOOM_STOCK seconds: the
-    `mean` of HIT_WINDOW must be over the cure too, or the peak over DOOM_PEAK times it: from 200 a second up it leaves at most 0.25 s later than by
-    the peak alone. The Warrior of 2026-12-29 left at 64 and 74 % health with 89 and 73 a second against 155. O1300: DOOM_CALM times it while the
-    health left lasts DOOM_LAST seconds of the peak: that Warrior ended its story at 10:24 with 692 health, 304 potions, 183 a second against 159"""
-    cure = potion_heal(level, health_max)
-    if on < STORY_SWARM or health is None or not health_max or not taken or taken <= cure:
+def cure_push(cures, now, before, health, health_max, keep=HIT_WINDOW * 3):
+    """O1314: one more (time, health points) the bot's health rose by: a potion, a flask or a spell as it landed, not as it was sent"""
+    cures = cures if cures is not None else []
+    if before is not None and health > before and health_max:
+        cures.append((now, (health - before) * health_max / 100.0))
+    while cures and now - cures[0][0] > keep:
+        cures.pop(0)
+    return cures
+
+
+def net_loss(bot, now):
+    """O1314: (damage, cure) a second of the last HIT_WINDOW seconds, both as the bot really had them where it stands now"""
+    here = getattr(bot, 'look_from', None) or 0.0
+    cured = sum(n for t, n in getattr(bot, 'cures', None) or () if now - t <= HIT_WINDOW and t >= here)
+    return fight_rates(bot, now)[0], round(cured / HIT_WINDOW, 1)
+
+
+def losing(taken, cured, health, health_max, shield=0):
+    """O1314: the one rule of the last-resort flee of a fight that is lost, for every class: under LOSS_HEALTH percent, and the mean damage less the
+    cure it really gets ends its health within LOSS_LAST seconds. No peak: of 25 alerts of the old rules (doomed, shield lost, overrun) in six rounds
+    of 25 minutes with the flee switched off, the 19 that could be judged all lived the next 30 s, and only the peak of 3 s was over their cure. `shield`: the mana that
+    still takes the hits before the health does"""
+    if health is None or not health_max or health >= LOSS_HEALTH or health <= 0:
         return False
-    left = health * health_max / 100.0
-    if health > FLEE_SOFT and taken <= (DOOM_CALM if left >= DOOM_LAST * taken else DOOM_PEAK) * cure and mean is not None and mean <= cure and (potions or 0) * POTION_EVERY >= DOOM_STOCK:
-        return False
-    return left <= taken * FLEE_LOOK and (bool(stepped_back) or health <= FLEE_SOFT)
+    net = (taken or 0) - (cured or 0)
+    return net > 0 and (health * health_max / 100.0 + (shield or 0)) / net <= LOSS_LAST
+
+
+def low_push(rec, now, health, lost=False, dead=False):
+    """O1314: the stays under FLEE_AT percent of a story bot on foot, counted and never acted on (the walking retreat is what that mark is for):
+    {'n', 'lived', 'died', 'losing', 'open'}. `lost`: the flee rule said go at some moment of them. -> (rec, the line of a stay that ended, or None)"""
+    rec = rec if rec is not None else {'n': 0, 'lived': 0, 'died': 0, 'losing': 0, 'open': None}
+    row, line = rec['open'], None
+    if row is None and not dead and health is not None and 0 < health < FLEE_AT:
+        row = rec['open'] = {'at': now, 'least': health, 'losing': False}
+        rec['n'] += 1
+    if row is None:
+        return rec, None
+    if health is not None and not dead:
+        row['least'] = min(row['least'], health)
+    if lost and not row['losing']:
+        row['losing'], rec['losing'] = True, rec['losing'] + 1
+    if dead or now - row['at'] >= LOW_WATCH:
+        end = 'died' if dead else 'lived'
+        rec[end] += 1
+        rec['open'] = None
+        line = 'under %d %% health: %s %d s on, least %d %%, at %s %%; the flee rule said %s' % (
+            FLEE_AT, end, round(now - row['at']), row['least'], 0 if dead else health, 'go' if row['losing'] else 'stay')
+    return rec, line
 
 
 # ------------------------------------------------------------------------------------------------ the potions a melee class needs (O1300)
@@ -801,14 +834,9 @@ def flee_numbers(bot, now, potions):
     """O1266: what a last-resort flee was decided on, for its log line: the peak of FLEE_RATE_WINDOW, the mean of HIT_WINDOW, the cure, the pool"""
     top = getattr(bot, 'health_max', None)
     cure = potion_heal(potion_level((getattr(bot, 'helper', None) or {}).get('info'), getattr(bot, 'level', None) or 0), top or 0)
-    return 'peak of %d s %s, mean of %d s %s, cure %.1f a second; %s most health, %s health potions' % (
-        FLEE_RATE_WINDOW, fight_rates(bot, now, FLEE_RATE_WINDOW)[0], HIT_WINDOW, fight_rates(bot, now)[0], cure, top or '?', '?' if potions is None else potions)
-
-
-def overrun(rested, health, on, hard):
-    """O1266: True when a bot that stepped back and drinks still loses: STORY_SWARM or more on it, OVERRUN_REST seconds of rest and its health
-    not over FLEE_SOFT percent. It leaves for the temple (foot_last_flee, counted) as a person uses the scroll"""
-    return bool(hard) and on >= STORY_SWARM and rested >= OVERRUN_REST and health is not None and health <= FLEE_SOFT
+    taken, cured = net_loss(bot, now)
+    return 'mean of %d s %s, cured %s, net %.1f; peak of %d s %s, cure %.1f a second at most; %s most health, %s health potions' % (
+        HIT_WINDOW, taken, cured, taken - cured, FLEE_RATE_WINDOW, fight_rates(bot, now, FLEE_RATE_WINDOW)[0], cure, top or '?', '?' if potions is None else potions)
 
 
 def shield_empty(mana, mana_max, on):
@@ -821,15 +849,6 @@ def empty_shield_potion_at(health_max, level):
     wait, and at level 46 one gives 171 health or 122 mana. The Ranger of 2026-12-29, 00:31:38, drank eight for mana at 0 to 11 % while its
     health fell, and one for health, in its last second"""
     return 100 - 100.0 * potion_size(level, health_max) / health_max if health_max else 0
-
-
-def shield_lost(taken, health, health_max, mana, mana_max, level, on):
-    """O1266: doomed for a shield bot, its last resort: the shield is empty, it takes more a second than its health potion can heal at all, and its
-    health lasts less than FLEE_LOOK seconds. That Ranger took 176 a second of five monsters against 155; the one of the run before stood 30 s
-    at 0 % mana among ten at 146 against 153, and won"""
-    if not shield_empty(mana, mana_max, on) or health is None or not health_max or not taken or taken <= potion_heal(level, health_max):
-        return False
-    return health * health_max / 100.0 <= taken * FLEE_LOOK
 
 
 def area_cost(rotation, heal):
@@ -1127,13 +1146,13 @@ def aimed_here(on, look_at, look_from):
 
 def foot_last_flee(boxed, health_left, fight, lost=False, own=False):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
-    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun; `lost` True) or
-    the name of the rule (doomed, shield_lost); None. The flee is counted (flee_log) and the target ends. `own` (O1308, a run on its own gold): no
+    when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'losing' when its net loss
+    ends it (`lost`, losing); None. The flee is counted (flee_log) and the target ends. `own` (O1308, a run on its own gold): no
     'potions', it plays on with the Everfull as a player does; the other reasons stay"""
     if boxed:
         return 'boxed'
     if lost:
-        return lost if isinstance(lost, str) else 'overrun'
+        return 'losing'
     if not own and fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
         return 'potions'
     return None
@@ -1204,8 +1223,10 @@ def aim_shares(log):
 
 
 def fight_rates(bot, now, window=HIT_WINDOW):
-    """(damage taken a second, damage dealt a second) of the last `window` seconds; None for the dealt one without two looks"""
-    taken = sum(n for t, n, _ in getattr(bot, 'hits', None) or () if now - t <= window)
+    """(damage taken a second, damage dealt a second) of the last `window` seconds; None for the dealt one without two looks. O1314: only the hits
+    since it stands here (`look_from`: a flee, a waypoint, a portal), those of the old place say nothing about this one"""
+    here = getattr(bot, 'look_from', None) or 0.0
+    taken = sum(n for t, n, _ in getattr(bot, 'hits', None) or () if now - t <= window and t >= here)
     seen = [r for r in (getattr(bot, 'fight_log', None) or {}).get('recent') or () if now - r[0] <= window]
     dealt = round((seen[-1][1] - seen[0][1]) / (seen[-1][0] - seen[0][0]), 1) if len(seen) > 1 and seen[-1][0] > seen[0][0] else None
     return round(taken / window, 1), dealt
