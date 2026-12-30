@@ -130,10 +130,12 @@ local function add(it, limit)
 	local home = free() if not home then return RETURNVALUE_NOTENOUGHROOM end
 	into(home, it) return 0
 end
+local tile, DROP = 0, 0 -- gold on the floor; how much of a change or of a payment finds no room
+local function drop(k) k = math.min(DROP, k) gold, tile = gold - k, tile + k end
 local p = {getId = function() return 5 end, getName = function() return "x" end, getMoney = function() return gold end, getBankBalance = function() return bank end,
 	setBankBalance = function(_, k) bank = k return true end, getTotalMoney = function() return gold + bank end,
-	addMoney = function(_, k) if not ok() then return nil end gold = gold + k return true end,
-	removeTotalMoney = function(_, k) if not ok() or k > gold + bank then return false end local g = math.min(gold, k) gold, bank = gold - g, bank - (k - g) return true end,
+	addMoney = function(_, k) if not ok() then return nil end gold = gold + k drop(k) return true end,
+	removeTotalMoney = function(_, k) if not ok() or k > gold + bank then return false end local g = math.min(gold, k) gold, bank = gold - g, bank - (k - g) if g > 0 then drop(gold) end return true end,
 	getItemCount = function(_, id) return count(id) end,
 	addItemEx = function(_, it, drop, slot)
 		assert(not it.parent, "Item already has a parent")
@@ -148,7 +150,7 @@ local p = {getId = function() return 5 end, getName = function() return "x" end,
 	getFreeCapacity = function() return cap - load_() end, getSlotItem = function(_, s) return worn.items[s] end,
 	sendTextMessage = function(_, kind, text) texts[#texts + 1] = kind .. " " .. text return true end, sendCancelMessage = function(_, value) texts[#texts + 1] = "cancel " .. value end}
 function Player(x) return (x == 5 or x == p) and p or nil end
-local window, told, TELEMETRY, REPUTATION
+local window, told, TELEMETRY, REPUTATION, WANT_DONE
 function openShopWindow(...) assert(select("#", ...) == 4, "four arguments") local _, list, buy, sell = ... window = {list = list, buy = buy, sell = sell} return true end
 ChaosNpcCurrency = {announce = function(_, spec, again) if again then told = told + 1 end SPEC = spec end}
 ChaosNpcGold = {sold = function(_, k) TELEMETRY = TELEMETRY + k return true end}
@@ -165,7 +167,7 @@ local function new(items, k, opt)
 	opt = opt or {}
 	worn, floor, texts, LOG, SAID, OLD, made = {items = {}}, {items = {}}, {}, {}, nil, nil, {}
 	pack = thing(1988) pack.parent = worn worn.items[3] = pack
-	cap, gold, bank, store, told, TELEMETRY, REPUTATION = 1e9, 0, opt.bank or 0, {}, 0, 0, 0
+	cap, gold, bank, tile, store, told, TELEMETRY, REPUTATION = 1e9, 0, opt.bank or 0, 0, {}, 0, 0, 0
 	for id, k in pairs(items) do if type(k) == "table" then into(pack, k) else while k > 0 do local c = STACK[id] and math.min(100, k) or 1 into(pack, thing(id, c)) k = k - c end end end
 	if k then money(k) end
 	for _ = 1, opt.fill and 20 - #pack.items - opt.fill or 0 do into(pack, thing(70)) end -- opt.fill: free places
@@ -188,6 +190,30 @@ local function faults(what, fresh, trade)
 			fresh() FAULT, STEP = k, 0 local gone = trade() FAULT = 0
 			local name = what .. ", " .. mode .. " " .. k .. " of " .. runs
 			is(books(), gone and after or before, name) if mode == "refuse" then is(gone, false, name .. ": the answer") end is(#LOG, 0, name .. ": undone in full")
+		end
+	end
+	MODE = "refuse"
+end
+-- all a player owns, on the floor too: money, coins, and the goods at the price of the trade
+local function fortune(id, price)
+	local function has(what) return count(what) + onFloor(what) end
+	return gold + bank + tile + math.max(0, store[48078] or 0) + has(50) + has(id) * price
+end
+-- the trade with every step refused in turn, and with every size of a change that finds no room: nothing is made and nothing is lost
+local function whole(what, fresh, trade, id, price)
+	for _, size in ipairs({0, 1, 30, 1e9}) do
+		for _, mode in ipairs({"refuse", "part"}) do
+			local k, runs = 0, 0
+			while k <= runs do
+				MODE, FAULT, DROP = mode, 0, size fresh() local was, had = fortune(id, price), count(id) + onFloor(id)
+				FAULT, STEP = k, 0 local gone = trade() FAULT, DROP = 0, 0
+				if k == 0 then runs = STEP end
+				local name = string.format("%s, change %d, %s %d of %d", what, size, mode, k, runs)
+				if WANT_DONE or k == 0 or #LOG == 0 then is(fortune(id, price), was, name .. ": the whole") is(#LOG, 0, name .. ": log") end -- else two refusals: the log tells
+				if not gone and #LOG == 0 then is(count(id) + onFloor(id), had, name .. ": the goods") end
+				if k == 0 then is(gone, WANT_DONE, name .. ": the answer") end
+				k = k + 1
+			end
 		end
 	end
 	MODE = "refuse"
@@ -267,6 +293,22 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 	faults(style .. " purchase 9", function() new({[8] = 60}, 1000) end, function() return buy(8, 90) end)
 	faults(style .. " purchase 10", function() new({thing(8, 40, {rarity = 3}), thing(8, 30)}, 1000) end, function() return buy(8, 100) end)
 	if item then faults(style .. " purchase 11", function() new({thing(50, 100, full()), thing(50, 60, full())}) end, function() return buy(7, 3) end) end
+	-- the whole: money, floor and goods, whatever fails
+	WANT_DONE = true
+	whole(style .. " whole 1", function() new({[7] = 1}, 1000) end, function() return buy(7, 3) end, 7, 50)
+	whole(style .. " whole 2", function() new({[8] = 60}, 1000) end, function() return buy(8, 90) end, 8, 3)
+	whole(style .. " whole 3", function() new({}, 300, {bank = 500}) end, function() return buy(7, (style == "gold" or style == "gnome") and 10 or 6) end, 7, 50)
+	if style == "gold" then whole("whole 4", function() new({}, 2000, {bank = 70}) end, function() return buy(7, 25, false, true) end, 7, 50) end
+	if W.s then
+		whole(style .. " whole 5", function() new({[7] = 3, [8] = 40}, 10) end, function() return sell(7, 2) end, 7, 25)
+		whole(style .. " whole 6", function() new({[8] = 250}, 10) end, function() return sell(8, 70) end, 8, 2)
+	end
+	for _, lack in ipairs({{fill = 0}, {fill = 0, bank = 30}, {cap = 10}}) do
+		WANT_DONE = false
+		whole(style .. " whole 7", function() new({}, 1000, lack) end, function() return buy(7, 3) end, 7, 50)
+		WANT_DONE = ({town = 1, azure = 1, silver = 1, sweets = 1})[style] ~= nil
+		whole(style .. " whole 8", function() new({}, 1000, lack) end, function() return buy(7, 3, true) end, 7, 50)
+	end
 	is(OLD, nil, style .. ": the old functions are not used")
 end
 

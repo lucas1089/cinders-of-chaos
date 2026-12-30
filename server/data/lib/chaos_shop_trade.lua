@@ -353,18 +353,27 @@ end
 -- takes the price: a function that gives it back as it was, or nil when nothing was taken
 local function charge(player, spec, n)
 	if not spec then
-		local carried, bank = player:getMoney(), player:getBankBalance()
-		local function back()
-			player:setBankBalance(bank)
-			local missing = carried - player:getMoney()
-			if missing > 0 and player:addMoney(missing) ~= true then
-				failed(player, missing .. " gold could not be given back")
+		local before, bank = player:getTotalMoney(), player:getBankBalance()
+		local function back(owed) -- the bank gets what it paid, the player the rest in coins
+			local fromBank = math.min(owed, bank - player:getBankBalance())
+			if fromBank > 0 then
+				player:setBankBalance(player:getBankBalance() + fromBank)
+				owed = owed - fromBank
+			end
+			if owed > 0 and player:addMoney(owed) ~= true then
+				failed(player, owed .. " gold could not be given back")
 			end
 		end
-		if player:removeTotalMoney(n) == true and carried + bank - player:getMoney() - player:getBankBalance() == n then
-			return back
+		-- the change of a big coin that finds no room lies on the floor, as in the base scripts: it is the player's, so the price is paid when
+		-- the purse and the bank lost at least that much, and an undone purchase gives back the price, not all they lost
+		local done = player:removeTotalMoney(n)
+		local lost = before - player:getTotalMoney()
+		if done == true and lost >= n then
+			return function() back(n) end
 		end
-		back()
+		if lost > 0 then
+			back(math.min(lost, n))
+		end
 		return nil
 	elseif spec.item then
 		local rows = T.find(player, spec.item, n, -1, false)
