@@ -294,6 +294,10 @@ local function selectedCard()
   return st.selectedKey and st.cardsByKey[st.selectedKey] or nil
 end
 
+local function saleBusy(selling)
+  return st.saleSupport and (session.queue ~= nil or (selling and st.manualSale ~= nil))
+end
+
 -- recompute what the window shows; `rebuild`: the shop's list changed (new shop, other tab): new card widgets
 refresh = function(rebuild)
   if not st or not alive(window) or not window:isVisible() then return end
@@ -330,8 +334,12 @@ refresh = function(rebuild)
   view:update({ visible = visible, selected = st.selectedKey, tab = st.tab, empty = empty })
   local card = selectedCard()
   local d = card and M.detail(c, card, st.amount) or nil
-  if d then st.amount = d.amount end
+  if d then
+    st.amount = d.amount
+    d.canTrade = d.canTrade and not saleBusy(st.tab == M.SELL)
+  end
   view:setSelection(card, d, c)
+  view.ui.sellAllButton:setEnabled(not saleBusy(true))
   if card and st.npcNote then -- the NPC's answer to the last trade (V35)
     view.ui.warnLabel:setText(st.npcNote)
   end
@@ -426,7 +434,7 @@ local function doTrade()
   if not (st and session and session.open) then return end
   local card = selectedCard()
   if not card or st.amount < 1 then return end
-  if st.saleSupport and (session.queue or (st.tab == M.SELL and st.manualSale)) then return end
+  if saleBusy(st.tab == M.SELL) then return end
   if session.queue then
     session.queue:cancel()
     session.queue = nil
@@ -445,8 +453,10 @@ local function doTrade()
         if st.manualSale == manual then
           st.manualSale = nil
           st.saleBlocked = true
+          refresh()
         end
       end, M.QUEUE_TIMEOUT)
+      refresh()
     end
     g_game.sellItem(card.item.ptr, amount, not prefs.sellEquipped)
   end
@@ -474,7 +484,7 @@ end
 local function startSale(rows)
   if not (st and session and session.open and g_game.isOnline()) then return false end
   if st.saleSupport then
-    if st.manualSale or session.queue then return false end
+    if saleBusy(true) then return false end
     if st.saleBlocked then
       infoBox(queueError(''))
       return false
@@ -503,6 +513,7 @@ local function startSale(rows)
     cancel = removeEvent,
     onFinish = function(sold, proceeds)
       if session.queue == queue then session.queue = nil end
+      refresh()
       if sold > 0 then
         infoBox(tr('The server confirmed %s items sold for %s %s.', tostring(sold), comma_value and comma_value(tostring(proceeds)) or tostring(proceeds),
           currencyName()))
@@ -513,11 +524,13 @@ local function startSale(rows)
       -- An engine refusal can lack a receipt. No later sale can be safely associated with that packet
       -- until the shop reopens, since a late receipt has no request ID.
       if st.saleSupport then st.saleBlocked = true end
+      refresh()
       infoBox(queueError(message))
     end,
   })
   session.queue = queue
   queue:start(entries)
+  if session.queue == queue and st.saleSupport then refresh() end
   return true
 end
 
@@ -597,7 +610,7 @@ local function confirmSellAll()
 end
 
 local function openSellAll()
-  if not st or st.tab ~= M.SELL then return end
+  if not st or st.tab ~= M.SELL or saleBusy(true) then return end
   closeSellAll()
   local root = g_ui.getRootWidget()
   local w = g_ui.createWidget('TradeSellAllWindow', root)
@@ -718,9 +731,9 @@ local function onPlayerGoods(money, items)
     local id = item[1]:getId()
     st.owned[id] = (st.owned[id] or 0) + item[2]
   end
+  if st.manualSale and st.manualSale.received then st.manualSale = nil end
   refresh()
   if sellAll then renderSellAll() end
-  if st.manualSale and st.manualSale.received then st.manualSale = nil end
   if session.queue then session.queue:onGoods() end
 end
 
