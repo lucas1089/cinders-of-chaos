@@ -728,6 +728,78 @@ do
 		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
 		eq(plus, 1107, "own gold: every income of a script is counted")
 		eq(minus, 53, "own gold: and every cost")
+		do -- O1311: one lock for every command, and a ledger that names what came from nowhere
+			local say, p = talks["!tester"].onSay, T.purse["Tester Own"]
+			local bag, tele, addItem = {[7618] = 0, [7620] = 0}, 0, own.addItem
+			own.getItemCount = function(_, id) return bag[id] or 0 end
+			own.addItem = function(_, id, n) bag[id] = (bag[id] or 0) + (n or 1) return {} end
+			own.teleportTo = function() tele = tele + 1 return true end
+			own.isPlayer = function() return true end
+			own.slots = {[CONST_SLOT_BACKPACK] = {addItem = function(_, id, n) return own:addItem(id, n) end, getItems = function() return {} end, getSize = function() return 0 end,
+				getCapacity = function() return 20 end, getId = function() return 1988 end, getItem = function() end}}
+			local items, cash = #own.log.items, own.bank + own.cash
+			local function ran(what)
+				own.said = nil
+				local old = T.commands[what:match("^%a+")]
+				local did = false
+				T.commands[what:match("^%a+")] = function(...) did = true end
+				say(own, "!tester", what .. " #7")
+				T.commands[what:match("^%a+")] = old
+				return did
+			end
+			for _, ok in ipairs({"info", "foes", "xp", "count 7618", "purse", "path pos 1 2 7", "tile 1 2 7", "explore 12", "journey", "journey state", "campaign", "campaign state", "campaign act 1", "town flee"}) do
+				check(ran(ok), "own gold: `" .. ok .. "` runs")
+			end
+			for cmd in pairs(H.COMMANDS) do -- every command there is, a later one too
+				if not H.OWN_GOLD_READS[cmd] and cmd ~= "journey" and cmd ~= "campaign" then
+					check(not ran(cmd), "own gold: `" .. cmd .. "` is refused")
+				end
+			end
+			for _, no in ipairs({"journey jump", "journey hall", "campaign go 1 2 7", "campaign open", "campaign reach", "campaign guard on", "campaign clear", "bag wipe", "shop Loot Buyer", "give 7618 100"}) do
+				check(not ran(no), "own gold: `" .. no .. "` is refused")
+			end
+			say(own, "!tester", "bag #9") -- the real command of the run
+			eq(bag[7618] + bag[7620] + tele + #own.log.items - items + own.bank + own.cash - cash, 0, "own gold: `bag` gives nothing")
+			check(p.refused.bag >= 3 and p.refused.town == 1, "own gold: what was refused is counted")
+			eq(p.flees, 1, "own gold: the flee is counted")
+			env.LT_OWN_FLEE = "note"
+			check(not ran("town flee"), "own gold: LT_OWN_FLEE=note: no flee either")
+			env.LT_OWN_FLEE = nil
+			p.kills = p.kills + 1
+			check(not ran("campaign act 1"), "own gold: no act set after the first kill")
+			env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+			for _, any in ipairs({"bag", "town", "shop", "campaign act 1", "give 7618 100"}) do check(ran(any), "without own gold `" .. any .. "` runs as before") end
+			env.LT_OWN_GOLD = "1"
+			-- the ledger
+			local function odd() local o = T.purseTold(own).odd return #o, o[#o] end
+			eq(odd(), 0, "nothing from nowhere so far")
+			local Bag = {addItem = function(_, id, n) return addItem and own.addItem(own, id, n) end}
+			local savedItem, savedBox = rawget(_G, "Item"), rawget(_G, "Container")
+			T.potionWraps = nil
+			local classes = {Player = {addItemEx = function(_, it) bag[it:getId()] = bag[it:getId()] + it.n return 0 end}, Container = Bag}
+			T.wrapPotions(classes)
+			local box = {getTopParent = function() return own end}
+			classes.Container.addItem(box, 7618, 50) -- a game's script: the gift of level 20
+			classes.Player.addItemEx(own, {n = 25, getId = function() return 7620 end}) -- a shop
+			classes.Container.addItem({getTopParent = function() return nil end}, 7618, 0) -- a corpse: no bot's
+			eq(odd(), 0, "a gift and a purchase have their source")
+			local came = T.purseTold(own).came
+			eq(#came .. came[1][2] .. came[1][3] .. "," .. came[2][3], "2tester_helper_test50,25", "and the report names it")
+			bag[7618], p.bought.health = 48, 2
+			eq(odd(), 0, "two bought ones drunk")
+			bag[7618] = 30
+			eq(odd(), 0, "a loss is no income")
+			bag[7618], bag[7620] = bag[7618] + 100, bag[7620] + 100 -- run 52664176438, 04:00:53: the helper's 100/100
+			local n, last = odd()
+			check(n == 2 and p.odd[1][1] == "health" and p.odd[1][2] == 100 and last[1] == "mana" and last[2] == 100, "100 and 100 from nowhere, each told")
+			eq(odd(), 2, "once")
+			own.bank = own.bank + 1900
+			n, last = odd()
+			check(n == 3 and last[1] == "gold" and last[2] == 1900, "gold from nowhere")
+			Player.addMoney(own, 40)
+			eq(odd(), 3, "a script's gold has a source")
+			own.addItem, own.isPlayer, own.slots, T.potionWraps = addItem, nil, {}, nil
+		end
 		do -- the dear pieces of the bag, by name, rarity and price
 			local savedP, savedR, savedT = ChaosItemPrices, ChaosRarity, ItemType
 			local function piece(id, gold, rarity, block) return {gold = gold, rarity = rarity, block = block, getId = function() return id end} end

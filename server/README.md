@@ -12629,6 +12629,16 @@ the player's starting gold, and test gold what the helper adds: 0.
   overrun, doomed and shield lost stay. A death counts as in every run.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
+- **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
+  `purse`, `path`, `tile`, `explore`, `journey state`, `campaign state` (all of them only read), `campaign act N` before the first kill, and `town flee`. Everything else is refused, a command
+  added later too: `bag` and `bag wipe`, `give`, `shop`, `town`, `hunt`, `depot`, `enter`, `campaign go | open | seal | reach | guard | clear`, `journey jump | hall`, and all the rest.
+  A refusal is printed and counted in the report. In run 52664176438 `bag` gave the Warrior 200 potions after its death and `shop` teleported it out of the temple.
+- **After a death (O1311).** The bot does no bag keeping in such a run. It goes on from the temple the server woke it in (`home` of `campaign state`, `own_respawn`), walks to the shop and
+  buys with its own gold. Any other spot is still an "unexpected start".
+- **What came from nowhere (O1311).** At each look the helper compares the bag and the gold with what it can account for: potions a game script gave (`T.wrapPotions`: shops, level gifts,
+  loot) less those drunk, and the gold ledger (`T.unsourced`). Anything more fails the run, with the amount, the level and the minute.
+- **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (default; `LT_OWN_FLEE`, `testers.py run --own-flee`) does it, and the bot "finished with an emergency exit":
+  the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
   what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to
   Autoloot for every item (`OWN_FILTER`, the message of the client's window, free for every player): what fits goes to the backpack and then to the Loot Buyer. The line names the filter.

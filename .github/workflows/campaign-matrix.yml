@@ -56,6 +56,12 @@ on:
         required: false
         type: boolean
         default: false
+      own_flee:
+        description: "With own_gold only, the last-resort flee: act goes to the temple (the bot does not pass), note only writes it down (O1311)"
+        required: false
+        type: choice
+        options: ["act", "note"]
+        default: "act"
 
 permissions:
   contents: read
@@ -132,6 +138,7 @@ jobs:
       LT_WIDE: ${{ inputs.wide_spell_ids }}
       LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}
       LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}
+      LT_OWN_FLEE: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_flee || '' }}
       UL_TESTER_CLASSES: ${{ inputs.classes }}
     steps:
       - name: Check out Cinders of Chaos

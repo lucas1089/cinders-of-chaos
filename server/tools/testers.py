@@ -3228,6 +3228,20 @@ class TesterBot(LT.Bot):
         except (ConnectionError, OSError):
             pass
 
+    def own_flee(self, why, now):
+        """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
+        at most and the bot fights on, retreats and drinks. -> the reason, or None when it stays"""
+        if self.in_raid or (self.back_at and not self.stay) or self.ready.get('flee', 0) > now:
+            return None
+        if TWW.OWN_FLEE[0] != 'note':
+            self.own_flees = getattr(self, 'own_flees', 0) + 1
+            return why
+        self.own_noted = getattr(self, 'own_noted', 0) + 1
+        self.ready['flee'] = now + 30
+        self.results.log(self, 'do', 'last-resort flee noted, not done, at %d %% health%s (%s; %s)' % (
+            self.health, ' at %s,%s,%s' % tuple(self.last_pos) if getattr(self, 'last_pos', None) else '', why, TC.flee_numbers(self, now, TWW.health_potions_left(self))))
+        return None
+
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
         lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
@@ -4061,7 +4075,9 @@ class TesterBot(LT.Bot):
             if now >= next_ping:
                 self.conn.send(b'\x1E')
                 next_ping = now + 2
-            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None):
+            # O1311: a bot on its own gold never keeps its bag here: `!tester bag` gives 200 potions, and the sale takes it from the temple to the Loot Buyer by the
+            # helper. Run 52664176438: the Warrior's walk after its death ended there, "unexpected start". It sells on its own way (own_potions)
+            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None) and not TWW.OWN_GOLD[0]:
                 next_bag = now + BAG_EVERY
                 try:
                     if self.room_fails >= ROOM_FAILS_BAG:
@@ -4313,6 +4329,8 @@ class TesterBot(LT.Bot):
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
                                  fight and aimed and TC.hit_lately(now, self.hit_at, fled),
                                  self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
+        if last and TWW.OWN_GOLD[0]:
+            last = self.own_flee(last, now)
         if last:
             why = last
         if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
@@ -4322,7 +4340,7 @@ class TesterBot(LT.Bot):
             # with the heal and the potion both on cooldown, one second from death in a pack)
             cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
             self.helper.pop(TC.flee_kind(cmd), None)
-            self.say('!tester ' + cmd)
+            self.say('!tester ' + cmd + (' flee' if last and cmd == 'town' and TWW.OWN_GOLD[0] else ''))   # O1311: the one teleport its lock lets through
             self.flee_log.append((now, self.health, cmd))
             del self.flee_log[:-20]
             self.look_from = now + TC.FLEE_LOOK   # until the server says it arrived (the answer of the command): what comes before is the old place
@@ -11772,6 +11790,7 @@ def run(a):
     if a.host.startswith('127.') and binds_only_global(cfg):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
     TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
+    TWW.OWN_FLEE[0] = getattr(a, 'own_flee', None) or 'act'
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -12027,7 +12046,7 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '', '--story-act': -1, '--story-end': -1,
+                '--boss': '', '--own-flee': '', '--story-act': -1, '--story-end': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
@@ -12099,6 +12118,8 @@ def parse(argv):
     a.own_loot = flags['--own-loot']   # O1308: the loot filter of a player who loots everything and sells it, for a comparison
     if a.own_loot and not (a.own_gold and a.cmd == 'run'):
         sys.exit('--own-loot goes with run ... --own-gold')
+    if a.own_flee not in ('', 'act', 'note') or a.own_flee and not (a.own_gold and a.cmd == 'run'):   # O1311
+        sys.exit('--own-flee act | note goes with run ... --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')

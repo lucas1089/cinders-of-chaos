@@ -2219,6 +2219,25 @@ try:
     ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
     ok('Everfull drinks: 7 health, 2 mana; bought potions drunk: 0 health, 0 mana (counted by the server). 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
+    # O1311: run 52664176438: the Warrior's 100 and 100 from the helper after its death, and a flee: neither passes on what a player has
+    _w = SimpleNamespace(own_flees=0, own_noted=2)
+    W.own_told(_w, dict(_t1, odd=[['health', 100, 3630, 61], ['mana', 100, 3630, 61]], refused={'bag': 3}, came=[['health', 'newplayer', 50]], flees=0))
+    _wb = W.own_books(_w)
+    eq(W.own_faults({'own_gold': _wb}), ['100 health potions with no source in the game (100 at level 61, minute 60.5)', '100 mana potions with no source in the game (100 at level 61, minute 60.5)'], 'the 100/100 is named')
+    _st = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {'Tester Aab': {'own_gold': _wb}}}
+    eq(W.verdict(_st)[0], 'FAIL', 'and fails the run'), ok('100 health potions with no source' in W.verdict(_st)[1][0], W.verdict(_st)[1][0])
+    ok('Potions by source: 50 health from newplayer. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done. NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
+    _w.own_flees, _w.purse = 1, dict(_t1)
+    _st['story']['Tester Aab']['own_gold'] = W.own_books(_w)
+    eq(W.verdict(_st), ('FAIL', ['Tester Aab: finished with an emergency exit: 1 last-resort flee(s) by the helper, which no player has']), 'a flee: not on what a player has')
+    _st['story']['Tester Aab']['own_gold'] = W.own_books(_q)
+    eq((W.verdict(_st)[0], W.own_faults({'flees': 3})), ('PASS', []), 'clean books pass, and every other run is as before')
+    # where the server wakes it: the temple the helper tells, after a death only
+    _hb, _dead = SimpleNamespace(home_spot=(1050, 1000, 7)), {'key': 'k', 'deaths': 1, 'result': 'fail', 'reason': 'died in combat'}
+    eq([W.own_respawn(_hb, _p, _s) for _p, _s in ((_dead, (1052, 1001, 7)), (_dead, (1054, 1000, 7)), (_dead, (1050, 1000, 6)), (None, (1050, 1000, 7)), (dict(_dead, reason=W.FLED + ' (doomed)'), (1050, 1000, 7)))],
+       [True, False, False, False, False], 'its temple; nowhere else, not at the start, not after a flee')
+    W.OWN_GOLD[0] = False
+    ok(not W.own_respawn(_hb, _dead, (1050, 1000, 7)), 'every other run: as before')
 finally:
     W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
 eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
@@ -3603,10 +3622,21 @@ try:
                 _kb.potion_read = (_left, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
                 _kb.overrun_at, _kb.overrun_why = (_at, _why) if _why else (None, None)
                 _aims(_at, 1)
-                _before = _said.count('!tester town')
+                _before = _said.count('!tester town' + (' flee' if _own else ''))
                 _kb.keep_alive(_at)
-                eq((_said.count('!tester town') - _before, (_kb.last_resort or (0, None))[1]), (int(_want is not None), _want),
+                eq((_said.count('!tester town' + (' flee' if _own else '')) - _before, (_kb.last_resort or (0, None))[1]), (int(_want is not None), _want),
                    'keep_alive, own gold %s, %d health potions, losing: %s' % (_own, _left, _why))
+        # O1311: on its own gold the flee asks for the one teleport the lock lets through and is counted; with --own-flee note it is only written down
+        W.OWN_GOLD[0] = True
+        for _t, _mode, _want in ((1100.0, 'act', (1, 'doomed', 0)), (1200.0, 'note', (0, None, 1))):
+            W.OWN_FLEE[0] = _mode
+            _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.own_noted = None, None, 60, _t - 0.5, 0
+            _kb.overrun_at, _kb.overrun_why = _t, 'doomed'
+            _aims(_t, 1)
+            _before = _said.count('!tester town flee')
+            _kb.keep_alive(_t), _kb.keep_alive(_t + 1)
+            eq((_said.count('!tester town flee') - _before, (_kb.last_resort or (0, None))[1], _kb.own_noted), _want, 'own gold, --own-flee ' + _mode)
+        W.OWN_FLEE[0] = 'act'
         # run 52625624406, Act VI, the Warrior from 23:46:30: the flee in the fight at 10 potions, then a burn of 15, 11, 8, 5 and 2 a second in the temple
         W.OWN_GOLD[0] = False
         _tally = lambda: (getattr(_kb, 'tally', None) or {}).get('potion:health', 0)

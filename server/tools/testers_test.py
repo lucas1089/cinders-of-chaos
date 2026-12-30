@@ -484,6 +484,35 @@ T.TWW.OWN_LOOT[0] = True
 _fb.own_flask(125), _fb.own_flask(130)
 T.TWW.OWN_LOOT[0] = False
 eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
+# O1311: run 52664176438: after its death the Warrior's full bag sent it to the Loot Buyer by the helper, 200 free potions in the bag. Not on its own gold
+for _own, _want in ((True, 0), (False, 1)):
+    T.TWW.OWN_GOLD[0] = _own
+    _kbag = T.TesterBot(9, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+    _kbag.args.only, _kbag.args.foot_campaign, _kbag.args.worldwalk = 'story', True, True
+    _kbag.alive, _kbag.died, _kbag.cid, _kbag.room_fails, _kept = True, False, 5, T.ROOM_FAILS_BAG, []
+
+    async def _drain():
+        pass
+    _kbag.conn = SimpleNamespace(send=lambda b: None, w=SimpleNamespace(drain=_drain))
+
+    async def _keep(clock, k=_kept):
+        k.append(1)
+        return True
+
+    async def _walk(clock, b=_kbag):
+        b.alive = False
+        return True
+    _kbag.do_keep, _kbag.do_worldwalk = _keep, _walk
+    asyncio.run(_kbag.act({'until': T.time.monotonic() + 30, 'stop': False}))
+    eq(len(_kept), _want, 'a full bag %s' % ('sends no bot on its own gold anywhere' if _own else 'of any other story bot is kept as before'))
+T.TWW.OWN_GOLD[0] = False
+eq([T.parse(_run[:-1] + ['--own-gold'] + _x).own_flee for _x in ([], ['--own-flee', 'act'], ['--own-flee', 'note'])], ['', 'act', 'note'], '--own-flee')
+for _bad in (_run[:-1] + ['--own-flee', 'note'], _run[:-1] + ['--own-gold', '--own-flee', 'no']):
+    try:
+        T.parse(_bad)
+        ok(False, '--own-flee refused: %s' % _bad[-2:])
+    except SystemExit as _e:
+        ok('--own-flee' in str(_e), '--own-flee refused')
 # O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
 def _unique_bot(need, *firsts):
     args, res1 = A(), T.Results(1)

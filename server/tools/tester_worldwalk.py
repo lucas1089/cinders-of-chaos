@@ -1231,6 +1231,7 @@ OWN_ORDER = 100           # doses of one purchase, health and mana together
 OWN_LOW = 20              # doses of the line the class lives on (mana for a shield bot, else health) under which it goes to town
 OWN_GAIN = 1000           # gold more than after its last visit that make another one worth it: 20 plain mana potions
 OWN_RETRY = 900.0         # s after which it goes with less: the bag has loot to sell
+OWN_FLEE = ['act']        # testers.py run --own-flee note: the last-resort flee of a bot on its own gold is noted and not done, as no player has that teleport
 OWN_LOOT = [False]        # testers.py run --own-loot: the bot sets OWN_FILTER; off, the filter stays as the game gives it to a new player
 # what a player who sells its loot sets in the loot filter (free for everyone): every item that fits goes to the backpack. By default only orbs and materials do
 OWN_FILTER = {'action': 'set', 'data': {'s': {'routes': dict.fromkeys(('supplies', 'materials', 'orbs', 'other', 'common', 'uncommon', 'magic', 'rare'), 'loot')}}}
@@ -1311,6 +1312,19 @@ def own_note(bot, held, gold, now):
         rows[-1]['until'] = round(now)
 
 
+def own_faults(v):
+    """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
+    b = v.get('own_gold')
+    if not isinstance(b, dict):
+        return []
+    out = ['%s %s with no source in the game (%s)' % (format(sum(r[1] for r in rows), ','), 'gold' if what == 'gold' else what + ' potions', ', '.join(
+        '%d at level %s, minute %.1f' % (r[1], r[3], r[2] / 60) for r in rows[:4])) for what in ('health', 'mana', 'gold')
+        for rows in [[r for r in b.get('odd') or [] if r[0] == what]] if rows]
+    if b.get('flees'):
+        out.append('finished with an emergency exit: %d last-resort flee(s) by the helper, which no player has' % b['flees'])
+    return out
+
+
 OWN_GROUND = 'Limit: Legendary, Divine, unique, set and card drops fly to the ground, and the bot leaves them there; a player would take them'
 NPC_LEDGER = ('loot_buyer', 'modules')   # the scripts of the NPCs' trade windows; the bot buys nothing but potions there
 
@@ -1325,7 +1339,9 @@ def own_books(bot):
     npc = getattr(bot, 'own_npc', None) or {}
     out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
-           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
+           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
+           'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0),
+           'came': [list(r) for r in purse.get('came') or []], 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
         if name in ('autoloot', 'autosell'):
@@ -1363,12 +1379,15 @@ def own_text(b):
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
+    lock = 'Potions by source: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done. %s' % (
+        ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none', ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
+        b.get('flees') or 0, b.get('flees_noted') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
         ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
-        ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND)
+        ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + lock.strip())
 
 
 async def own_potions(io, ex, state, shop, record):
@@ -3206,6 +3225,13 @@ async def flee_rest(io):
             break
 
 
+def own_respawn(bot, prior, start):
+    """O1311: True where the server wakes a bot on its own gold after its death: the temple of its town, as the helper tells it. Only for a retry after a
+    death; any other spot, and any other run, still has to be the start of the walk"""
+    home = getattr(bot, 'home_spot', None)
+    return bool(OWN_GOLD[0] and prior and prior.get('deaths') and not fled_row(prior) and home and start[2] == home[2] and cheb(start, home) <= 3)
+
+
 async def walk_foot(io, ex, state, region):
     """Resume only after a confirmed death and normal login, or after a last-resort flee from the temple it led to. Never reset the
     quest or jump to the target."""
@@ -3252,7 +3278,8 @@ async def walk_foot(io, ex, state, region):
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
             await story_tree(io, state)   # O1048
-        if start is not None and (start == expected or ((prior or not state['rows']) and start[2] == expected[2] and cheb(start, expected) <= 3)):
+        if start is not None and (start == expected or ((prior or not state['rows']) and start[2] == expected[2] and cheb(start, expected) <= 3)
+                                  or own_respawn(bot_of(io), prior, start)):
             how = 'foot'
             if prior:
                 shop = flee_shop(region, t) if after_flee else t.get('restock') or t.get('shop')
@@ -3839,6 +3866,8 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)
     if extra:
         run['story'][name].update(extra)
+        if own_faults(run['story'][name]):
+            run['story'][name]['done'] = False   # O1311: through, but not on what a player has
         if 'deaths_session' in extra:
             run['deaths_session'] = run.get('deaths_session', 0) + int(extra['deaths_session'] or 0)
     return run['story'][name]
@@ -3954,6 +3983,8 @@ def cheb(a, b):
 async def where(io):
     """the bot's tile (helper `campaign state`), or None"""
     r = await io.helper('campaign state', 'campaign', ANSWER)
+    if isinstance(r, dict) and r.get('home'):
+        bot_of(io).home_spot = TE.pos_of(r['home'])   # the temple the server wakes it in (own_respawn)
     return TE.pos_of(r.get('pos')) if isinstance(r, dict) else None
 
 
@@ -5277,6 +5308,7 @@ def verdict(state, server_errors=0):
         why.append('%d skipped target(s) failed when walked again without damage' % rc['fail'])
     if server_errors:
         why.append('%d Lua error group(s) in the server console' % server_errors)
+    why += ['%s: %s' % (b, w) for b, v in sorted((state.get('story') or {}).items()) for w in own_faults(v)]   # O1311
     if why:
         return 'FAIL', why
     if t['not reached']:

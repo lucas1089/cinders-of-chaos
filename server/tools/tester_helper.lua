@@ -1022,6 +1022,21 @@ function talk.onSay(player, words, param)
 		tell(player, "error", {err = "unknown command", param = tostring(param)})
 		return false
 	end
+	if H.ownGold() then -- O1311: the one lock of a run on its own gold
+		local p = T.purse[player:getName()]
+		local allowed, why = H.ownGoldAllows(cmd, arg, p ~= nil and p.kills > H.PROLOGUE_KILLS)
+		if p and cmd == "town" then
+			p.flees = p.flees + (allowed and 1 or 0)
+		end
+		if not allowed then
+			if p then
+				p.refused[cmd] = (p.refused[cmd] or 0) + 1
+			end
+			print("[tester-helper] " .. player:getName() .. ": " .. why)
+			tell(player, "error", {err = why, cmd = cmd})
+			return false
+		end
+	end
 	local ok, err = pcall(commands[cmd], player, arg)
 	if not ok then
 		print("[tester-helper] " .. cmd .. ": " .. tostring(err))
@@ -5716,7 +5731,10 @@ function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS,
+		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}}
+	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
+	T.unsourced(player, T.purse[name])
 	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
 		return
@@ -5775,6 +5793,33 @@ function T.countKill(player, p)
 	end
 end
 
+-- O1311: what came into the bag since the last look and no script of the game accounts for: more potions than it had, less the drunk ones, plus those a script
+-- gave (T.wrapPotions: the shops, the level gifts, the loot), and more gold than the ledger. What the helper gives has no source here, by design
+function T.unsourced(player, p)
+	local net, now = 0, {health = 0, mana = 0, gold = player:getMoney() + player:getBankBalance()}
+	for src, r in pairs((T.ledgers[player:getName()] or {}).rows or {}) do
+		net = net + (src == "engine" and 0 or r.gain) - r.loss
+	end
+	local due = {gold = net}
+	for _, line in ipairs({"health", "mana"}) do
+		for _, id in ipairs(T.storyPotions[line]) do
+			now[line] = now[line] + (tonumber(player:getItemCount(id)) or 0)
+		end
+		due[line] = -p.bought[line]
+		for _, n in pairs(p.came[line]) do
+			due[line] = due[line] + n
+		end
+	end
+	for _, what in ipairs({"health", "mana", "gold"}) do
+		local more = p.seen and (now[what] - p.seen[what]) - (due[what] - p.due[what]) or 0
+		if more > 0 then
+			p.odd[#p.odd + 1] = {what, more, os.time() - p.at, player:getLevel()}
+			print(string.format("[tester-helper] %s: %d %s came in from no known source", player:getName(), more, what == "gold" and what or what .. " potions"))
+		end
+	end
+	p.seen, p.due = now, due
+end
+
 -- the balance, what made it, the potions and the first unique, all of one moment (`at`): the last one told is the report's
 function T.purseTold(player)
 	local name = player:getName()
@@ -5788,6 +5833,16 @@ function T.purseTold(player)
 	end
 	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
+	T.unsourced(player, p)
+	out.odd, out.refused, out.flees, out.came = {}, p.refused, p.flees, {}
+	for i = 1, math.min(12, #p.odd) do
+		out.odd[i] = p.odd[i]
+	end
+	for _, line in ipairs({"health", "mana"}) do
+		for src, n in pairs(p.came[line]) do
+			out.came[#out.came + 1] = {line, src, n}
+		end
+	end
 	out.start, out.by, out.flask, out.bought, out.at, out.first = p.start, by, p.flask, p.bought, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
 	for k, v in pairs(p.first or {}) do
 		out.first[k] = v
@@ -8453,6 +8508,67 @@ local function coinsIn(corpse)
 	return sum
 end
 
+-- O1311: the potions a script puts into a bot's bag, by the script's file ("engine": none, or the helper: not counted). The count before and after says how many
+function T.wrapPotions(classes)
+	T.potionLine = {}
+	for line, ids in pairs(T.storyPotions) do
+		for _, id in ipairs(ids) do
+			T.potionLine[id] = line
+		end
+	end
+	T.potionWraps = T.potionWraps or {}
+	local W, busy = T.potionWraps, false
+	local function owner(thing)
+		local ok, top = pcall(function() return thing:isPlayer() and thing end)
+		if not ok or not top then
+			ok, top = pcall(function() return thing:getTopParent() end)
+		end
+		local okN, name = pcall(function() return ok and top and top:isPlayer() and top:getName() end)
+		return okN and name and T.purse[name] and top, okN and name and T.purse[name]
+	end
+	local function wrap(class, key, idOf, target)
+		local old = type(classes[class]) == "table" and classes[class][key]
+		if type(old) ~= "function" or old == W[class .. key] then
+			return
+		end
+		W[class .. key] = function(self, a, ...)
+			if busy or next(T.purse) == nil then
+				return old(self, a, ...)
+			end
+			local okI, id = pcall(idOf, self, a)
+			local line = okI and T.potionLine[id]
+			local who, p
+			if line then
+				who, p = owner(target(self, a))
+			end
+			if not who then
+				return old(self, a, ...)
+			end
+			local src, before = H.goldSource(callers()), who:getItemCount(id)
+			busy = true
+			local got = {pcall(old, self, a, ...)}
+			busy = false
+			if not got[1] then
+				error(got[2], 0)
+			end
+			local n = who:getItemCount(id) - before
+			if n > 0 and src ~= "engine" then
+				p.came[line][src] = (p.came[line][src] or 0) + n
+			end
+			return (table.unpack or unpack)(got, 2)
+		end
+		classes[class][key] = W[class .. key]
+	end
+	local function given(_, id) return type(id) == "string" and ItemType(id):getId() or id end
+	local function held(_, item) return item:getId() end
+	local function into(self) return self end
+	for _, class in ipairs({"Player", "Container"}) do
+		wrap(class, "addItem", given, into)
+		wrap(class, "addItemEx", held, into)
+	end
+	wrap("Item", "moveTo", function(self) return self:getId() end, function(_, to) return to end)
+end
+
 function T.wrapGold(class, goblin)
 	T.goldWraps = T.goldWraps or {}
 	local W = T.goldWraps
@@ -8661,7 +8777,8 @@ function commands.campaign(player, arg)
 	local okM, mapName = pcall(function() return configManager.getString(configKeys.MAP_NAME) end)
 	local function state(extra)
 		local d = {map = okM and mapName or nil, v = HELPER_VERSION, pos = posOf(player:getPosition()),
-			active = (X and X.active and X.active()) and true or false}
+			active = (X and X.active and X.active()) and true or false,
+			home = H.ownGold() and posOf(temple(player)) or nil} -- O1311: where the server wakes it after a death
 		if st then
 			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
 			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)
