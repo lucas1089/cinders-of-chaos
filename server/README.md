@@ -328,6 +328,8 @@ server/
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
   src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
+  src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
+                                      locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -1017,10 +1019,14 @@ defines both but registers neither).
 Player storages of the Chaos scripts; every block is unused by the base server. A new system takes a free block and
 names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 
+**Taking a block.** `python3 -I server/tools/storage_blocks.py --free 20` lists free blocks. Add yours to `tools/storage_blocks.json` (first, last,
+owner, the files that may use it) and a row here. CI runs the same script (O1312): it fails when two blocks cross, when a script uses a key or
+names a range outside its own block, and when this table and the list differ. A key keeps its meaning for good; a changed one gets a new key.
+
 | Range | Owner |
 |---|---|
 | 80000 + n | autoloot list, shared on purpose with the base autoloot (`Chaos.storage.autolootBase`) |
-| 7100961 | the biggest single hit a character dealt (`Chaos.storage.maxHit`, `combatlog.lua`, O423; 7100961 - 7100969 reserved) |
+| 7100961 - 7100969 | the biggest single hit a character dealt (`Chaos.storage.maxHit`, `combatlog.lua`, O423) |
 | 7100000 - 7100999 | `Chaos.storage` in `chaos_constants.lua` and the `*_config.lua` blocks it lists (daily, stash, passive tree, bounty, rifts, new player, monk, market, store cosmetics, ...) |
 | 7100011 - 7100019 | the stash (`stash_config.lua` `storage`): 7100011 the journal serial, 7100012 the depot -> stash migration version done (version 2 since O316), 7100013 the stash -> depot migration version done (off), 7100014 the grandfather version done (O316); +4..+8 free |
 | 7100040 - 7100041 | mirrors of the passive state for the spell scripts (another Lua state): 7100040 the tree's item find (`loot_config.lua` `itemFindStorage`), 7100041 the Vocation Trials' minion damage in whole percent (`Chaos.classes.companion.minionStorage`, O332, "Wolves as the main damage") |
@@ -1048,6 +1054,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
 | 7103430 - 7103469 | tales, slots 90-109: the tales of the Reaches (`tales_config.lua` `storage.reaches`, `tales_campaign_config.lua` `high`, O1119): +(slot - 90) quest state, +20 + (slot - 90) kill count |
 | 7103470 - 7103499 | tales, slots 110-124: more tales of the Reaches (`tales_config.lua` `storage.beyond`, O1167): +(slot - 110) quest state, +15 + (slot - 110) kill count |
+| 7104300 - 7104319 | what the NPC shops paid and the telemetry has not taken yet (`lib/chaos_npc_gold.lua`, O1312): +0 the time of the last sale, +1 .. +7 the gold, one key a level band of `telemetry_config.lua` `goldBands`, for good; the rest reserved |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -1075,7 +1082,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102520 - 7102529 | Everfull upgrade hints (`potions_config.lua` `hint.storageBase`, O465): +0 .. +9 the hint of the entry at that place among the entries with a `from` (the same places as the block above) was shown (1) |
 | 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut), kept in the `server_config` row `chaos_event_harvest` |
 | 7102820 | Infinity Tower first-clear floors (`infinitytower_balance_config.lua` `rewards.storage`): the tower season x 1000 + the highest milestone floor paid that season; 7102821 - 7102829 free |
-| 7102830 - 7102835 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
+| 7102830 - 7102839 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
 | 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368), +5 1 once the entries of before the acts were kept, +6 the short quests done (bits, O1192); 7103010 and up are for O260 and O261 |
 | 7103010 - 7103011 | early spike and pity (`retention_loot_config.lua`): 7103010 the first unique (-1 / 0 unset, 1..149 kills counted, 1000000 given), 7103011 the pity counter (kills without a Rare or better drop) |
 | 7103020 - 7103029 | the Weekly Chest (`weeklychest_config.lua` `storage`, `Chaos.storage.weeklyChest`): +0 the week (YYYYMMDD of its Monday), +1 activities done (bit mask), +2 the chest was given, +3 the bonus roll was given, +4 chests given in all; +5..9 free |
@@ -8036,7 +8043,9 @@ autoloot list is needed.
   `ChaosDeathKeep.beforeDrop(player, item, corpse)` first: every store-bound item (attribute `chaos_storebound`: the pouches,
   the Everfull Ration, the nemesis trophy; any copy of a pouch or ration item) leaves the dropping container for the
   character's inbox (attribute `chaos_death_kept`), its own contents stay in the drop; a store-bound item worn in a slot stays
-  there (its contents drop). At the next login a marked item moves to the backpack when it fits, else it stays in the inbox:
+  there (its contents drop). At the next login a marked item moves to the backpack when it has a free place and the character the
+  capacity, as a pile of its own, else it stays in the inbox (one try; the Inbox button of the Stash brings it). Until O1317 it always
+  stayed: no locker is open at a login, and without one the engine moves nothing out of the inbox (needs src-patch 0119):
   "Kept through your death: your Loot bag, Everfull ration (backpack)." (pt-BR too). So a store item is never lost and never
   looted by a killer, with or without a corpse, and it does not protect its contents. Fallback without the hook: the pouch
   leaves the corpse a moment later (`onDeath` + `addEvent`) and comes back, empty, at the next login (storage 7100109).
@@ -10333,7 +10342,7 @@ equipment) must have cooldowns that never conflict: using one never delays or bl
 - **Attack**: attack spells and attack runes share the attack group cooldown (spells.xml); attack runes also wait
   `runeChannelDelay` (1000 ms) after the last attack rune. Nothing else holds them.
 - **Heal**: healing spells and healing runes share the healing group cooldown; healing runes wait `runeChannelDelay`
-  after the last healing rune. **Potions are a channel of their own** (`potionChannelDelay`, 500 ms):
+  after the last healing rune. **Potions are a channel of their own** (`potionChannelDelay`, 1000 ms):
   a potion never waits for a heal spell or rune and never holds one, as in the stock game where potions and healing
   spells never shared a cooldown; one potion a second stays the limit (health and mana potions together). Support runes
   have their own channel the same way.
@@ -10366,7 +10375,7 @@ of `cooldown_channels_config.lua`, plus the Everfull potions of `potions_config.
 
 Config (`config.lua`, written by `tools/prod_config.py`; the engine defaults are the same): `cooldownChannels = true`
 (false: the stock shared delay and attack task), `moveItemDelay = 50`, `runeChannelDelay = 1000`,
-`potionChannelDelay = 500` (ms; also in `configKeys`). Balance note: a player may now drink a potion, use an attack rune
+`potionChannelDelay = 1000` (ms; also in `configKeys`). Balance note: a player may now drink a potion, use an attack rune
 and a healing rune in the same second (one of each per second at most).
 
 Tests: `tools/cooldown_channels_patch_test.py` (the patch: every stock gate goes, each use and move asks its channel,
@@ -12635,7 +12644,23 @@ the player's starting gold, and test gold what the helper adds: 0.
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in,
   overrun, doomed and shield lost stay. A death counts as in every run.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
-  costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
+  costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
+- **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
+  `purse`, `path`, `tile`, `explore`, `found`, `journey state`, `campaign state` (all of them only read), `campaign act N` before the first kill, and `town flee`. Everything else is refused, a command
+  added later too: `bag` and `bag wipe`, `give`, `shop`, `town`, `hunt`, `depot`, `enter`, `campaign go | open | seal | reach | guard | clear`, `journey jump | hall`, and all the rest.
+  A refusal is printed and counted in the report. In run 52664176438 `bag` gave the Warrior 200 potions after its death and `shop` teleported it out of the temple.
+- **After a death (O1311).** The bot does no bag keeping in such a run. It goes on from the temple the server woke it in (`home` of `campaign state`, `own_respawn`), walks to the shop and
+  buys with its own gold. Any other spot is still an "unexpected start".
+- **What came from nowhere (O1311).** Entries and exits are two books. Every script that puts potions into the bag or takes them out is written down as it does so (`T.wrapPotions`), and every
+  script that gives or takes gold (`T.wrapGold`). An entry with no game script behind it, the helper's own too, is told at once. The bag and the gold are then compared with the two books every
+  second and at every read (`T.unsourced`). More than the books is an entry from nowhere and fails the run, with the amount, the level and the minute; less is told as "out with no script seen".
+  So 20 potions from nowhere show although the bot sold 20 before the next look. **The limit:** an entry and an exit of the same amount within one second, both without a script (a pick-up
+  and a drop by hand), are not seen; and other items, the gear too, are not counted at all.
+- **No statement, no pass (O1311).** A run on its own gold fails when a bot's helper never told its purse (`extrato ausente`), told half of it (`OWN_NEEDS`), or did not answer the last
+  read before the logout (`own_last`). That request carries a number (`#N`), and only the answer with the same number is the last read: a periodic answer
+  still under way is dropped. A bot that died or lost its connection at the end has no last read.
+- **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (`LT_OWN_FLEE`, `testers.py run --own-flee`; the default of the scripts, while the campaign matrix sends `note`) does it, and the bot "finished with an emergency exit":
+  the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
   what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to
   Autoloot for every item (`OWN_FILTER`, the message of the client's window, free for every player): what fits goes to the backpack and then to the Loot Buyer. The line names the filter.
@@ -13325,6 +13350,16 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
 - **When a fight is lost (`doomed`).** Over half its health it stands a peak of up to `DOOM_CALM` 1.3 times its cure, if the health it has left lasts
   `DOOM_LAST` 3 s of that peak; else `DOOM_PEAK` 1.1. The other conditions are as before: potions for a minute, and the mean of ten seconds under the cure.
+- **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
+  the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
+  and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
+- **The Everfull is drunk (O1311).** The flasks are locked, and engine patch 0009 leaves a locked item out of `getItemCount(id)` without its third argument. So the
+  helper never saw them: in run 52664176438 the Act I bots drank nothing once their bought potions were gone. It now asks for the locked ones too (`T.carried`).
+  They were not in the bag either: the login of a bot gives them before it has a backpack, so they lay in the inbox. The helper puts them into the backpack with the
+  starter kit (`T.flasksToBag`), where a new player has them. A story bot drinks what it bought, then the flask. The stock that sends it to the shop counts only the bought ones. The report counts the sips of each apart.
+- **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot, in a look taken where it stands now
+  (`aimed_here`): a look from before a flee or a teleport is of another place, and without a look there is no such flee. The other flee rules ask for none. In that run a burn of 15 to 2 damage a second went on in
+  the temple: five flees there broke off the way to the shop with 5 to 7 potions and 170,169 gold.
 - **Flees that count.** A flee for want of potions on the way to a target does not count for the `STORY_FLEES` 2 of that target (`dry_flee`; `reached` in
   the row). It still counts for the six of the walk, and the report names every flee.
 - **Spells round itself.** A melee class casts an attack round itself only with a monster it can see in reach (`tester_fight.in_reach`). Single-target
@@ -16352,6 +16387,21 @@ look, so an item of ours that copies a stock look came out as the stock one: the
 and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
 it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
 Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
+
+### The inbox without a locker (`src-patches/0119-inbox-without-a-locker.patch`, O1316)
+
+The engine gives the inbox a parent only when the character opens a depot locker (`Player::getDepotLocker`), once a login. Before
+that it takes everything in the inbox for removed, and `item:moveTo` answers nil. So the Inbox button of the Stash window (`S.collectInbox`)
+left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
+goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
+inbox. As with an open locker, the backpack's size and the capacity do not count. Without a backpack the item stays and the message says why.
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT` and `FLAG_IGNOREAUTOSTACK`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest.
+The button moves so with an open locker too, and never joins piles: 70 from the inbox and 60 in the backpack stay two piles. By default the engine
+joins them, and when the pile it found lies past the backpack's nominal size (moves without a limit can fill it so far), `Container::addThing` drops what is left over 100 and
+`moveTo` still answers true. So
+two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
+`cards.lua` (a thing inside an old deck that lies in the inbox).
+Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
@@ -40106,6 +40156,50 @@ area, class}`: hourly rows (`span` 'h') for 90 days, then one daily row ('d') ke
 - Both tables are new from O397 / O398: they start empty. The `sql` step or the server start creates them.
 Tests: `tests/telemetry_test.lua` (buckets, rollup, the area and class rows, the mocked engine sample, the damage hook).
 
+### NPC sales in the telemetry (O1312) (`data/lib/chaos_npc_gold.lua`, `tools/patch_npc_gold.py`, install step `npcgold`)
+
+The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NPC did. Source `npc`, faucet, in the same table.
+
+- **Which shops.** Every one that pays gold for an item: the Loot Buyer, the stock trade window and the sale by chat (`npc/lib`), the base
+  scripts with a window of their own, and the Material Broker (`professions.lua`, which pays into the bank). Quest rewards, bank changes,
+  gambling and shops that pay in another currency are not sales. Prices, items and what a sale pays do not change.
+- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band
+  (`goldBands`, finer than the bands of the rows; 7104301 on) and the time of the last sale (7104300). `telemetry.lua` takes and empties
+  them every 5 minute sample, at the logout and before an hour is written.
+  A sale therefore counts in the band it was made in, whatever the level is later. Staff and tester bots: emptied, not counted.
+- **A crash.** The storages are saved with the character's money, so a sale that was not saved is gone with its gold. What was saved and not
+  written yet is added at the next start, in the hour of the sale, in one transaction. `server_config` `chaos_telemetry_npc` holds the time up
+  to which sales are written: older ones are not added again. Limits: like every other source, what was taken into the hour in memory is lost
+  if the character was saved after it and the server crashed before the hour was written; a sale written and then taken back by a crash stays.
+- **`events`** counts what was taken (at most one per character, band and sample) for the shops, and sales for the Material Broker.
+- **The beta alert** uses the gold really paid for items: `autoseller` + `lootbag` + `npc` (`game_health.py` `SOLD`; the line
+  "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
+
+Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
+### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
+
+Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
+Forge read it, so it stays. The alert has a small count of its own.
+
+- **Table `chaos_telemetry_gold`**, one row a day, level band and class: hunting seconds, gold paid for items by source (`npc`, `autoseller`,
+  `lootbag`) and supplies used. Bands: `telemetry_config.lua` `goldBands`, 1-29, 30-60, 61-99, then the usual ones. Kept 90 days. No character in a row;
+  staff and tester bots are left out. It is fed by the samples and sales the telemetry already takes: no new timer.
+- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included; a row of a later day is not counted). Over
+  200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
+- **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
+  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
+- **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
+  while it is HIGH (so with enough hunting hours) and at most once a day. A file a day (`gold-alert-YYYY-MM-DD.txt` in the bot's outbox), so one that still
+  waits is never overwritten. One run at a time (`gold-alert.lock`); in `CHAOS_BALANCE_DIR` the text is saved with an end line (`gold-alert-DAY.wait`), it goes to the outbox under a hidden name,
+  the day is marked (`gold-alert.day`), then the bot sees the file. A run cut short after the `.wait` is there is finished by the next, even with the rate back
+  under the limit; a `.wait` without its end line is sent as "it was high, the numbers were lost". A failure prints `gold: FAILED` and the unit ends failed, after
+  the season report. That
+  timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
+- The count starts at the update that brings the table.
+
+Tests: `tests/telemetry_test.lua`, `tools/game_health_test.py`, `deploy/chaos_ctl_test.py` (`test_health_balance`).
+
 ## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
 
 The Forge edits these four configs on one page (`tools/forge/README.md` "Raides e eventos (O1150)"). What it means for the server:
@@ -40149,7 +40243,8 @@ texto" for any day count. Fallback on the VPS: `sudo chaos-ctl.sh game-health [-
 - Deaths per hour (`chaos_telemetry_deaths`) and per hour of play (deaths / character-hours online).
 - Most and least used hunts, top 10 each (`chaos_telemetry_area`). Sorted by hunting time; the least used list never repeats a top one.
   Every `hunt` marker of `data/chaos_poi.lua` is listed, so a hunt nobody visited shows with 0.
-- Gold in and out of the window by source (`chaos_telemetry_economy`): loot, Loot Bag, Auto Seller; supplies, respec.
+- Gold in and out of the window by source (`chaos_telemetry_economy`): loot, Loot Bag, Auto Seller, NPC shops; supplies, respec.
+  And the gold really paid for items, without the estimated loot (O1312).
 - The new player funnel of the last 30 days: the SELECT and maths of `newplayer_report.py` (O374), reused as is.
   Levels reached, how many stopped, at which level band and after which system.
 

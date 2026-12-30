@@ -921,6 +921,10 @@
    "action": "wipe",
    "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"
   },
+  "chaos_telemetry_gold": {
+   "action": "wipe",
+   "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"
+  },
   "chaos_telemetry_hunt": {
    "action": "wipe",
    "reason": "balance telemetry of the beta; launch numbers start clean (the backup keeps them)"
@@ -1081,7 +1085,8 @@
     "chaos_pvp_season_done",
     "chaos_tower_season_done",
     "chaos_greater_rift_season_done",
-    "chaos_guild_siege_seen"
+    "chaos_guild_siege_seen",
+    "chaos_telemetry_npc"
    ],
    "set_rows": {
     "chaos_discord_season": "0"

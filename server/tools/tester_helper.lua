@@ -266,6 +266,13 @@ function T.kitNow(player)
 	return {act = kit.act, why = kit.why, rows = rows}
 end
 
+-- how many of an item the player carries, a locked one too: the Everfull flasks are locked, and engine patch 0009 leaves a locked item out of
+-- getItemCount without the third argument. Run 52664176438: the Act I bots never saw their flasks, and drank nothing once the bought potions were gone
+function T.carried(player, id)
+	local ok, n = pcall(function() return player:getItemCount(id, -1, true) end)
+	return ok and tonumber(n) or 0
+end
+
 local function info(player)
 	local voc = player:getVocation()
 	local data = {cid = player:getId(), level = player:getLevel(), voc = voc and voc:getId() or nil, pos = posOf(player:getPosition()), -- O685: the class changes in a run (ascension)
@@ -281,9 +288,12 @@ local function info(player)
 	for line, stock in pairs(H.STOCK_POTIONS) do
 		local id
 		if H.storyWalk() then
-			id = H.storyPotion(line, ever, count, player:getLevel(), stock)
+			id = H.storyPotion(line, ever, function(i) return T.carried(player, i) end, player:getLevel(), stock)
 		else
 			id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+			if not id and not H.riftCombatOnly() then -- the kit's own locked flask is weaker than a stock potion of the level: the last resort
+				id = H.pickPotion(line, ever, function(i) return T.carried(player, i) end, player:getLevel(), nil)
+			end
 		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
@@ -1012,6 +1022,21 @@ function talk.onSay(player, words, param)
 		tell(player, "error", {err = "unknown command", param = tostring(param)})
 		return false
 	end
+	if H.ownGold() then -- O1311: the one lock of a run on its own gold
+		local p = T.purse[player:getName()]
+		local allowed, why = H.ownGoldAllows(cmd, arg, p ~= nil and p.kills > H.PROLOGUE_KILLS)
+		if p and cmd == "town" then
+			p.flees = p.flees + (allowed and 1 or 0)
+		end
+		if not allowed then
+			if p then
+				p.refused[cmd] = (p.refused[cmd] or 0) + 1
+			end
+			print("[tester-helper] " .. player:getName() .. ": " .. why)
+			tell(player, "error", {err = why, cmd = cmd})
+			return false
+		end
+	end
 	local ok, err = pcall(commands[cmd], player, arg)
 	if not ok then
 		print("[tester-helper] " .. cmd .. ": " .. tostring(err))
@@ -1039,12 +1064,12 @@ local function giveFlasks(player, levelled)
 	local flasks, flaskWhy = {}, {}
 	for line, e in pairs(tierPotions()) do
 		if not levelled or (tonumber(e.level) or 0) <= player:getLevel() then
-			local okC, n = pcall(function() return player:getItemCount(e.id) end)
+			local okC, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
 			local added
 			if okC and (n or 0) == 0 then
 				local okA, got = pcall(function() return player:addItem(e.id, 1) end)
 				added = okA and got ~= nil and got ~= false
-				okC, n = pcall(function() return player:getItemCount(e.id) end)
+				okC, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
 			end
 			if okC and (n or 0) > 0 then
 				local it = ItemType(e.id)
@@ -5706,19 +5731,27 @@ function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS,
+		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}, went = {health = {}, mana = {}}, blind = {health = 0, mana = 0}, gone = {}, drinkers = {}}
+	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
+	T.unsourced(player, T.purse[name])
+	addEvent(T.purseTick, T.PURSE_TICK, name)
 	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
 		return
 	end
 	T.purseWatched = true
-	local amount = ChaosPotions.amount -- called once a line of every Everfull drink the server allowed (potions.lua)
-	function ChaosPotions.amount(who, target, kind, ...)
+	local amount = ChaosPotions.amount -- called once a line of every drink the server allowed; only the Everfull's names its tier (potions.lua)
+	function ChaosPotions.amount(who, target, kind, roll, level, tier, ...)
 		local p = T.purse[who:getName()]
-		if p and p.flask[kind] then
-			p.flask[kind] = p.flask[kind] + 1
+		local row = p and (tier and p.flask or p.bought)
+		if row and row[kind] then
+			row[kind] = row[kind] + 1
 		end
-		return amount(who, target, kind, ...)
+		if p and not tier then
+			p.drinkers[T.scriptOf()] = true
+		end
+		return amount(who, target, kind, roll, level, tier, ...)
 	end
 end
 
@@ -5764,6 +5797,73 @@ function T.countKill(player, p)
 	end
 end
 
+-- O1311: what came in and no script of the game accounts for. An entry and an exit are two numbers: every script that puts potions in or takes them out is
+-- written down as it does so (T.wrapPotions; the gold: T.wrapGold), so 20 in from nowhere show although 20 were sold before the next look. An entry with no game
+-- script (`blind`, the ledger's "engine": the helper too, by design) is told at once. The rest is the bag against that book, every PURSE_TICK and at every
+-- read: more than the book is an entry from nowhere (`odd`), less an exit no script made (`gone`). Not seen: an entry and an exit of the same size that both
+-- pass every script by, inside one PURSE_TICK
+T.PURSE_TICK, T.ODD_MAX = 1000, 12
+function T.oddly(player, p, what, n)
+	print(string.format("[tester-helper] %s: %d %s came in from no known source", player:getName(), n, what == "gold" and what or what .. " potions"))
+	for i = #p.odd, T.ODD_MAX - 2, -1 do -- a long list: the later ones into the last row of their kind
+		if p.odd[i] and p.odd[i][1] == what then
+			p.odd[i][2] = p.odd[i][2] + n
+			return
+		end
+	end
+	p.odd[#p.odd + 1] = {what, n, os.time() - p.at, player:getLevel()}
+end
+
+function T.unsourced(player, p)
+	local rows = (T.ledgers[player:getName()] or {}).rows or {}
+	local net, now = 0, {health = 0, mana = 0, gold = player:getMoney() + player:getBankBalance()}
+	for _, r in pairs(rows) do
+		net = net + r.gain - r.loss
+	end
+	local due, blind = {gold = net}, {gold = rows.engine and rows.engine.gain or 0}
+	for _, line in ipairs({"health", "mana"}) do
+		for _, id in ipairs(T.storyPotions[line]) do
+			now[line] = now[line] + (tonumber(player:getItemCount(id)) or 0)
+		end
+		blind[line] = p.blind[line]
+		due[line] = blind[line] - p.bought[line]
+		for _, n in pairs(p.came[line]) do
+			due[line] = due[line] + n
+		end
+		for src, n in pairs(p.went[line]) do -- the drink's own removal is `bought`
+			due[line] = due[line] - (p.drinkers[src] and 0 or n)
+		end
+	end
+	for _, what in ipairs({"health", "mana", "gold"}) do
+		if p.seen then
+			local more = (now[what] - p.seen[what]) - (due[what] - p.due[what])
+			local odd = blind[what] - p.blindSeen[what] + math.max(0, more)
+			if odd > 0 then
+				T.oddly(player, p, what, odd)
+			end
+			if more < 0 then
+				p.gone[what] = (p.gone[what] or 0) - more
+			end
+		end
+	end
+	p.seen, p.due, p.blindSeen = now, due, blind
+end
+
+function T.purseTick(name)
+	local p = T.purse[name]
+	if not p then
+		return
+	end
+	local player = Player(name)
+	if player then
+		local ok, err = pcall(T.unsourced, player, p)
+		if not ok then
+			print("[tester-helper] purse of " .. name .. ": " .. tostring(err))
+		end
+	end
+	addEvent(T.purseTick, T.PURSE_TICK, name)
+end
+
 -- the balance, what made it, the potions and the first unique, all of one moment (`at`): the last one told is the report's
 function T.purseTold(player)
 	local name = player:getName()
@@ -5777,7 +5877,19 @@ function T.purseTold(player)
 	end
 	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
-	out.start, out.by, out.flask, out.at, out.first = p.start, by, p.flask, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
+	T.unsourced(player, p)
+	out.odd, out.refused, out.flees, out.came, out.went, out.gone = p.odd, p.refused, p.flees, {}, {}, p.gone
+	for _, line in ipairs({"health", "mana"}) do
+		for src, n in pairs(p.came[line]) do
+			out.came[#out.came + 1] = {line, src, n}
+		end
+		for src, n in pairs(p.went[line]) do
+			if not p.drinkers[src] then
+				out.went[#out.went + 1] = {line, src, n}
+			end
+		end
+	end
+	out.start, out.by, out.flask, out.bought, out.at, out.first = p.start, by, p.flask, p.bought, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
 	for k, v in pairs(p.first or {}) do
 		out.first[k] = v
 	end
@@ -5850,6 +5962,25 @@ function T.actKit(player, bag)
 	return out
 end
 
+-- O1311: the kit's Everfull flasks from the inbox into the backpack, where a new player has them. testers.py writes a past `lastlogin`, so potions.lua gives them
+-- at the login, before the bot has a backpack, and the engine refuses them everywhere but in the inbox: no bot ever had one to drink. -> the flasks it carries now
+function T.flasksToBag(player, bag)
+	local PT, n = rawget(_G, "ChaosPotions"), 0
+	if not PT or not PT.everfullItems then
+		return nil
+	end
+	for _, x in ipairs(PT.everfullItems(player)) do
+		if T.carried(player, x.id) == 0 and bag and x.item:remove() then -- made again: moveTo refuses an item of a closed inbox
+			PT.give(player, x.id, bag)
+		end
+		n = n + (T.carried(player, x.id) > 0 and 1 or 0)
+	end
+	if n < 2 then
+		print("[tester-helper] " .. player:getName() .. " carries " .. n .. " of 2 Everfull flasks")
+	end
+	return n
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -5882,6 +6013,11 @@ local function supplies(player)
 		end
 	end
 	if supply then
+		local okF, flasks = pcall(T.flasksToBag, player, bag)
+		supply.flasks = okF and flasks or nil
+		if not okF then
+			print("[tester-helper] the flasks of " .. player:getName() .. ": " .. tostring(flasks))
+		end
 		local okW, weapon = pcall(T.firstUnique, player, bag)
 		supply.weapon = okW and weapon or not okW and {why = tostring(weapon)} or nil
 		local okS, set = pcall(T.actKit, player, bag)
@@ -6221,7 +6357,7 @@ function T.deathScene(player, hits, now)
 		end
 	end
 	local function potion(id)
-		local n = tonumber(player:getItemCount(id)) or 0
+		local n = T.carried(player, id)
 		if n > 0 then
 			out.potions[#out.potions + 1] = {id = id, name = ItemType(id):getName(), n = n}
 		end
@@ -8442,55 +8578,158 @@ local function coinsIn(corpse)
 	return sum
 end
 
+-- the game script that runs now, for a book of the purse
+function T.scriptOf()
+	return H.goldSource(callers())
+end
+
+-- The one way this helper stands between a script and the engine: the arguments and the answers go through as they came and as many as came
+-- (item:remove(nil) is "remove 0", item:remove() is all of it; one nil is not no answer). `look(...)` reads what is there before the call, nil = nobody
+-- to write for; `note(seen)` reads it again after the call, a failed one too, and writes the difference: never the amount that was asked for
+function T.through(old, look, note)
+	local function done(seen, n, ok, ...)
+		note(seen)
+		if not ok then
+			error((...), 0)
+		end
+		return (table.unpack or unpack)({...}, 1, n - 1)
+	end
+	local function counted(seen, ...)
+		return done(seen, select("#", ...), ...)
+	end
+	return function(...)
+		local seen = look(...)
+		if seen == nil then
+			return old(...)
+		end
+		return counted(seen, pcall(old, ...))
+	end
+end
+
+-- O1311: the potions a script puts into a bot's bag or takes out of it, by the script's file; an entry with no file but the helper's ("engine") goes to `blind`.
+-- The count of the two lines before and after the call says how many: a move inside the bag or a change of kind within a line is neither
+function T.wrapPotions(classes)
+	T.potionLine = {}
+	for line, ids in pairs(T.storyPotions) do
+		for _, id in ipairs(ids) do
+			T.potionLine[id] = line
+		end
+	end
+	T.potionWraps = T.potionWraps or {}
+	local W, busy = T.potionWraps, false
+	local function owner(thing)
+		local ok, top = pcall(function() return thing:isPlayer() and thing end)
+		if not ok or not top then
+			ok, top = pcall(function() return thing:getTopParent() end)
+		end
+		local okN, name = pcall(function() return ok and top and top:isPlayer() and top:getName() end)
+		if okN and name and T.purse[name] then
+			return top, name
+		end
+	end
+	local function held(who)
+		local out = {health = 0, mana = 0}
+		for id, line in pairs(T.potionLine) do
+			out[line] = out[line] + (tonumber(who:getItemCount(id)) or 0)
+		end
+		return out
+	end
+	-- `ids(self, a)`: the potion ids the call may move; `ends(self, a)`: the two things whose owner may gain or lose
+	local function wrap(class, key, ids, ends)
+		local old = type(classes[class]) == "table" and classes[class][key]
+		if type(old) ~= "function" or old == W[class .. key] then
+			return
+		end
+		W[class .. key] = T.through(old, function(self, a)
+			if busy or next(T.purse) == nil then
+				return nil
+			end
+			local okI, one, two = pcall(ids, self, a)
+			local sides = {}
+			if okI and (T.potionLine[one] or T.potionLine[two]) then
+				local x, y = ends(self, a)
+				for _, thing in ipairs({x or false, y or false}) do
+					local who, name = owner(thing)
+					if who and not (sides[1] and sides[1].name == name) then
+						sides[#sides + 1] = {who = who, name = name, had = held(who)}
+					end
+				end
+			end
+			if #sides == 0 then
+				return nil
+			end
+			sides.src, busy = T.scriptOf(), true
+			return sides
+		end, function(sides)
+			local src = sides.src
+			busy = false
+			for _, side in ipairs(sides) do
+				local p, has = T.purse[side.name], held(side.who)
+				for line, had in pairs(side.had) do
+					local n = has[line] - had
+					if n > 0 and src == "engine" then
+						p.blind[line] = p.blind[line] + n
+					elseif n ~= 0 then
+						local book = n > 0 and p.came[line] or p.went[line]
+						book[src] = (book[src] or 0) + math.abs(n)
+					end
+				end
+			end
+		end)
+		classes[class][key] = W[class .. key]
+	end
+	local function named(id) return type(id) == "string" and ItemType(id):getId() or id end
+	local function given(_, id) return named(id) end
+	local function item(_, it) return it:getId() end
+	local function itself(self) return self:getId() end
+	local function into(self) return self end
+	for _, class in ipairs({"Player", "Container"}) do
+		wrap(class, "addItem", given, into)
+		wrap(class, "addItemEx", item, into)
+	end
+	wrap("Player", "removeItem", given, into)
+	wrap("Item", "remove", itself, into)
+	wrap("Item", "moveTo", itself, function(self, to) return self, to end)
+	wrap("Item", "transform", function(self, id) return self:getId(), named(id) end, into)
+end
+
 function T.wrapGold(class, goblin)
 	T.goldWraps = T.goldWraps or {}
 	local W = T.goldWraps
-	local function wrap(key, make)
-		local old = class and class[key]
-		if type(old) == "function" and old ~= W[key] then
-			W[key] = make(old)
-			class[key] = W[key]
-		end
+	local function gold(player)
+		return player:getMoney() + player:getBankBalance()
 	end
 	if type(class) == "table" then
-		wrap("setBankBalance", function(old)
-			return function(self, value, ...)
-				local led = ledgerOf(self)
-				if led then
-					H.ledgerAdd(led.rows, H.goldSource(callers()), (tonumber(value) or 0) - (self:getBankBalance() or 0))
-				end
-				return old(self, value, ...)
-			end
-		end)
-		for key, sign in pairs({addMoney = 1, removeMoney = -1}) do
-			wrap(key, function(old)
-				return function(self, amount, ...)
+		for _, key in ipairs({"setBankBalance", "addMoney", "removeMoney"}) do
+			local old = class[key]
+			if type(old) == "function" and old ~= W[key] then
+				W[key] = T.through(old, function(self)
 					local led = ledgerOf(self)
-					local src = led and H.goldSource(callers())
-					local got = old(self, amount, ...)
-					if led and got ~= false then
-						H.ledgerAdd(led.rows, src, sign * (tonumber(amount) or 0))
+					if not led or led.busy then -- one of these inside another is one payment
+						return nil
 					end
-					return got
-				end
-			end)
+					local seen = {led = led, who = self, src = H.goldSource(callers()), had = gold(self)}
+					led.busy = true
+					return seen
+				end, function(seen)
+					seen.led.busy = nil
+					H.ledgerAdd(seen.led.rows, seen.src, gold(seen.who) - seen.had)
+				end)
+				class[key] = W[key]
+			end
 		end
 	end
 	if type(goblin) == "table" and type(goblin.fillCorpse) == "function" and goblin.fillCorpse ~= W.fillCorpse then
-		local old = goblin.fillCorpse
-		W.fillCorpse = function(corpse, st, owner, ...)
+		W.fillCorpse = T.through(goblin.fillCorpse, function(corpse, _, owner)
 			local led = owner and ledgerOf(owner)
-			if not led then
-				return old(corpse, st, owner, ...)
+			local ok, had = pcall(coinsIn, corpse)
+			return led and ok and {led = led, corpse = corpse, had = had} or nil
+		end, function(seen)
+			local ok, has = pcall(coinsIn, seen.corpse)
+			if ok then
+				seen.led.goblin = (seen.led.goblin or 0) + math.max(0, has - seen.had)
 			end
-			local okB, before = pcall(coinsIn, corpse)
-			local a, b = old(corpse, st, owner, ...)
-			local okA, after = pcall(coinsIn, corpse)
-			if okB and okA then
-				led.goblin = (led.goblin or 0) + math.max(0, after - before)
-			end
-			return a, b
-		end
+		end)
 		goblin.fillCorpse = W.fillCorpse
 	end
 end
@@ -8650,7 +8889,8 @@ function commands.campaign(player, arg)
 	local okM, mapName = pcall(function() return configManager.getString(configKeys.MAP_NAME) end)
 	local function state(extra)
 		local d = {map = okM and mapName or nil, v = HELPER_VERSION, pos = posOf(player:getPosition()),
-			active = (X and X.active and X.active()) and true or false}
+			active = (X and X.active and X.active()) and true or false,
+			home = H.ownGold() and posOf(temple(player)) or nil} -- O1311: where the server wakes it after a death
 		if st then
 			d.acts = math.max(0, tonumber(player:getStorageValue(st.base + st.acts)) or 0)
 			d.finished = math.max(0, tonumber(player:getStorageValue(st.base + st.finished)) or 0)

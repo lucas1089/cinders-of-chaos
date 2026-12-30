@@ -358,7 +358,7 @@ class Report(unittest.TestCase):
         done = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 1, 'stuck': 0, 'outcome': 'done', 'level': 90,
                 'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}}
         stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, deaths_session=3, room_fails=7, potions={'used': [12, 40], 'open': True},
-                     potions_sent=[15, 44], outcome='stuck', done=False,
+                     potions_sent=[15, 44], flask_sent=[7, 9], outcome='stuck', done=False,
                      last={'key': 'act:b:kill:z', 'result': 'fail', 'reason': 'stuck: no progress in 15 min at 1,2,7'})
         a2 = job('act-2', 2, {'Tester Aka': done, 'Tester Bel': stuck}, log)
         a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3], deaths_session=None)}, log, deaths_session=4)
@@ -372,7 +372,7 @@ class Report(unittest.TestCase):
         self.assertEqual(LR.main(['merge', '--out', out, a2, a3, missing]), 0)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
         self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'deaths_session': 3, 'stuck': 1, 'jobs': 3})
-        self.assertIn('| 3 | 7 | at least 12 health, 40 mana; 15 / 44 sent |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
+        self.assertIn('| 3 | 7 | at least 12 health, 40 mana; 15 / 44 sent; Everfull 7 / 9 sent |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
         by = {a['act']: a for a in m['acts']}
         self.assertEqual((by[2]['bots'], by[2]['done'], by[2]['rate'], by[3]['rate']), (2, 1, 0.5, 1.0))
         self.assertEqual(by['act-4']['missing'], 'no report')
@@ -488,6 +488,7 @@ assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
 assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
 assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
 assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
+assert opt('--own-flee') == (os.environ.get('LT_OWN_FLEE', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -616,8 +617,11 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
         for gold, loot in (('1', '1'), ('', '1')):   # the loot filter of its own option, never without the gold's
-            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot)
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot, LT_OWN_FLEE='note')
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        # O1311: the official run says note itself: GitHub's `a && b || c` gives '' without own_gold, and an empty input is note too, never the scripts' act
+        self.assertIn("LT_OWN_FLEE: ${{ matrix.act == 1 && inputs.own_gold && (inputs.own_flee || 'note') || '' }}", wf)
+        self.assertIn('options: ["note", "act"]\n        default: "note"', wf.split('      own_flee:', 1)[1].split('\n\n', 1)[0])
         self.assertIn('type: boolean\n        default: false', wf.split('      own_loot:', 1)[1].split('\n\n', 1)[0])
         self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
         self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])

@@ -45,6 +45,7 @@ def rows():
     r.append('ec\tfaucet\tloot\t500000\t300')
     r.append('ec\tsink\tsupplies\t120000\t280')
     r.append('ec\tfaucet\tlootbag\t20000\t4')
+    r.append('ec\tfaucet\tnpc\t30000\t6')
     r.append('ec\tbogus\tx\t1\t1')
     r.append('fn\t0\t0\t1\t1\t1\t1\t0\t40')
     r.append('fn\t2\t1\t1\t1\t5\t4\t2\t8')
@@ -56,8 +57,10 @@ def rows():
 def main():
     sql = gh.build_sql(7, NOW)
     since = gh.since_of(7, NOW)
-    check(sql.count(';') == 6, 'six statements: ' + sql[:200])
-    for tag in ("'on'", "'de'", "'hu'", "'da'", "'ec'", "'fn'"):
+    check(sql.count(';') == 7, 'seven statements: ' + sql[:200])
+    today = NOW - NOW % 86400
+    check('`at` BETWEEN %d AND %d GROUP BY `voc`' % (today - 6 * 86400, today) in sql, 'O1313: seven days with today, no later day')
+    for tag in ("'ga'", "'on'", "'de'", "'hu'", "'da'", "'ec'", "'fn'"):
         check(tag in sql, 'tag %s in the script' % tag)
     check('`at` >= %d' % since in sql, 'the window start')
     check('chaos_telemetry_area' in sql and 'GROUP BY `reach`' in sql, 'hunts and the O374 funnel')
@@ -117,7 +120,8 @@ def main():
         check(low == ['Bone Pits', 'L' * 64], 'least used: the markers nobody visited, not the top ones: %r' % low)
         check(h['known'] == 5 and h['unvisited'] == 2, 'hunts known and unvisited: %r' % h)
         e = res['economy']
-        check(e['in'] == 520000 and e['out'] == 120000 and e['net'] == 400000 and len(e['rows']) == 3, 'economy')
+        check(e['in'] == 550000 and e['out'] == 120000 and e['net'] == 430000 and len(e['rows']) == 4, 'economy')
+        check(e['sold'] == 50000, 'O1312: the gold paid for items, without the estimated loot')
         f = res['funnel']
         check(f['characters'] == 60 and f['days'] == 30, 'the O374 funnel inside')
 
@@ -129,6 +133,29 @@ def main():
                                                     for x in lines), 'an empty hour: "-"')
         check('hunt_top=<5 0.3 50 0 Rift' in lines, 'hunt line, name last: %r' % [x for x in lines if 'Rift' in x])
         check('gold=faucet 20000 4 vendas da Loot Bag' in lines, 'gold line in Portuguese')
+        check('gold=faucet 30000 6 lojas de NPC' in lines and 'gold_sold=50000' in lines, 'O1312: the NPC shops and the sum')
+        # O1313: the gold alert: nothing judged without hunting time, then ok, at the limit, above it; supplies by class; no loot in it
+        check(res['goldAlert']['state'] == 'few' and res['goldAlert']['soldPerHour'] is None, 'no row: not judged')
+        cfg = {'band': '30-60', 'days': 7, 'limit': 200000, 'minHours': 50}
+        HR = 3600
+        three = [['3', str(40 * HR), '4000000', '1000000', '0', '3600000'], ['4', str(20 * HR), '0', '0', '7000000', '100'], ['1', '600', '9', '9', '9', '9']]
+        a = gh.gold_alert(three, {3: 'Ranger', 4: 'Warrior'}, cfg)
+        check(a['state'] == 'ok' and a['hours'] == 60.2 and a['soldPerHour'] == 199446, 'all classes together: %r' % a)
+        check([(c['name'], c['soldPerHour'], c['suppliesPerHour']) for c in a['classes']] ==
+              [('Ranger', 125000, 90000), ('Warrior', 350000, 5), ('1', None, None)], 'by class, minutes of one class give no rate: %r' % a['classes'])
+        check(gh.gold_alert([['3', str(50 * HR), '10000000', '0', '0', '0']], {}, cfg)['state'] == 'ok', 'exactly the limit and the least time')
+        check(gh.gold_alert([['3', str(50 * HR), '10180000', '0', '0', '0']], {}, cfg)['state'] == 'high', 'above it')
+        check(gh.gold_alert([['3', str(50 * HR - 1), '99000000', '0', '0', '0']], {}, cfg)['state'] == 'few', 'a lot of gold, little time: not judged')
+        for paid, secs, said in (('10180000', 50 * HR, True), ('10000000', 50 * HR, False), ('99000000', 50 * HR - 1, False)):
+            n = gh.notice({'ok': True, 'goldAlert': gh.gold_alert([['3', str(secs), paid, '0', '0', '3600000']], {3: 'Ranger'}, cfg)}, 'pt')
+            check(bool(n) == said, 'the notice speaks only above the limit with enough hours: %r' % n)
+            check(not said or 'ALTO' in n and 'suprimentos' in n and 'poções, runas e munição' in n and 'Ranger' in n, 'what it says: ' + n)
+        check(gh.notice({'ok': False, 'error': 'database'}) == '', 'an error is no notice')
+        real = gh.alert_config()
+        check((real['band'], real['limit'], real['days'], real['minHours']) == ('30-60', 200000, 7, 50), 'the shipped numbers')
+        check('gold_alert=few' in lines, 'the kv line')
+        with open(os.path.join(HERE, '..', 'data', 'scripts', 'chaos', 'telemetry_config.lua'), encoding='utf-8') as f:
+            check('{%s}' % real['band'].replace('-', ', ') in f.read().split('goldBands = ')[1].split('\n')[0], 'the band is one of goldBands')
         check('funnel_characters=60' in lines and any(x.startswith('funnel_stop_system=') for x in lines), 'funnel lines')
         for x in lines:
             check('=' in x and '\t' not in x, 'a plain key=value line: %r' % x)

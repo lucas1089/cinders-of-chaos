@@ -58,6 +58,7 @@
 #   balance-report last         the newest saved report (latest.md)
 #   balance-report auto         (chaos-balance.timer, daily) a season that ended in the last 14 days with no saved report:
 #                               save season-ID.md (Portuguese) and DM it
+#                               The same run sends the gold alert (O1313) by DM while it is high, at most once a day
 #   balance-report timer on|off|status
 #                               installs (from the repo) and enables chaos-balance.service / .timer, disables it, or
 #                               key=value lines (timer_installed, timer_enabled, timer_active, dir) and "@saved" names
@@ -2167,6 +2168,7 @@ case $cmd in
         --kv) gargs+=(--kv) ;;
         --json) gargs+=(--json) ;;
         --pt) gargs+=(--pt) ;;
+        --notice) gargs+=(--notice) ;;  # for balance-report auto: the gold alert's text, empty unless it is high
         *) die "game-health [--days N] [--kv | --json] [--pt]" ;;
       esac
       shift
@@ -2184,7 +2186,7 @@ case $cmd in
       exit 1
     fi
     printf '%s\n' "$grows" | python3 -I "$gpy" --days "$gdays" --now "$gnow" --poi "$SERVER/data/chaos_poi.lua" \
-      ${gargs[@]+"${gargs[@]}"}
+      --vocations "$(IFS=,; printf '%s' "${VOCATIONS[*]}")" ${gargs[@]+"${gargs[@]}"}
     ;;
   balance-report)
     # the season balance report (O398): classes compared over a season or the last N days from the balance telemetry,
@@ -2235,6 +2237,78 @@ case $cmd in
       install -m 0640 -o "$BOTUSER" -g "$bgrp" "$1" "$box/$(basename "$1")" || return 1
       echo "dm=queued"
     }
+    # the gold alert (O1313) by DM: only while game-health says high, at most one a day, one file a day in the bot's outbox. In order:
+    # the text is saved as gold-alert-DAY.wait, goes to the outbox under a hidden name (the bot skips it), the .wait goes, the day is
+    # marked, the file gets its real name. A run cut short at any point after the .wait is there is finished by the next run, whatever the
+    # rate is then: a notice is neither sent twice nor lost. Its last line says the text is whole. One run at a time.
+    # Returns 1 when a notice may be missing; the season report runs all the same
+    gold_dm() {
+      install -d -m 0750 "$BALDIR" || { echo "gold: FAILED, cannot create $BALDIR"; return 1; }
+      (
+        flock -w 120 6 || { echo "gold: FAILED, another run holds the lock"; exit 1; }
+        gold_dm_locked
+      ) 6> "$BALDIR/gold-alert.lock"
+    }
+    gold_mark() { # DAY: the last day with a notice, whole or not at all
+      printf '%s\n' "$1" > "$BALDIR/gold-alert.day.new" && mv -fT "$BALDIR/gold-alert.day.new" "$BALDIR/gold-alert.day"
+    }
+    gold_marked() { # sets gmark to the last day with a notice, empty before the first; 1 when it is there and cannot be read
+      gmark=""
+      [ ! -e "$BALDIR/gold-alert.day" ] || gmark=$(cat "$BALDIR/gold-alert.day") || { echo "gold: FAILED, the marked day could not be read"; return 1; }
+    }
+    gold_send() { # DAY: marks the day (unless it is), then shows the waiting file to the bot
+      local gmark
+      gold_marked || return 1
+      if [[ "$1" > "$gmark" ]]; then
+        gold_mark "$1" || { echo "gold: FAILED, the day could not be marked; the notice of $1 waits for the next run"; return 1; }
+      fi
+      mv -fT "$BOTDATA/outbox/.gold-alert-$1" "$BOTDATA/outbox/gold-alert-$1.txt" \
+        || { echo "gold: FAILED, the notice of $1 waits for the next run"; return 1; }
+      echo "gold: high, dm=queued ($1)"
+    }
+    gold_stage() { # DAY: gold-alert-DAY.wait into the outbox under the hidden name; a cut text (it was high: only then is there a file) is told as such
+      local gwait="$BALDIR/gold-alert-$1.wait" gbox="$BOTDATA/outbox" ggrp gsay
+      gsay=$(cat "$gwait") || { echo "gold: FAILED, the notice of $1 could not be read; it waits for the next run"; return 1; }
+      if [ "${gsay##*$'\n'}" = "$GOLD_END" ]; then
+        gsay=${gsay%$'\n'*}
+      else
+        gsay="Alerta de ouro de $1: ALTO. O texto com os números se perdeu; rode game-health para ver os de agora."
+      fi
+      ggrp=$(id -gn "$BOTUSER") && install -d -m 0750 -o "$BOTUSER" -g "$ggrp" "$gbox" \
+        && printf '%s\n' "$gsay" > "$BALDIR/gold-alert.txt" \
+        && install -T -m 0640 -o "$BOTUSER" -g "$ggrp" "$BALDIR/gold-alert.txt" "$gbox/.new-gold-alert" \
+        && mv -fT "$gbox/.new-gold-alert" "$gbox/.gold-alert-$1" && rm -f "$gwait" && return 0
+      echo "gold: FAILED, high but the notice of $1 could not be put in the outbox; it waits for the next run"
+      return 1
+    }
+    gold_dm_locked() {
+      local gtext gday gfile gmark gbox="$BOTDATA/outbox" gbot=1 GOLD_END='-- end of the notice --'
+      gday=$(date +%F)
+      if [ ! -d "$BOTDATA" ] || ! id "$BOTUSER" >/dev/null 2>&1; then gbot=0; fi
+      for gfile in "$BALDIR"/gold-alert-????-??-??.wait; do
+        if [ "$gbot" = 0 ] || [ ! -f "$gfile" ]; then continue; fi
+        gfile=${gfile##*/gold-alert-}
+        gold_stage "${gfile%.wait}" || return 1
+      done
+      for gfile in "$gbox"/.gold-alert-????-??-??; do
+        [ -f "$gfile" ] || continue
+        gold_send "${gfile##*/.gold-alert-}" || return 1
+      done
+      gold_marked || return 1
+      [[ "$gday" > "$gmark" ]] || { echo "gold: already sent today"; return 0; }
+      gtext=$(bash "$SELF" game-health --pt --notice 6>&-) || { echo "gold: FAILED, could not be read"; return 1; }
+      [ -n "$gtext" ] || { echo "gold: nothing to say"; return 0; }
+      if [ "$gbot" = 0 ]; then
+        echo "gold: high, dm=no-bot (discord-bot install first)"
+        return 0
+      fi
+      if ! printf '%s\n%s\n' "$gtext" "$GOLD_END" > "$BALDIR/gold-alert-$gday.wait"; then
+        echo "gold: FAILED, high but the notice could not be saved"
+        return 1
+      fi
+      gold_stage "$gday" || return 1
+      gold_send "$gday"
+    }
     case ${1:-} in
       last)
         [ $# -eq 1 ] || die "balance-report last"
@@ -2244,11 +2318,13 @@ case $cmd in
         # the timer (chaos-balance.timer, daily): every season that ended in the last autoDays days and has no saved
         # report gets one (season-ID.md, Portuguese) and a DM
         [ $# -eq 1 ] || die "balance-report auto"
+        grc=0
+        gold_dm || grc=1   # the unit fails (journal, systemctl) when a notice may be missing
         bwsql=$(python3 -I "$bpy" windows-sql --seasons "$bseasons") || die "no season list"
         bwrows=$(mysql_q - <<< "$bwsql") || die "database-down: the season windows could not be read"
         bdue=$(printf '%s\n' "$bwrows" | python3 -I "$bpy" due --seasons "$bseasons" --dir "$BALDIR" --now "$bnow") \
           || die "the due check failed"
-        [ -n "$bdue" ] || { echo "auto: nothing due"; exit 0; }
+        [ -n "$bdue" ] || { echo "auto: nothing due"; exit "$grc"; }
         for bid in $bdue; do
           num "$bid" || continue
           bw=$(printf '%s\n' "$bwrows" | python3 -I "$bpy" window --season "$bid" --seasons "$bseasons" --now "$bnow") \
@@ -2259,6 +2335,7 @@ case $cmd in
           echo "auto: season $bid report saved ($BALDIR/season-$bid.md)"
           bal_dm "$BALDIR/season-$bid.md" || echo "dm=failed"
         done
+        exit "$grc"
         ;;
       timer)
         [ $# -eq 2 ] || die "balance-report timer on|off|status"
@@ -2278,7 +2355,7 @@ case $cmd in
             done
             [ "$bchanged" -eq 0 ] || systemctl daemon-reload || die "daemon-reload failed"
             systemctl enable --now chaos-balance.timer >/dev/null 2>&1 || die "could not enable chaos-balance.timer"
-            echo "balance-report timer: on (daily; a season that just ended gets its report and a DM)"
+            echo "balance-report timer: on (daily; a season that just ended gets its report and a DM; the gold alert by DM while it is high)"
             ;;
           off)
             systemctl disable --now chaos-balance.timer >/dev/null 2>&1 || die "could not disable chaos-balance.timer"

@@ -484,6 +484,35 @@ T.TWW.OWN_LOOT[0] = True
 _fb.own_flask(125), _fb.own_flask(130)
 T.TWW.OWN_LOOT[0] = False
 eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
+# O1311: run 52664176438: after its death the Warrior's full bag sent it to the Loot Buyer by the helper, 200 free potions in the bag. Not on its own gold
+for _own, _want in ((True, 0), (False, 1)):
+    T.TWW.OWN_GOLD[0] = _own
+    _kbag = T.TesterBot(9, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+    _kbag.args.only, _kbag.args.foot_campaign, _kbag.args.worldwalk = 'story', True, True
+    _kbag.alive, _kbag.died, _kbag.cid, _kbag.room_fails, _kept = True, False, 5, T.ROOM_FAILS_BAG, []
+
+    async def _drain():
+        pass
+    _kbag.conn = SimpleNamespace(send=lambda b: None, w=SimpleNamespace(drain=_drain))
+
+    async def _keep(clock, k=_kept):
+        k.append(1)
+        return True
+
+    async def _walk(clock, b=_kbag):
+        b.alive = False
+        return True
+    _kbag.do_keep, _kbag.do_worldwalk = _keep, _walk
+    asyncio.run(_kbag.act({'until': T.time.monotonic() + 30, 'stop': False}))
+    eq(len(_kept), _want, 'a full bag %s' % ('sends no bot on its own gold anywhere' if _own else 'of any other story bot is kept as before'))
+T.TWW.OWN_GOLD[0] = False
+eq([T.parse(_run[:-1] + ['--own-gold'] + _x).own_flee for _x in ([], ['--own-flee', 'act'], ['--own-flee', 'note'])], ['', 'act', 'note'], '--own-flee')
+for _bad in (_run[:-1] + ['--own-flee', 'note'], _run[:-1] + ['--own-gold', '--own-flee', 'no']):
+    try:
+        T.parse(_bad)
+        ok(False, '--own-flee refused: %s' % _bad[-2:])
+    except SystemExit as _e:
+        ok('--own-flee' in str(_e), '--own-flee refused')
 # O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
 def _unique_bot(need, *firsts):
     args, res1 = A(), T.Results(1)
@@ -524,14 +553,91 @@ eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'a piece
 _asked, _ub.alive = [], True
 
 
+def _told(gold, seq=None, **more):
+    """one purse answer as the helper says it: numbered only for a numbered command"""
+    _ub.on_text('[tester-helper] purse ' + json.dumps(dict({'start': 1, 'gold': gold, 'hp': 0, 'mp': 0, 'by': [], 'at': 10}, **dict(more, **({'seq': seq} if seq else {})))))
+
+
 def _answer(text):
     _asked.append(text)
-    _ub.own_purse({'start': 1, 'gold': 5, 'hp': 0, 'mp': 0, 'by': [], 'at': 10})
+    _told(5, int(text.rsplit('#', 1)[1]))
 
 
 _ub.say = _answer
 asyncio.run(_ub.own_last())
-eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse'], 5), 'the last read is the one before the logout')
+eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse #%d' % _ub.helper_seq], 5), 'the last read is the one before the logout')
+eq(_ub.own_final, True, 'O1311: and is told as the last')
+_wait, T.OWN_LAST_WAIT = T.OWN_LAST_WAIT, 0.2
+def _last(*answers):
+    """own_last with these answers to it, in this order, a moment apart: (gold, what is added to its number, or None for no number)"""
+    def said(text):
+        n = int(text.rsplit('#', 1)[1])
+        for i, (gold, add) in enumerate(answers):
+            asyncio.get_running_loop().call_later(0.02 * i, _told, gold, None if add is None else n + add)
+    _ub.say, _ub.own_final = said, True
+    asyncio.run(_ub.own_last())
+    return _ub.own_final, T.TWW.own_stock(_ub)['gold']
+
+
+# QA of #1077 (4e63043a6): any answer counted, also a periodic one that was under way when the last read was asked
+eq(_last(), (False, 5), 'no answer is no last read')
+eq(_last((70, None)), (False, 5), 'an old answer after the last request, and no more: no last read')
+eq(_last((71, -1)), (False, 5), 'nor one with an older number')
+eq(_last((72, None), (8, 0)), (True, 8), 'the old answer, then the right one')
+eq(_last((9, 0), (73, None), (74, -1)), (True, 9), 'the right one first: an old one after it neither counts nor takes its place')
+_told(75)
+eq((_ub.own_final, T.TWW.own_stock(_ub)['gold']), (True, 9), 'nor when it comes after the wait')
+_ub.say = lambda text: (setattr(_ub, 'helper_seq', _ub.helper_seq + 1), _told(10, int(text.rsplit('#', 1)[1])))
+asyncio.run(_ub.own_last())
+eq((_ub.own_final, T.TWW.own_stock(_ub)['gold']), (True, 10), 'its number counts, also when a newer command went out meanwhile')
+_ub.say = lambda text: _ub.on_text('[tester-helper] purse ' + json.dumps({'err': 'not a run on its own gold', 'seq': int(text.rsplit('#', 1)[1])}))
+asyncio.run(_ub.own_last())
+eq(_ub.own_final, False, 'an error is no last read')
+
+
+# a new login: the bot goes on, so the read before the last logout is no longer the last one
+class _Wire:
+    w = property(lambda self: self)
+
+    def send(self, data):
+        pass
+
+    async def drain(self):
+        pass
+
+    def close(self):
+        pass
+
+
+async def _relog():
+    async def nothing(*a):
+        return 1, 2
+
+    async def wire(*a):
+        return _Wire()
+
+    async def forever():
+        await asyncio.sleep(60)
+
+    async def act(clock):
+        seen.append((_ub.purse_ask, _ub.own_final))
+        _told(80)
+        seen.append((T.TWW.own_stock(_ub)['gold'], _ub.own_final))
+        _ub.alive = False   # it dies: no last read of this session
+    seen, _ub.say = [], lambda text: None
+    _ub.login_server, _ub.enter_game, _ub.drain, _ub.guard, _ub.act = nothing, wire, forever, forever, act
+    await _ub.session({'stop': False, 'until': 0})
+    return seen, _ub.own_final
+
+
+eq((_last((11, 0)), _ub.purse_ask is None), ((True, 11), False), 'the last read of the first session')
+eq(asyncio.run(_relog()), ([(None, False), (80, False)], False), 'a new login: not made yet, periodic answers count again, and a death leaves it unmade')
+_ub.alive = True
+_state = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {_ub.name: {'own_gold': T.TWW.own_books(_ub)}}}
+T.TWW.OWN_GOLD[0] = True
+eq((T.TWW.verdict(_state)[0], 'extrato ausente' in str(T.TWW.verdict(_state)[1])), ('FAIL', True), 'and the run fails for it')
+T.TWW.OWN_GOLD[0] = False
+T.OWN_LAST_WAIT = _wait
 
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
