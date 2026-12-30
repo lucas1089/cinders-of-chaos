@@ -1258,13 +1258,28 @@ def own_order(held, gold, free, level, shield):
     return (int(hp * part), int(mp * part)), rows
 
 
-def own_move(held, gold, dry, now, line):
-    """restock_move on its own gold: 'trip' under OWN_LOW, again only with OWN_GAIN more gold or after OWN_RETRY; else 'hunt', on the Everfull if need be"""
+def own_move(held, gold, dry, now, line, level=None):
+    """restock_move on its own gold: 'trip' under OWN_LOW when the purse pays OWN_LOW doses, again only with OWN_GAIN more gold; else 'hunt', on the Everfull
+    if need be. After OWN_RETRY it goes with less (own_poor before the first trip): a bot whose gold never gets there still sells its loot in town"""
     if held[line] >= OWN_LOW:
         return 'hunt'
-    if not dry or now - dry['at'] >= OWN_RETRY or (gold or 0) - (dry.get('gold') or 0) >= OWN_GAIN:
+    if dry and now - dry['at'] >= OWN_RETRY:
         return 'trip'
-    return 'hunt'
+    pays = gold is None or sum(own_order(held, gold, math.inf, level, line == 1)[0]) >= OWN_LOW
+    return 'trip' if pays and (not dry or (gold or 0) - (dry.get('gold') or 0) >= OWN_GAIN) else 'hunt'
+
+
+def own_poor(bot, move, held, dry, now):
+    """O1315: own_move's 'hunt' of a bot that is low and too poor for the shop, with no trip behind it whose time would count: 'trip' after OWN_RETRY of that"""
+    if move != 'hunt' or dry or held[own_line(bot)] >= OWN_LOW:
+        bot.poor_since = None
+        return move
+    if getattr(bot, 'poor_since', None) is None:
+        bot.poor_since = now
+    if now - bot.poor_since < OWN_RETRY:
+        return move
+    bot.poor_since = None
+    return 'trip'
 
 
 def own_told(bot, told, gold=None):
@@ -1470,7 +1485,7 @@ def restock_move(held, gold, dry, now, level, shield):
     """what a hunting bot does about its potions: 'hunt', 'trip' (to the act's apothecary), or the line that ends the step: 'health',
     'shield'. `dry`: None, or the last trip that left it under GRIND_RESTOCK (dry_after)"""
     if OWN_GOLD[0]:
-        return own_move(held, gold, dry, now, 1 if shield else 0)
+        return own_move(held, gold, dry, now, 1 if shield else 0, level)
     if not restock_low(held):
         return 'hunt'
     if not dry:
@@ -1503,6 +1518,8 @@ def hunt_move(bot, held, gold, dry, now, level):
     if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held)) and gold is not None \
             and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
         return 'trip'
+    if OWN_GOLD[0]:
+        return own_poor(bot, move, held, dry, now)
     return move
 
 

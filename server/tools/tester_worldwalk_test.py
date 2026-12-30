@@ -2129,9 +2129,27 @@ for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), (
     ok(_rows == _plain, 'the plain potions: the stronger do not fit the purse')
 eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
-eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 0, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
+eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 1000, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
                                                  ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
    ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
+# O1315: the walk to the shop is for a purse that pays 20 doses (the order's own prices: a Warrior's 47, a shield bot's 48.75 each); a purse nobody read stops nothing
+eq([W.own_move((3, 3), g, None, 0, line, 30) for line in (0, 1) for g in (800, 1000, None)], ['hunt', 'trip', 'trip'] * 2, 'a first trip only with gold for 20 doses')
+eq([W.own_move((3, 3), g, {'gold': 31, 'at': 0}, 10, 0, 240) for g in (900, 1031)], ['hunt', 'trip'], 'again the same, at any level')
+# a gold that never gets there: on the Everfull for OWN_RETRY seconds, then to town all the same, where the loot sells; and so on, never for ever
+W.OWN_GOLD[0] = True
+for _role, _held in (('melee', (3, 50)), ('shield', (50, 3))):
+    _pb = SimpleNamespace(mana_role=lambda r=_role: r, tally={}, drinks=None)
+    _moves, _dry, _t = [], None, 0.0
+    while _t <= 4 * W.OWN_RETRY:
+        _mv = W.hunt_move(_pb, _held, 100, _dry, _t, 30)
+        if _mv == 'trip':
+            _moves.append(_t)
+            _dry = {'gold': 100, 'at': _t, 'failed': 0}   # it sold nothing: as poor as before
+        _t += 30.0
+    eq(_moves, [900.0, 1800.0, 2700.0, 3600.0], 'a poor %s bot goes to town every 15 minutes' % _role)
+    eq((W.hunt_move(_pb, _held, 100, None, 5000.0, 30), W.hunt_move(_pb, (50, 50), 100, None, 5400.0, 30), W.hunt_move(_pb, _held, 100, None, 5950.0, 30)), ('hunt',) * 3,
+       'potions in between start the time anew')
+W.OWN_GOLD[0] = False
 
 
 class OwnShop(CountedShop):
@@ -5693,8 +5711,8 @@ try:
     _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=9)
     _rows = road_walk(_far, _road[:1])
     _way = (_rows[0]['supplies'].get('approach') or {}).get('restocks') or []
-    eq([(r['held'][1] < W.OWN_LOW, r['after'][1], r['gold_left']) for r in _way], [(True, 100, 4000), (True, 80, 0), (True, 0, 0)],
-       'two purchases on the way, one trip that finds no gold, then no more')
+    eq([(r['held'][1] < W.OWN_LOW, r['after'][1], r['gold_left']) for r in _way], [(True, 100, 4000), (True, 80, 0)],
+       'two purchases on the way; O1315: no third trip, the purse is empty')
 finally:
     W.OWN_GOLD[0] = False
 
