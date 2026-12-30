@@ -3196,7 +3196,8 @@ class TesterBot(LT.Bot):
 
     async def own_after_death(self):
         """O1325: a run that ends on a death has no last read (run 52743736441: the Mystic died at 14:05:58, the run was over at 14:06:03). One more login only
-        to ask for the purse: no `info`, no guard, no rotation, so it gets, drinks, buys and does nothing. It stands where a death takes it, the temple"""
+        to ask for the purse: no `info`, no guard, no rotation, so it gets, drinks, buys and does nothing. It stands where a death takes it, the temple.
+        A read that is half a statement or could not count the flasks is asked for again; what it proved stays (TWW.own_keep)"""
         for _ in range(OWN_DEAD_TRIES):
             await asyncio.sleep(OWN_DEAD_WAIT)
             try:
@@ -3206,6 +3207,7 @@ class TesterBot(LT.Bot):
                 continue
             self.alive, reader = True, asyncio.ensure_future(self.drain())
             self.results.log(self, 'login', 'in game after the last death, only to read')
+            before = getattr(self, 'purse', None)
             try:
                 await self.own_last()
             finally:
@@ -3219,8 +3221,11 @@ class TesterBot(LT.Bot):
                 self.alive = False
             if self.own_final:
                 self.own_dead_read = True   # the report tells it from a read before the death, whose gold still had what the death took
-                self.results.log(self, 'login', 'last read made after the last death: %s gold' % getattr(self, 'purse_now', None))
-                return
+                TWW.own_keep(self, before)
+                half = TWW.own_half(self)
+                self.results.log(self, 'login', 'last read made after the last death: %s gold%s' % (getattr(self, 'purse_now', None), ', not whole: %s' % half if half else ''))
+                if not half:
+                    return
 
     def own_purse(self, data):
         """O1308: the helper's balance and ledger of one moment; the last one is the report's. O1311: once own_last asked, only the answer with its number

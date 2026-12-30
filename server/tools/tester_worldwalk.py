@@ -1341,6 +1341,28 @@ def flasks_unread(b):
     return 'no %s flask of tier 1 in the list' % ' and no '.join(lost) if lost else None
 
 
+def own_half(bot):
+    """what the last purse read of the bot lacks to be a whole and measured statement, or None"""
+    b = own_books(bot) or {'lacks': list(OWN_NEEDS)}
+    return 'no ' + ', '.join(b['lacks']) if b['lacks'] else flasks_unread(b)
+
+
+def own_keep(bot, before):
+    """a later read never takes back what an earlier one proved: the rows of `odd` and `flask_odd` of `before` that the last read does not have. A row of `odd` is one
+    entry that can grow: the larger count of the two"""
+    purse = getattr(bot, 'purse', None)
+    if not isinstance(purse, dict) or not isinstance(before, dict) or purse is before:
+        return
+    for key, name in (('odd', lambda r: (r[0], r[2], r[3])), ('flask_odd', lambda r: (r[0], r[4], r[5]))):
+        rows = {name(r): list(r) for r in purse.get(key) or []}
+        for r in before.get(key) or []:
+            n = 1 if key == 'odd' else 3
+            row = rows.setdefault(name(r), list(r))
+            row[n] = max(row[n], r[n])
+        if key in purse or rows:
+            purse[key] = list(rows.values())
+
+
 def own_faults(v):
     """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
     b = v.get('own_gold')

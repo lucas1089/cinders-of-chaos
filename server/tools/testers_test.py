@@ -646,7 +646,7 @@ eq(asyncio.run(_relog()), ([(None, False), (80, False)], False), 'a new login: n
 
 
 # O1325: the run is over and the bot dead: one login more, only to read
-async def _dead_read(fails=0, died=True, own=True):
+async def _dead_read(fails=0, died=True, own=True, answers=()):
     sent, logins = [], []
 
     async def nothing(*a):
@@ -663,7 +663,9 @@ async def _dead_read(fails=0, died=True, own=True):
 
     def said(text):
         sent.append(text)
-        _ub.own_purse(dict(_purse_dead, seq=int(text.split('#')[1])))
+        more = answers[len(sent) - 1] if len(sent) <= len(answers) else {}
+        if more is not None:
+            _ub.own_purse({k: v for k, v in dict(_purse_dead, seq=int(text.split('#')[1]), **more).items() if v != 'gone'})
     _ub.login_server, _ub.enter_game, _ub.drain, _ub.say = nothing, wire, forever, said
     _ub.died, _ub.alive, _ub.own_final, _ub.purse_ask, _ub.stage = died, False, False, None, 'login'
     T.TWW.OWN_GOLD[0] = own
@@ -671,7 +673,8 @@ async def _dead_read(fails=0, died=True, own=True):
     return len(logins), [t.split('#')[0] for t in sent], _ub.own_final, _ub.alive
 
 
-_purse_dead = dict(getattr(_ub, 'purse', None) or {}, gold=77)
+_purse_dead = dict(dict.fromkeys(('start', 'hp', 'mp', 'at'), 1), by=[], came=[], went=[], odd=[], gone={}, flasks=[[32085, 'health', 1, 1], [32086, 'mana', 1, 1]], flask_odd=[], flask_ok=True, gold=77)
+_ub.purse = None
 _saved_1325, T.OWN_DEAD_WAIT = (T.TWW.OWN_GOLD[0], T.OWN_DEAD_WAIT), 0
 eq(asyncio.run(_dead_read()), (1, ['!tester purse '], True, False), 'dead at the end: it logs in, asks for the purse and nothing else, and leaves')
 eq(T.TWW.own_stock(_ub)['gold'], 77, 'and that read is the last of the report')
@@ -682,6 +685,31 @@ ok(', after the last death' not in T.TWW.own_text(T.TWW.own_books(_ub)), 'and no
 eq(asyncio.run(_dead_read(1)), (2, ['!tester purse '], True, False), 'a login that fails is tried again')
 eq(asyncio.run(_dead_read(9)), (T.OWN_DEAD_TRIES, [], False, False), 'and given up: the read stays unmade')
 eq((asyncio.run(_dead_read(died=False)), asyncio.run(_dead_read(own=False))), ((0, [], False, False),) * 2, 'alive at the end, or not on its own gold: no login')
+# QA of 05ccf7758: a read that is not whole is no last read; what it proved is never lost
+_ask, _bad_read, _more = '!tester purse ', {'flask_ok': False, 'flask_why': 'the count of item 32085 failed'}, [32264, 'health', 3, 1, 90, 31]
+
+
+def _dead_story(*answers):
+    _ub.purse, _ub.own_dead_read = None, False
+    n, sent, final, _ = asyncio.run(_dead_read(answers=answers))
+    return n, len(sent), final, _ub.own_dead_read, T.TWW.own_faults({'own_gold': T.TWW.own_books(_ub)})
+
+
+eq(_dead_story(_bad_read), (2, 2, True, True, []), 'flasks not counted: asked again, and the whole one is the last')
+eq(_dead_story({'odd': 'gone'}), (2, 2, True, True, []), 'half a statement: asked again')
+eq(_dead_story(_bad_read, {'err': 'x'}), (3, 3, True, True, []), 'then an error: asked again')
+_n = _dead_story(*[_bad_read] * 9)
+eq(_n, (T.OWN_DEAD_TRIES, T.OWN_DEAD_TRIES, True, True, ['Everfull flasks not measured: the count of item 32085 failed (frascos sem medida)']), 'never counted: given up, no pass')
+eq(_dead_story(dict(_bad_read, flask_odd=[_more], odd=[['health', 20, 60, 30]])), (2, 2, True, True, [
+    '20 health potions with no source in the game (20 at level 30, minute 1.0)', '1 Everfull flask(s) more than the two of tier 1: item 32264, health, tier 3, at level 31, minute 1.5']),
+   'what the first one proved stays although the second is clean')
+eq(_dead_story(dict(_bad_read, odd=[['health', 20, 60, 30]], flask_odd=[_more]), {'odd': [['health', 25, 60, 30]], 'flask_odd': [_more]})[4][0], '25 health potions with no source in the game (25 at level 30, minute 1.0)', 'the same entry is told once, as large as it grew')
+eq(_dead_story({'flask_odd': [_more]})[:3], (1, 1, True), 'a whole read that proves one too many is the last: no second try for a pass')
+T.OWN_LAST_WAIT = 0.2
+_n = _dead_story(dict(_bad_read, flask_odd=[_more]), None, None)
+eq((_n[:3], 'last purse read missing' in _n[4][0], len(_n[4])), ((3, 3, False), True, 3), 'then silence: no last read, and what was proved is still told')
+_ub.purse = None
+eq((asyncio.run(_dead_read(9))[2], _ask), (False, _ask), 'and given up again')
 T.TWW.OWN_GOLD[0], T.OWN_DEAD_WAIT = _saved_1325
 _ub.alive = True
 _state = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {_ub.name: {'own_gold': T.TWW.own_books(_ub)}}}
