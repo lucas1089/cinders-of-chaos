@@ -3719,11 +3719,12 @@ PY
 
     au_check_prep_builds() {
       local today pday pat spec key label wf rkind rpref pkey pval last_n last_good st rid conc url sig prev_sig prev_day
-      local alerts="" msg
+      local alerts="" msg live_m live_vc impact
       today=$(date +%F)
       pday=$(au_get prep_day)
       pat=$(au_get prep_dispatch_at)
       [ -n "$pday" ] || return 0
+      read -r _ live_m live_vc <<< "$(au_live)"
       for spec in \
         "win|Pacote Windows/Linux|windows-package.yml|winpkg|winpkg-|prep_engine" \
         "android|Android|android-client.yml|android|android-|prep_android" \
@@ -3736,10 +3737,14 @@ PY
         esac
         read -r last_n _ <<< "$(au_newest "$rkind")"
         if [ -n "${last_n:-}" ]; then last_good="${rpref}${last_n}"; else last_good="nenhum"; fi
+        impact=""
+        if [ "$key" = android ] && num "${live_m:-}" && [ "$live_m" -gt "${live_vc:-0}" ]; then
+          impact=" — jogadores de Android não conseguem entrar (manifesto pede $live_m, APK ${live_vc:-0})"
+        fi
         msg=""
         sig=""
         if [[ $pval == refused:* ]]; then
-          msg="$label nem começou (${pval#refused: }; último build bom: $last_good)"
+          msg="$label nem começou (${pval#refused: }; último build bom: $last_good$impact)"
           sig="refused:${pday}:${pval}"
         else
           read -r st rid conc url <<< "$(au_wf_latest "$wf" "$pat")"
@@ -3751,10 +3756,10 @@ PY
               continue ;;
             running|unknown) continue ;;
             missing)
-              msg="$label nem começou após o preparo (último build bom: $last_good)"
+              msg="$label nem começou após o preparo (último build bom: $last_good$impact)"
               sig="missing:${pday}" ;;
             failed)
-              msg="$label falhou ($conc): $url (último build bom: $last_good)"
+              msg="$label falhou ($conc): $url (último build bom: $last_good$impact)"
               sig="failed:${rid}" ;;
           esac
         fi
