@@ -36,6 +36,14 @@ TAG_PLAYERNAME = "|PLAYERNAME|"
 		if type(message) == "table" then
 			return self:doNPCTalkALot(message, delay or 6000, focus)
 		end
+		if shallDelay == "wait" then -- the talk delay of the stock file: the text waits as it is now
+			addEvent(function(text, focusId)
+				if Player(focusId) then
+					said[#said + 1] = text
+				end
+			end, 1000, message, focus)
+			return
+		end
 		said[#said + 1] = message
 	end
 ]]
@@ -244,6 +252,68 @@ if SKIP.python("npc_lib_test.lua", "the patch checks") then
 	said = {}
 	StdModule.say(100, "spiritual", {}, {npcHandler = handler, text = "Sacrifice |BLESSCOST| gold."})
 	eq(said[1], "Sacrifice 20000 gold.", "blessing cost capped at level 120")
+
+	-- a line a script says itself, without StdModule.say (O1336): the name is filled the same way
+	local function says(message, focus, delay)
+		said = {}
+		handler:say(message, focus, nil, delay)
+		return said[1]
+	end
+	eq(says("Thanks |PLAYERNAME|, bye |PLAYERNAME|.", 100), "Thanks Tester%1, bye Tester%1.", "own line: every tag, % kept")
+	eq(says("100% done, %1 {trade}.", 100), "100% done, %1 {trade}.", "own line without the tag: as it is")
+	eq(says("", 100), "", "an empty line stays")
+	eq(says("It is |TIME|.", 100), "It is |TIME|.", "own line: only the name is filled")
+	eq(says("Obrigado, |PLAYERNAME|! Até logo.", 100), "Obrigado, Tester%1! Até logo.", "a translated line")
+	for _, name in ipairs({"Ana", "O'Neil", "Two Words", "a%b", "%PLAYER%0", "x.*[y]", "|PLAYERNAME|"}) do
+		players[102] = {getName = function() return name end}
+		eq(says("Hi |PLAYERNAME|!", 102), "Hi " .. name .. "!", "the name " .. name)
+	end
+	players[102] = nil
+	eq(says("Hi |PLAYERNAME|!", 102), "Hi |PLAYERNAME|!", "no such player: the line as it is, no error")
+	local okNobody, nobodyErr = pcall(says, "Hi |PLAYERNAME|!", nil)
+	ok(okNobody and said[1] == "Hi |PLAYERNAME|!", "no player given: the line as it is (" .. tostring(nobodyErr) .. ")")
+	eq(says(nil, 100), nil, "nothing to say stays nothing")
+
+	-- a list of lines, said one by one; the script's own list keeps its tags for the next player
+	local list = {"Well done, |PLAYERNAME|. ...", "Nothing here.", "Farewell, |PLAYERNAME|!"}
+	talked, events, npcLines = nil, {}, {}
+	handler:say(list, 100, nil, nil, 50)
+	eq(talked and table.concat(talked.msgs, "/"), "Well done, Tester%1. .../Nothing here./Farewell, Tester%1!", "own list")
+	eq(talked and talked.interval, 50, "own list: the pause between the lines stays")
+	eq(list[1], "Well done, |PLAYERNAME|. ...", "own list: the script's lines are not changed")
+	runEvents()
+	eq(npcLines[3] and npcLines[3].text, "Farewell, Tester%1!", "own list: the last line said")
+	npcLines = {}
+	handler:say(list, 100)
+	players[100] = nil
+	ok(pcall(runEvents) and #npcLines == 0, "own list: the player left, no error and nothing said")
+	players[100] = player
+
+	-- a delayed line has the name before it waits; the player may leave or another may talk meanwhile
+	events = {}
+	eq(says("Wait, |PLAYERNAME|.", 100, "wait"), nil, "delayed: not yet")
+	makePlayer(101, 8, 0).getName = function() return "Other" end
+	handler:say("You too, |PLAYERNAME|.", 101, nil, "wait")
+	runEvents()
+	eq(table.concat(said, "/"), "Wait, Tester%1./You too, Other.", "delayed: each player's own name")
+	says("Wait, |PLAYERNAME|.", 100, "wait")
+	players[100] = nil
+	ok(pcall(runEvents) and #said == 0, "delayed: the player left, no error and nothing said")
+	players[100] = player
+
+	-- a server with the patch of before (no name): it ends at the same file as the stock one; an unknown opening stays
+	local function cut(text, from, to)
+		local a = assert(text:find(from, 1, true))
+		local b = assert(text:find(to, a, true))
+		return text:sub(1, a - 1) .. text:sub(b)
+	end
+	local before = cut(patched.handler, "\t\t-- Chaos: the player's name", "\t\tif type(message) == \"table\"")
+	ok(before:find("named", 1, true) == nil and before:find("nothing to say", 1, true) ~= nil, "the file of an earlier install")
+	local again, status = runPython("patch_npchandler", before)
+	ok(status == "patched" and again == patched.handler, "an earlier install gets the name: " .. status)
+	local odd = before:gsub("if message == nil then", "if not message then")
+	local kept, status2 = runPython("patch_npchandler", odd)
+	ok(status2:find("unexpected", 1, true) ~= nil and kept == odd, "another opening is reported and left alone: " .. status2)
 
 	-- the costs
 	eq(StdModule.chaosBlessCost(8, false), 2000, "blessing, level 8")

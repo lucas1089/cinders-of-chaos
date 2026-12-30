@@ -474,7 +474,10 @@ server/
    string with number" on "yes") and `|TIME|` was printed as it is. The tool patches `npc/lib` (exact match on the stock
    lines): lists of lines are said line by line, the tags are filled (blessing 2000 gold up to level 30, then 200 per
    level above 20, at most 20000; the twist of fate at most 50000), a node without text says nothing instead of failing
-   (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. An NPC whose `script="..."` names its
+   (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. `NpcHandler:say` fills
+   `|PLAYERNAME|` too (O1336): 35 scripts say such a line from their own callback, and the player read the tag; it is the
+   `parseMessage` of the greetings, run once on what is said, so a pt-BR text (picked before) has its name as well, and a
+   server patched before gets only this part. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
    "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
    or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised
