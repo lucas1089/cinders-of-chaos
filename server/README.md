@@ -12617,7 +12617,7 @@ Every other run gives an Act I bot 81,725 gold and 200 potions that no player ha
 The coins and loot of the prologue's kills are not in the sum. The kit's two Everfull flasks, the level gifts (20, 50 ...) and Act I's first unique stay as in the game.
 
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
-- The bot goes to town under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
+- The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.

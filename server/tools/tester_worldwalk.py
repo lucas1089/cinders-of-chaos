@@ -1658,7 +1658,14 @@ def approach_watch(io, t, held, bag, state=None):
     stands. None when the way is not watched, or the bag is at that count already (a trip was just refused or blocked). Run 52009605195:
     the kills of Campos de Varn all came on the way there, 745 potions in 40 minutes with no watch armed and no bag read"""
     bot, shop = bot_of(io), t.get('restock') or t.get('shop')
-    if OWN_GOLD[0] or not held or not shop or t['kind'] != 'zone' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
+    if OWN_GOLD[0]:   # the walk's kills drink as the hunt's do (2026-12-29: 76 mana doses between Campos de Varn and the Minas, 0 left there)
+        line = own_line(bot)
+        kind = ('potion:health', 'potion:mana')[line]
+        mark = (getattr(bot, 'tally', None) or {}).get(kind, 0)
+        if not held or not shop or t['kind'] != 'zone' or held[line] < OWN_LOW:
+            return None
+        return lambda: held[line] - ((getattr(bot, 'tally', None) or {}).get(kind, 0) - mark) < OWN_LOW
+    if not held or not shop or t['kind'] != 'zone' or t.get('act_index') != MANA_TRIP_ACT or not shield_bot(bot):
         return None
     drunk = lambda: (getattr(bot, 'tally', None) or {}).get('potion:mana', 0)
     sent = drunk()

@@ -5445,6 +5445,22 @@ _far.goal_kills = 18
 _rows = road_walk(_far, _road[:1])
 eq((_rows[0]['result'], 'approach' in _rows[0]['supplies']), ('ok', False), 'no trip for a hunt the server has counted')
 
+# O1308, a run on its own gold: the walk to a hunt breaks off for the shop under OWN_LOW doses of the class's line, and goes on after the purchase
+W.OWN_GOLD[0] = True
+try:
+    for _held, _drunk, _kind, _want in (((25, 76), 56, 'zone', False), ((25, 76), 57, 'zone', True), ((25, 19), 0, 'zone', None), ((25, 76), 57, 'boss', None), (None, 0, 'zone', None)):
+        _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=1)
+        _low = W.approach_watch(_far, dict(_road[0], kind=_kind), _held, None)
+        _far.tally['potion:mana'] = _far.tally.get('potion:mana', 0) + _drunk
+        eq(_low and _low(), _want, 'the walk on its own gold: %r, %d drunk, %s' % (_held, _drunk, _kind))
+    _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=9)
+    _rows = road_walk(_far, _road[:1])
+    _way = (_rows[0]['supplies'].get('approach') or {}).get('restocks') or []
+    eq([(r['held'][1] < W.OWN_LOW, r['after'][1], r['gold_left']) for r in _way], [(True, 100, 4000), (True, 80, 0), (True, 0, 0)],
+       'two purchases on the way, one trip that finds no gold, then no more')
+finally:
+    W.OWN_GOLD[0] = False
+
 # the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
 _far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)
 _rows = road_walk(_far, _road[:1])
