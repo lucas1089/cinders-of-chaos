@@ -3348,17 +3348,19 @@ sys.exit(0 if json.load(open(sys.argv[1]))["protections"]["pair_key"] is True el
     AU_ADMIN_PATHS=(android .github/workflows/admin-app.yml)
     { mkdir -p "$AUSTATE" && chmod 0700 "$AUSTATE"; } || die "cannot create $AUSTATE"
     au_get() { [ -f "$AUST" ] && sed -n "s/^$1=//p" "$AUST" | tail -n 1; return 0; }
-    # au_set KEY=VALUE...: one line each, values made of plain characters only
+    # au_set KEY=VALUE...: one line each, values made of plain characters only (unique temp files avoid concurrent mv races)
     au_set() {
-      local tmp="$AUST.tmp" kv v
+      local tmp tmp2 kv v
+      tmp=$(mktemp "$AUST.tmp.XXXXXX") || return 1
       if [ -f "$AUST" ]; then cp "$AUST" "$tmp"; else : > "$tmp"; fi
       for kv in "$@"; do
         v=$(printf '%s' "${kv#*=}" | tr -d '\r\n' | tr -c 'A-Za-z0-9 ._:,;()/+=@#>-' '_' | cut -c1-300)
-        grep -v "^${kv%%=*}=" "$tmp" > "$tmp.2" || true
-        printf '%s=%s\n' "${kv%%=*}" "$v" >> "$tmp.2"
-        mv "$tmp.2" "$tmp"
+        tmp2=$(mktemp "$AUST.tmp.XXXXXX") || { rm -f "$tmp"; return 1; }
+        grep -v "^${kv%%=*}=" "$tmp" > "$tmp2" || true
+        printf '%s=%s\n' "${kv%%=*}" "$v" >> "$tmp2"
+        mv -f "$tmp2" "$tmp"
       done
-      mv "$tmp" "$AUST"
+      mv -f "$tmp" "$AUST"
     }
     au_log() { printf '[%s] %s\n' "$(date '+%F %T')" "$*" >> "$AULOG"; }
     # the owner hears about it in the Discord bot's DMs (the outbox of O398); no bot: the log and the status only
@@ -3559,8 +3561,8 @@ PY
     au_prep() {
       local today head ci win wsha wn eng apk asha an adm dsha dn st cc lc newc=0 eout cb host site body r
       today=$(date +%F)
-      au_set "prep_time=$(date '+%F %T')"
       au_lock 0
+      au_set "prep_time=$(date '+%F %T')"
       if [ "$(au_get prep_day)" = "$today" ]; then
         au_set "prep_result=skipped" "prep_text=already dispatched today: $(au_get prep_text)"
         au_log "prep: builds were already started today; nothing more (at most once a day)"
@@ -3778,12 +3780,12 @@ PY
     # ---- save: what is new goes in at the daily save (the kit update with --at-save), then the pair and the APK
     au_save() {
       local now=$1 ck head ci new=0 why="" pairnow pairinst reinstall=0 eb est kargs kr res txt live v m vc pr psha p an asha
+      au_lock 900
       au_set "save_time_run=$(date '+%F %T')"
       [ -n "$KIT" ] || { au_set "save_result=failed" "save_text=kit-not-found: the automatic update is for the Linux kit"
         au_log "save: kit-not-found (CHAOS_KIT_DIR)"; return 1; }
       kup="$REPO/server/deploy/chaos_kit_update.sh"
       [ -x "$kup" ] || { au_set "save_result=failed" "save_text=no $kup"; au_log "save: no $kup"; return 1; }
-      au_lock 900
       if [ -f "$KSTATE/.lock" ] && ! flock -n "$KSTATE/.lock" true; then
         au_set "save_result=skipped" "save_text=update-running: an update was already running"
         au_log "save: an update or rollback is running: skipped"
