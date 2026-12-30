@@ -8,7 +8,13 @@
 #                               backup, errors (error lines since the last server start)
 #   start | stop | save         systemctl start / stop (the engine saves first) / SIGUSR1 (save without stopping)
 #   restart [SECONDS]           at once, or after a countdown: players are told, then restart (runs in the background)
-#   backup                      server/tools/backup.sh with a save first
+#   backup                      server/tools/backup.sh with a save first (on the Linux kit without a running engine PID,
+#                               dumps without sending any signal; propagates backup.sh exit status, O1328)
+#   backup-timer [status | on | off | check-stale]
+#                               installs and manages chaos-backup.service/.timer with the kit's real paths (no manual
+#                               drop-in), scheduled outside the 05:00-08:10 auto-update window (02,09,15,21:15), and
+#                               alerts the owner via Discord DM if the newest DB dump is older than 24 h (at most once
+#                               a day, O1328)
 #   logs [N]                    the last N (default 60, at most 500) lines of the engine console
 #   errors [N] [all]            error lines since the last server start, identical ones counted once ("56x ...");
 #                               a Lua error with its next two lines (script, message). One "@run DATE [current]" line
@@ -2044,14 +2050,144 @@ case $cmd in
     ;;
   backup)
     [ -x "$REPO/server/tools/backup.sh" ] || die "no $REPO/server/tools/backup.sh"
-    if p=$(engine_pid); then save=(--save-pid "$p"); else save=(--save-service "$UNIT"); fi
+    if p=$(engine_pid); then
+      save=(--save-pid "$p")
+    elif [ -n "$KIT" ]; then
+      # O1328: on the Linux kit the unit's main process is start-server.sh; SIGUSR1 would kill it.
+      # Without a running engine PID (starting up or stopped), dump without sending any signal.
+      save=()
+    else
+      save=(--save-service "$UNIT")
+    fi
     # the kit's own database client and dump tool, when the system has none
     [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
-    ( set -a; . "$ENVFILE"
+    ( set -o pipefail
+      set -a; . "$ENVFILE"
       # shellcheck disable=SC2030 # for backup.sh in this subshell only
       [ -n "$BACKUPDIR" ] && CHAOS_BACKUP_DIR=$BACKUPDIR
       [ -n "$DBSOCK" ] && CHAOS_DB_SOCKET=$DBSOCK
       set +a; "$REPO/server/tools/backup.sh" "${save[@]}" 2>&1 | tail -n 30 )
+    ;;
+  backup-timer)
+    # O1328: manage chaos-backup.service/.timer for both Linux kit (/opt/chaos-trial) and standard layouts without a
+    # manual drop-in, scheduled outside the 05:00-08:10 auto-update window, with 24 h stale-backup Discord DM alerts.
+    bsub=${1:-status}
+    [ $# -le 1 ] || die "backup-timer [status | on | off | check-stale]"
+    bt_dir="${BACKUPDIR:-/var/backups/chaos}"
+    bt_newest() {
+      python3 -I - "$bt_dir/db" <<'PY' 2>/dev/null || echo "- -1"
+import glob, os, sys, time
+files = [p for p in glob.glob(os.path.join(sys.argv[1], 'chaos-db-*.sql.gz')) if os.path.isfile(p)]
+if not files:
+    print('- -1')
+    sys.exit(0)
+newest = max(files, key=lambda p: os.path.getmtime(p))
+age = max(0, int(time.time() - os.path.getmtime(newest)))
+print('%s %d' % (os.path.basename(newest), age))
+PY
+    }
+    bt_dm() {
+      local box="$BOTDATA/outbox" grp f
+      [ -d "$BOTDATA" ] && id "$BOTUSER" >/dev/null 2>&1 || return 0
+      grp=$(id -gn "$BOTUSER") || return 0
+      install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null || return 0
+      f=$(mktemp) || return 0
+      printf '**Backup atrasado (O1328)**\n%s\n' "$1" > "$f"
+      install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$box/backup-stale-$(date +%Y%m%d-%H%M%S)-$RANDOM.md" 2>/dev/null || true
+      rm -f "$f"
+    }
+    case $bsub in
+      status)
+        if [ -f "$SYSD/chaos-backup.service" ] && [ -f "$SYSD/chaos-backup.timer" ]; then
+          echo "installed=yes"
+        else
+          echo "installed=no"
+        fi
+        ben=$(systemctl is-enabled chaos-backup.timer 2>/dev/null | head -n 1)
+        if [ "$ben" = enabled ]; then echo "enabled=yes"; else echo "enabled=no"; fi
+        echo "active=$(systemctl is-active chaos-backup.timer 2>/dev/null | head -n 1 || true)"
+        bsched=$(sed -n 's/^OnCalendar=//p' "$SYSD/chaos-backup.timer" 2>/dev/null | head -n 1)
+        echo "schedule=${bsched:-none}"
+        bnext=$(systemctl show chaos-backup.timer -p NextElapseUSecRealtime --value 2>/dev/null | head -n 1)
+        echo "next=${bnext:-none}"
+        read -r bfile bage <<< "$(bt_newest)"
+        echo "newest_backup=$bfile"
+        if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
+          echo "newest_age_h=missing"
+          echo "stale=yes"
+        else
+          echo "newest_age_h=$((bage / 3600))"
+          if [ "$bage" -gt 86400 ]; then echo "stale=yes"; else echo "stale=no"; fi
+        fi
+        ;;
+      on)
+        [ -f "$REPO/server/deploy/chaos-backup.service" ] || die "missing $REPO/server/deploy/chaos-backup.service"
+        [ -f "$REPO/server/deploy/chaos-backup.timer" ] || die "missing $REPO/server/deploy/chaos-backup.timer"
+        mkdir -p "$SYSD" || die "cannot create $SYSD"
+        if [ "$SYSD" = /etc/systemd/system ]; then
+          mkdir -p /var/log/chaos 2>/dev/null || true
+        fi
+        # Rewrite paths for the real layout (kit or standard); no manual drop-in needed
+        bsvc=$(sed \
+          -e "s#^EnvironmentFile=.*#EnvironmentFile=$ENVFILE#" \
+          -e "s#^ExecStart=.*/server/tools/backup\\.sh.*#ExecStart=$REPO/server/deploy/chaos-ctl.sh backup#" \
+          -e "s#/opt/chaos/repo/server/tools/backup_offsite\\.sh#$REPO/server/tools/backup_offsite.sh#g" \
+          "$REPO/server/deploy/chaos-backup.service")
+        bsvc=$(awk -v stop="ExecStopPost=-$REPO/server/deploy/chaos-ctl.sh backup-timer check-stale" '
+          /^\[Install\]/ && !done { print stop; done=1 }
+          { print }
+          END { if (!done) print stop }
+        ' <<< "$bsvc")
+        printf '%s\n' "$bsvc" > "$SYSD/chaos-backup.service.new" || die "cannot write $SYSD/chaos-backup.service"
+        chmod 0644 "$SYSD/chaos-backup.service.new" && mv -f "$SYSD/chaos-backup.service.new" "$SYSD/chaos-backup.service"
+        # Schedule outside the 05:00-08:10 auto-update window (every 6 h: 02:15, 09:15, 15:15, 21:15);
+        # Persistent=false on the kit so a reboot catch-up does not spike I/O during server startup
+        btmr=$(sed -e 's#^OnCalendar=.*#OnCalendar=*-*-* 02,09,15,21:15:00#' "$REPO/server/deploy/chaos-backup.timer")
+        if [ -n "$KIT" ]; then
+          # shellcheck disable=SC2001
+          btmr=$(sed -e 's#^Persistent=.*#Persistent=false#' <<< "$btmr")
+        fi
+        printf '%s\n' "$btmr" > "$SYSD/chaos-backup.timer.new" || die "cannot write $SYSD/chaos-backup.timer"
+        chmod 0644 "$SYSD/chaos-backup.timer.new" && mv -f "$SYSD/chaos-backup.timer.new" "$SYSD/chaos-backup.timer"
+        systemctl daemon-reload || die "systemctl daemon-reload failed"
+        systemctl enable --now chaos-backup.timer || die "could not enable chaos-backup.timer"
+        echo "backup_timer=on"
+        echo "schedule=*-*-* 02,09,15,21:15:00"
+        ;;
+      off)
+        systemctl disable --now chaos-backup.timer >/dev/null 2>&1 || true
+        echo "backup_timer=off"
+        ;;
+      check-stale)
+        read -r bfile bage <<< "$(bt_newest)"
+        btoday=$(date +%F)
+        bstamp="$bt_dir/.stale-alert.day"
+        if [ "${bage:-"-1"}" -ge 0 ] 2>/dev/null && [ "$bage" -le 86400 ]; then
+          rm -f "$bstamp" 2>/dev/null || true
+          echo "stale=no"
+          echo "newest_backup=$bfile"
+          echo "newest_age_h=$((bage / 3600))"
+          exit 0
+        fi
+        echo "stale=yes"
+        echo "newest_backup=$bfile"
+        bprev=$(head -n 1 "$bstamp" 2>/dev/null || true)
+        if [ "$bprev" = "$btoday" ]; then
+          echo "alert=already-sent-today"
+          exit 0
+        fi
+        mkdir -p "$bt_dir" 2>/dev/null || true
+        printf '%s\n' "$btoday" > "$bstamp" 2>/dev/null || true
+        if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
+          bt_dm "Nenhum backup do banco encontrado em $bt_dir/db. Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
+        else
+          bh=$((bage / 3600))
+          bt_dm "O backup mais recente do banco ($bfile) tem ${bh} h (limite: 24 h). Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
+        fi
+        echo "alert=sent"
+        ;;
+      *) die "backup-timer [status | on | off | check-stale]" ;;
+    esac
     ;;
   logs)
     tail -n "$(lines_arg "${1:-60}")" "$LOG" 2>&1

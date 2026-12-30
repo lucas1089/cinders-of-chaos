@@ -179,7 +179,7 @@ TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build'
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
-         'test_realmwar_swap', 'test_revealmap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
+         'test_realmwar_swap', 'test_revealmap', 'test_spawn_data', 'test_failsafe', 'test_season_builds', 'test_backup_timer')
 
 
 TEST_TIMEOUT = 600  # seconds for one test function (the slowest takes ~40 s); a stuck one fails instead of hanging the run
@@ -212,6 +212,127 @@ def start_tests():
     jobs = [(name, pool.submit(run_one, name)) for name in TESTS]
     pool.shutdown(wait=False)
     return jobs
+
+
+def test_backup_timer():
+    """chaos-ctl.sh backup (kit-safe, pipefail) and backup-timer on|off|status|check-stale (O1328):
+    1) on the Linux kit without a running engine PID, backup sends no --save-service/--save-pid signal;
+    2) a failing backup.sh exits non-zero (| tail -n 30 does not hide the failure);
+    3) backup-timer on installs service+timer with real kit paths, schedule outside 05:00-08:10 and Persistent=false;
+    4) check-stale sends at most one Discord DM per day when newest backup is > 24 h old, and clears on recovery."""
+    import getpass
+    with tempfile.TemporaryDirectory() as tmp:
+        stub = os.path.join(tmp, 'stub')
+        repo = os.path.join(tmp, 'repo')
+        kit = os.path.join(tmp, 'opt-chaos-trial')
+        sysd = os.path.join(tmp, 'sysd')
+        bdir = os.path.join(tmp, 'backups')
+        botdata = os.path.join(tmp, 'botdata')
+        for d in (stub, os.path.join(repo, 'server', 'tools'), os.path.join(repo, 'server', 'deploy'),
+                  os.path.join(kit, 'server'), os.path.join(kit, 'run'), sysd, os.path.join(bdir, 'db'), botdata):
+            os.makedirs(d, exist_ok=True)
+        for u in ('chaos-backup.service', 'chaos-backup.timer'):
+            shutil.copy(os.path.join(HERE, u), os.path.join(repo, 'server', 'deploy', u))
+        with open(os.path.join(kit, 'start-server.sh'), 'w') as f:
+            f.write('#!/bin/sh\nexit 0\n')
+        os.chmod(os.path.join(kit, 'start-server.sh'), 0o755)
+        with open(os.path.join(kit, 'chaos.env'), 'w') as f:
+            f.write('CHAOS_DB_NAME=chaos\n')
+        bsh = os.path.join(repo, 'server', 'tools', 'backup.sh')
+        with open(bsh, 'w') as f:
+            f.write('#!/usr/bin/env bash\necho "backup_args=$*" >> "$STUB/calls"\n'
+                    '[ ! -f "$STUB/backup.fail" ] || { echo "dump failed" >&2; exit 1; }\necho "backup ok"\n')
+        os.chmod(bsh, 0o755)
+        sc = os.path.join(stub, 'systemctl')
+        with open(sc, 'w') as f:
+            f.write('''#!/usr/bin/env bash
+echo "systemctl $*" >> "$STUB/calls"
+case "$*" in
+  *is-enabled*) [ -f "$STUB/bt.enabled" ] && { echo enabled; exit 0; } || { echo disabled; exit 1; } ;;
+  *is-active*) [ -f "$STUB/bt.enabled" ] && { echo active; exit 0; } || { echo inactive; exit 3; } ;;
+  *enable*) touch "$STUB/bt.enabled" ;;
+  *disable*) rm -f "$STUB/bt.enabled" ;;
+  *show*) echo "Tue 2026-12-30 09:15:00 -03" ;;
+esac
+exit 0
+''')
+        os.chmod(sc, 0o755)
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1',
+                   CHAOS_KIT_DIR=kit, CHAOS_ROOT=kit, CHAOS_SERVER_DIR=os.path.join(kit, 'server'),
+                   CHAOS_REPO=repo, CHAOS_ENV=os.path.join(kit, 'chaos.env'),
+                   CHAOS_PID_FILE=os.path.join(kit, 'run', 'server.pid'),
+                   CHAOS_LOG=os.path.join(kit, 'logs', 'server.log'),
+                   CHAOS_BACKUP_DIR=bdir, CHAOS_SYSTEMD_DIR=sysd,
+                   CHAOS_BOT_DATA=botdata, CHAOS_BOT_USER=getpass.getuser(),
+                   CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'))
+
+        def run(*args):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=env, capture_output=True, text=True, timeout=60)
+
+        def calls():
+            p = os.path.join(stub, 'calls')
+            return open(p).read() if os.path.exists(p) else ''
+
+        def dms():
+            ob = os.path.join(botdata, 'outbox')
+            return sorted(os.listdir(ob)) if os.path.isdir(ob) else []
+
+        # 1) Kit without running engine PID: backup passes NO --save-service and NO --save-pid
+        r = run('backup')
+        check(r.returncode == 0 and 'backup_args=\n' in calls(),
+              'kit backup without engine PID must send no signal: rc=%d calls=%r' % (r.returncode, calls()))
+        check('--save-service' not in calls() and '--save-pid' not in calls(),
+              'kit backup without engine PID must never pass --save-service: ' + calls())
+
+        # 2) Failing backup.sh must exit non-zero (| tail -n 30 must not mask exit code)
+        open(os.path.join(stub, 'backup.fail'), 'w').close()
+        r = run('backup')
+        os.unlink(os.path.join(stub, 'backup.fail'))
+        check(r.returncode != 0, 'backup failure must propagate non-zero exit code (not hidden by tail)')
+
+        # 3) backup-timer on installs service + timer with real kit paths, schedule outside 05:00-08:10, Persistent=false
+        r = run('backup-timer', 'on')
+        check(r.returncode == 0 and 'backup_timer=on' in r.stdout, 'backup-timer on: ' + r.stdout + r.stderr)
+        svc_txt = open(os.path.join(sysd, 'chaos-backup.service')).read()
+        tmr_txt = open(os.path.join(sysd, 'chaos-backup.timer')).read()
+        check(('EnvironmentFile=' + os.path.join(kit, 'chaos.env')) in svc_txt, 'service uses kit chaos.env: ' + svc_txt)
+        check(('ExecStart=' + os.path.join(repo, 'server', 'deploy', 'chaos-ctl.sh') + ' backup') in svc_txt,
+              'service runs chaos-ctl.sh backup: ' + svc_txt)
+        check('ExecStopPost=-' in svc_txt and 'backup-timer check-stale' in svc_txt,
+              'service runs check-stale via ExecStopPost: ' + svc_txt)
+        check('OnCalendar=*-*-* 02,09,15,21:15:00' in tmr_txt and 'Persistent=false' in tmr_txt,
+              'timer avoids 05:00-08:10 and disables Persistent on kit: ' + tmr_txt)
+        r = run('backup-timer', 'status')
+        check(r.returncode == 0 and 'installed=yes' in r.stdout and 'enabled=yes' in r.stdout,
+              'backup-timer status: ' + r.stdout)
+
+        # 4) check-stale: fresh -> no DM; > 24 h -> 1 DM; same day repeat -> no 2nd DM; next day -> 1 DM; fresh -> clears
+        dump = os.path.join(bdir, 'db', 'chaos-db-chaos-20261230-091500.sql.gz')
+        with open(dump, 'wb') as f:
+            f.write(b'gz')
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'stale=no' in r.stdout and not dms(),
+              'fresh backup: no stale alert: ' + r.stdout)
+        old_t = time.time() - 26 * 3600
+        os.utime(dump, (old_t, old_t))
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'stale=yes' in r.stdout and 'alert=sent' in r.stdout and len(dms()) == 1,
+              'stale backup (>24h): sends 1 DM: ' + r.stdout)
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'alert=already-sent-today' in r.stdout and len(dms()) == 1,
+              'stale backup same day: does not repeat DM: ' + r.stdout)
+        with open(os.path.join(bdir, '.stale-alert.day'), 'w') as f:
+            f.write('2020-01-01\n')
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'alert=sent' in r.stdout and len(dms()) == 2,
+              'stale backup next day: sends 1 reminder DM: ' + r.stdout)
+        os.utime(dump, None)
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'stale=no' in r.stdout and not os.path.exists(os.path.join(bdir, '.stale-alert.day')),
+              'fresh backup clears stale alert stamp: ' + r.stdout)
+
+        r = run('backup-timer', 'off')
+        check(r.returncode == 0 and 'backup_timer=off' in r.stdout, 'backup-timer off: ' + r.stdout)
 
 
 def main(argv=()):

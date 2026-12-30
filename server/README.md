@@ -6192,6 +6192,13 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 - **Save run** (`run-save`). Reads `chaos_kit_update.sh check`. New: a code / engine / map update, a client or
   downloads update, a client pair raised since the last install, or an `android-N` APK whose N is the live client build
   and newer than the published APK. Nothing new: done, no DM. CI of the head not success: skipped with a DM.
+- **Scheduled kit backups and stale-backup alert (O1328).** `chaos-ctl.sh backup` on the Linux kit no longer falls back
+  to `--save-service` (which would send `SIGUSR1` to `start-server.sh` and stop it) when no engine PID is running, and
+  uses `set -o pipefail` so `| tail -n 30` never masks a failed `backup.sh`. `chaos-ctl.sh backup-timer [status | on |
+  off | check-stale]` installs `chaos-backup.service` and `chaos-backup.timer` directly with the real kit paths (no
+  manual drop-in), scheduled outside the 05:00–08:10 auto-update window (`02,09,15,21:15:00`, `Persistent=false` on the
+  kit), and sends at most one Discord DM per day if the newest DB dump is older than 24 h. Tested in `chaos_ctl_test.py`
+  `test_backup_timer`.
   - The kit update runs `apply --at-save`: the install goes on the copy while the game runs, then the run writes
     `KIT/run/stop` and waits for the daily save. `start-server.sh` exits instead of restarting when that file exists, so
     the save is the only restart. The swap, start, SQL, checks and rollback are the kit's (O440 update-apply). No save
