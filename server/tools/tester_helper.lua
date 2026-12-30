@@ -995,7 +995,7 @@ function commands.count(player, arg)
 	end
 	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
-	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n, purse = T.purseTold(player),
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n, purse = T.purseTold(player), dear = T.dearTold(player),
 		free = player:getFreeCapacity(), slots = bag and bag:getCapacity() - bag:getSize() or 0})
 end
 
@@ -5717,6 +5717,28 @@ function T.purseTold(player)
 		by[#by + 1] = {r.s, r.gain, r.loss}
 	end
 	return {start = p.start, by = by, flask = p.flask}
+end
+
+-- the carried pieces the Loot Buyer pays more than DEAR_FROM for, dearest first: {{name, rarity, item level, gold}}; nil without a purse
+T.DEAR_FROM, T.DEAR_MAX = 5000, 12
+function T.dearTold(player)
+	local P = ChaosItemPrices
+	if not T.purse[player:getName()] or not (P and P.carried and P.sellPrice) then
+		return nil
+	end
+	local out = {}
+	for _, item in ipairs(P.carried(player)) do
+		local gold = P.saleBlock(item) and 0 or P.sellPrice(item)
+		if gold > T.DEAR_FROM then
+			local info = P.instanceInfo(item)
+			out[#out + 1] = {ItemType(item:getId()):getName(), ChaosRarity.name(info.rarity) or "no rarity", info.ilvl or 0, gold}
+		end
+	end
+	table.sort(out, function(a, b) return a[4] > b[4] end)
+	for i = #out, T.DEAR_MAX + 1, -1 do
+		out[i] = nil
+	end
+	return out
 end
 
 T.KIT_SLOTS = {weapon = CONST_SLOT_LEFT, offhand = CONST_SLOT_RIGHT, helmet = CONST_SLOT_HEAD, armor = CONST_SLOT_ARMOR, legs = CONST_SLOT_LEGS,

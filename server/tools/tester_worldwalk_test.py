@@ -2158,6 +2158,23 @@ try:
     eq([W.dry_after(dict(after=a, own_line=n, gold_left=4932), 5) is None for a, n in (((50, 100), 1), ((25, 75), 1), ((93, 49), 0), ((25, 19), 1), ((19, 81), 0))],
        [True, True, True, False, False], 'dry only while the line it lives on is under OWN_LOW')
     eq(_r['own_line'], 0, 'the trip says which line')
+
+    class DearShop(OwnShop):
+        """sells two of its three dear pieces"""
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count':
+                kept = ['old helm', 'Magic', 40, 6000]
+                got = dict(got, dear=[kept] if getattr(self, 'sold', 0) else [['royal bow', 'Rare', 42, 18360]] * 2 + [kept])
+            return got
+    _d = DearShop('melee', held=(3, 0), gold=1000)
+    _d.level = 60
+    asyncio.run(W.camp_supplies(_d, _d, W.new_state([], {}), _own, {}))
+    eq(_d.own_npc.get('dear'), [('royal bow', 'Rare', 42, 18360)] * 2, 'the dear pieces that left the bag at the Loot Buyer')
+    _d.purse, _d.purse_now = {'start': 1000, 'by': []}, _d.gold
+    ok('Pieces sold for more than 5,000: royal bow (Rare, item level 42) 18360, royal bow (Rare, item level 42) 18360. Limit: ' in W.own_text(W.own_books(_d)), 'the report names them')
+    _c.purse, _c.purse_now = {'start': 1000, 'by': []}, _c.gold
+    ok('Pieces sold for more than 5,000: none. ' in W.own_text(W.own_books(_c)), 'or says none')
     _sw = SimpleNamespace(tally={'potion:mana': 7}, helper={'info': {'potions': {'mana': 268, 'health': 266}}}, mana_role=lambda: 'shield')
     asyncio.run(W.watch_supplies(_sw, (50, 100), W.dry_after(dict(after=(50, 100), own_line=1), 5)))
     eq(getattr(_sw, 'grind_watch', None), (100, 7, W.OWN_LOW), 'the leg after a purchase breaks off under OWN_LOW')

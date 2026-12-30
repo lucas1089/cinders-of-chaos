@@ -12627,6 +12627,9 @@ The coins and loot of the prologue's kills are not in the sum. The kit's two Eve
 - **The prologue's 4,800 are sure.** Act I's quest starts only once the prologue's is done (`campaign_core.lua` `K.currentAct`), and that pays them. A player may walk into Act I's
   zones before (`sealed = false`), but none of its steps and no reward count for such a player.
 - The gold of the Embercache and of the goals has a line each, apart from coins and sales.
+- Each piece the Loot Buyer paid more than 5,000 for is named with its rarity, item level and price (`T.dearTold`, the bag before and after the sale).
+- **Limit: the ground.** Legendary, Divine, unique, set and card drops always fly out of the corpse (`loot_explosion_config.lua` `alwaysExplode`), with either filter. The bot
+  leaves them there; a player would take them.
 - What a script or an NPC pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The coins looted are what no other line explains; the line gives the
   sum the autoloot counted when it is another one (a kill between two reads of the purse).
 

@@ -627,6 +627,20 @@ do
 		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
 		eq(plus, 1107, "own gold: every income of a script is counted")
 		eq(minus, 53, "own gold: and every cost")
+		do -- the dear pieces of the bag, by name, rarity and price
+			local savedP, savedR, savedT = ChaosItemPrices, ChaosRarity, ItemType
+			local function piece(id, gold, rarity, block) return {gold = gold, rarity = rarity, block = block, getId = function() return id end} end
+			ItemType = function(id) return {getName = function() return "piece " .. id end} end
+			ChaosRarity = {name = function(n) return n == 4 and "Rare" or nil end}
+			ChaosItemPrices = {carried = function() return {piece(1, 5000, 4), piece(2, 5001), piece(3, 18360, 4), piece(4, 9000, 4, "locked")} end,
+				sellPrice = function(i) return i.gold end, saleBlock = function(i) return i.block end, instanceInfo = function(i) return {rarity = i.rarity, ilvl = 42} end}
+			local dear = T.dearTold(own)
+			eq(#dear, 2, "dear: only what sells for more than 5,000")
+			eq(table.concat(dear[1], "|"), "piece 3|Rare|42|18360", "dear: name, rarity, item level, gold")
+			eq(table.concat(dear[2], "|"), "piece 2|no rarity|42|5001", "dear: a plain piece says so")
+			eq(T.dearTold({getName = function() return "Another" end}), nil, "dear: only a run on its own gold")
+			ChaosItemPrices, ChaosRarity, ItemType = savedP, savedR, savedT
+		end
 		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
 		check(not H.ownGold(), "own gold is off unless asked")
 		events.TesterHelperLogout.onLogout(own)

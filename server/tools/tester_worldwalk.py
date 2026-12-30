@@ -1262,6 +1262,7 @@ def own_note(bot, held, gold, now):
         rows[-1]['until'] = round(now)
 
 
+OWN_GROUND = 'Limit: Legendary, Divine, unique, set and card drops fly to the ground, and the bot leaves them there; a player would take them'
 NPC_LEDGER = ('loot_buyer', 'modules')   # the scripts of the NPCs' trade windows; the bot buys nothing but potions there
 
 
@@ -1274,7 +1275,7 @@ def own_books(bot):
         return None
     npc = getattr(bot, 'own_npc', None) or {}
     out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
-           'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
+           'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
            'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
@@ -1314,9 +1315,10 @@ def own_text(b):
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
-            'left %d%s. Everfull drinks: %d health, %d mana. %s') % (
+            'left %d%s. Everfull drinks: %d health, %d mana. %s. Pieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
-        ' (%s)' % ', '.join(b['names']) if b.get('names') else '', flask.get('health', 0), flask.get('mana', 0), broke)
+        ' (%s)' % ', '.join(b['names']) if b.get('names') else '', flask.get('health', 0), flask.get('mana', 0), broke,
+        ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND)
 
 
 async def own_potions(io, ex, state, shop, record):
@@ -1339,11 +1341,17 @@ async def own_potions(io, ex, state, shop, record):
         how = await npc_leg(io, ex, state, shop['buyer'])
         if how == 'foot' and io.alive():
             _, was = await stock('buyer')
+            dear = list(getattr(bot, 'own_dear', None) or [])
             sale = await io.shop_here(shop['buyer']['n'], order=(0, 0))
             record['buyer_window'] = bool(sale and sale.get('window'))
             _, now = await stock('sale')
             if None not in (was, now):
                 books['sales'] += max(0, now - was)
+                for piece in getattr(bot, 'own_dear', None) or []:   # still in the bag: not sold
+                    if piece in dear:
+                        dear.remove(piece)
+                if now > was:
+                    books.setdefault('dear', []).extend(dear)
         elif how not in ('no path', 'far', 'stuck'):
             return 'loot buyer ' + how
     how = await npc_leg(io, ex, state, shop)
@@ -2261,6 +2269,7 @@ async def potion_stock(io, record, stage):
     bot.health_strong = counts.get(potion_tier('health', getattr(bot, 'level', None))[1], 0)   # those of its level: story_health
     if OWN_GOLD[0]:
         bot.purse, bot.purse_now = answer.get('purse') or getattr(bot, 'purse', None), gold_of(record[stage + '_bag'])
+        bot.own_dear = [tuple(r) for r in answer.get('dear') or [] if isinstance(r, list) and len(r) == 4]
         mana, tally = sum(counts.get(i, 0) for i in ids['mana']), getattr(bot, 'tally', None) or {}
         bot.own_read = health, mana, tally.get('potion:health', 0), tally.get('potion:mana', 0)   # testers.py own_flask
         own_note(bot, (health, mana), bot.purse_now, io.now())
