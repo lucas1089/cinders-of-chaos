@@ -261,6 +261,10 @@ function ItemType(id)
 		isStackable = function() return id == 7618 or id == 7620 end}
 end
 
+-- a bag as the engine counts it: `locked` items (the Everfull flasks) only with the third argument (src-patches/0009)
+local function bagCount(held, locked)
+	return function(_, id, _, includeLocked) return (not (locked or {})[id] or includeLocked == true) and held[id] or 0 end
+end
 local byId = {}
 local function creature(id, name, opts)
 	opts = opts or {}
@@ -481,6 +485,19 @@ do
 	-- story_e2e.sh gives the server LT_STORY_ACT, not LT_ONLY
 	env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
 	check(H.storyWalk(), "storyWalk: LT_STORY_ACT alone")
+	do -- O1311: the flasks potions.lua left in the inbox, as the login of a bot without a backpack does (local server, 2026-12-30)
+		local saved, held = rawget(_G, "ChaosPotions"), {}
+		local fl = newbie(268439914, "Tester Stf")
+		fl.getItemCount = function(_, id, _, locked) return locked and held[id] or 0 end
+		local left = {[32085] = 1, [32086] = 1}
+		local function flask(id) return {id = id, item = {remove = function() left[id] = left[id] - 1 return true end, moveTo = function() return nil end}} end -- as the engine does
+		ChaosPotions = {everfullItems = function() return {flask(32085), flask(32086)} end, give = function(_, id, bag) if left[id] == 0 and bag then held[id] = 1 end end}
+		events.TesterHelperLogin.onLogin(fl)
+		eq((held[32085] or 0) + (held[32086] or 0), 2, "story: both Everfull flasks in the backpack")
+		eq(T.supply["Tester Stf"].flasks, 2, "story: and told")
+		events.TesterHelperLogout.onLogout(fl)
+		ChaosPotions, kits[#kits] = saved, nil
+	end
 	-- a failing kit is said, the bot still gets the rest
 	ChaosNewPlayer = {giveKit = function() error("boom") end}
 	local bad = newbie(268439912, "Tester Stb")
@@ -593,6 +610,18 @@ do
 			bad.addItemEx = function() return 9 end
 			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
 			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			do -- a bought potion passes no tier, the Everfull its own (potions.lua, install_potions.py): only that one is an Everfull drink
+				local oldPotions, oldWatched, got = rawget(_G, "ChaosPotions"), T.purseWatched, {}
+				ChaosPotions, T.purseWatched = {amount = function(_, _, kind, roll, level, tier) got[#got + 1] = kind .. roll .. level .. tostring(tier) return 7 end}, nil
+				local d = hunter("Tester Drinker", "Warrior", 15, 8602, 2525, true)
+				eq(ChaosPotions.amount(d, d, "health", 1, 0), 7, "a bought potion heals as before")
+				ChaosPotions.amount(d, d, "mana", 2, 0)
+				ChaosPotions.amount(d, d, "mana", 3, 0, 1)
+				eq(table.concat(got, " "), "health10nil mana20nil mana301", "the server's own arguments")
+				eq(T.purse["Tester Drinker"].flask.health .. "," .. T.purse["Tester Drinker"].flask.mana, "0,1", "only the Everfull is counted")
+				eq(T.purseTold(d).bought.health .. "," .. T.purseTold(d).bought.mana, "1,1", "and the bought ones apart")
+				ChaosPotions, T.purseWatched = oldPotions, oldWatched
+			end
 			-- the 150th kill and a piece the server cannot make, or refuses to put on: one failure, no second try. `lua tests/tester_helper_test.lua unique`
 			-- prints what the bot reads after kill 149, 150 and 151 (testers_test.py plays it to the bot)
 			local create = Game.createItem
@@ -693,7 +722,7 @@ do
 		ChaosNewPlayer = {giveKit = function(p) p.cash = (p.cash or 0) + 500 return true, {} end}
 		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
 		local savedPlayer = Player
-		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end,
+		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end, getMoney = function(self) return self.cash end,
 			addMoney = function(self, n) self.cash = self.cash + n return true end, removeMoney = function(self, n) self.cash = self.cash - n return true end}
 		local own = newbie(268439913, "Tester Own")
 		own.bank = 4800
@@ -712,6 +741,252 @@ do
 		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
 		eq(plus, 1107, "own gold: every income of a script is counted")
 		eq(minus, 53, "own gold: and every cost")
+		do -- O1311: one lock for every command, and a ledger that names what came from nowhere
+			local say, p = talks["!tester"].onSay, T.purse["Tester Own"]
+			local bag, tele, addItem = {[7618] = 0, [7620] = 0}, 0, own.addItem
+			own.getItemCount = function(_, id) return bag[id] or 0 end
+			own.addItem = function(_, id, n) bag[id] = (bag[id] or 0) + (n or 1) return {} end
+			own.teleportTo = function() tele = tele + 1 return true end
+			own.isPlayer = function() return true end
+			own.slots = {[CONST_SLOT_BACKPACK] = {addItem = function(_, id, n) return own:addItem(id, n) end, getItems = function() return {} end, getSize = function() return 0 end,
+				getCapacity = function() return 20 end, getId = function() return 1988 end, getItem = function() end}}
+			local items, cash = #own.log.items, own.bank + own.cash
+			local function ran(what)
+				own.said = nil
+				local old = T.commands[what:match("^%a+")]
+				local did = false
+				T.commands[what:match("^%a+")] = function(...) did = true end
+				say(own, "!tester", what .. " #7")
+				T.commands[what:match("^%a+")] = old
+				return did
+			end
+			for _, ok in ipairs({"info", "foes", "xp", "count 7618", "purse", "path pos 1 2 7", "tile 1 2 7", "explore 12", "found", "journey", "journey state", "campaign", "campaign state", "campaign act 1", "town flee"}) do
+				check(ran(ok), "own gold: `" .. ok .. "` runs")
+			end
+			for cmd in pairs(H.COMMANDS) do -- every command there is, a later one too
+				if not H.OWN_GOLD_READS[cmd] and cmd ~= "journey" and cmd ~= "campaign" then
+					check(not ran(cmd), "own gold: `" .. cmd .. "` is refused")
+				end
+			end
+			for _, no in ipairs({"journey jump", "journey hall", "campaign go 1 2 7", "campaign open", "campaign reach", "campaign guard on", "campaign clear", "bag wipe", "shop Loot Buyer", "give 7618 100"}) do
+				check(not ran(no), "own gold: `" .. no .. "` is refused")
+			end
+			say(own, "!tester", "bag #9") -- the real command of the run
+			eq(bag[7618] + bag[7620] + tele + #own.log.items - items + own.bank + own.cash - cash, 0, "own gold: `bag` gives nothing")
+			check(p.refused.bag >= 3 and p.refused.town == 1, "own gold: what was refused is counted")
+			eq(p.flees, 1, "own gold: the flee is counted")
+			env.LT_OWN_FLEE = "note"
+			check(not ran("town flee"), "own gold: LT_OWN_FLEE=note: no flee either")
+			env.LT_OWN_FLEE = nil
+			p.kills = p.kills + 1
+			check(not ran("campaign act 1"), "own gold: no act set after the first kill")
+			env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+			for _, any in ipairs({"bag", "town", "shop", "campaign act 1", "give 7618 100"}) do check(ran(any), "without own gold `" .. any .. "` runs as before") end
+			env.LT_OWN_GOLD = "1"
+			-- the ledger
+			local function odd() local o = T.purseTold(own).odd return #o, o[#o] end
+			eq(odd(), 0, "nothing from nowhere so far")
+			local Bag = {addItem = function(_, id, n) return addItem and own.addItem(own, id, n) end}
+			local savedItem, savedBox = rawget(_G, "Item"), rawget(_G, "Container")
+			T.potionWraps = nil
+			local classes = {Player = {addItemEx = function(_, it) bag[it:getId()] = bag[it:getId()] + it.n return 0 end}, Container = Bag}
+			T.wrapPotions(classes)
+			local box = {getTopParent = function() return own end}
+			classes.Container.addItem(box, 7618, 50) -- a game's script: the gift of level 20
+			classes.Player.addItemEx(own, {n = 25, getId = function() return 7620 end}) -- a shop
+			classes.Container.addItem({getTopParent = function() return nil end}, 7618, 0) -- a corpse: no bot's
+			eq(odd(), 0, "a gift and a purchase have their source")
+			local came = T.purseTold(own).came
+			eq(#came .. came[1][2] .. came[1][3] .. "," .. came[2][3], "2tester_helper_test50,25", "and the report names it")
+			do -- QA of f9da75aba: every wrapped call with its argument left out, nil, refused and done: what goes in, what comes out, what is written
+				local wraps, golds, led0 = T.potionWraps, T.goldWraps, T.ledgers["Tester Own"]
+				local mode, seen, engine = nil, nil, {}
+				local potion = {getId = function() return 7618 end, getTopParent = function() return own end}
+				local first = {setBankBalance = own, addMoney = own, removeMoney = own, addItem = own, addItemEx = own, removeItem = own, remove = potion, moveTo = potion, transform = potion}
+				local function fake(key) -- the engine: tells the count of what came, answers one nil, false or two values, and moves something only when it is done
+					return function(...)
+						seen = select("#", ...)
+						if mode == "nil" then return nil end
+						if mode == "none" then return end
+						if mode == "refused" then return false end
+						if mode == "error" then error("engine", 0) end
+						if key == "setBankBalance" then own.bank = own.bank + 30 elseif key:find("Money") then own.cash = own.cash + 30 else bag[7618] = bag[7618] + 5 end
+						return true, nil
+					end
+				end
+				for class, keys in pairs({Player = {"addItem", "addItemEx", "removeItem", "setBankBalance", "addMoney", "removeMoney"}, Container = {"addItem", "addItemEx"}, Item = {"remove", "moveTo", "transform"}}) do
+					engine[class] = {}
+					for _, key in ipairs(keys) do engine[class][key] = fake(key) end
+				end
+				local plain = {}
+				for class, c in pairs(engine) do for key, f in pairs(c) do plain[f] = class .. ":" .. key end end
+				T.potionWraps, T.goldWraps = nil, nil
+				T.wrapPotions(engine) T.wrapGold(engine.Player)
+				local function book() -- all that was written: gold, potions
+					local n, m = 0, 0
+					for _, r in pairs(T.ledgers["Tester Own"].rows) do n = n + r.gain - r.loss end
+					for _, k in pairs(p.came.health) do m = m + k end
+					for _, k in pairs(p.went.health) do m = m - k end
+					return n, m
+				end
+				local real, tried = H.goldSource, 0
+				H.goldSource = function() return "probe" end
+				for class, c in pairs(engine) do
+					for key, f in pairs(c) do
+						check(not plain[f], class .. ":" .. key .. " is wrapped")
+						local arg = ({addItem = 7618, removeItem = 7618, addItemEx = potion})[key] or -1
+						for name, args in pairs({omitted = {n = 0}, ["nil"] = {n = 1}, given = {n = 1, arg}, more = {n = 3, arg}}) do
+							for want, answers in pairs({["nil"] = 1, none = 0, refused = 1, done = 2, error = 2}) do
+								local what = class .. ":" .. key .. ", argument " .. name .. ", " .. want
+								local g0, m0 = book()
+								local h0, b0 = own.bank + own.cash, bag[7618]
+								mode = want
+								local n, ok, err
+								local function took(...) n, ok, err = select("#", ...), ... end
+								if want == "error" then took(pcall(f, first[key], (table.unpack or unpack)(args, 1, args.n))) else took(f(first[key], (table.unpack or unpack)(args, 1, args.n))) end
+								eq(seen, args.n + 1, what .. ": the engine gets as many")
+								eq(n, answers, what .. ": as many answers")
+								if want == "done" then eq(ok, true, what) elseif want == "error" then eq(err, "engine", what) end
+								local g1, m1 = book()
+								local isGold = key:find("Money") or key == "setBankBalance"
+								local traced = isGold or name == "given" or name == "more" or class == "Item"
+								eq(g1 - g0, own.bank + own.cash - h0, what .. ": the gold that moved, no more")
+								eq(m1 - m0, traced and bag[7618] - b0 or 0, what .. ": the potions that moved, no more")
+								check(want ~= "done" or (isGold and own.bank + own.cash or bag[7618]) ~= (isGold and h0 or b0), what .. ": something moved")
+								tried = tried + 1
+							end
+						end
+					end
+				end
+				eq(tried, 11 * 4 * 5, "all wrapped calls were tried")
+				-- a refused balance writes nothing; a payment inside a payment is one
+				local g0 = book()
+				local P2 = {setBankBalance = function(s, n) if n < 0 then return nil end s.bank = n return true end}
+				P2.addMoney = function(s, n) return P2.setBankBalance(s, s.bank + n) end
+				T.goldWraps = nil
+				T.wrapGold(P2)
+				P2.setBankBalance(own, -1)
+				eq(book() - g0, 0, "a refused balance is no payment")
+				P2.addMoney(own, 40)
+				eq(book() - g0, 40, "one payment inside another is written once")
+				H.goldSource, T.potionWraps, T.goldWraps = real, wraps, golds
+				eq(T.ledgers["Tester Own"], led0, "the same ledger")
+				p.came.health.probe, p.went.health.probe = nil, nil
+				own.bank = own.bank - T.ledgers["Tester Own"].rows.probe.gain
+				T.ledgers["Tester Own"].rows.probe = nil
+				bag[7618] = 50
+			end
+			do -- live run of 4e63043a6: item:remove() went on as item:remove(nil), which the engine reads as "remove 0" and refuses: the coins stayed on every corpse
+				local wraps, seen, engine = T.potionWraps, nil, {}
+				local function count(...) seen = select("#", ...) return true end
+				for _, class in ipairs({"Player", "Container", "Item"}) do
+					engine[class] = {}
+					for _, key in ipairs({"addItem", "addItemEx", "removeItem", "remove", "moveTo", "transform"}) do engine[class][key] = count end
+				end
+				local plain = {}
+				for class, c in pairs(engine) do plain[class] = {} for key, f in pairs(c) do plain[class][key] = f end end
+				T.potionWraps = nil
+				T.wrapPotions(engine)
+				local n = 0
+				for class, c in pairs(engine) do
+					for key, f in pairs(c) do
+						if f ~= plain[class][key] then
+							n = n + 1
+							for _, id in ipairs({2148, 7618}) do -- a coin, and a potion of the bot's
+								local it = {getId = function() return id end, getTopParent = function() return own end}
+								f(it) eq(seen, 1, class .. ":" .. key .. "() stays without an argument, item " .. id)
+								f(it, nil, 3) eq(seen, 3, class .. ":" .. key .. "(nil, 3) keeps both, item " .. id)
+							end
+						end
+					end
+				end
+				check(n >= 6, "the wrapped calls were tried: " .. n)
+				T.potionWraps = wraps
+			end
+			bag[7618], p.bought.health = 48, 2
+			eq(odd(), 0, "two bought ones drunk")
+			bag[7618] = 30
+			eq(odd(), 0, "a loss is no income")
+			bag[7618], bag[7620] = bag[7618] + 100, bag[7620] + 100 -- run 52664176438, 04:00:53: the helper's 100/100
+			local n, last = odd()
+			check(n == 2 and p.odd[1][1] == "health" and p.odd[1][2] == 100 and last[1] == "mana" and last[2] == 100, "100 and 100 from nowhere, each told")
+			eq(odd(), 2, "once")
+			own.bank = own.bank + 1900
+			n, last = odd()
+			check(n == 3 and last[1] == "gold" and last[2] == 1900, "gold from nowhere")
+			Player.addMoney(own, 40)
+			eq(odd(), 3, "a script's gold has a source")
+			-- QA of 644a40fc1: an entry and an exit of the same size between two looks are both seen
+			local real = H.goldSource
+			local function from(src, fn, ...) H.goldSource = function() return src end local a = fn(...) H.goldSource = real return a end
+			local function stack(id, n, top) return {id = id, n = n, getId = function(s) return s.id end, getTopParent = function() return top end} end
+			classes.Item = {remove = function(it, k) bag[it.id] = bag[it.id] - (k or it.n) return true end,
+				moveTo = function(it, to) if it:getTopParent() == own then bag[it.id] = bag[it.id] - it.n end if to == own or to.top == own then bag[it.id] = bag[it.id] + it.n end return true end,
+				transform = function(it, id, k) bag[it.id] = bag[it.id] - it.n if id then bag[id] = (bag[id] or 0) + k end return true end}
+			classes.Player = {addItemEx = function(_, it) bag[it:getId()] = bag[it:getId()] + it.n return 0 end, removeItem = function(_, id, k) bag[id] = bag[id] - k return true end}
+			classes.Container = {addItem = function(_, id, k) return own.addItem(own, id, k) end}
+			T.potionWraps = nil
+			T.wrapPotions(classes)
+			local I, ground = classes.Item, {getTopParent = function() return nil end}
+			local function gone(src, line) for _, r in ipairs(T.purseTold(own).went or {}) do if r[1] == line and r[2] == src then return r[3] end end return 0 end
+			from("engine", classes.Container.addItem, box, 7618, 20)
+			from("shopkeeper", classes.Player.removeItem, own, 7618, 20)
+			n, last = odd()
+			check(n == 4 and last[1] == "health" and last[2] == 20, "20 from the helper and 20 sold between two looks: the 20 are told")
+			eq(gone("shopkeeper", "health"), 20, "and the way out has its script")
+			from("engine", classes.Container.addItem, box, 7620, 20) -- the same with a drop and with a move
+			from("trash", I.remove, stack(7620, 20, own))
+			n, last = odd()
+			check(n == 5 and last[1] == "mana" and last[2] == 20, "20 in and 20 removed")
+			from("engine", I.moveTo, stack(7618, 20, nil), box.top and box or own)
+			from("stash", I.moveTo, stack(7618, 20, own), ground)
+			n, last = odd()
+			check(n == 6 and last[1] == "health" and last[2] == 20, "20 in and 20 moved away")
+			bag[7618] = bag[7618] + 20 -- in by a way no script takes, out by one a script does
+			from("shopkeeper", classes.Player.removeItem, own, 7618, 20)
+			n, last = odd()
+			check(n == 7 and last[2] == 20, "20 in by the engine alone and 20 sold")
+			from("lootfilter", I.moveTo, stack(7618, 5, nil), own) from("lootfilter", I.moveTo, stack(7618, 5, own), own)
+			I.transform(stack(7618, 5, own), 7588, 5)
+			eq(odd(), 7, "loot, a move inside the bag and a change of kind are no entry from nowhere")
+			-- a drink: counted by the drink itself, its removal is no second exit
+			p.drinkers = {potions = true}
+			p.bought.health = p.bought.health + 1
+			from("potions", I.remove, stack(7618, 1, own), 1)
+			eq(odd(), 7, "a drink is one exit, not two")
+			bag[7618] = bag[7618] - 3
+			local g = T.purseTold(own).gone
+			check(g and g.health and g.health >= 3, "an exit nobody saw is told")
+			own.bank = own.bank + 700 -- gold: in from nowhere, out through a script
+			Player.removeMoney(own, 700)
+			n, last = odd()
+			check(n == 8 and last[1] == "gold" and last[2] == 700, "700 gold in and 700 paid between two looks")
+			from("engine", Player.addMoney, own, 90) own.cash = own.cash - 90
+			n, last = odd()
+			check(n == 9 and last[1] == "gold" and last[2] == 90, "the helper's 90 gold and a loss nobody saw")
+			local ticks = #timers
+			check(T.purseTick ~= nil, "the bag is looked at between two reads")
+			if T.purseTick then
+				local savedP = Player
+				Player = setmetatable({}, {__call = function() return own end})
+				bag[7620] = bag[7620] + 20
+				T.purseTick("Tester Own")
+				bag[7620] = bag[7620] - 20
+				Player = savedP
+				n, last = odd()
+				check(n == 10 and last[1] == "mana" and last[2] == 20, "in and out without any script, a look in between")
+				eq(#timers, ticks + 1, "the next look is set")
+				eq(timers[#timers].ms, 1000, "one second later")
+				T.purseTick("Nobody")
+				eq(#timers, ticks + 1, "a bot without a purse has none")
+			end
+			for _ = 1, 20 do own.bank = own.bank + 10 T.purseTold(own) end
+			local o = T.purseTold(own).odd
+			local sum = 0
+			for _, r in ipairs(o) do sum = sum + (r[1] == "gold" and r[2] or 0) end
+			check(#o <= 12 and sum == 1900 + 700 + 90 + 200, "a long list keeps its sums: " .. #o .. ", " .. sum)
+			own.addItem, own.isPlayer, own.slots, T.potionWraps = addItem, nil, {}, nil
+		end
 		do -- the dear pieces of the bag, by name, rarity and price
 			local savedP, savedR, savedT = ChaosItemPrices, ChaosRarity, ItemType
 			local function piece(id, gold, rarity, block) return {gold = gold, rarity = rarity, block = block, getId = function() return id end} end
@@ -750,7 +1025,7 @@ do
 	ChaosPotionsConfig = {everfull = {{id = 60901, line = "mana", tier = 1, level = 1}}}
 	function st:getMana() return 40 end
 	function st:getMaxMana() return 900 end
-	function st:getItemCount(id) return ({[7618] = 12, [7620] = 3, [60901] = 1})[id] or 0 end
+	st.getItemCount = bagCount({[7618] = 12, [7620] = 3, [60901] = 1}, {[60901] = true})
 	st.slots = {[CONST_SLOT_ARMOR] = {getId = function() return 2463 end}}
 	T.hits[st.id] = nil
 	st.health = 180
@@ -2334,10 +2609,36 @@ do
 	check(HELPER_VERSION >= 78, "the helper is version 78 or later (stock potion tiers)")
 	local savedIT = ItemType
 	ItemType = function(id) return {getClientId = function() return id + 100000 end} end
-	t5.getItemCount = function(_, id) return id == 32086 and 1 or 0 end
+	t5.getItemCount = bagCount({[32086] = 1}, {[32086] = true})
 	talks["!tester"].onSay(t5, "!tester", "info #12")
 	check(last(t5):find('"mana":' .. (32086 + 100000), 1, true) and last(t5):find('"health":0', 1, true),
 		"O823: info: the mana flask it carries, no health potion it does not carry: " .. last(t5))
+	-- O1311: run 52664176438: the flasks are locked, as in the game. A story bot drinks what it bought, then the flask
+	do
+		local getenv, story = os.getenv, true
+		os.getenv = function(k) if story then return ({LT_MODE = "worldwalk", LT_ONLY = "story"})[k] end end
+		local held, lock = {[7618] = 3, [7620] = 0, [32085] = 1, [32086] = 1}, {[32085] = true, [32086] = true}
+		local function drinks(n)
+			t5.getItemCount = bagCount(held, lock)
+			talks["!tester"].onSay(t5, "!tester", "info #" .. n)
+			return tonumber(last(t5):match('"health":(%d+)')) - 100000, tonumber(last(t5):match('"mana":(%d+)')) - 100000
+		end
+		eq(table.concat({drinks(120)}, ","), "7618,32086", "story: the bought health potion, the mana flask")
+		held[7618] = 0
+		eq(table.concat({drinks(121)}, ","), "32085,32086", "story: both flasks once nothing bought is left")
+		held[7618], held[7620] = 9, 9
+		eq(table.concat({drinks(122)}, ","), "7618,7620", "story: bought again, off the flask")
+		story = false
+		eq(table.concat({drinks(123)}, ","), "7618,7620", "every other run: its stock before the kit's weaker flask, as until now")
+		held[7618], held[7620] = 0, 0
+		eq(table.concat({drinks(124)}, ","), "32085,32086", "every other run: the flask before nothing")
+		-- the stock the shop trips count is the bought one alone
+		held[7618] = 4
+		t5.getFreeCapacity = function() return 0 end
+		talks["!tester"].onSay(t5, "!tester", "count 7618 7620 #125")
+		check(last(t5):find('"id":7618,"n":4', 1, true) and last(t5):find('"id":7620,"n":0', 1, true), "count: the flask is no bought potion: " .. last(t5))
+		os.getenv = getenv
+	end
 	ItemType, t5.getItemCount = savedIT, nil
 	-- v59: info names the nearest monster in view (the monster bar's query asks for one), never a summon or another floor
 	local savedSpect = Game.getSpectators
@@ -6183,7 +6484,7 @@ do
 	eq(H.goldSource({"@data/scripts/zz_tester_helper.lua", "@data/lib/chaos_pay.lua", "@data/scripts/chaos/chaos_constants.lua",
 		"@data/scripts/chaos/restock.lua", "@data/scripts/chaos/x.lua"}), "restock", "ledger: the payer, not the shared payment code")
 	eq(H.goldSource({}), "engine", "ledger: no script")
-	local class = {setBankBalance = function(s, v) s.bank = v end, getBankBalance = function(s) return s.bank end,
+	local class = {setBankBalance = function(s, v) s.bank = v end, getBankBalance = function(s) return s.bank end, getMoney = function(s) return s.coins end,
 		addMoney = function(s, n) s.coins = s.coins + n return true end, removeMoney = function(s, n)
 			if n > s.coins then return false end
 			s.coins = s.coins - n
