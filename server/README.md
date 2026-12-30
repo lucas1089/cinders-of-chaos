@@ -40222,10 +40222,16 @@ plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common
 - **What the client hears: a receipt of every sale**, on opcode 113. `openShopWindow` is wrapped once for all NPCs, so the Loot Buyer and
   the coin shops send it too. A shop that buys says `{"action":"saleSupport","data":{"version":1}}` before its window opens. Each sale packet
   that reaches the shop is answered, after the items and the money moved and before the engine's last list of goods, by
-  `{"action":"saleResult","data":{"item":client id,"requested":n,"sold":n,"kept":n,"paid":n}}`: `sold` is counted in the bags, `paid` is what the
+  `{"action":"saleResult","data":{"item":client id,"requested":n,"sold":n,"kept":n,"paid":n}}`: `sold` is counted in the bags, never more than was asked, `paid` is what the
   shop paid in its own currency, `kept` the copies that stay for the player's sake; a sale of nothing is answered with zeros. No
   `saleSupport`: an older server, and the client goes by the list of goods as before. The engine answers some packets itself and there is no
   receipt then (a locked item, an amount above 100): the client sends one sale at a time and gives up after its own wait.
+- **In full or not at all.** The items leave by the one removal of all shops (`ChaosShopTrade.find` and `.take`, O1329), in the window and by
+  chat. Every answer of the engine is read: a copy that cannot be removed gives the others back, and nothing is paid. The stock removal
+  (`player:removeItem`) says yes without looking.
+- **A bag that is sold goes with its content**, unpaid, as in the stock shop; only a kept or a locked item inside holds it back. The Loot Buyer
+  takes empty containers only.
+- **The install step** reads a file that is already marked: if it is not what the tool writes, the step fails and writes nothing.
 - **Telemetry (O1312).** The gold told is the gold paid, for the copies sold.
 - **Limit.** The window still counts the kept copies: the engine makes that list.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Test of patch_shop_keep.py and data/lib/chaos_shop_keep.lua (O1328) on the base NPC library's lines: the patched sales run in Lua on a
 mock player with worn items, bags in bags and stacks. One item, a stack, a mixed sale, all kinds at once (one message), worn items, a
-bag with a rare item inside, locked items, old rarity ids, the sale by chat, a script with its own window (chaos_shop_trade.lua), the
+bag with a rare item inside, a bag sold with its content, a removal the engine refuses (each copy in turn), locked items, old rarity ids, the sale by chat, a script with its own window (chaos_shop_trade.lua), the
 receipt of every sale (sold, kept, paid; gold, a coin item, a coin storage, the Loot Buyer's own rules, an error in the shop); gold paid = plain copies sold x price;
-a kept item is the same item in the same place; both languages; no library; with patch_npc_gold.py before it; idempotent, CRLF, --dry-run.
+a kept item is the same item in the same place; both languages; no library; with patch_npc_gold.py before it; idempotent, a marked file that was edited, CRLF, --dry-run.
 Run: python3 -I server/tools/patch_shop_keep_test.py"""
 import os
 import shutil
@@ -115,7 +115,12 @@ function item(id, opt)
 	function it:getItem(i) return self.items[i + 1] end
 	function it:getAttribute() return 0 end
 	function it:getParent() return self.parent end
-	function it:clone() return item(self.id, {count = self.count, sub = self.sub, attr = self.attr}) end
+	function it:clone()
+		local inner
+		if self.items then inner = {} for i, x in ipairs(self.items) do inner[i] = x:clone() end end
+		return item(self.id, {count = self.count, sub = self.sub, attr = self.attr, items = inner})
+	end
+	if it.items then function it:addItemEx(x) self.items[#self.items + 1] = x x.parent = self return 0 end end
 	function it:transform(_, k) self.count = k return true end
 	function it:remove(k)
 		k = k or self.count
@@ -228,7 +233,7 @@ end
 local EN1, PT1 = "Kept 1 item with a rarity: the Loot Buyer pays more for it.", "Guardei 1 item com raridade: o Loot Buyer paga mais por ele."
 local ENU, PTU = "Kept 1 unique item: salvage it or sell it on the market.", "Guardei 1 item único: faça salvage ou venda no market."
 
--- plain copies: as ever, by the engine's own removal
+-- plain copies: as ever
 new({}, {item(BLADE), item(BLADE), item(BLADE)})
 is(window(BLADE, 2), true, "plain: sold") is(gold, 20, "plain: paid") is(#p.pack.items, 1, "plain: left") is(#events + KEPT, 0, "plain: nothing told")
 is(window(BLADE, 2), false, "plain: too few") is(SAID, "you need more", "plain: the stock answer") is(gold, 20, "plain: nothing paid")
@@ -285,6 +290,39 @@ is(window(BLADE, 2, false), true, "worn: the plain one goes") is(has(a) and not 
 a = item(BAG, {items = {item(PELT), item(BAG, {items = {rare()}})}}) new({}, {a, item(BAG)})
 is(window(BAG, 2), true, "bags: the empty one goes") is(has(a), true, "bags: the full one stays") is(gold, 10, "bags: one paid")
 later() is(texts[1], EN1, "bags: the item inside is told")
+
+-- a sold bag goes with its content, as in the stock shop, and is one sold unit although a bag of its kind was inside
+a = item(BAG, {items = {item(BAG, {items = {item(PELT, {count = 7})}}), item(BLADE)}}) new({}, {a})
+stock() is(shop.sell(500, BAG, 0, 1, true), true, "bag in a bag: sold") receipt(BAG, 1, 1, 0, 10, "bag in a bag: one") is(gold, 10, "bag in a bag: one paid") is(#p.pack.items, 0, "bag in a bag: the content went with it")
+a = item(BAG, {items = {item(BAG, {items = {}})}}) new({}, {rare(), a}) stock() shop.sell(500, BAG, 0, 2, true) receipt(BAG, 2, 2, 0, 20, "bag in a bag: both asked, both paid") is(#p.pack.items, 1, "bag in a bag: both gone")
+a = item(BAG, {items = {rare()}}) new({}, {item(BAG, {items = {item(BAG, {items = {}})}}), a}) stock() shop.sell(500, BAG, 0, 3, true) receipt(BAG, 3, 2, 1, 20, "bags: one of three stays") is(has(a), true, "bags: that one")
+
+-- the engine refuses to remove a copy, each in turn: no gold, all there, a receipt of nothing. With a kept copy beside them and without; the
+-- window, the chat, a window of its own
+for _, beside in ipairs({true, false}) do
+	for each = 1, 3 do
+		for _, way in ipairs({"window", "chat", "own"}) do
+			local what = way .. (beside and ", a rare one beside, " or ", ") .. "copy " .. each .. " refused: "
+			local inner, last = item(BLADE, {attr = {name = "in a bag"}}), item(BLADE, {attr = {name = "loose"}})
+			local first = item(BLADE, {attr = {name = "first"}})
+			a = rare() new({}, {beside and a or item(PELT), first, item(BAG, {items = {inner}}), last})
+			;({first, last, inner})[each].remove = function() return false end -- the order of the engine: the open bag before the one inside
+			local done
+			if way == "chat" then chat(BLADE, 3) done = SAID ~= "you have none"
+			else
+				if way == "own" then ChaosShopTrade.open(500, {{id = BLADE, sell = 25, name = "blade"}}, nil, "gold") else stock() end
+				done = shop.sell(500, BLADE, 0, 3, true) receipt(BLADE, 3, 0, 0, 0, what .. "the receipt")
+			end
+			is(done, false, what .. "no sale") is(gold, 0, what .. "no gold") is(p:getItemCount(BLADE), beside and 4 or 3, what .. "all there")
+			local names = {}
+			local function see(c) for _, x in ipairs(c.items) do if x.attr.name then names[#names + 1] = x.attr.name end if x.items then see(x) end end end
+			see(p.pack) table.sort(names) is(table.concat(names, ","), "first,in a bag,loose", what .. "the same ones")
+			is(beside and not has(a), false, what .. "the rare one untouched")
+		end
+	end
+end
+a, b = item(PELT, {count = 30}), item(PELT, {count = 80}) new({}, {rare(), item(PELT, {count = 5, attr = {rarity = 4}}), a, b}) b.remove = function() return false end
+stock() is(shop.sell(500, PELT, 0, 60, true), false, "stacks: the second refused") is(p:getItemCount(PELT), 115, "stacks: all there") is(gold, 0, "stacks: no gold") receipt(PELT, 60, 0, 0, 0, "stacks: the receipt")
 
 -- locked copies: neither sold nor counted
 a, b = item(BLADE, {attr = {chaos_locked = 1}}), item(BLADE, {attr = {chaos_locked = 1, rarity = 4}})
@@ -418,6 +456,32 @@ for broken in ({'npc': '-- nothing here\n'}, {'modules': MODULES.replace('onConf
     code, out = tool(data)
     check(code == 1 and 'WARNING' in out and read_all(data) == before, 'an unknown library: said, nothing half done')
     shutil.rmtree(data)
+for name, old, new in (('modules.lua', 'function ShopModule.onConfirm(', 'function ShopModule.onAltered('), ('modules.lua', 'if amount < 1 then', 'if amount < 0 then'),
+                       ('modules.lua', 'if ChaosShopKeep.take(player, itemid, amount, subType, ignoreEquipped) then', 'if player:removeItem(itemid, amount) then'),
+                       ('npc.lua', 'if ChaosShopKeep.take(player, itemid, count) then', 'if player:removeItem(itemid, count) then'),
+                       ('npc.lua', 'take = function(p, ...) return p:removeItem(...) end', 'take = function() return true end')):
+    for crlf in (False, True):   # a file that carries the marker and is not what the tool writes
+        data = tree(crlf=crlf)
+        tool(data)
+        path = os.path.join(data, 'npc', 'lib', *(['npcsystem', name] if name == 'modules.lua' else [name]))
+        with open(path, encoding='utf-8', newline='') as f:
+            text = f.read()
+        check(text.count(old) == 1, 'the edit finds its line: ' + old)
+        with open(path, 'w', encoding='utf-8', newline='') as f:
+            f.write(text.replace(old, new))
+        before = read_all(data)
+        code, out = tool(data)
+        check(code == 1 and name + ': marked as patched' in out and read_all(data) == before, 'an edited file is told, not taken as installed: ' + new)
+        shutil.rmtree(data)
+data = tree()
+tool(data)
+path = os.path.join(data, 'npc', 'lib', 'npc.lua')
+with open(path, encoding='utf-8', newline='') as f:
+    text = f.read()
+with open(path, 'w', encoding='utf-8', newline='') as f:
+    f.write('-- the line of another step\n' + text)
+check(tool(data)[0] == 0, 'a line of another step above ours is fine')
+shutil.rmtree(data)
 check(tool()[0] == 1, 'bad args')
 with open(os.path.join(HERE, 'install_all.py'), encoding='utf-8') as f:
     text = f.read()

@@ -9,8 +9,8 @@ Every sale that pays gold asks data/lib/chaos_shop_keep.lua how many copies it m
   npc/lib/npcsystem/modules.lua    ShopModule:callbackOnSell, the trade window; ShopModule.onConfirm, the "yes" of the sale by chat
 The scripts with a trade window of their own sell through data/lib/chaos_shop_trade.lua (step shoptrade), which asks the same library.
 The library also answers every sale of every trade window with a receipt for the client.
-Prices do not change. Without the library the shops sell as before. Every changed file carries a marker; a second run changes nothing;
-LF and CRLF. A library file without the stock lines is reported (exit 1) and nothing is written. install_all.py step `shopkeep`.
+Prices do not change. Without the library the shops sell as before. Every changed file carries a marker; a second run changes nothing,
+and reads whether a marked file still is what this tool writes (exit 1 if not); LF and CRLF. A library file without the stock lines is reported (exit 1) and nothing is written. install_all.py step `shopkeep`.
 """
 import os
 import re
@@ -27,6 +27,13 @@ WINDOW = re.compile(r'(function ShopModule:callbackOnSell\((?:(?!\n\t?function )
 CONFIRM = re.compile(r'(function ShopModule\.onConfirm\((?:(?!\n\t?function ).)*?\n)([ \t]*)(local player = Player\(cid\)[ \t]*\r?\n)', re.S)
 
 
+PART = ('amount = ChaosShopKeep.part(player, itemid, amount, subType, ignoreEquipped) ' + MARK,
+        'if amount < 1 then', '\tself.npcHandler.talkStart[cid] = os.time()', '\treturn false', 'end')
+YES = ('if shop_eventtype[cid] == SHOPMODULE_SELL_ITEM then ' + MARK,
+       '\tshop_amount[cid] = ChaosShopKeep.part(player, shop_itemid[cid], shop_amount[cid])',
+       '\tif shop_amount[cid] < 1 then', '\t\tmodule.npcHandler:resetNpc(cid)', '\t\treturn true', '\tend', 'end')
+
+
 def newline(text):
     return '\r\n' if '\r\n' in text else '\n'
 
@@ -35,10 +42,25 @@ def lines(indent, nl, *rows):
     return ''.join(indent + r + nl for r in rows)
 
 
+def cut(text, rows):
+    """the text without the block `rows` that lines() wrote, whatever its indent"""
+    return re.sub(r'(?m)^([ \t]*)' + r'\r?\n\1'.join(re.escape(r) for r in rows) + r'\r?\n', '', text)
+
+
+def still(text, stock, patch, load=()):
+    """'already' when patching the stock text again gives this text (the block `load` once, on any line), else 'changed': a marked file that
+    somebody edited"""
+    new, status = (None, None) if MARK in stock else patch(stock)
+    if load and status == 'patched' and text.count(MARK) == new.count(MARK):
+        text, new = cut(text, load), cut(new, load)
+    return 'already' if status == 'patched' and new == text else 'changed'
+
+
 def patch_npc(text):
-    """npc/lib/npc.lua: (new text, status 'patched' | 'already' | 'nothing')"""
+    """npc/lib/npc.lua: (new text, status 'patched' | 'already' | 'changed' | 'nothing')"""
     if MARK in text:
-        return text, 'already'
+        stock = cut(text, LOAD).replace('ChaosShopKeep.take(player, itemid, count)', 'player:removeItem(itemid, count)')
+        return text, still(text, stock, patch_npc, LOAD)
     text, n = CHAT.subn(r'\1ChaosShopKeep.take(player, itemid, count)\2', text)
     if n != 1:
         return text, 'nothing'
@@ -48,20 +70,16 @@ def patch_npc(text):
 
 def patch_modules(text):
     if MARK in text:
-        return text, 'already'
+        stock = cut(cut(text, PART), YES).replace('ChaosShopKeep.take(player, itemid, amount, subType, ignoreEquipped)',
+                                                  'player:removeItem(itemid, amount, subType, ignoreEquipped)')
+        return text, still(text, stock, patch_modules)
     nl = newline(text)
 
     def window(m):
-        return m.group(1) + m.group(2) + m.group(3) + lines(
-            m.group(2), nl, 'amount = ChaosShopKeep.part(player, itemid, amount, subType, ignoreEquipped) ' + MARK,
-            'if amount < 1 then', '\tself.npcHandler.talkStart[cid] = os.time()', '\treturn false', 'end'
-        ) + m.group(4) + 'ChaosShopKeep.take(player, %s)' % m.group(5) + m.group(6)
+        return m.group(1) + m.group(2) + m.group(3) + lines(m.group(2), nl, *PART) + m.group(4) + 'ChaosShopKeep.take(player, %s)' % m.group(5) + m.group(6)
 
     def confirm(m):
-        return m.group(1) + m.group(2) + m.group(3) + lines(
-            m.group(2), nl, 'if shop_eventtype[cid] == SHOPMODULE_SELL_ITEM then ' + MARK,
-            '\tshop_amount[cid] = ChaosShopKeep.part(player, shop_itemid[cid], shop_amount[cid])',
-            '\tif shop_amount[cid] < 1 then', '\t\tmodule.npcHandler:resetNpc(cid)', '\t\treturn true', '\tend', 'end')
+        return m.group(1) + m.group(2) + m.group(3) + lines(m.group(2), nl, *YES)
     text, a = WINDOW.subn(window, text)
     text, b = CONFIRM.subn(confirm, text)
     return text, 'patched' if a == b == 1 else 'nothing'
@@ -84,6 +102,9 @@ def main(argv):
             new, status = fn(f.read())
         if status == 'nothing':
             bad.append('%s: the stock sale was not found' % os.path.basename(path))
+            continue
+        if status == 'changed':
+            bad.append('%s: marked as patched, but not as this tool writes it' % os.path.basename(path))
             continue
         tally[status] += 1
         if status == 'patched':

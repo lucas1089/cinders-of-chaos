@@ -6,7 +6,8 @@
 --       how many of `amount` this shop may take: the plain copies when some of them must stay, else `amount` untouched (the shop then
 --       says itself what is missing). What stays is told to the player. 0: nothing to sell, no payment
 --   ChaosShopKeep.take(player, id, amount[, subType[, ignoreEquipped]])
---       player:removeItem without the kept copies: true when all `amount` were removed, else false and nothing is touched
+--       takes them, never a kept copy, with the one removal of all shops (ChaosShopTrade.find and .take): every answer of the engine
+--       is read. True when all `amount` are gone, else false and the player holds what it held
 --   ChaosShopKeep.kept(n)
 --       a shop with rules of its own (the Loot Buyer) says how many copies of the running sale stayed
 -- It also wraps openShopWindow: every sale of every shop is answered to the client by a receipt (README, "What the client hears").
@@ -14,6 +15,9 @@
 -- kept item inside stays too. Lua 5.1 / LuaJIT and 5.3. Tests: tools/patch_shop_keep_test.py.
 if not ChaosRarity then
 	dofile("data/lib/chaos_rarity.lua")
+end
+if not ChaosShopTrade then
+	dofile("data/lib/chaos_shop_trade.lua")
 end
 
 ChaosShopKeep = ChaosShopKeep or {}
@@ -55,11 +59,10 @@ local function inside(container, fn)
 	end
 end
 
--- the copies the engine's removal by id would look at (worn ones too unless ignoreEquipped, then every bag):
--- plain = {{item, count}, ...}, units of them, kept = {rarity = n, unique = n}
+-- the copies a removal by id would look at (worn ones too unless ignoreEquipped, then every bag): the units of the plain ones, kept = {rarity = n, unique = n}
 function K.look(player, id, subType, ignoreEquipped)
-	local plain, units, kept = {}, 0, {rarity = 0, unique = 0}
-	local fluid = ItemType(id):isFluidContainer()
+	local units, kept = 0, {rarity = 0, unique = 0}
+	local fluid, stacks = ItemType(id):isFluidContainer(), ItemType(id):isStackable()
 	local function see(item)
 		if item:getId() ~= id or (fluid and (subType or -1) ~= -1 and item:getSubType() ~= subType) then
 			return
@@ -82,8 +85,7 @@ function K.look(player, id, subType, ignoreEquipped)
 			kept.rarity, kept.unique = kept.rarity + r, kept.unique + u
 			return
 		end
-		local n = math.max(1, item:getCount())
-		plain[#plain + 1], units = {item, n}, units + n
+		units = units + (stacks and item:getCount() or 1)
 	end
 	for slot = 1, 10 do
 		local item = player:getSlotItem(slot)
@@ -95,7 +97,7 @@ function K.look(player, id, subType, ignoreEquipped)
 			end
 		end
 	end
-	return plain, units, kept
+	return units, kept
 end
 
 function K.text(player, rarity, unique)
@@ -153,7 +155,7 @@ function K.kept(n)
 end
 
 function K.part(player, id, amount, subType, ignoreEquipped)
-	local _, units, kept = K.look(player, id, subType, ignoreEquipped)
+	local units, kept = K.look(player, id, subType, ignoreEquipped)
 	local stay = kept.rarity + kept.unique
 	if stay == 0 or units >= amount then
 		note(player, 0, 0)
@@ -171,22 +173,8 @@ function K.take(player, id, amount, subType, ignoreEquipped)
 	if amount < 1 then
 		return false
 	end
-	local plain, units, kept = K.look(player, id, subType, ignoreEquipped)
-	if kept.rarity + kept.unique == 0 then
-		return player:removeItem(id, amount, subType or -1, ignoreEquipped or false) -- the stock removal
-	end
-	if units < amount then
-		return false
-	end
-	for _, row in ipairs(plain) do
-		local n = math.min(row[2], amount)
-		row[1]:remove(n)
-		amount = amount - n
-		if amount < 1 then
-			break
-		end
-	end
-	return true
+	local rows = ChaosShopTrade.find(player, id, amount, subType or -1, ignoreEquipped or false, K.why)
+	return rows and ChaosShopTrade.take(player, rows) and true or false
 end
 
 -- ---------------------------------------------------------------- the receipt of a sale
@@ -222,9 +210,10 @@ function K.window(real)
 			K.sale = nil
 			-- gold that found no room lies on the floor and is in no balance: what the shop told the telemetry comes first
 			local paid = sale.paid > 0 and sale.paid or math.max(0, balance(seller, spec) - money)
-			local sold = math.max(0, had - seller:getItemCount(id, sub))
+			-- no more than was asked: a bag that is sold may hold others of its kind, which go with it unpaid
+			local sold = math.min(amount, math.max(0, had - seller:getItemCount(id, sub)))
 			send(seller, string.format('{"action":"saleResult","data":{"item":%d,"requested":%d,"sold":%d,"kept":%d,"paid":%d}}', kind:getClientId(),
-				amount, sold, math.min(sale.kept, math.max(0, amount - sold)), paid)) -- never more than was asked
+				amount, sold, math.min(sale.kept, amount - sold), paid)) -- never more than was asked
 			if not ok then
 				error(res, 0)
 			end
