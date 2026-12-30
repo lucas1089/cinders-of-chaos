@@ -864,7 +864,7 @@ def low_push(rec, now, health, lost=False, dead=False):
 STAIR_LIFE = 15.0         # seconds its pool lasts, at or under which a bot leaves by the stair it came by ...
 STAIR_STEP = 0.5          # ... and this much more for every tile up to it
 STAIR_CLEAR = 20.0        # seconds a bot with its pools full waits for the last monsters on it before a stair; a fight it can hold is no reason to stay longer
-STAIR_TRIPS = 1           # escapes by one stair in one life within STAIR_SPAN seconds; more: it fights on the far side, as it did before
+STAIR_TRIPS = 1           # escapes by one stair within STAIR_SPAN seconds; more: it fights on the far side, as it did before
 STAIR_SPAN = 600.0
 STAIR_WATCH = 15.0        # seconds after a stair in which the most monsters on it are counted
 

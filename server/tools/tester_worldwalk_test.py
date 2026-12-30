@@ -6813,6 +6813,8 @@ class _Stairs(_WorldwalkRetreatProbe):
     async def helper(self, command, kind, wait):
         if kind == 'path':
             x, y, z = (int(n) for n in command.split()[2:])
+            if max(abs(x - self.server_pos[0]), abs(y - self.server_pos[1])) <= 1:   # as tester_helper.lua commands.path
+                return {'pos': list(self.server_pos), 'path': [], 'here': True}
             dx, dy = x - self.server_pos[0], y - self.server_pos[1]
             return {'pos': list(self.server_pos), 'path': [1 if dx > 0 else 3] * abs(dx) + [2 if dy > 0 else 0] * abs(dy)}
         r = await super().helper(command, kind, wait) if kind != 'foes' else {}
@@ -6850,6 +6852,36 @@ _s = _Stairs(down=(16, 500.0))
 asyncio.run(_s.walk_floor([(0, -1)]))
 _s.server_pos = _s.last_pos = (106, 101, 8)
 eq((asyncio.run(_s.retreat_if_due()), _s.last_pos), (True, (103, 98, 7)), 'it walks to the stair and takes it')
+
+# two tiles from the stair, one from where it landed: `path pos` calls that `here`
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.server_pos = _s.last_pos = (103, 101, 8)
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.last_pos), (True, (103, 98, 7)), 'a free way of one step and the stair: it is out')
+
+# a monster on the next stair: no step sent, no stair tried, the way back kept
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_home, _n = _s.stair_home, len(_s.sent)
+_s.tile_fn = lambda pos, _: {'creature': True, 'who': 'monster', 'change': 'down'} if pos == (104, 100, 8) else {}
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(1, 0)]))), _s.stair_home, len(_s.sent), _s.last_pos), (False, _home, _n, (103, 100, 8)), 'a monster on the stair')
+
+# never fit: it stays, and the leg ends with the reason
+_s = _Stairs()
+_s.health, _s.sleep = 30, lambda secs: _T.asyncio.sleep(0, setattr(_s, 'clock', _s.clock + secs))
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(0, -1)]))), _s.last_pos[2], _s.sent, _s.stair_unfit), (False, 7, [], True), 'at 30 % health it takes no stair, however long it waited')
+ok('stays: not fit after 6' in _s.lines[-1] and '30 % health' in _s.lines[-1], 'written down: %s' % _s.lines[-1])
+_w = SimpleNamespace(now=lambda: 0.0, alive=lambda: True, stair_unfit=True)
+_w.helper = lambda *a: _T.asyncio.sleep(0, {'pos': [103, 100, 7], 'path': [], 'dist': 9, 'via': {'how': 'step', 'last': 0, 'x': 103, 'y': 99, 'z': 7}})
+_w.walk = lambda steps: _T.asyncio.sleep(0, (0, None))
+_w.walk_floor = lambda steps: _T.asyncio.sleep(0, False)
+_world = {'walks': {'steps': 0, 'legs': 0}, 'refused': {}, 'findings': []}
+_saved_cover, _TE.cover = _TE.cover, lambda *a: None
+try:
+    eq(asyncio.run(_TE.walk_watch(_w, _s, _world, {'kind': 'spot', 'x': 103, 'y': 90, 'z': 8}, 3)), 'not fit for the stair', 'the reason of the leg, no stuck spot')
+finally:
+    _TE.cover = _saved_cover
+ok(_TE.NOT_FIT in W.PACK_HOW, 'and the leg is tried again as after a pack')
 
 # the retreat's cooldown does not close the stair; a stair that is no way out leaves the trail retreat
 _s = _Stairs(down=(16, 500.0))

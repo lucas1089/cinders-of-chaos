@@ -39,6 +39,7 @@ ANSWER = 6.0             # seconds to wait for the helper
 LEG_ROUNDS = 12          # path answers in one exploration walk at most
 WALK_BUDGET = 150.0      # seconds an exploration walk may take
 STALL = 2                # rounds in a row without getting nearer: a stuck walk
+NOT_FIT = 'not fit for the stair'   # O1324: the end of a leg whose bot did not recover before a floor change
 SETTLE = 2.5             # seconds after a step onto a teleport or a stair
 NPC_WAIT = 3.0           # seconds an NPC may take to answer "hi"
 NPC_SILENT_MIN = 2       # silent greetings of one NPC (by any bot) before it is a finding (another NPC may have been nearer once)
@@ -512,7 +513,7 @@ def step_target(start, steps, n):
 
 async def floor_change(io, act):
     """O840 follow-up: one floor change of a walk (TX.floor_action): the step onto a stair or a hole, a ladder or a grate used, the rope
-    used on a rope spot. -> False when the bot did not try: it is not fit for the stair or a retreat took it off (O1324, testers.py walk_floor)"""
+    used on a rope spot. -> False when the bot did not try: it is not fit for the stair, a monster stands on it or a retreat took it off (O1324, testers.py walk_floor)"""
     if act[0] == 'step':
         if hasattr(io, 'walk_floor'):
             return await io.walk_floor(act[1])
@@ -576,6 +577,8 @@ async def walk_watch(io, ex, world, t, near=1):
             # A preflight interruption is not a refusal or arrival at the stairs.
             if refused_at is None and done == len(steps):
                 if await floor_change(io, act) is False:
+                    if getattr(io, 'stair_unfit', False):
+                        return NOT_FIT
                     continue
                 taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
                 progress = TX.PathProgress()

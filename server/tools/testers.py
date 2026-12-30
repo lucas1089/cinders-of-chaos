@@ -2140,10 +2140,12 @@ class ExploreIO(JourneyIO):
             return False
         bot, start = self.bot, getattr(self.bot, 'last_pos', None)
         before, top = self.stair_state(), self.foes_on()
-        self.stair_home = None
         got = await self.walk(steps, allow_jump=True)
         if not got[0] and getattr(bot, 'last_pos', None) != start:
             return False   # a fight in front of the stair took it off: plan again, no stair that failed
+        if not got[0] and got[1] is None:
+            await self.sleep(TE.SETTLE)
+            return False   # a monster on the stair: no step was sent. It keeps the way back it has and looks again
         if got[0] and start:
             here = await self.stair_landed(start)
             if here:
@@ -2158,6 +2160,7 @@ class ExploreIO(JourneyIO):
     stair_home = None   # O1324: {stair, at, top}: the stair back to the floor it came from, the tile beside it where it arrived, how many were on it up there
     stair_seen = None   # the first STAIR_WATCH seconds after a stair, for one line of the record
     climbing = False    # on its way out by the stair: walk() may step on it
+    stair_unfit = False   # the last wait before a stair ran out
 
     def stair_note(self, text):
         self.bot.results.log(self.bot, 'do', 'campaign stair: ' + text)
@@ -2212,8 +2215,9 @@ class ExploreIO(JourneyIO):
     async def stair_ready(self):
         """O1324: beside a stair, before it takes it: drinks and fights on until its pools are at the marks of a retreat that is over and nothing is on it
         (STAIR_CLEAR seconds at most for those it can hold). FOOT_RETREAT_REST seconds at most. -> False: a retreat or a flee took it off, or the
-        fight here is being lost: no stair now"""
+        fight here is being lost or it is not fit after that time (stair_unfit, walk_watch's reason): no stair now"""
         bot, started = self.bot, self.now()
+        self.stair_unfit = False
         role = bot.mana_role() if hasattr(bot, 'mana_role') else None
         if role == 'melee':
             bot.rest_potion = TC.FOOT_BACK_HEALTH
@@ -2230,7 +2234,9 @@ class ExploreIO(JourneyIO):
                     if fit and held and (waited >= TC.STAIR_CLEAR or not self.under_attack()):
                         return True
                     if waited >= TC.FOOT_RETREAT_REST:
-                        return held
+                        self.stair_unfit = True
+                        self.stair_note('stays: not fit after %d s: %s' % (waited, self.stair_state()))
+                        return False
                     await self.sleep(1.0)
         finally:
             bot.rest_potion = 0
@@ -2264,7 +2270,7 @@ class ExploreIO(JourneyIO):
                 if not self.alive() or here[2] != home['stair'][2]:
                     break
                 if TWW.cheb(here, home['stair']) > 1:
-                    r = await self.helper('path pos %d %d %d' % home['at'], 'path', 1.0)
+                    r = await self.helper('path pos %d %d %d' % home['stair'], 'path', 1.0)   # it ends beside the stair; for `at` the helper says `here` a tile off it
                     steps = TX.raid_path_steps(r.get('path'), diagonal=True) if isinstance(r, dict) and not r.get('err') else []
                     n_to = next((i + 1 for i in range(len(steps)) if TWW.cheb(TE.step_target(here, steps, i), home['stair']) <= 1), 0)
                     done, _ = await self.walk(steps[:n_to])

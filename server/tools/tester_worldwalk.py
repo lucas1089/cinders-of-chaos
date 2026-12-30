@@ -110,7 +110,7 @@ LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for
 LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
 LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
 GUARD_CLEARS = 120     # O1240: monster packs taken off the way in one guarded walk (`campaign clear`), at most
-PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
+PACK_HOW = ('no path', 'stuck', 'far', 'another floor', TE.NOT_FIT)   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
 GRIND_PER_LEVEL = 240.0
