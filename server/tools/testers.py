@@ -2132,7 +2132,183 @@ class ExploreIO(JourneyIO):
         return False
 
     async def walk_floor(self, steps):
-        return await self.walk(steps, allow_jump=True)
+        """a floor change on foot. O1324: the story's bot takes it fit and with the fight behind it, writes down when, and how many were on it before and
+        after, and keeps the stair back in mind. -> what walk() says; False when it did not try"""
+        if not self.story():
+            return await self.walk(steps, allow_jump=True)
+        if not await self.stair_ready():
+            return False
+        bot, start = self.bot, getattr(self.bot, 'last_pos', None)
+        before, top = self.stair_state(), self.foes_on()
+        got = await self.walk(steps, allow_jump=True)
+        if not got[0] and getattr(bot, 'last_pos', None) != start:
+            return False   # a fight in front of the stair took it off: plan again, no stair that failed
+        if not got[0] and got[1] is None:
+            await self.sleep(TE.SETTLE)
+            return False   # a monster on the stair: no step was sent. It keeps the way back it has and looks again
+        if got[0] and start:
+            here = await self.stair_landed(start)
+            if not here:
+                self.stair_home = None   # the step was sent and the floor is the same: a portal, or a stair that did not take it. The old way back is not known to lead there
+            else:
+                sent = self.now()
+                back = await self.stair_back(here, (start[0] + sum(s[0] for s in steps), start[1] + sum(s[1] for s in steps)), 'up' if here[2] > start[2] else 'down')
+                self.stair_home = back and {'stair': back, 'at': here, 'top': top, 'from': start, 'jumps': getattr(bot, 'jumps', 0)}
+                await self.helper('foes', 'foes', 1.0)
+                self.stair_note('takes the stair %s -> %s: before %s; there %s; way back %s' % (start, here, before, self.stair_state(), back or 'not found'))
+                self.stair_seen = {'at': sent, 'spot': here, 'most': self.foes_on()}
+        return got
+
+    stair_home = None   # O1324: {stair, at, top, from, jumps}: the stair back to the floor it came from, the tile beside it where it arrived, how many were on it up
+                        # there, where it stood there, bot.jumps then. It counts while the bot has only walked since
+    stair_seen = None   # the first STAIR_WATCH seconds after a stair, for one line of the record
+    climbing = False    # on its way out by the stair: walk() may step on it
+    stair_unfit = False   # the last wait before a stair ran out
+
+    def stair_note(self, text):
+        self.bot.results.log(self.bot, 'do', 'campaign stair: ' + text)
+
+    def stair_state(self):
+        bot = self.bot
+        return '%d on it of %d in view, %s %% health, mana %s of %s, %s health potions' % (
+            self.foes_on(), len(self.foes_now() or ()), getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None), TWW.health_potions_left(self))
+
+    def stair_watch(self):
+        """one line of the most monsters on it in the first STAIR_WATCH seconds after a stair"""
+        seen = self.stair_seen
+        if seen:
+            seen['most'] = max(seen['most'], self.foes_on())
+            if self.now() - seen['at'] >= TC.STAIR_WATCH:
+                self.stair_seen = None
+                self.stair_note('%d s after %s: at most %d on it, now %s' % (self.now() - seen['at'], seen['spot'], seen['most'], self.stair_state()))
+
+    async def stair_landed(self, start):
+        """the tile a floor change took it to; None when it is still on its floor"""
+        for _ in range(3):
+            here = await TWW.where(self)
+            if here is not None and here[2] != start[2]:
+                self.bot.last_pos = here
+                self._sync_trail_z(here)
+                self.fight_from, self.skirmish_waited = None, False
+                return here
+            await self.sleep(0.3)
+        return None
+
+    async def stair_back(self, here, trod, way):
+        """the other end of the stair just taken: the engine (Tile::queryDestination) puts it at the x, y of the tile it trod on, on the new floor. None for a
+        hole, which leaves the bot on that tile; another stair beside it is not taken for the way back"""
+        if here[:2] == trod or TWW.cheb(here, trod) > 1:
+            return None
+        tile = await self.helper('tile %d %d %d' % (trod[0], trod[1], here[2]), 'tile', 1.0)
+        return (trod[0], trod[1], here[2]) if isinstance(tile, dict) and tile.get('change') == way else None
+
+    def life_left(self):
+        """O1324: TC.life_left on the higher of the two damage windows and the potion it holds"""
+        bot = self.bot
+        info = bot.helper.get('info') if isinstance(getattr(bot, 'helper', None), dict) else None
+        level, role = getattr(bot, 'level', None), bot.mana_role() if hasattr(bot, 'mana_role') else None
+        pots = info.get('potions') if isinstance(info, dict) else None
+        held = pots.get('mana_level') if isinstance(pots, dict) else None
+        if getattr(bot, 'shield_lapsed', False):
+            role = None
+        return TC.life_left(role, TC.hit_rate(bot, self.now()), getattr(bot, 'health', None), getattr(bot, 'health_max', None), getattr(bot, 'mana', None),
+                            getattr(bot, 'mana_max', None), level if role == 'shield' else TC.potion_level(info, level), held if isinstance(held, int) else None)
+
+    async def stair_ready(self):
+        """O1324: beside a stair, before it takes it: drinks and fights on until its pools are at the marks of a retreat that is over and nothing is on it
+        (STAIR_CLEAR seconds at most for those it can hold). FOOT_RETREAT_REST seconds at most. -> False: a retreat or a flee took it off, or the
+        fight here is being lost or it is not fit after that time (stair_unfit, walk_watch's reason): no stair now"""
+        bot, started = self.bot, self.now()
+        self.stair_unfit = False
+        role = bot.mana_role() if hasattr(bot, 'mana_role') else None
+        if role == 'melee':
+            bot.rest_potion = TC.FOOT_BACK_HEALTH
+        try:
+            with TWW.shield_recovery(bot, TC.BACK_MANA):
+                while self.alive():
+                    if TWW.fled_since(self, started) or self.walk_halt() or await self.retreat_if_due():
+                        return False
+                    waited = self.now() - started
+                    held = self.life_left() > TC.STORY_SKIRMISH
+                    shield = role == 'shield' and not getattr(bot, 'shield_lapsed', False)
+                    fit = TC.foot_rested('health', getattr(bot, 'health', None), None, None) and (
+                        not shield or TC.foot_rested('mana', None, getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)))
+                    if fit and held and (waited >= TC.STAIR_CLEAR or not self.under_attack()):
+                        return True
+                    if waited >= TC.FOOT_RETREAT_REST:
+                        self.stair_unfit = True
+                        self.stair_note('stays: not fit after %d s: %s' % (waited, self.stair_state()))
+                        return False
+                    await self.sleep(1.0)
+        finally:
+            bot.rest_potion = 0
+        return False
+
+    async def stair_retreat(self, why, now):
+        """O1324: out by the stair it came by when that is near and its life or its shield does not last (TC.stair_escape). No monster follows. Beyond it
+        stair_ready holds it until it is fit. -> True when it is on the other floor"""
+        bot, home, here = self.bot, self.stair_home, getattr(self.bot, 'last_pos', None)
+        if home and home['jumps'] != getattr(bot, 'jumps', 0):
+            home = self.stair_home = None   # a portal, a waypoint or a flee since
+        if not home or not self.story() or not here or here[2] != home['at'][2] or now < getattr(self, 'stair_fail_until', 0.0):
+            return False
+        tiles, life = TWW.cheb(here, home['stair']), self.life_left()
+        if tiles > TC.FOOT_RETREAT_STEPS or not self.under_attack() or not TC.stair_escape(why, life, tiles, self.foes_on(), home['top']):
+            return False
+        trips = self.__dict__.setdefault('stair_out', [])
+        n = TC.stair_trips(trips, home['stair'], now)
+        if n >= TC.STAIR_TRIPS:
+            self.stair_fail_until = now + 30.0
+            self.stair_note('no escape by %s: %d in %d s already; %s' % (home['stair'], n, TC.STAIR_SPAN, self.stair_state()))
+            return False
+        if self.fight_home is not None:
+            await self.chase_fight(False)
+        before = self.stair_state()
+        self.retreating = self.climbing = bot.falling_back = True
+        gone = 0
+        out = None
+        try:
+            for _ in range(4):   # a monster can step onto the way: plan again from where it stands
+                here = await TWW.where(self) or here
+                bot.last_pos = here
+                if not self.alive() or here[2] != home['stair'][2]:
+                    break
+                if TWW.cheb(here, home['stair']) > 1:
+                    r = await self.helper('path pos %d %d %d' % home['stair'], 'path', 1.0)   # it ends beside the stair; for `at` the helper says `here` a tile off it
+                    steps = TX.raid_path_steps(r.get('path'), diagonal=True) if isinstance(r, dict) and not r.get('err') else []
+                    n_to = next((i + 1 for i in range(len(steps)) if TWW.cheb(TE.step_target(here, steps, i), home['stair']) <= 1), 0)
+                    done, _ = await self.walk(steps[:n_to])
+                    gone += done
+                    if not done:
+                        break
+                    if done < n_to:
+                        continue
+                    here = getattr(bot, 'last_pos', None) or here
+                if TWW.cheb(here, home['stair']) == 1:
+                    done, _ = await self.walk([(home['stair'][0] - here[0], home['stair'][1] - here[1])], allow_jump=True)
+                    gone += done
+                    out = await self.stair_landed(home['stair']) if done else None
+                    if out:
+                        break
+        finally:
+            self.retreating = self.climbing = bot.falling_back = False
+        life_text = 'it holds' if life == float('inf') else '%d s left' % life
+        if not out:
+            self.stair_fail_until = self.now() + TC.FOOT_RETREAT_FAIL_COOLDOWN
+            self.stair_note('no way to %s (%s, %s, %d steps): %s' % (home['stair'], why or 'losing', life_text, gone, self.stair_state()))
+            return False
+        self.stair_home = None
+        if out[2] != home['from'][2] or TWW.cheb(out, home['from']) > 2:   # a step onto the stair and its landing: two tiles at most
+            self.stair_note('%s led to %s, not to where it came from (%s): no escape counted' % (home['stair'], out, home['from']))
+            return True
+        trips.append((now, home['stair']))
+        await self.helper('foes', 'foes', 1.0)
+        self.stair_seen = {'at': self.now(), 'spot': out, 'most': self.foes_on()}
+        self.step_note('retreat by stair', home['stair'])
+        self.stair_note('escape %d by %s in %.1f s (%s, %s): before %s; out at %s with %s' % (
+            n + 1, home['stair'], self.now() - now, why or 'losing', life_text, before, out, self.stair_state()))
+        self.__dict__.setdefault('walk_retreats', []).append({'at': list(home['at']), 'why': 'stair', 'steps': gone, 'back': 0, 'lost': True})
+        return True
 
     async def retreat_if_due(self):
         """O1047: on the campaign walk on foot, a bot whose shield or health is going fast steps back along its own trail (at most
@@ -2142,7 +2318,9 @@ class ExploreIO(JourneyIO):
         if getattr(self, 'retreating', False) or not getattr(bot.args, 'foot_campaign', False) or not self.alive():
             return False
         now = self.now()
-        if now < getattr(self, 'retreat_fail_until', 0.0):
+        self.stair_watch()
+        blocked = now < getattr(self, 'retreat_fail_until', 0.0)
+        if blocked and not self.stair_home:
             return False
         self._sync_trail_z(getattr(bot, 'last_pos', None))
         role = bot.mana_role() if hasattr(bot, 'mana_role') else None
@@ -2154,6 +2332,10 @@ class ExploreIO(JourneyIO):
             role = None
         why = TC.foot_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
                                   getattr(bot, 'mana_hist', None), getattr(bot, 'health_hist', None), now, fight=fight)
+        if self.stair_home and await self.stair_retreat(why, now):
+            return True   # O1324
+        if blocked:
+            return False
         if not why and self.story():
             why = TC.story_retreat_due(role, getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None),
                                        self.foes_now(), fight, self.hard_hit())
@@ -2306,7 +2488,7 @@ class ExploreIO(JourneyIO):
         bot = self.bot
         rng = bot.rng()
         story = getattr(bot.args, 'only', None) == 'story' and getattr(bot.args, 'foot_campaign', False)
-        jump = allow_jump and not getattr(self, 'retreating', False)
+        jump = allow_jump and (self.climbing or not getattr(self, 'retreating', False))
         origin = getattr(bot, 'last_pos', None) if story else None
         self._sync_trail_z(origin)
         previous = None
@@ -3440,6 +3622,7 @@ class TesterBot(LT.Bot):
         p = BL.pos_list(data.get('pos'))
         if p:
             if TC.teleported(getattr(self, 'last_pos', None), p):
+                self.jumps = getattr(self, 'jumps', 0) + 1   # O1324: the stair it came by is no way back from here
                 self.look_from = time.monotonic()
             if getattr(self, 'last_pos', None) != tuple(p):
                 self.moved()   # O803: the bot stands elsewhere: it moved (a step, the engine's chase)

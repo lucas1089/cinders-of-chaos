@@ -110,7 +110,7 @@ LEG_WAITS = 3          # ... waits at one spot for a tile that is taken only for
 LEG_WAIT = 3.0         # ... seconds of the first such wait (6 and 9 the next ones)
 LEGS_KEPT = 60         # ... legs done and "no path" legs a report row keeps
 GUARD_CLEARS = 120     # O1240: monster packs taken off the way in one guarded walk (`campaign clear`), at most
-PACK_HOW = ('no path', 'stuck', 'far', 'another floor')   # the ends of a leg a pack beside the bot explains
+PACK_HOW = ('no path', 'stuck', 'far', 'another floor', TE.NOT_FIT)   # the ends of a leg a pack beside the bot explains
 GRIND_MAX = 1800.0     # O1046: seconds a bot hunts on in the last hunt for a zone's band floor before the step fails
 # The gate's budget grows with the levels it must gain (41 -> 55 before the Fortaleza did not fit in 1800 s), at most GRIND_CAP.
 GRIND_PER_LEVEL = 240.0
@@ -879,6 +879,7 @@ def moved_to(io, at):
         io.forget_fight()
     bot = bot_of(io)
     if TC.teleported(getattr(bot, 'last_pos', None), at):
+        bot.jumps = getattr(bot, 'jumps', 0) + 1   # O1324
         bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1315: the damage of the old place is over
     bot.last_pos = at
 
@@ -1872,6 +1873,13 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
             foot = state['travel']['foot']
             foot[0], foot[1] = foot[0] + (in_line(left_from, at) if at else 0), foot[1] + io.now() - left_at
         hunt = low in fired
+        if how == TE.NOT_FIT and not fired and io.alive() and not fled_since(io, started) and not state['teleports']:
+            # O1324: it stays on its floor and tries again; out of potions it goes for more, as on any way. The stuck watch (story_try) is the limit
+            how, _, held = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'))
+            if how != 'foot':
+                return how
+            bag = None
+            continue
         if how == 'foot' or not fired or not io.alive() or fled_since(io, started) or state['teleports']:
             return how
         spot = getattr(bot_of(io), 'last_pos', None)

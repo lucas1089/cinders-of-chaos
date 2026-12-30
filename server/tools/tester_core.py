@@ -858,6 +858,44 @@ def low_push(rec, now, health, lost=False, dead=False):
     return rec, line
 
 
+# ------------------------------------------------------------------------------------------------ the stairs (O1324)
+# Official run 52743736441, floors 7 and 8 of the Fortaleza: three bots took the stair into 10 to 18 Werebears, stepped back to the stair they came
+# by and died beside it, the Mystic with 98 health potions. No monster follows by a stair (engine tile.cpp: none steps on a floor change)
+STAIR_LIFE = 15.0         # seconds its pool lasts, at or under which a bot leaves by the stair it came by ...
+STAIR_STEP = 0.5          # ... and this much more for every tile up to it
+STAIR_CLEAR = 20.0        # seconds a bot with its pools full waits for the last monsters on it before a stair; a fight it can hold is no reason to stay longer
+STAIR_TRIPS = 1           # escapes by one stair within STAIR_SPAN seconds; more: it fights on the far side, as it did before
+STAIR_SPAN = 600.0
+STAIR_WATCH = 15.0        # seconds after a stair in which the most monsters on it are counted
+
+
+def life_left(role, taken, health, health_max, mana, mana_max, level, mana_level=None):
+    """O1324: the seconds the pool of a bot lasts at `taken` damage a second against the potion it can drink; inf when the potion holds it or nothing is
+    known. A bot with a mana shield: mana and health against its mana potion. Any other: its health against half its health potions, as hard_hit"""
+    if not taken or health is None or not health_max:
+        return float('inf')
+    pool = health * health_max / 100.0
+    if role == 'shield' and mana is not None and mana_max:
+        pool += mana
+        cure = next(n for lv, n in POTION_MANA if ((level if mana_level is None else mana_level) or 0) >= lv) / POTION_EVERY
+    else:
+        cure = potion_heal(level, health_max) / 2
+    return pool / (taken - cure) if taken > cure else float('inf')
+
+
+def stair_escape(why, life, tiles, on=1, top=0):
+    """O1324: True when the stair `tiles` away is the way out: its life or its shield is at the mark of a retreat (`why` of foot_retreat_due), or it does not
+    last. The number of monsters alone is none ('pack'). With monsters on both floors the fewer: `on` it here, `top` on it when it left the other one"""
+    if top and top >= on:
+        return False
+    return why in ('health', 'mana') or life <= STAIR_LIFE + STAIR_STEP * tiles
+
+
+def stair_trips(trips, stair, now):
+    """the escapes by `stair` within STAIR_SPAN"""
+    return sum(1 for t, at in trips or () if at == stair and now - t < STAIR_SPAN)
+
+
 # ------------------------------------------------------------------------------------------------ the potions a melee class needs (O1300)
 LEAVE_MINUTES = 2.0       # of drinking at its rate a hunting melee class keeps to break off and reach the way to the shop: two waits of FOOT_RETREAT_REST
 DRINK_KEEP = 1800.0       # seconds of potions remembered

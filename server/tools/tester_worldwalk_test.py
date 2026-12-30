@@ -6763,6 +6763,209 @@ eq(W.kinds_since({'chitterkin': [1, 0, 2.0, 40, 1], 'bear': [0, 0, 0.0, 5, 0]}, 
 eq(W.kinds_now(SimpleNamespace(), {}), {}, 'nothing known')
 
 
+# O1324: the way out by the stair (official run 52743736441, floors 7 and 8 of the Fortaleza)
+class _Stairs(_WorldwalkRetreatProbe):
+    """floor 7, the stair down at (103, 99, 7); floor 8, the stair up at (103, 99, 8), landing (103, 100, 8); `down` and `up`: monsters on it and damage a second there"""
+    level, health_max, mana_max, fail_stair = 80, 1300, 1300, False
+    LINKS = {(103, 99, 7): (103, 100, 8), (103, 99, 8): (103, 98, 7)}
+
+    def __init__(self, cls='melee', down=(0, 0.0), up=(0, 0.0)):
+        super().__init__(regen=0)
+        self.cls_role, self.load, self.lines, self.hits = cls, {8: down, 7: up}, [], []
+        self.mana, self.mana_max = 1300, 1300
+        self.trail, self.step_events = [], {}
+        self.overrun_at = self.last_resort = None
+        self.beat()
+
+    def mana_role(self):
+        return self.cls_role
+
+    def log(self, *args):
+        self.lines.append(args[-1])
+
+    def beat(self):
+        on, rate = self.load[self.server_pos[2]]
+        self.hits = [(self.clock - n - 0.5, rate, 'Werebear') for n in range(10)] if rate else []
+        self.hit_at = self.clock if rate else None
+
+    def foes_now(self):
+        return [{'name': 'Werebear', 'dist': 1, 'onMe': True}] * self.load[self.server_pos[2]][0]
+
+    async def sleep(self, seconds):
+        self.clock += seconds
+        rate = self.load[self.server_pos[2]][1]
+        self.health = max(1, min(100, self.health + (170 - rate) * seconds * 100.0 / self.health_max))
+        self.mana = min(self.mana_max, self.mana + 100 * seconds)
+        self.beat()
+
+    def moved(self):
+        super().moved()
+        if not self.fail_stair:
+            self.server_pos = self.LINKS.get(self.server_pos, self.server_pos)
+        self.beat()
+
+    def in_fight(self, now):
+        return bool(self.hits)
+
+    async def chase(self, on):
+        pass
+
+    async def helper(self, command, kind, wait):
+        if kind == 'path':
+            x, y, z = (int(n) for n in command.split()[2:])
+            if max(abs(x - self.server_pos[0]), abs(y - self.server_pos[1])) <= 1:   # as tester_helper.lua commands.path
+                return {'pos': list(self.server_pos), 'path': [], 'here': True}
+            dx, dy = x - self.server_pos[0], y - self.server_pos[1]
+            return {'pos': list(self.server_pos), 'path': [1 if dx > 0 else 3] * abs(dx) + [2 if dy > 0 else 0] * abs(dy)}
+        r = await super().helper(command, kind, wait) if kind != 'foes' else {}
+        if kind == 'tile':
+            dest = tuple(int(n) for n in command.split()[1:])
+            r.update({'change': 'down' if dest[2] == 7 else 'up'} if dest in self.LINKS else {})
+        return r
+
+
+_saved_pause_1324, _T.TE.step_pause = _T.TE.step_pause, lambda rng: (0, False)
+_inf = float('inf')
+eq([_TC.life_left('melee', n, 100, 1300, 0, 0, 80) == _inf for n in (0, 100, 400)], [True, True, False], 'what the potion holds is no lost fight, whatever is on it')
+eq(round(_TC.life_left('shield', 582, 50, 1000, 300, 1000, 80)), 2, 'a shield bot: health and mana against its mana potion')
+ok(_TC.life_left('shield', 300, 100, 1000, 300, 1000, 80, 0) < _TC.life_left('shield', 300, 100, 1000, 300, 1000, 80), 'the plain flask holds less than the potion of its level')
+eq([_TC.stair_escape(*a) for a in (('pack', _inf, 1), (None, 15.0, 0), (None, 16.0, 1), (None, 16.0, 2), ('mana', _inf, 9))], [False, True, False, True, True],
+   'life and shield decide, never the number alone')
+eq([_TC.stair_escape('health', 5.0, 1, *a) for a in ((11, 0), (11, 4), (4, 4), (4, 10))], [True, True, False, False], 'monsters on both floors: the fewer')
+
+# down with nothing on it, fit; the record says when and how many
+_s = _Stairs(down=(11, 40.0))
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(0, -1)]))), _s.last_pos), ((1, None), (103, 100, 8)), 'it takes the stair')
+eq(_s.stair_home, {'stair': (103, 99, 8), 'at': (103, 100, 8), 'top': 0, 'from': (103, 100, 7), 'jumps': 0}, 'and knows the way back')
+ok('before 0 on it' in _s.lines[-1] and 'there 11 on it' in _s.lines[-1], 'the line of the descent: %s' % _s.lines[-1])
+eq((asyncio.run(_s.retreat_if_due()), _s.last_pos[2]), (False, 8), '11 on it whose damage the potions hold: it stays and fights')
+
+# the Warrior of 13:46:39
+_s = _Stairs(down=(11, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+eq((asyncio.run(_s.retreat_if_due()), _s.last_pos, _s.stair_home), (True, (103, 98, 7), None), 'a fight it loses beside the stair: up')
+eq((_s.walk_retreats[0]['why'], _s.retreating, _s.climbing, _s.falling_back), ('stair', False, False, False), 'counted as a retreat, nothing left set')
+ok(any('escape 1 by (103, 99, 8)' in x for x in _s.lines), 'written down: %s' % _s.lines[-1])
+
+# three tiles from the stair: back to it first
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.server_pos = _s.last_pos = (106, 101, 8)
+eq((asyncio.run(_s.retreat_if_due()), _s.last_pos), (True, (103, 98, 7)), 'it walks to the stair and takes it')
+
+# two tiles from the stair, one from where it landed: `path pos` calls that `here`
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.server_pos = _s.last_pos = (103, 101, 8)
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.last_pos), (True, (103, 98, 7)), 'a free way of one step and the stair: it is out')
+
+# a monster on the next stair: no step sent, no stair tried, the way back kept
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_home, _n = _s.stair_home, len(_s.sent)
+_s.tile_fn = lambda pos, _: {'creature': True, 'who': 'monster', 'change': 'down'} if pos == (104, 100, 8) else {}
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(1, 0)]))), _s.stair_home, len(_s.sent), _s.last_pos), (False, _home, _n, (103, 100, 8)), 'a monster on the stair')
+
+# a portal on the same floor ends the old way back; a hole has none, whatever stair is beside it
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS = {**_s.LINKS, (104, 100, 8): (102, 100, 8)}
+_s.tile_fn = lambda pos, _: {'dest': [102, 100, 8]} if pos == (104, 100, 8) else {}
+asyncio.run(_s.walk_floor([(1, 0)]))
+eq((_s.server_pos, _s.stair_home), ((102, 100, 8), None), 'a portal: the stair of before is not its way back')
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS, _s.load[9] = {**_s.LINKS, (104, 100, 8): (104, 100, 9), (104, 101, 9): (104, 102, 8)}, (0, 0.0)
+asyncio.run(_s.walk_floor([(1, 0)]))
+eq((_s.server_pos, _s.stair_home), ((104, 100, 9), None), 'a hole: the stair beside it is not its way back')
+
+# moved by anything but its steps since: the stair is forgotten, near or not
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.last_pos = (300, 300, 8)
+W.moved_to(_s, (103, 101, 8))
+_s.server_pos = (103, 101, 8)
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.stair_home, _s.last_pos[2]), (False, None, 8), 'a portal took it away and another one near it again: no way back')
+
+# a stair that comes out elsewhere is no return
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS = {**_s.LINKS, (103, 99, 8): (302, 400, 7)}
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.stair_out, _s.__dict__.get('walk_retreats')), (True, [], None), 'out, but no escape counted')
+ok('not to where it came from' in _s.lines[-1], 'and said: %s' % _s.lines[-1])
+
+# never fit: it stays, and the leg ends with the reason
+_s = _Stairs()
+_s.health, _s.sleep = 30, lambda secs: _T.asyncio.sleep(0, setattr(_s, 'clock', _s.clock + secs))
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(0, -1)]))), _s.last_pos[2], _s.sent, _s.stair_unfit), (False, 7, [], True), 'at 30 % health it takes no stair, however long it waited')
+ok('stays: not fit after 6' in _s.lines[-1] and '30 % health' in _s.lines[-1], 'written down: %s' % _s.lines[-1])
+_w = SimpleNamespace(now=lambda: 0.0, alive=lambda: True, stair_unfit=True)
+_w.helper = lambda *a: _T.asyncio.sleep(0, {'pos': [103, 100, 7], 'path': [], 'dist': 9, 'via': {'how': 'step', 'last': 0, 'x': 103, 'y': 99, 'z': 7}})
+_w.walk = lambda steps: _T.asyncio.sleep(0, (0, None))
+_w.walk_floor = lambda steps: _T.asyncio.sleep(0, False)
+_world = {'walks': {'steps': 0, 'legs': 0}, 'refused': {}, 'findings': []}
+_saved_cover, _TE.cover = _TE.cover, lambda *a: None
+try:
+    eq(asyncio.run(_TE.walk_watch(_w, _s, _world, {'kind': 'spot', 'x': 103, 'y': 90, 'z': 8}, 3)), 'not fit for the stair', 'the reason of the leg, no stuck spot')
+finally:
+    _TE.cover = _saved_cover
+ok(_TE.NOT_FIT in W.PACK_HOW, 'and the leg is tried again as after a pack')
+_ends, _asked = ['not fit for the stair', 'not fit for the stair', 'foot'], []
+_saved_leg = W.continuous_leg, W.credit_supplies
+W.continuous_leg = lambda *a: _T.asyncio.sleep(0, _ends.pop(0))
+W.credit_supplies = lambda *a, **k: _T.asyncio.sleep(0, (_asked.append(1), ('foot', None, (50, 100)))[1])
+_w.trip_watch, _w.bot = None, SimpleNamespace(tally={}, last_pos=(103, 100, 7), last_resort=None)
+try:
+    eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), len(_asked)), ('foot', 2),
+       'not fit: it looks at its potions each time and goes on, the target does not end')
+finally:
+    W.continuous_leg, W.credit_supplies = _saved_leg
+
+# the retreat's cooldown does not close the stair; a stair that is no way out leaves the trail retreat
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.retreat_fail_until = _s.clock + 8
+eq(asyncio.run(_s.retreat_if_due()), True, 'boxed in a moment ago: the stair still counts')
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.fail_stair = True
+asyncio.run(_s.stair_retreat('health', _s.clock))
+eq((_s.last_pos[2], _s.stair_fail_until > _s.clock, _s.retreating), (8, True, False), 'the stair did not take it: a pause, and the old rules go on')
+
+# no more than STAIR_TRIPS by one stair within STAIR_SPAN
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.stair_out = [(_s.clock, (103, 99, 8))] * _TC.STAIR_TRIPS
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.last_pos[2]), (False, 8), 'the limit holds')
+ok('no escape' in _s.lines[-1], 'and is written down')
+_s.stair_fail_until, _s.stair_out = 0.0, [(_s.clock - _TC.STAIR_SPAN, (103, 99, 8))] * _TC.STAIR_TRIPS
+eq(asyncio.run(_s.stair_retreat('health', _s.clock)), True, 'old ones do not count')
+
+# above the stair: it waits until it is fit, for the shield too, and goes into no stair out of a fight it loses
+_s = _Stairs()
+_s.health, _t0 = 30, _s.clock
+eq((asyncio.run(_s.walk_floor([(0, -1)]))[0], _s.clock - _t0 >= 3, _s.last_pos[2]), (1, True, 8), 'hurt: it drinks first, then goes')
+_s = _Stairs('shield')
+_s.mana = 100
+asyncio.run(_s.walk_floor([(0, -1)]))
+ok('mana 9' in _s.lines[-1].split('there')[0] or 'mana 1' in _s.lines[-1].split('there')[0], 'the shield back at its mark: %s' % _s.lines[-1])
+_s = _Stairs(up=(13, 500.0))
+_s.retreat_if_due = _no_stair_retreat = lambda: _T.asyncio.sleep(0, False)
+eq((asyncio.run(_TE.floor_change(_s, ('step', [(0, -1)]))), _s.sent), (False, []), 'losing on this side: no stair')
+_s = _Stairs(up=(2, 40.0))
+_t0 = _s.clock
+eq((asyncio.run(_s.walk_floor([(0, -1)]))[0], _s.clock - _t0 >= _TC.STAIR_CLEAR), (1, True), 'two it can hold: STAIR_CLEAR to end them, then down')
+_s = _Stairs(down=(4, 40.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.load[8] = (14, 40.0)
+_s.stair_watch()
+_s.clock += _TC.STAIR_WATCH
+_s.load[8] = (3, 40.0)
+_s.stair_watch()
+ok('at most 14 on it, now 3' in _s.lines[-1] and _s.stair_seen is None, 'the most of the first seconds: %s' % _s.lines[-1])
+_T.TE.step_pause = _saved_pause_1324
+
+
 if FAILS:
     print('\n'.join(FAILS))
     print('tester_worldwalk_test: %d checks, %d failures' % (CHECKS[0], len(FAILS)))
