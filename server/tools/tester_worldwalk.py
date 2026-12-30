@@ -1518,11 +1518,11 @@ def good_stock(bot, held, dry=None):
 def hunt_move(bot, held, gold, dry, now, level):
     """restock_move by good_stock. A dry bot that has earned RESTOCK_POTIONS potions of its tier since goes again, however many weaker ones it holds"""
     move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot))
+    if OWN_GOLD[0]:
+        return own_poor(bot, move, held, dry, now)
     if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held)) and gold is not None \
             and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
         return 'trip'
-    if OWN_GOLD[0]:
-        return own_poor(bot, move, held, dry, now)
     return move
 
 

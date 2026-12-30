@@ -4200,6 +4200,7 @@ class TesterBot(LT.Bot):
     def drank(self, line):
         """one drink of `line`: 'potion:' a bought one, 'flask:' the story bot's Everfull, so that its sips are not taken off the bought stock"""
         self.tally_count(('flask:' if TWW.story_run(self) and TWW.on_flask(self, line) else 'potion:') + line)
+        self.sipped = line + (' (Everfull)' if TWW.story_run(self) and TWW.on_flask(self, line) else '')   # TC.empty_push
 
     def keep_alive(self, now):
         """heal by spell under 60 %, by potion (hotkey: use with creature at 0xFFFF on its own id) under 40 %; under
@@ -4296,6 +4297,12 @@ class TesterBot(LT.Bot):
             if line:
                 self.results.log(self, 'do', line)
             self.low_watch(now, lost)
+            line = TC.empty_push(self, now, on)
+            if line:
+                self.results.log(self, 'do', line)
+            line = TC.time_push(self, now, self.falling_back, on > 0 or TC.hit_lately(now, self.hit_at, None), getattr(self, 'last_pos', None))
+            if line:
+                self.results.log(self, 'do', line)
         if story and TWW.OWN_GOLD[0]:
             self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)

@@ -4027,6 +4027,21 @@ for _cls in ('Ranger', 'Mystic'):
             eq(TC.losing(722.0, 176.5, 46, 4104), True, 'by its health alone it had 3.5 s')
         _vb.keep_alive(1000.1)
         eq((_drank(_vb), '!tester town' in _vs), ([_want], False), 'a %s %d s before that flee: %d %% health, %d %% mana' % (_cls, _ago, _hp, _mana))
+# a line a second while the shield is empty, with the potion of that second; nothing while it holds
+_vb, _vs, _vr = _varn_bot(60, 37, 300, 5, 'Ranger')
+_vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+_vb.helper['info']['potions']['health_level'] = 200
+for _i in range(9):
+    _vb.foes_at = _vb.hit_at = 1000.0 + _i / 4
+    _vb.mana = 37 if _i < 7 else 3000
+    _vb.keep_alive(1000.1 + _i / 4)
+_rows = [x for x in _vr.activity.getvalue().splitlines() if 'empty shield' in x]
+eq(([x.split('empty shield: ')[1] for x in _rows]), ['health 60 % of 4104, mana 37 of 3700, shield kept, 5 on it; drank in this second: health'] * 2, 'the seconds with an empty shield')
+_tb, _tl = SimpleNamespace(), []
+for _i in range(0, 244):
+    _s = _i / 4
+    _tl.append(TC.time_push(_tb, _s, 20 <= _s < 30, _s < 20, (int(min(_s, 45)), 0, 7)))
+eq([x for x in _tl if x], ['time spent: fight 20 s, way 17 s, retreat 10 s, wait 13 s'], 'a minute by what it was spent on')
 # the shield of the same bot gone at once: a real loss is still left
 _vb, _vs, _vr = _varn_bot(46, 0, 1152, 7, 'Ranger')
 _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True

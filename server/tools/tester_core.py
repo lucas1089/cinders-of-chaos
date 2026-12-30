@@ -805,6 +805,36 @@ def drink_first(bot, now, low_since, level):
     return hit_rate(bot, now) <= potion_heal(level, top) and health * top / 100.0 > 2 * hardest
 
 
+def empty_push(bot, now, on):
+    """O1315: a line a second while the shield of a story bot is empty (FLEE_MANA percent mana or less): both pools, how many aim at it, and the potion it
+    chose in that second (testers.py drank: `sipped`). The line comes when the second is over. None: nothing to tell"""
+    row, line = getattr(bot, 'empty_row', None), None
+    if row and now - row[0] < 1.0:
+        return None
+    if row:
+        line = 'empty shield: health %s %% of %s, mana %s of %s, shield %s, %d on it; drank in this second: %s' % (*row[1:], getattr(bot, 'sipped', None) or 'nothing')
+    empty = bot.mana_role() == 'shield' and bot.mana is not None and bot.mana_max and bot.mana * 100 <= FLEE_MANA * bot.mana_max
+    bot.sipped = None
+    bot.empty_row = (now, bot.health, bot.health_max, bot.mana, bot.mana_max, 'off' if not bot.shield_on() else 'let lapse' if getattr(bot, 'shield_lapsed', False) else 'kept',
+                     on) if empty else None
+    return line
+
+
+def time_push(bot, now, back, fight, pos):
+    """O1315: a line a minute of what a story bot spent its time on: stepping back or resting after that, a fight (a monster aims at it), its way, or
+    standing with nothing on it"""
+    rec = bot.__dict__.setdefault('time_rec', {'at': now, 'last': now, 'pos': pos, 'moved': now, 'n': {}})
+    if pos != rec['pos']:
+        rec['pos'], rec['moved'] = pos, now
+    kind = 'retreat' if back else 'fight' if fight else 'way' if now - rec['moved'] <= 2.0 else 'wait'
+    rec['n'][kind] = rec['n'].get(kind, 0.0) + now - rec['last']
+    rec['last'] = now
+    if now - rec['at'] < 60.0:
+        return None
+    n, rec['n'], rec['at'] = rec['n'], {}, now
+    return 'time spent: ' + ', '.join('%s %d s' % (k, round(n.get(k, 0))) for k in ('fight', 'way', 'retreat', 'wait'))
+
+
 def low_push(rec, now, health, lost=False, dead=False):
     """O1315: the stays under FLEE_AT percent of a story bot on foot, counted and never acted on (the walking retreat is what that mark is for):
     {'n', 'lived', 'died', 'losing', 'open'}. `lost`: the flee rule said go at some moment of them. -> (rec, the line of a stay that ended, or None)"""

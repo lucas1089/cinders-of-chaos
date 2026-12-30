@@ -13348,6 +13348,8 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   - The damage of the place it left counts no more (`look_from`, `moved_to`): after a flee, a waypoint or a portal the ten seconds start empty.
   - 40 % (`FLEE_AT`) is only a mark of the retreat on foot. The report counts the stays under it, how many lived the next 30 s, how many died, and in how many the
     flee rule said go (`low_push`, the "flees and attempts" table).
+  - The activity log has a line a second while the shield of a story bot is empty (`empty shield`: both pools, how many aim at it, the potion of that second) and one a
+    minute with what the time went to (`time spent`: fight, way, retreat, wait).
   - With own gold and `own_flee=note` the report also counts the beats that said go within the 30 s after a note (`flees_skipped`).
 - **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
   the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
