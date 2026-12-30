@@ -512,10 +512,10 @@ def step_target(start, steps, n):
 
 async def floor_change(io, act):
     """O840 follow-up: one floor change of a walk (TX.floor_action): the step onto a stair or a hole, a ladder or a grate used, the rope
-    used on a rope spot"""
+    used on a rope spot. -> False when the bot did not try: it is not fit for the stair or a retreat took it off (O1324, testers.py walk_floor)"""
     if act[0] == 'step':
         if hasattr(io, 'walk_floor'):
-            await io.walk_floor(act[1])
+            return await io.walk_floor(act[1])
         else:
             await io.walk(act[1])
     elif act[0] == 'use':
@@ -575,7 +575,8 @@ async def walk_watch(io, ex, world, t, near=1):
             world['walks']['steps'] += done
             # A preflight interruption is not a refusal or arrival at the stairs.
             if refused_at is None and done == len(steps):
-                await floor_change(io, act)
+                if await floor_change(io, act) is False:
+                    continue
                 taken = (here[2] if here is not None else None, (via.get('x'), via.get('y'), via.get('z')))
                 progress = TX.PathProgress()
             await io.sleep(SETTLE)

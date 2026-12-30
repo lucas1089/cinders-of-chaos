@@ -13351,6 +13351,11 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   - The activity log has a line a second while the shield of a story bot is empty (`empty shield`: both pools, how many aim at it, the potion of that second) and one a
     minute with what the time went to (`time spent`: fight, way, retreat, wait).
   - With own gold and `own_flee=note` the report also counts the beats that said go within the 30 s after a note (`flees_skipped`).
+- **The way out by the stair (O1324).** No monster follows by a stair (engine `tile.cpp`), but a retreat never stepped on one: in run 52743736441 three
+  bots died beside the stair up. Now `walk_floor` remembers the stair back, and `stair_retreat` takes it when the pool does not last (`TC.life_left`: damage
+  a second against the potion it holds) or is at the retreat's mark, never for the number of monsters alone. With monsters on both floors it chooses the
+  fewer. `STAIR_TRIPS` (1) escapes by one stair in one life. `stair_ready` holds it before any stair until health and shield are back and the fight there is
+  over or held. The activity log has a `campaign stair:` line for each descent and escape: the second, both tiles, how many were on it before and after.
 - **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
   the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
   and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
