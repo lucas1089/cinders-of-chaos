@@ -57,7 +57,9 @@ ChaosTelemetryConfig = {
 	dailyDays = 730,
 
 	-- server_config key of the last day rolled up (one rollup per day, also over restarts)
-	rollupKey = "chaos_telemetry_rollup"
+	rollupKey = "chaos_telemetry_rollup",
+	-- server_config key: os.time up to which the NPC sales are written (O1312; telemetry.lua T.npcLeft)
+	npcKey = "chaos_telemetry_npc"
 }
 
 return ChaosTelemetryConfig

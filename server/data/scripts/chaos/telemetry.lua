@@ -22,7 +22,8 @@
 --               the instances; one row per square and day
 --   fights      (O1149) monsters with the boss flag: appeared, killed, characters they killed; one row per boss and day
 --   economy     faucets: loot value (hunt tracker), Loot Bag sales (ChaosAutoSell.sellBag wrapped), the corpse Auto
---               Seller (needs the one-line hook ChaosTelemetry.economy in autosell.lua, server/README.md); sinks:
+--               Seller (needs the one-line hook ChaosTelemetry.economy in autosell.lua, server/README.md), what the NPC
+--               shops paid (O1312, source npc: data/lib/chaos_npc_gold.lua, the Material Broker calls economy itself); sinks:
 --               supplies used (runes, potions, ammunition at the NPC price: the hunt tracker), respec and skill
 --               resets (ChaosRespec.pay wrapped). Store coins per category come from chaos_shop_purchases directly
 --               (the website reads it; not copied).
@@ -39,6 +40,7 @@ end
 dofile("data/scripts/chaos/telemetry_config.lua")
 dofile("data/scripts/chaos/telemetry_core.lua")
 dofile("data/scripts/chaos/wrapchain_core.lua")
+dofile("data/lib/chaos_npc_gold.lua")
 
 local cfg = ChaosTelemetryConfig
 local K = ChaosTelemetryCore
@@ -114,13 +116,54 @@ local function getConfig(key)
 	return tonumber(v)
 end
 
+local function configSql(key, value)
+	return string.format("INSERT INTO `server_config` (`config`, `value`) VALUES (%s, %s) ON DUPLICATE KEY UPDATE " ..
+		"`value` = VALUES(`value`)", esc(key), esc(tostring(value)))
+end
+
 local function setConfig(key, value)
-	db.query(string.format("INSERT INTO `server_config` (`config`, `value`) VALUES (%s, %s) ON DUPLICATE KEY UPDATE " ..
-		"`value` = VALUES(`value`)", esc(key), esc(tostring(value))))
+	db.query(configSql(key, value))
+end
+
+-- ---------------------------------------------------------------- NPC sales (O1312)
+-- what the NPC shops paid this character since the last time, into the hour in memory; staff and tester bots: dropped
+function T.npcTake(player)
+	local ok, sold = pcall(ChaosNpcGold.take, player)
+	if not ok then
+		return log("npc sales: " .. tostring(sold))
+	end
+	if sold and counted(player) then
+		for _, s in ipairs(sold) do
+			K.addEconomy(T.acc, "faucet", "npc", s.band, s.gold)
+		end
+	end
+end
+
+-- at the start, nobody online yet: the sales a crash left in the saved characters. Those up to the last written hour are in
+-- it already (T.flush takes from everybody online first), so none counts twice
+function T.npcLeft()
+	local ok, err = pcall(function()
+		local real = string.format("`p`.`group_id` < %d", cfg.staffGroup or 4)
+		if Chaos.notTesterSql then
+			real = real .. " AND " .. Chaos.notTesterSql("`p`")
+		end
+		for _, sql in ipairs(K.npcLeftSql(T_, ChaosNpcGold, cfg.bands, getConfig(cfg.npcKey) or 0, real, esc)) do
+			if db.query(sql) == false then
+				error("refused by the database")
+			end
+		end
+	end)
+	if not ok then
+		db.query("ROLLBACK")
+		log("npc sales left: " .. tostring(err))
+	end
 end
 
 -- ---------------------------------------------------------------- the hour
 function T.flush(sync)
+	for _, player in ipairs(Game.getPlayers()) do
+		T.npcTake(player)
+	end
 	local acc = T.acc
 	local n = 0
 	for _, sql in ipairs(K.flushSql(acc, T_, esc)) do
@@ -131,6 +174,7 @@ function T.flush(sync)
 		end
 		n = n + 1
 	end
+	(sync and db.query or db.asyncQuery)(configSql(cfg.npcKey, os.time())) -- after its rows: the NPC sales up to now are written
 	T.acc = K.newAcc(K.hourOf(os.time()))
 	return n
 end
@@ -185,6 +229,7 @@ function T.sample(now)
 	local H = ChaosHunt
 	local online, seen = {}, {}
 	for _, player in ipairs(Game.getPlayers()) do
+		T.npcTake(player)
 		if counted(player) then
 			local guid, band, voc = player:getGuid(), bandOf(player), vocOf(player)
 			seen[guid] = true
@@ -499,6 +544,18 @@ end
 login:type("login")
 login:register()
 
+-- O1312: the NPC sales since the last sample, before the character is saved
+local logout = CreatureEvent("ChaosTelemetryLogout")
+function logout.onLogout(player)
+	if cfg.enabled ~= false then
+		T.rotate()
+		T.npcTake(player)
+	end
+	return true
+end
+logout:type("logout")
+logout:register()
+
 -- ---------------------------------------------------------------- clock
 local think = GlobalEvent("ChaosTelemetrySample")
 function think.onThink(interval)
@@ -529,6 +586,7 @@ function startup.onStartup()
 	ensureTables()
 	T.installHooks()
 	T.acc = K.newAcc(K.hourOf(os.time()))
+	T.npcLeft()
 	T.rollup(os.time())
 	return true
 end

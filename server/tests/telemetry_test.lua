@@ -3,7 +3,7 @@
 -- bands, hunt deltas over resets, online samples, bosses, deaths (areas, killers), casts, economy, the hourly INSERTs
 -- (no ids or names in any row), the rollup transaction, the schema against sql/chaos_telemetry.sql, and telemetry.lua
 -- against a mocked engine (sample, hour rotation, hooks on records / boss spawns / respec / Loot Bag, deaths, casts,
--- staff left out, wrappers never stacked).
+-- staff left out, wrappers never stacked), the NPC sales (O1312, data/lib/chaos_npc_gold.lua).
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -243,6 +243,7 @@ local function mkPlayer(guid, level, voc, group, pos)
 	function p:getPosition() return self.pos end
 	function p:isPlayer() return true end
 	function p:getMaster() return nil end
+	function p:getStorageValue() return -1 end
 	function p:getName() return "Name" .. self.guid end
 	function p:registerEvent(n) self.events[n] = true end
 	function p:sendTextMessage(_, text) self.msg = text end
@@ -463,6 +464,69 @@ queries = {}
 K.addDeath(T.acc, "1-99", "wild", "Rat")
 globals.ChaosTelemetryShutdown.onShutdown()
 check(#queries >= 1 and queries[#queries]:find("chaos_telemetry", 1, true), "shutdown flushes the hour")
+
+-- O1312: the NPC shops' gold: a storage per level band in the NPC state, taken here
+do
+	local G = ChaosNpcGold
+	local function shopper(guid, level, group)
+		local p, st = mkPlayer(guid, level, 4, group), {}
+		p.st = st
+		function p:getStorageValue(k) return st[k] or -1 end
+		function p:setStorageValue(k, v) st[k] = v ~= -1 and v or nil end
+		return p
+	end
+	local function npcGold(band)
+		local b = T.acc.economy["faucet|npc|" .. band]
+		return b and b.gold or 0
+	end
+	T.acc = K.newAcc(K.hourOf(clock))
+	local a, staff, tester = shopper(21, 99), shopper(22, 350, 5), shopper(23, 350)
+	tester.st[Chaos.storage.tester] = 1
+	Game.getPlayers = function() return {a, staff, tester} end
+	check(G.sold(a, 1500) and G.sold(a, 500.9), "sold answers true")
+	a.level = 100
+	G.sold(a, 70)
+	check(G.sold(a, 0) and G.sold(a, -5) and G.sold(a, nil) and G.sold(nil, 5), "nothing paid, no player: no error")
+	G.sold(staff, 900); G.sold(tester, 900)
+	eq(npcGold("1-99"), 0, "the sale waits in the character")
+	T.sample(clock)
+	eq(npcGold("1-99"), 2000, "the sales before the level up, in their band"); eq(npcGold("100-299"), 70, "and the one after")
+	eq(npcGold("300-499"), 0, "staff and tester bots never count")
+	check(next(a.st) == nil and next(staff.st) == nil and staff.st[G.AT] == nil and tester.st[G.AT] == nil, "the storages are emptied")
+	T.sample(clock)
+	eq(npcGold("1-99"), 2000, "taken once")
+	G.sold(a, 30)
+	check(events.ChaosTelemetryLogout.onLogout(a) == true, "the logout goes on")
+	eq(npcGold("100-299"), 100, "a sale just before the logout")
+	G.sold(a, 5)
+	async, queries = {}, {}
+	T.flush(false)
+	local sql = table.concat(async, "\n")
+	check(sql:find("'faucet', 'npc', '100-299', 105, 3", 1, true), "an hour takes what is still in the characters before it is written")
+	check(async[#async]:find("('chaos_telemetry_npc', '" .. clock .. "')", 1, true), "then the time up to which the sales are written")
+	eq(#queries, 0, "nothing synchronous in the game loop")
+	a.st[G.FIRST + 1], a.st[G.AT] = G.MAX - 1, clock
+	G.sold(a, 50)
+	eq(a.st[G.FIRST + 1], G.MAX, "never above a 32-bit storage")
+	check(G.LAST - G.FIRST + 1 >= #cfg.bands, "a storage for every level band")
+	for _, b in ipairs(cfg.bands) do
+		eq(G.label(b), K.bandLabel(b), "the same band names")
+	end
+	-- after a crash: one transaction at the start, only the sales the last written hour did not have
+	configRows.chaos_telemetry_npc = "1791000500"
+	queries = {}
+	T.npcLeft()
+	eq(#queries, 4, "four statements"); eq(queries[1], "START TRANSACTION", "a transaction"); eq(queries[4], "COMMIT", "committed")
+	check(queries[2]:find("`a`.`value` > 1791000500 ", 1, true), "only sales after the last written hour")
+	check(queries[2]:find("`p`.`group_id` < " .. cfg.staffGroup, 1, true) and queries[2]:find(tostring(Chaos.storage.tester), 1, true), "no staff, no testers")
+	check(queries[3]:find("BETWEEN 7103440 AND 7103459", 1, true) and queries[3]:find("DELETE FROM `player_storage`", 1, true), "then the storages are emptied")
+	local real = db.query
+	queries = {}
+	db.query = function(s) real(s); return not s:find("INSERT", 1, true) end
+	T.npcLeft()
+	db.query = real
+	eq(queries[#queries], "ROLLBACK", "a refused insert leaves the storages for the next start")
+end
 
 -- the staff command
 local gm = mkPlayer(9, 10, 1, 6)

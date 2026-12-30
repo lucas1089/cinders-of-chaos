@@ -459,6 +459,25 @@ end
 K.rowsOf = rowsOf
 
 -- one INSERT per table with rows (span 'h', at = acc.hour; a daily table: span 'd', the day); esc(s) quotes a string for SQL
+-- O1312: the NPC sales a crash left in the storages of saved characters: each in the hour it was made in, then the storages
+-- are emptied, in one transaction. Only sales after `written` (the last written hour had taken the older ones). `gold` is
+-- ChaosNpcGold; `real` the SQL condition of a character that counts (alias p)
+function K.npcLeftSql(tables, gold, bands, written, real, esc)
+	local names = {}
+	for i, b in ipairs(bands) do
+		names[#names + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandLabel(b)))
+	end
+	return {"START TRANSACTION",
+		string.format("INSERT INTO `%s` (`span`, `at`, `flow`, `source`, `band`, `gold`, `events`) SELECT 'h', `h`, " ..
+			"'faucet', 'npc', `b`, SUM(`v`), COUNT(*) FROM (SELECT `a`.`value` - `a`.`value` %% 3600 AS `h`, " ..
+			"CASE `s`.`key` %s END AS `b`, `s`.`value` AS `v` FROM `player_storage` `s` JOIN `player_storage` `a` ON `a`.`player_id` = `s`.`player_id` AND `a`.`key` = %d " ..
+			"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` BETWEEN %d AND %d AND `s`.`value` > 0 AND `a`.`value` > %d " ..
+			"AND %s) `q` GROUP BY `h`, `b` ON DUPLICATE KEY UPDATE `gold` = `gold` + VALUES(`gold`), `events` = `events` + VALUES(`events`)",
+			tables.economy, table.concat(names, " "), gold.AT, gold.FIRST, gold.FIRST + #bands - 1, floor(written), real),
+		string.format("DELETE FROM `player_storage` WHERE `key` BETWEEN %d AND %d", gold.AT, gold.LAST),
+		"COMMIT"}
+end
+
 function K.flushSql(acc, tables, esc, maxRows)
 	local out = {}
 	maxRows = maxRows or 200

@@ -40085,6 +40085,26 @@ area, class}`: hourly rows (`span` 'h') for 90 days, then one daily row ('d') ke
 - Both tables are new from O397 / O398: they start empty. The `sql` step or the server start creates them.
 Tests: `tests/telemetry_test.lua` (buckets, rollup, the area and class rows, the mocked engine sample, the damage hook).
 
+### NPC sales in the telemetry (O1312) (`data/lib/chaos_npc_gold.lua`, `tools/patch_npc_gold.py`, install step `npcgold`)
+
+The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NPC did. Source `npc`, faucet, in the same table.
+
+- **Which shops.** Every one that pays gold for an item: the Loot Buyer, the stock trade window and the sale by chat (`npc/lib`), the base
+  scripts with a window of their own, and the Material Broker (`professions.lua`, which pays into the bank). Quest rewards, bank changes,
+  gambling and shops that pay in another currency are not sales. Prices, items and what a sale pays do not change.
+- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band (7103441 on) and the
+  time of the last sale (7103440). `telemetry.lua` takes and empties them every 5 minute sample, at the logout and before an hour is written.
+  A sale therefore counts in the band it was made in, whatever the level is later. Staff and tester bots: emptied, not counted.
+- **A crash.** The storages are saved with the character's money, so a sale that was not saved is gone with its gold. What was saved and not
+  written yet is added at the next start, in the hour of the sale, in one transaction. `server_config` `chaos_telemetry_npc` holds the time up
+  to which sales are written: older ones are not added again. Limits: like every other source, what was taken into the hour in memory is lost
+  if the character was saved after it and the server crashed before the hour was written; a sale written and then taken back by a crash stays.
+- **`events`** counts what was taken (at most one per character, band and sample) for the shops, and sales for the Material Broker.
+- **The beta alert** uses the gold really paid for items: `autoseller` + `lootbag` + `npc` (`game_health.py` `SOLD`; the line
+  "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
+
+Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
 ## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
 
 The Forge edits these four configs on one page (`tools/forge/README.md` "Raides e eventos (O1150)"). What it means for the server:
@@ -40128,7 +40148,8 @@ texto" for any day count. Fallback on the VPS: `sudo chaos-ctl.sh game-health [-
 - Deaths per hour (`chaos_telemetry_deaths`) and per hour of play (deaths / character-hours online).
 - Most and least used hunts, top 10 each (`chaos_telemetry_area`). Sorted by hunting time; the least used list never repeats a top one.
   Every `hunt` marker of `data/chaos_poi.lua` is listed, so a hunt nobody visited shows with 0.
-- Gold in and out of the window by source (`chaos_telemetry_economy`): loot, Loot Bag, Auto Seller; supplies, respec.
+- Gold in and out of the window by source (`chaos_telemetry_economy`): loot, Loot Bag, Auto Seller, NPC shops; supplies, respec.
+  And the gold really paid for items, without the estimated loot (O1312).
 - The new player funnel of the last 30 days: the SELECT and maths of `newplayer_report.py` (O374), reused as is.
   Levels reached, how many stopped, at which level band and after which system.
 
