@@ -13220,6 +13220,8 @@ What the bot does now:
     The server refuses the portal in a protection zone, the camp round a zone's start included: from there, and when no portal opened, the bot goes
     to town by the nearest waypoint and back the same way (`seal_home`). So it does first with a seal within `SEAL_NEAR` 60 tiles, and it asks for a
     portal in a fight for at most `PORTAL_SECS` 60 s. `!tester journey` (helper v100) tells it both sides of its own pair (`town`).
+    O1323: it casts with no monster on it, as one hit ends the channel, on the mana shield too; how the channel ended (`castEnd`) decides, not a
+    portal of an earlier cast; the report names the hit before the "You are exhausted." of a potion in the same seconds.
     The potions of the way home no longer count, so the bot leaves at 110 mana (90 health) potions, not with half its bag.
   - **Report.** `travel of <bot>`: rides, trips by portal, first visits by a waypoint (that road was not walked, so times of older runs do not
     compare), tiles and minutes saved, refusals, and `TO CHECK IN THE GAME` for a seal that opens nothing, cannot be reached or refuses without
