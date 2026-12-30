@@ -13321,7 +13321,8 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
 - **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
   the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
   and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
-- **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot (`aimed_since`). In that run a burn of 15 to 2 damage a second went on in
+- **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot, in a look taken where it stands now
+  (`aimed_here`): a look from before a flee or a teleport is of another place, and without a look there is no such flee. The other flee rules ask for none. In that run a burn of 15 to 2 damage a second went on in
   the temple: five flees there broke off the way to the shop with 5 to 7 potions and 170,169 gold.
 - **Flees that count.** A flee for want of potions on the way to a target does not count for the `STORY_FLEES` 2 of that target (`dry_flee`; `reached` in
   the row). It still counts for the six of the walk, and the report names every flee.

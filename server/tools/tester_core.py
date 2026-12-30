@@ -1109,12 +1109,18 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
     return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
 
 
-def aimed_since(on, seen, aimed_at, fled_at):
-    """True when a monster is on the bot, for the potions flee. `on`: those that aim at it, `seen`: the look is fresh. Without a fresh look it is
-    taken for one, but not after a flee until one has aimed at it since: the flee led to the temple, and damage there is what still burns"""
-    if seen:
-        return on > 0
-    return fled_at is None or (aimed_at is not None and aimed_at > fled_at)
+LOOK_JUMP = 10   # tiles between two places of the bot that no walk explains: a teleport
+
+
+def teleported(was, here):
+    """True when the bot stands where no walk since `was` took it (a flee, a waypoint, a portal): what it saw there says nothing about here"""
+    return bool(was and here) and (abs(was[2] - here[2]) > 1 or max(abs(was[0] - here[0]), abs(was[1] - here[1])) > LOOK_JUMP)
+
+
+def aimed_here(on, look_at, look_from):
+    """True when a look taken where the bot stands now saw a monster aim at it, for the potions flee. `look_at`: when the fresh look came (None:
+    there is none), `look_from`: when it arrived here. No look, or one from before the way here: no monster is known, so no flee"""
+    return on > 0 and look_at is not None and look_at > look_from
 
 
 def foot_last_flee(boxed, health_left, fight, lost=False, own=False):

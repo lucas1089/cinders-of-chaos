@@ -3607,10 +3607,59 @@ try:
         eq(_beat(2000.0, 10, 63, 6), 1, 'Act VI 23:46:30: 10 potions and six monsters on it, it leaves')
         eq([_beat(2000.0 + s, n, h, 0) for s, n, h in ((30, 7, 77), (65, 6, 77), (95, 5, 78), (125, 5, 76), (155, 5, 75))], [0] * 5,
            'the burn in the temple, nothing aims at it: no flee, so the way to the shop goes on')
-        eq(_beat(2190.0, 5, 75, 0, look=False), 0, 'the same without a fresh look: nothing aimed at it since the flee')
+        eq(_beat(2190.0, 5, 75, 0, look=False), 0, 'the same without a fresh look: no monster is known, no flee')
         eq((_beat(2230.0, 5, 75, 1), W.restock_move((7, 300), 170169, None, 0, 377, False)), (1, 'trip'), 'a monster on it again: it leaves; with 7 potions a trip is due')
-        eq([_TC.aimed_since(*a) for a in ((0, True, 5.0, None), (1, True, None, 9.0), (0, False, None, None), (0, False, 5.0, 9.0), (0, False, 10.0, 9.0))],
-           [False, True, True, False, True], 'aimed_since: a fresh look decides, else what aimed since the flee')
+        eq([_TC.aimed_here(*a) for a in ((0, 5.0, 0.0), (1, 5.0, 0.0), (0, None, 0.0), (1, 5.0, 5.0), (1, 5.0, 9.0), (1, 9.1, 9.0))],
+           [False, True, False, False, False, True], 'aimed_here: only a look taken where it stands now')
+        eq([_TC.teleported(*a) for a in ((None, (1, 1, 7)), ((1, 1, 7), (9, 1, 7)), ((1, 1, 7), (3, 1, 8)), ((1, 1, 7), (99, 1, 7)), ((1, 1, 7), (1, 1, 9)))],
+           [False, False, False, True, True], 'teleported: a walk and stairs are none')
+
+        # QA on #1077: the look of 99.5 s is still in the cache after the flee of 100 s; with the real clock and the real answers of the server
+        _clock, _real = [3000.0], _T.time.monotonic
+        _T.time.monotonic = lambda: _clock[0]
+        try:
+            def _late(at, left, health):
+                _clock[0] = at
+                _was = _said.count('!tester town')
+                _kb.health, _kb.hit_at, _kb.potion_read = health, at - 0.5, (left, _tally())
+                _kb.keep_alive(at)
+                return _said.count('!tester town') - _was
+
+            def _again():   # the temple rest is over, the next walk (to the shop) begins
+                _kb.last_resort, _kb.back_at, _kb.flee_check, _kb.overrun_at = None, None, None, None
+            _again()
+            _kb.flee_log, _kb.look_from, _kb.helper = [], 0.0, {'info': {'potions': {'health': 266}}}
+            eq(_late(3000.0, 7, 77), 0, 'QA: damage, seven potions and no look at all: no flee')
+            _aims(3049.5, 1)
+            eq(_late(3050.0, 7, 63), 1, 'a monster aims at it in the field: it leaves')
+            _again()
+            eq(_late(3050.5, 7, 77), 0, 'half a second on, the old look in the cache')
+            _tells = lambda at, kind, data: (_clock.__setitem__(0, at), _kb.on_text('[tester-helper] %s %s' % (kind, _T.json.dumps(data))))
+            _tells(3051.0, 'foes', {'foes': [{'name': 'Infernal Phantom', 'dist': 1, 'onMe': True}]})   # of the old place, on its way when the flee was said
+            _tells(3051.2, 'town', {'pos': [42213, 41076, 8]})
+            _kb.ready['flee'] = 0
+            eq(_late(3051.3, 7, 77), 0, 'an answer from before the arrival is of the old place')
+            _again()
+            eq(_late(3080.5, 7, 77), 0, 'QA: 30 s on, the burn, seven potions, no newer look: no second flee')
+            eq((_kb.last_resort, W.last_resort(_kb)), (None, None), 'so nothing halts the walk to the shop')
+            for _why in ('doomed', 'shield lost', 'overrun'):
+                _again()
+                _kb.ready['flee'], _kb.overrun_at, _kb.overrun_why = 0, 3080.6, _why
+                eq((_late(3080.6, 7, 77), _kb.last_resort[1]), (1, _why), 'the other rules ask for no look: ' + _why)
+            _again()
+            _kb.ready['flee'], _kb.retreat_boxed = 0, {'at': (1, 1, 7), 'n': _TC.FOOT_BOXED, 'since': 3080.0, 'last': 3081.0}
+            eq((_late(3081.0, 7, 77), _kb.last_resort[1]), (1, 'boxed'), 'nor does boxed')
+            _again()
+            _kb.ready['flee'] = 0
+            _tells(3119.8, 'foes', {'foes': [{'name': 'Infernal Phantom', 'dist': 1, 'onMe': True}]})
+            eq(_late(3120.0, 7, 77), 1, 'back in the field, a new look with a monster on it: it leaves')
+            _again()
+            _kb.ready['flee'] = 0
+            _tells(3160.0, 'foes', {'foes': [{'name': 'Infernal Phantom', 'dist': 1, 'onMe': True}]})
+            _tells(3160.5, 'info', {'pos': [41000, 41000, 7], 'potions': {'health': 266}})   # a waypoint ride, no flee
+            eq(_late(3161.0, 7, 77), 0, 'a teleport that is no flee: the look from before it does not count either')
+        finally:
+            _T.time.monotonic = _real
     finally:
         W.OWN_GOLD[0] = False
 finally:
