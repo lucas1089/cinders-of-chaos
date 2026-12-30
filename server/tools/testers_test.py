@@ -476,6 +476,17 @@ eq(_asked, ['!tester purse', '!tester info'], 'ten health potions drunk since th
 _fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
 _fb.own_flask(110)
 eq(_asked.count('!tester info'), 1, 'on the Everfull it asks no more')
+# O1315: a gift of potions while it drinks from the flask: the next look at the purse sees them, the helper names the potion to drink; asked once in 10 s, not without potions
+_asked.clear()
+_fb.conn, _fb.flask_at = SimpleNamespace(send=lambda b: None), 0
+for _hp, _mp, _pots, _n in ((0, 5, {'health': 38645, 'mana': 268}, 0), (50, 5, {'health': 38645, 'mana': 268}, 1), (50, 5, {'health': 38645, 'mana': 268}, 1)):
+    _fb.helper['info'] = {'potions': _pots}
+    _fb.own_purse({'gold': 5, 'hp': _hp, 'mp': _mp})
+    eq(_asked.count('!tester info'), _n, 'a purse with %d health potions, on the flask' % _hp)
+eq(_fb.own_read, (50, 5, 12, 3), 'and the count goes on from there')
+_fb.flask_at, _fb.helper['info'] = 0, {'potions': {'health': 266, 'mana': 268}}
+_fb.own_purse({'gold': 5, 'hp': 50, 'mp': 5})
+eq(_asked.count('!tester info'), 1, 'off the flask nothing is asked')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)
@@ -3950,39 +3961,102 @@ for _hp, _mana, _rate, _on, _want, _what in (
     _vb.keep_alive(1000.1)
     eq(_drank(_vb), _want, _what)
 _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
+_vb.cures = [(995.0, 1210.0)]
 _vb.keep_alive(1000.1)
-ok('!tester town' not in _vs, 'a Warrior in trouble steps back first, no flee yet')
-_vb.overrun_at = 1001.0
-_vb.keep_alive(1001.5)
-eq((_vs[-1], len(_vb.flee_log), _vb.last_resort[1], _vr.d['behaviours']['flee']['tried']), ('!tester town', 1, 'overrun', 1),
-   'its rest is lost: it leaves for the temple, and the report counts the flee')
-ok('(overrun' in _vr.activity.getvalue(), 'the log names the reason')
+ok('!tester town' not in _vs, 'O1315: 145 a second against 121 cured, 45 %: 10.4 s left, no flee')
+_vb.cures = [(995.0, 1190.0)]
+_vb.keep_alive(1000.4)
+eq((_vs[-1], len(_vb.flee_log), _vb.last_resort[1], _vr.d['behaviours']['flee']['tried']), ('!tester town', 1, 'losing', 1),
+   'the next beat with less cure: 9.6 s left, it leaves for the temple, and the report counts the flee')
+ok('(losing' in _vr.activity.getvalue(), 'the log names the reason')
+ok('mean of 10 s 145.0, cured 119.0, net 26.0; peak of 3 s ' in _vr.activity.getvalue() and '556 most health' in _vr.activity.getvalue(), 'the line has the numbers of the rule: ' + _vr.activity.getvalue()[-300:])
 _vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
-_vb.overrun_at, _vb.overrun_why = 1001.0, 'doomed'
-_vb.keep_alive(1001.5)
-eq((_vb.last_resort[1], '(doomed' in _vr.activity.getvalue()), ('doomed', True), 'the other rule has its own name')
-ok('; peak of 3 s ' in _vr.activity.getvalue() and 'cure ' in _vr.activity.getvalue() and '556 most health' in _vr.activity.getvalue(), 'the line has the numbers of the rule: ' + _vr.activity.getvalue()[-300:])
-_vb, _vs, _vr = _varn_bot(45, 7, 145, 21)
-_vb.overrun_at = 990.0
+_vb.look_from = 1000.05
 _vb.keep_alive(1000.1)
-ok('!tester town' not in _vs, 'an old lost rest sends nobody away')
+ok('!tester town' not in _vs, 'the damage of the place it left sends nobody away')
+_vb, _vs, _vr = _varn_bot(50, 7, 145, 21)
+_vb.keep_alive(1000.1)
+ok('!tester town' not in _vs, 'at half its health no flee')
+# O1315: a cure it had no time to drink. The Warrior of 2026-12-30, 09:13:17 (Act I, level 30, 657 health, 80 plain potions): 80 to 34 % in about a second, 375 damage
+# in 10 s, 348 of it in the last 3 s, four Chitterkins and a Dwarf Geomancer; the split of the 348 into four even hits is ours, the log has only the sums
+def _burst(hits, health, level=30, top=657, pot=0, since=None, cures=(), now=1000.1):
+    b, said, r = _varn_bot(health, 100, 0, 5)
+    b.level, b.health_max, b.hits, b.cures, b.low_since = level, top, list(hits), list(cures), since
+    b.helper['info']['potions']['health_level'] = pot
+    b.keep_alive(now)
+    return b, said, r
+
+
+_four = [(995.0, 27, 'Dwarf Geomancer')] + [(999.2 + 0.2 * n, 87, 'Chitterkin') for n in range(4)]
+_vb, _vs, _vr = _burst(_four, 34)
+eq((TC.losing(37.5, 2.0, 34, 657), _drank(_vb), '!tester town' in _vs), (True, [266], False), '80 to 34 % in a second: it drinks, it does not leave')
+eq(_burst(_four, 34, since=997.0)[1][-1:], ['!tester town'], 'three seconds under the mark and still losing: the cure it really gets counts, it leaves')
+# the next hit comes at once: 34 to 21 %, 138 health against two hits of 87. It leaves in that beat, whatever it could drink
+_vb.health, _vb.hits, _vb.hit_at = 21, _four + [(1000.3, 87, 'Chitterkin')], 1000.3
+_vb.foes_at = 1000.3
+_vb.keep_alive(1000.4)
+eq(_vs[-1:], ['!tester town'], '80 to 34 to 21 %: under two hits like the last ones it does not wait')
+eq(_burst([(999.9, 302, 'one')], 34)[1][-1:], ['!tester town'], '80 to 34 % by one hit: 223 health, two of 302 end it, it leaves at once')
+eq(_burst([(995.0, 27, 'x')] + [(999.2 + 0.2 * n, 120, 'x') for n in range(4)], 40)[1][-1:], ['!tester town'], '160 a second at the peak against 154: no potion holds that')
+# the two flees of the extra round (Act IV, level 240, plain potions): the Warrior at 08:31:27, the Ranger at 08:33:10 with its shield gone
+for _hp, _top, _mean, _peak, _cured, _n in ((36, 5733, 474.4, 702.7, 246.5, 28), (23, 3934, 451.5, 803.7, 245.7, 47)):
+    _k = _n // 2
+    _new, _old = [(998.0 + 0.1 * i, _peak * 3 / _k, 'Energetic Book') for i in range(_k)], [(991.0 + 0.1 * i, (_mean * 10 - _peak * 3) / _k, 'Burning Book') for i in range(_k)]
+    eq(_burst(_old + _new, _hp, 240, _top, 0, 1000.0, [(995.0, _cured * 10)])[1][-1:], ['!tester town'], 'a flee of the extra round stays: %d %%, peak %s' % (_hp, _peak))
 # O1266: the Ranger of 2026-12-29, 00:31:38 to 00:31:49, among five: (health, mana, damage a second, monsters) -> the potion, the flee
-for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 0, 124, 5, 268, False), (74, 130, 124, 5, 268, False), (74, 0, 124, 2, 268, False), (60, 0, 176, 5, 266, True)):
+for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 0, 124, 5, 268, False), (74, 130, 124, 5, 268, False), (74, 0, 124, 2, 268, False), (60, 0, 176, 5, 266, False), (49, 0, 176, 5, 266, True)):
     _vb, _vs, _vr = _varn_bot(_hp, _mana, _rate, _on, 'Ranger')
     _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 46, 690, 735, lambda: True
     _vb.helper['info']['potions']['health_level'] = 0   # 124 plain ones, the best of its level
     _vb.keep_alive(1000.1)
     eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Ranger at %d %% health, %d mana, %d a second of %d' % (_hp, _mana, _rate, _on))
     ok('%d %% health' % _hp in _vr.activity.getvalue(), 'the log has the health at the potion')
+# O1315: the Ranger of 2026-12-30, 08:06:12 to 08:06:27 (Act IV, level 245, 4104 health, 3700 mana by what its potions gave), 722 damage a second of seven books and a
+# boss: (seconds before the flee, health, mana percent) -> the potion. It drank mana at every one of them but 61, 66 and 46 % and left with 197 health potions
+_line = ((15, 100, 3, 268), (14, 79, 0, 266), (13, 80, 0, 266), (12, 61, 0, 266), (10, 72, 0, 266), (9, 72, 6, 266), (8, 72, 5, 266), (7, 72, 16, 268), (5, 74, 3, 266),
+         (4, 66, 0, 266), (3, 93, 0, 268), (1, 79, 0, 266), (0, 46, 0, 266))
+for _cls in ('Ranger', 'Mystic'):
+    _pools = None
+    for _ago, _hp, _mana, _want in _line:
+        _vb, _vs, _vr = _varn_bot(_hp, 37 * _mana, 722, 7, _cls)
+        _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+        _vb.helper['info']['potions']['health_level'] = 200
+        _pools = _vb.pool_hist = TC.pool_push(_pools, 1000.1 - _ago, _hp, 4104, 37 * _mana)
+        if not _ago:
+            _vb.cures = [(995.0, 1765.0)]   # its health alone: 176.5 a second
+            eq(TC.losing(722.0, 176.5, 46, 4104), True, 'by its health alone it had 3.5 s')
+        _vb.keep_alive(1000.1)
+        eq((_drank(_vb), '!tester town' in _vs), ([_want], False), 'a %s %d s before that flee: %d %% health, %d %% mana' % (_cls, _ago, _hp, _mana))
+# a line a second while the shield is empty, with the potion of that second; nothing while it holds
+_vb, _vs, _vr = _varn_bot(60, 37, 300, 5, 'Ranger')
+_vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+_vb.helper['info']['potions']['health_level'] = 200
+for _i in range(9):
+    _vb.foes_at = _vb.hit_at = 1000.0 + _i / 4
+    _vb.mana = 37 if _i < 7 else 3000
+    _vb.keep_alive(1000.1 + _i / 4)
+_rows = [x for x in _vr.activity.getvalue().splitlines() if 'empty shield' in x]
+eq(([x.split('empty shield: ')[1] for x in _rows]), ['health 60 % of 4104, mana 37 of 3700, shield kept, 5 on it; drank in this second: health'] * 2, 'the seconds with an empty shield')
+_tb, _tl = SimpleNamespace(), []
+for _i in range(0, 244):
+    _s = _i / 4
+    _tl.append(TC.time_push(_tb, _s, 20 <= _s < 30, _s < 20, (int(min(_s, 45)), 0, 7)))
+eq([x for x in _tl if x], ['time spent: fight 20 s, way 17 s, retreat 10 s, wait 13 s'], 'a minute by what it was spent on')
+# the shield of the same bot gone at once: a real loss is still left
+_vb, _vs, _vr = _varn_bot(46, 0, 1152, 7, 'Ranger')
+_vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+_vb.pool_hist = [(990.0, 4104 + 2000.0), (1000.0, 0.46 * 4104)]
+_vb.keep_alive(1000.1)
+ok('!tester town' in _vs, 'both pools gone in ten seconds: it leaves')
 # the Warrior's second death, 00:27:13: level 27, 587 health, 276 plain potions, 18 on it at 174 a second; its cure is 152
-for _back, _hp, _rate, _flees in ((True, 89, 174, True), (False, 89, 174, False), (True, 89, 150, False)):
+for _hp, _rate, _flees in ((89, 174, False), (49, 174, True), (49, 20, False)):
     _vb, _vs, _vr = _varn_bot(_hp, 20, _rate, 18)
-    _vb.level, _vb.health_max, _vb.stepped_back = 27, 587, _back
+    _vb.level, _vb.health_max = 27, 587
     _vb.helper['info']['potions']['health_level'] = 0
     _vb.keep_alive(1000.1)
-    eq('!tester town' in _vs, _flees, 'the Warrior at %d a second, stepped back: %s' % (_rate, _back))
+    eq('!tester town' in _vs, _flees, 'the Warrior at %d %% health, %d a second' % (_hp, _rate))
 # the Mystic of 2026-12-29, 01:03:09: level 80, 728 health, mana gone, four Werewolves at 277 a second, plain potions (level 0) in the bag
-for _held, _rate, _hp, _want, _flees in ((0, 277, 95, 268, True), (0, 120, 70, 266, False), (50, 277, 50, 266, False), (50, 277, 60, 268, False)):
+for _held, _rate, _hp, _want, _flees in ((0, 277, 95, 268, False), (0, 277, 49, 266, True), (0, 120, 70, 266, False), (50, 277, 50, 266, False), (50, 277, 60, 268, False)):
     _vb, _vs, _vr = _varn_bot(_hp, 0, _rate, 4, 'Mystic')
     _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 80, 728, 2562, lambda: True
     _vb.helper['info']['potions']['health_level'] = _held
