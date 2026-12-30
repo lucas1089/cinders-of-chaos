@@ -581,6 +581,7 @@ do
 				if not room then
 					for _, it in pairs(p.slots) do it.moveTo = function() return false end; it.remove = function(self) self.gone = true; p.slots[self.slot] = nil end end
 				end
+				for _, it in pairs(p.slots) do it.clone = function(self) return {id = self.id, copy = true, getId = self.getId} end end
 				p.slots[CONST_SLOT_BACKPACK] = bag
 				T.purseOpen(p)
 				return p, bag, later, st, function(n) lv = n end
@@ -620,6 +621,16 @@ do
 				for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, full) end
 				local first = T.purseTold(full).first
 				check(first.worn and first.left and gone == 1 and full.slots[CONST_SLOT_LEFT].id == 8601, "full by weight: the old weapon stays behind and the piece is in the hand")
+				for _, room in ipairs({true, false}) do -- the piece does not fit without the old weapon either: the bot keeps the old one, bag full or not
+					local heavy = hunter("Tester Heavy " .. tostring(room), "Warrior", 15, 8602, 2525, room)
+					local kit, give, out = heavy.slots[CONST_SLOT_LEFT], heavy.addItemEx, 0
+					kit.remove = function(self) out = out + 1 if heavy.slots[CONST_SLOT_LEFT] == self then heavy.slots[CONST_SLOT_LEFT] = nil end return true end
+					heavy.addItemEx = function(q, it, ...) if it.id == 8601 or out == 0 then return 21 end return give(q, it, ...) end
+					for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, heavy) end
+					local told, hand = T.purseTold(heavy).first, heavy.slots[CONST_SLOT_LEFT]
+					check(out == 1 and hand and hand.id == 8602 and hand.copy, "too heavy even without the old weapon: the old one is back in the hand")
+					check(not told.worn and not told.left and told.why == "not worn: 21", "and the refusal is told, not a weapon left behind")
+				end
 				RETURNVALUE_NOTENOUGHCAPACITY = savedCap
 			end
 			do -- a bought potion passes no tier, the Everfull its own (potions.lua, install_potions.py): only that one is an Everfull drink

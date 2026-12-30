@@ -2214,7 +2214,7 @@ try:
         W.own_mark(_wb, 'leaves' if _at < 1 else 'boss')
     W.own_weight(_wb, None, 9.0)
     eq((_wb.own_cap['least'], _wb.own_cap['full'], _wb.own_cap['now']), (0, 4.0, [20000, 55000]), 'the least free, the seconds nearly full, the last')
-    eq(W.cap_text(_wb.own_cap, 3), 'Capacity: leaving the temple 300 of 540 oz free (level 15), before the boss 200 of 550 oz free (level 15), at the end 200 of 550 oz free; '
+    eq(W.cap_text(_wb.own_cap, 3), 'Capacity: at the last departure 300 of 540 oz free (level 15), before the boss 200 of 550 oz free (level 15), at the end 200 of 550 oz free; '
        'least free 0 oz, 4 s under 10 oz; kills with loot left for room or weight 3; purchases cut by the weight 0, refused 0. ', 'the line of the report')
     ok('Capacity: not told by the server. ' in W.own_text(dict(W.own_books(SimpleNamespace(purse={'start': 1, 'by': []})))), 'never silent about it')
 

@@ -1288,7 +1288,7 @@ def cap_text(w, left):
         return '%d of %d oz free' % (m[0] // 100, m[1] // 100)
     if not w or not w.get('now'):
         return 'Capacity: not told by the server. '
-    marks = ['%s %s (level %s)' % (name, oz(m[1:3]), m[3]) for key, name in (('leaves', 'leaving the temple'), ('boss', 'before the boss'))
+    marks = ['%s %s (level %s)' % (name, oz(m[1:3]), m[3]) for key, name in (('leaves', 'at the last departure'), ('boss', 'before the boss'))
              for m in [x for x in w.get('marks') or [] if x[0] == key][-1:]]
     return 'Capacity: %s; least free %d oz, %d s under %d oz; kills with loot left for room or weight %d; purchases cut by the weight %d, refused %d. ' % (
         ', '.join(marks + ['at the end ' + oz(w['now'])]), w['least'] // 100, w['full'], CAP_LOW // 100, left, w['cuts'], w['refused'])

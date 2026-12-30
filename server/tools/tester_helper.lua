@@ -5687,7 +5687,7 @@ function T.firstUnique(player, bag)
 end
 
 -- the piece the game's list gives this character, made and put in its hand. `late`: in the middle of a hunt, where a full bag may refuse the old
--- weapon: it is left behind then, as a player leaves it in the corpse
+-- weapon: it is left behind then, as a player leaves it in the corpse, but only for a piece that is in the hand: a refused one gives the old one back
 function T.handUnique(player, bag, C, cfg, late)
 	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
 	local item = entry and Game.createItem(entry.id, 1)
@@ -5705,7 +5705,9 @@ function T.handUnique(player, bag, C, cfg, late)
 		end
 	end
 	local stays = old and (not bag or old:moveTo(bag) == false)
+	local spare -- the old weapon while the piece is tried without it
 	if stays and late then
+		spare = old:clone()
 		old:remove()
 		stays = false
 	end
@@ -5713,13 +5715,17 @@ function T.handUnique(player, bag, C, cfg, late)
 		out.why = "the kit weapon stayed in the hand"
 	else
 		local rv = player:addItemEx(item, false, slot)
-		if rv == RETURNVALUE_NOTENOUGHCAPACITY and late and old then -- O1327: at the weight a player carries, the old weapon stays behind for it
+		if rv == RETURNVALUE_NOTENOUGHCAPACITY and late and old and not spare then -- O1327: at the weight a player carries, the old weapon stays behind for it
+			spare = old:clone()
 			old:remove()
-			out.left = true
 			rv = player:addItemEx(item, false, slot)
 		end
 		out.worn = rv == RETURNVALUE_NOERROR
+		out.left = out.worn and spare ~= nil or nil
 		if not out.worn then
+			if spare and player:addItemEx(spare, false, slot) ~= RETURNVALUE_NOERROR and bag then -- back in the hand, before the piece may fill the bag
+				bag:addItemEx(spare)
+			end
 			out.why = "not worn: " .. tostring(rv)
 		end
 	end
