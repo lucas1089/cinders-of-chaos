@@ -24,6 +24,8 @@
 -- tools/loot_bands_late_data.lua (our own level-scaled monsters, tools/loot_bands.py --late) and the hunts of the
 -- progression window (0.8-1.1 x the band). --check also holds hunt_gold_config.lua to the model (M.TOL.curve).
 --     cd server && luajit tools/loot_model.lua --income     the sale gold per hour by band and the curve it gives
+--     ... --income --table-prices                            the same with every drop at the price table's price of today: the base
+--                                                            bands keep the price of the day loot_bands_data.lua was made
 --
 -- A test can load it as a library: ChaosLootModelLib = true; local M = dofile("tools/loot_model.lua").
 
@@ -266,6 +268,20 @@ function M.load(opts)
 	local late = opts.late or dofile("tools/loot_bands_late_data.lua")
 	return {cfg = cfg, data = data, late = late, kills = kills, ll = ll, rare = M.rarePlusShare(nil, ll.notableRarity),
 		sale = opts.sale or M.saleFactors(nil, ll.notableRarity), extra = opts.extra or M.extraRolls()}
+end
+
+-- every drop of the loaded bands at the price table's price (as tools/forge/economy.lua does); coins keep theirs
+function M.tablePrices(ctx)
+	local prices = dofile("data/lib/chaos_item_prices_data.lua").prices
+	for _, list in ipairs({ctx.data, ctx.late}) do
+		for _, mon in ipairs(list) do
+			for _, e in ipairs(mon.loot) do
+				if e[4] ~= "coin" and e[5] > 0 then
+					e[5] = prices[e[1]] or e[5]
+				end
+			end
+		end
+	end
 end
 
 -- O751: the late bands (our own level-scaled monsters, tools/loot_bands_late_data.lua) and the hunts they take: the
@@ -604,6 +620,9 @@ function M.main(args)
 		return 0
 	end
 	if mode == "--income" then
+		if args[2] == "--table-prices" then
+			M.tablePrices(ctx)
+		end
 		print("| Band | Hunts (levels) | Monsters | Kills/h | Corpse gold/h | Coins and junk/h | Gear at sale price/h | Extra rolls/h | Sale gold/h | hunt_gold_config.lua |")
 		print("|---|---|---|---|---|---|---|---|---|---|")
 		for _, pt in ipairs(M.curve(ctx)) do

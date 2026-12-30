@@ -811,7 +811,8 @@ def test_admin_commands():
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'late_game.py'), os.path.join(repo, 'server', 'tools'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'client_pair.py'), os.path.join(repo, 'server', 'tools'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'patch_wide_spell_ids.py'), os.path.join(repo, 'server', 'tools'))
-        for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL)):
+        # no network: clientservices-impl would take the released program of the newest winpkg-* instead of the build stub
+        for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL), ('curl', '#!/bin/sh\nexit 7\n')):
             p = os.path.join(stub, name)
             with open(p, 'w') as f:
                 f.write(body)

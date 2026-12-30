@@ -95,6 +95,11 @@ ILVL_DIV = 200  # L = 1 + item level / ILVL_DIV (item level 150: x1.75)
 # carries a rarity (loot_config.lua gear), and the rarity multipliers bring the average drop back to about the old
 # value. Computed from the loot layer's odds: 1 / the expected rarity multiplier of a normal monster's gear drop.
 GEAR_SCALE = None  # set in main() from expected_rarity_mult(); fixed prices of item_price_rules.csv are not scaled
+# Owner 2026-12-29: the NPCs pay this share of the full price for every class loot base (data/lib/chaos_class_loot.lua
+# L.bases: the weapons, quivers and spellbooks the loot layer drops on top of the stock tables; they alone paid a
+# selling player several times the hunting gold curve). Applied last, after every floor and cap. A fist weapon's csv
+# keeps the full price as `sell_full`; its `sell` is this share of it (--check names the rows to change).
+CLASS_SELL_FACTOR = 0.1
 BUY_SHARE = 0.5  # sell <= this x the NPCs' asking price
 SUPPLY_SHARE = 0.2  # potions, runes, ammunition: sell <= this x the asking price
 LATE_LEVEL, LATE_FLOOR = 200, 0.25
@@ -428,7 +433,8 @@ def chaos_items():
             put(sid, r['name'], 'food', None, src='art_items.csv food')
     for r in fist_rows():
         ex = extra(r.get('extra'))
-        put(int(r['server_id']), r['name'], 'equip', int(ex['sell']) if ex.get('sell') else None, 'weapon',
+        full = ex.get('sell_full') or ex.get('sell')  # the price before CLASS_SELL_FACTOR
+        put(int(r['server_id']), r['name'], 'equip', int(full) if full else None, 'weapon',
             int(ex.get('level', 0)), 'fist_items.csv')
     # the equipment sets of pair 28: plain gear priced by the equipment formula at the level install_gear_sets.py gives
     import install_gear_sets as GS
@@ -716,7 +722,19 @@ def build():
         cap = buy_cap(e)
         if e['price'] > cap:
             e['price'], e['why'] = max(cap, 1), e['why'] + ' + buy cap'
+    # last, so no floor or cap moves a cut price again
+    for iid in class_loot_bases():
+        e = table.get(iid)
+        if e and e['price'] > 0:
+            cut = class_price(e['price'], CLASS_SELL_FACTOR)
+            if cut != e['price']:
+                e['price'], e['why'] = cut, e['why'] + ' + class loot factor'
     return table, uq
+
+
+def class_price(price, factor):
+    """what an NPC pays for a class loot base of full price `price`"""
+    return max(MIN_PRICE, int(price * factor + 0.5)) if price > 0 else 0
 
 
 def hunting_curve():
