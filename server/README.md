@@ -40206,6 +40206,14 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
 
 Test: `tools/patch_shop_trade_test.py`.
 
+### Expedition rewards (O1331) (`tools/patch_expedition_coins.py`, install step `expeditioncoins`)
+
+Twenty-four base NPC scripts end an expedition by paying a town's coins (storages 48076 to 48080) and its reputation (343585 to 343589). Five read
+the coins of another town before they wrote (Abxal, Fairy, Varshan, Yorda, Ziriak) and two paid the reputation of Dorn for a Hallowfall
+expedition (Bobadormu, Caesper; file names of the scripts): one balance was overwritten with another one plus the reward. The reward is now
+added to the balance of the town that pays the coins (the pairs of `global.lua`), and a balance never set (-1) counts as 0. The amounts stay.
+Balances that were overwritten before are not repaired. Test: `tools/patch_expedition_coins_test.py`.
+
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 
 Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
