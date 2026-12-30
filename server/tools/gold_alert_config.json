@@ -1,0 +1,7 @@
+{
+  "comment": "The gold alert of the beta (O1313, server/tools/game_health.py; server/README.md \"The gold alert (O1313)\"). band: a level band of telemetry_config.lua goldBands; limit: gold paid for items per hunting hour; days: the mean's window, today included; minHours: hunting hours of the band in the window below which nothing is judged.",
+  "band": "30-60",
+  "limit": 200000,
+  "days": 7,
+  "minHours": 50
+}
