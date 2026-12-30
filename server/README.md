@@ -40170,6 +40170,24 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
 
+### NPC scripts with their own trade window (O1329) (`data/lib/chaos_shop_trade.lua`, `tools/patch_shop_trade.py`, install step `shoptrade`)
+
+Fifteen base scripts (six that trade in gold with a window of their own, Gnomally, the eight of "NPC currencies") each carried a copy of a
+purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, list[, currency])` and share one of each.
+
+- **What holds.** The item is on the shop's list with a price above 0, the amount is a whole number from 1 to 100, and everything is
+  checked before anything changes hands. A sale pays after the items were removed, a purchase delivers after the whole price was taken.
+  A trade that cannot be done in full does nothing.
+- **Room.** Bought items and coins that are items need room and capacity first; else the player is told and keeps what it has. With
+  "ignore capacity" on, a purchase that does not fit goes to the floor, as at every NPC. Gold goes where a stock shop puts it.
+- **Unchanged.** Prices, lists, conditions to trade, the currency in the window, the reputation window, the sales telemetry (O1312). An
+  item with charges is sold full.
+- **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
+  script that passes trade functions of its own to `openShopWindow`.
+- **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
+
+Test: `tools/patch_shop_trade_test.py`.
+
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 
 Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
