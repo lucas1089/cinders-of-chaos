@@ -3590,6 +3590,7 @@ class TesterBot(LT.Bot):
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
     stepped_back = False   # O1266: it stepped back in the fight it is losing (TC.doomed)
+    beset_at = None     # when a monster last aimed at the story bot (TC.aimed_since)
     overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
     overrun_why = 'overrun'   # ... and the rule that said so: 'overrun', 'doomed' or 'shield lost'
     pack_rec = None     # O1266: TC.pack_push
@@ -4227,6 +4228,7 @@ class TesterBot(LT.Bot):
         mana_first, potion_at = False, 0
         if story:
             on = sum(1 for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe'))
+            self.beset_at = now if on else self.beset_at
             taken = TC.fight_rates(self, now)[0]
             pot_level = TC.potion_level(self.helper.get('info'), self.level)
             mana_first = self.mana_role() == 'melee' and bool((self.helper.get('info') or {}).get('potions', {}).get('mana')) and TC.melee_mana_first(
@@ -4298,8 +4300,11 @@ class TesterBot(LT.Bot):
         # The continuous campaign test never retreats via a test command, but as its counted last resort (live run 50846565845: boxed
         # in, then out of health potions, dead): TC.foot_last_flee
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
+        # A burn that goes on in the temple is no fight (run 52625624406: five flees there at 2 to 15 damage a second, no potion bought with 170,169 gold)
+        fled = self.flee_log[-1][0] if self.flee_log else None
+        aimed = not story or TC.aimed_since(on, foes is not None, self.beset_at, fled)
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
-                                 fight and TC.hit_lately(now, self.hit_at, self.flee_log[-1][0] if self.flee_log else None),
+                                 fight and aimed and TC.hit_lately(now, self.hit_at, fled),
                                  self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
         if last:
             why = last

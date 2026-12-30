@@ -3567,6 +3567,8 @@ try:
     _kb.helper['info'] = {'potions': {'health': 266}}
     _kb.potion_read = (10, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
     _kb.hit_at = 299.5
+    _aims = lambda at, n: (_kb.helper.update(foes={'foes': [{'name': 'Infernal Phantom', 'dist': 1, 'onMe': True}] * n}), setattr(_kb, 'foes_at', at))
+    _aims(300.0, 1)
     _kb.keep_alive(300.0)
     eq((_said.count('!tester town'), _kb.last_resort, len(_kb.flee_log)), (2, (300.0, 'potions'), 2),
        '10 health potions left in a fight (client id 266): the counted last-resort flee')
@@ -3585,10 +3587,30 @@ try:
                 _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, 60, _at - 0.5, {'potions': {'health': 266}}
                 _kb.potion_read = (_left, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
                 _kb.overrun_at, _kb.overrun_why = (_at, _why) if _why else (None, None)
+                _aims(_at, 1)
                 _before = _said.count('!tester town')
                 _kb.keep_alive(_at)
                 eq((_said.count('!tester town') - _before, (_kb.last_resort or (0, None))[1]), (int(_want is not None), _want),
                    'keep_alive, own gold %s, %d health potions, losing: %s' % (_own, _left, _why))
+        # run 52625624406, Act VI, the Warrior from 23:46:30: the flee in the fight at 10 potions, then a burn of 15, 11, 8, 5 and 2 a second in the temple
+        W.OWN_GOLD[0] = False
+        _tally = lambda: (getattr(_kb, 'tally', None) or {}).get('potion:health', 0)
+
+        def _beat(at, left, health, aims, look=True):
+            _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, health, at - 0.5, {'potions': {'health': 266}}
+            _kb.potion_read, _kb.overrun_at = (left, _tally()), None
+            if look:
+                _aims(at, aims)
+            _was = _said.count('!tester town')
+            _kb.keep_alive(at)
+            return _said.count('!tester town') - _was
+        eq(_beat(2000.0, 10, 63, 6), 1, 'Act VI 23:46:30: 10 potions and six monsters on it, it leaves')
+        eq([_beat(2000.0 + s, n, h, 0) for s, n, h in ((30, 7, 77), (65, 6, 77), (95, 5, 78), (125, 5, 76), (155, 5, 75))], [0] * 5,
+           'the burn in the temple, nothing aims at it: no flee, so the way to the shop goes on')
+        eq(_beat(2190.0, 5, 75, 0, look=False), 0, 'the same without a fresh look: nothing aimed at it since the flee')
+        eq((_beat(2230.0, 5, 75, 1), W.restock_move((7, 300), 170169, None, 0, 377, False)), (1, 'trip'), 'a monster on it again: it leaves; with 7 potions a trip is due')
+        eq([_TC.aimed_since(*a) for a in ((0, True, 5.0, None), (1, True, None, 9.0), (0, False, None, None), (0, False, 5.0, 9.0), (0, False, 10.0, 9.0))],
+           [False, True, True, False, True], 'aimed_since: a fresh look decides, else what aimed since the flee')
     finally:
         W.OWN_GOLD[0] = False
 finally:
@@ -6494,6 +6516,54 @@ try:
             'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7}), _rec, None, departure=_leaving))
         eq((len(_bought) - _was, _rec.get('melee_short')), _want, '60 potions, the stage before cost 280, departure %s' % _leaving)
 finally:
+    W.potion_stock, W.camp_supplies = _saved
+
+# run 52625624406, Act VI: the Warrior held 94 health potions, all of them the setup's plain ones, and hunted on
+_drinker.mana_role, _drinker.level, _drinker.drinks, _drinker.tally, _drinker.helper = (lambda: 'melee'), 369, None, {}, None
+_saved = W.potion_stock, W.camp_supplies
+try:
+    _bag, _bought = [94, 0, 99812], []
+
+    async def _plain(io, record, stage):
+        record[stage + '_bag'] = {'bank': _bag[2], 'slots': 37, 'free': 2537350}
+        _drinker.health_strong = _bag[1]
+        return _bag[0], 300
+
+    async def _supreme(io, ex, state, shop, record):
+        _bought.append(1)
+        _bag[0], _bag[1], _bag[2] = _bag[0] + _brings, _bag[1] + _brings, _bag[2] - 500 * _brings
+        _drinker.health_strong = _bag[1]
+        record.update(after=(_bag[0], 300), gold_left=_bag[2])
+        return 'foot'
+    W.potion_stock, W.camp_supplies = _plain, _supreme
+    _step = dict(gear_step, act_index=6, restock={'n': 'Veyra', 'x': 40133, 'y': 41316, 'z': 7})
+
+    def _hunt(dry=None):
+        n, st = len(_bought), W.new_state([], {})
+        how, dry, _ = asyncio.run(W.credit_supplies(_drinker, _drinker, st, _step, {}, dry))
+        return how, len(_bought) - n, dry
+    _brings = 190
+    eq(_hunt(), ('foot', 1, None), '94 plain potions and none of its level: it goes to the shop')
+    eq(_hunt(), ('foot', 0, None), '190 of its level: it hunts')
+    _watch = SimpleNamespace(bot=_drinker, now=lambda: 0.0)
+    asyncio.run(W.watch_supplies(_watch, (284, 300), None))
+    _watch.bot.tally = {'potion:health': 189}   # the supreme ones go first
+    ok(W.supplies_low(_watch), 'the leg breaks off with the last of its level, 95 plain ones left')
+    _drinker.tally = {}
+    _bag[:], _brings = [100, 0, 500], 0
+    _how, _n, _dry = _hunt()
+    eq((_how, _n, _dry and _dry['gold']), ('foot', 1, 500), 'no gold for one: the trip is noted')
+    eq((_hunt(_dry)[:2], W.good_stock(_drinker, (100, 300), _dry)), (('foot', 0), (100, 300)), 'and it hunts on with the plain ones, no walk to and fro')
+    _bag[2], _brings = 500 + 20 * W.potion_tier('health', 369)[3], 20
+    eq(_hunt(_dry)[:2], ('foot', 1), 'the gold of 20 of its level since: it goes again')
+    _bag[:] = [94, 0, 99812]
+    _drinker.mana_role = lambda: 'shield'
+    eq(_hunt()[1], 0, 'a shield bot as before')
+    _drinker.mana_role = lambda: 'melee'
+    W.OWN_GOLD[0] = True
+    eq(W.good_stock(_drinker, (94, 300)), (94, 300), 'own gold as before')
+finally:
+    W.OWN_GOLD[0] = False
     W.potion_stock, W.camp_supplies = _saved
 
 # O1300: a flee for want of potions on the way to a target does not count for that target; the limits themselves stay

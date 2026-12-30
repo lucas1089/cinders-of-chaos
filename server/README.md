@@ -13318,6 +13318,11 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
 - **When a fight is lost (`doomed`).** Over half its health it stands a peak of up to `DOOM_CALM` 1.3 times its cure, if the health it has left lasts
   `DOOM_LAST` 3 s of that peak; else `DOOM_PEAK` 1.1. The other conditions are as before: potions for a minute, and the mean of ten seconds under the cure.
+- **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
+  the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
+  and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
+- **No flee from a burn (O1311).** The flee at 10 potions needs a monster that aims at the bot (`aimed_since`). In that run a burn of 15 to 2 damage a second went on in
+  the temple: five flees there broke off the way to the shop with 5 to 7 potions and 170,169 gold.
 - **Flees that count.** A flee for want of potions on the way to a target does not count for the `STORY_FLEES` 2 of that target (`dry_flee`; `reached` in
   the row). It still counts for the six of the walk, and the report names every flee.
 - **Spells round itself.** A melee class casts an attack round itself only with a monster it can see in reach (`tester_fight.in_reach`). Single-target

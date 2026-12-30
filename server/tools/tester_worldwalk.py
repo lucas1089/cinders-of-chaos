@@ -1441,6 +1441,24 @@ def restock_move(held, gold, dry, now, level, shield):
     return 'hunt'
 
 
+def good_stock(bot, held, dry=None):
+    """the bag a hunting melee class decides by: its health potions are those of its level's tier (story_health). The Warrior of run 52625624406 drank the
+    supreme ones first and fought on with the setup's 100 plain ones, 374 health a second against 1,306, while the count still read 94. `dry`: the last
+    trip could not buy them, so what it holds counts as before"""
+    if not held or dry or OWN_GOLD[0] or not melee_bot(bot):
+        return held
+    return (story_health(bot, held[0]),) + tuple(held[1:])
+
+
+def hunt_move(bot, held, gold, dry, now, level):
+    """restock_move by good_stock. A dry bot that has earned RESTOCK_POTIONS potions of its tier since goes again, however many weaker ones it holds"""
+    move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot))
+    if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held)) and gold is not None \
+            and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
+        return 'trip'
+    return move
+
+
 def leave_at(bot):
     """O1300: the health potions at which a hunting bot goes for more: a melee class by what it drinks (TC.leave_floor), the others GRIND_HEALTH_FLOOR"""
     if not melee_bot(bot):
@@ -1480,10 +1498,10 @@ def restock_failed(trip):
     return (trip.get('gold_left') or 0) >= RESTOCK_POTIONS * POTION_TIERS['mana'][0][3]
 
 
-def dry_after(trip, now, dry=None):
+def dry_after(trip, now, dry=None, bot=None):
     """the `dry` record of a trip to town, {'gold', 'at', 'failed'}: None when it filled the bag to GRIND_RESTOCK. `dry`: the record
-    before it; `failed`: the trips in a row whose purchase failed"""
-    after = trip.get('after') or trip.get('before')
+    before it; `failed`: the trips in a row whose purchase failed. `bot`: a melee class counts good_stock"""
+    after = good_stock(bot, trip.get('after') or trip.get('before'))
     if after and (after[trip.get('own_line', 0)] >= OWN_LOW if OWN_GOLD[0] else not restock_low(after)):   # O1308: its purchases are small, a hundred is a full trip
         return None
     return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
@@ -1893,7 +1911,8 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         return 'credit stock unavailable', dry, None
     record['held'] = list(held)   # the step's last field read (potion_flow)
     bot = bot_of(io)
-    move = restock_move(held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None), shield_bot(bot))
+    good = good_stock(bot, held, dry)
+    move = hunt_move(bot, held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None))
     # Run 51830222107: 361 doses sufficed for a patrol but ran out crossing
     # to the next hunt. Check the act target once before travel, never per spawn.
     # Run 51884270865: 460 doses went back for 40 more and 86 arrived. The trip must pay for both ways.
@@ -1912,7 +1931,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         kills = (state.get('credit', {}).get(t['key']) or {}).get('kills')
         if far_trip(state, t, bot, here, shop, held, read.get('credit_bag'), record, ('kills', kills)):
             move = 'trip'
-    short = melee_short(state, t, bot, held, departure) if move == 'hunt' and not dry else None
+    short = melee_short(state, t, bot, good, departure) if move == 'hunt' and not dry else None
     if short:
         move, record['melee_short'] = 'trip', short
     if ask or move == 'trip' or first_gear:
@@ -1926,7 +1945,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
     if move == 'hunt' and not first_gear:
-        dry = dry if restock_low(held) else None
+        dry = dry if restock_low(good_stock(bot, held)) else None
         state['dry'] = dry
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held), 'why': 'potions' if move != 'hunt' else 'gear'}
@@ -1941,8 +1960,8 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     after = trip.get('after') or trip.get('before')
     if after:
         record['held'] = list(after)
-    short_trip(state, short, held, after)
-    dry = state['dry'] = dry_after(trip, io.now(), dry)   # it outlives the step: the next one knows the trip was made
+    short_trip(state, short, good, good_stock(bot, after))
+    dry = state['dry'] = dry_after(trip, io.now(), dry, bot)   # it outlives the step: the next one knows the trip was made
     return 'foot', dry, after
 
 
@@ -1970,10 +1989,11 @@ async def watch_supplies(io, held, dry, trip_floor=None):
     if held and isinstance(info, dict) and any(
             n > 0 and not pots.get(line) for line, n in zip(('health', 'mana'), held)):
         await io.helper('info', 'info', ANSWER)
-    if held and held[0] >= POTION_RESERVE[0]:
+    good = good_stock(bot, held, dry)   # the strongest are drunk first, so the ones of its tier are gone when the count says so
+    if good and good[0] >= POTION_RESERVE[0]:
         leave = leave_at(bot) if not dry else GRIND_HEALTH_FLOOR
-        io.grind_health_watch = (held[0], sent_health, leave if held[0] >= leave else
-                                 GRIND_HEALTH_FLOOR if held[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
+        io.grind_health_watch = (good[0], sent_health, leave if good[0] >= leave else
+                                 GRIND_HEALTH_FLOOR if good[0] >= GRIND_HEALTH_FLOOR else POTION_RESERVE[0])
     if held and (not dry or shield_bot(bot)) and held[1] >= POTION_RESERVE[1]:
         floor = GRIND_POTION_FLOOR if held[1] >= GRIND_POTION_FLOOR else POTION_RESERVE[1]
         # Run 51693631979: 80 doses ran out on the way home. From Act II's
@@ -2452,11 +2472,12 @@ async def _level_gate(io, ex, state, t, record, name, key):
             if held is None:
                 return 'grind stock unavailable'
             record['held'] = list(held)
-            move = restock_move(held, gold_of(read.get('grind_bag')), dry, io.now(), lv, shield_bot(bot))
+            good = good_stock(bot, held, dry)
+            move = hunt_move(bot, held, gold_of(read.get('grind_bag')), dry, io.now(), lv)
             state['trip_floor'] = None
             if move == 'hunt' and not dry and far_trip(state, t, bot, here, shop, held, read.get('grind_bag'), record, ('level', lv)):
                 move = 'trip'
-            short = melee_short(state, t, bot, held, not asked) if move == 'hunt' and not dry else None   # the gate begins: a departure
+            short = melee_short(state, t, bot, good, not asked) if move == 'hunt' and not dry else None   # the gate begins: a departure
             asked = True
             if short:
                 move, record['melee_short'] = 'trip', short
@@ -2465,7 +2486,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 move, gear = stranded_move(held) if move == 'trip' else move, False
             if move in ('health', 'shield'):
                 return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
-            if not restock_low(held):
+            if not restock_low(good_stock(bot, held)):
                 dry = state['dry'] = None
             if move == 'trip' or gear:
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
@@ -2476,8 +2497,8 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 trip.pop('before_bag', None)
                 if how != 'foot':
                     return 'grind restock ' + how
-                short_trip(state, short, held, trip.get('after') or trip.get('before'))
-                dry = state['dry'] = dry_after(trip, io.now(), dry)
+                short_trip(state, short, good, good_stock(bot, trip.get('after') or trip.get('before')))
+                dry = state['dry'] = dry_after(trip, io.now(), dry, bot)
                 todo = []
                 continue
         # A temple or restock on another floor must not waive the gate. Route back to the hunt.

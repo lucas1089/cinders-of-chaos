@@ -1109,6 +1109,14 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
     return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
 
 
+def aimed_since(on, seen, aimed_at, fled_at):
+    """True when a monster is on the bot, for the potions flee. `on`: those that aim at it, `seen`: the look is fresh. Without a fresh look it is
+    taken for one, but not after a flee until one has aimed at it since: the flee led to the temple, and damage there is what still burns"""
+    if seen:
+        return on > 0
+    return fled_at is None or (aimed_at is not None and aimed_at > fled_at)
+
+
 def foot_last_flee(boxed, health_left, fight, lost=False, own=False):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
     when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun; `lost` True) or
