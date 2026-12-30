@@ -12640,9 +12640,12 @@ the player's starting gold, and test gold what the helper adds: 0.
   login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
 
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
-- The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
-  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in,
-  overrun, doomed and shield lost stay. A death counts as in every run.
+- The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, when its purse pays 20 doses (O1315), and again only with
+  1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
+  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
+  and losing (O1315) stay. A death counts as in every run.
+- Potions that come into the bag while it drinks the Everfull (a gift, loot) are seen at the next look at the purse, 10 s apart, and drunk first (O1315).
+- Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). More than the two of tier 1 (one health, one mana), from the first look on, is named in the report and is no pass (O1315). A count that failed, no table of flasks, or a bag that does not show both at the last read is "not measured", which is no pass either, never a zero. One in the inbox is not seen.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
 - **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,
@@ -13257,8 +13260,6 @@ What the bot does now:
   its level heals a second (`potion_heal`; the other half is for its mana), takes the health it has left within one fight wait
   (`STORY_SKIRMISH` 45 s). A dozen archers at 1 to 4 a second are never that. In a hard fight a class whose health takes the hits steps back
   at any health, does not walk on with the pack behind it, and a melee class does not walk back into it (`rest_over`). The Mystic keeps its mana marks.
-- **A lost rest (`overrun`).** With 8 or more still on it in a hard fight, and after `OVERRUN_REST` 3 s of rest not over 50 % health, it leaves for the
-  temple by the last-resort flee (reason `overrun`), which the report counts like the others.
 - **What the 150 min run of 2026-12-29 still showed.** With the two points above the level 27 Warrior died again in the Campos de Varn: 18 Chitterkins on it,
   174 damage a second, more than its potion heals at all (152). Its rest ended when the damage fell to 81 for a moment, its two retreats per 90 s
   were used up, and the flee wanted 3 s of rest first. Since then, for a melee class:
@@ -13266,18 +13267,15 @@ What the bot does now:
     potion heals. The damage a second is the higher of the last 3 and 10 s (`hit_rate`), so a nest that wakes shows at once.
   - Retreats from a lost fight are not held by `FOOT_RETREAT_MAX`, and such a retreat goes back a second section of its trail, out of the
     reach of a nest of shooters, so that it fights only what follows.
-  - It flees at once (`doomed`) with 8 or more on it, more damage than its potion can heal at its level, and health for less than
-    `FLEE_LOOK` seconds: after a step back in that fight, or under 50 % health. Over 50 % the mean of 10 s must be over the cure too, while its
-    potions last `DOOM_STOCK` 60 s: in the next 150 min run a peak of 3 s sent it home at 64 and 74 % health, with 89 and 73 damage a second
-    against a cure of 155, and the third flee ended its way to the Minas. A peak over `DOOM_PEAK` 1.1 times the cure sends it home all the same: a
-    nest of 200 to 300 a second is left at most 0.25 s later than by the peak alone, one of 174 at most 0.5 s. The flee's reason is the rule: `overrun`, `doomed` or `shield lost`.
+  - When it flees is one rule for every class since O1315 (`losing`, below).
 - **The cure of a potion (`potion_heal`).** Its roll and 3 % of the most health (`potions_config.lua`), once in 1.1 s; the engine makes the health and the mana
   potion share a wait of 1 s. The Warrior of the two deaths (572 and 587 health) had 152 health a second, the Ranger below (690) 155.
   The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
-- **An empty shield (`shield_empty`, `shield_lost`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
+- **An empty shield (`shield_empty`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
   with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
-  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last resort: more damage than
-  the health potion can heal and health for less than `FLEE_LOOK` seconds.
+  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits, or the health it lacks is more than a mana potion gives (O1315:
+  that Ranger drank mana at 72 % of 4,104 health, 1,149 short, for some 660 mana each). The flee is its last
+  resort (`losing`, O1315).
   The level 80 Mystic of that run died the same way in the Descent before Grael (four Werewolves, 277 damage a second, ten mana potions at 0 % mana).
 - **Better health potions (`better_order`).** The Mystic held 95 plain ones at level 80. `health_order` buys a tier by the whole 100 or not at all, after the mana
   reserve. In act I a shield bot now takes `BETTER_HEALTH` 20 of the best its level drinks before that reserve, once the act's own mana target is paid for.
@@ -13348,8 +13346,22 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
   a fight flees (`leave_floor`; the rate is the higher of the last one and five minutes). Never under 25. Act I only.
 - **Before the next target.** It sets out with the potions the last zone cost it (`stage_need`, at most the 300 of a full bag). The trip is made when it
   brings `ROAD_GAIN` 50 or more; one that brought less is the last of its kind. The row of a target names the reason in `melee_short`: `leave`, `stage`.
-- **When a fight is lost (`doomed`).** Over half its health it stands a peak of up to `DOOM_CALM` 1.3 times its cure, if the health it has left lasts
-  `DOOM_LAST` 3 s of that peak; else `DOOM_PEAK` 1.1. The other conditions are as before: potions for a minute, and the mean of ten seconds under the cure.
+- **When a fight is lost (`losing`, O1315).** One rule for every class and every run; `doomed`, `shield lost` and `overrun` are gone. Under `LOSS_HEALTH` 50 % health a
+  bot leaves by the last-resort flee when its net loss ends its health within `LOSS_LAST` 10 s. The net loss is the mean damage of the last 10 s less the cure it
+  really got in them (`cure_push`: each rise of its health, from a potion, a flask or a spell, as it landed). The mana of a shield that is up counts before the health.
+  A class with a mana shield is judged by its two pools together (`pool_push`): the damage lines count what the mana took, so the mana its potions gave is a cure
+  too. Without that the Ranger of 2026-12-30, 08:06:27, left at 46 % health for a net loss of 546 a second; its pools had lost 107.
+  A cure it had no time to drink (`drink_first`): in its first `DRINK_WAIT` 3 s under the potion mark a bot without a shield drinks instead, when its health potion could
+  heal the damage (the higher of the 3 s and the 10 s) and it outlives two hits as the hardest of the last 10 s. Without that the Warrior of 09:13:17 the same day
+  left at 34 % on the way to the Minas Rachadas with 80 potions, about a second after it had 80 %.
+  It is worked out anew at every beat, four times a second, and the peak of 3 s is only a number in the log line. In six local rounds of 25 minutes with the flee
+  switched off (Act VI, Warrior and Ranger, 2026-12-30) the old rules said go 25 times; the 19 that could be judged all lived the next 30 s.
+  - The damage of the place it left counts no more (`look_from`, `moved_to`): after a flee, a waypoint or a portal the ten seconds start empty.
+  - 40 % (`FLEE_AT`) is only a mark of the retreat on foot. The report counts the stays under it, how many lived the next 30 s, how many died, and in how many the
+    flee rule said go (`low_push`, the "flees and attempts" table).
+  - The activity log has a line a second while the shield of a story bot is empty (`empty shield`: both pools, how many aim at it, the potion of that second) and one a
+    minute with what the time went to (`time spent`: fight, way, retreat, wait).
+  - With own gold and `own_flee=note` the report also counts the beats that said go within the 30 s after a note (`flees_skipped`).
 - **Which potions count (O1311).** In a hunt and in a level gate a melee class counts only the health potions of its level's tier (`good_stock`). Run 52625624406:
   the Warrior of Act VI had 94 left, all of them the setup's plain ones, and hunted on at 374 health a second against 1,306. A trip that could not buy them is noted,
   and the bot goes on with what it holds until it has the gold of 20. Own-gold runs, the shield classes and the road between two hunts are as before.
@@ -40176,6 +40188,30 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
   "Gold paid for items", `gold_sold` in `--kv`, `economy.sold` in `--json`). Never `loot`: that is the hunt tracker's estimate of what dropped.
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
+
+### NPC scripts with their own trade window (O1329) (`data/lib/chaos_shop_trade.lua`, `tools/patch_shop_trade.py`, install step `shoptrade`)
+
+Fifteen base scripts (six that trade in gold with a window of their own, Gnomally, the eight of "NPC currencies") each carried a copy of a
+purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, list, currency, style[, npcHandler])` and share one of each.
+
+- **What holds.** The item is on the shop's list with a price above 0 and the amount is a whole number from 1 to 100. A sale pays after the
+  items were removed, a purchase delivers after the whole price was taken. A trade is done in full or not at all.
+- **A step that fails** undoes the ones before it: what was delivered is taken back, the price or the sold items return to their place with
+  all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
+  too, the server log says what is missing (`[Error - shop trade]`).
+- **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
+  floor, and that counts as paid.
+- **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
+  bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
+- **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The
+  tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
+- **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When
+  one is not as expected (no currency yet, other words, trade functions of its own), it is named and nothing is written.
+- **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
+  script that passes trade functions of its own to `openShopWindow`.
+- **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
+
+Test: `tools/patch_shop_trade_test.py`.
 
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 

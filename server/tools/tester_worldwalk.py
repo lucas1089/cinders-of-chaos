@@ -877,7 +877,10 @@ def moved_to(io, at):
     """the bot travelled: the trail and the waits of where it was are over"""
     if hasattr(io, 'forget_fight'):
         io.forget_fight()
-    bot_of(io).last_pos = at
+    bot = bot_of(io)
+    if TC.teleported(getattr(bot, 'last_pos', None), at):
+        bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1315: the damage of the old place is over
+    bot.last_pos = at
 
 
 def travel_no(state, what, why, finding=False):
@@ -1255,13 +1258,28 @@ def own_order(held, gold, free, level, shield):
     return (int(hp * part), int(mp * part)), rows
 
 
-def own_move(held, gold, dry, now, line):
-    """restock_move on its own gold: 'trip' under OWN_LOW, again only with OWN_GAIN more gold or after OWN_RETRY; else 'hunt', on the Everfull if need be"""
+def own_move(held, gold, dry, now, line, level=None):
+    """restock_move on its own gold: 'trip' under OWN_LOW when the purse pays OWN_LOW doses, again only with OWN_GAIN more gold; else 'hunt', on the Everfull
+    if need be. After OWN_RETRY it goes with less (own_poor before the first trip): a bot whose gold never gets there still sells its loot in town"""
     if held[line] >= OWN_LOW:
         return 'hunt'
-    if not dry or now - dry['at'] >= OWN_RETRY or (gold or 0) - (dry.get('gold') or 0) >= OWN_GAIN:
+    if dry and now - dry['at'] >= OWN_RETRY:
         return 'trip'
-    return 'hunt'
+    pays = gold is None or sum(own_order(held, gold, math.inf, level, line == 1)[0]) >= OWN_LOW
+    return 'trip' if pays and (not dry or (gold or 0) - (dry.get('gold') or 0) >= OWN_GAIN) else 'hunt'
+
+
+def own_poor(bot, move, held, dry, now):
+    """O1315: own_move's 'hunt' of a bot that is low and too poor for the shop, with no trip behind it whose time would count: 'trip' after OWN_RETRY of that"""
+    if move != 'hunt' or dry or held[own_line(bot)] >= OWN_LOW:
+        bot.poor_since = None
+        return move
+    if getattr(bot, 'poor_since', None) is None:
+        bot.poor_since = now
+    if now - bot.poor_since < OWN_RETRY:
+        return move
+    bot.poor_since = None
+    return 'trip'
 
 
 def own_told(bot, told, gold=None):
@@ -1312,6 +1330,17 @@ def own_note(bot, held, gold, now):
         rows[-1]['until'] = round(now)
 
 
+def flasks_unread(b):
+    """why the count of the Everfull flasks in own_books' record proves nothing, or None: the helper says so, or its list lacks one of the two of tier 1. A statement
+    without the fields at all is `lacks`"""
+    if any(k in (b.get('lacks') or []) for k in ('flasks', 'flask_ok')):
+        return None
+    if b.get('flask_ok') is not True:
+        return b.get('flask_why') or 'the helper gave no reason'
+    lost = [kind for kind in ('health', 'mana') if not any(r[1] == kind and r[2] == 1 and r[3] >= 1 for r in b.get('flasks') or [])]
+    return 'no %s flask of tier 1 in the list' % ' and no '.join(lost) if lost else None
+
+
 def own_faults(v):
     """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
     b = v.get('own_gold')
@@ -1326,12 +1355,17 @@ def own_faults(v):
     out += ['%s %s with no source in the game (%s)' % (format(sum(r[1] for r in rows), ','), 'gold' if what == 'gold' else what + ' potions', ', '.join(
         '%d at level %s, minute %.1f' % (r[1], r[3], r[2] / 60) for r in rows[:4])) for what in ('health', 'mana', 'gold')
         for rows in [[r for r in b.get('odd') or [] if r[0] == what]] if rows]
+    why = flasks_unread(b)
+    if why:
+        out.append('Everfull flasks not measured: %s (frascos sem medida)' % why)
+    out += ['%d Everfull flask(s) more than the two of tier 1: item %s, %s, tier %s, at level %s, minute %.1f' % (n, i, kind, tier, lv, at / 60)
+            for i, kind, tier, n, at, lv in b.get('flask_odd') or []]
     if b.get('flees'):
         out.append('finished with an emergency exit: %d last-resort flee(s) by the helper, which no player has' % b['flees'])
     return out
 
 
-OWN_NEEDS = ('start', 'gold', 'hp', 'mp', 'at', 'by', 'came', 'went', 'odd', 'gone')   # what T.purseTold always tells: without one of them the statement is half a statement
+OWN_NEEDS = ('start', 'gold', 'hp', 'mp', 'at', 'by', 'came', 'went', 'odd', 'gone', 'flasks', 'flask_odd', 'flask_ok')   # what T.purseTold always tells: without one of them the statement is half a statement
 OWN_LIMIT = ('What the count cannot see: potions or gold that come in and go out in the same amount within one second, both without a script (a pick-up and a drop by hand); '
              'and other items, which nobody counts')
 OWN_GROUND = 'Limit: Legendary, Divine, unique, set and card drops fly to the ground, and the bot leaves them there; a player would take them'
@@ -1350,7 +1384,8 @@ def own_books(bot):
            'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
            'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
-           'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0),
+           'flasks': [list(r) for r in purse.get('flasks') or []], 'flask_odd': [list(r) for r in purse.get('flask_odd') or []], 'flask_ok': purse.get('flask_ok'), 'flask_why': purse.get('flask_why'),
+           'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
            'came': [list(r) for r in purse.get('came') or []], 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
@@ -1391,16 +1426,16 @@ def own_text(b):
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
-    lock = 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done. %s' % (
+    lock = 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done (%d more beats of it within 30 s of a note). %s' % (
         ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none',
         ', '.join('%d %s to %s' % (n, line, src) for line, src, n in sorted(b.get('went') or [])) or 'none', ', '.join('%d %s' % (n, what) for what, n in sorted((b.get('gone') or {}).items())) or 'none',
         ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
-        b.get('flees') or 0, b.get('flees_noted') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
+        b.get('flees') or 0, b.get('flees_noted') or 0, b.get('flees_skipped') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
-            'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). %s. %sPieces sold for more than 5,000: %s. %s') % (
+            'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). Everfull flasks carried: %s. %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
-        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
+        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + OWN_LIMIT + '. ' + lock.strip())
 
 
@@ -1467,7 +1502,7 @@ def restock_move(held, gold, dry, now, level, shield):
     """what a hunting bot does about its potions: 'hunt', 'trip' (to the act's apothecary), or the line that ends the step: 'health',
     'shield'. `dry`: None, or the last trip that left it under GRIND_RESTOCK (dry_after)"""
     if OWN_GOLD[0]:
-        return own_move(held, gold, dry, now, 1 if shield else 0)
+        return own_move(held, gold, dry, now, 1 if shield else 0, level)
     if not restock_low(held):
         return 'hunt'
     if not dry:
@@ -1497,6 +1532,8 @@ def good_stock(bot, held, dry=None):
 def hunt_move(bot, held, gold, dry, now, level):
     """restock_move by good_stock. A dry bot that has earned RESTOCK_POTIONS potions of its tier since goes again, however many weaker ones it holds"""
     move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot))
+    if OWN_GOLD[0]:
+        return own_poor(bot, move, held, dry, now)
     if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held)) and gold is not None \
             and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
         return 'trip'
@@ -3518,10 +3555,12 @@ def zone_text(zones):
 def flee_text(v):
     """the flees and the attempts of a story_fold entry, and where they were (zone_counts); a story that came through with a flee says so"""
     n = v.get('flees') or 0
-    zones = zone_text(v.get('zones'))
+    zones, low = zone_text(v.get('zones')), v.get('low') or {}
+    under = '. Under %d %% health %d time(s): 30 s on it lived %d, died %d; the flee rule said go in %d' % (
+        TC.FLEE_AT, low['n'], low['lived'], low['died'], low['losing']) if low.get('n') else ''   # O1315
     return '%s%d last-resort flee(s), %d walk(s) back after one, %d after a death; %d attempt(s) at %d target(s)%s' % (
         'THROUGH ONLY AFTER A FLEE: ' if v.get('done') and n else '', n, v.get('flee_retries') or 0, v.get('death_retries') or 0,
-        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), '. By zone: ' + zones if zones else '')
+        v.get('attempts') or 0, (v.get('ok') or 0) + (v.get('fail') or 0), under + ('. By zone: ' + zones if zones else ''))
 
 
 def fold_walk(state, io, t):
