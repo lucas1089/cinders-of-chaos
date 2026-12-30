@@ -123,6 +123,13 @@ local function title(item)
 	return (name:gsub("^%l", string.upper))
 end
 
+-- O1317: at a login no depot locker is open, and only a whole move without a limit and without joining piles leaves the inbox then
+-- (engine patch 0119; an engine without it leaves the item there, as before). So the room and the capacity are asked here, first.
+local BACK_FLAGS = (FLAG_NOLIMIT or 1) + (FLAG_IGNOREAUTOSTACK or 128)
+local function backInto(player, item, backpack)
+	return backpack:getSize() < backpack:getCapacity() and item:getWeight() <= player:getFreeCapacity() and item:moveTo(backpack, BACK_FLAGS) == true
+end
+
 function DK.restore(player)
 	local inbox = player:getInbox()
 	if not inbox then
@@ -142,11 +149,9 @@ function DK.restore(player)
 	for _, item in ipairs(marked) do
 		names[#names + 1] = title(item)
 		pcall(function() item:removeCustomAttribute(DK.MARK) end)
-		-- flags 0: the backpack's size and the character's capacity count; what does not fit stays in the inbox
-		local moved = backpack and isContainer(backpack) and select(2, pcall(function()
-			return item:moveTo(backpack, 0)
-		end))
-		if moved then
+		-- one try: what does not fit stays in the inbox (the Inbox button of the Stash brings it)
+		local ok, moved = pcall(backInto, player, item, backpack)
+		if ok and moved then
 			inBag = inBag + 1
 		else
 			inInbox = inInbox + 1
