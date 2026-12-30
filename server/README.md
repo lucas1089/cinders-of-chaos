@@ -328,6 +328,8 @@ server/
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
   src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
+  src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
+                                      locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -16376,6 +16378,21 @@ look, so an item of ours that copies a stock look came out as the stock one: the
 and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
 it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
 Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
+
+### The inbox without a locker (`src-patches/0119-inbox-without-a-locker.patch`, O1316)
+
+The engine gives the inbox a parent only when the character opens a depot locker (`Player::getDepotLocker`), once a login. Before
+that it takes everything in the inbox for removed, and `item:moveTo` answers nil. So the Inbox button of the Stash window (`S.collectInbox`)
+left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
+goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
+inbox. As with an open locker, the backpack's size and the capacity do not count. Without a backpack the item stays and the message says why.
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT` and `FLAG_IGNOREAUTOSTACK`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest.
+The button moves so with an open locker too, and never joins piles: 70 from the inbox and 60 in the backpack stay two piles. By default the engine
+joins them, and when the pile it found lies past the backpack's nominal size (moves without a limit can fill it so far), `Container::addThing` drops what is left over 100 and
+`moveTo` still answers true. So
+two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
+`cards.lua` (a thing inside an old deck that lies in the inbox).
+Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
