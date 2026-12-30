@@ -6641,10 +6641,10 @@ esac
              'html_url': 'https://github.com/o/r/actions/runs/901'}
         ]}))
         kitcheck(update_available='yes', rejected='no')
-        n = len(dms())
+        before_dms = set(dms())
         reset()
         r = run('run-save', '--foreground')
-        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
         check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
               'O1320: Android failure must NOT block server update: ' + r.stdout + r.stderr)
@@ -6655,20 +6655,20 @@ esac
               'O1320: first Android failure sends DM with run URL, last good build and player impact: %r' % alert_dms)
 
         # 2) Same failure again on the same day: NO duplicate alert DM
-        n = len(dms())
+        before_dms = set(dms())
         kitcheck()
         reset()
         r = run('run-save', '--foreground')
-        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         check(r.returncode == 0 and not any('Alerta de preparo' in m for m in new_dms),
               'O1320: same failure same day must not repeat DM: %r' % new_dms)
 
         # 3) Next day with the same failure: notifies once for the new day
         state(alert_android_day='2020-01-01')
-        n = len(dms())
+        before_dms = set(dms())
         reset()
         r = run('run-save', '--foreground')
-        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
         check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0],
               'O1320: next day with same failure sends one daily reminder DM: %r' % alert_dms)
@@ -6683,10 +6683,10 @@ esac
              'created_at': '2026-11-25T03:00:00Z', 'updated_at': '2026-11-25T03:20:00Z',
              'head_sha': 'a1b2c3d', 'html_url': 'https://github.com/o/r/actions/runs/902'}
         ]}))
-        n = len(dms())
+        before_dms = set(dms())
         reset()
         r = run('run-save', '--foreground')
-        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
         check(len(alert_dms) == 1 and 'Android nem começou' in alert_dms[0] and 'android-32' in alert_dms[0]
               and 'jogadores de Android não conseguem entrar' not in alert_dms[0]
@@ -6717,10 +6717,10 @@ esac
             state(prep_engine='current', prep_android='dispatched android-62',
                   alert_android_sig='', alert_android_day='')
             kitcheck(update_available='yes', rejected='no')
-            n = len(dms())
+            before_dms = set(dms())
             reset()
             r = run('run-save', '--foreground')
-            new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms()[n:]]
+            new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
             check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
                   'O1320: GitHub HTTP %s must not block server update: %s %s' % (err_code, r.stdout, r.stderr))
             check(not any('Alerta de preparo' in m for m in new_dms),
