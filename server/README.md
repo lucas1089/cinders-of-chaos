@@ -40151,6 +40151,29 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
 
 Tests: `tests/telemetry_test.lua`, `tools/patch_npc_gold_test.py`, `tools/game_health_test.py`.
 
+### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
+
+Is a character of level 30 to 60 paid too much for its loot? The telemetry's first band is 1-99, and the website, the balance report and the
+Forge read it, so it stays. The alert has a small count of its own.
+
+- **Table `chaos_telemetry_gold`**, one row a day, level band and class: hunting seconds, gold paid for items by source (`npc`, `autoseller`,
+  `lootbag`) and supplies used. Bands: `telemetry_config.lua` `goldBands`, 1-29, 30-60, 61-99, then the usual ones. Kept 90 days. No character in a row;
+  staff and tester bots are left out. It is fed by the samples and sales the telemetry already takes: no new timer.
+- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included; a row of a later day is not counted). Over
+  200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
+- **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
+  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
+- **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
+  while it is HIGH (so with enough hunting hours) and at most once a day. A file a day (`gold-alert-YYYY-MM-DD.txt` in the bot's outbox), so one that still
+  waits is never overwritten. One run at a time (`gold-alert.lock`); in `CHAOS_BALANCE_DIR` the text is saved with an end line (`gold-alert-DAY.wait`), it goes to the outbox under a hidden name,
+  the day is marked (`gold-alert.day`), then the bot sees the file. A run cut short after the `.wait` is there is finished by the next, even with the rate back
+  under the limit; a `.wait` without its end line is sent as "it was high, the numbers were lost". A failure prints `gold: FAILED` and the unit ends failed, after
+  the season report. That
+  timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
+- The count starts at the update that brings the table.
+
+Tests: `tests/telemetry_test.lua`, `tools/game_health_test.py`, `deploy/chaos_ctl_test.py` (`test_health_balance`).
+
 ## Forge dungeons and events (O1150) (`areagen_config.lua`, `raid_config.lua`, `invasion_config.lua`, `minievents_config.lua`)
 
 The Forge edits these four configs on one page (`tools/forge/README.md` "Raides e eventos (O1150)"). What it means for the server:
