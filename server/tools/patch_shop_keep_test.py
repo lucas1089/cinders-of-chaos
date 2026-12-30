@@ -97,6 +97,7 @@ function ItemType(id)
 end
 RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE, RETURNVALUE_NOTENOUGHROOM, MESSAGE_STATUS_SMALL = 0, 1, 3, 21
 INDEX_WHEREEVER, FLAG_NOLIMIT, CONST_SLOT_BACKPACK = -1, 1, 3
+local DROPPED -- gold on the floor
 local OVER, FLOOR, INBOX -- OVER: the player carries more than the limit, the engine takes nothing without the flag
 local shop -- the window that is open: {buy, sell}
 function openShopWindow(_, _, buy, sell) shop = {buy = buy, sell = sell} return "opened" end
@@ -154,10 +155,10 @@ local function new(worn, bag)
 	function p:getName() return "x" end
 	function p:getLevel() return 40 end
 	function p:getSlotItem(s) return slots[s] end
-	function p:addMoney(k) if not FULL then gold = gold + k end return true end -- FULL: the gold lies on the floor
+	function p:addMoney(k) if FULL then DROPPED = DROPPED + k else gold = gold + k end return true end -- FULL: the gold lies on the floor
 	function p:getTotalMoney() return gold end
 	function p:getFreeCapacity() return 1000 end
-	OVER, FLOOR, INBOX = false, 0, 0
+	OVER, FLOOR, INBOX, DROPPED = false, 0, 0, 0
 	function p:addItemEx(x, drop, slot)
 		if OVER or slot and slots[slot] then if drop then FLOOR = FLOOR + 1 return 0 end return 2 end
 		if slot then slots[slot] = x x.parent = slots else pack.items[#pack.items + 1] = x x.parent = pack end
@@ -348,6 +349,29 @@ new({[6] = item(BLADE), [5] = item(BLADE)}, {}) p.pack.parent[3] = nil OVER = tr
 local out, LOG = print, nil print = function(text) LOG = text end stock() is(shop.sell(500, BLADE, 0, 2, false), false, "no bag: no sale") print = out is(LOG, "[Error - shop trade] x: 1x item 7 of an undone trade went to the inbox", "no bag: the server log") is(FLOOR .. " " .. INBOX, "0 1", "no bag: the inbox") receipt(BLADE, 2, 0, 0, 0, "no bag: the receipt says nothing was sold")
 a, b = item(PELT, {count = 30}), item(PELT, {count = 80}) new({}, {rare(), item(PELT, {count = 5, attr = {rarity = 4}}), a, b}) b.remove = function() return false end
 stock() is(shop.sell(500, PELT, 0, 60, true), false, "stacks: the second refused") is(p:getItemCount(PELT), 115, "stacks: all there") is(gold, 0, "stacks: no gold") receipt(PELT, 60, 0, 0, 0, "stacks: the receipt")
+
+-- what the player owns, gold and goods, in the purse, in the bags and on the floor, is the same after every sale: each way, each copy
+-- refused in turn or none, bags with room or full and over the limit, the gold in the purse or on the floor
+for _, way in ipairs({"window", "chat", "own"}) do
+	for _, amount in ipairs({1, 3, 5}) do
+		for each = 0, 4 do
+			for mode = 0, 3 do
+				local copies = {item(BLADE), item(BLADE), item(BLADE), item(BLADE)}
+				local list = {rare(), copies[1], item(BAG, {items = {copies[2]}}), copies[3]}
+				if mode > 1 then for _ = 1, 16 do list[#list + 1] = item(PELT, {count = 100}) end end
+				new({[6] = copies[4]}, list) OVER, FULL = mode > 1, mode % 2 == 1
+				if each > 0 then copies[each].remove = function() return false end end
+				local price = way == "own" and 25 or 10
+				if way == "chat" then chat(BLADE, amount) else
+					if way == "own" then ChaosShopTrade.open(500, {{id = BLADE, sell = 25, name = "blade"}}, nil, "gold") else stock() end
+					shop.sell(500, BLADE, 0, amount, false)
+				end
+				is(gold + DROPPED + (p:getItemCount(BLADE) + FLOOR + INBOX) * price, 5 * price, ("whole: %s, %d asked, copy %d refused, %d"):format(way, amount, each, mode))
+				is(FLOOR + INBOX, 0, "whole: the goods in the bags") FULL = false
+			end
+		end
+	end
+end
 
 -- locked copies: neither sold nor counted
 a, b = item(BLADE, {attr = {chaos_locked = 1}}), item(BLADE, {attr = {chaos_locked = 1, rarity = 4}})
