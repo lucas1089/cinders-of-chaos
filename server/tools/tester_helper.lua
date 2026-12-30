@@ -8583,6 +8583,29 @@ function T.scriptOf()
 	return H.goldSource(callers())
 end
 
+-- The one way this helper stands between a script and the engine: the arguments and the answers go through as they came and as many as came
+-- (item:remove(nil) is "remove 0", item:remove() is all of it; one nil is not no answer). `look(...)` reads what is there before the call, nil = nobody
+-- to write for; `note(seen)` reads it again after the call, a failed one too, and writes the difference: never the amount that was asked for
+function T.through(old, look, note)
+	local function done(seen, n, ok, ...)
+		note(seen)
+		if not ok then
+			error((...), 0)
+		end
+		return (table.unpack or unpack)({...}, 1, n - 1)
+	end
+	local function counted(seen, ...)
+		return done(seen, select("#", ...), ...)
+	end
+	return function(...)
+		local seen = look(...)
+		if seen == nil then
+			return old(...)
+		end
+		return counted(seen, pcall(old, ...))
+	end
+end
+
 -- O1311: the potions a script puts into a bot's bag or takes out of it, by the script's file; an entry with no file but the helper's ("engine") goes to `blind`.
 -- The count of the two lines before and after the call says how many: a move inside the bag or a change of kind within a line is neither
 function T.wrapPotions(classes)
@@ -8617,11 +8640,10 @@ function T.wrapPotions(classes)
 		if type(old) ~= "function" or old == W[class .. key] then
 			return
 		end
-		W[class .. key] = function(self, ...) -- the arguments go on as they came: the engine reads item:remove(nil) as "remove 0" and refuses, item:remove() takes it all
+		W[class .. key] = T.through(old, function(self, a)
 			if busy or next(T.purse) == nil then
-				return old(self, ...)
+				return nil
 			end
-			local a = ...
 			local okI, one, two = pcall(ids, self, a)
 			local sides = {}
 			if okI and (T.potionLine[one] or T.potionLine[two]) then
@@ -8634,15 +8656,13 @@ function T.wrapPotions(classes)
 				end
 			end
 			if #sides == 0 then
-				return old(self, ...)
+				return nil
 			end
-			local src = T.scriptOf()
-			busy = true
-			local got = {pcall(old, self, ...)}
+			sides.src, busy = T.scriptOf(), true
+			return sides
+		end, function(sides)
+			local src = sides.src
 			busy = false
-			if not got[1] then
-				error(got[2], 0)
-			end
 			for _, side in ipairs(sides) do
 				local p, has = T.purse[side.name], held(side.who)
 				for line, had in pairs(side.had) do
@@ -8655,8 +8675,7 @@ function T.wrapPotions(classes)
 					end
 				end
 			end
-			return (table.unpack or unpack)(got, 2)
-		end
+		end)
 		classes[class][key] = W[class .. key]
 	end
 	local function named(id) return type(id) == "string" and ItemType(id):getId() or id end
@@ -8677,52 +8696,40 @@ end
 function T.wrapGold(class, goblin)
 	T.goldWraps = T.goldWraps or {}
 	local W = T.goldWraps
-	local function wrap(key, make)
-		local old = class and class[key]
-		if type(old) == "function" and old ~= W[key] then
-			W[key] = make(old)
-			class[key] = W[key]
-		end
+	local function gold(player)
+		return player:getMoney() + player:getBankBalance()
 	end
 	if type(class) == "table" then
-		wrap("setBankBalance", function(old)
-			return function(self, value, ...)
-				local led = ledgerOf(self)
-				if led then
-					H.ledgerAdd(led.rows, H.goldSource(callers()), (tonumber(value) or 0) - (self:getBankBalance() or 0))
-				end
-				return old(self, value, ...)
-			end
-		end)
-		for key, sign in pairs({addMoney = 1, removeMoney = -1}) do
-			wrap(key, function(old)
-				return function(self, amount, ...)
+		for _, key in ipairs({"setBankBalance", "addMoney", "removeMoney"}) do
+			local old = class[key]
+			if type(old) == "function" and old ~= W[key] then
+				W[key] = T.through(old, function(self)
 					local led = ledgerOf(self)
-					local src = led and H.goldSource(callers())
-					local got = old(self, amount, ...)
-					if led and got ~= false then
-						H.ledgerAdd(led.rows, src, sign * (tonumber(amount) or 0))
+					if not led or led.busy then -- one of these inside another is one payment
+						return nil
 					end
-					return got
-				end
-			end)
+					local seen = {led = led, who = self, src = H.goldSource(callers()), had = gold(self)}
+					led.busy = true
+					return seen
+				end, function(seen)
+					seen.led.busy = nil
+					H.ledgerAdd(seen.led.rows, seen.src, gold(seen.who) - seen.had)
+				end)
+				class[key] = W[key]
+			end
 		end
 	end
 	if type(goblin) == "table" and type(goblin.fillCorpse) == "function" and goblin.fillCorpse ~= W.fillCorpse then
-		local old = goblin.fillCorpse
-		W.fillCorpse = function(corpse, st, owner, ...)
+		W.fillCorpse = T.through(goblin.fillCorpse, function(corpse, _, owner)
 			local led = owner and ledgerOf(owner)
-			if not led then
-				return old(corpse, st, owner, ...)
+			local ok, had = pcall(coinsIn, corpse)
+			return led and ok and {led = led, corpse = corpse, had = had} or nil
+		end, function(seen)
+			local ok, has = pcall(coinsIn, seen.corpse)
+			if ok then
+				seen.led.goblin = (seen.led.goblin or 0) + math.max(0, has - seen.had)
 			end
-			local okB, before = pcall(coinsIn, corpse)
-			local a, b = old(corpse, st, owner, ...)
-			local okA, after = pcall(coinsIn, corpse)
-			if okB and okA then
-				led.goblin = (led.goblin or 0) + math.max(0, after - before)
-			end
-			return a, b
-		end
+		end)
 		goblin.fillCorpse = W.fillCorpse
 	end
 end

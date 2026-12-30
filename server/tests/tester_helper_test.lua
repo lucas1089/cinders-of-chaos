@@ -722,7 +722,7 @@ do
 		ChaosNewPlayer = {giveKit = function(p) p.cash = (p.cash or 0) + 500 return true, {} end}
 		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
 		local savedPlayer = Player
-		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end,
+		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end, getMoney = function(self) return self.cash end,
 			addMoney = function(self, n) self.cash = self.cash + n return true end, removeMoney = function(self, n) self.cash = self.cash - n return true end}
 		local own = newbie(268439913, "Tester Own")
 		own.bank = 4800
@@ -798,6 +798,84 @@ do
 			eq(odd(), 0, "a gift and a purchase have their source")
 			local came = T.purseTold(own).came
 			eq(#came .. came[1][2] .. came[1][3] .. "," .. came[2][3], "2tester_helper_test50,25", "and the report names it")
+			do -- QA of f9da75aba: every wrapped call with its argument left out, nil, refused and done: what goes in, what comes out, what is written
+				local wraps, golds, led0 = T.potionWraps, T.goldWraps, T.ledgers["Tester Own"]
+				local mode, seen, engine = nil, nil, {}
+				local potion = {getId = function() return 7618 end, getTopParent = function() return own end}
+				local first = {setBankBalance = own, addMoney = own, removeMoney = own, addItem = own, addItemEx = own, removeItem = own, remove = potion, moveTo = potion, transform = potion}
+				local function fake(key) -- the engine: tells the count of what came, answers one nil, false or two values, and moves something only when it is done
+					return function(...)
+						seen = select("#", ...)
+						if mode == "nil" then return nil end
+						if mode == "none" then return end
+						if mode == "refused" then return false end
+						if mode == "error" then error("engine", 0) end
+						if key == "setBankBalance" then own.bank = own.bank + 30 elseif key:find("Money") then own.cash = own.cash + 30 else bag[7618] = bag[7618] + 5 end
+						return true, nil
+					end
+				end
+				for class, keys in pairs({Player = {"addItem", "addItemEx", "removeItem", "setBankBalance", "addMoney", "removeMoney"}, Container = {"addItem", "addItemEx"}, Item = {"remove", "moveTo", "transform"}}) do
+					engine[class] = {}
+					for _, key in ipairs(keys) do engine[class][key] = fake(key) end
+				end
+				local plain = {}
+				for class, c in pairs(engine) do for key, f in pairs(c) do plain[f] = class .. ":" .. key end end
+				T.potionWraps, T.goldWraps = nil, nil
+				T.wrapPotions(engine) T.wrapGold(engine.Player)
+				local function book() -- all that was written: gold, potions
+					local n, m = 0, 0
+					for _, r in pairs(T.ledgers["Tester Own"].rows) do n = n + r.gain - r.loss end
+					for _, k in pairs(p.came.health) do m = m + k end
+					for _, k in pairs(p.went.health) do m = m - k end
+					return n, m
+				end
+				local real, tried = H.goldSource, 0
+				H.goldSource = function() return "probe" end
+				for class, c in pairs(engine) do
+					for key, f in pairs(c) do
+						check(not plain[f], class .. ":" .. key .. " is wrapped")
+						local arg = ({addItem = 7618, removeItem = 7618, addItemEx = potion})[key] or -1
+						for name, args in pairs({omitted = {n = 0}, ["nil"] = {n = 1}, given = {n = 1, arg}, more = {n = 3, arg}}) do
+							for want, answers in pairs({["nil"] = 1, none = 0, refused = 1, done = 2, error = 2}) do
+								local what = class .. ":" .. key .. ", argument " .. name .. ", " .. want
+								local g0, m0 = book()
+								local h0, b0 = own.bank + own.cash, bag[7618]
+								mode = want
+								local n, ok, err
+								local function took(...) n, ok, err = select("#", ...), ... end
+								if want == "error" then took(pcall(f, first[key], (table.unpack or unpack)(args, 1, args.n))) else took(f(first[key], (table.unpack or unpack)(args, 1, args.n))) end
+								eq(seen, args.n + 1, what .. ": the engine gets as many")
+								eq(n, answers, what .. ": as many answers")
+								if want == "done" then eq(ok, true, what) elseif want == "error" then eq(err, "engine", what) end
+								local g1, m1 = book()
+								local isGold = key:find("Money") or key == "setBankBalance"
+								local traced = isGold or name == "given" or name == "more" or class == "Item"
+								eq(g1 - g0, own.bank + own.cash - h0, what .. ": the gold that moved, no more")
+								eq(m1 - m0, traced and bag[7618] - b0 or 0, what .. ": the potions that moved, no more")
+								check(want ~= "done" or (isGold and own.bank + own.cash or bag[7618]) ~= (isGold and h0 or b0), what .. ": something moved")
+								tried = tried + 1
+							end
+						end
+					end
+				end
+				eq(tried, 11 * 4 * 5, "all wrapped calls were tried")
+				-- a refused balance writes nothing; a payment inside a payment is one
+				local g0 = book()
+				local P2 = {setBankBalance = function(s, n) if n < 0 then return nil end s.bank = n return true end}
+				P2.addMoney = function(s, n) return P2.setBankBalance(s, s.bank + n) end
+				T.goldWraps = nil
+				T.wrapGold(P2)
+				P2.setBankBalance(own, -1)
+				eq(book() - g0, 0, "a refused balance is no payment")
+				P2.addMoney(own, 40)
+				eq(book() - g0, 40, "one payment inside another is written once")
+				H.goldSource, T.potionWraps, T.goldWraps = real, wraps, golds
+				eq(T.ledgers["Tester Own"], led0, "the same ledger")
+				p.came.health.probe, p.went.health.probe = nil, nil
+				own.bank = own.bank - T.ledgers["Tester Own"].rows.probe.gain
+				T.ledgers["Tester Own"].rows.probe = nil
+				bag[7618] = 50
+			end
 			do -- live run of 4e63043a6: item:remove() went on as item:remove(nil), which the engine reads as "remove 0" and refuses: the coins stayed on every corpse
 				local wraps, seen, engine = T.potionWraps, nil, {}
 				local function count(...) seen = select("#", ...) return true end
@@ -6406,7 +6484,7 @@ do
 	eq(H.goldSource({"@data/scripts/zz_tester_helper.lua", "@data/lib/chaos_pay.lua", "@data/scripts/chaos/chaos_constants.lua",
 		"@data/scripts/chaos/restock.lua", "@data/scripts/chaos/x.lua"}), "restock", "ledger: the payer, not the shared payment code")
 	eq(H.goldSource({}), "engine", "ledger: no script")
-	local class = {setBankBalance = function(s, v) s.bank = v end, getBankBalance = function(s) return s.bank end,
+	local class = {setBankBalance = function(s, v) s.bank = v end, getBankBalance = function(s) return s.bank end, getMoney = function(s) return s.coins end,
 		addMoney = function(s, n) s.coins = s.coins + n return true end, removeMoney = function(s, n)
 			if n > s.coins then return false end
 			s.coins = s.coins - n
