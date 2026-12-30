@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 105
+HELPER_VERSION = 106
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -5735,6 +5735,7 @@ function T.purseOpen(player)
 		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}, went = {health = {}, mana = {}}, blind = {health = 0, mana = 0}, gone = {}, drinkers = {}}
 	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
 	T.unsourced(player, T.purse[name])
+	T.flaskWatch(player, T.purse[name])
 	addEvent(T.purseTick, T.PURSE_TICK, name)
 	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
@@ -5814,6 +5815,59 @@ function T.oddly(player, p, what, n)
 	p.odd[#p.odd + 1] = {what, n, os.time() - p.at, player:getLevel()}
 end
 
+-- O1315: every Everfull flask of the game's table by its id and tier (not one that waits in the inbox). A character has the two of tier 1, one of health and one of
+-- mana, and the bot buys none: any more, from the first look on, is told once with its tier (`flask_odd`) and counts as no pass, whatever gave it. A look counts only
+-- when every id was read; the statement is measured (`flask_ok`) only when the last look was read and shows both. Else `flask_why` says what is missing, never a zero
+function T.flaskPair()
+	local pair, lines = {}, {}
+	local cfg = rawget(_G, "ChaosPotionsConfig")
+	for _, e in ipairs(type(cfg) == "table" and cfg.everfull or {}) do
+		if e.tier == 1 and (e.line == "health" or e.line == "mana") and not lines[e.line] then
+			pair[e.id], lines[e.line] = 1, true
+		end
+	end
+	return lines.health and lines.mana and pair or nil
+end
+
+function T.flaskRead(player)
+	local held = {}
+	for _, e in ipairs(ChaosPotionsConfig.everfull) do
+		local ok, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
+		if not ok or type(n) ~= "number" then
+			return nil, e.id
+		end
+		held[e.id] = n
+	end
+	return held
+end
+
+function T.flaskWatch(player, p)
+	p.flasks, p.flaskOdd, p.flaskMost = p.flasks or {}, p.flaskOdd or {}, p.flaskMost or {}
+	local pair = T.flaskPair()
+	if not pair then
+		p.flaskWhy = "the game's table does not name both flasks of tier 1"
+		return
+	end
+	local held, failed = T.flaskRead(player)
+	if not held then
+		p.flaskWhy = "the count of item " .. failed .. " failed"
+		return
+	end
+	p.flasks, p.flaskWhy = {}, nil
+	for _, e in ipairs(ChaosPotionsConfig.everfull) do
+		local n, most = held[e.id], p.flaskMost[e.id] or pair[e.id] or 0
+		if n > most then
+			p.flaskOdd[#p.flaskOdd + 1] = {e.id, e.line or e.key, e.tier or 1, n - most, os.time() - p.at, player:getLevel()}
+			print(string.format("[tester-helper] %s: %d Everfull flask(s) of item %d, tier %d, more than it should have", player:getName(), n - most, e.id, e.tier or 1))
+		end
+		p.flaskMost[e.id] = math.max(n, most)
+		p.flasks[e.id] = {n = n, line = e.line or e.key, tier = e.tier or 1}
+		if pair[e.id] and n < 1 then
+			p.flaskWhy = "the bag does not show the " .. e.line .. " flask, item " .. e.id
+		end
+	end
+end
+
 function T.unsourced(player, p)
 	local rows = (T.ledgers[player:getName()] or {}).rows or {}
 	local net, now = 0, {health = 0, mana = 0, gold = player:getMoney() + player:getBankBalance()}
@@ -5856,7 +5910,7 @@ function T.purseTick(name)
 	end
 	local player = Player(name)
 	if player then
-		local ok, err = pcall(T.unsourced, player, p)
+		local ok, err = pcall(function() T.unsourced(player, p) T.flaskWatch(player, p) end)
 		if not ok then
 			print("[tester-helper] purse of " .. name .. ": " .. tostring(err))
 		end
@@ -5878,6 +5932,14 @@ function T.purseTold(player)
 	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
 	T.unsourced(player, p)
+	T.flaskWatch(player, p)
+	out.flasks, out.flask_odd, out.flask_ok, out.flask_why = {}, p.flaskOdd, p.flaskWhy == nil, p.flaskWhy
+	for id, f in pairs(p.flasks) do
+		if f.n > 0 then
+			out.flasks[#out.flasks + 1] = {id, f.line, f.tier, f.n}
+		end
+	end
+	table.sort(out.flasks, function(a, b) return a[1] < b[1] end)
 	out.odd, out.refused, out.flees, out.came, out.went, out.gone = p.odd, p.refused, p.flees, {}, {}, p.gone
 	for _, line in ipairs({"health", "mana"}) do
 		for src, n in pairs(p.came[line]) do
