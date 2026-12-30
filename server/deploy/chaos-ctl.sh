@@ -1551,6 +1551,43 @@ bot_sync_now() {
   python3 -I "$BOTDIR/app/changes_export.py" sync --repo "$REPO" --data "$BOTDATA" "${sd[@]}" --state "$FSDEPLOY"
 }
 
+# Queue a Discord DM in $BOTDATA/outbox and return 0 ONLY when the file is actually installed there.
+# Usage: bot_dm_checked PREFIX TITLE BODY [TMPDIR]
+bot_dm_checked() {
+  local pref=$1 title=$2 body=$3 tdir=${4:-} box="$BOTDATA/outbox" grp f dst
+  if [ ! -d "$BOTDATA" ]; then
+    echo "bot_dm_checked: outbox parent missing ($BOTDATA)" >&2
+    return 1
+  fi
+  if ! id "$BOTUSER" >/dev/null 2>&1; then
+    echo "bot_dm_checked: bot user missing ($BOTUSER)" >&2
+    return 1
+  fi
+  grp=$(id -gn "$BOTUSER" 2>/dev/null) || { echo "bot_dm_checked: cannot resolve group for $BOTUSER" >&2; return 1; }
+  if ! install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null; then
+    echo "bot_dm_checked: cannot prepare outbox ($box)" >&2
+    return 1
+  fi
+  if [ -n "$tdir" ] && [ -d "$tdir" ]; then
+    f=$(mktemp "$tdir/dm.XXXXXX" 2>/dev/null) || { echo "bot_dm_checked: cannot create temp file in $tdir" >&2; return 1; }
+  else
+    f=$(mktemp 2>/dev/null) || { echo "bot_dm_checked: cannot create temp file" >&2; return 1; }
+  fi
+  if ! printf '**%s**\n%s\n' "$title" "$body" > "$f" 2>/dev/null; then
+    rm -f "$f"
+    echo "bot_dm_checked: cannot write message temp file" >&2
+    return 1
+  fi
+  dst="$box/${pref}-$(date +%Y%m%d-%H%M%S)-$$-$RANDOM.md"
+  if ! install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$dst" 2>/dev/null; then
+    rm -f "$f"
+    echo "bot_dm_checked: cannot write to outbox ($dst)" >&2
+    return 1
+  fi
+  rm -f "$f"
+  return 0
+}
+
 # ---- Ember, the AI of the Help channel (help-ai commands; server/tools/helpai.py)
 HAUNIT=chaos-helpai
 HAENV=$(setting CHAOS_HELPAI_ENV /etc/chaos/helpai.env)
@@ -2086,16 +2123,6 @@ age = max(0, int(time.time() - os.path.getmtime(newest)))
 print('%s %d' % (os.path.basename(newest), age))
 PY
     }
-    bt_dm() {
-      local box="$BOTDATA/outbox" grp f
-      [ -d "$BOTDATA" ] && id "$BOTUSER" >/dev/null 2>&1 || return 0
-      grp=$(id -gn "$BOTUSER") || return 0
-      install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null || return 0
-      f=$(mktemp) || return 0
-      printf '**Backup atrasado (O1335)**\n%s\n' "$1" > "$f"
-      install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$box/backup-stale-$(date +%Y%m%d-%H%M%S)-$RANDOM.md" 2>/dev/null || true
-      rm -f "$f"
-    }
     case $bsub in
       status)
         if [ -f "$SYSD/chaos-backup.service" ] && [ -f "$SYSD/chaos-backup.timer" ]; then
@@ -2176,15 +2203,26 @@ PY
           echo "alert=already-sent-today"
           exit 0
         fi
-        mkdir -p "$bt_dir" 2>/dev/null || true
-        printf '%s\n' "$btoday" > "$bstamp" 2>/dev/null || true
         if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
-          bt_dm "Nenhum backup do banco encontrado em $bt_dir/db. Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
+          bmsg="Nenhum backup do banco encontrado em $bt_dir/db. Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
         else
           bh=$((bage / 3600))
-          bt_dm "O backup mais recente do banco ($bfile) tem ${bh} h (limite: 24 h). Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
+          bmsg="O backup mais recente do banco ($bfile) tem ${bh} h (limite: 24 h). Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
         fi
-        echo "alert=sent"
+        # Mark the day ONLY after the DM is actually queued in the bot's outbox
+        if bot_dm_checked backup-stale "Backup atrasado (O1335)" "$bmsg"; then
+          mkdir -p "$bt_dir" 2>/dev/null || true
+          btmp=$(mktemp "$bt_dir/.stale-alert.XXXXXX" 2>/dev/null || true)
+          if [ -n "$btmp" ] && printf '%s\n' "$btoday" > "$btmp" 2>/dev/null; then
+            mv -f "$btmp" "$bstamp" 2>/dev/null || rm -f "$btmp"
+          else
+            rm -f "${btmp:-}"
+          fi
+          echo "alert=sent"
+        else
+          echo "alert=failed"
+          exit 1
+        fi
         ;;
       *) die "backup-timer [status | on | off | check-stale]" ;;
     esac

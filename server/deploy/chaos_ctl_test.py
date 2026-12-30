@@ -266,8 +266,9 @@ exit 0
                    CHAOS_BOT_DATA=botdata, CHAOS_BOT_USER=getpass.getuser(),
                    CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'))
 
-        def run(*args):
-            return subprocess.run(['bash', SCRIPT] + list(args), env=env, capture_output=True, text=True, timeout=60)
+        def run(*args, extra=None):
+            e = dict(env, **extra) if extra else env
+            return subprocess.run(['bash', SCRIPT] + list(args), env=e, capture_output=True, text=True, timeout=60)
 
         def calls():
             p = os.path.join(stub, 'calls')
@@ -315,9 +316,17 @@ exit 0
               'fresh backup: no stale alert: ' + r.stdout)
         old_t = time.time() - 26 * 3600
         os.utime(dump, (old_t, old_t))
+        # Outbox unavailable: must report alert=failed (exit != 0), log error, and NOT mark .stale-alert.day
+        r = run('backup-timer', 'check-stale', extra={'CHAOS_BOT_DATA': os.path.join(tmp, 'no-botdata')})
+        check(r.returncode != 0 and 'stale=yes' in r.stdout and 'alert=failed' in r.stdout
+              and 'alert=sent' not in r.stdout and r.stderr.strip() != ''
+              and not os.path.exists(os.path.join(bdir, '.stale-alert.day')) and not dms(),
+              'stale backup with unavailable outbox must fail honestly without marking day: rc=%d out=%r err=%r'
+              % (r.returncode, r.stdout, r.stderr))
+        # Outbox recovered on the same day: now delivers once and marks .stale-alert.day
         r = run('backup-timer', 'check-stale')
         check(r.returncode == 0 and 'stale=yes' in r.stdout and 'alert=sent' in r.stdout and len(dms()) == 1,
-              'stale backup (>24h): sends 1 DM: ' + r.stdout)
+              'stale backup (>24h) after outbox recovery: sends 1 DM: ' + r.stdout + r.stderr)
         r = run('backup-timer', 'check-stale')
         check(r.returncode == 0 and 'alert=already-sent-today' in r.stdout and len(dms()) == 1,
               'stale backup same day: does not repeat DM: ' + r.stdout)
