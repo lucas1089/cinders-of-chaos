@@ -524,6 +524,13 @@ for _bad in (_run[:-1] + ['--own-flee', 'note'], _run[:-1] + ['--own-gold', '--o
         ok(False, '--own-flee refused: %s' % _bad[-2:])
     except SystemExit as _e:
         ok('--own-flee' in str(_e), '--own-flee refused')
+eq([T.parse(_run[:-1] + ['--own-gold'] + _x).own_boss for _x in ([], ['--own-boss', '150'])], [0, 150], 'O1326: --own-boss, off without it')
+for _bad in (_run[:-1] + ['--own-boss', '150'], _run[:-1] + ['--own-gold', '--own-boss', '-1']):
+    try:
+        T.parse(_bad)
+        ok(False, '--own-boss refused: %s' % _bad[-2:])
+    except SystemExit as _e:
+        ok('--own-boss' in str(_e), '--own-boss refused')
 # O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
 def _unique_bot(need, *firsts):
     args, res1 = A(), T.Results(1)

@@ -1232,7 +1232,7 @@ def gold_of(bag):
 OWN_GOLD = [False]
 OWN_ORDER = 100           # doses of one purchase, health and mana together
 OWN_LOW = 20              # doses of the line the class lives on (mana for a shield bot, else health) under which it goes to town
-OWN_BOSS = 300            # O1326: doses, health and mana together, it leaves the shop with for an act boss, when the purse pays them
+OWN_BOSS = [0]            # O1326: testers.py run --own-boss N: doses, health and mana together, it leaves the shop with for an act boss, when the purse pays them; 0, the order of any other trip
 OWN_GAIN = 1000           # gold more than after its last visit that make another one worth it: 20 plain mana potions
 OWN_RETRY = 900.0         # s after which it goes with less: the bag has loot to sell
 OWN_FLEE = ['act']        # testers.py run --own-flee note: the last-resort flee of a bot on its own gold is noted and not done, as no player has that teleport
@@ -1246,13 +1246,12 @@ def own_line(bot):
     return 1 if shield_bot(bot) else 0
 
 
-def own_order(held, gold, free, level, shield, boss=False):
+def own_order(held, gold, free, level, shield, boss=0):
     """((health, mana), (health row, mana row)) of one purchase: at most OWN_ORDER doses for the gold and the capacity, in the class's share; the
-    strongest tier its level drinks when the purse pays the whole order in it, else the plain one. O1326: before a `boss` what it lacks of OWN_BOSS doses.
-    The Mystic of run 52743736441 left for Grael with 98 mana potions and 90,584 gold, and was on the Everfull when it got there"""
+    strongest tier its level drinks when the purse pays the whole order in it, else the plain one. O1326: `boss`, the doses of --own-boss: what it lacks of them"""
     if boss:
-        hp = int(OWN_BOSS * OWN_SHARE[0 if shield else 1])
-        hp, mp = max(0, hp - held[0]), max(0, OWN_BOSS - hp - held[1])
+        hp = int(boss * OWN_SHARE[0 if shield else 1])
+        hp, mp = max(0, hp - held[0]), max(0, boss - hp - held[1])
     else:
         hp = min(int(OWN_ORDER * OWN_SHARE[0 if shield else 1]), max(0, 100 - held[0]))
         mp = min(OWN_ORDER - hp, max(0, 100 - held[1]))
@@ -1471,7 +1470,7 @@ async def own_potions(io, ex, state, shop, record):
     if held and io.alive():
         record['at_shop'] = record['after'] = held
         bag = record.get('shop_bag') or {}
-        boss = str(state.get('current') or '').endswith(':boss')
+        boss = OWN_BOSS[0] if str(state.get('current') or '').endswith(':boss') else 0
         have = (story_health(bot, held[0]), held[1]) if boss and melee_bot(bot) else held   # O1326: plain potions are no stock of a Warrior of level 80
         order, rows = own_order(have, gold or 0, bag.get('free') or 0, getattr(bot, 'level', None), shield_bot(bot), boss)
         record['requested'], record['potions'] = order, [rows[0][2], rows[1][2]]

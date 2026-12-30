@@ -2130,10 +2130,10 @@ for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), (
 eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
 # O1326: before a boss, with the gold of run 52743736441
-eq([(o, rows[1][2]) for o, rows in (W.own_order(h, g, 10 ** 6, lv, sh, True) for h, g, lv, sh in (
+eq([(o, rows[1][2]) for o, rows in (W.own_order(h, g, 10 ** 6, lv, sh, 300) for h, g, lv, sh in (
     ((98, 0), 98624, 78, True), ((45, 95), 101600, 79, False), ((100, 98), 90584, 84, True), ((75, 200), 90584, 84, True), ((0, 0), 5300, 40, True)))],
    [((0, 225), 'strong mana potion'), ((135, 25), 'strong mana potion'), ((0, 127), 'great mana potion'), ((0, 25), 'great mana potion'), ((27, 81), 'mana potion')],
-   'what it lacks of OWN_BOSS doses, of its level when the purse pays them all')
+   'what it lacks of the 300 doses, of its level when the purse pays them all')
 eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 1000, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
                                                  ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
    ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
@@ -5728,14 +5728,16 @@ try:
     _st = W.new_state([], {})
     _st['current'] = _bt['key']
     eq(asyncio.run(W.credit_supplies(_far, None, _st, _bt, {}, None))[0], 'foot', 'a boss with potions left: no trip')
-    _far, _rec = RoadHunt((40130, 41328, 7), 100, 90000, 9, per_kill=1), {}
-    _far.goal_kills, _leg, W.continuous_leg = 10 ** 6, W.continuous_leg, RoadHunt.walk
-    try:
-        _how = asyncio.run(W.approach(_far, _far, _st, _bt, 3, (100, 100), {}, _rec))
-    finally:
-        W.continuous_leg = _leg
-    _way = (_rec.get('approach') or {}).get('restocks') or []
-    eq((_how, [(x['held'][1] < W.OWN_LOW, x['after'][1]) for x in _way][:1]), ('foot', [(True, 225)]), 'low on the way to the boss: to the shop, the boss order, and on')
+    eq(W.OWN_BOSS, [0], 'no order of its own before a boss unless asked')
+    for _doses, _mana in ((0, 100), (300, 225)):
+        _far, _rec = RoadHunt((40130, 41328, 7), 100, 90000, 9, per_kill=1), {}
+        _far.goal_kills, _leg, W.continuous_leg, W.OWN_BOSS[0] = 10 ** 6, W.continuous_leg, RoadHunt.walk, _doses
+        try:
+            _how = asyncio.run(W.approach(_far, _far, _st, _bt, 3, (100, 100), {}, _rec))
+        finally:
+            W.continuous_leg, W.OWN_BOSS[0] = _leg, 0
+        _way = (_rec.get('approach') or {}).get('restocks') or []
+        eq((_how, [(x['held'][1] < W.OWN_LOW, x['after'][1]) for x in _way][:1]), ('foot', [(True, _mana)]), 'low on the way to the boss: to the shop, --own-boss %d, and on' % _doses)
 finally:
     W.OWN_GOLD[0] = False
 

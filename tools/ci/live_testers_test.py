@@ -489,6 +489,7 @@ assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
 assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
 assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
 assert opt('--own-flee') == (os.environ.get('LT_OWN_FLEE', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
+assert opt('--own-boss') == (os.environ.get('LT_OWN_BOSS', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -617,8 +618,9 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
         for gold, loot in (('1', '1'), ('', '1')):   # the loot filter of its own option, never without the gold's
-            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot, LT_OWN_FLEE='note')
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot, LT_OWN_FLEE='note', LT_OWN_BOSS='150')
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertNotIn('LT_OWN_BOSS', wf)   # O1326: not measured yet, so the official run does not send it
         # O1311: the official run says note itself: GitHub's `a && b || c` gives '' without own_gold, and an empty input is note too, never the scripts' act
         self.assertIn("LT_OWN_FLEE: ${{ matrix.act == 1 && inputs.own_gold && (inputs.own_flee || 'note') || '' }}", wf)
         self.assertIn('options: ["note", "act"]\n        default: "note"', wf.split('      own_flee:', 1)[1].split('\n\n', 1)[0])
