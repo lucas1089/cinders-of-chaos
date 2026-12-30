@@ -798,6 +798,33 @@ do
 			eq(odd(), 0, "a gift and a purchase have their source")
 			local came = T.purseTold(own).came
 			eq(#came .. came[1][2] .. came[1][3] .. "," .. came[2][3], "2tester_helper_test50,25", "and the report names it")
+			do -- live run of 4e63043a6: item:remove() went on as item:remove(nil), which the engine reads as "remove 0" and refuses: the coins stayed on every corpse
+				local wraps, seen, engine = T.potionWraps, nil, {}
+				local function count(...) seen = select("#", ...) return true end
+				for _, class in ipairs({"Player", "Container", "Item"}) do
+					engine[class] = {}
+					for _, key in ipairs({"addItem", "addItemEx", "removeItem", "remove", "moveTo", "transform"}) do engine[class][key] = count end
+				end
+				local plain = {}
+				for class, c in pairs(engine) do plain[class] = {} for key, f in pairs(c) do plain[class][key] = f end end
+				T.potionWraps = nil
+				T.wrapPotions(engine)
+				local n = 0
+				for class, c in pairs(engine) do
+					for key, f in pairs(c) do
+						if f ~= plain[class][key] then
+							n = n + 1
+							for _, id in ipairs({2148, 7618}) do -- a coin, and a potion of the bot's
+								local it = {getId = function() return id end, getTopParent = function() return own end}
+								f(it) eq(seen, 1, class .. ":" .. key .. "() stays without an argument, item " .. id)
+								f(it, nil, 3) eq(seen, 3, class .. ":" .. key .. "(nil, 3) keeps both, item " .. id)
+							end
+						end
+					end
+				end
+				check(n >= 6, "the wrapped calls were tried: " .. n)
+				T.potionWraps = wraps
+			end
 			bag[7618], p.bought.health = 48, 2
 			eq(odd(), 0, "two bought ones drunk")
 			bag[7618] = 30

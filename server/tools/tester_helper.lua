@@ -8617,10 +8617,11 @@ function T.wrapPotions(classes)
 		if type(old) ~= "function" or old == W[class .. key] then
 			return
 		end
-		W[class .. key] = function(self, a, ...)
+		W[class .. key] = function(self, ...) -- the arguments go on as they came: the engine reads item:remove(nil) as "remove 0" and refuses, item:remove() takes it all
 			if busy or next(T.purse) == nil then
-				return old(self, a, ...)
+				return old(self, ...)
 			end
+			local a = ...
 			local okI, one, two = pcall(ids, self, a)
 			local sides = {}
 			if okI and (T.potionLine[one] or T.potionLine[two]) then
@@ -8633,11 +8634,11 @@ function T.wrapPotions(classes)
 				end
 			end
 			if #sides == 0 then
-				return old(self, a, ...)
+				return old(self, ...)
 			end
 			local src = T.scriptOf()
 			busy = true
-			local got = {pcall(old, self, a, ...)}
+			local got = {pcall(old, self, ...)}
 			busy = false
 			if not got[1] then
 				error(got[2], 0)
