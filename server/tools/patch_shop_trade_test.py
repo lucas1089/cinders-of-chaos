@@ -80,6 +80,7 @@ local function ok(partly)
 	return false, partly and MODE == "part"
 end
 local pack, floor, worn, cap, gold, bank, store, texts, made
+local TICKING = 0 -- clones made with time left: the engine lets them run out, held or not
 local function weightOf(it) local w = (WEIGHT[it.id] or 100) * it.count for _, x in ipairs(it.items or {}) do w = w + weightOf(x) end return w end
 local function thing(id, count, attr, sub)
 	local it = {id = id, count = count or 1, attr = attr or {}, sub = sub, items = SIZE[id] and {} or nil}
@@ -88,12 +89,13 @@ local function thing(id, count, attr, sub)
 	function it:getSubType() return self.sub or self.count end
 	function it:getAttribute(k) return self.attr[k] or 0 end
 	function it:setAttribute(k, v) self.attr[k] = v return true end
+	function it:removeAttribute(k) self.attr[k] = nil return true end
 	function it:getCustomAttribute(k) return self.attr[k] end
 	function it:isContainer() return self.items ~= nil end
 	function it:getSize() return #self.items end
 	function it:getItem(i) return self.items[i + 1] end
 	function it:getParent() return self.parent end
-	function it:clone() if not ok() then return nil end local c = thing(self.id, self.count, nil, self.sub) for k, v in pairs(self.attr) do c.attr[k] = v end return c end
+	function it:clone() if not ok() then return nil end local c = thing(self.id, self.count, nil, self.sub) for k, v in pairs(self.attr) do c.attr[k] = v end if c.attr.duration then TICKING = TICKING + 1 end return c end
 	function it:transform(id, k) if not ok() then return false end is(self.parent ~= nil, true, "a held item is changed") self.count = k return true end
 	function it:addItemEx(x) if not ok() or #self.items >= SIZE[self.id] then return RETURNVALUE_NOTENOUGHROOM end self.items[#self.items + 1] = x x.parent = self return 0 end
 	function it:remove(k)
@@ -172,10 +174,11 @@ end
 local function buy(id, k, ignoreCap, bags, sub) return window.buy(p, id, sub or 0, k, ignoreCap or false, bags or false) end
 local function sell(id, k, ignoreEquipped, sub) return window.sell(p, id, sub or 0, k, ignoreEquipped ~= false, false) end
 local function onFloor(id) local k = 0 walk(floor, function(x) if x.id == id then k = k + x.count end end) return k end
-local function books() local t = {} all(function(x) t[#t + 1] = x.id .. "x" .. x.count .. ":" .. tostring(x.attr.rarity) .. ":" .. tostring(x.attr.duration) end)
+local function books() local t = {} all(function(x) t[#t + 1] = x.id .. "x" .. x.count .. ":" .. tostring(x.attr.rarity) .. ":" .. tostring(x.attr.duration) .. ":" .. tostring(x.attr.name) .. ":" .. tostring(x.attr.aid) end)
 	table.sort(t) for i = 1, #floor.items do t[#t + 1] = "floor " .. floor.items[i].id .. "x" .. floor.items[i].count end return table.concat(t, " ") .. " | " .. gold .. " " .. bank .. " " .. math.max(0, store[48078] or 0) end
 local function refused(what, trade, words) local was = books() is(trade(), false, what .. ": refused") is(books(), was, what .. ": the books") is(texts[1], words, what .. ": the words") is(#LOG, 0, what .. ": no error") end
 local function done(what, trade, id, k, m, words) is(trade(), true, what .. ": done") is(count(id), k, what .. ": items") is(money(), m, what .. ": money") is(texts[#texts], words, what .. ": the words") is(#floor.items, 0, what .. ": floor") is(#LOG, 0, what .. ": log") end
+local function full() return {rarity = 5, duration = 90, name = "x", aid = 77, decaystate = 1} end
 -- the trade again and again, each time with the next step refused, or a stack taken in part
 local function faults(what, fresh, trade)
 	for _, mode in ipairs({"refuse", "part"}) do
@@ -217,6 +220,8 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 		faults(style .. " sale 9", function() new({[8] = 250}, 10) end, function() return sell(8, 100) end)
 		faults(style .. " sale 10", function() new({thing(7, 1, {rarity = 5}), thing(7, 1, {duration = 90})}, 10) worn.items[6] = thing(7, 1, {rarity = 4}) worn.items[6].parent = worn end,
 			function() return sell(7, 2) end)
+		faults(style .. " sale 11", function() new({thing(7, 1, full()), thing(7, 1, full())}, 10) worn.items[6] = thing(7, 1, full()) worn.items[6].parent = worn end,
+			function() return sell(7, style == "azure" and 2 or 3, false) end) -- azure takes no worn one
 		-- worn items: each shop as before
 		local function dress() new({}, 10) worn.items[6] = thing(7) worn.items[6].parent = worn end
 		dress() is(sell(7, 1, true), style == "town", style .. ": a worn one, 'ignore equipped' on") dress() is(sell(7, 1, false), style ~= "azure", style .. ": a worn one, off")
@@ -261,12 +266,15 @@ for _, style in ipairs({"gold", "gnome", "town", "azure", "silver", "sweets"}) d
 	faults(style .. " purchase 8", function() new({[7] = 1, [8] = 30}, 200) end, function() return buy(7, 3) end)
 	faults(style .. " purchase 9", function() new({[8] = 60}, 1000) end, function() return buy(8, 90) end)
 	faults(style .. " purchase 10", function() new({thing(8, 40, {rarity = 3}), thing(8, 30)}, 1000) end, function() return buy(8, 100) end)
+	if item then faults(style .. " purchase 11", function() new({thing(50, 100, full()), thing(50, 60, full())}) end, function() return buy(7, 3) end) end
 	is(OLD, nil, style .. ": the old functions are not used")
 end
 
+is(TICKING, 0, "no clone is left running out")
 local function use(style) STYLE = style dofile(DATA .. "/npc/scripts/" .. style .. ".lua") new({}) talk(5) end
 -- the coins of a sale need room; the items sold make some, and what cannot be paid returns to its place
 use("azure") new({[8] = 100}, nil, {fill = 0}) refused("two stacks of coins, one place", function() return sell(8, 100) end, "cancel 3")
+new({thing(8, 100, full())}, nil, {fill = 0}) refused("the same, with all it carries", function() return sell(8, 100) end, "cancel 3")
 new({[8] = 100}, nil, {fill = 0}) refused("the rest of the stack stays in its place", function() return sell(8, 50) end, "cancel 3")
 new({[7] = 2}, nil, {fill = 0}) done("the sold items make room", function() return sell(7, 2) end, 7, 0, 50, "22 Sell 2x wand for 50 Azure Coins.")
 faults("coins in three stacks", function() new({[7] = 10, [50] = 60}, nil, {fill = 0}) end, function() return sell(7, 10) end)

@@ -40178,8 +40178,10 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
 - **What holds.** The item is on the shop's list with a price above 0 and the amount is a whole number from 1 to 100. A sale pays after the
   items were removed, a purchase delivers after the whole price was taken. A trade is done in full or not at all.
 - **A step that fails** undoes the ones before it: what was delivered is taken back, the price or the sold items return to their place with
-  all they carried. What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
+  all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
   too, the server log says what is missing (`[Error - shop trade]`).
+- **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
+  floor, and that counts as paid.
 - **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
   bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
 - **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The

@@ -8,7 +8,8 @@
 -- What always holds: the item is on the list with a price, the amount is a whole number from 1 to 100. A purchase takes the price and
 -- then delivers; a sale takes the items and then pays. Every answer of the engine is read, and what arrived is counted: the engine
 -- says "no error" when only a part of a stack found room. A step that fails undoes the ones before it, so a trade is done in full or
--- not at all. Only if the undoing fails too the server log says what is missing ([Error - shop trade]).
+-- not at all. Only if the undoing fails too the server log says what is missing ([Error - shop trade]). Gold is handed out by the
+-- engine (player:addMoney), as in the base scripts and the stock window: coins that find no room lie on the floor, and that counts as paid.
 -- The number a client sends beside the item is used for nothing but the kind of a fluid. Lua 5.1 / LuaJIT and 5.3.
 -- Tests: tools/patch_shop_trade_test.py.
 ChaosShopTrade = ChaosShopTrade or {}
@@ -269,6 +270,24 @@ function T.find(player, id, amount, subType, ignoreEquipped)
 	return nil
 end
 
+-- the full clone of an item (rarity, name, action id, every attribute of ours) and its time left in ms (0: it has none). The clone
+-- of an item with time left would run out in the engine on its own, so it is made without, and gets the time when it is given back
+local function still(item)
+	local time = tonumber(item:getAttribute("duration")) or 0
+	if time <= 0 then
+		return item:clone(), 0
+	end
+	item:removeAttribute("duration")
+	local copy = item:clone()
+	if item:setAttribute("duration", time) ~= true then
+		return nil, 0
+	end
+	if copy then
+		copy:removeAttribute("decaystate") -- "is running out", of the original
+	end
+	return copy, time
+end
+
 -- takes those copies: a function that puts them back where they were with all they carried, or nil when nothing was taken
 function T.take(player, rows)
 	local undo = {}
@@ -278,14 +297,7 @@ function T.take(player, rows)
 		if n < had then -- a part of a stack: the stack grows again
 			undo[i] = function() return item:transform(id, had) and units(item) == had end
 		else
-			local copy
-			local time = tonumber(item:getAttribute("duration")) or 0
-			if time > 0 then -- the clone of an item that runs out would tick on in the engine
-				copy = Game.createItem(id, item:getSubType())
-				copy = copy and copy:setAttribute("duration", time) and copy
-			else
-				copy = item:clone()
-			end
+			local copy, time = still(item)
 			if not copy then
 				return nil
 			end
@@ -294,6 +306,9 @@ function T.take(player, rows)
 				slot = slot or (player:getSlotItem(s) == item and s or nil)
 			end
 			undo[i] = function()
+				if time > 0 and copy:setAttribute("duration", time) ~= true then
+					return false
+				end
 				if slot then
 					if player:addItemEx(copy, false, slot) == RETURNVALUE_NOERROR then
 						return true
