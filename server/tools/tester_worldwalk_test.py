@@ -6866,6 +6866,19 @@ _home, _n = _s.stair_home, len(_s.sent)
 _s.tile_fn = lambda pos, _: {'creature': True, 'who': 'monster', 'change': 'down'} if pos == (104, 100, 8) else {}
 eq((asyncio.run(_TE.floor_change(_s, ('step', [(1, 0)]))), _s.stair_home, len(_s.sent), _s.last_pos), (False, _home, _n, (103, 100, 8)), 'a monster on the stair')
 
+# a portal on the same floor ends the old way back; a hole has none, whatever stair is beside it
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS = {**_s.LINKS, (104, 100, 8): (102, 100, 8)}
+_s.tile_fn = lambda pos, _: {'dest': [102, 100, 8]} if pos == (104, 100, 8) else {}
+asyncio.run(_s.walk_floor([(1, 0)]))
+eq((_s.server_pos, _s.stair_home), ((102, 100, 8), None), 'a portal: the stair of before is not its way back')
+_s = _Stairs()
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS, _s.load[9] = {**_s.LINKS, (104, 100, 8): (104, 100, 9), (104, 101, 9): (104, 102, 8)}, (0, 0.0)
+asyncio.run(_s.walk_floor([(1, 0)]))
+eq((_s.server_pos, _s.stair_home), ((104, 100, 9), None), 'a hole: the stair beside it is not its way back')
+
 # never fit: it stays, and the leg ends with the reason
 _s = _Stairs()
 _s.health, _s.sleep = 30, lambda secs: _T.asyncio.sleep(0, setattr(_s, 'clock', _s.clock + secs))
@@ -6890,6 +6903,12 @@ _w.trip_watch, _w.bot = None, SimpleNamespace(tally={}, last_pos=(103, 100, 7), 
 try:
     eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), len(_asked)), ('foot', 2),
        'not fit: it looks at its potions each time and goes on, the target does not end')
+    # the trips to the shop do not renew its time: 15 minutes before one stair end the walk
+    _at, _w.now = [0.0], lambda: _at[0]
+    W.continuous_leg = lambda *a: _T.asyncio.sleep(0, (_at.__setitem__(0, _at[0] + 120), 'not fit for the stair')[1])
+    W.credit_supplies = lambda *a, **k: _T.asyncio.sleep(0, (_at.__setitem__(0, _at[0] + 330), ('foot', None, (50, 100)))[1])
+    eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), _at[0]),
+       ('not fit for the stair', 120 + 2 * 450), 'the shop is no progress')
 finally:
     W.continuous_leg, W.credit_supplies = _saved_leg
 

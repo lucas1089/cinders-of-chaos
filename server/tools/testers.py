@@ -2148,9 +2148,11 @@ class ExploreIO(JourneyIO):
             return False   # a monster on the stair: no step was sent. It keeps the way back it has and looks again
         if got[0] and start:
             here = await self.stair_landed(start)
-            if here:
+            if not here:
+                self.stair_home = None   # the step was sent and the floor is the same: a portal, or a stair that did not take it. The old way back is not known to lead there
+            else:
                 sent = self.now()
-                back = await self.stair_back(here, steps[-1], 'up' if here[2] > start[2] else 'down')
+                back = await self.stair_back(here, (start[0] + sum(s[0] for s in steps), start[1] + sum(s[1] for s in steps)), 'up' if here[2] > start[2] else 'down')
                 self.stair_home = back and {'stair': back, 'at': here, 'top': top}
                 await self.helper('foes', 'foes', 1.0)
                 self.stair_note('takes the stair %s -> %s: before %s; there %s; way back %s' % (start, here, before, self.stair_state(), back or 'not found'))
@@ -2191,14 +2193,13 @@ class ExploreIO(JourneyIO):
             await self.sleep(0.3)
         return None
 
-    async def stair_back(self, here, step, way):
-        """the floor change beside `here` that leads `way` ('up', 'down'): against the last step first"""
-        around = [(-step[0], -step[1])] + [(x, y) for x in (0, -1, 1) for y in (0, -1, 1) if (x, y) not in ((0, 0), (-step[0], -step[1]))]
-        for dx, dy in around:
-            tile = await self.helper('tile %d %d %d' % (here[0] + dx, here[1] + dy, here[2]), 'tile', 1.0)
-            if isinstance(tile, dict) and tile.get('change') == way:
-                return here[0] + dx, here[1] + dy, here[2]
-        return None
+    async def stair_back(self, here, trod, way):
+        """the other end of the stair just taken: the engine (Tile::queryDestination) puts it at the x, y of the tile it trod on, on the new floor. None for a
+        hole, which leaves the bot on that tile; another stair beside it is not taken for the way back"""
+        if here[:2] == trod or TWW.cheb(here, trod) > 1:
+            return None
+        tile = await self.helper('tile %d %d %d' % (trod[0], trod[1], here[2]), 'tile', 1.0)
+        return (trod[0], trod[1], here[2]) if isinstance(tile, dict) and tile.get('change') == way else None
 
     def life_left(self):
         """O1324: TC.life_left on the higher of the two damage windows and the potion it holds"""
