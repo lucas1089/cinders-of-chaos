@@ -1109,15 +1109,16 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
     return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
 
 
-def foot_last_flee(boxed, health_left, fight, lost=False):
+def foot_last_flee(boxed, health_left, fight, lost=False, own=False):
     """the foot campaign's last resort (it never flees by `!tester town` otherwise): 'boxed' when no step gets the bot out, 'potions'
     when a bot in a fight holds FOOT_POTIONS_LAST health potions or fewer, 'overrun' when it stepped back and still loses (overrun; `lost` True) or
-    the name of the rule (doomed, shield_lost); None. The flee is counted (flee_log) and the target ends"""
+    the name of the rule (doomed, shield_lost); None. The flee is counted (flee_log) and the target ends. `own` (O1308, a run on its own gold): no
+    'potions', it plays on with the Everfull as a player does; the other reasons stay"""
     if boxed:
         return 'boxed'
     if lost:
         return lost if isinstance(lost, str) else 'overrun'
-    if fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
+    if not own and fight and health_left is not None and health_left <= FOOT_POTIONS_LAST:
         return 'potions'
     return None
 

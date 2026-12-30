@@ -3536,6 +3536,10 @@ try:
 
     eq([_TC.hit_lately(100.0, *a) for a in ((95.0,), (89.0,), (None,), (95.0, 60.0), (95.0, 94.0))], [True, False, False, True, False],
        'no second last-resort flee without a hit since the first')
+    # O1308: on its own gold a lack of potions is no reason to flee; every other reason is as before
+    eq([_TC.foot_last_flee(*a, own=o) for o in (False, True) for a in (
+        (False, 10, True), (False, 0, True), (True, 0, True), (False, 0, True, True), (False, 0, True, 'doomed'), (False, 0, True, 'shield_lost'))],
+       ['potions', 'potions', 'boxed', 'overrun', 'doomed', 'shield_lost', None, None, 'boxed', 'overrun', 'doomed', 'shield_lost'], 'own gold: only potions goes')
 
     # PR #816 review: keep_alive on the foot campaign end to end
     class _KA:
@@ -3571,6 +3575,22 @@ try:
     _kb.hit_at, _kb.back_at = 349.5, None
     _kb.keep_alive(350.0)
     eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
+    # O1308: the same fight at 10 and at 0 potions, then a loss, without and with own gold
+    try:
+        for _own, _t0 in ((False, 400.0), (True, 700.0)):
+            W.OWN_GOLD[0] = _own
+            for _n, (_left, _why, _want) in enumerate(((10, None, None if _own else 'potions'), (0, None, None if _own else 'potions'),
+                                                       (10, 'doomed', 'doomed'), (10, 'shield_lost', 'shield_lost'), (10, True, 'overrun'))):
+                _at = _t0 + 50 * _n
+                _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, 60, _at - 0.5, {'potions': {'health': 266}}
+                _kb.potion_read = (_left, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
+                _kb.overrun_at, _kb.overrun_why = (_at, _why) if _why else (None, None)
+                _before = _said.count('!tester town')
+                _kb.keep_alive(_at)
+                eq((_said.count('!tester town') - _before, (_kb.last_resort or (0, None))[1]), (int(_want is not None), _want),
+                   'keep_alive, own gold %s, %d health potions, losing: %s' % (_own, _left, _why))
+    finally:
+        W.OWN_GOLD[0] = False
 finally:
     _T.TE.step_pause = _saved_pause
 

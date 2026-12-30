@@ -12625,7 +12625,8 @@ the player's starting gold, and test gold what the helper adds: 0.
 
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
-  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step.
+  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in,
+  overrun, doomed and shield lost stay. A death counts as in every run.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is

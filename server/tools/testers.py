@@ -4300,7 +4300,7 @@ class TesterBot(LT.Bot):
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
                                  fight and TC.hit_lately(now, self.hit_at, self.flee_log[-1][0] if self.flee_log else None),
-                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why) if continuous and not getattr(self, 'last_resort', None) else None
+                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
         if last:
             why = last
         if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
