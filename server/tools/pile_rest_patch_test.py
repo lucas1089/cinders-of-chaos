@@ -135,7 +135,7 @@ int main()
 	}
 	{	Case c(20, 45, 99, 100);
 		want(c.move(100, FLAG_NOLIMIT) == RETURNVALUE_NOERROR && units(c.to, 7) == 199, "99 + 100 far past it: 199, not " + std::to_string(units(c.to, 7))); }
-	{	Case c(30, 30, 60, 70); // the inbox (30 places), as a lost house and the mailbox fill it
+	{	Case c(30, 30, 60, 70); // the inbox (30 places), as a lost house fills it
 		want(c.move(70, FLAG_NOLIMIT) == RETURNVALUE_NOERROR && units(c.to, 7) == 130, "the 31st thing of an inbox: 130, not " + std::to_string(units(c.to, 7))); }
 	{	Case c(20, 20, 60, 70); // a part of the pile
 		want(c.move(50, DEFAULTS) == RETURNVALUE_NOERROR && units(c.to, 7) == 110 && units(c.from, 7) == 20, "50 of the 70: 110 there and 20 left"); }

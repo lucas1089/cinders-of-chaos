@@ -16354,9 +16354,10 @@ Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functio
 `Container::addThing` takes no index past the container's nominal size and says nothing. Moves without a limit (`FLAG_NOLIMIT`, the default of
 `item:moveTo`) can fill a container past that size. With the equal pile out there, 60 + 70 became 100, 30 were gone, and the move
 answered "done". Now the rest goes in wherever there is room; a container never refuses that. Within the nominal size nothing changes.
-Who could lose items this way: the Inbox button with an open depot locker, `item:moveTo` in a script without `FLAG_IGNOREAUTOSTACK`, and the
-moves of a lost house and of the mailbox into an inbox of more than 30 things. Not: moves by hand and loot by hand (only what the pile still
-takes is moved), a trade (joins no piles), a purchase from an NPC (`Game::internalAddItem` adds the rest wherever there is room).
+Who could lose items this way: the Inbox button with an open depot locker, `item:moveTo` in a script without `FLAG_IGNOREAUTOSTACK` (the loot
+filter's way back into a bag or a corpse too), and the things of a lost house, into an inbox of more than 30 things. Not: moves and loot by hand
+(past the nominal size only what the pile still takes is moved), a trade (joins no piles), a normal purchase from an NPC (`Game::internalAddItem`
+adds the rest wherever there is room), the mailbox (it takes parcels and letters only, and they do not stack).
 Test: `tools/pile_rest_patch_test.py` (`SRC_TREE=DIR` runs the real functions and counts every unit, job live-pair).
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
