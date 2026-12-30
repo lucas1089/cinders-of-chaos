@@ -12,6 +12,7 @@ import os
 import random
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time as _time
@@ -504,6 +505,21 @@ _said, _stop, _n, _ = _unique_bot(True, {'kills': 150, 'need': 150, 'why': 'x'})
 eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'its kill came without the piece: the run stops')
 _said, _stop, _n, _ = _unique_bot(False, dict(_fu, worn=False))
 eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, False, 0), 'without --need-unique it is only told')
+# end to end (QA of #1073): what the helper tells after kill 149, 150 and 151, played to the bot. A piece that fails at the 150th and comes at the 151st is no pass
+_lua = shutil.which('luajit') or shutil.which('lua5.3')
+if _lua is None:
+    print('testers_test: no Lua here, the end-to-end check of the first unique did not run')
+else:
+    _p = subprocess.run([_lua, 'tests/tester_helper_test.lua', 'unique'], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'), capture_output=True, text=True)
+    _cases = {c.split('\n', 1)[0]: [json.loads(r.split(' purse ', 1)[1])['first'] for r in c.split('\n') if ' purse ' in r] for c in _p.stdout.split('case ')[1:]}
+    eq({k: len(v) for k, v in _cases.items()}, {'normal': 3, 'create': 3, 'error': 3, 'wear': 3}, 'the helper told the four cases: ' + _p.stderr[-300:])
+    for _case, _firsts in _cases.items():
+        for _reads in (_firsts, _firsts[::2]):   # the purse is read every 10 s: the bot may see kill 149 and then 151
+            _said, _stop, _n, _ = _unique_bot(True, *_reads)
+            eq((_said.startswith('bot unique: ' if _case == 'normal' else 'bot unique FAIL: '), _said.count('\n'), _stop, _n),
+               (True, 1, _case != 'normal', int(_case != 'normal')), 'case %s, reads of kills %s: %s' % (_case, [f['kills'] for f in _reads], _said))
+_said, _stop, _n, _ = _unique_bot(True, dict(_fu, kill=151, kills=151))
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'a piece of any other kill is a failure')
 _asked, _ub.alive = [], True
 
 

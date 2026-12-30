@@ -5746,7 +5746,7 @@ end
 
 function T.countKill(player, p)
 	p.kills = p.kills + 1
-	if p.first and p.first.id then
+	if p.first then -- given, or failed: never a second try, so a failure cannot pass as a later kill's piece
 		return
 	end
 	local C, cfg = RetentionLootCore, ChaosRetentionLootConfig
@@ -5755,11 +5755,10 @@ function T.countKill(player, p)
 	if action == "count" then
 		player:setStorageValue(storage, raw)
 	elseif action == "give" then
-		p.first = T.handUnique(player, player:getSlotItem(CONST_SLOT_BACKPACK), C, cfg, true)
+		player:setStorageValue(storage, raw) -- the game's counter ends here, whatever becomes of the piece
+		local ok, got = pcall(T.handUnique, player, player:getSlotItem(CONST_SLOT_BACKPACK), C, cfg, true)
+		p.first = ok and got or {why = tostring(got)}
 		p.first.kill, p.first.secs, p.first.level = p.kills, os.time() - p.at, player:getLevel()
-		if p.first.id then
-			player:setStorageValue(storage, raw)
-		end
 	else
 		p.first = {why = "the rule gives none at level " .. player:getLevel()}
 	end

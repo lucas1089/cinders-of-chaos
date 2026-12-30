@@ -1272,7 +1272,7 @@ def unique_line(name, cls, first):
     kills, need = first.get('kills') or 0, first.get('need') or 150
     if not first.get('id') and kills < need:
         return None
-    good = bool(first.get('id') and first.get('worn'))
+    good = bool(first.get('id') and first.get('worn') and first.get('kill') == need)
     text = '%s, %s, %s' % (name, cls, unique_text(first))
     text = re.sub(r"[^\w '.,:;()-]", '?', re.sub(':{2,}', ':', text))[:300]
     return ('bot unique: ' if good else 'bot unique FAIL: ') + text, good

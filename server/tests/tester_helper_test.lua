@@ -3,6 +3,7 @@
 -- "Tester bots"): the pure rules (eligibility, anomalies, JSON, commands) and the engine file against a mocked engine.
 -- The safety proof: a real player, a player named like a tester without the storage, and a player with the storage
 -- but another name are never targeted, teleported, given items, answered or logged; their words go on (return true).
+UNIQUE_ONLY = arg and arg[1] == "unique"
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -592,6 +593,31 @@ do
 			bad.addItemEx = function() return 9 end
 			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
 			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			-- the 150th kill and a piece the server cannot make, or refuses to put on: one failure, no second try. `lua tests/tester_helper_test.lua unique`
+			-- prints what the bot reads after kill 149, 150 and 151 (testers_test.py plays it to the bot)
+			local create = Game.createItem
+			for _, case in ipairs({"normal", "create", "error", "wear"}) do
+				local q, _, _, st = hunter("Tester Q" .. case, "Warrior", 15, 8602, 2525, true)
+				local wear, n = q.addItemEx, 60
+				Game.createItem = function(id)
+					if n == 150 and case == "create" then return nil end
+					if n == 150 and case == "error" then error("no such item") end
+					return create(id)
+				end
+				q.addItemEx = function(...) if n == 150 and case == "wear" then return 9 end return wear(...) end
+				if UNIQUE_ONLY then io.stdout:write("case ", case, "\n") end
+				for _ = 1, 91 do
+					n = n + 1
+					ChaosRetentionLoot.finish({}, nil, q)
+					if UNIQUE_ONLY and n >= 149 then io.stdout:write(H.encode("purse", T.purseTold(q)), "\n") end
+				end
+				local first = T.purseTold(q).first
+				eq(first.kills .. "," .. first.kill .. "," .. st[key], "151,150,1000000", case .. ": the count goes on, the one try was at the 150th")
+				eq(first.worn == true, case == "normal", case .. ": worn only when all went well")
+				check(case == "normal" or type(first.why) == "string", case .. ": the reason is told")
+			end
+			Game.createItem = create
+			if UNIQUE_ONLY then os.exit(0) end
 			local other = {getName = function() return "A Player" end, setStorageValue = function() error("touched") end, getStorageValue = function() error("touched") end}
 			ChaosRetentionLoot.finish({}, nil, other)
 			Player, ChaosRetentionLoot, T.killsWatched, T.purseWatched, T.purse, T.goldWraps = make, savedRL, nil, nil, {}, nil
