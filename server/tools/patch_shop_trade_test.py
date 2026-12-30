@@ -80,7 +80,7 @@ end
 local FAULT, STEP, MODE = 0, 0, "refuse"
 local function ok(partly)
 	STEP = STEP + 1
-	if STEP ~= FAULT then return true end
+	if STEP ~= FAULT and not (type(MODE) == "number" and FAULT > 0 and STEP == FAULT + MODE) then return true end
 	return false, partly and MODE == "part"
 end
 local pack, floor, worn, cap, gold, bank, store, texts, made, inbox
@@ -150,7 +150,7 @@ local function purse() local k = 0 if COINS then for id, worth in pairs(WORTH) d
 local tile, DROP = 0, 0 -- gold on the floor; how much of a change or of a payment finds no room
 local function drop(k) k = math.min(DROP, k) gold, tile = gold - k, tile + k end
 local p = {getId = function() return 5 end, getName = function() return "x" end, getMoney = function() return gold + purse() end, getBankBalance = function() return bank end,
-	setBankBalance = function(_, k) bank = k return true end, getTotalMoney = function() return gold + purse() + bank end,
+	setBankBalance = function(_, k) if not ok() then return nil end bank = k return true end, getTotalMoney = function() return gold + purse() + bank end,
 	addMoney = function(_, k) if not ok() then return nil end gold = gold + k drop(k) return true end,
 	removeTotalMoney = function(_, k)
 		if not ok() or k > gold + purse() + bank then return false end
@@ -223,20 +223,37 @@ local function faults(what, fresh, trade)
 end
 -- all a player owns, on the floor too: money, coins, and the goods at the price of the trade
 local function fortune(id, price)
-	local function has(what) return count(what) + onFloor(what) end
+	local function has(what) local k = count(what) + onFloor(what) for _, x in ipairs(inbox) do if x.id == what then k = k + x.count end end return k end
 	return gold + bank + tile + math.max(0, store[48078] or 0) + has(50) + has(id) * price
+end
+-- One refusal: what a player owns is the same, always, and the log is silent or tells of the inbox. Two refusals (the trade itself finds no
+-- room and one step fails as well, or two steps fail): a list of its own, counted, with the size of the difference; one without
+-- a word in the log is a failure
+local DOUBLE = {["no room, one step"] = {}, ["two steps"] = {}}
+local function judge(got, was, k, name, noRoom)
+	local kind = type(MODE) == "number" and "two steps" or noRoom and "no room, one step"
+	if k == 0 or not kind then is(got, was, name .. ": the whole") is(#LOG == 0 or #inbox > 0, true, name .. ": log " .. tostring(LOG[1])) return end
+	local row = DOUBLE[kind] row[#row + 1] = got - was
+	is(got == was or #LOG > 0, true, name .. ": " .. kind .. ", " .. (got - was) .. " gold and no word in the log")
+end
+local function doubles()
+	for _, kind in ipairs({"no room, one step", "two steps"}) do
+		local more, less, top, low = 0, 0, 0, 0
+		for _, d in ipairs(DOUBLE[kind]) do if d > 0 then more = more + 1 elseif d < 0 then less = less + 1 end top, low = math.max(top, d), math.min(low, d) end
+		realPrint(string.format("two refusals (%s): %d cases, %d above (at most %d), %d below (at most %d), each in the log", kind, #DOUBLE[kind], more, top, less, -low))
+	end
 end
 -- the trade with every step refused in turn, and with every size of a change that finds no room: nothing is made and nothing is lost
 local function whole(what, fresh, trade, id, price)
 	for _, size in ipairs({0, 1, 30, 1e9}) do
-		for _, mode in ipairs({"refuse", "part"}) do
-			local k, runs = 0, 0
+		for _, mode in ipairs({"refuse", "part", 1, 2, 3, 4, 5, 6, 7, 8}) do
+			local k, runs, noRoom = 0, 0, nil
 			while k <= runs do
 				MODE, FAULT, DROP = mode, 0, size fresh() local was, had = fortune(id, price), count(id) + onFloor(id)
 				FAULT, STEP = k, 0 local gone = trade() FAULT, DROP = 0, 0
-				if k == 0 then runs = STEP end
+				if k == 0 then runs, noRoom = STEP, not gone end
 				local name = string.format("%s, change %d, %s %d of %d", what, size, mode, k, runs)
-				if WANT_DONE or k == 0 or #LOG == 0 then is(fortune(id, price), was, name .. ": the whole") is(#LOG, 0, name .. ": log") end -- else two refusals: the log tells
+				judge(fortune(id, price), was, k, name, noRoom)
 				if not gone and #LOG == 0 then is(count(id) + onFloor(id), had, name .. ": the goods") end
 				if k == 0 then is(gone, WANT_DONE, name .. ": the answer") end
 				k = k + 1
@@ -378,7 +395,7 @@ back(function() for _ = 1, 20 do into(pack, thing(70)) end worn.items[10] = thin
 back(function() worn.items[6] = thing(7) worn.items[6].parent = worn end, function() cap, worn.items[3] = 0, nil end) is(#inbox, 1, "no bag at all: the inbox") is(#LOG, 1, "the server log says it")
 -- an undoing that fails too is written down
 new({}, 1000) local add0, bank0, put0 = p.addItemEx, p.setBankBalance, ChaosShopTrade.put p.addItemEx = function() return 1 end p.setBankBalance = function() return nil end ChaosShopTrade.put = function() return false end
-is(buy(7, 1), false, "nothing works") is(#LOG, 1, "the server log says it") ChaosShopTrade.put = put0
+local money0 = p.addMoney p.addMoney = function() return nil end new({}, 1000) is(buy(7, 1), false, "nothing works") is(#LOG, 1, "the server log says it") p.addMoney, ChaosShopTrade.put = money0, put0
 new({}, 1000) p.setBankBalance = bank0 ChaosShopTrade.put = function() return false end is(buy(7, 1), false, "the coins find no place") is(gold .. " " .. bank, "950 50", "the rest goes to the bank") is(#LOG, 0, "in full") p.addItemEx, ChaosShopTrade.put = add0, put0
 -- a purse of coins that are items: the change is in the bags at the end, never on the floor, and an undone purchase gives back the same coins
 use("gold") COINS = true
@@ -387,15 +404,15 @@ local bought, undone = 0, 0
 for p1, coins in ipairs({{[103] = 10}, {[103] = 1}, {[101] = 60, [102] = 90, [103] = 10}, {[101] = 130, [102] = 2}, {[101] = 7, bank = 5000}, {[104] = 1}}) do
 	for p2, lack in ipairs({{}, {fill = 0}, {fill = 1}, {cap = 10}, {cap = -500}}) do
 		for p3, want in ipairs({{7, 1, 50}, {7, 3, 50}, {8, 90, 3}, {7, 19, 50}, {7, 3, 50, true}}) do
-			for _, mode in ipairs({"refuse", "part"}) do
-				local k, runs = 0, 0
+			for _, mode in ipairs({"refuse", "part", 1, 2, 3, 4, 5, 6, 7, 8}) do
+				local k, runs, noRoom = 0, 0, nil
 				while k <= runs do
 					local held = {} for c, u in pairs(coins) do if c ~= "bank" then held[c] = u end end
 					MODE, FAULT = mode, 0 new(held, nil, {fill = lack.fill, cap = lack.cap, bank = coins.bank})
 					local was, before, had = owned(want[3], want[1]), books(), count(want[1])
-					FAULT, STEP = k, 0 local gone = buy(want[1], want[2], want[4]) FAULT = 0 if k == 0 then runs = STEP end
+					FAULT, STEP = k, 0 local gone = buy(want[1], want[2], want[4]) FAULT = 0 if k == 0 then runs, noRoom = STEP, not gone end
 					local name = string.format("coins %d %d %d, %s %d of %d", p1, p2, p3, mode, k, runs)
-					if #LOG == 0 then is(owned(want[3], want[1]), was, name .. ": the whole") end
+					judge(owned(want[3], want[1]), was, k, name, noRoom)
 					is(#floor.items, 0, name .. ": floor") is(k > 0 or #LOG == 0, true, name .. ": log")
 					if gone then bought = bought + 1 else undone = undone + 1 if #LOG == 0 and not coins.bank and k == 0 then is(books(), before, name .. ": the same coins") end end
 					k = k + 1
@@ -412,7 +429,7 @@ COINS = false new({})
 is(pcall(window.sell, nil, 7, 0, 1), true, "the player is gone: no error")
 window = nil is(ChaosShopTrade.open(5, {}, nil, "none"), false, "no such style: closed") is(ChaosShopTrade.open(5, {}, {code = "X"}, "town"), false, "no currency: closed") is(window, nil, "no window")
 dofile(DATA .. "/npc/scripts/dead.lua") talk(5) is(type(window), "table", "a script without functions is left alone")
-print(#bad == 0 and "ok " .. n or table.concat(bad, "\n"))
+doubles() realPrint(#bad == 0 and "ok " .. n or #bad .. " of " .. n .. " checks differ\n" .. table.concat(bad, "\n"))
 """
 failures = []
 
@@ -482,8 +499,8 @@ check(after['dead'] == DEAD and after['talk'] == OTHERS['talk'], 'the others are
 luas = [x for x in ('luajit', 'lua5.3') if testskip.which(x)]
 for lua in luas:
     got = play(lua, data)
-    check(got.startswith('ok'), '%s: %s' % (lua, got[:4000]))
-    print(lua, got[:60])
+    check(any(x.startswith('ok ') for x in got.splitlines()), '%s: %s' % (lua, got[:4000]))
+    print(lua, got[:400])
 for step in order:   # the second pass
     code, out = tool(data, name={'npccurrency': CURRENCY_TOOL, 'shoptrade': TOOL}[step])
     check(code == 0 and read_all(data) == after, 'second pass, %s: nothing changes: %s' % (step, out))

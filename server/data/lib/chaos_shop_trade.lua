@@ -449,8 +449,7 @@ local function charge(player, spec, n)
 		end
 		local function back(owed) -- the bank gets what it paid, the player the rest in coins
 			local fromBank = math.min(owed, bank - player:getBankBalance())
-			if fromBank > 0 then
-				player:setBankBalance(player:getBankBalance() + fromBank)
+			if fromBank > 0 and player:setBankBalance(player:getBankBalance() + fromBank) == true then
 				owed = owed - fromBank
 			end
 			give(player, owed)
