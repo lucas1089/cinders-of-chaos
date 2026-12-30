@@ -19,6 +19,7 @@
 #                login, or the run stops at once with an error (O1303, testers.py --need-unique);
 #                2 to 6: every bot must wear the whole set of its act and class (O1307, --need-kit; tester_helper_core.lua H.ACT_KITS)
 #   LT_OWN_GOLD  1 with LT_STORY_ACT=1 (O1308): no test gold and no test potions, no Gambler; the bots start with what the prologue leaves a player
+#                The first unique comes at its 150th kill, 60 counted for the prologue: a line "bot unique: ..." tells it, and a bot without it then stops the run;
 #   LT_OWN_LOOT  1 with LT_OWN_GOLD=1: the bots set their loot filter to Autoloot for every item; without it the filter stays the game's default
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
 #                queued at one NPC in run 50917783128)
@@ -164,7 +165,7 @@ if [ "${LT_OWN_GOLD:-}" = 1 ]; then args+=(--own-gold); if [ "${LT_OWN_LOOT:-}" 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 # the login lines go to the job log as they are written, nothing else of the console does (its secrets are cut only at the end)
 : > "$WORK/testers.out"
-tail -n +1 -f "$WORK/testers.out" > >(grep --line-buffered -E '^bot login( FAIL)?: ') 2> /dev/null &
+tail -n +1 -f "$WORK/testers.out" > >(grep --line-buffered -E '^bot (login|unique)( FAIL)?: ') 2> /dev/null &
 LOGPID=$!
 rc=0
 (
@@ -201,7 +202,7 @@ fi
 if [ "$rc" = 7 ]; then   # testers.py NO_UNIQUE_EXIT
   why="Act I: a bot does not hold its first unique"
   if [ "${LT_STORY_ACT:-}" != 1 ]; then why="Act ${LT_STORY_ACT:-?}: a bot does not wear the whole set of its act"; fi
-  echo "::error::$why, so the run stopped early. $(grep -m 1 '^bot login FAIL: ' "$WORK/testers.out" || true)"
+  echo "::error::$why, so the run stopped early. $(grep -m 1 -E '^bot (login|unique) FAIL: ' "$WORK/testers.out" || true)"
   exit 1
 fi
 if [ "$rc" != 0 ]; then

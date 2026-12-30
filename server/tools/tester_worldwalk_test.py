@@ -2196,12 +2196,34 @@ try:
     eq([_k[k] for k in ('loot', 'auto', 'sales', 'cache', 'goals', 'other', 'potions', 'costs', 'left')], [5936, 5936, 138, 6947, 1925, 0, 20190, 0, 56], 'the counter is in one book, not in two')
     ok(W.own_text(_k).startswith("loot filter: the game's default; start 5300, coins looted 5936, loot sold 138") and 'Embercache 6947, goals 1925, other income 0' in W.own_text(_k), W.own_text(_k))
     W.OWN_LOOT[0] = True
+    # QA of #1073: the balance and what made it are one read, and the end stock is the same one
+    _q = SimpleNamespace(own_npc={'doses': [60, 40]})
+    _t1 = {'start': 5300, 'gold': 15902, 'hp': 61, 'mp': 5, 'at': 1000, 'by': [['autoloot', 6046, 0], ['loot_buyer', 193, 0], ['embercache', 7163, 0], ['goals', 1900, 0], ['modules', 0, 4700]], 'flask': {}}
+    _t2 = dict(_t1, gold=16003, hp=60, at=1010, by=[['autoloot', 6147, 0]] + _t1['by'][1:], first={'kills': 151, 'need': 150, 'id': 8601, 'name': 'Hatchet', 'worn': True, 'kill': 150, 'secs': 510, 'level': 23})
+    W.own_told(_q, _t1), W.own_told(_q, _t2, 1), W.own_told(_q, {'err': 'x'}, 2), W.own_told(_q, None, 3)
+    _qb = W.own_books(_q)
+    eq((_qb['left'], W.own_stock(_q)), (16003, {'hp': 60, 'mp': 5, 'gold': 16003}), 'the last read is the balance of both')
+    eq(_qb['start'] + sum(_qb[k] for k in ('loot', 'sales', 'stages', 'act', 'cache', 'goals', 'other')) - sum(_qb[k] for k in ('potions', 'gear', 'costs')), W.own_stock(_q)['gold'], 'the ledger closes on the end stock')
+    eq(_qb['loot'], _qb['auto'], 'and no coin is left over between two reads')
+    ok('left 16003 (balance and ledger read together at ' in W.own_text(_qb) and 'First unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand. ' in W.own_text(_qb), W.own_text(_qb))
+    eq([W.unique_line('Tester Aa', 'Warrior', f) for f in (None, {'kills': 149, 'need': 150}, _t2['first'], dict(_t2['first'], worn=False, why='not worn: 9'), {'kills': 150, 'need': 150, 'why': 'no list'})],
+       [None, None, ('bot unique: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand', True),
+        ('bot unique FAIL: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, NOT in the hand: not worn: 9', False),
+        ('bot unique FAIL: Tester Aa, Warrior, NO first unique after 150 of 150 kills: no list', False)], 'nothing before its kill, then in the hand or a failure')
+    _tg = W.test_gold(4800, {'gold': 0, 'kitGold': 500})
+    eq((_tg['total'], _tg['setup'], _tg['kit'], W.gold_text(_tg)), (0, 0, 0, "player's starting gold: 4,800 of the prologue + 500 of the kit; test gold: 0"), "the prologue's pay is no test gold")
+    eq(W.test_gold(4800, {'gold': 19500, 'kitGold': 500})['total'], 19500, 'what the helper adds still is')
+    eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, {'later': 150, 'from': 60}, True),
+       ('bot login: Tester Aa, Warrior, level 15, hand: jagged sword (item 8602), expected unique: at kill 150, 60 counted for the prologue', True), 'the login asks for no weapon')
+    eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, None, True)[1], False, 'a helper that tells nothing still fails')
     ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
     ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
 finally:
     W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
 eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
+eq(W.test_gold(61725, {'gold': 19990, 'kitGold': 10}), {'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}, 'every other run: as before')
+eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602}, {'later': 150, 'from': 60}, True)[1], False, 'every other run: the weapon at the login')
 
 # O1266: potions drunk while the window is open are no failed delivery: the gold tells
 _b = lambda gold: {'bank': gold, 'money': 0}

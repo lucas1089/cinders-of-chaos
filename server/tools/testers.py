@@ -3197,12 +3197,46 @@ class TesterBot(LT.Bot):
                 pause = min(120, pause * 2)  # the server is down or restarting: try again, slower each time
             await asyncio.sleep(pause * (0.5 + random.random()))
 
+    def own_purse(self, data):
+        """O1308: the helper's balance and ledger of one moment; the last one is the report's"""
+        TWW.own_told(self, data)
+        self.purse_n = getattr(self, 'purse_n', 0) + 1
+        self.own_unique(data.get('first'))
+
+    def own_unique(self, first):
+        """O1308: one console line when the first unique came at its kill; with --need-unique a bot whose kill came and whose hand does not hold it stops the run"""
+        told = None if getattr(self, 'unique_said', False) else TWW.unique_line(self.name, self.cls, first)
+        if told is None:
+            return
+        self.unique_said = True
+        print(told[0], flush=True)
+        self.results.log(self, 'do', TWW.unique_text(first))
+        if not told[1] and getattr(self.args, 'need_unique', False):
+            self.results.d['no_unique'] = self.results.d.get('no_unique', 0) + 1
+            if getattr(self, 'clock', None) is not None:
+                self.clock['stop'] = True
+
+    async def own_last(self):
+        """O1308: the last read of the run, just before the logout"""
+        seen = getattr(self, 'purse_n', 0)
+        try:
+            self.say('!tester purse')
+            for _ in range(OWN_LAST_WAIT * 10):
+                if getattr(self, 'purse_n', 0) > seen or not self.alive:
+                    break
+                await asyncio.sleep(0.1)
+        except (ConnectionError, OSError):
+            pass
+
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
         lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
         if TWW.OWN_LOOT[0] and lf and self.conn and not getattr(self, 'own_filter', False):   # the loot filter's window of a player who sells its loot; the character keeps it
             self.own_filter = True
             self.conn.send(b'\x32' + bytes([lf]) + LT.string(json.dumps(TWW.OWN_FILTER)))
+        if now >= getattr(self, 'purse_at', 0):   # a run cut short still has a read of its last seconds
+            self.purse_at = now + OWN_PURSE_EVERY
+            self.say('!tester purse')
         read, tally = getattr(self, 'own_read', None), getattr(self, 'tally', None) or {}
         pots = (self.helper.get('info') or {}).get('potions') or {}
         if read and now >= getattr(self, 'flask_at', 0) and any(
@@ -3297,6 +3331,8 @@ class TesterBot(LT.Bot):
             self.say(self.args.after_login)
         try:
             await self.act(clock)
+            if TWW.OWN_GOLD[0] and self.alive and not self.died:
+                await self.own_last()
         finally:
             ONLINE.pop(self.cid, None)
             if self.walking():   # O804: a logout leaves the party; the engine passes the lead to the first member
@@ -3703,6 +3739,10 @@ class TesterBot(LT.Bot):
                 self.results.helper_answer('late')
                 return
             self.helper[hk] = data
+            if hk == 'purse':
+                self.own_purse(data)
+            elif hk == 'count' and TWW.OWN_GOLD[0] and isinstance(data.get('purse'), dict):
+                self.own_unique(data['purse'].get('first'))
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
                 self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data, self.falling_back)   # O1266
@@ -11373,7 +11413,7 @@ def worldwalk_end(bots, results):
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
-            extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
+            extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
             extra['own_gold'] = TWW.own_books(bot) if TWW.OWN_GOLD[0] else None
@@ -11387,6 +11427,7 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
+OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 5   # O1308: seconds between two reads of the purse, and the longest wait for the last one
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
 NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one

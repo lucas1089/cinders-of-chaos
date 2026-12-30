@@ -4,6 +4,7 @@ anomaly rules, the texts the bots read, the server log parsing and the report, t
 rows and the cleanup that deletes only testers by exact ids, a bot's reading of health, death and shop packets.
 
 Run: python3 -I server/tools/testers_test.py (standard library only; no database, no server)."""
+import asyncio
 import contextlib
 import io
 import json
@@ -468,10 +469,10 @@ _asked = []
 _fb.say, _fb.tally, _fb.own_read = _asked.append, {'potion:health': 12, 'potion:mana': 3}, (10, 5, 2, 3)
 _fb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
 _fb.own_flask(100), _fb.own_flask(101)
-eq(_asked, ['!tester info'], 'ten health potions drunk since the read: the helper names the next one, asked once in 5 s')
+eq(_asked, ['!tester purse', '!tester info'], 'ten health potions drunk since the read: the helper names the next one, asked once in 5 s')
 _fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
 _fb.own_flask(110)
-eq(len(_asked), 1, 'on the Everfull it asks no more')
+eq(_asked.count('!tester info'), 1, 'on the Everfull it asks no more')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)
@@ -480,6 +481,41 @@ T.TWW.OWN_LOOT[0] = True
 _fb.own_flask(125), _fb.own_flask(130)
 T.TWW.OWN_LOOT[0] = False
 eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
+# O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
+def _unique_bot(need, *firsts):
+    args, res1 = A(), T.Results(1)
+    args.need_unique = need
+    b = T.TesterBot(9, dict(bot), args, 1, res1, {'rotation': [], 'heal': None})
+    b.clock = {'stop': False}
+    T.TWW.OWN_GOLD[0] = True
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            for f in firsts:
+                b.on_text('[tester-helper] purse ' + json.dumps({'start': 5300, 'gold': 77, 'hp': 1, 'mp': 2, 'at': 9, 'by': [], 'flask': {}, 'first': f}))
+    finally:
+        T.TWW.OWN_GOLD[0] = False
+    return said.getvalue(), b.clock['stop'], res1.d.get('no_unique', 0), b
+
+
+_fu = {'kills': 150, 'need': 150, 'id': 8601, 'name': 'Hatchet', 'worn': True, 'kill': 150, 'secs': 60, 'level': 20}
+_said, _stop, _n, _ub = _unique_bot(True, {'kills': 149, 'need': 150}, _fu, dict(_fu, kills=151))
+eq((_said.startswith('bot unique: '), _said.count('\n'), _stop, _n, T.TWW.own_stock(_ub)), (True, 1, False, 0, {'hp': 1, 'mp': 2, 'gold': 77}), 'told once, at its kill, and the run goes on')
+_said, _stop, _n, _ = _unique_bot(True, {'kills': 150, 'need': 150, 'why': 'x'})
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'its kill came without the piece: the run stops')
+_said, _stop, _n, _ = _unique_bot(False, dict(_fu, worn=False))
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, False, 0), 'without --need-unique it is only told')
+_asked, _ub.alive = [], True
+
+
+def _answer(text):
+    _asked.append(text)
+    _ub.own_purse({'start': 1, 'gold': 5, 'hp': 0, 'mp': 0, 'by': [], 'at': 10})
+
+
+_ub.say = _answer
+asyncio.run(_ub.own_last())
+eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse'], 5), 'the last read is the one before the logout')
+
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
 eq(('complete: yes' in _said, _stop, _n), (True, False, 0), 'the whole set of the act: the run goes on')
@@ -1000,7 +1036,6 @@ eq(k.npc_spoke, True, 'its speech is an answer')
 k.shop_npc = None
 
 # ---------------------------------------------------------------- first live run: what is expected in play (O262)
-import asyncio  # noqa: E402
 r5 = T.Results(1)
 q = T.TesterBot(3, dict(bot), A(), 1, r5, {'rotation': [], 'heal': heal})
 q.conn, q.cid = C(), 0x10000003

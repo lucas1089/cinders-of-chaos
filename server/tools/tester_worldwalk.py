@@ -1252,6 +1252,44 @@ def own_move(held, gold, dry, now, line):
     return 'hunt'
 
 
+def own_told(bot, told, gold=None):
+    """one answer of the helper's T.purseTold: the balance and all that made it, of the same moment. The last one is the report's; never half of one and half of another"""
+    if isinstance(told, dict) and not told.get('err'):
+        bot.purse, bot.purse_now = told, told.get('gold', gold)
+    elif gold is not None and not getattr(bot, 'purse', None):
+        bot.purse_now = gold
+
+
+def own_stock(bot):
+    """{hp, mp, gold} of the last own_told, the `end_stock` of a run on its own gold: the same read as own_books"""
+    told = getattr(bot, 'purse', None) or {}
+    return {k: told.get(k) for k in ('hp', 'mp', 'gold')} if 'gold' in told else None
+
+
+def unique_line(name, cls, first):
+    """the first unique of a run on its own gold (T.countKill) -> (line, good), or None while its kill has not come. Not good: the kill came and the piece is not in the hand"""
+    first = first if isinstance(first, dict) else {}
+    kills, need = first.get('kills') or 0, first.get('need') or 150
+    if not first.get('id') and kills < need:
+        return None
+    good = bool(first.get('id') and first.get('worn'))
+    text = '%s, %s, %s' % (name, cls, unique_text(first))
+    text = re.sub(r"[^\w '.,:;()-]", '?', re.sub(':{2,}', ':', text))[:300]
+    return ('bot unique: ' if good else 'bot unique FAIL: ') + text, good
+
+
+def unique_text(first):
+    """the first unique as the reports print it"""
+    first = first or {}
+    if first.get('id'):
+        return 'first unique %s (item %s) at kill %s, minute %.1f, level %s, %s' % (
+            first.get('name'), first['id'], first.get('kill'), (first.get('secs') or 0) / 60, first.get('level'), 'in the hand' if first.get('worn') else 'NOT in the hand: %s' % first.get('why'))
+    kills, need = first.get('kills') or 0, first.get('need') or 150
+    if kills < need:
+        return 'first unique not yet: %d of %d kills' % (kills, need)
+    return 'NO first unique after %d of %d kills: %s' % (kills, need, first.get('why') or 'the helper gave none')
+
+
 def own_note(bot, held, gold, now):
     """the times without a potion and without the gold for one: bot.broke = [{'at', 'until', 'level', 'gold'}], from one bag read to the next"""
     rows = bot.__dict__.setdefault('broke', [])
@@ -1276,7 +1314,7 @@ def own_books(bot):
     npc = getattr(bot, 'own_npc', None) or {}
     out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
-           'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
+           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
         if name in ('autoloot', 'autosell'):
@@ -1315,9 +1353,10 @@ def own_text(b):
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
-            'left %d%s. Everfull drinks: %d health, %d mana. %s. Pieces sold for more than 5,000: %s. %s') % (
+            'left %d%s%s. Everfull drinks: %d health, %d mana. %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
-        ' (%s)' % ', '.join(b['names']) if b.get('names') else '', flask.get('health', 0), flask.get('mana', 0), broke,
+        ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
+        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND)
 
 
@@ -2268,7 +2307,7 @@ async def potion_stock(io, record, stage):
     bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}
     bot.health_strong = counts.get(potion_tier('health', getattr(bot, 'level', None))[1], 0)   # those of its level: story_health
     if OWN_GOLD[0]:
-        bot.purse, bot.purse_now = answer.get('purse') or getattr(bot, 'purse', None), gold_of(record[stage + '_bag'])
+        own_told(bot, answer.get('purse'), gold_of(record[stage + '_bag']))
         bot.own_dear = [tuple(r) for r in answer.get('dear') or [] if isinstance(r, list) and len(r) == 4]
         mana, tally = sum(counts.get(i, 0) for i in ids['mana']), getattr(bot, 'tally', None) or {}
         bot.own_read = health, mana, tally.get('potion:health', 0), tally.get('potion:mana', 0)   # testers.py own_flask
@@ -3655,11 +3694,15 @@ def test_gold(setup, supply):
     s = supply if isinstance(supply, dict) else {}
     out = {'setup': int(setup or 0), 'helper': s.get('gold'), 'kit': s.get('kitGold')}
     out['total'] = out['setup'] + int(s.get('gold') or 0) + int(s.get('kitGold') or 0)
+    if OWN_GOLD[0]:   # O1308: the prologue's pay and the kit are what every player has; only what the helper adds would be test gold
+        out = {'start': {'prologue': out['setup'], 'kit': out['kit']}, 'setup': 0, 'helper': out['helper'], 'kit': 0, 'total': int(s.get('gold') or 0)}
     return out
 
 
 def start_weapon_text(w, stats=None):
     """the weapon the helper put in the hand of a story bot of Act I (tester_helper.lua T.firstUnique), for the log and the report"""
+    if w.get('later'):
+        return 'starts with the weapon of the kit; the first unique comes at kill %s, %s counted for the prologue' % (w['later'], w.get('from'))
     if not w.get('name'):
         return 'starts without the first unique: %s' % w.get('why')
     base = (stats or {}).get(w.get('id')) or {}
@@ -3696,6 +3739,8 @@ def login_line(name, cls, level, hand, weapon, need, kit=None, need_kit=False):
     good = bool(hand and hand.get('unique') and weapon.get('name') and hand.get('id') == weapon.get('id'))
     if weapon.get('name'):
         want = 'expected unique: %s' % ('yes' if good else 'NO, it should be %s (item %s)' % (weapon['name'], weapon.get('id')))
+    elif weapon.get('later') and OWN_GOLD[0]:   # O1308: asked for at that kill, not at the login (testers.py own_unique)
+        good, want = True, 'expected unique: at kill %s, %s counted for the prologue' % (weapon['later'], weapon.get('from'))
     elif weapon or need:
         want = 'expected unique: NO, %s' % (weapon.get('why') or 'the helper named none')
     else:
@@ -3713,6 +3758,9 @@ def gold_text(g):
     """a test_gold as the reports print it"""
     if not isinstance(g, dict):
         return ''
+    if isinstance(g.get('start'), dict):
+        return "player's starting gold: %s of the prologue + %s of the kit; test gold: %s" % (
+            *('?' if g['start'].get(k) is None else format(g['start'][k], ',') for k in ('prologue', 'kit')), g.get('total'))
     return '%s (%s setup, %s helper, %s kit)' % tuple('?' if g.get(k) is None else g[k] for k in ('total', 'setup', 'helper', 'kit'))
 
 
@@ -5240,7 +5288,7 @@ def report_lines(state, server_errors=0):
         if v.get('xp'):
             out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
         if v.get('test_gold'):
-            out.append('test gold of %s, given and not earned: %s' % (b, gold_text(v['test_gold'])))
+            out.append(('gold of %s at the start: %s' if v['test_gold'].get('start') else 'test gold of %s, given and not earned: %s') % (b, gold_text(v['test_gold'])))
         if v.get('own_gold'):
             out.append('own gold of %s: %s' % (b, own_text(v['own_gold'])))
         if v.get('start_weapon'):

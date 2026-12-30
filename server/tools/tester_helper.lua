@@ -5651,9 +5651,19 @@ function T.firstUnique(player, bag)
 	if not C or not cfg or not cfg.firstUnique or not ChaosUniqueByName or not ChaosMakeUnique then
 		return {why = "no first unique on this server"}
 	end
+	if H.ownGold() then -- only at the kill that earns it (T.countKill): the prologue's kills are in the game's counter
+		player:setStorageValue(cfg.firstUnique.storage, H.PROLOGUE_KILLS)
+		return {later = tonumber(cfg.firstUnique.kills) or 150, from = H.PROLOGUE_KILLS}
+	end
 	if C.firstUniqueStep(cfg, (tonumber(cfg.firstUnique.kills) or 150) - 1, player:getLevel(), false) ~= "give" then
 		return {why = "the rule gives none at level " .. player:getLevel()}
 	end
+	return T.handUnique(player, bag, C, cfg)
+end
+
+-- the piece the game's list gives this character, made and put in its hand. `late`: in the middle of a hunt, where a full bag may refuse the old
+-- weapon: it is left behind then, as a player leaves it in the corpse
+function T.handUnique(player, bag, C, cfg, late)
 	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
 	local item = entry and Game.createItem(entry.id, 1)
 	if not item then
@@ -5669,7 +5679,12 @@ function T.firstUnique(player, bag)
 			break
 		end
 	end
-	if old and (not bag or old:moveTo(bag) == false) then
+	local stays = old and (not bag or old:moveTo(bag) == false)
+	if stays and late then
+		old:remove()
+		stays = false
+	end
+	if stays then
 		out.why = "the kit weapon stayed in the hand"
 	else
 		local rv = player:addItemEx(item, false, slot)
@@ -5691,7 +5706,8 @@ function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}}
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
+	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
 		return
 	end
@@ -5706,6 +5722,50 @@ function T.purseOpen(player)
 	end
 end
 
+-- the game's first unique for a bot on its own gold. retention_loot.lua counts every kill whose corpse is the character's in RL.finish and leaves
+-- testers out; the same call counts here, on the game's own storage, by its own rule (firstUniqueStep) and list (pickUnique)
+function T.watchKills()
+	local RL = rawget(_G, "ChaosRetentionLoot")
+	if T.killsWatched or not RL or not RL.finish then
+		return
+	end
+	T.killsWatched = true
+	local finish = RL.finish
+	function RL.finish(state, monster, owner, ...)
+		finish(state, monster, owner, ...)
+		local p = state and owner and T.purse[owner:getName()]
+		if p then
+			local ok, err = pcall(T.countKill, owner, p)
+			if not ok then
+				p.first = {why = tostring(err)}
+				print("[tester-helper] first unique of " .. owner:getName() .. ": " .. tostring(err))
+			end
+		end
+	end
+end
+
+function T.countKill(player, p)
+	p.kills = p.kills + 1
+	if p.first and p.first.id then
+		return
+	end
+	local C, cfg = RetentionLootCore, ChaosRetentionLootConfig
+	local storage = cfg.firstUnique.storage
+	local action, raw = C.firstUniqueStep(cfg, player:getStorageValue(storage), player:getLevel(), false)
+	if action == "count" then
+		player:setStorageValue(storage, raw)
+	elseif action == "give" then
+		p.first = T.handUnique(player, player:getSlotItem(CONST_SLOT_BACKPACK), C, cfg, true)
+		p.first.kill, p.first.secs, p.first.level = p.kills, os.time() - p.at, player:getLevel()
+		if p.first.id then
+			player:setStorageValue(storage, raw)
+		end
+	else
+		p.first = {why = "the rule gives none at level " .. player:getLevel()}
+	end
+end
+
+-- the balance, what made it, the potions and the first unique, all of one moment (`at`): the last one told is the report's
 function T.purseTold(player)
 	local name = player:getName()
 	local p = T.purse[name]
@@ -5716,7 +5776,18 @@ function T.purseTold(player)
 	for _, r in ipairs(H.ledgerRows((T.ledgers[name] or {}).rows)) do
 		by[#by + 1] = {r.s, r.gain, r.loss}
 	end
-	return {start = p.start, by = by, flask = p.flask}
+	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
+	local cfg = rawget(_G, "ChaosRetentionLootConfig")
+	out.start, out.by, out.flask, out.at, out.first = p.start, by, p.flask, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
+	for k, v in pairs(p.first or {}) do
+		out.first[k] = v
+	end
+	return out
+end
+
+-- O1308: "!tester purse": T.purseTold; nothing changes
+function commands.purse(player)
+	tell(player, "purse", T.purseTold(player) or {err = "not a run on its own gold"})
 end
 
 -- the carried pieces the Loot Buyer pays more than DEAR_FROM for, dearest first: {{name, rarity, item level, gold}}; nil without a purse

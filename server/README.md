@@ -12614,7 +12614,14 @@ Every other run gives an Act I bot 81,725 gold and 200 potions that no player ha
 | starter kit (`newplayer_config.lua` `gold`) | 500 |
 | the prologue's quest: 10 minutes of hunting income at level 15 (`campaign_config.lua` `quests.rewards`, `hunt_gold_config.lua`; `prologue_pay`) | 4,800 |
 
-The coins and loot of the prologue's kills are not in the sum. The kit's two Everfull flasks, the level gifts (20, 50 ...) and Act I's first unique stay as in the game.
+The coins and loot of the prologue's kills are not in the sum. The kit's two Everfull flasks, the level gifts (20, 50 ...) stay as in the game. The report calls the 5,300
+the player's starting gold, and test gold what the helper adds: 0.
+
+- **The first unique at its kill.** The game gives it at the 150th kill whose corpse is the character's (`retention_loot_config.lua` `firstUnique`) and leaves testers out. Here the bot starts
+  with the kit's weapon and 60 kills counted (`H.PROLOGUE_KILLS`: the prologue's two hunts of 30, no more is sure). Each kill the game's own step sees counts one on the game's storage
+  (`T.watchKills`), and at the 150th the helper makes the piece the game's rule and list choose and puts it in the hand (`T.handUnique`). A player takes it from the corpse; here
+  the helper hands it over. The report and one line of the job log (`bot unique: ...`) tell the kill, the minute since the login and the level. `--need-unique` asks for nothing at the
+  login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
 
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
@@ -12630,6 +12637,8 @@ The coins and loot of the prologue's kills are not in the sum. The kit's two Eve
 - Each piece the Loot Buyer paid more than 5,000 for is named with its rarity, item level and price (`T.dearTold`, the bag before and after the sale).
 - **Limit: the ground.** Legendary, Divine, unique, set and card drops always fly out of the corpse (`loot_explosion_config.lua` `alwaysExplode`), with either filter. The bot
   leaves them there; a player would take them.
+- **One read.** The balance, the ledger, the potions and the first unique come in one answer (`!tester purse`, `T.purseTold`), every 10 seconds and once more before the logout. The last one
+  is the report's, with its time, and `end_stock` is the same one.
 - What a script or an NPC pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The coins looted are what no other line explains; the line gives the
   sum the autoloot counted when it is another one (a kill between two reads of the purse).
 
