@@ -7,7 +7,8 @@ One read-only look at how the game is doing, from tables the server already fill
   deaths   deaths per hour (chaos_telemetry_deaths), per hour of play (deaths / character-hours online)
   hunts    the most and the least used hunts (chaos_telemetry_area, O397: hunting samples per hunt; every hunt marker of
            data/chaos_poi.lua is listed, so a hunt nobody visited shows with 0), with kills and deaths there
-  economy  gold in (loot, Loot Bag sales, Auto Seller) and out (supplies, respec) of the window (chaos_telemetry_economy)
+  economy  gold in (loot, Loot Bag sales, Auto Seller, NPC shops) and out (supplies, respec) of the window (chaos_telemetry_economy);
+           `sold`: the gold really paid for items, the number of the beta alert (O1312)
   funnel   the new player funnel of the last 30 days (server/tools/newplayer_report.py, O374): levels reached and where
            the ones who stopped stopped
 No row read holds a name, an account, an id or an IP. Counts of characters of 1 to 4 are written "<5" (as O374).
@@ -38,10 +39,14 @@ TABLES = {'online': 'chaos_telemetry_online', 'deaths': 'chaos_telemetry_deaths'
 MIN_SHOWN = npr.MIN_SHOWN
 SMALL = npr.SMALL
 
+# O1312, the beta alert's rule: the gold of the loot is what a sale really paid. `loot` is the hunt tracker's estimate of what dropped,
+# sold or not: never part of it (the same item would count twice)
+SOLD = ('autoseller', 'lootbag', 'npc')
+
 SOURCES = {
-    'en': {'loot': 'loot', 'lootbag': 'Loot Bag sales', 'autoseller': 'Auto Seller', 'supplies': 'supplies',
+    'en': {'loot': 'loot', 'lootbag': 'Loot Bag sales', 'autoseller': 'Auto Seller', 'npc': 'NPC shops', 'supplies': 'supplies',
            'respec': 'respec and resets'},
-    'pt': {'loot': 'loot', 'lootbag': 'vendas da Loot Bag', 'autoseller': 'Auto Seller', 'supplies': 'suprimentos',
+    'pt': {'loot': 'loot', 'lootbag': 'vendas da Loot Bag', 'autoseller': 'Auto Seller', 'npc': 'lojas de NPC', 'supplies': 'suprimentos',
            'respec': 'respec e resets'},
 }
 
@@ -57,6 +62,7 @@ WORDS = {
         'hunts_count': 'Hunts: %d known, %d without a visit in the window',
         'hunt_row': '  %-40s %5s  %7sh  %8s kills  %5s deaths',
         'economy': 'Gold: in %s, out %s, net %s',
+        'sold': 'Gold paid for items (Auto Seller + Loot Bag + NPC shops, without the estimated loot): %s',
         'economy_row': '  %-4s %-20s %14s  (%d events)',
         'in': 'in', 'out': 'out',
         'funnel': 'New players (last %d days): %s characters; reached level %s',
@@ -75,6 +81,7 @@ WORDS = {
         'hunts_count': 'Hunts: %d conhecidas, %d sem visita no período',
         'hunt_row': '  %-40s %5s  %7sh  %8s abates  %5s mortes',
         'economy': 'Ouro: entrou %s, saiu %s, saldo %s',
+        'sold': 'Ouro pago por itens (Auto Seller + Loot Bag + lojas de NPC, sem o loot estimado): %s',
         'economy_row': '  %-6s %-20s %14s  (%d eventos)',
         'in': 'entra', 'out': 'sai',
         'funnel': 'Novos jogadores (últimos %d dias): %s personagens; chegaram ao nível %s',
@@ -266,7 +273,8 @@ def report(rows, days, now, hunts_known=()):
         else:
             gout += gold
     eco.sort(key=lambda e: (e['flow'], -e['gold'], e['source']))
-    economy = {'in': gin, 'out': gout, 'net': gin - gout, 'rows': eco}
+    economy = {'in': gin, 'out': gout, 'net': gin - gout, 'rows': eco,
+               'sold': sum(e['gold'] for e in eco if e['flow'] == 'faucet' and e['source'] in SOLD)}
     # the new player funnel (O374)
     frows = npr.parse_funnel(['\t'.join(r) for r in rows['fn']])
     funnel = npr.funnel(frows, FUNNEL_DAYS)
@@ -319,7 +327,7 @@ def kv(res, lang):
     for k in ('top', 'low'):
         for x in h[k]:
             out.append('hunt_%s=%s %s %d %d %s' % (k, x['visits'], x['hours'], x['kills'], x['deaths'], x['name']))
-    out += ['gold_in=%d' % e['in'], 'gold_out=%d' % e['out'], 'gold_net=%d' % e['net']]
+    out += ['gold_in=%d' % e['in'], 'gold_out=%d' % e['out'], 'gold_net=%d' % e['net'], 'gold_sold=%d' % e['sold']]
     for x in e['rows']:
         out.append('gold=%s %d %d %s' % (x['flow'], x['gold'], x['events'], names.get(x['source'], x['source'])))
     out += ['funnel_days=%d' % f['days'], 'funnel_characters=%s' % f['characters']]
@@ -362,6 +370,7 @@ def text(res, lang):
             out.append(w['hunt_row'] % (x['name'][:40], x['visits'], x['hours'], x['kills'], x['deaths']))
     out.append('')
     out.append(w['economy'] % (gold(e['in']), gold(e['out']), gold(e['net'])))
+    out.append(w['sold'] % gold(e['sold']))
     names = SOURCES[lang]
     for x in e['rows']:
         out.append(w['economy_row'] % (w['in'] if x['flow'] == 'faucet' else w['out'],

@@ -45,6 +45,7 @@ def rows():
     r.append('ec\tfaucet\tloot\t500000\t300')
     r.append('ec\tsink\tsupplies\t120000\t280')
     r.append('ec\tfaucet\tlootbag\t20000\t4')
+    r.append('ec\tfaucet\tnpc\t30000\t6')
     r.append('ec\tbogus\tx\t1\t1')
     r.append('fn\t0\t0\t1\t1\t1\t1\t0\t40')
     r.append('fn\t2\t1\t1\t1\t5\t4\t2\t8')
@@ -117,7 +118,8 @@ def main():
         check(low == ['Bone Pits', 'L' * 64], 'least used: the markers nobody visited, not the top ones: %r' % low)
         check(h['known'] == 5 and h['unvisited'] == 2, 'hunts known and unvisited: %r' % h)
         e = res['economy']
-        check(e['in'] == 520000 and e['out'] == 120000 and e['net'] == 400000 and len(e['rows']) == 3, 'economy')
+        check(e['in'] == 550000 and e['out'] == 120000 and e['net'] == 430000 and len(e['rows']) == 4, 'economy')
+        check(e['sold'] == 50000, 'O1312: the gold paid for items, without the estimated loot')
         f = res['funnel']
         check(f['characters'] == 60 and f['days'] == 30, 'the O374 funnel inside')
 
@@ -129,6 +131,7 @@ def main():
                                                     for x in lines), 'an empty hour: "-"')
         check('hunt_top=<5 0.3 50 0 Rift' in lines, 'hunt line, name last: %r' % [x for x in lines if 'Rift' in x])
         check('gold=faucet 20000 4 vendas da Loot Bag' in lines, 'gold line in Portuguese')
+        check('gold=faucet 30000 6 lojas de NPC' in lines and 'gold_sold=50000' in lines, 'O1312: the NPC shops and the sum')
         check('funnel_characters=60' in lines and any(x.startswith('funnel_stop_system=') for x in lines), 'funnel lines')
         for x in lines:
             check('=' in x and '\t' not in x, 'a plain key=value line: %r' % x)

@@ -281,6 +281,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (engine src-patch 0064, chaos-ctl.sh cast; README "Live spectator")
   occupiedprices tools/patch_occupied_prices.py  modules.lua ShopModule: an NPC in an occupied town charges 1.25x and pays 0.75x
                (ChaosInvasion.npcPrice; invasion_config.lua occupation; README "Invasions and world events")
+  npcgold      tools/patch_npc_gold.py           npc/lib and npc/scripts: every shop that pays gold for an item tells the balance telemetry the amount
+               (data/lib/chaos_npc_gold.lua; README "NPC sales in the telemetry (O1312)"; after occupiedprices)
   servicenpcs  tools/install_service_npcs.py    the five service NPCs (stash keeper, pocket boss NPC, banker, house broker, services
                clerk) and their shared dialogue in data/npc (README "Service NPCs")
   forgenpcs    tools/install_forge_npcs.py       the NPCs made in the Forge (forge_npcs_config.lua) and their shared dialogue in data/npc
@@ -1655,11 +1657,16 @@ def step_castport(server, data, ctx):
 STEPS.insert(STEPS.index('shopprices') + 1, 'castport')  # config.lua: the live cast port (127.0.0.1 only)
 
 
+def step_npcgold(server, data, ctx):
+    return tool_result(run_tool([tool('patch_npc_gold.py'), data], 'patch_npc_gold.py'))
+
+
 def step_occupiedprices(server, data, ctx):
     return tool_result(run_tool([tool('patch_occupied_prices.py'), server], 'patch_occupied_prices.py'))
 
 
 STEPS.insert(STEPS.index('castport') + 1, 'occupiedprices')  # modules.lua: occupied town shops 1.25x / 0.75x
+STEPS.insert(STEPS.index('occupiedprices') + 1, 'npcgold')  # after it: the NPC sales tell the telemetry the price paid (O1312)
 
 
 def step_supports(server, data, ctx):

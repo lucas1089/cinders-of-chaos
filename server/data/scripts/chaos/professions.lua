@@ -884,6 +884,7 @@ local function sellOne(player, S, mat, want, quiet)
 		return 0, 0
 	end
 	player:setBankBalance(player:getBankBalance() + q.gold)
+	if ChaosTelemetry and ChaosTelemetry.economy then pcall(ChaosTelemetry.economy, player, "faucet", "npc", q.gold) end -- O1312
 	local d = today()
 	S.sales[mat.id] = {day = d, sold = sold + q.units}
 	db.asyncQuery(string.format("INSERT INTO `%s` (`player_id`, `item_id`, `day`, `sold`) VALUES (%d, %d, %d, %d) " ..
