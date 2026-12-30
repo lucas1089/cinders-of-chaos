@@ -10,9 +10,10 @@
 ChaosNpcGold = ChaosNpcGold or {}
 local G = ChaosNpcGold
 
-G.AT = 7103440 -- os.time of the last sale not taken yet; 7103440 - 7103459 reserved
+-- its own block (server/README.md "Storage keys", tools/storage_blocks.json). A key keeps its band for good: other bands get new keys
+G.AT = 7104300 -- os.time of the last sale not taken yet; 7104300 - 7104319 reserved
 G.FIRST = G.AT + 1 -- + the number of the level band - 1
-G.LAST = 7103459
+G.LAST = 7104319
 G.MAX = 2000000000 -- a storage is a signed 32-bit number
 
 -- the finer level bands of the telemetry (telemetry_config.lua), read once

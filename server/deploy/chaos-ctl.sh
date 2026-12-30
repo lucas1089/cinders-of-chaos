@@ -2237,18 +2237,50 @@ case $cmd in
       install -m 0640 -o "$BOTUSER" -g "$bgrp" "$1" "$box/$(basename "$1")" || return 1
       echo "dm=queued"
     }
-    # the gold alert (O1313) by DM: only while game-health says high, at most one a day (the date sent is kept in $BALDIR).
-    # Never fails the caller: the season report runs all the same
+    # the gold alert (O1313) by DM: only while game-health says high, at most one a day, one file a day in the bot's outbox. In order:
+    # the text waits there under a hidden name (the bot skips it), the day is marked, the file gets its real name. A run cut short
+    # leaves the hidden file and the next run sends it, so a notice is neither sent twice nor lost. One run at a time.
+    # Returns 1 when a notice may be missing; the season report runs all the same
     gold_dm() {
-      local gtext gday gsent gfile="$BALDIR/gold-alert.txt"
+      install -d -m 0750 "$BALDIR" || { echo "gold: FAILED, cannot create $BALDIR"; return 1; }
+      (
+        flock -w 120 6 || { echo "gold: FAILED, another run holds the lock"; exit 1; }
+        gold_dm_locked
+      ) 6> "$BALDIR/gold-alert.lock"
+    }
+    gold_mark() { # DAY: the last day with a notice, whole or not at all
+      printf '%s\n' "$1" > "$BALDIR/gold-alert.day.new" && mv -fT "$BALDIR/gold-alert.day.new" "$BALDIR/gold-alert.day"
+    }
+    gold_send() { # DAY: marks the day (unless it is), then shows the waiting file to the bot
+      if [[ "$1" > "$(cat "$BALDIR/gold-alert.day" 2>/dev/null)" ]]; then
+        gold_mark "$1" || { echo "gold: FAILED, the day could not be marked; the notice of $1 waits for the next run"; return 1; }
+      fi
+      mv -fT "$BOTDATA/outbox/.gold-alert-$1" "$BOTDATA/outbox/gold-alert-$1.txt" \
+        || { echo "gold: FAILED, the notice of $1 waits for the next run"; return 1; }
+      echo "gold: high, dm=queued ($1)"
+    }
+    gold_dm_locked() {
+      local gtext gday gfile gbox="$BOTDATA/outbox" ggrp
       gday=$(date +%F)
-      [ "$(cat "$BALDIR/gold-alert.day" 2>/dev/null)" != "$gday" ] || { echo "gold: already sent today"; return 0; }
-      gtext=$(bash "$SELF" game-health --pt --notice) || { echo "gold: could not be read"; return 0; }
+      for gfile in "$gbox"/.gold-alert-????-??-??; do
+        [ -f "$gfile" ] || continue
+        gold_send "${gfile##*/.gold-alert-}" || return 1
+      done
+      [[ "$gday" > "$(cat "$BALDIR/gold-alert.day" 2>/dev/null)" ]] || { echo "gold: already sent today"; return 0; }
+      gtext=$(bash "$SELF" game-health --pt --notice 6>&-) || { echo "gold: FAILED, could not be read"; return 1; }
       [ -n "$gtext" ] || { echo "gold: nothing to say"; return 0; }
-      if ! install -d -m 0750 "$BALDIR" || ! printf '%s\n' "$gtext" > "$gfile"; then echo "gold: not saved"; return 0; fi
-      gsent=$(bal_dm "$gfile") || gsent="dm=failed"
-      echo "gold: high, $gsent"
-      [ "$gsent" != "dm=queued" ] || printf '%s\n' "$gday" > "$BALDIR/gold-alert.day"
+      if [ ! -d "$BOTDATA" ] || ! id "$BOTUSER" >/dev/null 2>&1; then
+        echo "gold: high, dm=no-bot (discord-bot install first)"
+        return 0
+      fi
+      if ! { ggrp=$(id -gn "$BOTUSER") && install -d -m 0750 -o "$BOTUSER" -g "$ggrp" "$gbox" \
+          && printf '%s\n' "$gtext" > "$BALDIR/gold-alert.txt" \
+          && install -T -m 0640 -o "$BOTUSER" -g "$ggrp" "$BALDIR/gold-alert.txt" "$gbox/.new-gold-alert" \
+          && mv -fT "$gbox/.new-gold-alert" "$gbox/.gold-alert-$gday"; }; then
+        echo "gold: FAILED, high but the notice could not be saved"
+        return 1
+      fi
+      gold_send "$gday"
     }
     case ${1:-} in
       last)
@@ -2259,12 +2291,13 @@ case $cmd in
         # the timer (chaos-balance.timer, daily): every season that ended in the last autoDays days and has no saved
         # report gets one (season-ID.md, Portuguese) and a DM
         [ $# -eq 1 ] || die "balance-report auto"
-        gold_dm
+        grc=0
+        gold_dm || grc=1   # the unit fails (journal, systemctl) when a notice may be missing
         bwsql=$(python3 -I "$bpy" windows-sql --seasons "$bseasons") || die "no season list"
         bwrows=$(mysql_q - <<< "$bwsql") || die "database-down: the season windows could not be read"
         bdue=$(printf '%s\n' "$bwrows" | python3 -I "$bpy" due --seasons "$bseasons" --dir "$BALDIR" --now "$bnow") \
           || die "the due check failed"
-        [ -n "$bdue" ] || { echo "auto: nothing due"; exit 0; }
+        [ -n "$bdue" ] || { echo "auto: nothing due"; exit "$grc"; }
         for bid in $bdue; do
           num "$bid" || continue
           bw=$(printf '%s\n' "$bwrows" | python3 -I "$bpy" window --season "$bid" --seasons "$bseasons" --now "$bnow") \
@@ -2275,6 +2308,7 @@ case $cmd in
           echo "auto: season $bid report saved ($BALDIR/season-$bid.md)"
           bal_dm "$BALDIR/season-$bid.md" || echo "dm=failed"
         done
+        exit "$grc"
         ;;
       timer)
         [ $# -eq 2 ] || die "balance-report timer on|off|status"

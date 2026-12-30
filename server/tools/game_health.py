@@ -150,7 +150,7 @@ def build_sql(days, now):
     since = since_of(days, int(now))
     t = TABLES
     alert = alert_config()
-    day = int(now) - int(now) % 86400 - (int(alert['days']) - 1) * 86400
+    today = int(now) - int(now) % 86400   # a row of a later day (a wrong clock) is not counted
     parts = [
         "SELECT 'on', `at`, `samples`, `online_sum`, `online_max` FROM `%s` WHERE `span` = 'h' AND `band` = 'all' "
         "AND `voc` = 0 AND `at` >= %d ORDER BY `at`" % (t['online'], since),
@@ -162,7 +162,7 @@ def build_sql(days, now):
         "SELECT 'ec', `flow`, `source`, SUM(`gold`), SUM(`events`) FROM `%s` WHERE `at` >= %d GROUP BY `flow`, `source`"
         % (t['economy'], since),
         "SELECT 'ga', `voc`, SUM(`hunt_seconds`), SUM(`npc`), SUM(`autoseller`), SUM(`lootbag`), SUM(`supplies`) FROM `%s` "
-        "WHERE `span` = 'd' AND `band` = '%s' AND `at` >= %d GROUP BY `voc`" % (t['gold'], alert['band'], day),
+        "WHERE `span` = 'd' AND `band` = '%s' AND `at` BETWEEN %d AND %d GROUP BY `voc`" % (t['gold'], alert['band'], today - (int(alert['days']) - 1) * 86400, today),
         "SELECT 'fn', `f`.* FROM (%s) `f`" % npr.funnel_sql(FUNNEL_DAYS, now),
     ]
     return ';\n'.join(parts) + ';'

@@ -1017,10 +1017,14 @@ defines both but registers neither).
 Player storages of the Chaos scripts; every block is unused by the base server. A new system takes a free block and
 names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 
+**Taking a block.** `python3 -I server/tools/storage_blocks.py --free 20` lists free blocks. Add yours to `tools/storage_blocks.json` (first, last,
+owner, the files that may use it) and a row here. CI runs the same script (O1312): it fails when two blocks cross, when a script uses a key or
+names a range outside its own block, and when this table and the list differ. A key keeps its meaning for good; a changed one gets a new key.
+
 | Range | Owner |
 |---|---|
 | 80000 + n | autoloot list, shared on purpose with the base autoloot (`Chaos.storage.autolootBase`) |
-| 7100961 | the biggest single hit a character dealt (`Chaos.storage.maxHit`, `combatlog.lua`, O423; 7100961 - 7100969 reserved) |
+| 7100961 - 7100969 | the biggest single hit a character dealt (`Chaos.storage.maxHit`, `combatlog.lua`, O423) |
 | 7100000 - 7100999 | `Chaos.storage` in `chaos_constants.lua` and the `*_config.lua` blocks it lists (daily, stash, passive tree, bounty, rifts, new player, monk, market, store cosmetics, ...) |
 | 7100011 - 7100019 | the stash (`stash_config.lua` `storage`): 7100011 the journal serial, 7100012 the depot -> stash migration version done (version 2 since O316), 7100013 the stash -> depot migration version done (off), 7100014 the grandfather version done (O316); +4..+8 free |
 | 7100040 - 7100041 | mirrors of the passive state for the spell scripts (another Lua state): 7100040 the tree's item find (`loot_config.lua` `itemFindStorage`), 7100041 the Vocation Trials' minion damage in whole percent (`Chaos.classes.companion.minionStorage`, O332, "Wolves as the main damage") |
@@ -1048,6 +1052,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102120 - 7102219 | tales, slots 40-89: the hunts made in the Forge (`tales_config.lua` `storage.forge`, `forge_hunts_config.lua`, O1086): +(slot - 40) quest state, +50 + (slot - 40) kill count |
 | 7103430 - 7103469 | tales, slots 90-109: the tales of the Reaches (`tales_config.lua` `storage.reaches`, `tales_campaign_config.lua` `high`, O1119): +(slot - 90) quest state, +20 + (slot - 90) kill count |
 | 7103470 - 7103499 | tales, slots 110-124: more tales of the Reaches (`tales_config.lua` `storage.beyond`, O1167): +(slot - 110) quest state, +15 + (slot - 110) kill count |
+| 7104300 - 7104319 | what the NPC shops paid and the telemetry has not taken yet (`lib/chaos_npc_gold.lua`, O1312): +0 the time of the last sale, +1 .. +7 the gold, one key a level band of `telemetry_config.lua` `goldBands`, for good; the rest reserved |
 | 7101600 - 7101639 | Town Portal (`townportal_config.lua`) |
 | 7101700 - 7101799 | Vocation Trials (`trials_config.lua`) |
 | 7101800 | Last Breath power cooldown (`data/lib/chaos_powers.lua`) |
@@ -1075,7 +1080,7 @@ names it here and in `chaos_constants.lua` (or its own `*_config.lua`).
 | 7102520 - 7102529 | Everfull upgrade hints (`potions_config.lua` `hint.storageBase`, O465): +0 .. +9 the hint of the entry at that place among the entries with a `from` (the same places as the block above) was shown (1) |
 | 7102800 - 7102810 | Haunted Harvest (`harvest_event_config.lua` `storage`): +0 the day, +1 hollow candy from pumpkins that day, +2 the day of the boss's first-kill candy; +3..9 free; 7102810 the GLOBAL forced state (0 window, 1 open, 2 shut), kept in the `server_config` row `chaos_event_harvest` |
 | 7102820 | Infinity Tower first-clear floors (`infinitytower_balance_config.lua` `rewards.storage`): the tower season x 1000 + the highest milestone floor paid that season; 7102821 - 7102829 free |
-| 7102830 - 7102835 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
+| 7102830 - 7102839 | progress metrics (`metrics_config.lua`): +0 the bit mask of the 9 milestones recorded (O253, O258); +1 `day * 8 + flags` (O258: the day of the first login, whole days since the epoch in server time, flags bit 0 / 1 / 2 = return d1 / d3 / d7 counted); +2 first-use bit mask (O258, bit i = `systems[i + 1]`: dungeon, rift, waystone, tower, pocketboss, worldboss, invasion, party, guild, market, bounty, craft); +3 the last hunt (O258: the stable id of the hunt place the character last killed in); +4 = 7102834 the last system used (O374: the 1-based index in `systems`, read by the new-player funnel); +5 = 7102835 the retention windows counted (O437: bit i = `retainWindows[i + 1]`: d1, d2_7, d8_30, in7, in30); 7102836 - 7102839 free |
 | 7103000 - 7103009 | the level-gated top menu (`unlocks_config.lua` `storage`, O259): +0 the unlocked entries (bits, by index), +1 the entries opened since (bits), +2 how many entries the character knows of, +3 / +4 the unlocked / seen bits of entries 31-50 (O368), +5 1 once the entries of before the acts were kept, +6 the short quests done (bits, O1192); 7103010 and up are for O260 and O261 |
 | 7103010 - 7103011 | early spike and pity (`retention_loot_config.lua`): 7103010 the first unique (-1 / 0 unset, 1..149 kills counted, 1000000 given), 7103011 the pity counter (kills without a Rare or better drop) |
 | 7103020 - 7103029 | the Weekly Chest (`weeklychest_config.lua` `storage`, `Chaos.storage.weeklyChest`): +0 the week (YYYYMMDD of its Monday), +1 activities done (bit mask), +2 the chest was given, +3 the bonus roll was given, +4 chests given in all; +5..9 free |
@@ -40092,8 +40097,9 @@ The economy rows knew what the Auto Seller and the Loot Bag paid, not what an NP
 - **Which shops.** Every one that pays gold for an item: the Loot Buyer, the stock trade window and the sale by chat (`npc/lib`), the base
   scripts with a window of their own, and the Material Broker (`professions.lua`, which pays into the bank). Quest rewards, bank changes,
   gambling and shops that pay in another currency are not sales. Prices, items and what a sale pays do not change.
-- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band of `goldBands` (7103441 on) and the
-  time of the last sale (7103440). `telemetry.lua` takes and empties them every 5 minute sample, at the logout and before an hour is written.
+- **How.** NPC scripts run in their own Lua state, so a sale is added to a storage of the character: one per level band
+  (`goldBands`, finer than the bands of the rows; 7104301 on) and the time of the last sale (7104300). `telemetry.lua` takes and empties
+  them every 5 minute sample, at the logout and before an hour is written.
   A sale therefore counts in the band it was made in, whatever the level is later. Staff and tester bots: emptied, not counted.
 - **A crash.** The storages are saved with the character's money, so a sale that was not saved is gone with its gold. What was saved and not
   written yet is added at the next start, in the hour of the sale, in one transaction. `server_config` `chaos_telemetry_npc` holds the time up
@@ -40113,12 +40119,15 @@ Forge read it, so it stays. The alert has a small count of its own.
 - **Table `chaos_telemetry_gold`**, one row a day, level band and class: hunting seconds, gold paid for items by source (`npc`, `autoseller`,
   `lootbag`) and supplies used. Bands: `telemetry_config.lua` `goldBands`, 1-29, 30-60, 61-99, then the usual ones. Kept 90 days. No character in a row;
   staff and tester bots are left out. It is fed by the samples and sales the telemetry already takes: no new timer.
-- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included). Over
+- **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included; a row of a later day is not counted). Over
   200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
 - **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
   ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
 - **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
-  while it is HIGH (so with enough hunting hours) and at most once a day (`gold-alert.day` in `CHAOS_BALANCE_DIR`). A season report never waits for it. That
+  while it is HIGH (so with enough hunting hours) and at most once a day. A file a day (`gold-alert-YYYY-MM-DD.txt` in the bot's outbox), so one that still
+  waits is never overwritten. One run at a time (`gold-alert.lock`); the text waits hidden in the outbox, the day is marked (`gold-alert.day` in
+  `CHAOS_BALANCE_DIR`), then the bot sees the file: a run cut short is finished by the next. A failure prints `gold: FAILED` and the unit ends failed, after
+  the season report. That
   timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
 - The count starts at the update that brings the table.
 

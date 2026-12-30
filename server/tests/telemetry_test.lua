@@ -505,13 +505,55 @@ do
 	check(sql:find("'faucet', 'npc', '100-299', 105, 3", 1, true), "an hour takes what is still in the characters before it is written")
 	check(async[#async]:find("('chaos_telemetry_npc', '" .. clock .. "')", 1, true), "then the time up to which the sales are written")
 	eq(#queries, 0, "nothing synchronous in the game loop")
-	a.st[G.keyOf(100)], a.st[G.AT] = G.MAX - 1, clock
+	a.st[G.FIRST + 3], a.st[G.AT] = G.MAX - 1, clock
 	G.sold(a, 50)
-	eq(a.st[G.keyOf(100)], G.MAX, "never above a 32-bit storage")
+	eq(a.st[G.FIRST + 3], G.MAX, "never above a 32-bit storage")
 	check(G.LAST - G.FIRST + 1 >= #cfg.goldBands, "a storage for every level band")
 	for _, b in ipairs(cfg.goldBands) do
 		eq(G.label(b), K.bandLabel(b), "the same band names")
-		check(K.bandOf(b[1], cfg.bands) and K.bandOf(b[1], cfg.bands) == K.bandOf(b[2] or 1e9, cfg.bands), "O1313: a finer band lies inside one band")
+		check(K.bandOf(b[1], cfg.bands) and K.bandOf(b[1], cfg.bands) == K.bandOf(b[2] or 1e9, cfg.bands), "a finer band lies inside one band")
+	end
+	-- a key's band never changes; sales at 30, 45, 150 and 300 wait in theirs, and the progress of the tales of slots 90-109 is not touched
+	do
+		local first = {[7104301] = 1, [7104302] = 30, [7104303] = 61, [7104304] = 100, [7104305] = 300, [7104306] = 500, [7104307] = 1000}
+		for i, b in ipairs(cfg.goldBands) do
+			eq(first[G.FIRST + i - 1], b[1], "the band of the key")
+		end
+		local tales = dofile("data/scripts/chaos/tales_config.lua")
+		tales = (type(tales) == "table" and tales or ChaosTalesConfig).storage.reaches
+		local p, kept = shopper(41, 30), {}
+		for k = tales.base, tales.last do
+			p.st[k] = k % 97 + 1
+			kept[k] = p.st[k]
+		end
+		for i, level in ipairs({30, 45, 150, 300}) do
+			p.level = level
+			G.sold(p, 10 ^ i)
+		end
+		eq(p.st[7104302], 110, "30 and 45: one band"); eq(p.st[7104304], 1000, "150"); eq(p.st[7104305], 10000, "300")
+		local sqls = K.npcLeftSql(cfg.tables, G, cfg.bands, 0, "1", esc)
+		for key, band in pairs({[7104302] = "1-99", [7104304] = "100-299", [7104305] = "300-499"}) do
+			check(sqls[2]:find("WHEN " .. key .. " THEN '" .. band .. "'", 1, true), "after a crash: the band of " .. key)
+		end
+		for key, band in pairs({[7104302] = "30-60", [7104304] = "100-299", [7104305] = "300-499"}) do
+			check(sqls[3]:find("WHEN " .. key .. " THEN '" .. band .. "'", 1, true), "O1313: after a crash, the finer band of " .. key)
+		end
+		for _, s in ipairs(sqls) do
+			for k in s:gmatch("71%d%d%d%d%d") do
+				check(tonumber(k) >= G.AT and tonumber(k) <= G.LAST, "only its own keys in the SQL: " .. k)
+			end
+			check(not s:find("BETWEEN", 1, true), "never a span of keys")
+		end
+		T.acc = K.newAcc(K.hourOf(clock))
+		Game.getPlayers = function() return {p} end
+		T.sample(clock)
+		eq(npcGold("1-99"), 110, "taken"); eq(npcGold("100-299"), 1000, "taken"); eq(npcGold("300-499"), 10000, "taken")
+		eq(T.acc.gold["30-60|4"].npc, 110, "O1313: the finer count"); eq(T.acc.gold["100-299|4"].npc, 1000, "O1313"); eq(T.acc.gold["300-499|4"].npc, 10000, "O1313")
+		local same, n = true, 0
+		for k, v in pairs(p.st) do
+			same, n = same and kept[k] == v, n + 1
+		end
+		check(same and n == tales.last - tales.base + 1, "the tales' states and counts are the same after sales and taking")
 	end
 	-- the three ways to sell, with the real Loot Buyer script and the real corpse Auto Seller: the gold told is the gold paid, once each
 	do
@@ -603,7 +645,7 @@ do
 	check(queries[3]:find("INSERT INTO `chaos_telemetry_gold`", 1, true) and queries[3]:find("`a`.`value` > 1791000500 ", 1, true), "O1313: the same sales by the finer bands")
 	check(queries[2]:find("`a`.`value` > 1791000500 ", 1, true), "only sales after the last written hour")
 	check(queries[2]:find("`p`.`group_id` < " .. cfg.staffGroup, 1, true) and queries[2]:find(tostring(Chaos.storage.tester), 1, true), "no staff, no testers")
-	check(queries[4]:find("BETWEEN 7103440 AND 7103459", 1, true) and queries[4]:find("DELETE FROM `player_storage`", 1, true), "then the storages are emptied")
+	check(queries[4] == "DELETE FROM `player_storage` WHERE `key` IN (7104300, 7104301, 7104302, 7104303, 7104304, 7104305, 7104306, 7104307)", "then the storages are emptied")
 	local real = db.query
 	queries = {}
 	db.query = function(s) real(s); return not s:find("INSERT", 1, true) end

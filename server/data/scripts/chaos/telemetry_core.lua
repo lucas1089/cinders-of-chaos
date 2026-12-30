@@ -484,15 +484,16 @@ K.rowsOf = rowsOf
 -- are emptied, in one transaction. Only sales after `written` (the last written hour had taken the older ones). `gold` is
 -- ChaosNpcGold; `real` the SQL condition of a character that counts (alias p)
 function K.npcLeftSql(tables, gold, bands, written, real, esc)
-	local names, fine = {}, {}
+	local names, fine, keys = {}, {}, {}
 	for i, b in ipairs(gold.bands()) do
-		names[#names + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandOf(b[1], bands)))
-		fine[#fine + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandLabel(b)))
+		keys[i] = gold.FIRST + i - 1
+		names[i] = string.format("WHEN %d THEN %s", keys[i], esc(K.bandOf(b[1], bands)))
+		fine[i] = string.format("WHEN %d THEN %s", keys[i], esc(K.bandLabel(b)))
 	end
-	local last = gold.FIRST + #names - 1
+	keys = table.concat(keys, ", ") -- only the keys the sales are kept in, never a span
 	local from = string.format("FROM `player_storage` `s` JOIN `player_storage` `a` ON `a`.`player_id` = `s`.`player_id` AND `a`.`key` = %d " ..
-		"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` BETWEEN %d AND %d AND `s`.`value` > 0 AND `a`.`value` > %d AND %s",
-		gold.AT, gold.FIRST, last, floor(written), real)
+		"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` IN (%s) AND `s`.`value` > 0 AND `a`.`value` > %d AND %s",
+		gold.AT, keys, floor(written), real)
 	return {"START TRANSACTION",
 		string.format("INSERT INTO `%s` (`span`, `at`, `flow`, `source`, `band`, `gold`, `events`) SELECT 'h', `h`, " ..
 			"'faucet', 'npc', `b`, SUM(`v`), COUNT(*) FROM (SELECT `a`.`value` - `a`.`value` %% 3600 AS `h`, " ..
@@ -503,7 +504,7 @@ function K.npcLeftSql(tables, gold, bands, written, real, esc)
 			"`a`.`value` - `a`.`value` %% 86400 AS `d`, CASE `s`.`key` %s END AS `b`, `p`.`vocation` AS `c`, `s`.`value` AS `v` %s) `q` " ..
 			"GROUP BY `d`, `b`, `c` ON DUPLICATE KEY UPDATE `npc` = `npc` + VALUES(`npc`)",
 			tables.gold, table.concat(fine, " "), from),
-		string.format("DELETE FROM `player_storage` WHERE `key` BETWEEN %d AND %d", gold.AT, gold.LAST),
+		string.format("DELETE FROM `player_storage` WHERE `key` IN (%d, %s)", gold.AT, keys),
 		"COMMIT"}
 end
 

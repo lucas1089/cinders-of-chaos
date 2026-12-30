@@ -58,6 +58,8 @@ def main():
     sql = gh.build_sql(7, NOW)
     since = gh.since_of(7, NOW)
     check(sql.count(';') == 7, 'seven statements: ' + sql[:200])
+    today = NOW - NOW % 86400
+    check('`at` BETWEEN %d AND %d GROUP BY `voc`' % (today - 6 * 86400, today) in sql, 'O1313: seven days with today, no later day')
     for tag in ("'ga'", "'on'", "'de'", "'hu'", "'da'", "'ec'", "'fn'"):
         check(tag in sql, 'tag %s in the script' % tag)
     check('`at` >= %d' % since in sql, 'the window start')
