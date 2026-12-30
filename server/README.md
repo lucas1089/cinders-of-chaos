@@ -40139,8 +40139,9 @@ Forge read it, so it stays. The alert has a small count of its own.
   ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
 - **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
   while it is HIGH (so with enough hunting hours) and at most once a day. A file a day (`gold-alert-YYYY-MM-DD.txt` in the bot's outbox), so one that still
-  waits is never overwritten. One run at a time (`gold-alert.lock`); the text waits hidden in the outbox, the day is marked (`gold-alert.day` in
-  `CHAOS_BALANCE_DIR`), then the bot sees the file: a run cut short is finished by the next. A failure prints `gold: FAILED` and the unit ends failed, after
+  waits is never overwritten. One run at a time (`gold-alert.lock`); in `CHAOS_BALANCE_DIR` the text is saved with an end line (`gold-alert-DAY.wait`), it goes to the outbox under a hidden name,
+  the day is marked (`gold-alert.day`), then the bot sees the file. A run cut short after the `.wait` is there is finished by the next, even with the rate back
+  under the limit; a `.wait` without its end line is sent as "it was high, the numbers were lost". A failure prints `gold: FAILED` and the unit ends failed, after
   the season report. That
   timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
 - The count starts at the update that brings the table.

@@ -2238,8 +2238,9 @@ case $cmd in
       echo "dm=queued"
     }
     # the gold alert (O1313) by DM: only while game-health says high, at most one a day, one file a day in the bot's outbox. In order:
-    # the text waits there under a hidden name (the bot skips it), the day is marked, the file gets its real name. A run cut short
-    # leaves the hidden file and the next run sends it, so a notice is neither sent twice nor lost. One run at a time.
+    # the text is saved as gold-alert-DAY.wait, goes to the outbox under a hidden name (the bot skips it), the .wait goes, the day is
+    # marked, the file gets its real name. A run cut short at any point after the .wait is there is finished by the next run, whatever the
+    # rate is then: a notice is neither sent twice nor lost. Its last line says the text is whole. One run at a time.
     # Returns 1 when a notice may be missing; the season report runs all the same
     gold_dm() {
       install -d -m 0750 "$BALDIR" || { echo "gold: FAILED, cannot create $BALDIR"; return 1; }
@@ -2259,9 +2260,29 @@ case $cmd in
         || { echo "gold: FAILED, the notice of $1 waits for the next run"; return 1; }
       echo "gold: high, dm=queued ($1)"
     }
+    gold_stage() { # DAY: gold-alert-DAY.wait into the outbox under the hidden name; a cut text (it was high: only then is there a file) is told as such
+      local gwait="$BALDIR/gold-alert-$1.wait" gbox="$BOTDATA/outbox" ggrp gsay
+      if [ "$(tail -n 1 "$gwait")" = "$GOLD_END" ]; then
+        gsay=$(head -n -1 "$gwait")
+      else
+        gsay="Alerta de ouro de $1: ALTO. O texto com os números se perdeu; rode game-health para ver os de agora."
+      fi
+      ggrp=$(id -gn "$BOTUSER") && install -d -m 0750 -o "$BOTUSER" -g "$ggrp" "$gbox" \
+        && printf '%s\n' "$gsay" > "$BALDIR/gold-alert.txt" \
+        && install -T -m 0640 -o "$BOTUSER" -g "$ggrp" "$BALDIR/gold-alert.txt" "$gbox/.new-gold-alert" \
+        && mv -fT "$gbox/.new-gold-alert" "$gbox/.gold-alert-$1" && rm -f "$gwait" && return 0
+      echo "gold: FAILED, high but the notice of $1 could not be put in the outbox; it waits for the next run"
+      return 1
+    }
     gold_dm_locked() {
-      local gtext gday gfile gbox="$BOTDATA/outbox" ggrp
+      local gtext gday gfile gbox="$BOTDATA/outbox" gbot=1 GOLD_END='-- end of the notice --'
       gday=$(date +%F)
+      if [ ! -d "$BOTDATA" ] || ! id "$BOTUSER" >/dev/null 2>&1; then gbot=0; fi
+      for gfile in "$BALDIR"/gold-alert-????-??-??.wait; do
+        [ "$gbot" = 1 ] && [ -f "$gfile" ] || continue
+        gfile=${gfile##*/gold-alert-}
+        gold_stage "${gfile%.wait}" || return 1
+      done
       for gfile in "$gbox"/.gold-alert-????-??-??; do
         [ -f "$gfile" ] || continue
         gold_send "${gfile##*/.gold-alert-}" || return 1
@@ -2269,17 +2290,15 @@ case $cmd in
       [[ "$gday" > "$(cat "$BALDIR/gold-alert.day" 2>/dev/null)" ]] || { echo "gold: already sent today"; return 0; }
       gtext=$(bash "$SELF" game-health --pt --notice 6>&-) || { echo "gold: FAILED, could not be read"; return 1; }
       [ -n "$gtext" ] || { echo "gold: nothing to say"; return 0; }
-      if [ ! -d "$BOTDATA" ] || ! id "$BOTUSER" >/dev/null 2>&1; then
+      if [ "$gbot" = 0 ]; then
         echo "gold: high, dm=no-bot (discord-bot install first)"
         return 0
       fi
-      if ! { ggrp=$(id -gn "$BOTUSER") && install -d -m 0750 -o "$BOTUSER" -g "$ggrp" "$gbox" \
-          && printf '%s\n' "$gtext" > "$BALDIR/gold-alert.txt" \
-          && install -T -m 0640 -o "$BOTUSER" -g "$ggrp" "$BALDIR/gold-alert.txt" "$gbox/.new-gold-alert" \
-          && mv -fT "$gbox/.new-gold-alert" "$gbox/.gold-alert-$gday"; }; then
+      if ! printf '%s\n%s\n' "$gtext" "$GOLD_END" > "$BALDIR/gold-alert-$gday.wait"; then
         echo "gold: FAILED, high but the notice could not be saved"
         return 1
       fi
+      gold_stage "$gday" || return 1
       gold_send "$gday"
     }
     case ${1:-} in
