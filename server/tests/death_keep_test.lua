@@ -34,6 +34,9 @@ end
 function Item:getId() return self.id end
 function Item:getName() return self.name end
 function Item:isContainer() return CONTAINERS[self.id] or false end
+function Item:getSize() return #self.kids end
+function Item:getCapacity() return self.capacity or 20 end
+function Item:getWeight() return self.weight or 100 end
 function Item:getItems() local o = {} for i, k in ipairs(self.kids) do o[i] = k end return o end
 function Item:getCustomAttribute(k) return self.attrs[k] end
 function Item:setCustomAttribute(k, v) self.attrs[k] = v end
@@ -56,8 +59,9 @@ function Item:moveTo(dest, flags)
 	if dest == nil or self.removed then
 		return nil -- the engine: no cylinder (no corpse) -> nil
 	end
-	if flags == 0 and dest.capacity and #dest.kids >= dest.capacity then
-		return false
+	-- the engine at a login (no depot locker open), src-patch 0119: only FLAG_NOLIMIT and FLAG_IGNOREAUTOSTACK together leave the inbox
+	if self.parent and self.parent.id == 1990 and flags ~= 1 + 128 then
+		return nil
 	end
 	detach(self)
 	self.parent = dest
@@ -104,6 +108,7 @@ local function newPlayer()
 	function p:getSlotItem(s) return self.slots[s] end
 	function p:getInbox() return self.inbox end
 	function p:getName() return "Tester" end
+	function p:getFreeCapacity() return self.free or 100000 end
 	function p:sendTextMessage(_, text) messages[#messages + 1] = text end
 	function p:equip(slot, it) it.parent = self; self.slots[slot] = it end
 	return p
@@ -228,6 +233,32 @@ do
 	messages = {}
 	events.ChaosDeathKeepLogin.onLogin(p)
 	eq(#messages, 0, "a second login says nothing")
+	eq(#p.inbox.kids, 1, "a second login does not try again")
+end
+
+-- O1317: what fits comes back whole, what does not stays in the inbox: never lost, never twice, said once
+for _, c in ipairs({
+	{"room for both", 20, 100000, 2, "backpack"}, {"a full backpack", 0, 100000, 0, "inbox"}, {"no capacity", 20, 99, 0, "inbox"},
+	{"capacity for exactly one", 20, 100, 1, "backpack and inbox"}, {"no backpack", nil, 100000, 0, "inbox"}}) do
+	local p, s = scene()
+	stockDrop(p, nil, true)
+	local fresh = newItem(BACKPACK, "bag")
+	p.slots[CONST_SLOT_BACKPACK] = nil
+	if c[2] then
+		fresh.capacity = c[2]
+		p:equip(CONST_SLOT_BACKPACK, fresh)
+	end
+	p.free = c[3]
+	function p:getFreeCapacity() local n = self.free for _, k in ipairs(fresh.kids) do n = n - k:getWeight() end return n end
+	messages = {}
+	events.ChaosDeathKeepLogin.onLogin(p)
+	eq(#fresh.kids, c[4], c[1] .. ": in the backpack")
+	eq(#p.inbox.kids, 2 - c[4], c[1] .. ": in the inbox")
+	for _, it in ipairs({s.bag, s.food}) do
+		check(not it.removed and holds(fresh, it) ~= holds(p.inbox, it), c[1] .. ": each item in one place")
+	end
+	eq(#messages, 1, c[1] .. ": said once")
+	check(messages[1] and messages[1]:find("(" .. c[5] .. ")", 1, true), c[1] .. ": says where (" .. tostring(messages[1]) .. ")")
 end
 
 if failures > 0 then

@@ -265,6 +265,8 @@ def markdown(mode, facts, errors, switches, minutes=None, run=None, xp_rate='1')
                     potions = ('%s%d health, %d mana' % ('at least ' if flow.get('open') else '', used[0], used[1]) if used else '')
                     if isinstance(sent, (list, tuple)) and len(sent) == 2:
                         potions += '%s%d / %d sent' % ('; ' if potions else '', sent[0], sent[1])
+                    if any(v.get('flask_sent') or ()):   # O1311: the story bot's Everfull, apart from the bought ones
+                        potions += '; Everfull %d / %d sent' % tuple(v['flask_sent'])
                     out.append('| %s | %s | %d/%d | %d | %d | %d | %d | %d | %s | %s | %s | %s | %s | %s |' % (
                         cell(b), cell('-'.join(str(a) for a in v.get('acts') or [])), v.get('ok', 0), v.get('planned', 0), v.get('fail', 0),
                         v.get('not_reached', 0), v.get('deaths', 0), v.get('retries', 0), v.get('stuck', 0), cell(v.get('outcome')),

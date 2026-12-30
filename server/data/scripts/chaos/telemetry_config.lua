@@ -16,6 +16,7 @@ ChaosTelemetryConfig = {
 		area = "chaos_telemetry_area", -- O397: hunting samples, time and kills per hunt (instance or hunt marker)
 		class = "chaos_telemetry_class", -- O398: deaths and damage dealt to monsters per level band and class
 		place = "chaos_telemetry_place", -- O1149: deaths and hunting seconds per square of placeCell tiles of the map
+		gold = "chaos_telemetry_gold", -- O1313: gold paid for items, supplies, hunting seconds per goldBands and class, one row a day
 		fight = "chaos_telemetry_fight" -- O1149: bosses that appeared, bosses killed, characters they killed
 	},
 
@@ -30,6 +31,9 @@ ChaosTelemetryConfig = {
 
 	-- level bands (as the passive tree statistics): {from, to}, to nil = and above
 	bands = {{1, 99}, {100, 299}, {300, 499}, {500, 999}, {1000, nil}},
+	-- O1312, the sales to NPCs until they are taken (data/lib/chaos_npc_gold.lua, a storage a band) and the gold alert (O1313): the first band in three parts,
+	-- the rest as above. Each lies inside one of `bands`. Other bands need new storage keys
+	goldBands = {{1, 29}, {30, 60}, {61, 99}, {100, 299}, {300, 499}, {500, 999}, {1000, nil}},
 	-- characters of this group and up are left out (staff test characters would skew the numbers)
 	staffGroup = 4,
 
@@ -57,7 +61,9 @@ ChaosTelemetryConfig = {
 	dailyDays = 730,
 
 	-- server_config key of the last day rolled up (one rollup per day, also over restarts)
-	rollupKey = "chaos_telemetry_rollup"
+	rollupKey = "chaos_telemetry_rollup",
+	-- server_config key: os.time up to which the NPC sales are written (O1312; telemetry.lua T.npcLeft)
+	npcKey = "chaos_telemetry_npc"
 }
 
 return ChaosTelemetryConfig

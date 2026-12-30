@@ -379,6 +379,28 @@ function H.ownGold()
 	return H.storyWalk() and os.getenv("LT_OWN_GOLD") == "1"
 end
 
+-- O1311: what a story bot on its own gold may still ask of the helper: answers that read and change nothing. Every other command, one added later too, is
+-- refused in the one place that runs them (talk.onSay), so none can give an item, a potion, gold or a teleport. Run 52664176438: `bag` gave 200 potions
+H.OWN_GOLD_READS = {info = true, foes = true, xp = true, count = true, purse = true, path = true, tile = true, explore = true, found = true}
+
+-- -> true (runs), or false and the reason. `started`: the bot has made its first kill. `town flee`: the last-resort flee, unless LT_OWN_FLEE=note
+function H.ownGoldAllows(cmd, arg, started)
+	local words = {}
+	for w in tostring(arg or ""):lower():gmatch("%S+") do
+		words[#words + 1] = w
+	end
+	if H.OWN_GOLD_READS[cmd] or cmd == "journey" and (H.parseJourney(arg) or {}).what == "state" or cmd == "campaign" and (words[1] or "state") == "state" then
+		return true
+	end
+	if cmd == "campaign" and words[1] == "act" and not started then
+		return true -- the start of the walk: it marks the acts before as done
+	end
+	if cmd == "town" and words[1] == "flee" and os.getenv("LT_OWN_FLEE") ~= "note" then
+		return true
+	end
+	return false, "own gold: `" .. cmd .. (words[1] and " " .. words[1] or "") .. "` is refused, the bot plays with what a player has"
+end
+
 -- the kills a player surely has when the prologue ends: its two hunts of `quests.kills` (campaign_config.lua); the way there and the boss may add more, not counted
 H.PROLOGUE_KILLS = 60
 

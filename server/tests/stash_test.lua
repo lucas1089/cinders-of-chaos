@@ -32,6 +32,7 @@ end
 
 -- engine constants (the security test's trick: any other upper-case global is a fresh number)
 local n = 1000
+FLAG_NOLIMIT, FLAG_IGNOREBLOCKITEM, FLAG_IGNOREBLOCKCREATURE, FLAG_IGNORENOTMOVEABLE, FLAG_IGNOREAUTOSTACK = 1, 2, 4, 64, 128 -- cylinder.h
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
 end})
@@ -2097,16 +2098,43 @@ local function o316()
 	req(p7, {make = "CollectInbox"})
 	has(lastText(p7), "empty", "an empty inbox says so")
 	eq(S.inboxCount(p7), 0, "the count")
-	-- O1314: a store-bound, locked item (an Everfull flask) is never stashed: the button puts it in the backpack
-	local flask = newItem(2400)
-	flask:setCustomAttribute("chaos_storebound", 1)
-	flask:setCustomAttribute("chaos_locked", 2)
-	inbox7.children[1], flask.parent = flask, inbox7
-	local inBag, inStash = #p7.bp().children, activeRows(322)
+	-- O1316: what the stash refuses goes to the backpack as it is, and stays in the inbox when it cannot
+	local function flaskOf()
+		local it = newItem(2400)
+		it:setCustomAttribute("chaos_storebound", 1) it:setCustomAttribute("chaos_locked", 2) it:setCustomAttribute("chaos_rarity", 4)
+		inbox7.children[#inbox7.children + 1], it.parent = it, inbox7
+		return it
+	end
+	local flask, bag7, rows7 = flaskOf(), p7.bp(), activeRows(322)
+	local whole, flags7 = Items.moveTo, nil
+	Items.moveTo = function(self, dest, flags) flags7 = flags return whole(self, dest) end
+	req(p7, {make = "CollectInbox"}) req(p7, {make = "CollectInbox"}) -- pressed twice
+	Items.moveTo = whole
+	eq(flags7, 1 + 2 + 4 + 64 + 128, "moved whole: the engine's default flags and no joining of piles")
+	eq(#inbox7.children, 0, "the bound item left the inbox") eq(#bag7.children, 2, "once into the backpack")
+	eq(bag7.children[2], flask, "the item itself, no copy") eq(activeRows(322), rows7, "not into the stash")
+	eq(table.concat({flask.custom.chaos_storebound, flask.custom.chaos_locked, flask.custom.chaos_rarity}, ","), "1,2,4", "with all it had")
+	local moveTo = Items.moveTo
+	Items.moveTo = function() return false end -- the engine refuses
+	flask = flaskOf()
 	req(p7, {make = "CollectInbox"})
-	eq(#inbox7.children, 0, "the flask left the inbox")
-	eq(#p7.bp().children, inBag + 1, "into the backpack")
-	eq(activeRows(322), inStash, "not into the stash")
+	eq(inbox7.children[1], flask, "a refused move: still in the inbox") eq(#bag7.children, 2, "and nowhere else")
+	has(lastText(p7), "Nothing from the inbox could be moved", "and says so")
+	Items.moveTo = moveTo
+	p7.slots[CONST_SLOT_BACKPACK] = nil
+	req(p7, {make = "CollectInbox"})
+	eq(inbox7.children[1], flask, "no backpack: still in the inbox")
+	has(lastText(p7), "You are not wearing a backpack: 1 item stays in the inbox.", "and the reason")
+	inbox7.children[2] = newItem(2472) inbox7.children[2].parent = inbox7
+	req(p7, {make = "CollectInbox"})
+	eq(#inbox7.children, 1, "no backpack: what the stash takes still goes there") eq(activeRows(322), rows7 + 1, "one more row")
+	has(lastText(p7), "You are not wearing a backpack: 1 item stays", "the rest is told")
+	local second = flaskOf()
+	req(p7, {make = "CollectInbox"})
+	has(lastText(p7), "You are not wearing a backpack: 2 items stay in the inbox.", "two of them")
+	p7.slots[CONST_SLOT_BACKPACK] = bag7
+	req(p7, {make = "CollectInbox"})
+	eq(second.parent, bag7, "the second one too") eq(#inbox7.children, 0, "a backpack again: it comes") eq(bag7.children[3], flask, "the same item")
 
 	end
 	do

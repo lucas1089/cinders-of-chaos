@@ -3198,9 +3198,14 @@ class TesterBot(LT.Bot):
             await asyncio.sleep(pause * (0.5 + random.random()))
 
     def own_purse(self, data):
-        """O1308: the helper's balance and ledger of one moment; the last one is the report's"""
+        """O1308: the helper's balance and ledger of one moment; the last one is the report's. O1311: once own_last asked, only the answer with its number
+        counts: a periodic one still under way is of before, and comes neither as the last read nor over it"""
+        ask = getattr(self, 'purse_ask', None)
+        if ask is not None and not (isinstance(data, dict) and data.get('seq') == ask):
+            return
         TWW.own_told(self, data)
-        self.purse_n = getattr(self, 'purse_n', 0) + 1
+        self.purse_told = ask
+        self.own_final = ask is not None and not data.get('err')
         self.own_unique(data.get('first'))
 
     def own_unique(self, first):
@@ -3218,15 +3223,32 @@ class TesterBot(LT.Bot):
 
     async def own_last(self):
         """O1308: the last read of the run, just before the logout"""
-        seen = getattr(self, 'purse_n', 0)
+        self.helper_seq = getattr(self, 'helper_seq', 0) + 1
+        self.purse_ask, self.purse_told, self.own_final = self.helper_seq, None, False   # O1311: without own_final the run does not pass
         try:
-            self.say('!tester purse')
-            for _ in range(OWN_LAST_WAIT * 10):
-                if getattr(self, 'purse_n', 0) > seen or not self.alive:
+            self.say('!tester purse #%d' % self.purse_ask)
+            for _ in range(round(OWN_LAST_WAIT * 10)):
+                if self.purse_told == self.purse_ask or not self.alive:
                     break
                 await asyncio.sleep(0.1)
         except (ConnectionError, OSError):
             pass
+        self.results.log(self, 'do', 'last purse read asked as #%d: %s' % (self.purse_ask, 'answer #%d%s' % (
+            self.purse_told, '' if self.own_final else ', an error') if self.purse_told == self.purse_ask else 'no answer with that number'))
+
+    def own_flee(self, why, now):
+        """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
+        at most and the bot fights on, retreats and drinks. -> the reason, or None when it stays"""
+        if self.in_raid or (self.back_at and not self.stay) or self.ready.get('flee', 0) > now:
+            return None
+        if TWW.OWN_FLEE[0] != 'note':
+            self.own_flees = getattr(self, 'own_flees', 0) + 1
+            return why
+        self.own_noted = getattr(self, 'own_noted', 0) + 1
+        self.ready['flee'] = now + 30
+        self.results.log(self, 'do', 'last-resort flee noted, not done, at %d %% health%s (%s; %s)' % (
+            self.health, ' at %s,%s,%s' % tuple(self.last_pos) if getattr(self, 'last_pos', None) else '', why, TC.flee_numbers(self, now, TWW.health_potions_left(self))))
+        return None
 
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
@@ -3285,6 +3307,7 @@ class TesterBot(LT.Bot):
         self.results.log(self, 'login', 'in game')
         self.alive, self.died, self.health, self.health_at = True, False, 100, None
         self.mana, self.mana_max = None, None
+        self.purse_ask, self.own_final = None, False   # O1311: the bot goes on: its last read is still to come
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
@@ -3405,6 +3428,8 @@ class TesterBot(LT.Bot):
             return
         p = BL.pos_list(data.get('pos'))
         if p:
+            if TC.teleported(getattr(self, 'last_pos', None), p):
+                self.look_from = time.monotonic()
             if getattr(self, 'last_pos', None) != tuple(p):
                 self.moved()   # O803: the bot stands elsewhere: it moved (a step, the engine's chase)
             self.last_pos = tuple(p)
@@ -3590,6 +3615,7 @@ class TesterBot(LT.Bot):
     hit_at = None   # O1009: the monotonic time of the last damage line the bot took ("You lose N ... due to an attack by"): the fight signal
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
     stepped_back = False   # O1266: it stepped back in the fight it is losing (TC.doomed)
+    look_from = 0.0     # a look at the monsters from before this time was of another place (a flee, a teleport): TC.aimed_here
     overrun_at = None   # O1266: when a rest after a retreat was lost (TC.overrun); keep_alive leaves for the temple
     overrun_why = 'overrun'   # ... and the rule that said so: 'overrun', 'doomed' or 'shield lost'
     pack_rec = None     # O1266: TC.pack_push
@@ -3733,7 +3759,7 @@ class TesterBot(LT.Bot):
             # Login and stack-change info can be unsolicited. A numbered info
             # reply must not rewind a newer refresh, even after a tile request.
             newest = getattr(self, 'info_seq', 0) if hk == 'info' else self.helper_seq
-            if isinstance(seq, int) and seq < newest:
+            if isinstance(seq, int) and seq < newest and not (hk == 'purse' and seq == getattr(self, 'purse_ask', None)):
                 # the answer to a command the bot stopped waiting for (a busy server): it is not the answer to the newer
                 # command of the same kind (live run 2026-11-15: a late "chest none" read as the new chest's state)
                 self.results.helper_answer('late')
@@ -3743,6 +3769,8 @@ class TesterBot(LT.Bot):
                 self.own_purse(data)
             elif hk == 'count' and TWW.OWN_GOLD[0] and isinstance(data.get('purse'), dict):
                 self.own_unique(data['purse'].get('first'))
+            if hk in ('town', 'camp'):
+                self.look_from = time.monotonic()   # it stands there now; the answers come in order, so a later look is of here
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
                 self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data, self.falling_back)   # O1266
@@ -4056,7 +4084,9 @@ class TesterBot(LT.Bot):
             if now >= next_ping:
                 self.conn.send(b'\x1E')
                 next_ping = now + 2
-            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None):
+            # O1311: a bot on its own gold never keeps its bag here: `!tester bag` gives 200 potions, and the sale takes it from the temple to the Loot Buyer by the
+            # helper. Run 52664176438: the Warrior's walk after its death ended there, "unexpected start". It sells on its own way (own_potions)
+            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None) and not TWW.OWN_GOLD[0]:
                 next_bag = now + BAG_EVERY
                 try:
                     if self.room_fails >= ROOM_FAILS_BAG:
@@ -4147,8 +4177,12 @@ class TesterBot(LT.Bot):
         """O695: one more of `kind` in the bot's tally: cast:attack / cast:heal / cast:support / potion:health / potion:mana, refused:<kind of TC.FAILURES>,
         beat:no_spell (a beat the rotation had no ready spell it could pay), beat:held (an attack held for a heal). Cheap, always on, TEST ONLY bots"""
         self.tally[kind] = self.tally.get(kind, 0) + n
-        if kind == 'potion:health':
+        if kind in ('potion:health', 'flask:health'):
             self.drinks = TC.drink_push(getattr(self, 'drinks', None), time.monotonic())   # O1300
+
+    def drank(self, line):
+        """one drink of `line`: 'potion:' a bought one, 'flask:' the story bot's Everfull, so that its sips are not taken off the bought stock"""
+        self.tally_count(('flask:' if TWW.story_run(self) and TWW.on_flask(self, line) else 'potion:') + line)
 
     def keep_alive(self, now):
         """heal by spell under 60 %, by potion (hotkey: use with creature at 0xFFFF on its own id) under 40 %; under
@@ -4246,7 +4280,7 @@ class TesterBot(LT.Bot):
         if story and TWW.OWN_GOLD[0]:
             self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
-        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
+        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, sum((getattr(self, 'tally', None) or {}).get(k, 0) for k in ('potion:health', 'flask:health'))
         if not mana_first and due and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
@@ -4254,14 +4288,14 @@ class TesterBot(LT.Bot):
                                + struct.pack('<I', self.cid))
                 self.ready['potion'] = now + 1.1
                 self.mark_act('health potion')
-                self.tally_count('potion:health')
+                self.drank('health')
                 if story:
-                    self.results.log(self, 'do', 'health potion at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
+                    self.results.log(self, 'do', ('health flask' if TWW.on_flask(self, 'health') else 'health potion') + ' at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
         if story and on:   # O1266: how long its health is under the potion mark, and a potion that was ready and not drunk (pack_push)
-            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) == drunk)):
+            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) + self.tally.get('flask:health', 0) == drunk)):
                 self.tally_count(kind, int(n))
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
@@ -4282,8 +4316,8 @@ class TesterBot(LT.Bot):
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
-            self.tally_count('potion:mana')
-            self.results.log(self, 'do', 'mana potion at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
+            self.drank('mana')
+            self.results.log(self, 'do', ('mana flask' if story and TWW.on_flask(self, 'mana') else 'mana potion') + ' at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
@@ -4298,9 +4332,14 @@ class TesterBot(LT.Bot):
         # The continuous campaign test never retreats via a test command, but as its counted last resort (live run 50846565845: boxed
         # in, then out of health potions, dead): TC.foot_last_flee
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
+        # A burn that goes on in the temple is no fight (run 52625624406: five flees there at 2 to 15 damage a second, no potion bought with 170,169 gold)
+        fled = self.flee_log[-1][0] if self.flee_log else None
+        aimed = not story or TC.aimed_here(on, self.foes_at if foes is not None else None, self.look_from)
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
-                                 fight and TC.hit_lately(now, self.hit_at, self.flee_log[-1][0] if self.flee_log else None),
+                                 fight and aimed and TC.hit_lately(now, self.hit_at, fled),
                                  self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
+        if last and TWW.OWN_GOLD[0]:
+            last = self.own_flee(last, now)
         if last:
             why = last
         if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
@@ -4310,9 +4349,10 @@ class TesterBot(LT.Bot):
             # with the heal and the potion both on cooldown, one second from death in a pack)
             cmd = self.flee_cmd or 'town'   # O977: a check that holds a Wandering Path retreats to the path's camp, not the temple
             self.helper.pop(TC.flee_kind(cmd), None)
-            self.say('!tester ' + cmd)
+            self.say('!tester ' + cmd + (' flee' if last and cmd == 'town' and TWW.OWN_GOLD[0] else ''))   # O1311: the one teleport its lock lets through
             self.flee_log.append((now, self.health, cmd))
             del self.flee_log[:-20]
+            self.look_from = now + TC.FLEE_LOOK   # until the server says it arrived (the answer of the command): what comes before is the old place
             self.ready['flee'] = now + 30
             self.retreat_boxed = None
             if last:
@@ -11410,13 +11450,14 @@ def worldwalk_end(bots, results):
         # run 50965396987: the story's deaths beside every death of the session, the bag's full refusals and the potion use packets
         tally = getattr(bot, 'tally', None) or {}
         extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
-                 'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
+                 'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)],
+                 'flask_sent': [tally.get('flask:health', 0), tally.get('flask:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
             extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
-            extra['own_gold'] = TWW.own_books(bot) if TWW.OWN_GOLD[0] else None
+            extra['own_gold'] = (TWW.own_books(bot) or {'missing': True}) if TWW.OWN_GOLD[0] else None
             extra['start_set'] = getattr(bot, 'start_set', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
@@ -11427,7 +11468,7 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
-OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 5   # O1308: seconds between two reads of the purse, and the longest wait for the last one
+OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 15   # O1308: seconds between two reads of the purse, and the longest wait for the last one
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
 NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
@@ -11758,6 +11799,7 @@ def run(a):
     if a.host.startswith('127.') and binds_only_global(cfg):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
     TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
+    TWW.OWN_FLEE[0] = getattr(a, 'own_flee', None) or 'act'
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -12013,7 +12055,7 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '', '--story-act': -1, '--story-end': -1,
+                '--boss': '', '--own-flee': '', '--story-act': -1, '--story-end': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
@@ -12085,6 +12127,8 @@ def parse(argv):
     a.own_loot = flags['--own-loot']   # O1308: the loot filter of a player who loots everything and sells it, for a comparison
     if a.own_loot and not (a.own_gold and a.cmd == 'run'):
         sys.exit('--own-loot goes with run ... --own-gold')
+    if a.own_flee not in ('', 'act', 'note') or a.own_flee and not (a.own_gold and a.cmd == 'run'):   # O1311
+        sys.exit('--own-flee act | note goes with run ... --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')

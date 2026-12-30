@@ -95,6 +95,7 @@ checks run; their output is printed in the list's order. --one NAME runs one of 
 
 usage: python3 -I server/deploy/chaos_ctl_test.py [--one test_NAME]
 """
+import datetime
 import gzip
 import json
 import os
@@ -810,7 +811,8 @@ def test_admin_commands():
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'late_game.py'), os.path.join(repo, 'server', 'tools'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'client_pair.py'), os.path.join(repo, 'server', 'tools'))
         shutil.copy(os.path.join(repo_root, 'server', 'tools', 'patch_wide_spell_ids.py'), os.path.join(repo, 'server', 'tools'))
-        for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL)):
+        # no network: clientservices-impl would take the released program of the newest winpkg-* instead of the build stub
+        for name, body in (('systemctl', SYSTEMCTL), ('mysql', MYSQL), ('curl', '#!/bin/sh\nexit 7\n')):
             p = os.path.join(stub, name)
             with open(p, 'w') as f:
                 f.write(body)
@@ -2183,7 +2185,7 @@ def test_health_balance():
         for d in (stub, os.path.join(repo, 'server', 'tools'), os.path.join(repo, 'server', 'deploy'),
                   os.path.join(server, 'data', 'scripts', 'chaos'), sysd, botdata):
             os.makedirs(d)
-        for f in ('game_health.py', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
+        for f in ('game_health.py', 'gold_alert_config.json', 'forge_data.py', 'newplayer_report.py', 'balance_report.py', 'balance_report_config.json'):
             shutil.copy(os.path.join(repo_root, 'server', 'tools', f), os.path.join(repo, 'server', 'tools'))
         for f in ('chaos-balance.service', 'chaos-balance.timer'):
             shutil.copy(os.path.join(HERE, f), os.path.join(repo, 'server', 'deploy'))
@@ -2198,6 +2200,7 @@ def test_health_balance():
             f.write('on\t%d\t12\t120\t14\non\t%d\t12\t240\t25\nde\t%d\t4\n' % (h - 7200, h - 3600, h - 3600))
             f.write('hu\tAshen Caves\t40\t36000\t900\nhu\tRift\t3\t1200\t50\nda\tAshen Caves\t7\n')
             f.write('ec\tfaucet\tloot\t500000\t300\nec\tsink\tsupplies\t120000\t280\n')
+            f.write('ga\t3\t360000\t30000000\t0\t0\t9000000\n')
             f.write('fn\t2\t1\t1\t1\t5\t4\t2\t8\nfn\t3\t2\t0\t1\t0\t0\t0\t12\n')
         with open(os.path.join(server, 'data', 'chaos_poi.lua'), 'w') as f:
             f.write('return {marks = {\n\t\t{k = "hunt", x = 1, y = 1, z = 7, n = "Bone Pits", r = 1},\n}}\n')
@@ -2264,6 +2267,7 @@ def test_health_balance():
         check('hunt_top=40 10.0 900 7 Ashen Caves' in kv and 'hunt_low=0 0.0 0 0 Bone Pits' in kv,
               'game-health: hunts, the installed markers included: %r' % [x for x in kv if x.startswith('hunt')])
         check('hunt_top=<5 0.3 50 0 Rift' in kv, 'game-health: small groups "<5"')
+        check('gold_alert=high' in kv and 'gold_alert_class=100.0 300000 90000 Ranger' in kv, 'game-health: the gold alert with the class names: %r' % [x for x in kv if 'alert' in x])
         q = calls()
         check('chaos_telemetry_online' in q and 'GROUP BY `reach`' in q, 'game-health: one script, telemetry and funnel')
         for column in ('`name`', 'account', 'lastip', 'email'):
@@ -2310,6 +2314,147 @@ def test_health_balance():
         check(r.returncode == 0 and r.stdout.startswith('# Relatório de equilíbrio: Season of Ash'), 'balance-report last')
         r = run('balance-report', 'auto')
         check(r.returncode == 0 and 'nothing due' in r.stdout, 'auto: a saved season is not due again: ' + r.stdout + r.stderr)
+        # O1313: the gold alert goes with the daily run: a DM while it is high, once a day, and never in the season report's way
+        today = datetime.date.today().isoformat()
+        box = os.path.join(botdata, 'outbox')
+        note = os.path.join(box, 'gold-alert-%s.txt' % today)
+        said = open(note, encoding='utf-8').read() if os.path.exists(note) else ''
+        check('gold: high, dm=queued' in r.stdout and 'ALTO: 300' in said and 'suprimentos' in said and 'Ranger' in said, 'auto: the gold alert: ' + r.stdout + said)
+        os.unlink(note)
+        r = run('balance-report', 'auto')
+        check(r.returncode == 0 and 'gold: already sent today' in r.stdout and not os.path.exists(note), 'auto: one gold alert a day: ' + r.stdout)
+        day = os.path.join(baldir, 'gold-alert.day')
+        with open(day, 'w') as f:
+            f.write('2026-01-01\n')
+        r = run('balance-report', 'auto', extra={'STUB_GH_FAIL': 'db'})
+        check(r.returncode == 1 and 'gold: FAILED, could not be read' in r.stdout and 'nothing due' in r.stdout and not os.path.exists(note),
+              'auto: no gold count, the season check runs: ' + r.stdout + r.stderr)
+        r = run('balance-report', 'auto', extra={'CHAOS_BOT_DATA': os.path.join(tmp, 'nobot')})
+        check(r.returncode == 0 and 'dm=no-bot' in r.stdout and open(day).read() == '2026-01-01\n', 'auto: without a bot the day is not used up: ' + r.stdout)
+        gh_rows = open(os.path.join(stub, 'gh.tsv')).read()
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows.replace('30000000', '10000000'))
+        r = run('balance-report', 'auto')
+        check(r.returncode == 0 and 'gold: nothing to say' in r.stdout and not os.path.exists(note), 'auto: under the limit nothing is sent: ' + r.stdout)
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows)
+        r = run('balance-report', 'auto')
+        check('gold: high, dm=queued' in r.stdout and os.path.exists(note), 'auto: the next day it is sent again: ' + r.stdout)
+
+        # one notice a day and none lost: what waits is kept, two runs at once, a day that cannot be marked, a run cut short
+        def notices():
+            return sorted(x for x in os.listdir(box) if 'gold' in x)
+
+        def put(path, text):
+            with open(path, 'w', encoding='utf-8') as f:
+                f.write(text)
+
+        def clean(marked=None):
+            for x in notices():
+                os.unlink(os.path.join(box, x))
+            if os.path.exists(day):
+                os.unlink(day)
+            if marked:
+                put(day, marked + '\n')
+        mine = 'gold-alert-%s.txt' % today
+        clean('2026-01-01')
+        put(os.path.join(box, 'gold-alert-2026-01-01.txt'), 'the old one')
+        r = run('balance-report', 'auto')
+        check(notices() == ['gold-alert-2026-01-01.txt', mine] and open(os.path.join(box, 'gold-alert-2026-01-01.txt')).read() == 'the old one',
+              'auto: a notice not delivered yet stays beside the new one: %r' % notices())
+        for _ in range(4):
+            clean()
+            two = [subprocess.Popen(['bash', SCRIPT, 'balance-report', 'auto'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for _ in range(2)]
+            said = [x.communicate(timeout=60)[0] for x in two]
+            check(sorted('dm=queued' in x for x in said) == [False, True] and sum('already sent' in x for x in said) == 1 and notices() == [mine]
+                  and [x.returncode for x in two] == [0, 0], 'auto: two at once, one notice: %r' % said)
+        clean()
+        os.mkdir(day + '.new')   # the marker cannot be written
+        for _ in range(2):
+            r = run('balance-report', 'auto')
+            check(r.returncode == 1 and 'gold: FAILED' in r.stdout and 'nothing due' in r.stdout and notices() == ['.gold-alert-' + today] and not os.path.exists(day),
+                  'auto: an unmarked day: said, not sent, kept: %r %s' % (notices(), r.stdout))
+        os.rmdir(day + '.new')
+        r = run('balance-report', 'auto', extra={'STUB_GH_FAIL': 'db'})
+        check(r.returncode == 0 and notices() == [mine] and open(day).read() == today + '\n' and 'ALTO: 300' in open(note, encoding='utf-8').read(),
+              'auto: the kept notice goes out next time, without a new count: %r %s' % (notices(), r.stdout))
+        os.unlink(note)   # delivered
+        check('already sent' in run('balance-report', 'auto').stdout and notices() == [], 'auto: and only once')
+        for old, marked, want in (('2026-01-01', '2026-01-01', ['gold-alert-2026-01-01.txt', mine]), ('2026-01-02', '2026-01-01', ['gold-alert-2026-01-02.txt', mine]),
+                                  (today, today, [mine])):
+            clean(marked)
+            put(os.path.join(box, '.gold-alert-' + old), 'cut short')
+            r = run('balance-report', 'auto')
+            check(r.returncode == 0 and notices() == want and open(os.path.join(box, 'gold-alert-%s.txt' % old)).read() == 'cut short' and open(day).read() == today + '\n',
+                  'auto: stopped before the bot could see %s (marked %s): %r %s' % (old, marked, notices(), r.stdout))
+        # cut before the outbox has the hidden file: the next run sends the saved text although the rate is low by then; a cut text is told as such
+        old, end = '2026-01-02', '-- end of the notice --\n'
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows.replace('30000000', '10000000'))
+        for text, hidden, want in (('ALTO: 1\nline 2\n' + end, None, 'ALTO: 1\nline 2\n'), ('ALTO: 1\nline 2\n' + end, 'ALT', 'ALTO: 1\nline 2\n'),
+                                   ('ALTO: 1\nli', None, None), ('', None, None)):
+            clean('2026-01-01')
+            wait = os.path.join(baldir, 'gold-alert-%s.wait' % old)
+            put(wait, text)
+            if hidden:
+                put(os.path.join(box, '.new-gold-alert'), hidden)
+                put(os.path.join(box, '.gold-alert-' + old), hidden)
+            r = run('balance-report', 'auto')
+            got = open(os.path.join(box, 'gold-alert-%s.txt' % old), encoding='utf-8').read() if notices() == ['gold-alert-%s.txt' % old] else ''
+            check(r.returncode == 0 and 'gold: nothing to say' in r.stdout and (got == want if want else got.startswith('Alerta de ouro de %s: ALTO.' % old))
+                  and not os.path.exists(wait) and open(day).read() == old + '\n', 'auto: saved %r, cut before the outbox: %r %r %s' % (text, notices(), got, r.stdout))
+            clean(old)
+            check('nothing to say' in run('balance-report', 'auto').stdout and notices() == [], 'auto: and only once')
+        # a real kill at each step, the rate low the next time: the notice comes once, whole
+        src = open(SCRIPT, encoding='utf-8').read()
+        for step in ('      gold_stage "$gday" || return 1\n', '        && mv -fT "$gbox/.new-gold-alert"', ' && rm -f "$gwait"', '      gold_send "$gday"\n',
+                     '      mv -fT "$BOTDATA/outbox/.gold-alert-$1"'):
+            check(src.count(step) == 1, 'the step is there once: ' + step)
+            cut = os.path.join(os.path.dirname(SCRIPT), 'cut-%d-chaos-ctl.sh' % os.getpid())
+            kill = 'kill -KILL $BASHPID'
+            put(cut, src.replace(step, (' && ' + kill + step) if step.startswith(' && ') else ('        && ' + kill + ' \\\n' + step) if step.startswith('        &&') else kill + '\n' + step))
+            clean()
+            with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+                f.write(gh_rows)
+            try:
+                subprocess.run(['bash', cut, 'balance-report', 'auto'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=60)
+            finally:
+                os.unlink(cut)
+            check(mine not in notices(), 'auto: killed before the bot could see it: ' + step)
+            with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+                f.write(gh_rows.replace('30000000', '10000000'))
+            r = run('balance-report', 'auto')
+            check(r.returncode == 0 and notices() == [mine] and 'ALTO: 300' in open(note, encoding='utf-8').read(), 'auto: killed at %r: %r %s' % (step, notices(), r.stdout))
+            os.unlink(note)
+            r = run('balance-report', 'auto')
+            check(r.returncode == 0 and notices() == [], 'auto: killed at %r, sent once: %s' % (step, r.stdout))
+        # a read that fails, before or after a line came: said, nothing sent or marked, the text kept; a marked day that cannot be read sends no second one
+        whole = 'ALTO: 1\nline 2\n' + end
+        for step, sick in (('gsay=$(cat "$gwait")', 'gsay=$(false)'), ('gsay=$(cat "$gwait")', 'gsay=$(head -n 1 "$gwait"; false)'),
+                           ('gmark=$(cat "$BALDIR/gold-alert.day")', 'gmark=$(false)')):
+            check(src.count(step) == 1, 'the read is there once: ' + step)
+            clean('2026-01-01')
+            put(wait, whole)
+            put(cut, src.replace(step, sick))
+            try:
+                r = subprocess.run(['bash', cut, 'balance-report', 'auto'], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)
+            finally:
+                os.unlink(cut)
+            kept = os.path.exists(wait) and open(wait).read() == whole or notices() == ['.gold-alert-' + old]
+            check(r.returncode == 1 and 'could not be read' in r.stdout and kept and not [x for x in notices() if x.endswith('.txt')]
+                  and open(day).read() == '2026-01-01\n', 'auto: %s: %r %s' % (sick, notices(), r.stdout))
+            r = run('balance-report', 'auto')
+            check(r.returncode == 0 and notices() == ['gold-alert-%s.txt' % old] and open(os.path.join(box, notices()[0])).read() == 'ALTO: 1\nline 2\n',
+                  'auto: after %s the next run sends it whole: %r %s' % (sick, notices(), r.stdout))
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows)
+        clean()
+        os.mkdir(os.path.join(box, '.new-gold-alert'))   # the notice cannot be put in the outbox
+        put(os.path.join(box, '.new-gold-alert', 'x'), '')
+        r = run('balance-report', 'auto')
+        check(r.returncode == 1 and 'could not be put in the outbox' in r.stdout and not os.path.exists(day) and not os.path.exists(note), 'auto: not saved, not marked: ' + r.stdout)
+        shutil.rmtree(os.path.join(box, '.new-gold-alert'))
+        check('dm=queued' in run('balance-report', 'auto').stdout and notices() == [mine], 'auto: sent by the next run')
         os.unlink(os.path.join(baldir, 'season-1.md'))
         shutil.rmtree(os.path.join(botdata, 'outbox'))
         r = run('balance-report', 'auto')

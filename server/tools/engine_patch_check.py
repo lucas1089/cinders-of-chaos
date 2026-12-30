@@ -84,6 +84,8 @@ class Test:
                 self.check(r.returncode == 0, '%s (exit %d)\n%s' % (what, r.returncode, r.stdout + r.stderr))
             else:
                 self.check(r.returncode == 1 and 'FAIL' in r.stdout, '%s: not caught (exit %d)\n%s' % (what, r.returncode, r.stdout))
+                if r.returncode == 1 and 'FAIL' in r.stdout:    # the proof in the log: which cases the old code fails
+                    print('%s: %s: caught, as it must be:\n%s' % (self.name, what, r.stdout.replace('FAIL', '  fails:').rstrip()))
 
     def done(self):
         if self.fails:

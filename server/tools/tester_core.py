@@ -874,13 +874,15 @@ def pack_push(rec, now, on, taken, tally, foes=(), view=None, peak=None, log=Non
     record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. `view`: the helper's answer, for the share of
     the beats among monsters with the mana shield up and slowed. `peak`: the damage a second of FLEE_RATE_WINDOW, `log`: fight_push (minute_text).
     The run above had no count between two retreats, so the start of its pack is not known"""
-    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana', 'beat:foes', 'beat:low', 'beat:unfed')
+    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana', 'flask:health', 'flask:mana', 'beat:foes', 'beat:low', 'beat:unfed')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
         used = {k: tally.get(k, 0) - rec['tally'].get(k, 0) for k in kinds}
         if rec['on']:
             line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, %d cures, potions %d health, %d mana' % (
                 rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
+            if used['flask:health'] or used['flask:mana']:
+                line += ', Everfull %d health, %d mana' % (used['flask:health'], used['flask:mana'])
             if peak is not None:
                 line += minute_text(rec['sums'], log, rec['peak'])
             if rec.get('beats'):
@@ -1107,6 +1109,20 @@ def hit_lately(now, hit_at, fled_at=None, window=HIT_WINDOW):
     """O1266: True when a damage line came within `window` seconds and after its last flee. The Warrior and the Mystic of the local run of
     2026-12-28 fled for want of potions, stood in the temple unhurt and fled again half a minute on, before they had bought any: story over"""
     return hit_at is not None and now - hit_at <= window and (fled_at is None or hit_at > fled_at + FLEE_LOOK)
+
+
+LOOK_JUMP = 10   # tiles between two places of the bot that no walk explains: a teleport
+
+
+def teleported(was, here):
+    """True when the bot stands where no walk since `was` took it (a flee, a waypoint, a portal): what it saw there says nothing about here"""
+    return bool(was and here) and (abs(was[2] - here[2]) > 1 or max(abs(was[0] - here[0]), abs(was[1] - here[1])) > LOOK_JUMP)
+
+
+def aimed_here(on, look_at, look_from):
+    """True when a look taken where the bot stands now saw a monster aim at it, for the potions flee. `look_at`: when the fresh look came (None:
+    there is none), `look_from`: when it arrived here. No look, or one from before the way here: no monster is known, so no flee"""
+    return on > 0 and look_at is not None and look_at > look_from
 
 
 def foot_last_flee(boxed, health_left, fight, lost=False, own=False):
