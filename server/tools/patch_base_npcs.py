@@ -14,6 +14,8 @@ The NPC scripts of the base server were written for a newer library than the one
    text: their reply comes from the node's action or is missing, which used to stop the dialogue with a gsub error).
    NpcHandler:say also fills |PLAYERNAME| itself, with the same parseMessage (O1336): 35 scripts hand it a line with the
    tag from their own talk callback, which only greetings and StdModule.say filled, so the player read the tag.
+   unGreet and onWalkAway give their callback the player (O1337), as greet and onCreatureDisappear do: the callback of
+   ChaosI18n.npcMessages picks the language of the farewell by it, and without it a pt-BR player read the English one.
 
 2. Tags no parseInfo filled: |BLESSCOST| and |PVPBLESSCOST| (the blessing priests, 21 replies) and |TIME| (18 replies)
    were printed as they are. StdModule.say now fills them (the blessing cost for the player's level, the world time).
@@ -144,14 +146,19 @@ NAME_NEW = SAY_NEW.replace(
     '\t\t\tmessage = self:parseMessage(message, {[TAG_PLAYERNAME] = named:getName()})\n'
     '\t\tend\n'
     '\t\tif type(message) == "table" then\n')
+# the player for the farewell callbacks (O1337): (stock, new) of unGreet and of onWalkAway; the new line is its own marker
+BYE = [(head + 'if callback == nil or callback() then\n', head + 'if callback == nil or callback(cid) then\n') for head in (
+    '\t\tlocal callback = self:getCallback(CALLBACK_FAREWELL)\n\t\t',
+    '\t\t\tlocal callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)\n\t\t\t')]
 
 
 def patch_npchandler(text):
     """returns (new text, status) with status 'patched', 'already' or an error message; a file of an earlier install
-    (without the name) gets the part it lacks"""
+    (without the name or the player of a farewell) gets the part it lacks"""
     stock = text
     done = [PARSE_MARK in text, SAY_MARK in text, NAME_MARK in text]
-    if all(done):
+    byes = [pair for pair in BYE if pair[1] not in text]
+    if all(done) and not byes:
         return text, 'already'
     if not done[0] and text.count(PARSE_OLD) != 1:
         return text, 'unexpected npchandler.lua (the stock NpcHandler:parseMessage not found once)'
@@ -165,6 +172,10 @@ def patch_npchandler(text):
         if text.count(SAY_NEW) != 1:
             return stock, 'unexpected npchandler.lua (the opening of NpcHandler:say not found once)'
         text = text.replace(SAY_NEW, NAME_NEW, 1)
+    for old, new in byes:
+        if text.count(old) != 1:
+            return stock, 'unexpected npchandler.lua (the callback of a farewell or of a player who walks away not found once)'
+        text = text.replace(old, new, 1)
     return text, 'patched'
 
 

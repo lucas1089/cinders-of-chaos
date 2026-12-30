@@ -46,6 +46,80 @@ TAG_PLAYERNAME = "|PLAYERNAME|"
 		end
 		said[#said + 1] = message
 	end
+
+	function NpcHandler:unGreet(cid)
+		if not self:isFocused(cid) then
+			return
+		end
+
+		local callback = self:getCallback(CALLBACK_FAREWELL)
+		if callback == nil or callback() then
+			if self:processModuleCallback(CALLBACK_FAREWELL) then
+				local msg = self:getMessage(MESSAGE_FAREWELL)
+				local player = Player(cid)
+				local playerName = player and player:getName() or -1
+				local parseInfo = { [TAG_PLAYERNAME] = playerName }
+				self:resetNpc(cid)
+				msg = self:parseMessage(msg, parseInfo)
+				self:say(msg, cid, true)
+				self:releaseFocus(cid)
+			end
+		end
+	end
+
+	function NpcHandler:onFarewell(cid)
+		self:unGreet(cid)
+	end
+
+	function NpcHandler:onCreatureDisappear(creature)
+		local cid = creature:getId()
+		if getNpcCid() == cid then
+			return
+		end
+
+		local callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)
+		if callback == nil or callback(cid) then
+			if self:processModuleCallback(CALLBACK_CREATURE_DISAPPEAR, cid) then
+				if self:isFocused(cid) then
+					self:unGreet(cid)
+				end
+			end
+		end
+	end
+
+	function NpcHandler:onWalkAway(cid)
+		if self:isFocused(cid) then
+			local callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)
+			if callback == nil or callback() then
+				if self:processModuleCallback(CALLBACK_CREATURE_DISAPPEAR, cid) then
+					local msg = self:getMessage(MESSAGE_WALKAWAY)
+
+					local player = Player(cid)
+					local playerName = player and player:getName() or -1
+					local playerSex = player and player:getSex() or 0
+
+					local parseInfo = { [TAG_PLAYERNAME] = playerName }
+					local message = self:parseMessage(msg, parseInfo)
+
+					local msg_male = self:getMessage(MESSAGE_WALKAWAY_MALE)
+					local message_male = self:parseMessage(msg_male, parseInfo)
+					local msg_female = self:getMessage(MESSAGE_WALKAWAY_FEMALE)
+					local message_female = self:parseMessage(msg_female, parseInfo)
+					if message_female ~= message_male then
+						if playerSex == PLAYERSEX_FEMALE then
+							selfSay(message_female)
+						else
+							selfSay(message_male)
+						end
+					elseif message ~= "" then
+						selfSay(message)
+					end
+					self:resetNpc(cid)
+					self:releaseFocus(cid)
+				end
+			end
+		end
+	end
 ]]
 
 local STOCK_MODULES = [[
@@ -300,6 +374,79 @@ if SKIP.python("npc_lib_test.lua", "the patch checks") then
 	players[100] = nil
 	ok(pcall(runEvents) and #said == 0, "delayed: the player left, no error and nothing said")
 	players[100] = player
+
+	-- the farewell in the player's language (O1337): the four ways a talk ends, with the callbacks of ChaosI18n.npcMessages
+	dofile("data/scripts/chaos/chaos_constants.lua")
+	dofile("data/scripts/chaos/i18n_core.lua")
+	CALLBACK_GREET, CALLBACK_FAREWELL, CALLBACK_CREATURE_DISAPPEAR, CALLBACK_ONTRADEREQUEST = 5, 6, 2, 12
+	MESSAGE_GREET, MESSAGE_FAREWELL, MESSAGE_WALKAWAY, MESSAGE_SENDTRADE = 1, 2, 16, 21
+	MESSAGE_WALKAWAY_MALE, MESSAGE_WALKAWAY_FEMALE, PLAYERSEX_FEMALE = 22, 23, 0
+	function getNpcCid() return 9 end
+	function selfSay(text) said[#said + 1] = text end
+	local lines, xmlFile = {}, assert(io.open("data/npc/Veyra the Apothecary.xml", "rb"))
+	for key, value in xmlFile:read("*a"):gmatch('key="message_(%w+)" value="([^"]*)"') do lines[key] = value end
+	xmlFile:close()
+	local function talkers(source)
+		assert(load(source))()
+		local h = setmetatable({focus = {[103] = true, [104] = true}, callbacks = {}, seen = {}, messages = {
+			[MESSAGE_GREET] = "Hello.", [MESSAGE_FAREWELL] = lines.farewell, [MESSAGE_WALKAWAY] = lines.walkaway,
+			[MESSAGE_WALKAWAY_MALE] = "Good bye.", [MESSAGE_WALKAWAY_FEMALE] = "Good bye."}}, NpcHandler)
+		function NpcHandler:getMessage(id) return self.messages[id] end
+		function NpcHandler:setMessage(id, text) self.messages[id] = text end
+		function NpcHandler:getCallback(id) return self.callbacks[id] end
+		function NpcHandler:setCallback(id, fn) self.callbacks[id] = fn end
+		function NpcHandler:processModuleCallback() return true end
+		function NpcHandler:isFocused(cid) return self.focus[cid] == true end
+		function NpcHandler:releaseFocus(cid) self.focus[cid] = nil end
+		function NpcHandler:resetNpc() end
+		h.callbacks[CALLBACK_FAREWELL] = function(cid) h.seen[#h.seen + 1] = tostring(cid) return h.stay ~= true end
+		ChaosI18n.npcMessages(h)
+		return h
+	end
+	for cid, lang in pairs({[103] = 1, [104] = -1}) do -- 103 reads pt-BR, 104 English
+		local p = makePlayer(cid, 8, 0)
+		function p:getName() return cid == 103 and "Ana" or "Bob" end
+		function p:getSex() return 0 end
+		function p:getStorageValue(k) return k == ChaosI18n.STORAGE and lang or -1 end
+	end
+	local function named(text, name) return (text:gsub("|PLAYERNAME|", name)) end
+	local enBye, ptBye = named(lines.farewell, "Bob"), named(ChaosI18n.text("pt-BR", lines.farewell), "Ana")
+	local enWalk, ptWalk = lines.walkaway, ChaosI18n.text("pt-BR", lines.walkaway)
+	ok(ptBye ~= named(lines.farewell, "Ana") and ptWalk ~= enWalk, "both lines have a pt-BR text: " .. ptBye .. " / " .. ptWalk)
+	local function ends(h, how, cid)
+		said, h.focus[cid] = {}, true
+		h[how](h, how == "onCreatureDisappear" and {getId = function() return cid end} or cid)
+		return table.concat(said, "/")
+	end
+	local stockTalk = talkers(STOCK_HANDLER)
+	eq(ends(stockTalk, "onFarewell", 103), named(lines.farewell, "Ana"), "stock: a pt-BR player reads the English farewell")
+	eq(ends(stockTalk, "onWalkAway", 103), enWalk, "stock: and the English line of who walks away")
+	local talk = talkers(patched.handler)
+	for round = 1, 2 do -- one after the other: neither leaves its language to the next
+		eq(ends(talk, "onFarewell", 103), ptBye, "bye, pt-BR, round " .. round)
+		eq(ends(talk, "onFarewell", 104), enBye, "bye, English")
+		eq(ends(talk, "onWalkAway", 103), ptWalk, "walks away, pt-BR")
+		eq(ends(talk, "onWalkAway", 104), enWalk, "walks away, English")
+		eq(ends(talk, "onCreatureDisappear", 103), ptBye, "leaves the game or the screen, pt-BR")
+		eq(ends(talk, "onCreatureDisappear", 104), enBye, "leaves the game or the screen, English")
+	end
+	eq(talk.seen[1] .. talk.seen[2], "103104", "the script's own callback gets the player")
+	eq(talk.focus[103] == nil and talk.focus[104] == nil, true, "and the talk is over")
+	talk.stay = true
+	eq(ends(talk, "onFarewell", 103), "", "a callback that says no still keeps the talk")
+	eq(talk.focus[103], true, "with its player")
+	ok(pcall(talk.onFarewell, talk, 999) and pcall(talk.onWalkAway, talk, 999), "somebody without a talk: nothing, no error")
+	for _, name in ipairs({"CALLBACK_FAREWELL", "CALLBACK_CREATURE_DISAPPEAR"}) do -- an install with one of the two gets the other
+		local func = name == "CALLBACK_FAREWELL" and "NpcHandler:unGreet" or "NpcHandler:onWalkAway"
+		local from = patched.handler:find(name, patched.handler:find(func, 1, true), true)
+		local half = patched.handler:sub(1, from - 1) .. patched.handler:sub(from):gsub("callback%(cid%)", "callback()", 1)
+		local whole, halfStatus = runPython("patch_npchandler", half)
+		ok(half ~= patched.handler and halfStatus == "patched" and whole == patched.handler, name .. " alone is put right: " .. halfStatus)
+	end
+	local oddBye = patched.handler:gsub("callback%(cid%) then", "callback(nil) then")
+	local keptBye, oddStatus = runPython("patch_npchandler", oddBye)
+	ok(oddStatus:find("unexpected", 1, true) ~= nil and keptBye == oddBye, "other lines are reported and left alone: " .. oddStatus)
+	assert(load(patched.handler))()
 
 	-- a server with the patch of before (no name): it ends at the same file as the stock one; an unknown opening stays
 	local function cut(text, from, to)
