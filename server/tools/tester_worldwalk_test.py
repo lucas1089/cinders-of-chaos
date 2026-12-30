@@ -6668,7 +6668,7 @@ def _loop(gain=lambda n: (78, 0), hang=False, hours=2.0, walk_on=False):
         legs = [(spot, 30)] * 10 + [('go', 0)] + [(p, 8) for p in way] + ([(way[-1], 30)] * 60 if hang else []) + [('done', 0)] + [(p, 8) for p in way[::-1]]
         for p, dt in legs:
             if p == 'go':
-                st['trip'] = {'spot': spot, 'done': False}
+                st['trip'] = {'spot': spot, 'at': t, 'done': False, 'back': None}
             elif p == 'done':
                 st['trip'] and st['trip'].update(done=True)
             else:
@@ -6680,19 +6680,120 @@ def _loop(gain=lambda n: (78, 0), hang=False, hours=2.0, walk_on=False):
     return None, False, n
 
 
-_got = _loop()
-ok(_got[0] is not None and 15 <= _got[0] <= 30 and _got[2] == 2, 'the same trip over and over: stuck after 15 minutes at the spot: %s' % (_got,))
+# the stays of 5 minutes count 4.5 + 5.1 + 5.1 (the first look starts the clock): the fourth passes 15
+eq(_loop(), (26, True, 3), 'the same trip over and over: stuck after 15 minutes at the spot')
 eq(_loop(gain=lambda n: (78 + n, 0))[0], None, 'a level between two trips: it goes on')
 eq(_loop(gain=lambda n: (78, n))[0], None, 'a kill credit too')
 eq(_loop(walk_on=True)[0], None, 'and a spot farther on its way')
 _got = _loop(hang=True)
 ok(_got[2] == 0 and _got[0] <= 25, 'stuck at the shop: found by the clocks of the trip: %s' % (_got,))
+
+
+def _due(*looks):
+    """[(second, level, tile, kills, trip)] -> what progress_due says of each: 's' still, 'h' held, '' neither"""
+    w, st, out = {}, {'trip': None}, []
+    for t, level, p, kills, trip in looks:
+        if trip != 'same':
+            st['trip'] = trip
+        got = W.progress_due(st, w, (0, level, p, kills), t)
+        out.append('s' if got[0] else 'h' if got[1] else '')
+    return out
+
+
+_here, _shop = (100, 100, 7), (400, 100, 7)
+_trip = dict(spot=_here, at=880.0, done=True, back=915.0)
+eq(_due((0, 78, _here, 0, None), (870, 78, _here, 0, 'same'), (930, 78, (106, 100, 7), 0, _trip), (934, 78, (106, 100, 7), 0, 'same'), (936, 78, (106, 100, 7), 0, 'same')),
+   ['', '', '', '', 's'], 'a trip between two looks: its 35 seconds do not count, no more and no less')
+_trip = dict(spot=_here, at=600.0, done=False, back=None)
+eq(_due((0, 78, _here, 0, None), (590, 78, _here, 0, 'same'), (630, 79, _shop, 0, _trip), (660, 79, _shop, 0, 'same'), (700, 79, _here, 0, dict(_trip, done=True, back=690.0))),
+   [''] * 5, 'a level on the way to the shop')
+_w, _st = {}, {'trip': None}
+for _t, _lv, _p in ((0, 78, _here), (590, 78, _here), (630, 79, _shop)):
+    if _t == 630:
+        _st['trip'] = _trip
+    W.progress_due(_st, _w, (0, _lv, _p, 0), _t)
+eq((_st['trip'] is _trip, _w['held'][1]), (True, _here), 'does not end the trip, nor move the clocks of the spot to the shop')
+_ring = [(400 + 30 * _x, 100 + 30 * _y, 7) for _x, _y in [(n, 0) for n in range(6)] + [(5, n) for n in range(1, 6)] + [(n, 5) for n in range(4, -1, -1)] + [(0, n) for n in range(4, 0, -1)]]
+_trip = dict(spot=_here, at=0.0, done=False, back=None)
+_got = _due((0, 78, _here, 0, None), *[(30 * n, 78, _ring[n % len(_ring)], 0, _trip if n == 1 else 'same') for n in range(1, 100)])
+eq(_got.index('h') * 30, 1800, 'round and round on a trip: found after 30 minutes')
+_got = _due((0, 78, _here, 0, None), *[(30 * n, 78 + n // 10, _ring[n % len(_ring)], n // 10, _trip if n == 1 else 'same') for n in range(1, 100)])
+eq(_got.index('h') * 30, 1800, 'levels and kill credits on it do not make it longer')
+for _what, _lv, _kills in (('a level', 79, 0), ('a kill credit', 78, 1)):
+    _w, _st = {}, {'trip': None}
+    for _t, _marks in ((0, (0, 78, _here, 0)), (600, (0, 78, _shop, 0)), (700, (0, 78, _shop, 0)), (900, (0, _lv, (300, 100, 7), _kills))):
+        if _t == 600:
+            _st['trip'] = dict(spot=_here, at=600.0, done=False, back=None)
+        elif _t == 700:
+            _st['trip']['done'] = True
+        W.progress_due(_st, _w, _marks, _t)
+    eq(_st['trip'], None, _what + ' after the shop, away from the spot it left: the trip is over')
+
+
+async def _watched(st, task, now=lambda: 5.0, spot=_here):
+    io = SimpleNamespace(bot=SimpleNamespace(last_pos=spot, level=78), now=now, sleep=lambda s: asyncio.sleep(0))
+    st.update(rows=[], done={}, current='x')
+    return await W._story_watch(io, SimpleNamespace(name='Tester'), st, {'targets': [{'key': 'x', 'name': 'X', 'kind': 'boss'}], 'id': 'story'}, asyncio.ensure_future(task), 900, 0)
+
+
+_st = {'trip': dict(spot=_here, at=0.0, done=True, back=None)}
+asyncio.run(_watched(_st, asyncio.sleep(0)))
+eq(_st['trip'], None, "a trip of the try before is not the next try's")
+
+
+async def _long_trip():
+    """a bot that goes round and round on one trip, a look every 30 seconds: (how it ends, what its row says)"""
+    st, clock, bot = {'rows': [], 'done': {}, 'current': 'x'}, [0.0], SimpleNamespace(last_pos=_here, level=78)
+
+    async def walks():
+        st['trip'] = dict(spot=_here, at=0.0, done=False, back=None)
+        await asyncio.Future()
+
+    async def sleep(s):
+        clock[0] += 30.0
+        bot.last_pos = _ring[int(clock[0] // 30) % len(_ring)]
+    region = {'targets': [{'key': 'x', 'kind': 'boss', 'region': 'story', 'x': 1, 'y': 1, 'z': 7}], 'id': 'story'}
+    io = SimpleNamespace(bot=bot, now=lambda: clock[0], sleep=sleep)
+    how = await W._story_watch(io, SimpleNamespace(name='Tester'), st, region, asyncio.ensure_future(walks()), 900, 30.0)
+    return how, clock[0], str(st['rows'][-1:])
+
+
+_got = asyncio.run(_long_trip())
+ok(_got[:2] == ('stuck', 1800.0) and 'stuck: a trip to the shop not over in 30 min' in _got[2], 'and the row says why: %s' % (_got,))
+
+
+async def _cut_trip():
+    async def never(*a):
+        await asyncio.Future()
+    saved, W._town_trip = W._town_trip, never
+    try:
+        st = {}
+        task = asyncio.ensure_future(W.town_trip(SimpleNamespace(bot=SimpleNamespace(last_pos=_here), now=lambda: 5.0), None, st, {}, {}, {}))
+        await asyncio.sleep(0)
+        there = st['trip']['spot']
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        return there, st['trip']
+    finally:
+        W._town_trip = saved
+
+
+eq(asyncio.run(_cut_trip()), (_here, None), 'a trip cut by a death or a relog is told to nobody')
+
+
+async def _whole_trip():
+    async def buys(*a):
+        return 'bought'
+    saved, W._town_trip = W._town_trip, buys
+    try:
+        return await W.town_trip(SimpleNamespace(bot=SimpleNamespace(last_pos=(1, 2, 7)), now=lambda: 5.0), None, _st, {}, {}, {})
+    finally:
+        W._town_trip = saved
+
+
 _st = {'trip': None}
-try:
-    asyncio.run(W.town_trip(SimpleNamespace(bot=SimpleNamespace(last_pos=(1, 2, 7))), None, _st, {}, {}, {}))
-except Exception:
-    pass
-eq(_st['trip'], {'spot': (1, 2, 7), 'done': True}, 'town_trip tells the watch where it left, and that it is over, whatever happened on it')
+eq(asyncio.run(_whole_trip()), 'bought', 'town_trip says how the trip went')
+eq(_st['trip'], {'spot': (1, 2, 7), 'at': 5.0, 'done': True, 'back': 5.0}, 'and tells the watch where it left, and that it is over')
 
 
 # O1300: the potions a melee class sets out with and leaves the pack with
