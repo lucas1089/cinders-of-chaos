@@ -134,7 +134,7 @@ function T.npcTake(player)
 	end
 	if sold and counted(player) then
 		for _, s in ipairs(sold) do
-			K.addEconomy(T.acc, "faucet", "npc", s.band, s.gold)
+			K.addEconomy(T.acc, "faucet", "npc", K.bandOf(s.level, cfg.bands) or "?", s.gold)
 		end
 	end
 end

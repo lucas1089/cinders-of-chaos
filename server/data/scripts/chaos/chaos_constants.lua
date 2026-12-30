@@ -439,7 +439,7 @@ Chaos.tables = {
 }
 -- beta starter coins (beta.lua): 1 while the grant of the character's first login is still to be tried again; 7103420 - 7103429
 Chaos.storage.betaRetry = 7103420
--- 7103440 - 7103459 reserved: the gold NPC shops paid, until the telemetry takes it (data/lib/chaos_npc_gold.lua, O1312)
+-- 7104300 - 7104319 reserved: the gold NPC shops paid, until the telemetry takes it (data/lib/chaos_npc_gold.lua, O1312)
 -- Rift Atlas: one row per character, completed grid cells and allocated nodes (atlas.lua, sql/chaos_rift_atlas.sql)
 Chaos.tables.riftAtlas = "chaos_rift_atlas"
 -- Waystone Atlas: one row per character, completed map cells and allocated nodes (waystone_atlas.lua, sql/chaos_waystone_atlas.sql)

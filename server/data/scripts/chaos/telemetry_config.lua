@@ -30,6 +30,9 @@ ChaosTelemetryConfig = {
 
 	-- level bands (as the passive tree statistics): {from, to}, to nil = and above
 	bands = {{1, 99}, {100, 299}, {300, 499}, {500, 999}, {1000, nil}},
+	-- O1312, the sales to NPCs until they are taken (data/lib/chaos_npc_gold.lua, a storage a band): the first band in three parts,
+	-- the rest as above. Each lies inside one of `bands`. Other bands need new storage keys
+	goldBands = {{1, 29}, {30, 60}, {61, 99}, {100, 299}, {300, 499}, {500, 999}, {1000, nil}},
 	-- characters of this group and up are left out (staff test characters would skew the numbers)
 	staffGroup = 4,
 

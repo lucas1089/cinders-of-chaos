@@ -463,18 +463,20 @@ K.rowsOf = rowsOf
 -- are emptied, in one transaction. Only sales after `written` (the last written hour had taken the older ones). `gold` is
 -- ChaosNpcGold; `real` the SQL condition of a character that counts (alias p)
 function K.npcLeftSql(tables, gold, bands, written, real, esc)
-	local names = {}
-	for i, b in ipairs(bands) do
-		names[#names + 1] = string.format("WHEN %d THEN %s", gold.FIRST + i - 1, esc(K.bandLabel(b)))
+	local names, keys = {}, {}
+	for i, b in ipairs(gold.bands()) do
+		keys[i] = gold.FIRST + i - 1
+		names[i] = string.format("WHEN %d THEN %s", keys[i], esc(K.bandOf(b[1], bands)))
 	end
+	keys = table.concat(keys, ", ") -- only the keys the sales are kept in, never a span
 	return {"START TRANSACTION",
 		string.format("INSERT INTO `%s` (`span`, `at`, `flow`, `source`, `band`, `gold`, `events`) SELECT 'h', `h`, " ..
 			"'faucet', 'npc', `b`, SUM(`v`), COUNT(*) FROM (SELECT `a`.`value` - `a`.`value` %% 3600 AS `h`, " ..
 			"CASE `s`.`key` %s END AS `b`, `s`.`value` AS `v` FROM `player_storage` `s` JOIN `player_storage` `a` ON `a`.`player_id` = `s`.`player_id` AND `a`.`key` = %d " ..
-			"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` BETWEEN %d AND %d AND `s`.`value` > 0 AND `a`.`value` > %d " ..
+			"JOIN `players` `p` ON `p`.`id` = `s`.`player_id` WHERE `s`.`key` IN (%s) AND `s`.`value` > 0 AND `a`.`value` > %d " ..
 			"AND %s) `q` GROUP BY `h`, `b` ON DUPLICATE KEY UPDATE `gold` = `gold` + VALUES(`gold`), `events` = `events` + VALUES(`events`)",
-			tables.economy, table.concat(names, " "), gold.AT, gold.FIRST, gold.FIRST + #bands - 1, floor(written), real),
-		string.format("DELETE FROM `player_storage` WHERE `key` BETWEEN %d AND %d", gold.AT, gold.LAST),
+			tables.economy, table.concat(names, " "), gold.AT, keys, floor(written), real),
+		string.format("DELETE FROM `player_storage` WHERE `key` IN (%d, %s)", gold.AT, keys),
 		"COMMIT"}
 end
 
