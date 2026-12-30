@@ -233,4 +233,93 @@ for sh in ('host_trial.sh', 'host_trial_load.sh'):
     r = subprocess.run(['bash', '-n', os.path.join(HERE, sh)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     ok(r.returncode == 0, 'bash -n %s: %s' % (sh, r.stdout.decode(errors='replace')))
 
+
+# --- host_trial_load.sh: DB client --skip-ssl shim & missing chaos_poi.lua guard (O1338)
+import tempfile  # noqa: E402
+
+
+def make_fake_pkg(root, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports_skip_ssl=True):
+    srv = os.path.join(root, 'server')
+    os.makedirs(os.path.join(srv, 'data', 'scripts'), exist_ok=True)
+    os.makedirs(os.path.join(root, 'logs'), exist_ok=True)
+    os.makedirs(os.path.join(root, 'run'), exist_ok=True)
+    for rel, body in (
+        ('server/tfs', '#!/usr/bin/env bash\nexit 0\n'),
+        ('start-server.sh', '#!/usr/bin/env bash\nmkdir -p logs run\necho $$ > run/start.pid\necho "Server Online" >> logs/server.log\n'),
+        ('stop-server.sh', '#!/usr/bin/env bash\nrm -f run/start.pid\n'),
+    ):
+        p = os.path.join(root, rel)
+        with open(p, 'w') as f:
+            f.write(body)
+        os.chmod(p, 0o755)
+    with open(os.path.join(srv, 'config.lua'), 'w') as f:
+        f.write('maxPlayers = 100\n')
+    with open(os.path.join(root, 'chaos.env'), 'w') as f:
+        f.write('CHAOS_DB_HOST=%s\nCHAOS_DB_PORT=3307\nCHAOS_DB_USER=chaos\nCHAOS_DB_PASS=pw\nCHAOS_DB_NAME=chaos\n' % db_host)
+    if with_pkg_mariadb:
+        os.makedirs(os.path.join(root, 'mariadb', 'bin'), exist_ok=True)
+        mp = os.path.join(root, 'mariadb', 'bin', 'mariadb')
+        help_txt = '  --skip-ssl  Disable SSL\n' if pkg_supports_skip_ssl else '  --host=name\n'
+        with open(mp, 'w') as f:
+            f.write('#!/usr/bin/env bash\n'
+                    'if [ "${1:-}" = "--help" ]; then printf %r; exit 0; fi\n'
+                    'echo "pkg_mariadb $*" >> "$CALL_LOG"\n'
+                    'printf "0\\n"\n' % help_txt)
+        os.chmod(mp, 0o755)
+    # mark already running so --cleanup-only skips restart before cleanup
+    with open(os.path.join(root, 'run', 'start.pid'), 'w') as f:
+        f.write(str(os.getpid()) + '\n')
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    # 1) Missing chaos_poi.lua without --classes fails fast with clear message, before touching config.lua
+    pkg1 = os.path.join(tmp, 'pkg1')
+    make_fake_pkg(pkg1)
+    r = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg1, '--counts', '5'],
+                       capture_output=True, text=True, timeout=30)
+    ok(r.returncode == 2 and 'chaos_poi.lua' in r.stderr and '--classes' in r.stderr,
+       'missing chaos_poi.lua without --classes must fail clearly: rc=%d err=%r' % (r.returncode, r.stderr))
+    ok(not os.path.exists(os.path.join(pkg1, 'server', 'config.lua.host-trial.bak')),
+       'missing chaos_poi.lua must fail before modifying config.lua')
+
+    # Helper to run --cleanup-only and return recorded mysql/mariadb calls
+    def run_cleanup_case(name, db_host, with_pkg_mariadb, pkg_supports_skip_ssl):
+        case_dir = os.path.join(tmp, name)
+        pkg = os.path.join(case_dir, 'pkg')
+        sysbin = os.path.join(case_dir, 'sysbin')
+        os.makedirs(sysbin, exist_ok=True)
+        call_log = os.path.join(case_dir, 'calls.log')
+        make_fake_pkg(pkg, db_host=db_host, with_pkg_mariadb=with_pkg_mariadb,
+                      pkg_supports_skip_ssl=pkg_supports_skip_ssl)
+        sys_mysql = os.path.join(sysbin, 'mysql')
+        with open(sys_mysql, 'w') as f:
+            f.write('#!/usr/bin/env bash\necho "sys_mysql $*" >> "$CALL_LOG"\nprintf "0\\n"\n')
+        os.chmod(sys_mysql, 0o755)
+        env = dict(os.environ, PATH=sysbin + ':' + os.environ['PATH'], CALL_LOG=call_log)
+        r = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg, '--cleanup-only'],
+                           env=env, capture_output=True, text=True, timeout=30)
+        calls = open(call_log).read() if os.path.exists(call_log) else ''
+        ok(r.returncode == 0, '%s: --cleanup-only rc=%d out=%r err=%r' % (name, r.returncode, r.stdout, r.stderr))
+        return calls
+
+    # 2a) Modern package mariadb + 127.0.0.1: uses package mariadb WITH --skip-ssl (even when system mysql exists)
+    c = run_cleanup_case('pkg_modern_local', '127.0.0.1', True, True)
+    ok('pkg_mariadb --skip-ssl ' in c and 'sys_mysql' not in c,
+       'modern package mariadb on 127.0.0.1 must pass --skip-ssl: %r' % c)
+
+    # 2b) Older package mariadb (no --skip-ssl in --help) + 127.0.0.1: uses package mariadb WITHOUT --skip-ssl
+    c = run_cleanup_case('pkg_old_local', '127.0.0.1', True, False)
+    ok('pkg_mariadb ' in c and '--skip-ssl' not in c and 'sys_mysql' not in c,
+       'older package mariadb without --skip-ssl support must omit --skip-ssl: %r' % c)
+
+    # 2c) Modern package mariadb + remote host: uses package mariadb WITHOUT --skip-ssl
+    c = run_cleanup_case('pkg_modern_remote', '10.0.0.5', True, True)
+    ok('pkg_mariadb ' in c and '--skip-ssl' not in c and 'sys_mysql' not in c,
+       'package mariadb on non-127.0.0.1 host must NOT pass --skip-ssl: %r' % c)
+
+    # 2d) No bundled package mariadb: uses system mysql unchanged (no --skip-ssl)
+    c = run_cleanup_case('sys_mysql_only', '127.0.0.1', False, False)
+    ok('sys_mysql ' in c and '--skip-ssl' not in c and 'pkg_mariadb' not in c,
+       'system mysql without bundled mariadb must stay unchanged: %r' % c)
+
 print('host_trial: %d checks passed' % checks)

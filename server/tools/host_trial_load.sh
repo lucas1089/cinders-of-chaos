@@ -59,16 +59,32 @@ done
 [ -f "$PKG/chaos.env" ] || { echo "start the package once first (./start-server.sh), so that chaos.env exists" >&2; exit 2; }
 [[ $COUNTS =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "--counts must be numbers separated by commas" >&2; exit 2; }
 MAX=$(tr ',' '\n' <<<"$COUNTS" | sort -n | tail -1)
+if [ $ONLY_CLEAN -eq 0 ] && [ $CLASSES -eq 0 ] && [ ! -f "$SRV/data/chaos_poi.lua" ]; then
+  echo "host_trial_load: $SRV/data/chaos_poi.lua is missing (campaign-world packages do not ship the base map's chaos_poi.lua; rerun with --classes)" >&2
+  exit 2
+fi
 
 set -a
 # shellcheck disable=SC1091
 . "$PKG/chaos.env"
 set +a
-# loadtest.py calls "mysql"; the package brings the MariaDB client under its own name
+# loadtest.py calls "mysql". Prefer the package's bundled MariaDB client when present and pass --skip-ssl
+# only on local 127.0.0.1 connections (MariaDB 11.4+ defaults to TLS, while the package DB has no TLS cert)
+# when the client supports --skip-ssl. When no bundled client exists, the system "mysql" is used unchanged.
 SHIM=""
-if ! command -v mysql >/dev/null; then
+if [ -x "$PKG/mariadb/bin/mariadb" ]; then
   SHIM=$(mktemp -d)
-  ln -s "$PKG/mariadb/bin/mariadb" "$SHIM/mysql"
+  trap '[ -z "$SHIM" ] || rm -rf "$SHIM"' EXIT
+  {
+    printf '#!/usr/bin/env bash\n'
+    if [ "${CHAOS_DB_HOST:-127.0.0.1}" = "127.0.0.1" ] \
+       && "$PKG/mariadb/bin/mariadb" --help 2>&1 | grep -q -- '--skip-ssl'; then
+      printf 'exec %q --skip-ssl "$@"\n' "$PKG/mariadb/bin/mariadb"
+    else
+      printf 'exec %q "$@"\n' "$PKG/mariadb/bin/mariadb"
+    fi
+  } > "$SHIM/mysql"
+  chmod 0755 "$SHIM/mysql"
   PATH="$SHIM:$PATH"
 fi
 

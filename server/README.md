@@ -15858,6 +15858,7 @@ base map's coordinates (`chaos_poi.lua`, the first spawn file), so no bot stood 
 - **No place.** `setup` and `run` stop and name the level. They check every level of `--levels`, whatever the count.
 - On the world of winpkg-172: 460 places for level 100, 1,338 for 300, 2,060 for 600 and 530 for 1000.
 - The base map is as before, held by `tools/loadtest_test.py`.
+- **Host trial load runner (`server/tools/host_trial_load.sh`, O1338).** When the package ships its own `mariadb/bin/mariadb` client and `CHAOS_DB_HOST` is `127.0.0.1`, the `mysql` shim passes `--skip-ssl` if supported by that client (MariaDB 11.4+ requires TLS by default, while the local package DB has no TLS cert); remote hosts, older clients without `--skip-ssl`, and environments using a system `mysql` stay unchanged. Without `--classes`, a missing `data/chaos_poi.lua` (campaign-world packages) fails before touching `config.lua` and directs the caller to `--classes`. Tests: `server/tools/host_trial_test.py`.
 
 ### Load rehearsal check in CI (B5)
 
