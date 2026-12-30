@@ -307,7 +307,7 @@ jobs:
               else
                 echo failed > "$out/$side/status.txt"
               fi
-              tail -n "+$((before + 1))" "$UL_WORK/tfs.log" | grep -a 'POTQA\\|zz_ui_tour_potion_qa' > "$out/$side/server.log" || true
+              tail -n "+$((before + 1))" "$UL_WORK/tfs.log" | grep -aE 'POTQA|zz_ui_tour_potion_qa' > "$out/$side/server.log" || true
               cp "$UL_WORK/engine.txt" "$UL_WORK/engine-check.json" "$out/$side/"
             done
             grep -qx ok "$out/antes/status.txt" && grep -qx ok "$out/depois/status.txt"
