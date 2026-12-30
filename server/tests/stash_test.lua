@@ -32,6 +32,7 @@ end
 
 -- engine constants (the security test's trick: any other upper-case global is a fresh number)
 local n = 1000
+FLAG_NOLIMIT, FLAG_IGNOREBLOCKITEM, FLAG_IGNOREBLOCKCREATURE, FLAG_IGNORENOTMOVEABLE, FLAG_IGNOREAUTOSTACK = 1, 2, 4, 64, 128 -- cylinder.h
 setmetatable(_G, {__index = function(t, k)
 	if type(k) == "string" and k:match("^[A-Z_0-9]+$") then n = n + 1; rawset(t, k, n); return n end
 end})
@@ -2105,7 +2106,11 @@ local function o316()
 		return it
 	end
 	local flask, bag7, rows7 = flaskOf(), p7.bp(), activeRows(322)
+	local whole, flags7 = Items.moveTo, nil
+	Items.moveTo = function(self, dest, flags) flags7 = flags return whole(self, dest) end
 	req(p7, {make = "CollectInbox"}) req(p7, {make = "CollectInbox"}) -- pressed twice
+	Items.moveTo = whole
+	eq(flags7, 1 + 2 + 4 + 64 + 128, "moved whole: the engine's default flags and no joining of piles")
 	eq(#inbox7.children, 0, "the bound item left the inbox") eq(#bag7.children, 2, "once into the backpack")
 	eq(bag7.children[2], flask, "the item itself, no copy") eq(activeRows(322), rows7, "not into the stash")
 	eq(table.concat({flask.custom.chaos_storebound, flask.custom.chaos_locked, flask.custom.chaos_rarity}, ","), "1,2,4", "with all it had")

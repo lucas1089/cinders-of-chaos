@@ -16354,8 +16354,11 @@ The engine gives the inbox a parent only when the character opens a depot locker
 that it takes everything in the inbox for removed, and `item:moveTo` answers nil. So the Inbox button of the Stash window (`S.collectInbox`)
 left there what the stash refuses: an Everfull flask, a store item, a parcel, a bag, or anything when the stash was full. What the stash takes
 goes by its journal and was never touched by this. The patch lets the item itself move, with all it has and holds, out of the
-inbox. As with an open locker, the backpack's size and the capacity do not count (moveTo's default flags). Without a backpack the item stays and the message says why.
-Only a whole move is let through (into a container, with `FLAG_NOLIMIT`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest. So
+inbox. As with an open locker, the backpack's size and the capacity do not count. Without a backpack the item stays and the message says why.
+Only a whole move is let through (into a container, with `FLAG_NOLIMIT` and `FLAG_IGNOREAUTOSTACK`): with other flags, or onto the player, the engine may move a part of a stack and would free the rest.
+The button moves so with an open locker too, and never joins piles: 70 from the inbox and 60 in the backpack stay two piles. By default the engine
+joins them, and when the pile it found lies past the backpack's nominal size (moves without a limit can fill it so far), `Container::addThing` drops what is left over 100 and
+`moveTo` still answers true. So
 two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
 `cards.lua` (a thing inside an old deck that lies in the inbox).
 Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.

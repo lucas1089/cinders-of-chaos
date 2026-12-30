@@ -73,7 +73,8 @@ struct LuaScriptInterface {
 %s
 static int bad = 0;
 static void want(bool ok, const char* what) { if (!ok) { ++bad; std::cout << "FAIL " << what << "\n"; } }
-static int move(Item* item, Cylinder& to, int64_t flags = -1, LuaDataType type = LuaData_Container)
+static const int64_t WHOLE = FLAG_NOLIMIT | FLAG_IGNOREBLOCKITEM | FLAG_IGNOREBLOCKCREATURE | FLAG_IGNORENOTMOVEABLE | FLAG_IGNOREAUTOSTACK; // stash.lua
+static int move(Item* item, Cylinder& to, int64_t flags = WHOLE, LuaDataType type = LuaData_Container)
 {
 	lua_State L{item, &to, type, flags, -2};
 	LuaScriptInterface::luaItemMoveTo(&L);
@@ -93,17 +94,19 @@ int main()
 		put(inbox, flask); put(inbox, piece); put(inbox, parcel); put(parcel, inside);
 		want(flask.isRemoved(), "the engine takes what lies in a closed inbox for removed");
 		want(move(&flask, backpack) == 1 && has(backpack, flask) && !has(inbox, flask), "the item itself goes to the backpack");
-		want((g_game.flags & FLAG_NOLIMIT) != 0, "with the default flags, as with an open locker");
+		want((g_game.flags & FLAG_NOLIMIT) != 0, "the flags go on as they came");
 		want(move(&flask, backpack) == 1 && has(backpack, flask), "a second press: still one");
 		want(move(&parcel, backpack) == 1 && has(backpack, parcel) && has(parcel, inside), "a parcel goes with what it holds");
 		backpack.refuses = true;
 		want(move(&piece, backpack) == 0 && has(inbox, piece) && !has(backpack, piece), "a refused move leaves it in the inbox");
 		backpack.refuses = false;
 		// a player or a tile may take a part of a stack, and the engine would free the rest
-		want(move(&piece, player, -1, LuaData_Player) == -1 && has(inbox, piece) && !has(player, piece), "onto the player: nothing, as before");
-		want(move(&piece, ground, -1, LuaData_Tile) == -1 && has(inbox, piece), "onto a tile: nothing, as before");
+		want(move(&piece, player, WHOLE, LuaData_Player) == -1 && has(inbox, piece) && !has(player, piece), "onto the player: nothing, as before");
+		want(move(&piece, ground, WHOLE, LuaData_Tile) == -1 && has(inbox, piece), "onto a tile: nothing, as before");
 		want(move(&piece, backpack, 0) == -1 && has(inbox, piece), "without FLAG_NOLIMIT (a part could move): nothing, as before");
-		want(move(&piece, backpack, FLAG_NOLIMIT | FLAG_IGNOREAUTOSTACK) == 1 && has(backpack, piece), "NOLIMIT among other flags");
+		want(move(&piece, backpack, -1) == -1 && has(inbox, piece), "with the default flags (piles join, what is left over may be lost): nothing, as before");
+		want(move(&piece, backpack, FLAG_NOLIMIT) == -1 && has(inbox, piece), "nor with FLAG_NOLIMIT alone");
+		want(move(&piece, backpack, FLAG_NOLIMIT | FLAG_IGNOREAUTOSTACK) == 1 && has(backpack, piece), "the two flags alone do");
 	}
 	{ // only what lies in the inbox itself
 		Player player; // its own: the items of the block before are gone
@@ -127,7 +130,7 @@ int main()
 		put(inbox, a); put(inbox, b); put(inbox, c);
 		want(move(&a, backpack) == 1 && has(backpack, a), "an open locker");
 		want(move(&b, backpack, 0) == 1 && has(backpack, b), "an open locker, any flags");
-		want(move(&c, player, -1, LuaData_Player) == 1 && has(player, c), "an open locker, onto the player");
+		want(move(&c, player, WHOLE, LuaData_Player) == 1 && has(player, c), "an open locker, onto the player");
 	}
 	return bad ? 1 : 0;
 }
