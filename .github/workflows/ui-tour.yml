@@ -231,6 +231,7 @@ jobs:
           UL_IDENTITIES: chaos
           # the server's items carry the animation flags of the client's pair (an animated item without it breaks 0x6E, UI tour review 2026-12-08)
           UL_CLIENT_PAIR: assets
+          UL_ENGINE_PATCHES: ${{ inputs.only == 'potion_qa' && '0042' || '' }}
           UL_LOGIN_PORT: "7171"
           UL_GAME_PORT: "7172"
           UL_LOOT_TESTER: ${{ inputs.only != 'login_bytes' && inputs.profile == '1500' && '1' || '0' }}
@@ -289,6 +290,29 @@ jobs:
           if [ "$UT_VIDEO_ON" = true ]; then
             export UT_VIDEO=1 UT_VIEWS=desktop
           fi
+          if [ "$UT_ONLY" = potion_qa ]; then
+            cd chaos
+            git fetch --depth=1 origin 9dd81a1c410eedb078e635fb71cc912f695fb19c
+            path=client/overlay/modules/game_helpertimers/helpertimers.lua
+            git show FETCH_HEAD:"$path" > "$RUNNER_TEMP/timers-base.lua"
+            cd ..
+            cp game/modules/game_helpertimers/helpertimers.lua "$RUNNER_TEMP/timers-head.lua"
+            for side in antes depois; do
+              mkdir -p "$out/$side"
+              if [ "$side" = antes ]; then snapshot=base; else snapshot=head; fi
+              cp "$RUNNER_TEMP/timers-$snapshot.lua" game/modules/game_helpertimers/helpertimers.lua
+              before=$(wc -l < "$UL_WORK/tfs.log")
+              if bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out/$side"; then
+                echo ok > "$out/$side/status.txt"
+              else
+                echo failed > "$out/$side/status.txt"
+              fi
+              tail -n "+$((before + 1))" "$UL_WORK/tfs.log" | grep -a 'POTQA\\|zz_ui_tour_potion_qa' > "$out/$side/server.log" || true
+              cp "$UL_WORK/engine.txt" "$UL_WORK/engine-check.json" "$out/$side/"
+            done
+            grep -qx ok "$out/antes/status.txt" && grep -qx ok "$out/depois/status.txt"
+            exit $?
+          fi
           if ! bash chaos/tools/ci/ui_tour.sh game "$UL_WORK/client-chaos.env" "$out"; then
             # Retry a single early disconnect in a fresh process. Never retry
             # failed window checks, and preserve the first redacted log.
@@ -319,6 +343,8 @@ jobs:
           # the stills, their index, the ref and the client log (account and password cut out) only
           path: |
             ${{ runner.temp }}/ui-tour/stills
+            ${{ runner.temp }}/ui-tour/antes
+            ${{ runner.temp }}/ui-tour/depois
             ${{ runner.temp }}/ui-tour/index.json
             ${{ runner.temp }}/ui-tour/ref.txt
             ${{ runner.temp }}/ui-tour/client-log.txt

@@ -1145,6 +1145,60 @@ local function settingsSearchTour(view, done)
   later(L.DRAW_MS, function() holdStill(view, 'settings_search_0', 'the search field', step) end)
 end
 
+local function potionQa(view, done)
+  local helper = assert(modules.game_helper)
+  local order = {'ward_stock', 'ward_everfull', 'soul_stock', 'soul_everfull'}
+  local index, active, hero = 0, nil, me()
+  local healthId, manaId, runeId
+  local function send(id, mode)
+    log(('POTQA %s send %s %d at=%d hp=%d mana=%d'):format(active, mode, id,
+      g_clock.millis(), hero:getHealth(), hero:getMana()))
+    helper._Helper.safeDoThing(false)
+    g_game.useInventoryItemWith(id, hero, 0, true)
+    helper._Helper.safeDoThing(true)
+  end
+  local function step()
+    helper.helperConfig.helperAutomaticFunctionsEnabled = false
+    index = index + 1
+    active = order[index]
+    if not active then return done() end
+    log('POTQA case ' .. active)
+    g_game.talk('!qapotions ' .. active)
+  end
+  local function receive(_, msg)
+    if not active or type(msg) ~= 'string' then return end
+    local hp, mp, rune = msg:match('^POTQA ready (%d+) (%d+) (%d+)$')
+    if hp then
+      healthId, manaId, runeId = tonumber(hp), tonumber(mp), tonumber(rune)
+      g_game.talk(active:sub(1, 4) == 'ward' and 'tor ael' or 'tor anh')
+    elseif msg == 'POTQA armed' then
+      local c = helper.helperConfig
+      for _, row in ipairs(c.spells or {}) do row.id = 0 end
+      c.potions = {{id = healthId, percent = 40, priority = 0}, {id = manaId, percent = 75, priority = 0}}
+      c.helperAutomaticFunctionsEnabled = true
+      local case = active
+      later(1750, function() if active == case then send(runeId, 'rune') end end)
+      later(2350, function() if active == case then send(manaId, 'manual') end end)
+      later(1500, function() if active == case then still(view, case, 'real potion and shield test') end end)
+    elseif msg:find('^POTQA fail') then
+      log('fail ' .. active .. ' ' .. msg)
+      T.finish('potion QA fixture failed')
+    elseif msg == 'POTQA done' then
+      log('POTQA case done ' .. active)
+      helper.helperConfig.helperAutomaticFunctionsEnabled = false
+      later(1500, step)
+    elseif msg:lower():find('^using ') or msg:lower():find('you are exhausted', 1, true)
+      or msg:lower():find('not possible', 1, true) then
+      log(('POTQA %s ack at=%d hp=%d mana=%d %s'):format(active, g_clock.millis(),
+        hero:getHealth(), hero:getMana(), msg))
+    end
+  end
+  connect(g_game, {onTextMessage = receive})
+  closeStrayWindows()
+  later(1200, step)
+  later(90000, function() if active then T.finish('potion QA timed out') end end)
+end
+
 local function tourView(view, done)
   local profile = os.getenv('UT_PROFILE')
   local level = me():getLevel()
@@ -1164,6 +1218,7 @@ local function tourView(view, done)
   if cfg.only and cfg.only.campaign_preview then return campaignTour(view, done) end
   if cfg.only and cfg.only.dungeons_preview then return dungeonsTour(view, done) end
   if cfg.only and cfg.only.slaughter_preview then return slaughterTour(view, done) end
+  if cfg.only and cfg.only.potion_qa then return potionQa(view, done) end
   if cfg.only and cfg.only.chat_preview then return chatTour(view, done) end
   if cfg.only and cfg.only.monsterbar_preview then return monsterBarTour(view, done) end
   if cfg.only and cfg.only.npc_preview and cfg.only.panels_preview then

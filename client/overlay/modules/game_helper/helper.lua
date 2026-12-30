@@ -1653,6 +1653,9 @@ local function usePotion(id, player)
     return false
   end
   safeDoThing(false)
+  if os.getenv('UT_ONLY') == 'potion_qa' then
+    g_logger.info(('POTQA send helper %d at=%d hp=%d mana=%d'):format(id, t, player:getHealth(), player:getMana()))
+  end
   g_game.useInventoryItemWith(id, player, 0, true)
   safeDoThing(true)
   if gate then gate.used(gate.session, id, t, count) end

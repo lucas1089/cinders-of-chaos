@@ -1095,6 +1095,10 @@ if [ "$MODE" != serve ]; then
 fi
 
 install_tester_helper
+if [ "${UT_ONLY:-}" = potion_qa ]; then
+  cp "$REPO/tools/ci/ui_tour_potion_qa.lua" "$SERVER/data/scripts/zz_ui_tour_potion_qa.lua"
+  printf '\\ncooldownChannels = true\\npotionChannelDelay = 1000\\n' >> "$SERVER/config.lua"
+fi
 install_loadtest_scripts
 install_spell_showcase
 install_film_stage
