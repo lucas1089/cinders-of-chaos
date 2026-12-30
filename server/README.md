@@ -40116,7 +40116,10 @@ Forge read it, so it stays. The alert has a small count of its own.
 - **The rule**: gold paid for items / hunting hours, levels 30 to 60, all classes together, last 7 days (days start at 00:00 UTC, today included). Over
   200,000 an hour it says HIGH. Under 50 hunting hours it says so and judges nothing. All four numbers are in `gold_alert_config.json`.
 - **Where**: a line of `chaos-ctl.sh game-health`, and a line per class with its hours, its gold and its supplies an hour (runes, potions and
-  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`. Nothing is sent by itself.
+  ammunition at the NPC price). `--kv`: `gold_alert` (`ok`, `high`, `few`), `gold_alert_text`, `gold_alert_class=HOURS SOLD SUPPLIES CLASS`.
+- **By itself**: the daily `chaos-balance.timer` (`balance-report auto`, "Season balance report (O398)") also sends it to the owner by the Discord bot, only
+  while it is HIGH (so with enough hunting hours) and at most once a day (`gold-alert.day` in `CHAOS_BALANCE_DIR`). A season report never waits for it. That
+  timer is off until `chaos-ctl.sh balance-report timer on`; without the bot nothing is sent and the command still shows the alert.
 - The count starts at the update that brings the table.
 
 Tests: `tests/telemetry_test.lua`, `tools/game_health_test.py`, `deploy/chaos_ctl_test.py` (`test_health_balance`).

@@ -144,6 +144,11 @@ def main():
         check(gh.gold_alert([['3', str(50 * HR), '10000000', '0', '0', '0']], {}, cfg)['state'] == 'ok', 'exactly the limit and the least time')
         check(gh.gold_alert([['3', str(50 * HR), '10180000', '0', '0', '0']], {}, cfg)['state'] == 'high', 'above it')
         check(gh.gold_alert([['3', str(50 * HR - 1), '99000000', '0', '0', '0']], {}, cfg)['state'] == 'few', 'a lot of gold, little time: not judged')
+        for paid, secs, said in (('10180000', 50 * HR, True), ('10000000', 50 * HR, False), ('99000000', 50 * HR - 1, False)):
+            n = gh.notice({'ok': True, 'goldAlert': gh.gold_alert([['3', str(secs), paid, '0', '0', '3600000']], {3: 'Ranger'}, cfg)}, 'pt')
+            check(bool(n) == said, 'the notice speaks only above the limit with enough hours: %r' % n)
+            check(not said or 'ALTO' in n and 'suprimentos' in n and 'poções, runas e munição' in n and 'Ranger' in n, 'what it says: ' + n)
+        check(gh.notice({'ok': False, 'error': 'database'}) == '', 'an error is no notice')
         real = gh.alert_config()
         check((real['band'], real['limit'], real['days'], real['minHours']) == ('30-60', 200000, 7, 50), 'the shipped numbers')
         check('gold_alert=few' in lines, 'the kv line')

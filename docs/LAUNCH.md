@@ -1172,7 +1172,7 @@ character of group 5 or higher). Nothing to set up: the game server creates the 
 
 The admin apps read it too: Painel > Saúde do jogo (O397) and Painel > Relatório de equilíbrio (O398). To get the
 season balance report by Discord DM when a season ends: Relatório de equilíbrio > Ligar automático (fallback:
-`chaos-ctl.sh balance-report timer on`). server/README.md "Game health panel (O397)", "Season balance report (O398)".
+`chaos-ctl.sh balance-report timer on`). The same timer sends the gold alert (O1313), at most once a day. server/README.md "Game health panel (O397)", "Season balance report (O398)".
 
 ## Client updates (signed updater)
 

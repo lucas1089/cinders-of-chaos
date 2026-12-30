@@ -58,6 +58,7 @@
 #   balance-report last         the newest saved report (latest.md)
 #   balance-report auto         (chaos-balance.timer, daily) a season that ended in the last 14 days with no saved report:
 #                               save season-ID.md (Portuguese) and DM it
+#                               The same run sends the gold alert (O1313) by DM while it is high, at most once a day
 #   balance-report timer on|off|status
 #                               installs (from the repo) and enables chaos-balance.service / .timer, disables it, or
 #                               key=value lines (timer_installed, timer_enabled, timer_active, dir) and "@saved" names
@@ -2167,6 +2168,7 @@ case $cmd in
         --kv) gargs+=(--kv) ;;
         --json) gargs+=(--json) ;;
         --pt) gargs+=(--pt) ;;
+        --notice) gargs+=(--notice) ;;  # for balance-report auto: the gold alert's text, empty unless it is high
         *) die "game-health [--days N] [--kv | --json] [--pt]" ;;
       esac
       shift
@@ -2235,6 +2237,19 @@ case $cmd in
       install -m 0640 -o "$BOTUSER" -g "$bgrp" "$1" "$box/$(basename "$1")" || return 1
       echo "dm=queued"
     }
+    # the gold alert (O1313) by DM: only while game-health says high, at most one a day (the date sent is kept in $BALDIR).
+    # Never fails the caller: the season report runs all the same
+    gold_dm() {
+      local gtext gday gsent gfile="$BALDIR/gold-alert.txt"
+      gday=$(date +%F)
+      [ "$(cat "$BALDIR/gold-alert.day" 2>/dev/null)" != "$gday" ] || { echo "gold: already sent today"; return 0; }
+      gtext=$(bash "$SELF" game-health --pt --notice) || { echo "gold: could not be read"; return 0; }
+      [ -n "$gtext" ] || { echo "gold: nothing to say"; return 0; }
+      if ! install -d -m 0750 "$BALDIR" || ! printf '%s\n' "$gtext" > "$gfile"; then echo "gold: not saved"; return 0; fi
+      gsent=$(bal_dm "$gfile") || gsent="dm=failed"
+      echo "gold: high, $gsent"
+      [ "$gsent" != "dm=queued" ] || printf '%s\n' "$gday" > "$BALDIR/gold-alert.day"
+    }
     case ${1:-} in
       last)
         [ $# -eq 1 ] || die "balance-report last"
@@ -2244,6 +2259,7 @@ case $cmd in
         # the timer (chaos-balance.timer, daily): every season that ended in the last autoDays days and has no saved
         # report gets one (season-ID.md, Portuguese) and a DM
         [ $# -eq 1 ] || die "balance-report auto"
+        gold_dm
         bwsql=$(python3 -I "$bpy" windows-sql --seasons "$bseasons") || die "no season list"
         bwrows=$(mysql_q - <<< "$bwsql") || die "database-down: the season windows could not be read"
         bdue=$(printf '%s\n' "$bwrows" | python3 -I "$bpy" due --seasons "$bseasons" --dir "$BALDIR" --now "$bnow") \
@@ -2278,7 +2294,7 @@ case $cmd in
             done
             [ "$bchanged" -eq 0 ] || systemctl daemon-reload || die "daemon-reload failed"
             systemctl enable --now chaos-balance.timer >/dev/null 2>&1 || die "could not enable chaos-balance.timer"
-            echo "balance-report timer: on (daily; a season that just ended gets its report and a DM)"
+            echo "balance-report timer: on (daily; a season that just ended gets its report and a DM; the gold alert by DM while it is high)"
             ;;
           off)
             systemctl disable --now chaos-balance.timer >/dev/null 2>&1 || die "could not disable chaos-balance.timer"

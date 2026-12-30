@@ -2312,6 +2312,30 @@ def test_health_balance():
         check(r.returncode == 0 and r.stdout.startswith('# Relatório de equilíbrio: Season of Ash'), 'balance-report last')
         r = run('balance-report', 'auto')
         check(r.returncode == 0 and 'nothing due' in r.stdout, 'auto: a saved season is not due again: ' + r.stdout + r.stderr)
+        # O1313: the gold alert goes with the daily run: a DM while it is high, once a day, and never in the season report's way
+        note = os.path.join(botdata, 'outbox', 'gold-alert.txt')
+        said = open(note, encoding='utf-8').read() if os.path.exists(note) else ''
+        check('gold: high, dm=queued' in r.stdout and 'ALTO: 300' in said and 'suprimentos' in said and 'Ranger' in said, 'auto: the gold alert: ' + r.stdout + said)
+        os.unlink(note)
+        r = run('balance-report', 'auto')
+        check(r.returncode == 0 and 'gold: already sent today' in r.stdout and not os.path.exists(note), 'auto: one gold alert a day: ' + r.stdout)
+        day = os.path.join(baldir, 'gold-alert.day')
+        with open(day, 'w') as f:
+            f.write('2026-01-01\n')
+        r = run('balance-report', 'auto', extra={'STUB_GH_FAIL': 'db'})
+        check(r.returncode == 0 and 'gold: could not be read' in r.stdout and 'nothing due' in r.stdout and not os.path.exists(note),
+              'auto: no gold count, the season check runs: ' + r.stdout + r.stderr)
+        r = run('balance-report', 'auto', extra={'CHAOS_BOT_DATA': os.path.join(tmp, 'nobot')})
+        check(r.returncode == 0 and 'dm=no-bot' in r.stdout and open(day).read() == '2026-01-01\n', 'auto: without a bot the day is not used up: ' + r.stdout)
+        gh_rows = open(os.path.join(stub, 'gh.tsv')).read()
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows.replace('30000000', '10000000'))
+        r = run('balance-report', 'auto')
+        check(r.returncode == 0 and 'gold: nothing to say' in r.stdout and not os.path.exists(note), 'auto: under the limit nothing is sent: ' + r.stdout)
+        with open(os.path.join(stub, 'gh.tsv'), 'w') as f:
+            f.write(gh_rows)
+        r = run('balance-report', 'auto')
+        check('gold: high, dm=queued' in r.stdout and os.path.exists(note), 'auto: the next day it is sent again: ' + r.stdout)
         os.unlink(os.path.join(baldir, 'season-1.md'))
         shutil.rmtree(os.path.join(botdata, 'outbox'))
         r = run('balance-report', 'auto')

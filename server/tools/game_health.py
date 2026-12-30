@@ -72,6 +72,7 @@ WORDS = {
         'alert_ok': 'ok: %s an hour, limit %s (%s hunting hours)',
         'alert_few': 'not judged: %s of the %s hunting hours it needs',
         'alert_row': '  %-14s %7sh  sold %10s/h  supplies %10s/h',
+        'alert_note': 'Supplies are runes, potions and ammunition at the NPC price.',
         'economy_row': '  %-4s %-20s %14s  (%d events)',
         'in': 'in', 'out': 'out',
         'funnel': 'New players (last %d days): %s characters; reached level %s',
@@ -96,6 +97,7 @@ WORDS = {
         'alert_ok': 'ok: %s por hora, limite %s (%s horas de caça)',
         'alert_few': 'sem julgamento: %s das %s horas de caça necessárias',
         'alert_row': '  %-14s %7sh  vendeu %10s/h  suprimentos %10s/h',
+        'alert_note': 'Suprimentos: poções, runas e munição ao preço de NPC.',
         'economy_row': '  %-6s %-20s %14s  (%d eventos)',
         'in': 'entra', 'out': 'sai',
         'funnel': 'Novos jogadores (últimos %d dias): %s personagens; chegaram ao nível %s',
@@ -238,6 +240,19 @@ def alert_text(a, w):
     if a['state'] == 'few':
         return w['alert_few'] % (a['hours'], a['minHours'])
     return w['alert_' + a['state']] % (gold(a['soldPerHour']), gold(a['limit']), a['hours'])
+
+
+def alert_lines(a, w):
+    """the alert and a line per class"""
+    return [w['alert'] % (a['band'], a['days'], alert_text(a, w))] + [
+        w['alert_row'] % (c['name'], c['hours'], *('-' if v is None else gold(v) for v in (c['soldPerHour'], c['suppliesPerHour'])))
+        for c in a['classes']]
+
+
+def notice(res, lang='en'):
+    """the text of the daily notice (chaos-ctl.sh balance-report auto): only above the limit with enough hunting hours, else empty"""
+    a = res.get('goldAlert') if res.get('ok') else None
+    return '\n'.join(alert_lines(a, WORDS[lang]) + [WORDS[lang]['alert_note']]) if a and a['state'] == 'high' else ''
 
 
 def report(rows, days, now, hunts_known=(), vocs=None):
@@ -431,9 +446,7 @@ def text(res, lang):
         out.append(w['economy_row'] % (w['in'] if x['flow'] == 'faucet' else w['out'],
                                        names.get(x['source'], x['source']), gold(x['gold']), x['events']))
     a = res['goldAlert']
-    out.append(w['alert'] % (a['band'], a['days'], alert_text(a, w)))
-    for c in a['classes']:
-        out.append(w['alert_row'] % (c['name'], c['hours'], *('-' if v is None else gold(v) for v in (c['soldPerHour'], c['suppliesPerHour']))))
+    out += alert_lines(a, w)
     out.append('')
     out.append(w['funnel'] % (f['days'], f['characters'], funnel_reached(f)))
     s = f['stopped']
@@ -454,7 +467,7 @@ def main(argv):
     try:
         while i < len(argv):
             a = argv[i]
-            if a in ('--json', '--kv'):
+            if a in ('--json', '--kv', '--notice'):
                 mode = a[2:]
             elif a == '--pt':
                 lang = 'pt'
@@ -489,6 +502,9 @@ def main(argv):
         print(json.dumps(res, ensure_ascii=False))
     elif mode == 'kv':
         print(kv(res, lang))
+    elif mode == 'notice':
+        if notice(res, lang):
+            print(notice(res, lang))
     else:
         print(text(res, lang))
     return 0 if res.get('ok') else 1
