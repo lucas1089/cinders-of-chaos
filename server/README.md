@@ -12648,6 +12648,8 @@ the player's starting gold, and test gold what the helper adds: 0.
 - **No statement, no pass (O1311).** A run on its own gold fails when a bot's helper never told its purse (`extrato ausente`), told half of it (`OWN_NEEDS`), or did not answer the last
   read before the logout (`own_last`). That request carries a number (`#N`), and only the answer with the same number is the last read: a periodic answer
   still under way is dropped. A bot that died or lost its connection at the end has no last read.
+- **The last read of a dead bot (O1325).** A run that ends while a bot is dead logs it in once more (`own_after_death`, 3 tries), asks for the purse and logs
+  out. It sends no other command, so it gets, drinks and buys nothing.
 - **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (`LT_OWN_FLEE`, `testers.py run --own-flee`; the default of the scripts, while the campaign matrix sends `note`) does it, and the bot "finished with an emergency exit":
   the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is

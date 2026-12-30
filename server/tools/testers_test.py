@@ -632,6 +632,42 @@ async def _relog():
 
 eq((_last((11, 0)), _ub.purse_ask is None), ((True, 11), False), 'the last read of the first session')
 eq(asyncio.run(_relog()), ([(None, False), (80, False)], False), 'a new login: not made yet, periodic answers count again, and a death leaves it unmade')
+
+
+# O1325: the run is over and the bot dead: one login more, only to read
+async def _dead_read(fails=0, died=True, own=True):
+    sent, logins = [], []
+
+    async def nothing(*a):
+        logins.append(1)
+        if len(logins) <= fails:
+            raise ConnectionError('Connection refused')
+        return 1, 2
+
+    async def wire(*a):
+        return _Wire()
+
+    async def forever():
+        await asyncio.sleep(60)
+
+    def said(text):
+        sent.append(text)
+        _ub.own_purse(dict(_purse_dead, seq=int(text.split('#')[1])))
+    _ub.login_server, _ub.enter_game, _ub.drain, _ub.say = nothing, wire, forever, said
+    _ub.died, _ub.alive, _ub.own_final, _ub.purse_ask, _ub.stage = died, False, False, None, 'login'
+    T.TWW.OWN_GOLD[0] = own
+    await _ub.run({'stop': True, 'until': 0})
+    return len(logins), [t.split('#')[0] for t in sent], _ub.own_final, _ub.alive
+
+
+_purse_dead = dict(getattr(_ub, 'purse', None) or {}, gold=77)
+_saved_1325, T.OWN_DEAD_WAIT = (T.TWW.OWN_GOLD[0], T.OWN_DEAD_WAIT), 0
+eq(asyncio.run(_dead_read()), (1, ['!tester purse '], True, False), 'dead at the end: it logs in, asks for the purse and nothing else, and leaves')
+eq(T.TWW.own_stock(_ub)['gold'], 77, 'and that read is the last of the report')
+eq(asyncio.run(_dead_read(1)), (2, ['!tester purse '], True, False), 'a login that fails is tried again')
+eq(asyncio.run(_dead_read(9)), (T.OWN_DEAD_TRIES, [], False, False), 'and given up: the read stays unmade')
+eq((asyncio.run(_dead_read(died=False)), asyncio.run(_dead_read(own=False))), ((0, [], False, False),) * 2, 'alive at the end, or not on its own gold: no login')
+T.TWW.OWN_GOLD[0], T.OWN_DEAD_WAIT = _saved_1325
 _ub.alive = True
 _state = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {_ub.name: {'own_gold': T.TWW.own_books(_ub)}}}
 T.TWW.OWN_GOLD[0] = True
