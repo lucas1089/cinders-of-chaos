@@ -4542,6 +4542,7 @@ flow = W.potion_flow([{'result': 'ok', 'supplies': {'departure': [100, 300],
 eq(flow, {'first': [100, 300], 'bought': [80, 260], 'last': [30, 50], 'used': [150, 510], 'open': True},
    'the kill step\'s trips and field reads count; a death with no arrival: the last field read, open')
 eq(W.potion_flow([{}]), None, 'no read: None')
+eq(W.potion_flow([{'result': 'ok', 'supplies': {'departure': [0, 0], 'at_shop': [0, 0], 'after': [75, 90], 'arrival': [100, 80]}}])['used'], [0, 10], 'a gift of potions is no negative use')
 cut = [{'supplies': {'arrival': [100, 292]}}, {'supplies': {'preparation': {'held': [100, 196]}}}]
 eq(W.potion_flow(cut), {'first': [100, 292], 'bought': [0, 0], 'last': [100, 196], 'used': [0, 96], 'open': True},
    'cut before departure keeps the last preparation read')

@@ -3720,7 +3720,8 @@ def potion_flow(rows):
     gate's trips, the departure, the trips of the walk to a hunt (supplies['approach']),
     the kill step's trips and its last field read (supplies['credit']), the arrival. The first read, the
     potions the shops delivered (each stop's read after less its read at the counter), the last read and the net use (first + bought
-    - last). open: the walk's last target has no arrival read (a death, a cut run), so the use is a lower bound. None: no read"""
+    - last). open: the walk's last target has no arrival read (a death, a cut run), so the use is a lower bound; never under 0 (a level's
+    gift of potions is no purchase). None: no read"""
     reads, bought = [], [0, 0]
     for r in (part for target_row in rows for part in attempts_of(target_row)):
         s = r.get('supplies') or {}
@@ -3747,7 +3748,7 @@ def potion_flow(rows):
     first, last = reads[0], reads[-1]
     walked = [r for r in rows if r.get('result') != 'skip']
     end = (walked[-1].get('supplies') or {}).get('arrival') if walked else None
-    return {'first': list(first), 'bought': bought, 'last': list(last), 'used': [first[i] + bought[i] - last[i] for i in (0, 1)],
+    return {'first': list(first), 'bought': bought, 'last': list(last), 'used': [max(0, first[i] + bought[i] - last[i]) for i in (0, 1)],
             'open': not isinstance(end, (list, tuple))}
 
 
