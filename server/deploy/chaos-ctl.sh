@@ -2286,7 +2286,7 @@ case $cmd in
       gday=$(date +%F)
       if [ ! -d "$BOTDATA" ] || ! id "$BOTUSER" >/dev/null 2>&1; then gbot=0; fi
       for gfile in "$BALDIR"/gold-alert-????-??-??.wait; do
-        [ "$gbot" = 1 ] && [ -f "$gfile" ] || continue
+        if [ "$gbot" = 0 ] || [ ! -f "$gfile" ]; then continue; fi
         gfile=${gfile##*/gold-alert-}
         gold_stage "${gfile%.wait}" || return 1
       done
