@@ -518,6 +518,8 @@ def setup(a):
         story = TWW.story_start(world, a.story_act) if world is not None else None
         if story is None:
             sys.exit('--story-act %d: no such story act with a quest town in the installed campaign world' % a.story_act)
+        if getattr(a, 'own_gold', False):
+            story['gold'] = TWW.prologue_pay()
         plan = [(cls, story['level']) for cls, _ in plan]
         positions = [tuple(story['temple']) for _ in plan]
         print('story act %d (%s): level %d, the temple of %s, %d bank gold' % (
@@ -3195,6 +3197,54 @@ class TesterBot(LT.Bot):
                 pause = min(120, pause * 2)  # the server is down or restarting: try again, slower each time
             await asyncio.sleep(pause * (0.5 + random.random()))
 
+    def own_purse(self, data):
+        """O1308: the helper's balance and ledger of one moment; the last one is the report's"""
+        TWW.own_told(self, data)
+        self.purse_n = getattr(self, 'purse_n', 0) + 1
+        self.own_unique(data.get('first'))
+
+    def own_unique(self, first):
+        """O1308: one console line when the first unique came at its kill; with --need-unique a bot whose kill came and whose hand does not hold it stops the run"""
+        told = None if getattr(self, 'unique_said', False) else TWW.unique_line(self.name, self.cls, first)
+        if told is None:
+            return
+        self.unique_said = True
+        print(told[0], flush=True)
+        self.results.log(self, 'do', TWW.unique_text(first))
+        if not told[1] and getattr(self.args, 'need_unique', False):
+            self.results.d['no_unique'] = self.results.d.get('no_unique', 0) + 1
+            if getattr(self, 'clock', None) is not None:
+                self.clock['stop'] = True
+
+    async def own_last(self):
+        """O1308: the last read of the run, just before the logout"""
+        seen = getattr(self, 'purse_n', 0)
+        try:
+            self.say('!tester purse')
+            for _ in range(OWN_LAST_WAIT * 10):
+                if getattr(self, 'purse_n', 0) > seen or not self.alive:
+                    break
+                await asyncio.sleep(0.1)
+        except (ConnectionError, OSError):
+            pass
+
+    def own_flask(self, now):
+        """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
+        lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
+        if TWW.OWN_LOOT[0] and lf and self.conn and not getattr(self, 'own_filter', False):   # the loot filter's window of a player who sells its loot; the character keeps it
+            self.own_filter = True
+            self.conn.send(b'\x32' + bytes([lf]) + LT.string(json.dumps(TWW.OWN_FILTER)))
+        if now >= getattr(self, 'purse_at', 0):   # a run cut short still has a read of its last seconds
+            self.purse_at = now + OWN_PURSE_EVERY
+            self.say('!tester purse')
+        read, tally = getattr(self, 'own_read', None), getattr(self, 'tally', None) or {}
+        pots = (self.helper.get('info') or {}).get('potions') or {}
+        if read and now >= getattr(self, 'flask_at', 0) and any(
+                read[i] - (tally.get('potion:' + line, 0) - read[i + 2]) <= 0 and pots.get(line) not in TWW.EVERFULL_CLIENT_IDS
+                for i, line in enumerate(('health', 'mana'))):
+            self.flask_at = now + 5
+            self.say('!tester info')
+
     def login_told(self, data=None):
         """O1303: one line on the console at the bot's first login: name, class, level, the weapon in the hand, whether it is the expected unique.
         With --need-unique a bot without it stops the run (run() ends with NO_UNIQUE_EXIT); with --need-kit (O1307, Acts II to VI) one that does
@@ -3281,6 +3331,8 @@ class TesterBot(LT.Bot):
             self.say(self.args.after_login)
         try:
             await self.act(clock)
+            if TWW.OWN_GOLD[0] and self.alive and not self.died:
+                await self.own_last()
         finally:
             ONLINE.pop(self.cid, None)
             if self.walking():   # O804: a logout leaves the party; the engine passes the lead to the first member
@@ -3687,6 +3739,10 @@ class TesterBot(LT.Bot):
                 self.results.helper_answer('late')
                 return
             self.helper[hk] = data
+            if hk == 'purse':
+                self.own_purse(data)
+            elif hk == 'count' and TWW.OWN_GOLD[0] and isinstance(data.get('purse'), dict):
+                self.own_unique(data['purse'].get('first'))
             if hk == 'foes':
                 self.foes_at = time.monotonic()   # O1053
                 self.fight_log = TC.fight_push(getattr(self, 'fight_log', None), self.foes_at, data, self.falling_back)   # O1266
@@ -4187,6 +4243,8 @@ class TesterBot(LT.Bot):
                 TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))
             if line:
                 self.results.log(self, 'do', line)
+        if story and TWW.OWN_GOLD[0]:
+            self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
         due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
         if not mana_first and due and self.cid:
@@ -4242,7 +4300,7 @@ class TesterBot(LT.Bot):
         # once a target (tester_worldwalk.walk_foot clears it): the walk ends after it, no second flee from the temple 30 s on
         last = TC.foot_last_flee(TC.foot_boxed_in(getattr(self, 'retreat_boxed', None), now), TWW.health_potions_left(self),
                                  fight and TC.hit_lately(now, self.hit_at, self.flee_log[-1][0] if self.flee_log else None),
-                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why) if continuous and not getattr(self, 'last_resort', None) else None
+                                 self.overrun_at is not None and now - self.overrun_at <= 2.0 and self.overrun_why, TWW.OWN_GOLD[0]) if continuous and not getattr(self, 'last_resort', None) else None
         if last:
             why = last
         if why and (last or not continuous) and not self.in_raid and (not self.back_at or self.stay) and self.ready.get('flee', 0) <= now:
@@ -11355,9 +11413,10 @@ def worldwalk_end(bots, results):
                  'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
-            extra['end_stock'] = getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
+            extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
+            extra['own_gold'] = TWW.own_books(bot) if TWW.OWN_GOLD[0] else None
             extra['start_set'] = getattr(bot, 'start_set', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
@@ -11368,6 +11427,7 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
+OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 5   # O1308: seconds between two reads of the purse, and the longest wait for the last one
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
 NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one
@@ -11697,6 +11757,7 @@ def run(a):
         sys.exit('config.lua has clientGuardAllowDevKey = true: never on the live server; the testers refuse to run')
     if a.host.startswith('127.') and binds_only_global(cfg):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
+    TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -11957,7 +12018,7 @@ def parse(argv):
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int}
     vals = dict(defaults)
-    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False}
+    flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False, '--own-loot': False}
     i = 1
     while i < len(argv):
         k = argv[i]
@@ -12018,6 +12079,12 @@ def parse(argv):
     a.need_unique = flags['--need-unique']   # O1303: Act I of the campaign: a bot without its first unique in the hand ends the run at once
     if a.need_unique and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-unique is a run option of the story walk: run --worldwalk --only story --need-unique')
+    a.own_gold = flags['--own-gold']   # O1308: Act I on what a player has after the prologue: setup gives its pay, run keeps the purse rules (TWW.OWN_GOLD)
+    if a.own_gold and not (a.worldwalk and (a.cmd == 'setup' and a.story_act == 1 or a.cmd == 'run' and a.only == 'story')):
+        sys.exit('--own-gold goes with Act I: setup --worldwalk --story-act 1 --own-gold, then run --worldwalk --only story --own-gold')
+    a.own_loot = flags['--own-loot']   # O1308: the loot filter of a player who loots everything and sells it, for a comparison
+    if a.own_loot and not (a.own_gold and a.cmd == 'run'):
+        sys.exit('--own-loot goes with run ... --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')

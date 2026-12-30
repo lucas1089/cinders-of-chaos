@@ -3,6 +3,7 @@
 -- "Tester bots"): the pure rules (eligibility, anomalies, JSON, commands) and the engine file against a mocked engine.
 -- The safety proof: a real player, a player named like a tester without the storage, and a player with the storage
 -- but another name are never targeted, teleported, given items, answered or logged; their words go on (return true).
+TELL_UNIQUE = arg and arg[1] == "unique"
 local count, failures = 0, 0
 local function check(cond, label)
 	count = count + 1
@@ -537,6 +538,89 @@ do
 		check(not w.worn and w.why == "not worn: 9" and bag.got[2] == 8601, "refused by the server: said, and the piece is in the bag")
 		p, bag, w = starter("Warrior", 61, 8602, 2525)
 		check(w.name == nil and w.why ~= nil and p.slots[CONST_SLOT_LEFT].id == 8602, "above the rule's level: none")
+		do -- O1308: on its own gold the piece comes at the kill that earns it, by the game's counter, rule and list
+			local rules = dofile("data/scripts/chaos/campaign_config.lua").quests
+			eq(H.PROLOGUE_KILLS, 2 * rules.kills, "own gold: two hunts of the prologue")
+			env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
+			local make, savedRL, calls = Player, ChaosRetentionLoot, 0
+			Player = {setBankBalance = function() return true end, getBankBalance = function() return 0 end, addMoney = function() return true end, removeMoney = function() return true end}
+			ChaosRetentionLoot = {finish = function(state) calls = calls + 1 end}
+			T.killsWatched = nil
+			local function hunter(name, class, level, left, right, room)
+				local st, lv = {}, level
+				local later
+				local p, bag = nil, nil
+				local old = T.firstUnique
+				T.firstUnique = function(q, b) -- the storages before the first call
+					q.setStorageValue = function(_, k, v) st[k] = v end
+					q.getStorageValue = function(_, k) return st[k] or -1 end
+					q.getLevel = function() return lv end
+					return old(q, b)
+				end
+				p, bag, later = starter(class, level, left, right)
+				T.firstUnique = old
+				p.getName = function() return name end
+				p.getMoney, p.getBankBalance, p.getItemCount = function() return 4800 end, function() return 500 end, function(_, id) return id == 7618 and 7 or 0 end
+				if not room then
+					for _, it in pairs(p.slots) do it.moveTo = function() return false end; it.remove = function(self) self.gone = true; p.slots[self.slot] = nil end end
+				end
+				p.slots[CONST_SLOT_BACKPACK] = bag
+				T.purseOpen(p)
+				return p, bag, later, st, function(n) lv = n end
+			end
+			local key = ChaosRetentionLootConfig.firstUnique.storage
+			for _, c in ipairs({{"Warrior", 8602, 2525, 8601, true}, {"Ranger", 2456, nil, 7438, true}, {"Mystic", 2190, 2175, 23719, false}}) do
+				local p, _, later, st, level = hunter("Tester " .. c[1], c[1], 15, c[2], c[3], c[5])
+				check(later.later == 150 and later.from == 60 and later.id == nil, c[1] .. ": told as coming later")
+				check(p.slots[CONST_SLOT_LEFT].id == c[2] and st[key] == 60, c[1] .. ": the kit weapon in the hand, 60 kills counted")
+				local finish = ChaosRetentionLoot.finish
+				finish(nil, nil, p) -- a kill the loot layer does not count
+				for _ = 1, 89 do finish({tester = true}, nil, p) end
+				eq(st[key], 149, c[1] .. ": 89 kills of its own")
+				check(p.slots[CONST_SLOT_LEFT].id == c[2] and T.purseTold(p).first.id == nil, c[1] .. ": not before the 150th")
+				level(23)
+				finish({tester = true}, nil, p)
+				local first = T.purseTold(p).first
+				check(p.slots[CONST_SLOT_LEFT].id == c[4] and p.slots[CONST_SLOT_LEFT].unique and first.worn, c[1] .. ": the piece in the hand at the 150th")
+				eq(table.concat({first.id, first.kill, first.level, first.kills, first.need, st[key]}, ","), c[4] .. ",150,23,150,150,1000000", c[1] .. ": kill, level, the game's mark")
+				finish({tester = true}, nil, p)
+				check(T.purseTold(p).first.kill == 150 and T.purseTold(p).first.kills == 151, c[1] .. ": once")
+			end
+			eq(calls, 3 * 92, "the game's own step ran for every kill, once")
+			local told = T.purseTold({getName = function() return "Tester Ranger" end, getItemCount = function(_, id) return id == 7618 and 7 or 0 end, getMoney = function() return 1 end, getBankBalance = function() return 2 end})
+			check(told.gold == 3 and told.hp == 7 and told.mp == 0 and told.at and told.start == 5300, "the balance and what made it come in one answer")
+			local bad = hunter("Tester Bad", "Warrior", 15, 8602, 2525, true)
+			bad.addItemEx = function() return 9 end
+			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
+			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			-- the 150th kill and a piece the server cannot make, or refuses to put on: one failure, no second try. `lua tests/tester_helper_test.lua unique`
+			-- prints what the bot reads after kill 149, 150 and 151 (testers_test.py plays it to the bot)
+			local create = Game.createItem
+			for _, case in ipairs({"normal", "create", "error", "wear"}) do
+				local q, _, _, st = hunter("Tester Q" .. case, "Warrior", 15, 8602, 2525, true)
+				local wear, n = q.addItemEx, 60
+				Game.createItem = function(id)
+					if n == 150 and case == "create" then return nil end
+					if n == 150 and case == "error" then error("no such item") end
+					return create(id)
+				end
+				q.addItemEx = function(...) if n == 150 and case == "wear" then return 9 end return wear(...) end
+				if TELL_UNIQUE then io.stdout:write("case ", case, "\n") end
+				for _ = 1, 91 do
+					n = n + 1
+					ChaosRetentionLoot.finish({}, nil, q)
+					if TELL_UNIQUE and n >= 149 then io.stdout:write(H.encode("purse", T.purseTold(q)), "\n") end
+				end
+				local first = T.purseTold(q).first
+				eq(first.kills .. "," .. first.kill .. "," .. st[key], "151,150,1000000", case .. ": the count goes on, the one try was at the 150th")
+				eq(first.worn == true, case == "normal", case .. ": worn only when all went well")
+				check(case == "normal" or type(first.why) == "string", case .. ": the reason is told")
+			end
+			Game.createItem = create
+			local other = {getName = function() return "A Player" end, setStorageValue = function() error("touched") end, getStorageValue = function() error("touched") end}
+			ChaosRetentionLoot.finish({}, nil, other)
+			Player, ChaosRetentionLoot, T.killsWatched, T.purseWatched, T.purse, T.goldWraps = make, savedRL, nil, nil, {}, nil
+		end
 		for _, act in ipairs({"0", "2"}) do
 			env = {LT_MODE = "worldwalk", LT_STORY_ACT = act}
 			p, bag, w = starter("Warrior", 15, 8602, 2525)
@@ -604,6 +688,48 @@ do
 		end
 		ItemType, Game, RetentionLootCore, ChaosRetentionLootConfig, ChaosUniqueByName, ChaosMakeUnique = saved.IT, saved.G, saved.C, saved.cfg, saved.by, saved.mk
 		ITEM_ATTRIBUTE_ATTACK, RETURNVALUE_NOERROR = saved.atk, saved.ok
+	end
+	do -- O1308: Act I without test gold or test potions
+		ChaosNewPlayer = {giveKit = function(p) p.cash = (p.cash or 0) + 500 return true, {} end}
+		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
+		local savedPlayer = Player
+		Player = {setBankBalance = function(self, n) self.bank = n return true end, getBankBalance = function(self) return self.bank end,
+			addMoney = function(self, n) self.cash = self.cash + n return true end, removeMoney = function(self, n) self.cash = self.cash - n return true end}
+		local own = newbie(268439913, "Tester Own")
+		own.bank = 4800
+		own.getItemCount = own.getItemCount or function() return 0 end
+		events.TesterHelperLogin.onLogin(own)
+		local got = {}
+		for _, it in ipairs(own.log.items) do got[it[1]] = it[2] end
+		check(not got[7618] and not got[7620], "own gold: no test potion")
+		eq(own.bank + own.cash, 5300, "own gold: the prologue's pay and the kit's 500, nothing else")
+		local told = T.purseTold(own)
+		eq(told.start, 5300, "own gold: the start is told")
+		eq(#told.by, 0, "own gold: the start is no income")
+		eq(T.supply["Tester Own"].health, 0, "own gold: the supply says so")
+		Player.setBankBalance(own, 5900); Player.setBankBalance(own, 5850); Player.addMoney(own, 7); Player.removeMoney(own, 3)
+		local plus, minus = 0, 0
+		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
+		eq(plus, 1107, "own gold: every income of a script is counted")
+		eq(minus, 53, "own gold: and every cost")
+		do -- the dear pieces of the bag, by name, rarity and price
+			local savedP, savedR, savedT = ChaosItemPrices, ChaosRarity, ItemType
+			local function piece(id, gold, rarity, block) return {gold = gold, rarity = rarity, block = block, getId = function() return id end} end
+			ItemType = function(id) return {getName = function() return "piece " .. id end} end
+			ChaosRarity = {name = function(n) return n == 4 and "Rare" or nil end}
+			ChaosItemPrices = {carried = function() return {piece(1, 5000, 4), piece(2, 5001), piece(3, 18360, 4), piece(4, 9000, 4, "locked")} end,
+				sellPrice = function(i) return i.gold end, saleBlock = function(i) return i.block end, instanceInfo = function(i) return {rarity = i.rarity, ilvl = 42} end}
+			local dear = T.dearTold(own)
+			eq(#dear, 2, "dear: only what sells for more than 5,000")
+			eq(table.concat(dear[1], "|"), "piece 3|Rare|42|18360", "dear: name, rarity, item level, gold")
+			eq(table.concat(dear[2], "|"), "piece 2|no rarity|42|5001", "dear: a plain piece says so")
+			eq(T.dearTold({getName = function() return "Another" end}), nil, "dear: only a run on its own gold")
+			ChaosItemPrices, ChaosRarity, ItemType = savedP, savedR, savedT
+		end
+		env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+		check(not H.ownGold(), "own gold is off unless asked")
+		events.TesterHelperLogout.onLogout(own)
+		Player, T.purseWatched, T.purse, T.ledgers["Tester Own"], T.goldWraps = savedPlayer, nil, {}, nil, nil
 	end
 	-- every other run: no kit
 	ChaosNewPlayer = {giveKit = function() kits[#kits + 1] = {"other"} return true, {} end}

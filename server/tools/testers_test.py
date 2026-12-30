@@ -4,6 +4,7 @@ anomaly rules, the texts the bots read, the server log parsing and the report, t
 rows and the cleanup that deletes only testers by exact ids, a bot's reading of health, death and shop packets.
 
 Run: python3 -I server/tools/testers_test.py (standard library only; no database, no server)."""
+import asyncio
 import contextlib
 import io
 import json
@@ -11,12 +12,15 @@ import os
 import random
 import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import time as _time
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'tools', 'ci'))
+import testskip  # noqa: E402
 import loadtest as LT  # noqa: E402
 import tester_core as TC  # noqa: E402
 import testers as T  # noqa: E402
@@ -450,6 +454,85 @@ _said, _stop, _n = _login_bot(True, None)
 eq(('not told by the helper' in _said, _stop), (True, True), 'a helper that never answers is no proof: the run stops')
 _said, _stop, _n = _login_bot(False, _without)
 eq((_said.startswith('bot login: '), _stop, _n), (True, False, 0), 'without --need-unique the line is only told')
+for _argv, _good in ((['setup', '--worldwalk', '--story-act', '1'], True), (['setup', '--worldwalk', '--story-act', '2'], False), (['run', '--worldwalk', '--only', 'story', '--closed'], True),
+                     (['run', '--closed'], False)):   # O1308
+    try:
+        eq((T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k', '--own-gold'] + _argv[1:]).own_gold, _good), (True, True), '--own-gold with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_good, '--own-gold' in str(_e)), (False, True), '--own-gold refused with ' + ' '.join(_argv))
+_run = ['run', '--server-dir', '/s', '--key-file', '/k', '--worldwalk', '--only', 'story', '--closed', '--own-loot']
+eq((T.parse(_run + ['--own-gold']).own_loot, T.parse(_run[:-1] + ['--own-gold']).own_loot), (True, False), '--own-loot is off by default')
+try:
+    T.parse(_run)
+    ok(False, '--own-loot without --own-gold')
+except SystemExit as _e:
+    ok('--own-gold' in str(_e), '--own-loot goes with --own-gold')
+_fb = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
+_asked = []
+_fb.say, _fb.tally, _fb.own_read = _asked.append, {'potion:health': 12, 'potion:mana': 3}, (10, 5, 2, 3)
+_fb.helper['info'] = {'potions': {'health': 266, 'mana': 268}}
+_fb.own_flask(100), _fb.own_flask(101)
+eq(_asked, ['!tester purse', '!tester info'], 'ten health potions drunk since the read: the helper names the next one, asked once in 5 s')
+_fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
+_fb.own_flask(110)
+eq(_asked.count('!tester info'), 1, 'on the Everfull it asks no more')
+_sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
+_fb.args.ops = {'lootfilter': 41}
+_fb.own_flask(120)
+eq(_sent, [], "the game's default filter stays")
+T.TWW.OWN_LOOT[0] = True
+_fb.own_flask(125), _fb.own_flask(130)
+T.TWW.OWN_LOOT[0] = False
+eq((len(_sent), _sent[0][:2], T.json.loads(_sent[0][4:])['data']['s']['routes']['common']), (1, b'\x32\x29', 'loot'), 'every item that fits goes to the backpack')
+# O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
+def _unique_bot(need, *firsts):
+    args, res1 = A(), T.Results(1)
+    args.need_unique = need
+    b = T.TesterBot(9, dict(bot), args, 1, res1, {'rotation': [], 'heal': None})
+    b.clock = {'stop': False}
+    T.TWW.OWN_GOLD[0] = True
+    try:
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            for f in firsts:
+                b.on_text('[tester-helper] purse ' + json.dumps({'start': 5300, 'gold': 77, 'hp': 1, 'mp': 2, 'at': 9, 'by': [], 'flask': {}, 'first': f}))
+    finally:
+        T.TWW.OWN_GOLD[0] = False
+    return said.getvalue(), b.clock['stop'], res1.d.get('no_unique', 0), b
+
+
+_fu = {'kills': 150, 'need': 150, 'id': 8601, 'name': 'Hatchet', 'worn': True, 'kill': 150, 'secs': 60, 'level': 20}
+_said, _stop, _n, _ub = _unique_bot(True, {'kills': 149, 'need': 150}, _fu, dict(_fu, kills=151))
+eq((_said.startswith('bot unique: '), _said.count('\n'), _stop, _n, T.TWW.own_stock(_ub)), (True, 1, False, 0, {'hp': 1, 'mp': 2, 'gold': 77}), 'told once, at its kill, and the run goes on')
+_said, _stop, _n, _ = _unique_bot(True, {'kills': 150, 'need': 150, 'why': 'x'})
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'its kill came without the piece: the run stops')
+_said, _stop, _n, _ = _unique_bot(False, dict(_fu, worn=False))
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, False, 0), 'without --need-unique it is only told')
+# end to end (QA of #1073): what the helper tells after kill 149, 150 and 151, played to the bot. A piece that fails at the 150th and comes at the 151st is no pass
+_lua = testskip.which('luajit', 'lua5.3', part='the end-to-end check of the first unique')
+if _lua:
+    _p = subprocess.run([_lua, 'tests/tester_helper_test.lua', 'unique'], cwd=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'), capture_output=True, text=True)
+    eq(_p.returncode, 0, 'the helper test itself: ' + _p.stdout[-300:])
+    _cases = {c.split('\n', 1)[0]: [json.loads(r.split(' purse ', 1)[1])['first'] for r in c.split('\n') if ' purse ' in r] for c in _p.stdout.split('case ')[1:]}
+    eq({k: len(v) for k, v in _cases.items()}, {'normal': 3, 'create': 3, 'error': 3, 'wear': 3}, 'the helper told the four cases: ' + _p.stderr[-300:])
+    for _case, _firsts in _cases.items():
+        for _reads in (_firsts, _firsts[::2]):   # the purse is read every 10 s: the bot may see kill 149 and then 151
+            _said, _stop, _n, _ = _unique_bot(True, *_reads)
+            eq((_said.startswith('bot unique: ' if _case == 'normal' else 'bot unique FAIL: '), _said.count('\n'), _stop, _n),
+               (True, 1, _case != 'normal', int(_case != 'normal')), 'case %s, reads of kills %s: %s' % (_case, [f['kills'] for f in _reads], _said))
+_said, _stop, _n, _ = _unique_bot(True, dict(_fu, kill=151, kills=151))
+eq((_said.startswith('bot unique FAIL: '), _stop, _n), (True, True, 1), 'a piece of any other kill is a failure')
+_asked, _ub.alive = [], True
+
+
+def _answer(text):
+    _asked.append(text)
+    _ub.own_purse({'start': 1, 'gold': 5, 'hp': 0, 'mp': 0, 'by': [], 'at': 10})
+
+
+_ub.say = _answer
+asyncio.run(_ub.own_last())
+eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse'], 5), 'the last read is the one before the logout')
+
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)
 eq(('complete: yes' in _said, _stop, _n), (True, False, 0), 'the whole set of the act: the run goes on')
@@ -970,7 +1053,6 @@ eq(k.npc_spoke, True, 'its speech is an answer')
 k.shop_npc = None
 
 # ---------------------------------------------------------------- first live run: what is expected in play (O262)
-import asyncio  # noqa: E402
 r5 = T.Results(1)
 q = T.TesterBot(3, dict(bot), A(), 1, r5, {'rotation': [], 'heal': heal})
 q.conn, q.cid = C(), 0x10000003

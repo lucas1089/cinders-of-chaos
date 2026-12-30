@@ -331,6 +331,16 @@ class Report(unittest.TestCase):
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
         self.assertEqual((m['death_log'][0]['job'], m['bots'][0]['test_gold']['total']), ('act-1', 81725))
 
+    def test_own_gold_is_no_test_gold(self):
+        # QA of #1073: what the prologue and the kit give a player is not told as gold given for the test
+        story = lambda gold: [('Tester Aka', {'test_gold': gold})]
+        own = '\n'.join(LR.story_extra(story({'start': {'prologue': 4800, 'kit': 500}, 'setup': 0, 'helper': 0, 'kit': 0, 'total': 0}), []))
+        self.assertIn("| Tester Aka | player's starting gold: 4,800 of the prologue + 500 of the kit; test gold: 0 |", own)
+        self.assertNotIn('not earned', own)
+        old = '\n'.join(LR.story_extra(story({'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}), []))
+        self.assertIn('Test gold: given to the bot, not earned in the campaign.', old)
+        self.assertNotIn('starting gold', old)
+
     def test_story_matrix_merge(self):
         # Item 16: per-bot story numbers in the job report, then the matrix's aggregate: errors once across jobs, completion by act and bot
         def job(name, act, story, log=None, **more):
@@ -476,6 +486,8 @@ assert opt('--only') == os.environ.get('WANT_ONLY', ''), args
 assert opt('--boss') == os.environ.get('WANT_BOSS', ''), args
 assert ('--need-unique' in args) == (os.environ.get('WANT_UNIQUE') == '1'), args
 assert ('--need-kit' in args) == (os.environ.get('WANT_KIT') == '1'), args
+assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
+assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -593,6 +605,25 @@ class Script(unittest.TestCase):
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
         self.assertIn('::error::Act I: a bot does not hold its first unique, so the run stopped early. ' + line, p.stdout)
         self.assertTrue(os.path.isfile(os.path.join(out, 'live-testers-report.md')), 'the report is still written')
+        line = 'bot unique FAIL: Tester Aka, Warrior, NO first unique after 150 of 150 kills: no list'   # O1308
+        p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD='1', FAKE_LOGIN=line)
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn('so the run stopped early. ' + line, p.stdout)
+
+    def test_own_gold(self):
+        """O1308: off by default, Act I only, and the same switch for the set-up, the helper and the bots"""
+        p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD='1')
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        for gold, loot in (('1', '1'), ('', '1')):   # the loot filter of its own option, never without the gold's
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn('type: boolean\n        default: false', wf.split('      own_loot:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
+        self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn("LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}", wf)
+        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
+        self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
 
     def test_a_missing_piece_of_the_set_stops_the_job(self):
         line = 'bot login FAIL: Tester Aka, Mystic, level 240, hand: venom rod (item 26757), set of act 4: nothing worn, complete: NO, missing boots terra boots'

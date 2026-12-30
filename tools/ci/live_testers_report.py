@@ -151,6 +151,11 @@ def story_extra(story, deaths):
         out += ['| %s | %s | %s |' % (cell(b), cell(TWW.xp_text(v.get('xp')), 500), cell('; '.join(
             '%s %s to %s: %s' % (str(k).split(':', 2)[-1], lo, hi, pace) for k, lo, hi, pace in (v.get('xp') or {}).get('gates') or []), 500)) for b, v in tries]
         out += ['']
+    own = [(b, g) for b, g in gold if g.get('start')]   # O1308: a run on a player's own gold
+    gold = [(b, g) for b, g in gold if not g.get('start')]
+    if own:
+        out += ['Gold at the start: what a player has after the prologue.', '', '| bot | gold |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in own] + ['']
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']

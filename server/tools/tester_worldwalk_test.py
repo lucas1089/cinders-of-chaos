@@ -2119,6 +2119,112 @@ _c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0
 asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
 ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
 
+# O1308: Act I on its own gold
+eq(W.prologue_pay(), 4800, 'the pay of the prologue, from the game files: 10 minutes of hunting at level 15')
+_plain = (W.POTION_TIERS['health'][0], W.POTION_TIERS['mana'][0])
+for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), ((0, 0), 5300, 15, True, (25, 75)), ((0, 0), 470, 15, False, (6, 4)), ((0, 0), 40, 15, True, (0, 0)),
+                                          ((90, 100), 5300, 15, False, (10, 0)), ((100, 100), 5300, 15, True, (0, 0)), ((0, 0), 5300, 60, True, (25, 75))):
+    _o, _rows = W.own_order(_held, _gold, 10 ** 6, _lv, _shield)
+    eq((_o, sum(_o) <= 100, sum(n * r[3] for n, r in zip(_o, _rows)) <= _gold), (_want, True, True), 'one purchase of %s with %d gold' % (_held, _gold))
+    ok(_rows == _plain, 'the plain potions: the stronger do not fit the purse')
+eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
+eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
+eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 0, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
+                                                 ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
+   ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
+
+
+class OwnShop(CountedShop):
+    """a Loot Buyer that pays 700, once"""
+    async def shop_here(self, name, order, names=None):
+        if name == 'Buyer':
+            self.sold, self.gold = getattr(self, 'sold', 0) + 1, self.gold + (0 if getattr(self, 'sold', 0) else 700)
+            self.orders += ('sale',)
+            return {'window': True, 'bought': 0}
+        return await super().shop_here(name, order, names)
+
+
+W.OWN_GOLD[0] = True
+try:
+    _own = dict(_act1, buyer=dict(n='Buyer', x=1001, y=1000, z=7), gambler=dict(n='Gambler', x=1002, y=1000, z=7))
+    _c, _r = OwnShop('melee', held=(3, 0), gold=1000), {}
+    _c.level = 60
+    eq(asyncio.run(W.camp_supplies(_c, _c, W.new_state([], {}), _own, _r)), 'foot', 'a trip on its own gold')
+    eq((_c.orders[0], len(_c.orders)), ('sale', 2), 'the loot is sold before the one purchase, and no Gambler')
+    ok(0 < sum(_c.orders[1]) <= 100 and 0 <= _c.gold < 100, 'it buys what the purse pays: %s, %s left' % (_c.orders[1], _c.gold))
+    eq((_c.own_npc['sales'], _c.own_npc['potions'], _c.own_npc['doses']), (700, 1700 - _c.gold, list(_c.orders[1])), 'the books of the counter')
+    ok(not W.gear_due(_own, {}, _c), 'the Gambler is never due')
+    # the Mystic that died without mana and with 5,000 gold (run of 2026-12-29): a purchase that filled its line is no dry trip, so the next leg is watched
+    eq([W.dry_after(dict(after=a, own_line=n, gold_left=4932), 5) is None for a, n in (((50, 100), 1), ((25, 75), 1), ((93, 49), 0), ((25, 19), 1), ((19, 81), 0))],
+       [True, True, True, False, False], 'dry only while the line it lives on is under OWN_LOW')
+    eq(_r['own_line'], 0, 'the trip says which line')
+
+    class DearShop(OwnShop):
+        """sells two of its three dear pieces"""
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count':
+                kept = ['old helm', 'Magic', 40, 6000]
+                got = dict(got, dear=[kept] if getattr(self, 'sold', 0) else [['royal bow', 'Rare', 42, 18360]] * 2 + [kept])
+            return got
+    _d = DearShop('melee', held=(3, 0), gold=1000)
+    _d.level = 60
+    asyncio.run(W.camp_supplies(_d, _d, W.new_state([], {}), _own, {}))
+    eq(_d.own_npc.get('dear'), [('royal bow', 'Rare', 42, 18360)] * 2, 'the dear pieces that left the bag at the Loot Buyer')
+    _d.purse, _d.purse_now = {'start': 1000, 'by': []}, _d.gold
+    ok('Pieces sold for more than 5,000: royal bow (Rare, item level 42) 18360, royal bow (Rare, item level 42) 18360. Limit: ' in W.own_text(W.own_books(_d)), 'the report names them')
+    _c.purse, _c.purse_now = {'start': 1000, 'by': []}, _c.gold
+    ok('Pieces sold for more than 5,000: none. ' in W.own_text(W.own_books(_c)), 'or says none')
+    _sw = SimpleNamespace(tally={'potion:mana': 7}, helper={'info': {'potions': {'mana': 268, 'health': 266}}}, mana_role=lambda: 'shield')
+    asyncio.run(W.watch_supplies(_sw, (50, 100), W.dry_after(dict(after=(50, 100), own_line=1), 5)))
+    eq(getattr(_sw, 'grind_watch', None), (100, 7, W.OWN_LOW), 'the leg after a purchase breaks off under OWN_LOW')
+    _sw.tally['potion:mana'] = 87
+    eq(W.supplies_low(_sw), False, '20 left: it hunts on')
+    _sw.tally['potion:mana'] = 88
+    eq((W.supplies_low(_sw), W.own_move((50, 19), 6000, None, 9, 1)), (True, 'trip'), '19 left: to town')
+    eq((W.restock_failed({'after': (1, 1), 'gold_left': 9000}), W.restock_move((0, 0), 0, {'gold': 0, 'at': 0}, 10, 15, True)), (False, 'hunt'), 'an empty bag ends nothing')
+    _c.purse = {'start': 5300, 'by': [['autoloot', 900, 0], ['campaign', 21800, 0], ['bestiary', 50, 0], ['gentledeath', 0, 30]], 'flask': {'health': 7, 'mana': 2}}
+    _c.purse_now, _c.own_npc = 5300 + 900 + 100 + 21800 + 50 - 30 + 700 - 1000, {'sales': 700, 'potions': 1000, 'doses': [12, 9]}
+    W.own_note(_c, (0, 0), 10, 100), W.own_note(_c, (0, 0), 20, 130), W.own_note(_c, (4, 0), 20, 160)
+    _b = W.own_books(_c)
+    eq([_b[k] for k in ('start', 'loot', 'sales', 'act', 'other', 'potions', 'gear', 'costs')], [5300, 1000, 700, 21800, 50, 1000, 0, 30], 'every coin has its line')
+    ok('coins looted 1000 (the autoloot counted 900), loot sold 700' in W.own_text(_b), W.own_text(_b))
+    # the Mystic of the run of 2026-12-29: the ledger has the NPCs too, and its coins are those of the autoloot
+    _c.purse = {'start': 5300, 'by': [['modules', 0, 20190], ['autoloot', 5936, 0], ['embercache', 6947, 0], ['goals', 1925, 0], ['loot_buyer', 138, 0]], 'flask': {}}
+    _c.purse_now, _c.own_npc = 56, {'sales': 138, 'potions': 20190, 'doses': [102, 311]}
+    _k = W.own_books(_c)
+    eq([_k[k] for k in ('loot', 'auto', 'sales', 'cache', 'goals', 'other', 'potions', 'costs', 'left')], [5936, 5936, 138, 6947, 1925, 0, 20190, 0, 56], 'the counter is in one book, not in two')
+    ok(W.own_text(_k).startswith("loot filter: the game's default; start 5300, coins looted 5936, loot sold 138") and 'Embercache 6947, goals 1925, other income 0' in W.own_text(_k), W.own_text(_k))
+    W.OWN_LOOT[0] = True
+    # QA of #1073: the balance and what made it are one read, and the end stock is the same one
+    _q = SimpleNamespace(own_npc={'doses': [60, 40]})
+    _t1 = {'start': 5300, 'gold': 15902, 'hp': 61, 'mp': 5, 'at': 1000, 'by': [['autoloot', 6046, 0], ['loot_buyer', 193, 0], ['embercache', 7163, 0], ['goals', 1900, 0], ['modules', 0, 4700]], 'flask': {}}
+    _t2 = dict(_t1, gold=16003, hp=60, at=1010, by=[['autoloot', 6147, 0]] + _t1['by'][1:], first={'kills': 151, 'need': 150, 'id': 8601, 'name': 'Hatchet', 'worn': True, 'kill': 150, 'secs': 510, 'level': 23})
+    W.own_told(_q, _t1), W.own_told(_q, _t2, 1), W.own_told(_q, {'err': 'x'}, 2), W.own_told(_q, None, 3)
+    _qb = W.own_books(_q)
+    eq((_qb['left'], W.own_stock(_q)), (16003, {'hp': 60, 'mp': 5, 'gold': 16003}), 'the last read is the balance of both')
+    eq(_qb['start'] + sum(_qb[k] for k in ('loot', 'sales', 'stages', 'act', 'cache', 'goals', 'other')) - sum(_qb[k] for k in ('potions', 'gear', 'costs')), W.own_stock(_q)['gold'], 'the ledger closes on the end stock')
+    eq(_qb['loot'], _qb['auto'], 'and no coin is left over between two reads')
+    ok('left 16003 (balance and ledger read together at ' in W.own_text(_qb) and 'First unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand. ' in W.own_text(_qb), W.own_text(_qb))
+    eq([W.unique_line('Tester Aa', 'Warrior', f) for f in (None, {'kills': 149, 'need': 150}, _t2['first'], dict(_t2['first'], worn=False, why='not worn: 9'), {'kills': 150, 'need': 150, 'why': 'no list'})],
+       [None, None, ('bot unique: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand', True),
+        ('bot unique FAIL: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, NOT in the hand: not worn: 9', False),
+        ('bot unique FAIL: Tester Aa, Warrior, NO first unique after 150 of 150 kills: no list', False)], 'nothing before its kill, then in the hand or a failure')
+    _tg = W.test_gold(4800, {'gold': 0, 'kitGold': 500})
+    eq((_tg['total'], _tg['setup'], _tg['kit'], W.gold_text(_tg)), (0, 0, 0, "player's starting gold: 4,800 of the prologue + 500 of the kit; test gold: 0"), "the prologue's pay is no test gold")
+    eq(W.test_gold(4800, {'gold': 19500, 'kitGold': 500})['total'], 19500, 'what the helper adds still is')
+    eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, {'later': 150, 'from': 60}, True),
+       ('bot login: Tester Aa, Warrior, level 15, hand: jagged sword (item 8602), expected unique: at kill 150, 60 counted for the prologue', True), 'the login asks for no weapon')
+    eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, None, True)[1], False, 'a helper that tells nothing still fails')
+    ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
+    eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
+    ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
+finally:
+    W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
+eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
+eq(W.test_gold(61725, {'gold': 19990, 'kitGold': 10}), {'setup': 61725, 'helper': 19990, 'kit': 10, 'total': 81725}, 'every other run: as before')
+eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602}, {'later': 150, 'from': 60}, True)[1], False, 'every other run: the weapon at the login')
+
 # O1266: potions drunk while the window is open are no failed delivery: the gold tells
 _b = lambda gold: {'bank': gold, 'money': 0}
 eq([W.delivered((100, 398), *x) for x in [((100, 400), (0, 2), 100, (None, None)), ((100, 397), (0, 2), 100, (_b(28113), _b(28013))),
@@ -3430,6 +3536,10 @@ try:
 
     eq([_TC.hit_lately(100.0, *a) for a in ((95.0,), (89.0,), (None,), (95.0, 60.0), (95.0, 94.0))], [True, False, False, True, False],
        'no second last-resort flee without a hit since the first')
+    # O1308: on its own gold a lack of potions is no reason to flee; every other reason is as before
+    eq([_TC.foot_last_flee(*a, own=o) for o in (False, True) for a in (
+        (False, 10, True), (False, 0, True), (True, 0, True), (False, 0, True, True), (False, 0, True, 'doomed'), (False, 0, True, 'shield_lost'))],
+       ['potions', 'potions', 'boxed', 'overrun', 'doomed', 'shield_lost', None, None, 'boxed', 'overrun', 'doomed', 'shield_lost'], 'own gold: only potions goes')
 
     # PR #816 review: keep_alive on the foot campaign end to end
     class _KA:
@@ -3465,6 +3575,22 @@ try:
     _kb.hit_at, _kb.back_at = 349.5, None
     _kb.keep_alive(350.0)
     eq((_said.count('!tester town'), _kb.last_resort), (2, None), 'an Everfull flask (client id 38645): no potions flee')
+    # O1308: the same fight at 10 and at 0 potions, then a loss, without and with own gold
+    try:
+        for _own, _t0 in ((False, 400.0), (True, 700.0)):
+            W.OWN_GOLD[0] = _own
+            for _n, (_left, _why, _want) in enumerate(((10, None, None if _own else 'potions'), (0, None, None if _own else 'potions'),
+                                                       (10, 'doomed', 'doomed'), (10, 'shield_lost', 'shield_lost'), (10, True, 'overrun'))):
+                _at = _t0 + 50 * _n
+                _kb.last_resort, _kb.back_at, _kb.health, _kb.hit_at, _kb.helper['info'] = None, None, 60, _at - 0.5, {'potions': {'health': 266}}
+                _kb.potion_read = (_left, (getattr(_kb, 'tally', None) or {}).get('potion:health', 0))
+                _kb.overrun_at, _kb.overrun_why = (_at, _why) if _why else (None, None)
+                _before = _said.count('!tester town')
+                _kb.keep_alive(_at)
+                eq((_said.count('!tester town') - _before, (_kb.last_resort or (0, None))[1]), (int(_want is not None), _want),
+                   'keep_alive, own gold %s, %d health potions, losing: %s' % (_own, _left, _why))
+    finally:
+        W.OWN_GOLD[0] = False
 finally:
     _T.TE.step_pause = _saved_pause
 
@@ -5377,6 +5503,22 @@ _far = RoadHunt((40130, 41328, 7), 800, 47100, 19, per_kill=9)
 _far.goal_kills = 18
 _rows = road_walk(_far, _road[:1])
 eq((_rows[0]['result'], 'approach' in _rows[0]['supplies']), ('ok', False), 'no trip for a hunt the server has counted')
+
+# O1308, a run on its own gold: the walk to a hunt breaks off for the shop under OWN_LOW doses of the class's line, and goes on after the purchase
+W.OWN_GOLD[0] = True
+try:
+    for _held, _drunk, _kind, _want in (((25, 76), 56, 'zone', False), ((25, 76), 57, 'zone', True), ((25, 19), 0, 'zone', None), ((25, 76), 57, 'boss', None), (None, 0, 'zone', None)):
+        _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=1)
+        _low = W.approach_watch(_far, dict(_road[0], kind=_kind), _held, None)
+        _far.tally['potion:mana'] = _far.tally.get('potion:mana', 0) + _drunk
+        eq(_low and _low(), _want, 'the walk on its own gold: %r, %d drunk, %s' % (_held, _drunk, _kind))
+    _far = RoadHunt((40130, 41328, 7), 76, 9000, None, per_kill=9)
+    _rows = road_walk(_far, _road[:1])
+    _way = (_rows[0]['supplies'].get('approach') or {}).get('restocks') or []
+    eq([(r['held'][1] < W.OWN_LOW, r['after'][1], r['gold_left']) for r in _way], [(True, 100, 4000), (True, 80, 0), (True, 0, 0)],
+       'two purchases on the way, one trip that finds no gold, then no more')
+finally:
+    W.OWN_GOLD[0] = False
 
 # the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
 _far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)

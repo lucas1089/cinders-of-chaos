@@ -12606,6 +12606,43 @@ The prologue and Act I are unchanged. **Results of Acts II to VI from before O13
 | VI | Mystic | legs | glacier kilt (7896) | 40 | Krulmash (Act V) |
 | VI | Mystic | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
 
+**Act I on its own gold (O1308).** `-f own_gold=true` (off by default, Act I only; `LT_OWN_GOLD=1`, `testers.py setup | run --own-gold`, helper v105, TEST ONLY).
+Every other run gives an Act I bot 81,725 gold and 200 potions that no player has. With the option it starts with 5,300 gold and no bought potion:
+
+| Source | Gold |
+|---|---|
+| starter kit (`newplayer_config.lua` `gold`) | 500 |
+| the prologue's quest: 10 minutes of hunting income at level 15 (`campaign_config.lua` `quests.rewards`, `hunt_gold_config.lua`; `prologue_pay`) | 4,800 |
+
+The coins and loot of the prologue's kills are not in the sum. The kit's two Everfull flasks, the level gifts (20, 50 ...) stay as in the game. The report calls the 5,300
+the player's starting gold, and test gold what the helper adds: 0.
+
+- **The first unique at its kill.** The game gives it at the 150th kill whose corpse is the character's (`retention_loot_config.lua` `firstUnique`) and leaves testers out. Here the bot starts
+  with the kit's weapon and 60 kills counted (`H.PROLOGUE_KILLS`: the prologue's two hunts of 30, no more is sure). Each kill the game's own step sees counts one on the game's storage
+  (`T.watchKills`), and at the 150th the helper makes the piece the game's rule and list choose and puts it in the hand (`T.handUnique`). A player takes it from the corpse; here
+  the helper hands it over. The report and one line of the job log (`bot unique: ...`) tell the kill, the minute since the login and the level. `--need-unique` asks for nothing at the
+  login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
+
+- No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
+- The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, and again only with 1,000 gold more or after 15 minutes. With an empty bag it drinks the
+  Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in,
+  overrun, doomed and shield lost stay. A death counts as in every run.
+- The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
+  costs, what is left, the Everfull drinks, and each time it had neither a potion nor the gold for one, with its level and length.
+- **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
+  what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to
+  Autoloot for every item (`OWN_FILTER`, the message of the client's window, free for every player): what fits goes to the backpack and then to the Loot Buyer. The line names the filter.
+- **The prologue's 4,800 are sure.** Act I's quest starts only once the prologue's is done (`campaign_core.lua` `K.currentAct`), and that pays them. A player may walk into Act I's
+  zones before (`sealed = false`), but none of its steps and no reward count for such a player.
+- The gold of the Embercache and of the goals has a line each, apart from coins and sales.
+- Each piece the Loot Buyer paid more than 5,000 for is named with its rarity, item level and price (`T.dearTold`, the bag before and after the sale).
+- **Limit: the ground.** Legendary, Divine, unique, set and card drops always fly out of the corpse (`loot_explosion_config.lua` `alwaysExplode`), with either filter. The bot
+  leaves them there; a player would take them.
+- **One read.** The balance, the ledger, the potions and the first unique come in one answer (`!tester purse`, `T.purseTold`), every 10 seconds and once more before the logout. The last one
+  is the report's, with its time, and `end_stock` is the same one.
+- What a script or an NPC pays or takes is counted on the server (`T.purseOpen`, the ledger of `paths`). The coins looted are what no other line explains; the line gives the
+  sum the autoloot counted when it is another one (a kill between two reads of the purse).
+
 **Experience x3 (O1190).** `-f xp_rate=3` multiplies the experience stages of the run's own `config.lua` (`UL_XP_RATE`, `chaos_config_rates.py set`)
 for Acts II to VI. The default is 1. The prologue and Act I always play at 1, since gate F1 asks for the natural pace; `unity_live_check.sh` refuses it there too.
 The game's rates and the beta's are not touched. The report prints "Experience rate of this test server".

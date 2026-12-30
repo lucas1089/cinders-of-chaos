@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 104
+HELPER_VERSION = 105
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -995,7 +995,7 @@ function commands.count(player, arg)
 	end
 	-- Read-only: the bag command also grants supplies, unsuitable on a story walk.
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
-	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n,
+	tell(player, "count", {money = okM and tonumber(money) or 0, bank = player:getBankBalance(), n = n, purse = T.purseTold(player), dear = T.dearTold(player),
 		free = player:getFreeCapacity(), slots = bag and bag:getCapacity() - bag:getSize() or 0})
 end
 
@@ -5651,9 +5651,19 @@ function T.firstUnique(player, bag)
 	if not C or not cfg or not cfg.firstUnique or not ChaosUniqueByName or not ChaosMakeUnique then
 		return {why = "no first unique on this server"}
 	end
+	if H.ownGold() then -- only at the kill that earns it (T.countKill): the prologue's kills are in the game's counter
+		player:setStorageValue(cfg.firstUnique.storage, H.PROLOGUE_KILLS)
+		return {later = tonumber(cfg.firstUnique.kills) or 150, from = H.PROLOGUE_KILLS}
+	end
 	if C.firstUniqueStep(cfg, (tonumber(cfg.firstUnique.kills) or 150) - 1, player:getLevel(), false) ~= "give" then
 		return {why = "the rule gives none at level " .. player:getLevel()}
 	end
+	return T.handUnique(player, bag, C, cfg)
+end
+
+-- the piece the game's list gives this character, made and put in its hand. `late`: in the middle of a hunt, where a full bag may refuse the old
+-- weapon: it is left behind then, as a player leaves it in the corpse
+function T.handUnique(player, bag, C, cfg, late)
 	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
 	local item = entry and Game.createItem(entry.id, 1)
 	if not item then
@@ -5669,7 +5679,12 @@ function T.firstUnique(player, bag)
 			break
 		end
 	end
-	if old and (not bag or old:moveTo(bag) == false) then
+	local stays = old and (not bag or old:moveTo(bag) == false)
+	if stays and late then
+		old:remove()
+		stays = false
+	end
+	if stays then
 		out.why = "the kit weapon stayed in the hand"
 	else
 		local rv = player:addItemEx(item, false, slot)
@@ -5680,6 +5695,118 @@ function T.firstUnique(player, bag)
 	end
 	if not out.worn and bag then
 		bag:addItemEx(item)
+	end
+	return out
+end
+
+-- O1308 (only with LT_OWN_GOLD): the gold every script gives or takes (the ledger of `paths`, T.wrapGold) and the Everfull drinks, counted a bot. The
+-- NPCs run in a Lua state of their own: what they pay and take is read by the bot from its purse (tester_worldwalk.py own_potions)
+T.purse = {}
+function T.purseOpen(player)
+	local name = player:getName()
+	T.ledgers[name] = {rows = {}}
+	T.wrapGold(rawget(_G, "Player"))
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
+	T.watchKills()
+	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
+		return
+	end
+	T.purseWatched = true
+	local amount = ChaosPotions.amount -- called once a line of every Everfull drink the server allowed (potions.lua)
+	function ChaosPotions.amount(who, target, kind, ...)
+		local p = T.purse[who:getName()]
+		if p and p.flask[kind] then
+			p.flask[kind] = p.flask[kind] + 1
+		end
+		return amount(who, target, kind, ...)
+	end
+end
+
+-- the game's first unique for a bot on its own gold. retention_loot.lua counts every kill whose corpse is the character's in RL.finish and leaves
+-- testers out; the same call counts here, on the game's own storage, by its own rule (firstUniqueStep) and list (pickUnique)
+function T.watchKills()
+	local RL = rawget(_G, "ChaosRetentionLoot")
+	if T.killsWatched or not RL or not RL.finish then
+		return
+	end
+	T.killsWatched = true
+	local finish = RL.finish
+	function RL.finish(state, monster, owner, ...)
+		finish(state, monster, owner, ...)
+		local p = state and owner and T.purse[owner:getName()]
+		if p then
+			local ok, err = pcall(T.countKill, owner, p)
+			if not ok then
+				p.first = {why = tostring(err)}
+				print("[tester-helper] first unique of " .. owner:getName() .. ": " .. tostring(err))
+			end
+		end
+	end
+end
+
+function T.countKill(player, p)
+	p.kills = p.kills + 1
+	if p.first then -- given, or failed: never a second try, so a failure cannot pass as a later kill's piece
+		return
+	end
+	local C, cfg = RetentionLootCore, ChaosRetentionLootConfig
+	local storage = cfg.firstUnique.storage
+	local action, raw = C.firstUniqueStep(cfg, player:getStorageValue(storage), player:getLevel(), false)
+	if action == "count" then
+		player:setStorageValue(storage, raw)
+	elseif action == "give" then
+		player:setStorageValue(storage, raw) -- the game's counter ends here, whatever becomes of the piece
+		local ok, got = pcall(T.handUnique, player, player:getSlotItem(CONST_SLOT_BACKPACK), C, cfg, true)
+		p.first = ok and got or {why = tostring(got)}
+		p.first.kill, p.first.secs, p.first.level = p.kills, os.time() - p.at, player:getLevel()
+	else
+		p.first = {why = "the rule gives none at level " .. player:getLevel()}
+	end
+end
+
+-- the balance, what made it, the potions and the first unique, all of one moment (`at`): the last one told is the report's
+function T.purseTold(player)
+	local name = player:getName()
+	local p = T.purse[name]
+	if not p then
+		return nil
+	end
+	local by = {}
+	for _, r in ipairs(H.ledgerRows((T.ledgers[name] or {}).rows)) do
+		by[#by + 1] = {r.s, r.gain, r.loss}
+	end
+	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
+	local cfg = rawget(_G, "ChaosRetentionLootConfig")
+	out.start, out.by, out.flask, out.at, out.first = p.start, by, p.flask, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
+	for k, v in pairs(p.first or {}) do
+		out.first[k] = v
+	end
+	return out
+end
+
+-- O1308: "!tester purse": T.purseTold; nothing changes
+function commands.purse(player)
+	tell(player, "purse", T.purseTold(player) or {err = "not a run on its own gold"})
+end
+
+-- the carried pieces the Loot Buyer pays more than DEAR_FROM for, dearest first: {{name, rarity, item level, gold}}; nil without a purse
+T.DEAR_FROM, T.DEAR_MAX = 5000, 12
+function T.dearTold(player)
+	local P = ChaosItemPrices
+	if not T.purse[player:getName()] or not (P and P.carried and P.sellPrice) then
+		return nil
+	end
+	local out = {}
+	for _, item in ipairs(P.carried(player)) do
+		local gold = P.saleBlock(item) and 0 or P.sellPrice(item)
+		if gold > T.DEAR_FROM then
+			local info = P.instanceInfo(item)
+			out[#out + 1] = {ItemType(item:getId()):getName(), ChaosRarity.name(info.rarity) or "no rarity", info.ilvl or 0, gold}
+		end
+	end
+	table.sort(out, function(a, b) return a[4] > b[4] end)
+	for i = #out, T.DEAR_MAX + 1, -1 do
+		out[i] = nil
 	end
 	return out
 end
@@ -5736,8 +5863,8 @@ local function supplies(player)
 		end
 		-- the kit's own gold counts in the test gold: a story bot never starts with more than before the kit
 		local kitGold = math.max(0, player:getMoney() - before)
-		gold = math.max(0, GOLD - kitGold)
-		supply = {kit = okK, kitGold = kitGold, gold = gold, health = SUPPLIES[1][2], mana = SUPPLIES[2][2]}
+		gold = H.ownGold() and 0 or math.max(0, GOLD - kitGold)
+		supply = {kit = okK, kitGold = kitGold, gold = gold, health = H.ownGold() and 0 or SUPPLIES[1][2], mana = H.ownGold() and 0 or SUPPLIES[2][2]}
 		T.supply[player:getName()] = supply
 	end
 	local bag = player:getSlotItem(CONST_SLOT_BACKPACK)
@@ -5760,7 +5887,7 @@ local function supplies(player)
 		local okS, set = pcall(T.actKit, player, bag)
 		supply.set = okS and set or not okS and {act = H.kitAct(), rows = {}, why = tostring(set)} or nil
 	end
-	for _, s in ipairs(SUPPLIES) do
+	for _, s in ipairs(H.ownGold() and {} or SUPPLIES) do
 		if bag then
 			bag:addItem(s[1], s[2])
 		else
@@ -5769,6 +5896,9 @@ local function supplies(player)
 	end
 	if player.setBankBalance then
 		player:setBankBalance(player:getBankBalance() + gold)
+	end
+	if H.ownGold() then
+		T.purseOpen(player)
 	end
 	player:setStorageValue(STORE + 1, 1)
 end
