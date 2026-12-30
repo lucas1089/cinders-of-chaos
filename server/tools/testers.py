@@ -3200,6 +3200,8 @@ class TesterBot(LT.Bot):
     def own_purse(self, data):
         """O1308: the helper's balance and ledger of one moment; the last one is the report's"""
         TWW.own_told(self, data)
+        self.purse_good = isinstance(data, dict) and not data.get('err')
+        self.own_final = False   # own_last alone says that a read was the last
         self.purse_n = getattr(self, 'purse_n', 0) + 1
         self.own_unique(data.get('first'))
 
@@ -3218,15 +3220,16 @@ class TesterBot(LT.Bot):
 
     async def own_last(self):
         """O1308: the last read of the run, just before the logout"""
-        seen = getattr(self, 'purse_n', 0)
+        seen, self.own_final = getattr(self, 'purse_n', 0), False
         try:
             self.say('!tester purse')
-            for _ in range(OWN_LAST_WAIT * 10):
+            for _ in range(round(OWN_LAST_WAIT * 10)):
                 if getattr(self, 'purse_n', 0) > seen or not self.alive:
                     break
                 await asyncio.sleep(0.1)
         except (ConnectionError, OSError):
             pass
+        self.own_final = getattr(self, 'purse_n', 0) > seen and self.purse_good   # O1311: without it the run does not pass
 
     def own_flee(self, why, now):
         """O1311: the one switch of the last-resort flee on its own gold (TWW.OWN_FLEE): 'act', it goes and is counted; 'note', it is written down every 30 s
@@ -11448,7 +11451,7 @@ def worldwalk_end(bots, results):
             extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end
             extra['fight_aim'] = TC.aim_shares(getattr(bot, 'fight_log', None))
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
-            extra['own_gold'] = TWW.own_books(bot) if TWW.OWN_GOLD[0] else None
+            extra['own_gold'] = (TWW.own_books(bot) or {'missing': True}) if TWW.OWN_GOLD[0] else None
             extra['start_set'] = getattr(bot, 'start_set', None)
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
@@ -11459,7 +11462,7 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
-OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 5   # O1308: seconds between two reads of the purse, and the longest wait for the last one
+OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 15   # O1308: seconds between two reads of the purse, and the longest wait for the last one
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
 NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it
 STORY_LOGIN_GRACE = 180.0   # seconds after the last bot of the ramp started: a story bot not logged in by then holds no one

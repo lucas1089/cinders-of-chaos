@@ -619,7 +619,9 @@ class Script(unittest.TestCase):
         for gold, loot in (('1', '1'), ('', '1')):   # the loot filter of its own option, never without the gold's
             p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='1', WANT_UNIQUE='1', LT_OWN_GOLD=gold, LT_OWN_LOOT=loot, LT_OWN_FLEE='note')
             self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
-        self.assertIn("LT_OWN_FLEE: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_flee || '' }}", wf)
+        # O1311: the official run says note itself: GitHub's `a && b || c` gives '' without own_gold, and an empty input is note too, never the scripts' act
+        self.assertIn("LT_OWN_FLEE: ${{ matrix.act == 1 && inputs.own_gold && (inputs.own_flee || 'note') || '' }}", wf)
+        self.assertIn('options: ["note", "act"]\n        default: "note"', wf.split('      own_flee:', 1)[1].split('\n\n', 1)[0])
         self.assertIn('type: boolean\n        default: false', wf.split('      own_loot:', 1)[1].split('\n\n', 1)[0])
         self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
         self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])

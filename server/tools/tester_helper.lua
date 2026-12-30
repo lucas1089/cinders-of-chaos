@@ -5732,9 +5732,10 @@ function T.purseOpen(player)
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
 	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS,
-		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}}
+		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}, went = {health = {}, mana = {}}, blind = {health = 0, mana = 0}, gone = {}, drinkers = {}}
 	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
 	T.unsourced(player, T.purse[name])
+	addEvent(T.purseTick, T.PURSE_TICK, name)
 	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
 		return
@@ -5746,6 +5747,9 @@ function T.purseOpen(player)
 		local row = p and (tier and p.flask or p.bought)
 		if row and row[kind] then
 			row[kind] = row[kind] + 1
+		end
+		if p and not tier then
+			p.drinkers[T.scriptOf()] = true
 		end
 		return amount(who, target, kind, roll, level, tier, ...)
 	end
@@ -5793,31 +5797,71 @@ function T.countKill(player, p)
 	end
 end
 
--- O1311: what came into the bag since the last look and no script of the game accounts for: more potions than it had, less the drunk ones, plus those a script
--- gave (T.wrapPotions: the shops, the level gifts, the loot), and more gold than the ledger. What the helper gives has no source here, by design
-function T.unsourced(player, p)
-	local net, now = 0, {health = 0, mana = 0, gold = player:getMoney() + player:getBankBalance()}
-	for src, r in pairs((T.ledgers[player:getName()] or {}).rows or {}) do
-		net = net + (src == "engine" and 0 or r.gain) - r.loss
+-- O1311: what came in and no script of the game accounts for. An entry and an exit are two numbers: every script that puts potions in or takes them out is
+-- written down as it does so (T.wrapPotions; the gold: T.wrapGold), so 20 in from nowhere show although 20 were sold before the next look. An entry with no game
+-- script (`blind`, the ledger's "engine": the helper too, by design) is told at once. The rest is the bag against that book, every PURSE_TICK and at every
+-- read: more than the book is an entry from nowhere (`odd`), less an exit no script made (`gone`). Not seen: an entry and an exit of the same size that both
+-- pass every script by, inside one PURSE_TICK
+T.PURSE_TICK, T.ODD_MAX = 1000, 12
+function T.oddly(player, p, what, n)
+	print(string.format("[tester-helper] %s: %d %s came in from no known source", player:getName(), n, what == "gold" and what or what .. " potions"))
+	for i = #p.odd, T.ODD_MAX - 2, -1 do -- a long list: the later ones into the last row of their kind
+		if p.odd[i] and p.odd[i][1] == what then
+			p.odd[i][2] = p.odd[i][2] + n
+			return
+		end
 	end
-	local due = {gold = net}
+	p.odd[#p.odd + 1] = {what, n, os.time() - p.at, player:getLevel()}
+end
+
+function T.unsourced(player, p)
+	local rows = (T.ledgers[player:getName()] or {}).rows or {}
+	local net, now = 0, {health = 0, mana = 0, gold = player:getMoney() + player:getBankBalance()}
+	for _, r in pairs(rows) do
+		net = net + r.gain - r.loss
+	end
+	local due, blind = {gold = net}, {gold = rows.engine and rows.engine.gain or 0}
 	for _, line in ipairs({"health", "mana"}) do
 		for _, id in ipairs(T.storyPotions[line]) do
 			now[line] = now[line] + (tonumber(player:getItemCount(id)) or 0)
 		end
-		due[line] = -p.bought[line]
+		blind[line] = p.blind[line]
+		due[line] = blind[line] - p.bought[line]
 		for _, n in pairs(p.came[line]) do
 			due[line] = due[line] + n
 		end
-	end
-	for _, what in ipairs({"health", "mana", "gold"}) do
-		local more = p.seen and (now[what] - p.seen[what]) - (due[what] - p.due[what]) or 0
-		if more > 0 then
-			p.odd[#p.odd + 1] = {what, more, os.time() - p.at, player:getLevel()}
-			print(string.format("[tester-helper] %s: %d %s came in from no known source", player:getName(), more, what == "gold" and what or what .. " potions"))
+		for src, n in pairs(p.went[line]) do -- the drink's own removal is `bought`
+			due[line] = due[line] - (p.drinkers[src] and 0 or n)
 		end
 	end
-	p.seen, p.due = now, due
+	for _, what in ipairs({"health", "mana", "gold"}) do
+		if p.seen then
+			local more = (now[what] - p.seen[what]) - (due[what] - p.due[what])
+			local odd = blind[what] - p.blindSeen[what] + math.max(0, more)
+			if odd > 0 then
+				T.oddly(player, p, what, odd)
+			end
+			if more < 0 then
+				p.gone[what] = (p.gone[what] or 0) - more
+			end
+		end
+	end
+	p.seen, p.due, p.blindSeen = now, due, blind
+end
+
+function T.purseTick(name)
+	local p = T.purse[name]
+	if not p then
+		return
+	end
+	local player = Player(name)
+	if player then
+		local ok, err = pcall(T.unsourced, player, p)
+		if not ok then
+			print("[tester-helper] purse of " .. name .. ": " .. tostring(err))
+		end
+	end
+	addEvent(T.purseTick, T.PURSE_TICK, name)
 end
 
 -- the balance, what made it, the potions and the first unique, all of one moment (`at`): the last one told is the report's
@@ -5834,13 +5878,15 @@ function T.purseTold(player)
 	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
 	T.unsourced(player, p)
-	out.odd, out.refused, out.flees, out.came = {}, p.refused, p.flees, {}
-	for i = 1, math.min(12, #p.odd) do
-		out.odd[i] = p.odd[i]
-	end
+	out.odd, out.refused, out.flees, out.came, out.went, out.gone = p.odd, p.refused, p.flees, {}, {}, p.gone
 	for _, line in ipairs({"health", "mana"}) do
 		for src, n in pairs(p.came[line]) do
 			out.came[#out.came + 1] = {line, src, n}
+		end
+		for src, n in pairs(p.went[line]) do
+			if not p.drinkers[src] then
+				out.went[#out.went + 1] = {line, src, n}
+			end
 		end
 	end
 	out.start, out.by, out.flask, out.bought, out.at, out.first = p.start, by, p.flask, p.bought, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
@@ -8532,7 +8578,13 @@ local function coinsIn(corpse)
 	return sum
 end
 
--- O1311: the potions a script puts into a bot's bag, by the script's file ("engine": none, or the helper: not counted). The count before and after says how many
+-- the game script that runs now, for a book of the purse
+function T.scriptOf()
+	return H.goldSource(callers())
+end
+
+-- O1311: the potions a script puts into a bot's bag or takes out of it, by the script's file; an entry with no file but the helper's ("engine") goes to `blind`.
+-- The count of the two lines before and after the call says how many: a move inside the bag or a change of kind within a line is neither
 function T.wrapPotions(classes)
 	T.potionLine = {}
 	for line, ids in pairs(T.storyPotions) do
@@ -8548,9 +8600,19 @@ function T.wrapPotions(classes)
 			ok, top = pcall(function() return thing:getTopParent() end)
 		end
 		local okN, name = pcall(function() return ok and top and top:isPlayer() and top:getName() end)
-		return okN and name and T.purse[name] and top, okN and name and T.purse[name]
+		if okN and name and T.purse[name] then
+			return top, name
+		end
 	end
-	local function wrap(class, key, idOf, target)
+	local function held(who)
+		local out = {health = 0, mana = 0}
+		for id, line in pairs(T.potionLine) do
+			out[line] = out[line] + (tonumber(who:getItemCount(id)) or 0)
+		end
+		return out
+	end
+	-- `ids(self, a)`: the potion ids the call may move; `ends(self, a)`: the two things whose owner may gain or lose
+	local function wrap(class, key, ids, ends)
 		local old = type(classes[class]) == "table" and classes[class][key]
 		if type(old) ~= "function" or old == W[class .. key] then
 			return
@@ -8559,38 +8621,56 @@ function T.wrapPotions(classes)
 			if busy or next(T.purse) == nil then
 				return old(self, a, ...)
 			end
-			local okI, id = pcall(idOf, self, a)
-			local line = okI and T.potionLine[id]
-			local who, p
-			if line then
-				who, p = owner(target(self, a))
+			local okI, one, two = pcall(ids, self, a)
+			local sides = {}
+			if okI and (T.potionLine[one] or T.potionLine[two]) then
+				local x, y = ends(self, a)
+				for _, thing in ipairs({x or false, y or false}) do
+					local who, name = owner(thing)
+					if who and not (sides[1] and sides[1].name == name) then
+						sides[#sides + 1] = {who = who, name = name, had = held(who)}
+					end
+				end
 			end
-			if not who then
+			if #sides == 0 then
 				return old(self, a, ...)
 			end
-			local src, before = H.goldSource(callers()), who:getItemCount(id)
+			local src = T.scriptOf()
 			busy = true
 			local got = {pcall(old, self, a, ...)}
 			busy = false
 			if not got[1] then
 				error(got[2], 0)
 			end
-			local n = who:getItemCount(id) - before
-			if n > 0 and src ~= "engine" then
-				p.came[line][src] = (p.came[line][src] or 0) + n
+			for _, side in ipairs(sides) do
+				local p, has = T.purse[side.name], held(side.who)
+				for line, had in pairs(side.had) do
+					local n = has[line] - had
+					if n > 0 and src == "engine" then
+						p.blind[line] = p.blind[line] + n
+					elseif n ~= 0 then
+						local book = n > 0 and p.came[line] or p.went[line]
+						book[src] = (book[src] or 0) + math.abs(n)
+					end
+				end
 			end
 			return (table.unpack or unpack)(got, 2)
 		end
 		classes[class][key] = W[class .. key]
 	end
-	local function given(_, id) return type(id) == "string" and ItemType(id):getId() or id end
-	local function held(_, item) return item:getId() end
+	local function named(id) return type(id) == "string" and ItemType(id):getId() or id end
+	local function given(_, id) return named(id) end
+	local function item(_, it) return it:getId() end
+	local function itself(self) return self:getId() end
 	local function into(self) return self end
 	for _, class in ipairs({"Player", "Container"}) do
 		wrap(class, "addItem", given, into)
-		wrap(class, "addItemEx", held, into)
+		wrap(class, "addItemEx", item, into)
 	end
-	wrap("Item", "moveTo", function(self) return self:getId() end, function(_, to) return to end)
+	wrap("Player", "removeItem", given, into)
+	wrap("Item", "remove", itself, into)
+	wrap("Item", "moveTo", itself, function(self, to) return self, to end)
+	wrap("Item", "transform", function(self, id) return self:getId(), named(id) end, into)
 end
 
 function T.wrapGold(class, goblin)

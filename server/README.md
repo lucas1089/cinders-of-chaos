@@ -12635,9 +12635,14 @@ the player's starting gold, and test gold what the helper adds: 0.
   A refusal is printed and counted in the report. In run 52664176438 `bag` gave the Warrior 200 potions after its death and `shop` teleported it out of the temple.
 - **After a death (O1311).** The bot does no bag keeping in such a run. It goes on from the temple the server woke it in (`home` of `campaign state`, `own_respawn`), walks to the shop and
   buys with its own gold. Any other spot is still an "unexpected start".
-- **What came from nowhere (O1311).** At each look the helper compares the bag and the gold with what it can account for: potions a game script gave (`T.wrapPotions`: shops, level gifts,
-  loot) less those drunk, and the gold ledger (`T.unsourced`). Anything more fails the run, with the amount, the level and the minute.
-- **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (default; `LT_OWN_FLEE`, `testers.py run --own-flee`) does it, and the bot "finished with an emergency exit":
+- **What came from nowhere (O1311).** Entries and exits are two books. Every script that puts potions into the bag or takes them out is written down as it does so (`T.wrapPotions`), and every
+  script that gives or takes gold (`T.wrapGold`). An entry with no game script behind it, the helper's own too, is told at once. The bag and the gold are then compared with the two books every
+  second and at every read (`T.unsourced`). More than the books is an entry from nowhere and fails the run, with the amount, the level and the minute; less is told as "out with no script seen".
+  So 20 potions from nowhere show although the bot sold 20 before the next look. **The limit:** an entry and an exit of the same amount within one second, both without a script (a pick-up
+  and a drop by hand), are not seen; and other items, the gear too, are not counted at all.
+- **No statement, no pass (O1311).** A run on its own gold fails when a bot's helper never told its purse (`extrato ausente`), told half of it (`OWN_NEEDS`), or did not answer the last
+  read before the logout (`own_last`). A bot that died or lost its connection at the end has no last read.
+- **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (`LT_OWN_FLEE`, `testers.py run --own-flee`; the default of the scripts, while the campaign matrix sends `note`) does it, and the bot "finished with an emergency exit":
   the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
   what is left of the starter kit. For a comparison `-f own_loot=true` (off by default, only with `own_gold`; `LT_OWN_LOOT=1`, `testers.py run --own-loot`) sets the filter to

@@ -561,6 +561,15 @@ def _answer(text):
 _ub.say = _answer
 asyncio.run(_ub.own_last())
 eq((_asked, T.TWW.own_stock(_ub)['gold']), (['!tester purse'], 5), 'the last read is the one before the logout')
+eq(_ub.own_final, True, 'O1311: and is told as the last')
+_ub.own_purse({'start': 1, 'gold': 6, 'hp': 0, 'mp': 0, 'by': [], 'at': 11})
+eq(_ub.own_final, False, 'a read after it: the bot went on, so it was not the last')
+_wait, T.OWN_LAST_WAIT = T.OWN_LAST_WAIT, 0.2
+for _said in (lambda text: None, lambda text: _ub.own_purse({'err': 'not a run on its own gold'})):
+    _ub.say, _ub.own_final = _said, True
+    asyncio.run(_ub.own_last())
+    eq(_ub.own_final, False, 'no answer, or an error, is no last read')
+T.OWN_LAST_WAIT = _wait
 
 _ks = {'act': 4, 'rows': [['weapon', 26757, 'venom rod', 26757]]}   # O1307
 _said, _stop, _n = _login_bot(False, {'set': _ks}, kit=True)

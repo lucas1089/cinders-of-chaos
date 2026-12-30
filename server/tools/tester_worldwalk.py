@@ -1315,9 +1315,15 @@ def own_note(bot, held, gold, now):
 def own_faults(v):
     """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
     b = v.get('own_gold')
-    if not isinstance(b, dict):
-        return []
-    out = ['%s %s with no source in the game (%s)' % (format(sum(r[1] for r in rows), ','), 'gold' if what == 'gold' else what + ' potions', ', '.join(
+    if not isinstance(b, dict) or not b or b.get('missing'):   # a bot whose helper never answered proves nothing: no pass
+        return ['purse statement missing: the helper never told its gold and potions (extrato ausente)'] if OWN_GOLD[0] or isinstance(b, dict) and b.get('missing') else []
+    out = []
+    if b.get('lacks'):
+        out.append('purse statement incomplete: no %s (extrato incompleto)' % ', '.join(b['lacks']))
+    if not b.get('final'):
+        out.append('last purse read missing: the statement stops at %s, before the end of the walk (extrato sem leitura final)' % (
+            time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else 'an unknown time'))
+    out += ['%s %s with no source in the game (%s)' % (format(sum(r[1] for r in rows), ','), 'gold' if what == 'gold' else what + ' potions', ', '.join(
         '%d at level %s, minute %.1f' % (r[1], r[3], r[2] / 60) for r in rows[:4])) for what in ('health', 'mana', 'gold')
         for rows in [[r for r in b.get('odd') or [] if r[0] == what]] if rows]
     if b.get('flees'):
@@ -1325,6 +1331,9 @@ def own_faults(v):
     return out
 
 
+OWN_NEEDS = ('start', 'gold', 'hp', 'mp', 'at', 'by', 'came', 'went', 'odd', 'gone')   # what T.purseTold always tells: without one of them the statement is half a statement
+OWN_LIMIT = ('What the count cannot see: potions or gold that come in and go out in the same amount within one second, both without a script (a pick-up and a drop by hand); '
+             'and other items, which nobody counts')
 OWN_GROUND = 'Limit: Legendary, Divine, unique, set and card drops fly to the ground, and the bot leaves them there; a player would take them'
 NPC_LEDGER = ('loot_buyer', 'modules')   # the scripts of the NPCs' trade windows; the bot buys nothing but potions there
 
@@ -1337,7 +1346,8 @@ def own_books(bot):
     if not isinstance(purse, dict):
         return None
     npc = getattr(bot, 'own_npc', None) or {}
-    out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
+    out = {'final': bool(getattr(bot, 'own_final', False)), 'lacks': [k for k in OWN_NEEDS if k not in purse], 'went': [list(r) for r in purse.get('went') or []], 'gone': dict(purse.get('gone') or {}),
+           'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
            'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
            'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0),
@@ -1374,20 +1384,24 @@ def own_books(bot):
 
 def own_text(b):
     """own_books as the reports print it"""
+    if b.get('missing'):
+        return 'NOT PASSED on what a player has: %s.' % own_faults({'own_gold': b})[0]
     flask, bought, doses = b.get('flask') or {}, b.get('bought') or {}, b.get('doses') or [0, 0]
     rows = b.get('broke') or []
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
-    lock = 'Potions by source: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done. %s' % (
-        ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none', ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
+    lock = 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done. %s' % (
+        ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none',
+        ', '.join('%d %s to %s' % (n, line, src) for line, src, n in sorted(b.get('went') or [])) or 'none', ', '.join('%d %s' % (n, what) for what, n in sorted((b.get('gone') or {}).items())) or 'none',
+        ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
         b.get('flees') or 0, b.get('flees_noted') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
         ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
-        ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + lock.strip())
+        ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + OWN_LIMIT + '. ' + lock.strip())
 
 
 async def own_potions(io, ex, state, shop, record):
@@ -5318,6 +5332,8 @@ def verdict(state, server_errors=0):
     if server_errors:
         why.append('%d Lua error group(s) in the server console' % server_errors)
     why += ['%s: %s' % (b, w) for b, v in sorted((state.get('story') or {}).items()) for w in own_faults(v)]   # O1311
+    if OWN_GOLD[0] and not state.get('story'):
+        why.append('no bot left a purse statement (extrato ausente)')
     if why:
         return 'FAIL', why
     if t['not reached']:

@@ -2220,18 +2220,42 @@ try:
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
     ok('Everfull drinks: 7 health, 2 mana; bought potions drunk: 0 health, 0 mana (counted by the server). 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
     # O1311: run 52664176438: the Warrior's 100 and 100 from the helper after its death, and a flee: neither passes on what a player has
-    _w = SimpleNamespace(own_flees=0, own_noted=2)
-    W.own_told(_w, dict(_t1, odd=[['health', 100, 3630, 61], ['mana', 100, 3630, 61]], refused={'bag': 3}, came=[['health', 'newplayer', 50]], flees=0))
+    _w = SimpleNamespace(own_flees=0, own_noted=2, own_final=True)
+    W.own_told(_w, dict(_t1, odd=[['health', 100, 3630, 61], ['mana', 100, 3630, 61]], refused={'bag': 3}, came=[['health', 'newplayer', 50]], flees=0, went=[], gone={}))
     _wb = W.own_books(_w)
     eq(W.own_faults({'own_gold': _wb}), ['100 health potions with no source in the game (100 at level 61, minute 60.5)', '100 mana potions with no source in the game (100 at level 61, minute 60.5)'], 'the 100/100 is named')
     _st = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {'Tester Aab': {'own_gold': _wb}}}
     eq(W.verdict(_st)[0], 'FAIL', 'and fails the run'), ok('100 health potions with no source' in W.verdict(_st)[1][0], W.verdict(_st)[1][0])
-    ok('Potions by source: 50 health from newplayer. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done. NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
-    _w.own_flees, _w.purse = 1, dict(_t1)
+    ok('Potions by source: 50 health from newplayer. Potions out by script, drinks apart: none. Out with no script seen: none. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done. NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
+    _w.own_flees, _w.purse = 1, dict(_t1, came=[], odd=[], went=[], gone={})
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_w)
     eq(W.verdict(_st), ('FAIL', ['Tester Aab: finished with an emergency exit: 1 last-resort flee(s) by the helper, which no player has']), 'a flee: not on what a player has')
+    _q.own_final = True
+    _full = dict(_t2, came=[['health', 'modules', 60]], odd=[], went=[['health', 'loot_buyer', 4]], gone={'mana': 2})
+    W.own_told(_q, _full)
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_q)
-    eq((W.verdict(_st)[0], W.own_faults({'flees': 3})), ('PASS', []), 'clean books pass, and every other run is as before')
+    eq(W.verdict(_st)[0], 'PASS', 'clean and whole books pass')
+    ok('Potions out by script, drinks apart: 4 health to loot_buyer. Out with no script seen: 2 mana. ' in W.own_text(W.own_books(_q)), W.own_text(W.own_books(_q)))
+    ok(W.OWN_LIMIT in W.own_text(W.own_books(_q)), 'the report says what the count cannot see')
+    # QA of 644a40fc1: every target ok and no statement, or half of one, is no pass
+    for _none in (None, {}, {'missing': True}):
+        _st['story']['Tester Aab']['own_gold'] = _none
+        eq(W.verdict(_st), ('FAIL', ['Tester Aab: purse statement missing: the helper never told its gold and potions (extrato ausente)']), 'no statement: %r' % (_none,))
+    del _st['story']['Tester Aab']['own_gold']
+    eq(W.verdict(_st)[0], 'FAIL', 'a bot without the line')
+    eq(W.verdict(dict(_st, story={}))[0], 'FAIL', 'no bot at all')
+    eq(W.verdict(dict(_st, story={'Tester Aaa': {'own_gold': W.own_books(_q)}, 'Tester Aab': {'own_gold': None}}))[0], 'FAIL', 'one of two')
+    for _key in W.OWN_NEEDS:
+        _half = SimpleNamespace(purse={k: v for k, v in _full.items() if k != _key}, purse_now=1, own_final=True)
+        _st['story']['Tester Aab'] = {'own_gold': W.own_books(_half)}
+        eq((W.verdict(_st)[0], _key in W.verdict(_st)[1][0]), ('FAIL', True), 'half a statement: no ' + _key)
+    _q.own_final = False
+    _st['story']['Tester Aab'] = {'own_gold': W.own_books(_q)}
+    eq(W.verdict(_st)[0], 'FAIL', 'no last read'), ok('last purse read missing' in W.verdict(_st)[1][0], W.verdict(_st)[1])
+    _q.own_final = True
+    W.OWN_GOLD[0] = False
+    eq((W.own_faults({'flees': 3}), W.own_faults({'own_gold': None})), ([], []), 'every other run is as before')
+    W.OWN_GOLD[0] = True
     # where the server wakes it: the temple the helper tells, after a death only
     _hb, _dead = SimpleNamespace(home_spot=(1050, 1000, 7)), {'key': 'k', 'deaths': 1, 'result': 'fail', 'reason': 'died in combat'}
     eq([W.own_respawn(_hb, _p, _s) for _p, _s in ((_dead, (1052, 1001, 7)), (_dead, (1054, 1000, 7)), (_dead, (1050, 1000, 6)), (None, (1050, 1000, 7)), (dict(_dead, reason=W.FLED + ' (doomed)'), (1050, 1000, 7)))],

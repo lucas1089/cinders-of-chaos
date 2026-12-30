@@ -811,6 +811,75 @@ do
 			check(n == 3 and last[1] == "gold" and last[2] == 1900, "gold from nowhere")
 			Player.addMoney(own, 40)
 			eq(odd(), 3, "a script's gold has a source")
+			-- QA of 644a40fc1: an entry and an exit of the same size between two looks are both seen
+			local real = H.goldSource
+			local function from(src, fn, ...) H.goldSource = function() return src end local a = fn(...) H.goldSource = real return a end
+			local function stack(id, n, top) return {id = id, n = n, getId = function(s) return s.id end, getTopParent = function() return top end} end
+			classes.Item = {remove = function(it, k) bag[it.id] = bag[it.id] - (k or it.n) return true end,
+				moveTo = function(it, to) if it:getTopParent() == own then bag[it.id] = bag[it.id] - it.n end if to == own or to.top == own then bag[it.id] = bag[it.id] + it.n end return true end,
+				transform = function(it, id, k) bag[it.id] = bag[it.id] - it.n if id then bag[id] = (bag[id] or 0) + k end return true end}
+			classes.Player = {addItemEx = function(_, it) bag[it:getId()] = bag[it:getId()] + it.n return 0 end, removeItem = function(_, id, k) bag[id] = bag[id] - k return true end}
+			classes.Container = {addItem = function(_, id, k) return own.addItem(own, id, k) end}
+			T.potionWraps = nil
+			T.wrapPotions(classes)
+			local I, ground = classes.Item, {getTopParent = function() return nil end}
+			local function gone(src, line) for _, r in ipairs(T.purseTold(own).went or {}) do if r[1] == line and r[2] == src then return r[3] end end return 0 end
+			from("engine", classes.Container.addItem, box, 7618, 20)
+			from("shopkeeper", classes.Player.removeItem, own, 7618, 20)
+			n, last = odd()
+			check(n == 4 and last[1] == "health" and last[2] == 20, "20 from the helper and 20 sold between two looks: the 20 are told")
+			eq(gone("shopkeeper", "health"), 20, "and the way out has its script")
+			from("engine", classes.Container.addItem, box, 7620, 20) -- the same with a drop and with a move
+			from("trash", I.remove, stack(7620, 20, own))
+			n, last = odd()
+			check(n == 5 and last[1] == "mana" and last[2] == 20, "20 in and 20 removed")
+			from("engine", I.moveTo, stack(7618, 20, nil), box.top and box or own)
+			from("stash", I.moveTo, stack(7618, 20, own), ground)
+			n, last = odd()
+			check(n == 6 and last[1] == "health" and last[2] == 20, "20 in and 20 moved away")
+			bag[7618] = bag[7618] + 20 -- in by a way no script takes, out by one a script does
+			from("shopkeeper", classes.Player.removeItem, own, 7618, 20)
+			n, last = odd()
+			check(n == 7 and last[2] == 20, "20 in by the engine alone and 20 sold")
+			from("lootfilter", I.moveTo, stack(7618, 5, nil), own) from("lootfilter", I.moveTo, stack(7618, 5, own), own)
+			I.transform(stack(7618, 5, own), 7588, 5)
+			eq(odd(), 7, "loot, a move inside the bag and a change of kind are no entry from nowhere")
+			-- a drink: counted by the drink itself, its removal is no second exit
+			p.drinkers = {potions = true}
+			p.bought.health = p.bought.health + 1
+			from("potions", I.remove, stack(7618, 1, own), 1)
+			eq(odd(), 7, "a drink is one exit, not two")
+			bag[7618] = bag[7618] - 3
+			local g = T.purseTold(own).gone
+			check(g and g.health and g.health >= 3, "an exit nobody saw is told")
+			own.bank = own.bank + 700 -- gold: in from nowhere, out through a script
+			Player.removeMoney(own, 700)
+			n, last = odd()
+			check(n == 8 and last[1] == "gold" and last[2] == 700, "700 gold in and 700 paid between two looks")
+			from("engine", Player.addMoney, own, 90) own.cash = own.cash - 90
+			n, last = odd()
+			check(n == 9 and last[1] == "gold" and last[2] == 90, "the helper's 90 gold and a loss nobody saw")
+			local ticks = #timers
+			check(T.purseTick ~= nil, "the bag is looked at between two reads")
+			if T.purseTick then
+				local savedP = Player
+				Player = setmetatable({}, {__call = function() return own end})
+				bag[7620] = bag[7620] + 20
+				T.purseTick("Tester Own")
+				bag[7620] = bag[7620] - 20
+				Player = savedP
+				n, last = odd()
+				check(n == 10 and last[1] == "mana" and last[2] == 20, "in and out without any script, a look in between")
+				eq(#timers, ticks + 1, "the next look is set")
+				eq(timers[#timers].ms, 1000, "one second later")
+				T.purseTick("Nobody")
+				eq(#timers, ticks + 1, "a bot without a purse has none")
+			end
+			for _ = 1, 20 do own.bank = own.bank + 10 T.purseTold(own) end
+			local o = T.purseTold(own).odd
+			local sum = 0
+			for _, r in ipairs(o) do sum = sum + (r[1] == "gold" and r[2] or 0) end
+			check(#o <= 12 and sum == 1900 + 700 + 90 + 200, "a long list keeps its sums: " .. #o .. ", " .. sum)
 			own.addItem, own.isPlayer, own.slots, T.potionWraps = addItem, nil, {}, nil
 		end
 		do -- the dear pieces of the bag, by name, rarity and price
