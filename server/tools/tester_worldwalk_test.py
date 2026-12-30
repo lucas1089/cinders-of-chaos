@@ -2236,8 +2236,18 @@ try:
     _hb, _dead = SimpleNamespace(home_spot=(1050, 1000, 7)), {'key': 'k', 'deaths': 1, 'result': 'fail', 'reason': 'died in combat'}
     eq([W.own_respawn(_hb, _p, _s) for _p, _s in ((_dead, (1052, 1001, 7)), (_dead, (1054, 1000, 7)), (_dead, (1050, 1000, 6)), (None, (1050, 1000, 7)), (dict(_dead, reason=W.FLED + ' (doomed)'), (1050, 1000, 7)))],
        [True, False, False, False, False], 'its temple; nowhere else, not at the start, not after a flee')
+    # the shop visit after a death is a trip: no second one for nothing
+    _short, _full, _none = {}, {}, {}
+    W.recovery_dry(_short, {'before': [0, 0], 'after': [18, 12], 'own_line': 0, 'gold_left': 31}, 100.0)
+    W.recovery_dry(_full, {'before': [0, 0], 'after': [40, 30], 'own_line': 0, 'gold_left': 31}, 100.0)
+    W.recovery_dry(_none, {}, 100.0)
+    eq((_short['dry'], _full['dry'], _none), ({'gold': 31, 'at': 100.0, 'failed': 0}, None, {}), 'the visit after a death is written down')
+    eq([W.own_move((18, 12), g, _short['dry'], t, 0) for g, t in ((31, 110.0), (1031, 110.0), (31, 100.0 + W.OWN_RETRY))], ['hunt', 'trip', 'trip'], 'back to town only with gold for it')
     W.OWN_GOLD[0] = False
     ok(not W.own_respawn(_hb, _dead, (1050, 1000, 7)), 'every other run: as before')
+    _other = {}
+    W.recovery_dry(_other, {'after': [18, 12]}, 100.0)
+    eq(_other, {}, 'every other run: no trip written down')
 finally:
     W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
 eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')

@@ -1537,6 +1537,13 @@ def dry_after(trip, now, dry=None, bot=None):
     return {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
 
 
+def recovery_dry(state, trip, now):
+    """O1311: on its own gold the shop visit after a death counts as a trip: with too little gold for OWN_LOW doses the bot hunts on, on the Everfull,
+    and does not go straight back to town for nothing (local proof 2026-12-30: 18 doses, 31 gold left, a walk to the hunt and back at once)"""
+    if OWN_GOLD[0] and (trip.get('after') or trip.get('before')):
+        state['dry'] = dry_after(trip, now, state.get('dry'))
+
+
 def hunt_shop(shop, state, bot):
     """A refill uses the whole act target and only visits the Gambler when due."""
     trip_shop = dict(shop)
@@ -3286,6 +3293,7 @@ async def walk_foot(io, ex, state, region):
                 if shop:
                     shop = near_shop(shop, start)
                     how = await camp_supplies(io, ex, state, dict(shop, enough=None, road_health=road_goal(t, bot_of(io), shop)), supplies.setdefault('recovery', {}))
+                    recovery_dry(state, supplies['recovery'], io.now())
             gate = {}
             if how == 'foot' and t.get('level'):
                 supplies['level_gate'] = gate
