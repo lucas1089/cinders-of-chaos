@@ -108,17 +108,16 @@ function K.grantDue(cfg, s)
 end
 
 -- O1314: what a grant says of the flasks that went to the inbox, a key of Chaos.t to put after the message, or nil when none did. places: {health =
--- "backpack" | "inbox", mana = ...} (ChaosPotions.giveAll); a flask that was not given now is left out and is not spoken of
+-- "backpack" | "inbox", mana = ...} (ChaosPotions.giveAll); the words hold for a full
+-- backpack, no capacity and no backpack. The way out is the Stash window's Inbox button (stash.lua collectInbox): a flask is never stashed, it goes to the backpack
 function K.inboxNote(places)
-	local h, m = (places or {}).health, (places or {}).mana
-	if h == "inbox" and m == "inbox" then
-		return " Your Everfull potions did not fit in your backpack: both are in your inbox. Make room in your backpack and move them there."
-	elseif h == "inbox" then
-		return " Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."
-			.. (m and " Your Everfull Mana Potion is in your backpack." or "")
-	elseif m == "inbox" then
-		return " Your Everfull Mana Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."
-			.. (h and " Your Everfull Health Potion is in your backpack." or "")
+	local h, m = (places or {}).health == "inbox", (places or {}).mana == "inbox"
+	if h and m then
+		return " Your Everfull potions could not go into your backpack: they are in your inbox. In a protection zone, open the Stash and press Inbox."
+	elseif h then
+		return " Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."
+	elseif m then
+		return " Your Everfull Mana Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."
 	end
 end
 

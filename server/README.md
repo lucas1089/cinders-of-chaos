@@ -8271,8 +8271,9 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     kit and the login grant (`PT.giveAll`) check the SLOT, not the id: an upgraded character is never given a starting flask next to its
     great one. A restore ({lost}) checks the slot too.
   - **A flask that does not fit (O1314).** With no room (or no capacity, or no backpack) a given flask goes to the inbox, as before. The message now says so:
-    `PT.giveAll` also returns where each flask went, and `ChaosPotionsCore.inboxNote` words it for the login grant and the starter kit, right when one is in the
-    backpack and the other in the inbox. Veyra says it for a flask she gives back (`PT.restore`, third value).
+    `PT.giveAll` also returns where each flask went, and `ChaosPotionsCore.inboxNote` words it for the login grant and the starter kit (only the
+    flask that is in the inbox is named). The way out it tells: the Stash window's Inbox button, in a protection zone. A flask is store-bound and locked, so it is
+    never stashed and goes to the backpack, even a full one (`S.collectInbox` moves with the engine's no-limit flag); without a backpack it stays in the inbox. Veyra says it for a flask she gives back (`PT.restore`, third value).
   - **Where the previous tier may be.** Equipped or in any backpack, the store purse, the inbox or a depot chest (`PT.everfullItems`
     walks them). Anywhere else (the floor, another player's container) it is not found and the swap is refused with "Carry your
     Everfull potion in your backpack, your inbox or a depot".

@@ -101,7 +101,7 @@ local function creatureSayCallback(cid, type, msg)
 					local ok, why, args = PT.restore(cid, chosen.slot)
 					if ok then
 						npcHandler:say(t(cid, args == "inbox" -- where it went (O1314)
-							and "Here is your %s again. It did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."
+							and "Here is your %s again. It could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."
 							or "Here is your %s again. Keep it safe.", why.name), cid)
 					else
 						npcHandler:say(t(cid, why, unpack(args or {})), cid)

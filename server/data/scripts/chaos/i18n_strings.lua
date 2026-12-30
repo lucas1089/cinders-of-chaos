@@ -2150,18 +2150,14 @@ return {
 		["You received an Everfull Health Potion and an Everfull Mana Potion. They never run out."] =
 			"Você recebeu uma Everfull Health Potion e uma Everfull Mana Potion. Elas nunca acabam.",
 		-- a flask that did not fit (potions_core.lua inboxNote, newplayer.lua, Veyra; O1314)
-		[" Your Everfull potions did not fit in your backpack: both are in your inbox. Make room in your backpack and move them there."] =
-			" Suas poções Everfull não couberam na mochila: as duas estão na sua caixa de entrada. Libere espaço na mochila e mova-as para lá.",
-		[" Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."] =
-			" Sua Everfull Health Potion não coube na mochila: está na sua caixa de entrada. Libere espaço na mochila e mova-a para lá.",
-		[" Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there. Your Everfull Mana Potion is in your backpack."] =
-			" Sua Everfull Health Potion não coube na mochila: está na sua caixa de entrada. Libere espaço na mochila e mova-a para lá. Sua Everfull Mana Potion está na mochila.",
-		[" Your Everfull Mana Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."] =
-			" Sua Everfull Mana Potion não coube na mochila: está na sua caixa de entrada. Libere espaço na mochila e mova-a para lá.",
-		[" Your Everfull Mana Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there. Your Everfull Health Potion is in your backpack."] =
-			" Sua Everfull Mana Potion não coube na mochila: está na sua caixa de entrada. Libere espaço na mochila e mova-a para lá. Sua Everfull Health Potion está na mochila.",
-		["Here is your %s again. It did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there."] =
-			"Aqui está sua %s de novo. Ela não coube na mochila: está na sua caixa de entrada. Libere espaço na mochila e mova-a para lá.",
+		[" Your Everfull potions could not go into your backpack: they are in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Suas poções Everfull não puderam ir para a mochila: estão na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		[" Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Sua Everfull Health Potion não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		[" Your Everfull Mana Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Sua Everfull Mana Potion não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		["Here is your %s again. It could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			"Aqui está sua %s de novo. Ela não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
 		["You are wearing the %s starter gear."] =
 			"Você está usando o equipamento inicial de %s.",
 		-- the upgrade hint (potions_core.lua hintMessage, data/lib/chaos_potions.lua hint; O465)

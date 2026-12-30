@@ -263,14 +263,14 @@ for i, room in ipairs({0, 1}) do
 	registered.ChaosPotionsLogin.onLogin(ivo)
 	eq(#ivo.bp.kids, room, "in the backpack: " .. room) eq(#ivo.inbox.kids, 2 - room, "in the inbox: " .. (2 - room))
 	eq(ivo.msgs[#ivo.msgs], "You received an Everfull Health Potion and an Everfull Mana Potion. They never run out."
-		.. (room == 0 and " Your Everfull potions did not fit in your backpack: both are in your inbox. Make room in your backpack and move them there."
-			or " Your Everfull Mana Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there. Your Everfull Health Potion is in your backpack."),
+		.. (room == 0 and " Your Everfull potions could not go into your backpack: they are in your inbox. In a protection zone, open the Stash and press Inbox."
+			or " Your Everfull Mana Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."),
 		"the message with room for " .. room)
 end
 eq(K.inboxNote({health = "backpack", mana = "backpack"}), nil, "both in the backpack: nothing to add")
 eq(K.inboxNote(nil), nil, "nothing given: nothing to add")
-eq(K.inboxNote({health = "inbox", mana = "backpack"}), " Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there. Your Everfull Mana Potion is in your backpack.", "only the health flask")
-eq(K.inboxNote({health = "inbox"}), " Your Everfull Health Potion did not fit in your backpack: it is in your inbox. Make room in your backpack and move it there.", "a flask that was not given is not spoken of")
+eq(K.inboxNote({health = "inbox", mana = "backpack"}), " Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox.", "only the health flask")
+eq(K.inboxNote({health = "inbox"}), " Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox.", "a flask that was not given is not spoken of")
 do -- every one of them has its Portuguese
 	local ptText = io.open("data/scripts/chaos/i18n_strings.lua"):read("*a")
 	for _, w in ipairs({{health = "inbox", mana = "inbox"}, {health = "inbox", mana = "backpack"}, {health = "backpack", mana = "inbox"}, {health = "inbox"}, {mana = "inbox"}}) do

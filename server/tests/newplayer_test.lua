@@ -621,9 +621,9 @@ do
 	ItemType = ItemType or function() return {isStackable = function() return false end, getId = function() return 1 end} end
 	for _, w in ipairs({
 		{{health = "backpack", mana = "backpack"}, "Your Everfull potions are in your backpack.", "Suas poções Everfull estão na mochila."},
-		{{health = "inbox", mana = "inbox"}, "both are in your inbox", "as duas estão na sua caixa de entrada"},
-		{{health = "backpack", mana = "inbox"}, "Mana Potion did not fit in your backpack: it is in your inbox", "Mana Potion não coube na mochila: está na sua caixa de entrada"},
-		{{health = "inbox", mana = "backpack"}, "Health Potion did not fit in your backpack: it is in your inbox", "Health Potion não coube na mochila: está na sua caixa de entrada"}
+		{{health = "inbox", mana = "inbox"}, "potions could not go into your backpack: they are in your inbox", "poções Everfull não puderam ir para a mochila: estão na sua caixa de entrada"},
+		{{health = "backpack", mana = "inbox"}, "Mana Potion could not go into your backpack: it is in your inbox", "Mana Potion não pôde ir para a mochila: está na sua caixa de entrada"},
+		{{health = "inbox", mana = "backpack"}, "Health Potion could not go into your backpack: it is in your inbox", "Health Potion não pôde ir para a mochila: está na sua caixa de entrada"}
 	}) do
 		ChaosPotions = {giveAll = function() return 2, w[1] end}
 		for i, l in ipairs({"en", "pt-BR"}) do

@@ -2097,6 +2097,16 @@ local function o316()
 	req(p7, {make = "CollectInbox"})
 	has(lastText(p7), "empty", "an empty inbox says so")
 	eq(S.inboxCount(p7), 0, "the count")
+	-- O1314: a store-bound, locked item (an Everfull flask) is never stashed: the button puts it in the backpack
+	local flask = newItem(2400)
+	flask:setCustomAttribute("chaos_storebound", 1)
+	flask:setCustomAttribute("chaos_locked", 2)
+	inbox7.children[1], flask.parent = flask, inbox7
+	local inBag, inStash = #p7.bp().children, activeRows(322)
+	req(p7, {make = "CollectInbox"})
+	eq(#inbox7.children, 0, "the flask left the inbox")
+	eq(#p7.bp().children, inBag + 1, "into the backpack")
+	eq(activeRows(322), inStash, "not into the stash")
 
 	end
 	do
