@@ -6209,15 +6209,12 @@ if '/actions/workflows/ci.yml/runs?' in url:
     answer(200, read('ci.json', '{"workflow_runs": []}'))
 if '/actions/workflows/windows-package.yml/runs?' in url:
     answer(200, read('runs.json', '{"workflow_runs": []}'))
-if '/actions/workflows/android-client.yml/runs?' in url:
-    if os.path.exists(os.path.join(stub, 'android_runs.code')):
-        code = read('android_runs.code').strip()
+if '/actions/workflows/admin-app.yml/runs?' in url:
+    if os.path.exists(os.path.join(stub, 'admin_runs.code')):
+        code = read('admin_runs.code').strip()
         if code == '000':
             sys.exit(28)
         answer(int(code), '{}')
-    if os.path.exists(os.path.join(stub, 'android_runs.json')):
-        answer(200, read('android_runs.json', '{"workflow_runs": []}'))
-if '/actions/workflows/admin-app.yml/runs?' in url:
     if os.path.exists(os.path.join(stub, 'admin_runs.json')):
         answer(200, read('admin_runs.json', '{"workflow_runs": []}'))
 if re.search(r'/actions/runs/\\d+/jobs', url):
@@ -6626,16 +6623,15 @@ esac
         r = run('run-save', '--foreground')
         check('kit apply' in calls() and st().get('save_result') == 'ok', 'save: a new head is installed: %s' % st())
 
-        # ---- O1320: daily Discord alerts when a prep-dispatched workflow (Android, Windows, Admin) fails or never starts
-        # 1) Android failed with run URL + last good build + blocked players note when min_package > apk;
-        #    server update STILL runs and succeeds
+        # ---- O1320: daily Discord alerts when active prep-dispatched workflows (Windows, Admin app) fail or never start
+        # (Android game client is paused per AGENTS.md and excluded from alerts)
+        # 1) Admin app failed with run URL + last good build; server update STILL runs and succeeds
         today_str = time.strftime('%Y-%m-%d')
-        manifest(133, 62, apk=50)
+        releases(('winpkg', 134, pair_new), ('winpkg', 133, pair_head), ('admin', 50, base))
         state(prep_day=today_str, prep_dispatch_at='2026-11-25T02:55:00Z',
-              prep_engine='current', prep_android='dispatched android-62', prep_admin='current',
-              alert_android_sig='', alert_android_day='', alert_win_sig='', alert_win_day='',
-              alert_admin_sig='', alert_admin_day='')
-        put('android_runs.json', json.dumps({'workflow_runs': [
+              prep_engine='current', prep_android='dispatched android-62', prep_admin='dispatched',
+              alert_win_sig='', alert_win_day='', alert_admin_sig='', alert_admin_day='')
+        put('admin_runs.json', json.dumps({'workflow_runs': [
             {'id': 901, 'status': 'completed', 'conclusion': 'failure',
              'created_at': '2026-11-25T03:00:00Z',
              'html_url': 'https://github.com/o/r/actions/runs/901'}
@@ -6647,12 +6643,11 @@ esac
         new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
         check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
-              'O1320: Android failure must NOT block server update: ' + r.stdout + r.stderr)
+              'O1320: prep failure must NOT block server update: ' + r.stdout + r.stderr)
         check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0]
-              and 'android-32' in alert_dms[0] and 'Android falhou' in alert_dms[0]
-              and 'jogadores de Android não conseguem entrar' in alert_dms[0]
-              and 'manifesto pede 62, APK 50' in alert_dms[0],
-              'O1320: first Android failure sends DM with run URL, last good build and player impact: %r' % alert_dms)
+              and 'adminapp-50' in alert_dms[0] and 'App admin falhou' in alert_dms[0]
+              and 'Android' not in alert_dms[0],
+              'O1320: first Admin app failure sends DM with run URL and last good build (no Android): %r' % alert_dms)
 
         # 2) Same failure again on the same day: NO duplicate alert DM
         before_dms = set(dms())
@@ -6664,7 +6659,7 @@ esac
               'O1320: same failure same day must not repeat DM: %r' % new_dms)
 
         # 3) Next day with the same failure: notifies once for the new day
-        state(alert_android_day='2020-01-01')
+        state(alert_admin_day='2020-01-01')
         before_dms = set(dms())
         reset()
         r = run('run-save', '--foreground')
@@ -6673,11 +6668,10 @@ esac
         check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0],
               'O1320: next day with same failure sends one daily reminder DM: %r' % alert_dms)
 
-        # 4) Workflow never started (missing) + Windows package failed; when min_package <= apk, no blocked-players text
-        manifest(133, 32, apk=32)
-        state(prep_engine='dispatched run 902', prep_android='dispatched android-33',
-              alert_android_sig='', alert_android_day='', alert_win_sig='', alert_win_day='')
-        put('android_runs.json', json.dumps({'workflow_runs': []}))
+        # 4) Admin app never started (missing) + Windows package failed
+        state(prep_engine='dispatched run 902', prep_admin='dispatched',
+              alert_admin_sig='', alert_admin_day='', alert_win_sig='', alert_win_day='')
+        put('admin_runs.json', json.dumps({'workflow_runs': []}))
         put('runs.json', json.dumps({'workflow_runs': [
             {'id': 902, 'run_number': 135, 'status': 'completed', 'conclusion': 'failure',
              'created_at': '2026-11-25T03:00:00Z', 'updated_at': '2026-11-25T03:20:00Z',
@@ -6688,14 +6682,13 @@ esac
         r = run('run-save', '--foreground')
         new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
         alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
-        check(len(alert_dms) == 1 and 'Android nem começou' in alert_dms[0] and 'android-32' in alert_dms[0]
-              and 'jogadores de Android não conseguem entrar' not in alert_dms[0]
+        check(len(alert_dms) == 1 and 'App admin nem começou' in alert_dms[0] and 'adminapp-50' in alert_dms[0]
               and 'Pacote Windows/Linux falhou' in alert_dms[0]
               and 'https://github.com/o/r/actions/runs/902' in alert_dms[0] and 'winpkg-134' in alert_dms[0],
-              'O1320: missing Android and failed Windows reported with URL and last good builds: %r' % alert_dms)
+              'O1320: missing Admin app and failed Windows reported with URL and last good builds: %r' % alert_dms)
 
         # 5) Recovery clears alert state so a subsequent failure alerts immediately
-        put('android_runs.json', json.dumps({'workflow_runs': [
+        put('admin_runs.json', json.dumps({'workflow_runs': [
             {'id': 903, 'status': 'completed', 'conclusion': 'success',
              'created_at': '2026-11-25T03:05:00Z',
              'html_url': 'https://github.com/o/r/actions/runs/903'}
@@ -6708,14 +6701,14 @@ esac
         reset()
         r = run('run-save', '--foreground')
         st_raw = dict(l.split('=', 1) for l in open(os.path.join(austate, 'state')).read().splitlines() if '=' in l)
-        check(st_raw.get('alert_android_sig', '') == '' and st_raw.get('alert_win_sig', '') == '',
+        check(st_raw.get('alert_admin_sig', '') == '' and st_raw.get('alert_win_sig', '') == '',
               'O1320: successful run clears alert state: %s' % st_raw)
 
         # 6) GitHub API HTTP 500 and HTTP 000 (timeout/network failure) on prep check: no false alert, server update proceeds
         for err_code in ('500', '000'):
-            put('android_runs.code', err_code)
-            state(prep_engine='current', prep_android='dispatched android-62',
-                  alert_android_sig='', alert_android_day='')
+            put('admin_runs.code', err_code)
+            state(prep_engine='current', prep_admin='dispatched',
+                  alert_admin_sig='', alert_admin_day='')
             kitcheck(update_available='yes', rejected='no')
             before_dms = set(dms())
             reset()
@@ -6725,7 +6718,7 @@ esac
                   'O1320: GitHub HTTP %s must not block server update: %s %s' % (err_code, r.stdout, r.stderr))
             check(not any('Alerta de preparo' in m for m in new_dms),
                   'O1320: GitHub HTTP %s must not send false prep alert: %r' % (err_code, new_dms))
-        drop('android_runs.code', 'android_runs.json')
+        drop('admin_runs.code', 'admin_runs.json')
 
         # the history, a run in the background, no token anywhere
         r = run('log', '200')

@@ -6186,13 +6186,12 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
   downloads update, a client pair raised since the last install, or an `android-N` APK whose N is the live client build
   and newer than the published APK. Nothing new: done, no DM. CI of the head not success: skipped with a DM.
 - **Prep workflow failure alerts (O1320).** On every `run-save`, `au_check_prep_builds` checks the GitHub Actions runs
-  of workflows dispatched (or refused) during `prep` (`windows-package.yml`, `android-client.yml`, `admin-app.yml`).
-  When a workflow failed or never started, it sends a Discord DM with the run link and the last good release
-  (`winpkg-N`, `android-N`, `adminapp-N`); for Android, when the live manifest's `min_package` is higher than the
-  published `android_apk.version_code`, the DM also states that Android players cannot log in. Notifies on the first
-  failure and at most once per day while the same failure persists (`alert_<key>_sig` / `alert_<key>_day`), clearing on
-  recovery. Notification only: never blocks or alters the server update (API errors/timeouts are ignored safely).
-  Tested in `chaos_ctl_test.py` `test_auto_update`.
+  of active workflows dispatched (or refused) during `prep` (`windows-package.yml` and `admin-app.yml`; the Android
+  game client is paused per `AGENTS.md`). When a workflow failed or never started, it sends a Discord DM with the run
+  link and the last good release (`winpkg-N`, `adminapp-N`). Notifies on the first failure and at most once per day
+  while the same failure persists (`alert_<key>_sig` / `alert_<key>_day`), clearing on recovery. Notification only:
+  never blocks or alters the server update (API errors/timeouts are ignored safely). Tested in `chaos_ctl_test.py`
+  `test_auto_update`.
   - The kit update runs `apply --at-save`: the install goes on the copy while the game runs, then the run writes
     `KIT/run/stop` and waits for the daily save. `start-server.sh` exits instead of restarting when that file exists, so
     the save is the only restart. The swap, start, SQL, checks and rollback are the kit's (O440 update-apply). No save
