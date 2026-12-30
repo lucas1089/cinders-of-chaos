@@ -3199,6 +3199,13 @@ class TesterBot(LT.Bot):
         if ask is not None and not (isinstance(data, dict) and data.get('seq') == ask):
             return
         TWW.own_told(self, data)
+        pots, tally, now = (self.helper.get('info') or {}).get('potions') or {}, getattr(self, 'tally', None) or {}, time.monotonic()
+        if ask is None and self.conn and isinstance(data, dict) and now >= getattr(self, 'flask_at', 0) and any(
+                (data.get(k) or 0) > 0 and (pots.get(line) in TWW.EVERFULL_CLIENT_IDS or not pots.get(line)) for k, line in (('hp', 'health'), ('mp', 'mana'))):
+            # O1315: on the flask with potions in the bag: a gift, loot. They are drunk first, as own_flask does after a purchase
+            self.own_read = data.get('hp') or 0, data.get('mp') or 0, tally.get('potion:health', 0), tally.get('potion:mana', 0)
+            self.flask_at = now + OWN_PURSE_EVERY
+            self.say('!tester info')
         self.purse_told = ask
         self.own_final = ask is not None and not data.get('err')
         self.own_unique(data.get('first'))

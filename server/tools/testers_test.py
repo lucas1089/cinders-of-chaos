@@ -476,6 +476,17 @@ eq(_asked, ['!tester purse', '!tester info'], 'ten health potions drunk since th
 _fb.helper['info'] = {'potions': {'health': 38645, 'mana': 268}}
 _fb.own_flask(110)
 eq(_asked.count('!tester info'), 1, 'on the Everfull it asks no more')
+# O1315: a gift of potions while it drinks from the flask: the next look at the purse sees them, the helper names the potion to drink; asked once in 10 s, not without potions
+_asked.clear()
+_fb.conn, _fb.flask_at = SimpleNamespace(send=lambda b: None), 0
+for _hp, _mp, _pots, _n in ((0, 5, {'health': 38645, 'mana': 268}, 0), (50, 5, {'health': 38645, 'mana': 268}, 1), (50, 5, {'health': 38645, 'mana': 268}, 1)):
+    _fb.helper['info'] = {'potions': _pots}
+    _fb.own_purse({'gold': 5, 'hp': _hp, 'mp': _mp})
+    eq(_asked.count('!tester info'), _n, 'a purse with %d health potions, on the flask' % _hp)
+eq(_fb.own_read, (50, 5, 12, 3), 'and the count goes on from there')
+_fb.flask_at, _fb.helper['info'] = 0, {'potions': {'health': 266, 'mana': 268}}
+_fb.own_purse({'gold': 5, 'hp': 50, 'mp': 5})
+eq(_asked.count('!tester info'), 1, 'off the flask nothing is asked')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)
