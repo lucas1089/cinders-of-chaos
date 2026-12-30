@@ -6192,7 +6192,7 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 - **Save run** (`run-save`). Reads `chaos_kit_update.sh check`. New: a code / engine / map update, a client or
   downloads update, a client pair raised since the last install, or an `android-N` APK whose N is the live client build
   and newer than the published APK. Nothing new: done, no DM. CI of the head not success: skipped with a DM.
-- **Scheduled kit backups and stale-backup alert (O1334).** `chaos-ctl.sh backup` on the Linux kit no longer falls back
+- **Scheduled kit backups and stale-backup alert (O1335).** `chaos-ctl.sh backup` on the Linux kit no longer falls back
   to `--save-service` (which would send `SIGUSR1` to `start-server.sh` and stop it) when no engine PID is running, and
   uses `set -o pipefail` so `| tail -n 30` never masks a failed `backup.sh`. `chaos-ctl.sh backup-timer [status | on |
   off | check-stale]` installs `chaos-backup.service` and `chaos-backup.timer` directly with the real kit paths (no

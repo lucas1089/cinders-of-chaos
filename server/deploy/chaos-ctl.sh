@@ -9,12 +9,12 @@
 #   start | stop | save         systemctl start / stop (the engine saves first) / SIGUSR1 (save without stopping)
 #   restart [SECONDS]           at once, or after a countdown: players are told, then restart (runs in the background)
 #   backup                      server/tools/backup.sh with a save first (on the Linux kit without a running engine PID,
-#                               dumps without sending any signal; propagates backup.sh exit status, O1334)
+#                               dumps without sending any signal; propagates backup.sh exit status, O1335)
 #   backup-timer [status | on | off | check-stale]
 #                               installs and manages chaos-backup.service/.timer with the kit's real paths (no manual
 #                               drop-in), scheduled outside the 05:00-08:10 auto-update window (02,09,15,21:15), and
 #                               alerts the owner via Discord DM if the newest DB dump is older than 24 h (at most once
-#                               a day, O1334)
+#                               a day, O1335)
 #   logs [N]                    the last N (default 60, at most 500) lines of the engine console
 #   errors [N] [all]            error lines since the last server start, identical ones counted once ("56x ...");
 #                               a Lua error with its next two lines (script, message). One "@run DATE [current]" line
@@ -2053,7 +2053,7 @@ case $cmd in
     if p=$(engine_pid); then
       save=(--save-pid "$p")
     elif [ -n "$KIT" ]; then
-      # O1334: on the Linux kit the unit's main process is start-server.sh; SIGUSR1 would kill it.
+      # O1335: on the Linux kit the unit's main process is start-server.sh; SIGUSR1 would kill it.
       # Without a running engine PID (starting up or stopped), dump without sending any signal.
       save=()
     else
@@ -2069,7 +2069,7 @@ case $cmd in
       set +a; "$REPO/server/tools/backup.sh" "${save[@]}" 2>&1 | tail -n 30 )
     ;;
   backup-timer)
-    # O1334: manage chaos-backup.service/.timer for both Linux kit (/opt/chaos-trial) and standard layouts without a
+    # O1335: manage chaos-backup.service/.timer for both Linux kit (/opt/chaos-trial) and standard layouts without a
     # manual drop-in, scheduled outside the 05:00-08:10 auto-update window, with 24 h stale-backup Discord DM alerts.
     bsub=${1:-status}
     [ $# -le 1 ] || die "backup-timer [status | on | off | check-stale]"
@@ -2092,7 +2092,7 @@ PY
       grp=$(id -gn "$BOTUSER") || return 0
       install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null || return 0
       f=$(mktemp) || return 0
-      printf '**Backup atrasado (O1334)**\n%s\n' "$1" > "$f"
+      printf '**Backup atrasado (O1335)**\n%s\n' "$1" > "$f"
       install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$box/backup-stale-$(date +%Y%m%d-%H%M%S)-$RANDOM.md" 2>/dev/null || true
       rm -f "$f"
     }
