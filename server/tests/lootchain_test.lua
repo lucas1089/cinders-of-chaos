@@ -47,6 +47,7 @@ local TYPES = {
 	[29856] = {name = "orb of chaos", stackable = true},
 	[2229] = {name = "skull"},
 	[2392] = {name = "fire sword", weapon = 1},
+	[1770] = {name = "heavy stone", fixed = true},
 }
 function ItemType(id)
 	local t = TYPES[id] or {name = "thing"}
@@ -57,6 +58,7 @@ function ItemType(id)
 		getAmmoType = function() return 0 end, isFluidContainer = function() return t.fluid == true end,
 		getWeaponType = function() return t.weapon or 0 end, getArmor = function() return 0 end,
 		getSlotPosition = function() return 0 end, isStackable = function() return t.stackable == true end,
+		isPickupable = function() return t.fixed ~= true end,
 	}
 end
 
@@ -92,6 +94,7 @@ end
 function Item:getId() return self.id end
 function Item:getType() return ItemType(self.id) end
 function Item:getCount() return self.count end
+function Item:getWeight() return 100 * self.count end
 function Item:getActionId() return 0 end
 function Item:getName() return ItemType(self.id):getName() end
 function Item:getCustomAttribute(k) return self.attrs[k] end
@@ -126,7 +129,8 @@ local function put(container, item)
 	return item
 end
 
-Game = {createItem = function(id, count, pos)
+local spectators = {}
+Game = {getSpectators = function() return spectators end, createItem = function(id, count, pos)
 	local t = Tile(pos)
 	local it = newItem(id, count)
 	put(t, it)
@@ -144,6 +148,7 @@ function PlayerMT:getId() return self.id end
 function PlayerMT:getGuid() return self.id + 1000 end
 function PlayerMT:getStorageValue(k) return self.st[k] or -1 end
 function PlayerMT:setStorageValue(k, v) self.st[k] = v end
+function PlayerMT:getFreeCapacity() return self.cap or 100000 end
 function PlayerMT:isPremium() return false end
 function PlayerMT:getParty() return nil end
 function PlayerMT:getPosition() return self.pos end
@@ -153,7 +158,8 @@ function PlayerMT:sendCancelMessage(text) self.msgs[#self.msgs + 1] = text end
 function PlayerMT:registerEvent() end
 local function newPlayer(id)
 	local bp = newItem(1988)
-	local p = setmetatable({id = id, st = {}, msgs = {}, bp = bp, pos = Position(100, 101, 7)}, PlayerMT)
+	local p = setmetatable({id = id, st = {[7100508] = 1}, -- O1310: the hint of the first corpse said already; its own section takes the mark off
+		 msgs = {}, bp = bp, pos = Position(100, 101, 7)}, PlayerMT)
 	players[id] = p
 	return p
 end
@@ -206,7 +212,7 @@ for _, c in ipairs(callbacks) do
 		drops[#drops + 1] = c.prio
 	end
 end
-eq(table.concat(drops, ","), "2.5,3.5,4.5", "the filter's three steps")
+eq(table.concat(drops, ","), "2.5,3.5,4.5,99", "the filter's three steps and the hint (O1310)")
 
 local monster = {getName = function() return "Demon" end, getOutfit = function() return {lookType = 35} end,
 	getType = function() return nil end}
@@ -454,6 +460,126 @@ do
 	eq(at(made[1], c), "bag", "no Loot Bag carried: the Legendary flies")
 	ok(not PC.claims({id = 1, card = true, category = "other"}, {saved = true, rules = PC.defaults(pcfg)}, PC.sets(pcfg), pcfg),
 		"a card has no box in the window: it always flies")
+end
+
+-- O1310: the hint of the first corpse that keeps loot
+do
+	local HINT, KEY = F.HINT, cfg.hint.storage
+	eq(KEY, 7100508, "the mark lies in the loot filter's block")
+	local toasts = {}
+	ChaosNotify = {send = function(to, title, text, kind) toasts[#toasts + 1] = {to = to.id, title = title, text = text, kind = kind} return true end}
+	local nextId = 900
+	local function fresh()
+		nextId = nextId + 1
+		local n = newPlayer(nextId)
+		n.st[KEY] = nil
+		return n
+	end
+	local function said(n)
+		local c = 0
+		for _, m in ipairs(n.msgs) do c = c + (m == HINT and 1 or 0) end
+		local t = 0
+		for _, x in ipairs(toasts) do t = t + (x.to == n.id and x.text == HINT and x.kind == "loothint" and x.title == nil and 1 or 0) end
+		eq(c, t, "chat and toast go together")
+		return c
+	end
+	local sword = {{2400, 1, {rarity = 1}}}
+	local n = fresh()
+	kill(n, sword)
+	eq(said(n), 1, "loot stayed: said")
+	eq(n.st[KEY], 1, "and marked")
+	kill(n, sword)
+	eq(said(n), 1, "never a second time")
+	-- a relog, a death, a server restart: the same storages, a new player object and new script state
+	local again = fresh()
+	again.st = n.st
+	kill(again, sword)
+	eq(said(again), 0, "the mark is a storage of the character: not after a relog or a restart")
+	-- once said, a kill reads the mark and nothing else
+	local reads, get = {}, PlayerMT.getStorageValue
+	local hintStep
+	for _, c in ipairs(callbacks) do if c.onDropLoot and c.prio == 99 then hintStep = c.onDropLoot end end
+	local corpse9 = put(tile, newItem(6068, 1, {}, n.id))
+	corpse9.getItems = function() error("the corpse was read") end
+	PlayerMT.getStorageValue = function(self, k) reads[#reads + 1] = k return get(self, k) end
+	hintStep(monster, corpse9)
+	PlayerMT.getStorageValue = get
+	eq(table.concat(reads, ","), tostring(KEY), "once said, one storage read a kill")
+	-- nothing it can take: an empty corpse, all of it looted, only what flies, a fixed item, too heavy
+	for what, drops9 in pairs({empty = {}, looted = {{29856, 2}}, flying = {{2402, 1, {rarity = 5}}}, fixed = {{1770}}}) do
+		local e = fresh()
+		kill(e, drops9)
+		eq(said(e) .. "," .. tostring(e.st[KEY]), "0,nil", "nothing to take (" .. what .. "): not yet")
+		kill(e, sword)
+		eq(said(e), 1, "the next corpse with loot (" .. what .. ")")
+	end
+	local weak = fresh()
+	weak.cap = 50
+	kill(weak, sword)
+	eq(said(weak), 0, "too heavy for it: not yet")
+	weak.cap = 100
+	kill(weak, sword)
+	eq(said(weak), 1, "it can carry it: said")
+	-- a saved filter, even one saved as it was: never
+	for _, k in ipairs({Chaos.storage.lootFilter, cfg.routeStorage}) do
+		local f = fresh()
+		f.st[k] = k == cfg.routeStorage and F.packRoutes({}) or 0
+		kill(f, sword)
+		eq(said(f) .. "," .. tostring(f.st[KEY]), "0,2", "a saved filter: never")
+		f.st[k] = nil
+		kill(f, sword)
+		eq(said(f), 0, "and never later")
+	end
+	-- a boss's corpse, a boss near, an instance: at the next ordinary corpse
+	local function boss(yes, reward) return {isMonster = function() return true end, getType = function()
+		return {isBoss = function() return yes end, isRewardBoss = function() return reward end} end} end
+	local b, oldType = fresh(), monster.getType
+	monster.getType = boss(true).getType
+	kill(b, sword)
+	monster.getType = boss(false, true).getType
+	kill(b, sword)
+	monster.getType = oldType
+	spectators = {{isMonster = function() return false end}, boss(false), boss(true)}
+	kill(b, sword)
+	spectators = {boss(false)}
+	local inAny, at = Chaos.inAnyInstance, Chaos.instanceAt
+	Chaos.inAnyInstance = function() return "dungeon" end
+	kill(b, sword)
+	Chaos.inAnyInstance, Chaos.instanceAt = function() return nil end, function() return "rift" end
+	kill(b, sword)
+	Chaos.inAnyInstance, Chaos.instanceAt = inAny, at
+	eq(said(b) .. "," .. tostring(b.st[KEY]), "0,nil", "a boss or an instance: not now")
+	kill(b, sword)
+	eq(said(b), 1, "... at the next ordinary corpse")
+	spectators = {}
+	-- a party: only the one the loot belongs to
+	local o, mate = fresh(), fresh()
+	local party = {getLeader = function() return o end, getMembers = function() return {mate} end}
+	o.getParty, mate.getParty = function() return party end, function() return party end
+	kill(o, sword)
+	eq(said(o) .. "," .. said(mate) .. "," .. tostring(mate.st[KEY]), "1,0,nil", "the mate has its own first corpse")
+	-- switched off; an error in the toast does not bring it again; filter, loot and gold are as without it
+	local x = fresh()
+	cfg.hint.enabled = false
+	kill(x, sword)
+	cfg.hint.enabled = true
+	eq(said(x) .. "," .. tostring(x.st[KEY]), "0,nil", "switched off: nothing")
+	local send, oldPrint = ChaosNotify.send, print
+	ChaosNotify.send, print = function() error("toast") end, function() end
+	local cx, mx = kill(x, {{2400, 1, {rarity = 1}}, {29856, 2}})
+	ChaosNotify.send, print = send, oldPrint
+	eq(x.st[KEY], 1, "marked before the message")
+	eq(where(mx[1], cx, x) .. "," .. where(mx[2], cx, x) .. "," .. tostring(x.st[Chaos.storage.lootFilter]) .. "," .. tostring(x.st[cfg.routeStorage]) .. "," .. tostring(x.bank),
+		"bag,backpack,nil,nil,nil", "the loot, the filter and the gold are untouched")
+	-- the words of the screen: the path of the top bar, both languages
+	local function read(path) local f = assert(io.open(path, "rb")) local t = f:read("*a") f:close() return t end
+	local tree, pt = read("../client/overlay/modules/client_chaos_topbar/topbar_tree.lua"), read("../client/overlay/modules/client_chaos_locale/pt_br.lua")
+	local hub, tab = tree:match("id = 'hunt', name = '([^']+)'"), tree:match("id = 'loot', name = '([^']+)', cards = { [^}]*'Loot Filter'")
+	ok(HINT:find("in " .. hub .. " > " .. tab .. " > Loot Filter.", 1, true), "the English path is the top bar's")
+	local text = read("data/scripts/chaos/i18n_strings.lua"):match('%["' .. HINT:gsub("%p", "%%%0") .. '"%] =%s*"([^"]+)"')
+	eq(text, "Sobrou saque no corpo. Abra-o para pegar, ou escolha o que recolher em " .. pt:match('%["hub.hunt"%] = "([^"]+)"') .. " > "
+		.. pt:match('%["tab.hunt.loot"%] = "([^"]+)"') .. " > " .. pt:match('%["Loot Filter"%] = "([^"]+)"') .. ".", "the Portuguese text and path")
+	ChaosNotify = nil
 end
 
 -- 8. a corpse nobody owns: no decision, nothing moves

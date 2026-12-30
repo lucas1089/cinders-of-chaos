@@ -25540,6 +25540,19 @@ so nothing was heard; the base build without the sound framework logs one warnin
 **Not verified:** party members looting (rows and rays go to the corpse owner only; party members can click-loot only
 corpses of their own kills), corpses moved by a player (the row greys as decayed), many players at once.
 
+### The hint of the first corpse with loot left (O1310)
+
+Owner 2026-12-29: by default common items stay in the corpse and nothing told a new player so. Once a character, chat and toast say:
+"Some loot stayed on the corpse. Open it to take it, or choose what to pick up in Hunt > Loot > Loot Filter." (pt-BR in `i18n_strings.lua`; the path is the top bar's).
+
+- **When.** At the first corpse of its own that still holds, after the whole chain (`lootfilter.lua` `hint`, index 99), an item it can pick up and carry. What flies to the
+  ground does not count.
+- **Not now, at the next corpse:** the corpse of a boss, a boss within 9 by 7 tiles, an instance.
+- **Never:** a character that has saved its loot filter. An older character without a saved filter gets it once.
+- **In a party** only the corpse's owner gets it, each member at its own first corpse.
+- **The mark** is storage 7100508 of the character (1 said, 2 had a filter), so a relog, a death or a restart does not bring it back. Once set, a kill costs one storage read.
+- It changes no filter, loot, gold or price. `lootfilter_config.lua` `hint.enabled = false` switches it off. The toast is of kind `loothint`; an older client shows the chat line only.
+
 ## Ground loot labels (`groundloot.lua`, `groundloot_core.lua`, client `game_groundlabels`)
 
 ARPG-style name plates over the loot on the ground. The client sees the items on the tiles around it (ids, counts

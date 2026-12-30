@@ -31,7 +31,8 @@ V.MESSAGE_TYPES = {
   -- waiting line's turn; before 2026-11-25 they came as 'achievement' and showed ACHIEVEMENT UNLOCKED
   timeleft = 'TIME_LEFT',
   yourturn = 'YOUR_TURN',
-  spellquest = 'SPELL_QUEST'
+  spellquest = 'SPELL_QUEST',
+  loothint = 'LOOT_HINT' -- once a character: loot stayed on the corpse, where the loot filter is (server lootfilter.lua, O1310)
 }
 
 function V.typeOfAction(action)

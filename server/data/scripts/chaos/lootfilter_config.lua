@@ -9,6 +9,15 @@ ChaosLootFilterConfig = {
 	pickupIndex = 3.5,   -- autoloot: every "loot" item the pouches and the list did not take goes into the backpack (no room: it stays)
 	finishIndex = 4.5,   -- put the held items back, send the loot row, the rare-drop lines, start the rays
 
+	-- O1310 (owner 2026-12-29): once a character, at the first corpse of its own that keeps something it can take, chat and toast say
+	-- where the loot is and where to choose what is picked up. After the explosion (98), so what is left then stays
+	hint = {
+		enabled = true,
+		index = 99,
+		storage = 7100508, -- 1 = said, 2 = the character had saved its loot filter before: never
+		bossRange = {x = 9, y = 7} -- a boss this near on the same floor: not now, at the next corpse
+	},
+
 	-- rule counters and sounds (player storages inside the loot filter's reserved 7100500 - 7100509)
 	soundStorage = 7100501,    -- sound per rule, volume, mute, hunt tracker flag (lootfilter_core.lua F.packSound)
 	totalStorageBase = 7100502, -- + rule index - 1 (F.RULES order: unique, power, rarity, tier, orb): drops counted in total
