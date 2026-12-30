@@ -2129,6 +2129,9 @@ for _held, _gold, _lv, _shield, _want in (((0, 0), 5300, 15, False, (60, 40)), (
     ok(_rows == _plain, 'the plain potions: the stronger do not fit the purse')
 eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion', 'the stronger ones when the purse pays the whole order')
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
+eq((lambda o, r: (o, r[1][2]))(*W.own_order((0, 0), 20000, 14500, 78, True)), ((12, 37), 'strong mana potion'), 'O1327: the weight cuts the doses, not the tier')
+eq(W.own_order((0, 0), 20000, 0, 78, True)[0], (0, 0), 'over its weight: an order of nothing')
+eq([W.own_move((0, 0), g, {'gold': 0, 'at': 0, 'full': True}, n, 0) for g, n in ((50000, 10), (50000, 900))], ['hunt', 'trip'], 'a bot full by weight goes again by the time, not by the gold')
 eq([W.own_move(h, g, d, n, 0) for h, g, d, n in (((20, 0), 0, None, 0), ((19, 0), 1000, None, 0), ((5, 0), 900, {'gold': 0, 'at': 0}, 10), ((5, 0), 1000, {'gold': 0, 'at': 0}, 10),
                                                  ((0, 0), 0, {'gold': 0, 'at': 0}, 899), ((0, 0), 0, {'gold': 0, 'at': 0}, 900))],
    ['hunt', 'trip', 'hunt', 'trip', 'hunt', 'trip'], 'to town when low, again with more gold or after a while; it never ends the step')
@@ -2176,6 +2179,44 @@ try:
     eq([W.dry_after(dict(after=a, own_line=n, gold_left=4932), 5) is None for a, n in (((50, 100), 1), ((25, 75), 1), ((93, 49), 0), ((25, 19), 1), ((19, 81), 0))],
        [True, True, True, False, False], 'dry only while the line it lives on is under OWN_LOW')
     eq(_r['own_line'], 0, 'the trip says which line')
+
+    # O1327: a bag near its weight
+    class HeavyShop(OwnShop):
+        def __init__(self, free, lies=0, **kw):
+            super().__init__('melee', **kw)
+            self.free, self.lies, self.level = free, lies, 60
+
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count':
+                self.bag['free'] = self.free
+                got = dict(got, free=self.free) if isinstance(got, dict) else got
+            return got
+
+        async def shop_here(self, name, order, names=None):
+            if name != 'Buyer' and self.lies:   # the shop refuses the whole order
+                self.orders, self.lies = self.orders + (order,), self.lies - 1
+                return {'window': True, 'bought': sum(order)}
+            return await super().shop_here(name, order, names)
+
+    for _free, _lies, _n, _want in ((2900, 0, 1, (10, 0)), (0, 0, 0, (0, 0)), (10 ** 6, 1, 2, None), (10 ** 6, 9, 2, (0, 0))):
+        _h, _hr = HeavyShop(_free, _lies, held=(0, 100), gold=20000), {}
+        W.own_weight(_h, (_free, 197000), 0.0)
+        eq(asyncio.run(W.camp_supplies(_h, _h, W.new_state([], {}), _own, _hr)), 'foot', 'full or refused, the trip goes on')
+        eq(len([o for o in _h.orders if o != 'sale']), _n, 'free %d, %d refusals: so many orders, never without end' % (_free, _lies))
+        if _want:
+            eq(_h.held[0], _want[0], 'and it holds what fits')
+        eq((bool(_hr.get('cap_cut')), _hr.get('refused', 0), _h.own_cap['cuts'], _h.own_cap['refused']), (_free < 10 ** 6, min(_lies, 2), int(_free < 10 ** 6), min(_lies, 2)), 'the record says which')
+        eq(bool((W.dry_after(_hr, 5) or {}).get('full')), True if _h.held[0] < W.OWN_LOW else False, 'and the next trip waits for the time')
+    _wb = SimpleNamespace(level=15)
+    for _at, _caps in ((0.0, (30000, 54000)), (1.0, (900, 54000)), (3.5, (0, 54000)), (5.0, (20000, 55000))):
+        W.own_weight(_wb, _caps, _at)
+        W.own_mark(_wb, 'leaves' if _at < 1 else 'boss')
+    W.own_weight(_wb, None, 9.0)
+    eq((_wb.own_cap['least'], _wb.own_cap['full'], _wb.own_cap['now']), (0, 4.0, [20000, 55000]), 'the least free, the seconds nearly full, the last')
+    eq(W.cap_text(_wb.own_cap, 3), 'Capacity: leaving the temple 300 of 540 oz free (level 15), before the boss 200 of 550 oz free (level 15), at the end 200 of 550 oz free; '
+       'least free 0 oz, 4 s under 10 oz; kills with loot left for room or weight 3; purchases cut by the weight 0, refused 0. ', 'the line of the report')
+    ok('Capacity: not told by the server. ' in W.own_text(dict(W.own_books(SimpleNamespace(purse={'start': 1, 'by': []})))), 'never silent about it')
 
     class DearShop(OwnShop):
         """sells two of its three dear pieces"""

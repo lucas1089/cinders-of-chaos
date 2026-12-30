@@ -610,6 +610,18 @@ do
 			bad.addItemEx = function() return 9 end
 			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
 			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			do -- O1327: at a player's weight the engine refuses the piece while the old weapon is in the bag: the old one stays behind
+				local savedCap = RETURNVALUE_NOTENOUGHCAPACITY
+				RETURNVALUE_NOTENOUGHCAPACITY = 21
+				local full = hunter("Tester Full", "Warrior", 15, 8602, 2525, true)
+				local old, put, gone = full.slots[CONST_SLOT_LEFT], full.addItemEx, 0
+				old.remove = function() gone = gone + 1 return true end
+				full.addItemEx = function(...) if gone == 0 then return 21 end return put(...) end
+				for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, full) end
+				local first = T.purseTold(full).first
+				check(first.worn and first.left and gone == 1 and full.slots[CONST_SLOT_LEFT].id == 8601, "full by weight: the old weapon stays behind and the piece is in the hand")
+				RETURNVALUE_NOTENOUGHCAPACITY = savedCap
+			end
 			do -- a bought potion passes no tier, the Everfull its own (potions.lua, install_potions.py): only that one is an Everfull drink
 				local oldPotions, oldWatched, got = rawget(_G, "ChaosPotions"), T.purseWatched, {}
 				ChaosPotions, T.purseWatched = {amount = function(_, _, kind, roll, level, tier) got[#got + 1] = kind .. roll .. level .. tostring(tier) return 7 end}, nil

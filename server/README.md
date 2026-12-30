@@ -12628,6 +12628,14 @@ the player's starting gold, and test gold what the helper adds: 0.
   the helper hands it over. The report and one line of the job log (`bot unique: ...`) tell the kill, the minute since the login and the level. `--need-unique` asks for nothing at the
   login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
 
+- **A player's capacity (O1327).** `setup --own-gold` reads the class's `cap` and `gaincap` of `start_stats.lua` (`start_cap`): a Mystic of level 15 carries 540 oz, a Warrior 820.
+  The engine adds the gain at each level-up and takes it at each level lost, so nothing else is needed. Only the ascension, a class change, the login correction and the old island's
+  snapshot set a capacity in the game's scripts; no item, skill, tree or paragon adds any. The store's Loot Bag carries loot without weight and no bot has one; coins go to the bank and weigh nothing.
+  Every other mode keeps the 17,970 oz.
+  A level lost can leave a bot over its weight: then it can take nothing, neither potion nor loot, until it drinks or sells. The shop refuses a whole order over the weight, so the bot orders
+  what fits, once more with half when nothing came, and with a bag cut by the weight the next trip waits 15 minutes, whatever the gold. The helper raises the capacity only in commands
+  that own gold refuses. The first unique leaves the old weapon behind when both do not fit.
+  The report's `Capacity:` line tells free and whole at the last start to a target, before the boss and at the end, the least free, the seconds under 10 oz, the kills whose loot stayed and the purchases cut or refused.
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, when its purse pays 20 doses (O1315), and again only with
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
@@ -15066,8 +15074,8 @@ Bugs found by the bots and fixed:
 - **The rate limits of the windows** (`pouch_rules`, `autosell_rules`): `pouches.set` answers once in 200 ms and `pouches.autosell` once in 250 ms; the put-back came at once and got
   no answer (a FAIL "the rules were put back and the window shows None"). The check waits half a second.
 - **A tester's capacity** (`testers.py setup`): every bot was made with `cap` 3000; each death takes a level and the class's `gaincap` (20 to 25), so a bot made at level 1000
-  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is the
-  real one of the level now: 17970 + `gaincap` x (level - 8).
+  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is
+  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. Only a run on its own gold has a player's (O1327).
 - **No arrival tile for the waystone maps** (`waystone_tiers_config.lua` `arrivals` was empty): `wsmap_walk` said SKIP for every bot. The twelve tiles are read from the base map
   (`audit_waystone_maps.py BASE --arrivals`) and committed.
 - `rift_walk` closes a rift the coverage layer left the bot in (a person walks out of a rift he does not play); the arena, tales and broker SKIPs say what the bot heard / saw.

@@ -5713,6 +5713,11 @@ function T.handUnique(player, bag, C, cfg, late)
 		out.why = "the kit weapon stayed in the hand"
 	else
 		local rv = player:addItemEx(item, false, slot)
+		if rv == RETURNVALUE_NOTENOUGHCAPACITY and late and old then -- O1327: at the weight a player carries, the old weapon stays behind for it
+			old:remove()
+			out.left = true
+			rv = player:addItemEx(item, false, slot)
+		end
 		out.worn = rv == RETURNVALUE_NOERROR
 		if not out.worn then
 			out.why = "not worn: " .. tostring(rv)
