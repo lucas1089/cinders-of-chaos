@@ -512,6 +512,62 @@ do
 	for _, b in ipairs(cfg.bands) do
 		eq(G.label(b), K.bandLabel(b), "the same band names")
 	end
+	-- the three ways to sell, with the real Loot Buyer script and the real corpse Auto Seller: the gold told is the gold paid, once each
+	do
+		local paid, p = 0, shopper(4242, 45)
+		function p:addMoney(n) paid = paid + n; return true end
+		function p:getBankBalance() return 0 end
+		function p:setBankBalance(n) paid = paid + n end
+		function p:sendCancelMessage() end
+		creatures[4242] = p
+		local env = setmetatable({}, {__index = _G})
+		local calls = {}
+		env.CALLBACK_ONSELL, env.CALLBACK_ONTRADEREQUEST, env.CALLBACK_MESSAGE_DEFAULT = 1, 2, 3
+		env.KeywordHandler, env.ShopModule, env.FocusModule = {new = function() return {} end}, {new = function() return {} end}, {new = function() return {} end}
+		env.NpcHandler = {new = function() return {talkStart = {}, addModule = function() end, setCallback = function(_, k, f) calls[k] = f end} end}
+		env.NpcSystem = {parseParameters = function() end}
+		env.ChaosI18n = {npcText = function(_, key) return key end, npcMessages = function() end}
+		env.ItemType = function() return {getName = function() return "pelt" end} end
+		env.Player = function() return p end
+		env.dofile = function(path)
+			if path == "data/lib/chaos_item_prices.lua" then
+				env.ChaosItemPrices = {sellPrice = function() return 1 end, carried = function() return {} end, sell = function() return 640, 2, 0 end}
+				return env.ChaosItemPrices
+			end
+			return path:find("item_prices_config", 1, true) and {} or nil
+		end
+		local f = assert(io.open("data/npc/scripts/loot_buyer.lua"))
+		local text = f:read("*a")
+		f:close()
+		local chunk
+		if setfenv then
+			chunk = assert(loadstring(text)); setfenv(chunk, env)
+		else
+			chunk = assert(load(text, "loot_buyer", "t", env))
+		end
+		chunk()
+		T.acc, async = K.newAcc(K.hourOf(clock)), {}
+		check(calls[1](4242, 7, -1, 2, false) == false, "the Loot Buyer's own sale: false, so the stock trade window never pays the same sale again")
+		eq(paid, 640, "the Loot Buyer paid")
+		p:addMoney(300); G.sold(p, 300) -- the stock trade window (its patched code runs in tools/patch_npc_gold_test.py)
+		local before = p.st[G.FIRST]
+		p:setBankBalance(200); T.economy(p, "faucet", "autoseller", 200) -- autosell.lua sellItems
+		p:setBankBalance(ChaosAutoSell.sellBag(p).gold)
+		eq(p.st[G.FIRST], before, "the Auto Seller never touches the NPC storage")
+		Game.getPlayers = function() return {p} end
+		T.sample(clock); T.sample(clock); events.ChaosTelemetryLogout.onLogout(p); T.flush(false)
+		local rows, sum = 0, 0
+		for src, gold in table.concat(async, "\n"):gmatch("'faucet', '(%w+)', '1%-99', (%d+)") do
+			rows, sum = rows + 1, sum + tonumber(gold)
+			eq(tonumber(gold), ({npc = 940, autoseller = 200, lootbag = 777})[src], src .. ": its own sales only")
+		end
+		eq(rows, 3, "one row a source"); eq(sum, paid, "the sum of the rows is the gold paid")
+		-- nothing personal: the rows hold hour, source, band and sums; the config row a time
+		local sent = table.concat(async, "\n")
+		check(not sent:find("4242", 1, true) and not sent:find(p:getName(), 1, true) and not sent:find(tostring(p:getId()), 1, true), "no id or name of the seller")
+		check(not table.concat(K.npcLeftSql(T_ or cfg.tables, G, cfg.bands, 0, "1", esc), "\n"):match("SELECT[^\n]-player_id[^\n]-FROM"), "the crash insert selects no character")
+		creatures[4242] = nil
+	end
 	-- after a crash: one transaction at the start, only the sales the last written hour did not have
 	configRows.chaos_telemetry_npc = "1791000500"
 	queries = {}
