@@ -328,6 +328,8 @@ server/
                                       "Lost connection inside a transaction"; tools/lost_transaction_patch_test.py)
   src-patches/0118-shop-item-by-look.patch   engine: a shop item is found by its look among the goods of the open shop (see
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
+  src-patches/0120-rest-of-a-joined-pile.patch   engine: what is left over when a move fills a pile is never lost (see
+                                      "The rest of a joined pile"; tools/pile_rest_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -16345,6 +16347,17 @@ look, so an item of ours that copies a stock look came out as the stock one: the
 and said nothing. That is why nobody could buy the Scroll of Identify. The patch keeps the mapped id when the open shop trades
 it, else takes the shop's own item of that look. Two goods of one shop with one look still need different looks.
 Test: `tools/shop_item_look_patch_test.py` (`SRC_TREE=DIR` runs the real functions, job live-pair).
+
+### The rest of a joined pile (`src-patches/0120-rest-of-a-joined-pile.patch`, O1318)
+
+`Game::internalMoveItem` fills an equal pile of the destination up to 100 and added what was left over at that pile's index.
+`Container::addThing` takes no index past the container's nominal size and says nothing. Moves without a limit (`FLAG_NOLIMIT`, the default of
+`item:moveTo`) can fill a container past that size. With the equal pile out there, 60 + 70 became 100, 30 were gone, and the move
+answered "done". Now the rest goes in wherever there is room; a container never refuses that. Within the nominal size nothing changes.
+Who could lose items this way: the Inbox button with an open depot locker, `item:moveTo` in a script without `FLAG_IGNOREAUTOSTACK`, and the
+moves of a lost house and of the mailbox into an inbox of more than 30 things. Not: moves by hand and loot by hand (only what the pile still
+takes is moved), a trade (joins no piles), a purchase from an NPC (`Game::internalAddItem` adds the rest wherever there is room).
+Test: `tools/pile_rest_patch_test.py` (`SRC_TREE=DIR` runs the real functions and counts every unit, job live-pair).
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 

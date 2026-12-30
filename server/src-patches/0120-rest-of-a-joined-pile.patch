@@ -1,0 +1,31 @@
+# The rest of a pile is never lost in a move (server/README.md "The rest of a joined pile").
+# Game::internalMoveItem fills an equal pile of the destination up to 100 and adds what is left over at that pile's index.
+# Container::addThing takes no index past the container's nominal size and says nothing: with a pile that lies there (moves
+# without a limit fill a container so far) the rest was gone and the move still answered "done". Now the rest goes in wherever
+# there is room, which a container never refuses. Within the nominal size nothing changes: the container puts it in front either way.
+# Test: server/tools/pile_rest_patch_test.py. Applies with --fuzz=0 after 0001-0119.
+diff --git a/src/game.cpp b/src/game.cpp
+--- a/src/game.cpp
++++ b/src/game.cpp
+@@ -1492,17 +1492,20 @@
+ 		if (item->isRemoved()) {
+ 			stopDecay(item);
+ 			ReleaseItem(item);
+ 		}
+ 	}
+ 
+ 	//add item
+ 	if (moveItem /*m - n > 0*/) {
+-		toCylinder->addThing(index, moveItem);
++		// Chaos (patch 0120): what is left over after a pile was filled is a pile of its own, wherever there is room. At the filled
++		// pile's index Container::addThing drops it without a word when that index lies past the container's nominal size.
++		const bool restOfPile = updateItem && dynamic_cast<Container*>(toCylinder);
++		toCylinder->addThing(restOfPile ? INDEX_WHEREEVER : index, moveItem);
+ 	}
+ 
+ 	if (itemIndex != -1) {
+ 		fromCylinder->postRemoveNotification(item, toCylinder, itemIndex);
+ 	}
+ 
+ 	if (moveItem) {
+ 		int32_t moveItemIndex = toCylinder->getThingIndex(moveItem);
