@@ -6520,6 +6520,16 @@ _nb = SimpleNamespace(hits=[(100.0 - n, 100, 'Troll') for n in range(10)], cures
 eq(_TC.net_loss(_nb, 100.5), (100.0, 50.0), 'the damage and the cure as they landed, of the last 10 s')
 _nb.look_from = 96.5
 eq(_TC.net_loss(_nb, 100.5), (40.0, 20.0), 'only since it stands here')
+# a mana shield bot: the pools together, so the mana of its potions is a cure and the mana of its spells is not
+_pb = SimpleNamespace(hits=[(100.0 - n, 700, 'Book') for n in range(10)], cures=[], look_from=0.0, shield_on=lambda: True, pool_hist=None)
+for _t, _hp, _mana in ((80.0, 100, 900), (90.0, 72, 0), (92.0, 72, 600), (95.0, 60, 0), (100.4, 46, 0)):
+    _pb.pool_hist = _TC.pool_push(_pb.pool_hist, _t, _hp, 4000, _mana)
+eq((_TC.net_loss(_pb, 100.5), len(_pb.pool_hist)), ((700.0, 596.0), 4), '700 a second hit it, 104 a second is what it lost; the old look goes')
+_pb.look_from = 94.0
+eq(_TC.net_loss(_pb, 100.5)[1], round(_TC.fight_rates(_pb, 100.5)[0] - 56.0, 1), 'only since it stands here')
+_pb.pool_hist = []
+eq(_TC.net_loss(_pb, 100.5)[1], 0.0, 'no look at the pools yet: the health alone, as before')
+eq(_TC.pool_push(None, 1.0, 50, None, 10), [], 'what is not known adds nothing')
 _cu = None
 for _t, _b, _h in ((1.0, 40, 60), (2.0, 60, 50), (3.0, None, 100), (4.0, 50, 55), (33.5, 55, 56)):
     _cu = _TC.cure_push(_cu, _t, _b, _h, 1000)
@@ -6551,6 +6561,8 @@ for _rate, _steps in ((92.0, 24), (60.0, 12)):
 _c = _varn(foes=30, rate=5.4, heal=5.4, health_max=520, level=21)
 eq((_c.hard_hit(), asyncio.run(_c.retreat_if_due())), (False, False), '30 archers of the 00:07 look: it fights')
 eq((round(_TC.empty_shield_potion_at(690, 46)), _TC.empty_shield_potion_at(None, 46)), (75, 0), 'health is drunk as soon as a whole potion fits')
+eq([round(_TC.empty_shield_potion_at(*a)) for a in ((4104, 245, 3700, 245), (690, 46, 735, 46), (728, 0, 2562, 80))], [84, 82, 76],
+   'or as soon as the health it lacks is more than the mana potion gives; never over the health potion')
 # where it happened, in the report
 _z = W.zone_counts({'retreats': [{'key': 'act:ato1:kill:varn', 'lost': True}, {'key': 'act:ato1:kill:varn', 'lost': False}],
                     'rows': [{'key': 'act:ato1:kill:varn', 'result': 'fail', 'reason': 'died', 'attempts': [{'result': 'fail', 'reason': W.FLED + ' (overrun)'}]}],

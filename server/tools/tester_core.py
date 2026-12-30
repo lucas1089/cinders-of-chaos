@@ -696,6 +696,7 @@ STORY_KITE_LEASH = 8      # tiles from where the fight began that no such step l
 
 POTION_EVERY = 1.1        # seconds between two potions (keep_alive): the health and the mana potion share the wait
 POTION_HEAL = ((200, 1000), (130, 750), (80, 500), (50, 300), (0, 150))   # (level, mean health) of the stock health potions (data/actions/scripts/other/potions.lua)
+POTION_MANA = ((130, 500), (80, 200), (50, 150), (0, 100))   # the same of the stock mana potions
 LOSS_HEALTH = 50          # percent health under which a story bot may leave by the last-resort flee, and ...
 LOSS_LAST = 10.0          # ... the seconds in which its net loss must end it (losing)
 LOW_WATCH = 30.0          # seconds a stay under FLEE_AT percent is followed (low_push)
@@ -756,9 +757,26 @@ def cure_push(cures, now, before, health, health_max, keep=HIT_WINDOW * 3):
     return cures
 
 
+def pool_push(history, now, health, health_max, mana, keep=HIT_WINDOW * 2):
+    """O1315: one more (time, health + mana in points) of a bot; what is not known yet adds nothing"""
+    history = history if history is not None else []
+    if health is not None and health_max and mana is not None:
+        history.append((now, health * health_max / 100.0 + mana))
+    while history and now - history[0][0] > keep:
+        history.pop(0)
+    return history
+
+
 def net_loss(bot, now):
-    """O1315: (damage, cure) a second of the last HIT_WINDOW seconds, both as the bot really had them where it stands now"""
+    """O1315: (damage, cure) a second of the last HIT_WINDOW seconds, both as the bot really had them where it stands now. A bot with a mana shield:
+    the damage lines count what the mana took, so its cure is what the two pools together did not lose (the mana of a potion in, that of a spell out)"""
     here = getattr(bot, 'look_from', None) or 0.0
+    if getattr(bot, 'shield_on', None) and bot.shield_on():
+        seen = [x for x in getattr(bot, 'pool_hist', None) or () if x[0] >= here]
+        old = [x for x in seen if now - x[0] >= HIT_WINDOW]
+        if len(seen) > 1:
+            taken = fight_rates(bot, now)[0]
+            return taken, round(taken - ((old[-1] if old else seen[0])[1] - seen[-1][1]) / HIT_WINDOW, 1)
     cured = sum(n for t, n in getattr(bot, 'cures', None) or () if now - t <= HIT_WINDOW and t >= here)
     return fight_rates(bot, now)[0], round(cured / HIT_WINDOW, 1)
 
@@ -844,11 +862,21 @@ def shield_empty(mana, mana_max, on):
     return on >= STORY_PACK and mana is not None and bool(mana_max) and mana * 100 <= FLEE_MANA * mana_max
 
 
-def empty_shield_potion_at(health_max, level):
+def mana_potion_size(level, mana_max=0):
+    """the mean mana one stock mana potion of the level gives (as potion_size)"""
+    lv, roll = next(t for t in POTION_MANA if (level or 0) >= t[0])
+    return roll + (mana_max or 0) * (3 + 0.01 * lv) / 100.0
+
+
+def empty_shield_potion_at(health_max, level, mana_max=None, own_level=None):
     """O1266: percent health under which a bot with an empty shield drinks health: as soon as a whole potion fits. The two potions share one
     wait, and at level 46 one gives 171 health or 122 mana. The Ranger of 2026-12-29, 00:31:38, drank eight for mana at 0 to 11 % while its
-    health fell, and one for health, in its last second"""
-    return 100 - 100.0 * potion_size(level, health_max) / health_max if health_max else 0
+    health fell, and one for health, in its last second. O1315: or as soon as the health it lacks is more than a mana potion gives (`mana_max`
+    known): the Ranger of 2026-12-30, 08:06:17, drank mana (some 660) four times in a row at 72 % of 4104 health, 1149 short"""
+    if not health_max:
+        return 0
+    size = potion_size(level, health_max)
+    return 100 - 100.0 * (min(size, mana_potion_size(own_level or level, mana_max)) if mana_max else size) / health_max
 
 
 def area_cost(rotation, heal):

@@ -3974,6 +3974,28 @@ for _hp, _mana, _rate, _on, _want, _flees in ((74, 0, 124, 5, 266, False), (90, 
     _vb.keep_alive(1000.1)
     eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Ranger at %d %% health, %d mana, %d a second of %d' % (_hp, _mana, _rate, _on))
     ok('%d %% health' % _hp in _vr.activity.getvalue(), 'the log has the health at the potion')
+# O1315: the Ranger of 2026-12-30, 08:06:12 to 08:06:27 (Act IV, level 245, 4104 health, 3700 mana by what its potions gave), 722 damage a second of seven books and a
+# boss: (seconds before the flee, health, mana percent) -> the potion. It drank mana at every one of them but 61, 66 and 46 % and left with 197 health potions
+_line = ((15, 100, 3, 268), (14, 79, 0, 266), (13, 80, 0, 266), (12, 61, 0, 266), (10, 72, 0, 266), (9, 72, 6, 266), (8, 72, 5, 266), (7, 72, 16, 268), (5, 74, 3, 266),
+         (4, 66, 0, 266), (3, 93, 0, 268), (1, 79, 0, 266), (0, 46, 0, 266))
+for _cls in ('Ranger', 'Mystic'):
+    _pools = None
+    for _ago, _hp, _mana, _want in _line:
+        _vb, _vs, _vr = _varn_bot(_hp, 37 * _mana, 722, 7, _cls)
+        _vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+        _vb.helper['info']['potions']['health_level'] = 200
+        _pools = _vb.pool_hist = TC.pool_push(_pools, 1000.1 - _ago, _hp, 4104, 37 * _mana)
+        if not _ago:
+            _vb.cures = [(995.0, 1765.0)]   # its health alone: 176.5 a second
+            eq(TC.losing(722.0, 176.5, 46, 4104), True, 'by its health alone it had 3.5 s')
+        _vb.keep_alive(1000.1)
+        eq((_drank(_vb), '!tester town' in _vs), ([_want], False), 'a %s %d s before that flee: %d %% health, %d %% mana' % (_cls, _ago, _hp, _mana))
+# the shield of the same bot gone at once: a real loss is still left
+_vb, _vs, _vr = _varn_bot(46, 0, 1152, 7, 'Ranger')
+_vb.level, _vb.health_max, _vb.mana_max, _vb.shield_on = 245, 4104, 3700, lambda: True
+_vb.pool_hist = [(990.0, 4104 + 2000.0), (1000.0, 0.46 * 4104)]
+_vb.keep_alive(1000.1)
+ok('!tester town' in _vs, 'both pools gone in ten seconds: it leaves')
 # the Warrior's second death, 00:27:13: level 27, 587 health, 276 plain potions, 18 on it at 174 a second; its cure is 152
 for _hp, _rate, _flees in ((89, 174, False), (49, 174, True), (49, 20, False)):
     _vb, _vs, _vr = _varn_bot(_hp, 20, _rate, 18)

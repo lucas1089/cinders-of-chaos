@@ -3315,7 +3315,7 @@ class TesterBot(LT.Bot):
         self.ready.pop('shield', None)   # O983: a new login has no mana shield up: it is cast again at once
         self.hunt_since, self.flee_check = time.monotonic(), None  # the login spot is the hunt spot
         self.health_hist = []
-        self.mana_hist, self.hits, self.cures, self.shield_lapsed = [], [], [], False   # O1010: a new login, a new fight record
+        self.mana_hist, self.hits, self.cures, self.pool_hist, self.shield_lapsed = [], [], [], [], False   # O1010: a new login, a new fight record
         self.clock = clock
         if getattr(self, 'idle_watch', None) is not None:
             self.idle_watch.reset(time.monotonic())   # O803: the login is no stand
@@ -3534,6 +3534,7 @@ class TesterBot(LT.Bot):
                 seen_at, self.health_at = self.health_at, time.monotonic()
                 self.health_hist = TC.health_push(self.health_hist or [], self.health_at, self.health)   # O800: the fall the flee rule measures
                 self.cures = TC.cure_push(self.cures, self.health_at, before if seen_at is not None else None, self.health, self.health_max)   # O1315
+                self.pool_hist = TC.pool_push(self.pool_hist, self.health_at, self.health, self.health_max, self.mana)
                 rule = TC.health_anomaly(before, self.health, False,
                                          None if seen_at is None else self.health_at - seen_at, seen_at is not None)
                 if rule:
@@ -3559,6 +3560,7 @@ class TesterBot(LT.Bot):
             if stats is not None:
                 self.mana, self.mana_max, self.health_max = stats
                 self.mana_hist = TC.mana_push(getattr(self, 'mana_hist', None), time.monotonic(), self.mana, self.mana_max)   # O1010
+                self.pool_hist = TC.pool_push(self.pool_hist, time.monotonic(), self.health if self.health_at is not None else None, self.health_max, self.mana)
         if self.shop_npc and SPEAK_RE.search(plain) and self.shop_npc.encode('latin-1', 'replace') in plain:
             self.npc_spoke = True
         if self.shop_npc and any(t in plain for t in TC.BUY_TOO_SOON):
@@ -3621,6 +3623,7 @@ class TesterBot(LT.Bot):
     health_max = None   # O1266: of the stats packet (TC.hard_hit)
     look_from = 0.0     # a look at the monsters from before this time was of another place (a flee, a teleport): TC.aimed_here
     cures = None        # O1315: what its health rose by, and when (TC.cure_push)
+    pool_hist = None    # O1315: its health and mana together (TC.pool_push), the net loss of a mana shield bot
     low_rec = None      # O1315: its stays under 40 % health (TC.low_push)
     pack_rec = None     # O1266: TC.pack_push
     falling_back = False   # O1266: it steps back or rests after that (WalkIO.retreat_if_due), for TC.fight_push
@@ -4273,7 +4276,7 @@ class TesterBot(LT.Bot):
                 self.health, self.health_max, taken, self.mana, TC.area_cost(self.rotation, self.heal), on)
             lost = TC.losing(*TC.net_loss(self, now), self.health, self.health_max, self.mana if self.mana_role() == 'shield' and self.shield_on() else 0)
             if self.mana_role() == 'shield' and TC.shield_empty(self.mana, self.mana_max, on):   # O1266: its health takes the hits
-                potion_at = TC.empty_shield_potion_at(self.health_max, pot_level)
+                potion_at = TC.empty_shield_potion_at(self.health_max, pot_level, self.mana_max, self.level)
             self.pack_rec, line = TC.pack_push(self.pack_rec, now, on, taken, self.tally, [
                 f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')], foes,
                 TC.fight_rates(self, now, TC.FLEE_RATE_WINDOW)[0], getattr(self, 'fight_log', None))

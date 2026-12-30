@@ -13254,7 +13254,8 @@ What the bot does now:
   The potion is the one it holds (`potion_level`, helper `info`), not the best of its level.
 - **An empty shield (`shield_empty`).** The level 46 Ranger of that run died among five monsters of the Vilas Dizimadas (124, then 176 damage a second)
   with 798 mana potions. It drank at every turn, but for mana (at most 111 a second) while its health took the hits. At `FLEE_MANA` percent mana
-  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits. The flee is its last
+  or less with 3 or more on it a shield bot now drinks health as soon as a whole potion fits, or the health it lacks is more than a mana potion gives (O1315:
+  that Ranger drank mana at 72 % of 4,104 health, 1,149 short, for some 660 mana each). The flee is its last
   resort (`losing`, O1315).
   The level 80 Mystic of that run died the same way in the Descent before Grael (four Werewolves, 277 damage a second, ten mana potions at 0 % mana).
 - **Better health potions (`better_order`).** The Mystic held 95 plain ones at level 80. `health_order` buys a tier by the whole 100 or not at all, after the mana
@@ -13329,6 +13330,8 @@ Campos de Varn, set out for the Minas Rachadas with 24, and three flees at one t
 - **When a fight is lost (`losing`, O1315).** One rule for every class and every run; `doomed`, `shield lost` and `overrun` are gone. Under `LOSS_HEALTH` 50 % health a
   bot leaves by the last-resort flee when its net loss ends its health within `LOSS_LAST` 10 s. The net loss is the mean damage of the last 10 s less the cure it
   really got in them (`cure_push`: each rise of its health, from a potion, a flask or a spell, as it landed). The mana of a shield that is up counts before the health.
+  A class with a mana shield is judged by its two pools together (`pool_push`): the damage lines count what the mana took, so the mana its potions gave is a cure
+  too. Without that the Ranger of 2026-12-30, 08:06:27, left at 46 % health for a net loss of 546 a second; its pools had lost 107.
   It is worked out anew at every beat, four times a second, and the peak of 3 s is only a number in the log line. In six local rounds of 25 minutes with the flee
   switched off (Act VI, Warrior and Ranger, 2026-12-30) the old rules said go 25 times; the 19 that could be judged all lived the next 30 s.
   - The damage of the place it left counts no more (`look_from`, `moved_to`): after a flee, a waypoint or a portal the ten seconds start empty.
