@@ -155,7 +155,7 @@ eq(K.killerOf(nil), "environment", "no killer")
 -- ------------------------------------------------------------------ rollup, schema
 local roll = K.rollupSql(cfg.tables, 1790985600, 1700000000)
 eq(roll[1], "START TRANSACTION", "rollup in a transaction"); eq(roll[#roll], "COMMIT", "committed at the end")
-eq(#roll, 2 + 3 * 8 + 2, "copy, delete hourly, delete old daily per table; one delete for the two daily tables")
+eq(#roll, 2 + 3 * 8 + 3, "copy, delete hourly, delete old daily per table; one delete for the three daily tables")
 local rolls = table.concat(roll, "\n")
 check(rolls:find("DELETE FROM `chaos_telemetry_place` WHERE `span` = 'd' AND `at` < 1790985600", 1, true) and not rolls:find("INTO `chaos_telemetry_place`", 1, true), "O1149: a daily table is only cut, at the hourly limit")
 check(roll[2]:find("SELECT 'd', `at` - `at` % 86400 AS `day`", 1, true), "daily rows at the day start")
@@ -535,6 +535,9 @@ do
 		for key, band in pairs({[7104302] = "1-99", [7104304] = "100-299", [7104305] = "300-499"}) do
 			check(sqls[2]:find("WHEN " .. key .. " THEN '" .. band .. "'", 1, true), "after a crash: the band of " .. key)
 		end
+		for key, band in pairs({[7104302] = "30-60", [7104304] = "100-299", [7104305] = "300-499"}) do
+			check(sqls[3]:find("WHEN " .. key .. " THEN '" .. band .. "'", 1, true), "O1313: after a crash, the finer band of " .. key)
+		end
 		for _, s in ipairs(sqls) do
 			for k in s:gmatch("71%d%d%d%d%d") do
 				check(tonumber(k) >= G.AT and tonumber(k) <= G.LAST, "only its own keys in the SQL: " .. k)
@@ -545,6 +548,7 @@ do
 		Game.getPlayers = function() return {p} end
 		T.sample(clock)
 		eq(npcGold("1-99"), 110, "taken"); eq(npcGold("100-299"), 1000, "taken"); eq(npcGold("300-499"), 10000, "taken")
+		eq(T.acc.gold["30-60|4"].npc, 110, "O1313: the finer count"); eq(T.acc.gold["100-299|4"].npc, 1000, "O1313"); eq(T.acc.gold["300-499|4"].npc, 10000, "O1313")
 		local same, n = true, 0
 		for k, v in pairs(p.st) do
 			same, n = same and kept[k] == v, n + 1
@@ -607,14 +611,41 @@ do
 		check(not table.concat(K.npcLeftSql(T_ or cfg.tables, G, cfg.bands, 0, "1", esc), "\n"):match("SELECT[^\n]-player_id[^\n]-FROM"), "the crash insert selects no character")
 		creatures[4242] = nil
 	end
+	-- O1313: the finer count of the gold alert: per band and class, a row a day, the estimated loot never in it
+	do
+		local p = shopper(31, 60)
+		creatures[p:getId()] = p
+		Game.getPlayers = function() return {p, staff, tester} end
+		T.acc, T.last, async = K.newAcc(K.hourOf(clock)), {}, {}
+		G.sold(p, 400)
+		p.level = 61
+		G.sold(p, 30)
+		T.economy(p, "faucet", "autoseller", 20); T.economy(p, "faucet", "npc", 5) -- the Material Broker
+		T.economy(p, "faucet", "autoloot_gold", 9000); T.economy(p, "sink", "respec", 9000); T.economy(tester, "faucet", "autoseller", 9000)
+		ChaosAutoSell.sellBag(p)
+		ChaosHunt.sessions[31] = {exp = 1, lootValue = 1, supplyValue = 1, killCount = 1, clock = 1}
+		T.sample(clock)
+		ChaosHunt.sessions[31] = {exp = 100, lootValue = 5001, supplyValue = 71, killCount = 3, clock = 241}
+		T.sample(clock)
+		local lo, hi = T.acc.gold["30-60|4"], T.acc.gold["61-99|4"]
+		check(lo and lo.npc == 400 and lo.secs == 0, "the sale before the level up in 30-60")
+		check(hi and hi.npc == 35 and hi.autoseller == 20 and hi.lootbag == 777 and hi.supplies == 70 and hi.secs == 240, "the rest in 61-99")
+		eq(K.count(T.acc.gold), 2, "no staff, no tester, no loot, coins or respec")
+		T.flush(false)
+		local sql = table.concat(async, "\n")
+		check(sql:find("INSERT INTO `chaos_telemetry_gold` (`span`, `at`, `band`, `voc`, `hunt_seconds`, `npc`, `autoseller`, `lootbag`, `supplies`) VALUES ('d', " ..
+			K.dayOf(clock) .. ", '30-60', 4, 0, 400, 0, 0, 0), ('d', " .. K.dayOf(clock) .. ", '61-99', 4, 240, 35, 20, 777, 70)", 1, true), "one row a day, band and class")
+		creatures[p:getId()] = nil
+	end
 	-- after a crash: one transaction at the start, only the sales the last written hour did not have
 	configRows.chaos_telemetry_npc = "1791000500"
 	queries = {}
 	T.npcLeft()
-	eq(#queries, 4, "four statements"); eq(queries[1], "START TRANSACTION", "a transaction"); eq(queries[4], "COMMIT", "committed")
+	eq(#queries, 5, "five statements"); eq(queries[1], "START TRANSACTION", "a transaction"); eq(queries[5], "COMMIT", "committed")
+	check(queries[3]:find("INSERT INTO `chaos_telemetry_gold`", 1, true) and queries[3]:find("`a`.`value` > 1791000500 ", 1, true), "O1313: the same sales by the finer bands")
 	check(queries[2]:find("`a`.`value` > 1791000500 ", 1, true), "only sales after the last written hour")
 	check(queries[2]:find("`p`.`group_id` < " .. cfg.staffGroup, 1, true) and queries[2]:find(tostring(Chaos.storage.tester), 1, true), "no staff, no testers")
-	check(queries[3] == "DELETE FROM `player_storage` WHERE `key` IN (7104300, 7104301, 7104302, 7104303, 7104304, 7104305, 7104306, 7104307)", "then the storages are emptied")
+	check(queries[4] == "DELETE FROM `player_storage` WHERE `key` IN (7104300, 7104301, 7104302, 7104303, 7104304, 7104305, 7104306, 7104307)", "then the storages are emptied")
 	local real = db.query
 	queries = {}
 	db.query = function(s) real(s); return not s:find("INSERT", 1, true) end

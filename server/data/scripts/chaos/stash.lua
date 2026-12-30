@@ -653,6 +653,8 @@ end
 -- what lies in them are skipped. FLAG_IGNOREAUTOSTACK: the item stays its own object (never merged into a stack), so
 -- a failed save takes back exactly what was given. Returns true, or false, why ("room" | "capacity").
 local STOW_FLAGS = FLAG_IGNOREAUTOSTACK or 128 -- cylinder.h FLAG_IGNOREAUTOSTACK = 1 << 7
+-- out of the inbox: moveTo's own default flags (no limit, past blocking things, a thing that cannot be moved too) and no joining
+local INBOX_FLAGS = (FLAG_NOLIMIT or 1) + (FLAG_IGNOREBLOCKITEM or 2) + (FLAG_IGNOREBLOCKCREATURE or 4) + (FLAG_IGNORENOTMOVEABLE or 64) + STOW_FLAGS
 local CAPACITY = RETURNVALUE_NOTENOUGHCAPACITY
 
 local function isPouch(item)
@@ -1901,7 +1903,9 @@ function S.collectInbox(player)
 		stowed, skipped = depositList(player, items, {source = "inbox", restoreTo = box})
 	end
 	toStash = #stowed
-	-- what did not go into the stash (no room, a container, a refused item) goes to the backpack when it fits
+	-- what did not go into the stash (no room, a container, a refused item) goes to the backpack. The item itself moves, whatever
+	-- the backpack's size and the capacity; out of an inbox without an open locker: src-patch 0119. Never joined to a pile of the backpack:
+	-- where that pile lies past the backpack's nominal size the engine loses what is left over 100
 	local taken = {}
 	for _, st in ipairs(stowed) do
 		taken[st.ref or 0] = true
@@ -1917,17 +1921,21 @@ function S.collectInbox(player)
 	end
 	local backpack = player:getSlotItem(CONST_SLOT_BACKPACK)
 	for _, it in ipairs(rest) do
-		if backpack and call(it, "moveTo", backpack) then
+		if backpack and call(it, "moveTo", backpack, INBOX_FLAGS) then
 			toBag = toBag + 1
 		else
 			left = left + 1
 		end
 	end
-	if toStash + toBag == 0 then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNone))
-	else
+	local noBag = not backpack and #rest > 0 -- O1316: what the stash refuses has nowhere to go
+	if toStash + toBag > 0 then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxDone, toStash, toBag, left,
-			left > 0 and Chaos.t(player, M.inboxMore) or "-"))
+			left > (noBag and #rest or 0) and Chaos.t(player, M.inboxMore) or "-"))
+	elseif not noBag then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNone))
+	end
+	if noBag then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, #rest == 1 and Chaos.t(player, M.inboxNoBag1) or Chaos.t(player, M.inboxNoBag, #rest))
 	end
 	S.sendItems(player)
 	return {stash = toStash, backpack = toBag, left = left}
