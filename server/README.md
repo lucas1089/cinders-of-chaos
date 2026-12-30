@@ -12638,7 +12638,7 @@ the player's starting gold, and test gold what the helper adds: 0.
   only health potions of that tier count as held. It is off, the official run does not send it, and no number is measured yet. The bots carry about 18,000 oz, a player far less
   (`data/scripts/chaos/start_stats.lua`), so an N must fit a player's capacity. Potions only: no Gambler, no gear.
 - Potions that come into the bag while it drinks the Everfull (a gift, loot) are seen at the next look at the purse, 10 s apart, and drunk first (O1315).
-- Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). One more than it started with is named in the report and is no pass (O1315). One in the inbox is not seen.
+- Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). More than the two of tier 1 (one health, one mana), from the first look on, is named in the report and is no pass (O1315). A count that failed, no table of flasks, or a bag that does not show both at the last read is "not measured", which is no pass either, never a zero. One in the inbox is not seen.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
   costs, what is left, the Everfull drinks, the bought potions drunk (both counted by the server), and each time it had neither a potion nor the gold for one, with its level and length.
 - **One lock (O1311).** `talk.onSay` in `tester_helper.lua` runs every `!tester` command. With own gold it asks `H.ownGoldAllows` first. Only these run: `info`, `foes`, `xp`, `count`,

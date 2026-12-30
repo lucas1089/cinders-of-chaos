@@ -2241,20 +2241,20 @@ try:
     eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, None, True)[1], False, 'a helper that tells nothing still fails')
     ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
-    ok('Everfull drinks: 7 health, 2 mana; bought potions drunk: 0 health, 0 mana (counted by the server). Everfull flasks carried: none. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
+    ok('Everfull drinks: 7 health, 2 mana; bought potions drunk: 0 health, 0 mana (counted by the server). Everfull flasks carried: not measured. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
     # O1311: run 52664176438: the Warrior's 100 and 100 from the helper after its death, and a flee: neither passes on what a player has
     _w = SimpleNamespace(own_flees=0, own_noted=2, own_final=True)
-    W.own_told(_w, dict(_t1, odd=[['health', 100, 3630, 61], ['mana', 100, 3630, 61]], refused={'bag': 3}, came=[['health', 'newplayer', 50]], flees=0, went=[], gone={}, flasks=[], flask_odd=[]))
+    W.own_told(_w, dict(_t1, odd=[['health', 100, 3630, 61], ['mana', 100, 3630, 61]], refused={'bag': 3}, came=[['health', 'newplayer', 50]], flees=0, went=[], gone={}, flasks=[[32085, 'health', 1, 1], [32086, 'mana', 1, 1]], flask_odd=[], flask_ok=True))
     _wb = W.own_books(_w)
     eq(W.own_faults({'own_gold': _wb}), ['100 health potions with no source in the game (100 at level 61, minute 60.5)', '100 mana potions with no source in the game (100 at level 61, minute 60.5)'], 'the 100/100 is named')
     _st = {'planned': 1, 'rows': [{'result': 'ok', 'kind': 'boss'}], 'story': {'Tester Aab': {'own_gold': _wb}}}
     eq(W.verdict(_st)[0], 'FAIL', 'and fails the run'), ok('100 health potions with no source' in W.verdict(_st)[1][0], W.verdict(_st)[1][0])
     ok('Potions by source: 50 health from newplayer. Potions out by script, drinks apart: none. Out with no script seen: none. Helper commands refused: bag 3. Last-resort flees: 0 done, 2 noted and not done (0 more beats of it within 30 s of a note). NOT PASSED on what a player has: 100 health' in W.own_text(_wb), W.own_text(_wb))
-    _w.own_flees, _w.purse = 1, dict(_t1, came=[], odd=[], went=[], gone={}, flasks=[], flask_odd=[])
+    _w.own_flees, _w.purse = 1, dict(_t1, came=[], odd=[], went=[], gone={}, flasks=[[32085, 'health', 1, 1], [32086, 'mana', 1, 1]], flask_odd=[], flask_ok=True)
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_w)
     eq(W.verdict(_st), ('FAIL', ['Tester Aab: finished with an emergency exit: 1 last-resort flee(s) by the helper, which no player has']), 'a flee: not on what a player has')
     _q.own_final = True
-    _full = dict(_t2, came=[['health', 'modules', 60]], odd=[], went=[['health', 'loot_buyer', 4]], gone={'mana': 2}, flasks=[[32085, 'health', 1, 1], [32086, 'mana', 1, 1]], flask_odd=[])
+    _full = dict(_t2, came=[['health', 'modules', 60]], odd=[], went=[['health', 'loot_buyer', 4]], gone={'mana': 2}, flasks=[[32085, 'health', 1, 1], [32086, 'mana', 1, 1]], flask_odd=[], flask_ok=True)
     W.own_told(_q, _full)
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_q)
     eq(W.verdict(_st)[0], 'PASS', 'clean and whole books pass')
@@ -2262,7 +2262,13 @@ try:
     ok(W.OWN_LIMIT in W.own_text(W.own_books(_q)), 'the report says what the count cannot see')
     ok('Everfull flasks carried: 1 of item 32085 (health, tier 1), 1 of item 32086 (mana, tier 1). ' in W.own_text(W.own_books(_q)), 'O1315: the flasks by id and tier')
     _st['story']['Tester Aab']['own_gold'] = W.own_books(SimpleNamespace(purse=dict(_full, flask_odd=[[32264, 'health', 3, 1, 90, 31]]), purse_now=1, own_final=True))
-    eq(W.verdict(_st), ('FAIL', ['Tester Aab: 1 Everfull flask(s) more than it started with: item 32264, health, tier 3, at level 31, minute 1.5']), 'a flask that came in on the way is no pass')
+    eq(W.verdict(_st), ('FAIL', ['Tester Aab: 1 Everfull flask(s) more than the two of tier 1: item 32264, health, tier 3, at level 31, minute 1.5']), 'a flask that came in on the way is no pass')
+    # QA of d64559419: a count that was never read is not a zero, and no pass
+    for _bad, _want in ((dict(flask_ok=False, flask_why='the count of item 32085 failed'), 'the count of item 32085 failed'), (dict(flask_ok=False), 'the helper gave no reason'), (dict(flask_ok=1), 'the helper gave no reason'),
+                        (dict(flasks=[]), 'no health and no mana flask of tier 1 in the list'), (dict(flasks=[[32085, 'health', 1, 1], [32262, 'mana', 2, 1]]), 'no mana flask of tier 1 in the list')):
+        _st['story']['Tester Aab']['own_gold'] = _ub = W.own_books(SimpleNamespace(purse=dict(_full, **_bad), purse_now=1, own_final=True))
+        eq(W.verdict(_st), ('FAIL', ['Tester Aab: Everfull flasks not measured: %s (frascos sem medida)' % _want]), 'flasks not measured: %s' % (_bad,))
+    ok('Everfull flasks not measured: no mana flask' in W.own_text(_ub), W.own_text(_ub))
     _st['story']['Tester Aab']['own_gold'] = W.own_books(_q)
     # QA of 644a40fc1: every target ok and no statement, or half of one, is no pass
     for _none in (None, {}, {'missing': True}):
