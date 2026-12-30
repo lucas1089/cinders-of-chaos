@@ -215,7 +215,7 @@ def start_tests():
 
 
 def test_backup_timer():
-    """chaos-ctl.sh backup (kit-safe, pipefail) and backup-timer on|off|status|check-stale (O1328):
+    """chaos-ctl.sh backup (kit-safe, pipefail) and backup-timer on|off|status|check-stale (O1334):
     1) on the Linux kit without a running engine PID, backup sends no --save-service/--save-pid signal;
     2) a failing backup.sh exits non-zero (| tail -n 30 does not hide the failure);
     3) backup-timer on installs service+timer with real kit paths, schedule outside 05:00-08:10 and Persistent=false;
