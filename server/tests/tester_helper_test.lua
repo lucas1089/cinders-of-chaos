@@ -581,7 +581,7 @@ do
 				if not room then
 					for _, it in pairs(p.slots) do it.moveTo = function() return false end; it.remove = function(self) self.gone = true; p.slots[self.slot] = nil end end
 				end
-				p.getCapacity = function() return 1000 end
+				p.getFreeCapacity = function() return 1000 end
 				for _, it in pairs(p.slots) do it.getWeight = function() return 10 end it.clone = function(self) return {id = self.id, copy = true, getId = self.getId} end end
 				p.slots[CONST_SLOT_BACKPACK] = bag bag.getWeight = function() return 100 end
 				T.purseOpen(p)
@@ -624,7 +624,7 @@ do
 				check(first.worn and first.left and gone == 1 and full.slots[CONST_SLOT_LEFT].id == 8601, "full by weight: the old weapon stays behind and the piece is in the hand")
 				do -- by weight, as the engine counts: capacity 100, the old weapon 15, bag full or not. Over the limit too (a lost level)
 					for _, room in ipairs({true, false}) do
-						for _, c in ipairs({{70, 15, 8601}, {80, 20, 8601}, {80, 21, 8602}, {80, 25, 8602}, {90, 10, 8601}, {90, 11, 8602}, {90, 25, 8602}, {120, 25, 8602}, -- the last number: in the store bag
+						for _, c in ipairs({{70, 15, 8601}, {80, 20, 8601}, {80, 21, 8602}, {80, 25, 8602}, {84, 16, 8601}, {85, 15, 8602}, {90, 10, 8602}, {90, 11, 8602}, {90, 25, 8602}, {120, 25, 8602}, -- the last number: in the store bag
 								{80, 20, 8602, 10}, {70, 20, 8601, 10}, {70, 21, 8602, 10}, {60, 30, 8601, 0}, {40, 10, 8602, 60}}) do
 							local base, new, want, purse = c[1], c[2], c[3], c[4]
 							local q, sack, inBag = nil, {}, {}
@@ -639,10 +639,9 @@ do
 							local function carried() local n = base + (purse or 0) for _, x in ipairs(inBag) do n = n + x:getWeight() end local h = q.slots[CONST_SLOT_LEFT] return n + (h and h:getWeight() or 0) end
 							sack.getWeight = function() local n = base for _, x in ipairs(inBag) do n = n + x:getWeight() end return n end
 							sack.addItemEx = function(_, x) if not room then return 3 end if carried() + x:getWeight() > 100 then return 21 end inBag[#inBag + 1] = x return 0 end
-							q = {slots = {[CONST_SLOT_LEFT] = weapon(8602, 15), [CONST_SLOT_BACKPACK] = sack}, getCapacity = function() return 100 end, getLevel = function() return 23 end,
+							q = {slots = {[CONST_SLOT_LEFT] = weapon(8602, 15), [CONST_SLOT_BACKPACK] = sack}, getFreeCapacity = function() return math.max(0, 100 - carried()) end, getLevel = function() return 23 end,
 								getVocation = function() return {getName = function() return "Warrior" end} end, getSlotItem = function(self, s) return self.slots[s] end}
 							q.slots[CONST_SLOT_BACKPACK].getId = function() return 1988 end
-							if purse then q.getStoreInbox = function() return thing(1, purse) end end
 							q.addItemEx = function(self, x, _, s) if carried() + x:getWeight() > 100 then return 21 end if self.slots[s] then return 3 end self.slots[s] = x return 0 end
 							local make = Game.createItem
 							Game.createItem = function(id) return weapon(id, new) end
