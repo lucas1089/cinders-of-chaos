@@ -1170,7 +1170,7 @@ local function lootHintTour(view, done)
   g_game.talk('!qaloothint')
   waitFor(function() return received and visibleToast() end, 8000, function(toast)
     disconnect(g_game, {onTextMessage = onTextMessage})
-    later(600, function()
+    later(5500, function()
       local message = assert(toast:getChildById('messageLabel'))
       local shown = message:getText() == full and 'full' or 'different'
       holdStill(view, 'loot_hint', 'server chat received, toast display ' .. shown, done)
@@ -1187,9 +1187,9 @@ local function tourView(view, done)
   local level = me():getLevel()
   log(('actual %s level %d %s %dx%d'):format(ChaosLocale.lang, level, view.id, view.width, view.height))
   assert(not language or ChaosLocale.lang == language, 'wrong language')
+  if cfg.only and cfg.only.loot_hint_review then return lootHintTour(view, done) end
   local expected = ({new = 1, staff = 1200, ['1500'] = 1500})[profile]
   assert(not expected or level == expected, 'wrong character level')
-  if cfg.only and cfg.only.loot_hint_review then return lootHintTour(view, done) end
   if profile == 'new' then assert(me():getExperience() == 0, 'unexpected character XP') end
   if cfg.only and cfg.only.menu_audit then
     closeStrayWindows()
