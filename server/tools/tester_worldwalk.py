@@ -879,6 +879,7 @@ def moved_to(io, at):
         io.forget_fight()
     bot = bot_of(io)
     if TC.teleported(getattr(bot, 'last_pos', None), at):
+        bot.jumps = getattr(bot, 'jumps', 0) + 1   # O1324
         bot.look_from = io.now() if hasattr(io, 'now') else time.monotonic()   # O1315: the damage of the old place is over
     bot.last_pos = at
 
@@ -1844,7 +1845,7 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
     """the walk to a target with its potions watched (approach_watch, road_watch): it breaks off for the shop as a hunt does (far_trip through
     credit_supplies: one count of trips for the way and the hunt) or by road_trip, and starts again. No trip once the server has the step's
     kills: the walk ends, and the next departure decides. The bag is read only when a watch fires"""
-    started, asked, unfit = io.now(), None, None
+    started, asked = io.now(), None
     shop = t.get('restock') or t.get('shop') or shop
     while True:
         check = bool(shop) and travel_check(state)   # the short live run walks its first road
@@ -1873,14 +1874,7 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
             foot[0], foot[1] = foot[0] + (in_line(left_from, at) if at else 0), foot[1] + io.now() - left_at
         hunt = low in fired
         if how == TE.NOT_FIT and not fired and io.alive() and not fled_since(io, started) and not state['teleports']:
-            # O1324: it stays on its floor and tries again; out of potions it goes for more, as on any way. A trip to the shop is no progress:
-            # STORY_STUCK seconds before the same stair, with no level and no kill credit since, end the walk with this reason
-            at, _, spot, kills = story_marks(state, io)
-            gains = at, getattr(bot_of(io), 'level', None), kills
-            if unfit is None or gains != unfit[0] or spot and unfit[1] and (spot[2] != unfit[1][2] or cheb(spot, unfit[1]) > HELD_TILES):
-                unfit = gains, spot, io.now()
-            elif io.now() - unfit[2] >= STORY_STUCK:
-                return how
+            # O1324: it stays on its floor and tries again; out of potions it goes for more, as on any way. The stuck watch (story_try) is the limit
             how, _, held = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'))
             if how != 'foot':
                 return how

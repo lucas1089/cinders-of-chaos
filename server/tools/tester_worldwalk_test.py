@@ -6836,7 +6836,7 @@ eq([_TC.stair_escape('health', 5.0, 1, *a) for a in ((11, 0), (11, 4), (4, 4), (
 # down with nothing on it, fit; the record says when and how many
 _s = _Stairs(down=(11, 40.0))
 eq((asyncio.run(_TE.floor_change(_s, ('step', [(0, -1)]))), _s.last_pos), ((1, None), (103, 100, 8)), 'it takes the stair')
-eq(_s.stair_home, {'stair': (103, 99, 8), 'at': (103, 100, 8), 'top': 0}, 'and knows the way back')
+eq(_s.stair_home, {'stair': (103, 99, 8), 'at': (103, 100, 8), 'top': 0, 'from': (103, 100, 7), 'jumps': 0}, 'and knows the way back')
 ok('before 0 on it' in _s.lines[-1] and 'there 11 on it' in _s.lines[-1], 'the line of the descent: %s' % _s.lines[-1])
 eq((asyncio.run(_s.retreat_if_due()), _s.last_pos[2]), (False, 8), '11 on it whose damage the potions hold: it stays and fights')
 
@@ -6879,6 +6879,21 @@ _s.LINKS, _s.load[9] = {**_s.LINKS, (104, 100, 8): (104, 100, 9), (104, 101, 9):
 asyncio.run(_s.walk_floor([(1, 0)]))
 eq((_s.server_pos, _s.stair_home), ((104, 100, 9), None), 'a hole: the stair beside it is not its way back')
 
+# moved by anything but its steps since: the stair is forgotten, near or not
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.last_pos = (300, 300, 8)
+W.moved_to(_s, (103, 101, 8))
+_s.server_pos = (103, 101, 8)
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.stair_home, _s.last_pos[2]), (False, None, 8), 'a portal took it away and another one near it again: no way back')
+
+# a stair that comes out elsewhere is no return
+_s = _Stairs(down=(16, 500.0))
+asyncio.run(_s.walk_floor([(0, -1)]))
+_s.LINKS = {**_s.LINKS, (103, 99, 8): (302, 400, 7)}
+eq((asyncio.run(_s.stair_retreat('health', _s.clock)), _s.stair_out, _s.__dict__.get('walk_retreats')), (True, [], None), 'out, but no escape counted')
+ok('not to where it came from' in _s.lines[-1], 'and said: %s' % _s.lines[-1])
+
 # never fit: it stays, and the leg ends with the reason
 _s = _Stairs()
 _s.health, _s.sleep = 30, lambda secs: _T.asyncio.sleep(0, setattr(_s, 'clock', _s.clock + secs))
@@ -6903,12 +6918,6 @@ _w.trip_watch, _w.bot = None, SimpleNamespace(tally={}, last_pos=(103, 100, 7), 
 try:
     eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), len(_asked)), ('foot', 2),
        'not fit: it looks at its potions each time and goes on, the target does not end')
-    # the trips to the shop do not renew its time: 15 minutes before one stair end the walk
-    _at, _w.now = [0.0], lambda: _at[0]
-    W.continuous_leg = lambda *a: _T.asyncio.sleep(0, (_at.__setitem__(0, _at[0] + 120), 'not fit for the stair')[1])
-    W.credit_supplies = lambda *a, **k: _T.asyncio.sleep(0, (_at.__setitem__(0, _at[0] + 330), ('foot', None, (50, 100)))[1])
-    eq((asyncio.run(W.approach(_w, _s, W.new_state([], {}), {'kind': 'boss', 'key': 'act:ato1:boss', 'x': 1, 'y': 1, 'z': 9}, 3, (50, 100), {}, {})), _at[0]),
-       ('not fit for the stair', 120 + 2 * 450), 'the shop is no progress')
 finally:
     W.continuous_leg, W.credit_supplies = _saved_leg
 

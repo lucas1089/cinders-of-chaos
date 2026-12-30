@@ -2153,13 +2153,14 @@ class ExploreIO(JourneyIO):
             else:
                 sent = self.now()
                 back = await self.stair_back(here, (start[0] + sum(s[0] for s in steps), start[1] + sum(s[1] for s in steps)), 'up' if here[2] > start[2] else 'down')
-                self.stair_home = back and {'stair': back, 'at': here, 'top': top}
+                self.stair_home = back and {'stair': back, 'at': here, 'top': top, 'from': start, 'jumps': getattr(bot, 'jumps', 0)}
                 await self.helper('foes', 'foes', 1.0)
                 self.stair_note('takes the stair %s -> %s: before %s; there %s; way back %s' % (start, here, before, self.stair_state(), back or 'not found'))
                 self.stair_seen = {'at': sent, 'spot': here, 'most': self.foes_on()}
         return got
 
-    stair_home = None   # O1324: {stair, at, top}: the stair back to the floor it came from, the tile beside it where it arrived, how many were on it up there
+    stair_home = None   # O1324: {stair, at, top, from, jumps}: the stair back to the floor it came from, the tile beside it where it arrived, how many were on it up
+                        # there, where it stood there, bot.jumps then. It counts while the bot has only walked since
     stair_seen = None   # the first STAIR_WATCH seconds after a stair, for one line of the record
     climbing = False    # on its way out by the stair: walk() may step on it
     stair_unfit = False   # the last wait before a stair ran out
@@ -2247,6 +2248,8 @@ class ExploreIO(JourneyIO):
         """O1324: out by the stair it came by when that is near and its life or its shield does not last (TC.stair_escape). No monster follows. Beyond it
         stair_ready holds it until it is fit. -> True when it is on the other floor"""
         bot, home, here = self.bot, self.stair_home, getattr(self.bot, 'last_pos', None)
+        if home and home['jumps'] != getattr(bot, 'jumps', 0):
+            home = self.stair_home = None   # a portal, a waypoint or a flee since
         if not home or not self.story() or not here or here[2] != home['at'][2] or now < getattr(self, 'stair_fail_until', 0.0):
             return False
         tiles, life = TWW.cheb(here, home['stair']), self.life_left()
@@ -2294,8 +2297,11 @@ class ExploreIO(JourneyIO):
             self.stair_fail_until = self.now() + TC.FOOT_RETREAT_FAIL_COOLDOWN
             self.stair_note('no way to %s (%s, %s, %d steps): %s' % (home['stair'], why or 'losing', life_text, gone, self.stair_state()))
             return False
-        trips.append((now, home['stair']))
         self.stair_home = None
+        if out[2] != home['from'][2] or TWW.cheb(out, home['from']) > 2:   # a step onto the stair and its landing: two tiles at most
+            self.stair_note('%s led to %s, not to where it came from (%s): no escape counted' % (home['stair'], out, home['from']))
+            return True
+        trips.append((now, home['stair']))
         await self.helper('foes', 'foes', 1.0)
         self.stair_seen = {'at': self.now(), 'spot': out, 'most': self.foes_on()}
         self.step_note('retreat by stair', home['stair'])
@@ -3616,6 +3622,7 @@ class TesterBot(LT.Bot):
         p = BL.pos_list(data.get('pos'))
         if p:
             if TC.teleported(getattr(self, 'last_pos', None), p):
+                self.jumps = getattr(self, 'jumps', 0) + 1   # O1324: the stair it came by is no way back from here
                 self.look_from = time.monotonic()
             if getattr(self, 'last_pos', None) != tuple(p):
                 self.moved()   # O803: the bot stands elsewhere: it moved (a step, the engine's chase)
