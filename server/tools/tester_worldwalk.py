@@ -1110,8 +1110,7 @@ async def seal_home(io, ex, state, t, shop, record, held, far=None):
 
 async def town_trip(io, ex, state, t, shop, record, held=None):
     """_town_trip, told to the stuck watch (progress_due)"""
-    trip = state['trip'] = {'spot': getattr(bot_of(io), 'last_pos', None), 'at': io.now(), 'done': False, 'back': None,
-                            'to': (t['x'], t['y'], t['z']) if 'z' in t else None}
+    trip = state['trip'] = {'spot': getattr(bot_of(io), 'last_pos', None), 'at': io.now(), 'done': False, 'back': None}
     try:
         how = await _town_trip(io, ex, state, t, shop, record, held)
     except BaseException:   # cut by a death, a relog or the watch: the bot goes on from elsewhere, without a trip
@@ -3655,20 +3654,16 @@ def stuck_due(watch, marks, now, stuck=STORY_STUCK):
 
 
 def trip_back(trip, spot):
-    """True when the bot is where the trip to the shop began, or at its target by another way"""
-    return any(p and spot and spot[2] == p[2] and cheb(spot, p) <= HELD_TILES for p in (trip['spot'], trip.get('to')))
+    """True when the bot is where the trip to the shop began"""
+    return bool(trip['spot'] and spot) and spot[2] == trip['spot'][2] and cheb(spot, trip['spot']) <= HELD_TILES
 
 
 def progress_due(state, watch, marks, now, stuck=STORY_STUCK):
     """O1326: (stuck_due, held_due, since when) of a story bot. A trip to the shop (town_trip) and the way back to the spot it left are no progress
     toward the target: the clocks of the spot stop when it leaves and go on when it is back, else the same trip over and over kept a walk alive for
     good. The trip has clocks of its own, and one of TRIP_MOST seconds ends the walk whatever happened on it. A level on the trip counts for
-    the spot once it is back (a level between two trips is progress; without a trip it is none for held_due); a kill credit after the shop ends it"""
+    the spot once it is back (a level between two trips is progress; without a trip it is none for held_due), and one after the shop ends the trip"""
     trip, old = state.get('trip'), watch.get('trip')
-    for one, until in ((old, (trip or {}).get('at', now)), (trip, now)):   # the longest trip first: a return after it does not undo it
-        if one and (one['back'] or until) - one['at'] >= TRIP_MOST:
-            watch['long'] = True
-            return False, True, one['at']
     if trip is not old:
         if old:
             _trip_over(watch, old, old['back'] or (trip or {}).get('at', now), marks)
@@ -3676,11 +3671,16 @@ def progress_due(state, watch, marks, now, stuck=STORY_STUCK):
             _trip_gain(watch, marks)
             watch.update(trip=trip, gains=marks, away={})
     if trip:
-        gains = watch['gains']
-        over = marks[0] != gains[0] or trip['done'] and (trip['back'] is not None or not trip['spot'] or trip_back(trip, marks[2]) or marks[3] > gains[3])
-        if not over:
+        old = watch['gains']
+        if marks[0] != old[0] or trip['done'] and ((marks[1] or 0) > (old[1] or 0) or marks[3] > old[3]):
+            _trip_over(watch, trip, now, marks)
+        elif trip['done'] and (trip['back'] is not None or not trip['spot'] or trip_back(trip, marks[2])):
+            _trip_over(watch, trip, now if trip['back'] is None else trip['back'], marks)
+        else:
+            if now - trip['at'] >= TRIP_MOST:
+                watch['long'] = True
+                return False, True, trip['at']
             return _clocks(watch['away'], marks, now, state, stuck)
-        _trip_over(watch, trip, now if trip['back'] is None else trip['back'], marks)
         state['trip'] = None
     return _clocks(watch, marks, now, state, stuck)
 
