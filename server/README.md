@@ -22783,7 +22783,9 @@ price for them: the Loot Buyer, the base NPC shops and the Auto Seller alike. Dr
 the full price as `sell_full` and `sell` is the factor of it (`--check` names the rows to change after a new factor).
 `tools/gen_item_prices_test.py` fails when a base is left out. Calculated, not measured in play: a player who sells
 everything up to Rare earns about 1.2 to 1.6 times the curve between levels 20 and 2500 (before: 4 to 9 times). Pending:
-count the class loot rows in `loot_bands.py` / `loot_model.lua` so CI watches the curve.
+count the class loot rows in `loot_bands.py` / `loot_model.lua` so CI watches the curve. Without the class loot rows, the stock
+drops alone now sit 13% to 22% under the curve between levels 40 and 500 (`loot_model.lua --income --table-prices`,
+which the Forge economy test compares with); `loot_model.lua --check` still reads the older price column.
 
 **The table** (`data/lib/chaos_item_prices_data.lua`, generated, committed; the same plain prices in
 `data/scripts/chaos/sell_prices.lua` for the Auto Seller). `python3 -I server/tools/gen_item_prices.py` writes both,
