@@ -110,29 +110,28 @@ for _, kind in ipairs({"item", "storage", "gold"}) do
 	dofile(DATA .. "/npc/scripts/" .. kind .. ".lua")
 	window = nil talk(5) is(type(window), "table", kind .. ": the window opens")
 
-	-- a sale: what the player has, what it has not, more than it has, what the shop does not take
+	-- the sales
 	with({[7] = 3}, 10) is(sell(7, 2), true, kind .. ": sold") same(kind .. " sale", {[7] = 1}, 10 + 2 * sellPrice)
 	is(texts[1]:find("Sold 2x wand for " .. 2 * sellPrice, 1, true) ~= nil, true, kind .. ": said: " .. tostring(texts[1]))
-	is(sell(7, 2), false, kind .. ": more than carried") same(kind .. " more than carried", {[7] = 1}, 10 + 2 * sellPrice)
-	with({}, 10) is(sell(7, 1), false, kind .. ": not carried") same(kind .. " not carried", {[7] = 0}, 10)
-	with({[99] = 5}, 10) is(sell(99, 1), false, kind .. ": not on the list") same(kind .. " not on the list", {[99] = 5}, 10)
+	is(sell(7, 2), false, kind .. ": sale 2") same(kind .. " sale 2", {[7] = 1}, 10 + 2 * sellPrice)
+	with({}, 10) is(sell(7, 1), false, kind .. ": sale 3") same(kind .. " sale 3", {[7] = 0}, 10)
+	with({[99] = 5}, 10) is(sell(99, 1), false, kind .. ": sale 4") same(kind .. " sale 4", {[99] = 5}, 10)
 	local unsold = kind == "gold" and 11 or 9
-	with({[unsold] = 5}, 10) is(sell(unsold, 1), false, kind .. ": no price") same(kind .. " no price", {[unsold] = 5}, 10)
+	with({[unsold] = 5}, 10) is(sell(unsold, 1), false, kind .. ": sale 5") same(kind .. " sale 5", {[unsold] = 5}, 10)
 	for i = 1, 11 do
-		with({[7] = 200}, 1e6) is(sell(7, ODD[i]), false, kind .. ": odd amount " .. tostring(ODD[i])) same(kind .. " odd sale", {[7] = 200}, 1e6)
-		with({}, 1e6) is(buy(7, ODD[i]), false, kind .. ": odd purchase " .. tostring(ODD[i])) same(kind .. " odd purchase", {[7] = 0}, 1e6)
+		with({[7] = 200}, 1e6) is(sell(7, ODD[i]), false, kind .. ": sale 6, " .. tostring(ODD[i])) same(kind .. " sale 6", {[7] = 200}, 1e6)
+		with({}, 1e6) is(buy(7, ODD[i]), false, kind .. ": purchase 6, " .. tostring(ODD[i])) same(kind .. " purchase 6", {[7] = 0}, 1e6)
 	end
-	-- the removal says no although the item is there
-	with({[7] = 3}, 10) REFUSE = true is(sell(7, 1), false, kind .. ": removal refused") REFUSE = false same(kind .. " removal refused", {[7] = 3}, 10)
+	with({[7] = 3}, 10) REFUSE = true is(sell(7, 1), false, kind .. ": sale 7") REFUSE = false same(kind .. " sale 7", {[7] = 3}, 10)
 
-	-- a purchase: enough for one is not enough for all
+	-- the purchases
 	with({}, 10 * buyPrice) is(buy(7, 10), true, kind .. ": bought") same(kind .. " purchase", {[7] = 10}, 0)
-	with({}, buyPrice) is(buy(7, 100), false, kind .. ": money for one") same(kind .. " money for one", {[7] = 0}, buyPrice)
-	with({}, buyPrice) is(buy(7, 100, true, true), false, kind .. ": in backpacks") same(kind .. " in backpacks", {[7] = 0}, buyPrice)
-	with({}, 0) is(buy(7, 1), false, kind .. ": no money") same(kind .. " no money", {[7] = 0}, 0)
-	with({}, 1e6) is(buy(99, 1), false, kind .. ": not sold here") same(kind .. " not sold here", {[99] = 0}, 1e6)
-	if kind ~= "gold" then with({}, 1e6) is(buy(10, 1), false, kind .. ": only bought here") same(kind .. " only bought here", {[10] = 0}, 1e6) end
-	if kind ~= "storage" then with({}, 1e6) REFUSE = true is(buy(7, 1), false, kind .. ": charge refused") REFUSE = false same(kind .. " charge refused", {[7] = 0}, 1e6) end
+	with({}, buyPrice) is(buy(7, 100), false, kind .. ": purchase 2") same(kind .. " purchase 2", {[7] = 0}, buyPrice)
+	with({}, buyPrice) is(buy(7, 100, true, true), false, kind .. ": purchase 3") same(kind .. " purchase 3", {[7] = 0}, buyPrice)
+	with({}, 0) is(buy(7, 1), false, kind .. ": purchase 4") same(kind .. " purchase 4", {[7] = 0}, 0)
+	with({}, 1e6) is(buy(99, 1), false, kind .. ": purchase 5") same(kind .. " purchase 5", {[99] = 0}, 1e6)
+	if kind ~= "gold" then with({}, 1e6) is(buy(10, 1), false, kind .. ": purchase 7") same(kind .. " purchase 7", {[10] = 0}, 1e6) end
+	if kind ~= "storage" then with({}, 1e6) REFUSE = true is(buy(7, 1), false, kind .. ": purchase 8") REFUSE = false same(kind .. " purchase 8", {[7] = 0}, 1e6) end
 	-- room and capacity
 	with({}, 1e6, {room = 4}) is(buy(7, 5), false, kind .. ": no room") same(kind .. " no room", {[7] = 0}, 1e6)
 	is(buy(7, 4), true, kind .. ": room for four") same(kind .. " room for four", {[7] = 4}, 1e6 - 4 * buyPrice)
