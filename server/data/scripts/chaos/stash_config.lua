@@ -227,6 +227,7 @@ return {
 		inboxPz = "You can collect your inbox only in a protection zone.",
 		inboxDone = "Inbox: %d item(s) into your stash, %d into your backpack, %d stay in the inbox (%s).",
 		inboxNone = "Nothing from the inbox could be moved.",
+		inboxNoBag = "You are not wearing a backpack: %d item(s) stay in the inbox. Put one on and press Inbox again.",
 		inboxMore = "More inbox items wait: collect again.",
 		-- delivery of market purchases (market.lua MK.deliver -> ChaosStash.deliverItem)
 		deliveredStash = "in your stash",

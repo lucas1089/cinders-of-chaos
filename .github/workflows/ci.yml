@@ -2660,6 +2660,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/shop_item_look_patch_test.py
 
+      - name: An item leaves the inbox without an open locker (server src-patch 0119, O1316; live-pair runs the real function)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/inbox_move_patch_test.py
+
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/missile_art_patch_test.py
@@ -4573,6 +4577,7 @@ jobs:
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/forced_logout_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/lost_transaction_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/shop_item_look_patch_test.py
+          SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/inbox_move_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/melee_skill_engine_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/login_tail_patch_test.py
           SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/pair_key_limit_patch_test.py

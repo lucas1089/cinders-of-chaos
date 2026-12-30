@@ -1901,7 +1901,8 @@ function S.collectInbox(player)
 		stowed, skipped = depositList(player, items, {source = "inbox", restoreTo = box})
 	end
 	toStash = #stowed
-	-- what did not go into the stash (no room, a container, a refused item) goes to the backpack when it fits
+	-- what did not go into the stash (no room, a container, a refused item) goes to the backpack. The item itself moves, whatever
+	-- the backpack's size and the capacity (moveTo's default flags); out of an inbox without an open locker: src-patch 0119
 	local taken = {}
 	for _, st in ipairs(stowed) do
 		taken[st.ref or 0] = true
@@ -1923,11 +1924,15 @@ function S.collectInbox(player)
 			left = left + 1
 		end
 	end
-	if toStash + toBag == 0 then
-		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNone))
-	else
+	local noBag = not backpack and #rest > 0 -- O1316: what the stash refuses has nowhere to go
+	if toStash + toBag > 0 then
 		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxDone, toStash, toBag, left,
-			left > 0 and Chaos.t(player, M.inboxMore) or "-"))
+			left > (noBag and #rest or 0) and Chaos.t(player, M.inboxMore) or "-"))
+	elseif not noBag then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNone))
+	end
+	if noBag then
+		player:sendTextMessage(MESSAGE_INFO_DESCR, Chaos.t(player, M.inboxNoBag, #rest))
 	end
 	S.sendItems(player)
 	return {stash = toStash, backpack = toBag, left = left}

@@ -2097,6 +2097,36 @@ local function o316()
 	req(p7, {make = "CollectInbox"})
 	has(lastText(p7), "empty", "an empty inbox says so")
 	eq(S.inboxCount(p7), 0, "the count")
+	-- O1316: what the stash refuses goes to the backpack as it is, and stays in the inbox when it cannot
+	local function flaskOf()
+		local it = newItem(2400)
+		it:setCustomAttribute("chaos_storebound", 1) it:setCustomAttribute("chaos_locked", 2) it:setCustomAttribute("chaos_rarity", 4)
+		inbox7.children[#inbox7.children + 1], it.parent = it, inbox7
+		return it
+	end
+	local flask, bag7, rows7 = flaskOf(), p7.bp(), activeRows(322)
+	req(p7, {make = "CollectInbox"}) req(p7, {make = "CollectInbox"}) -- pressed twice
+	eq(#inbox7.children, 0, "the bound item left the inbox") eq(#bag7.children, 2, "once into the backpack")
+	eq(bag7.children[2], flask, "the item itself, no copy") eq(activeRows(322), rows7, "not into the stash")
+	eq(table.concat({flask.custom.chaos_storebound, flask.custom.chaos_locked, flask.custom.chaos_rarity}, ","), "1,2,4", "with all it had")
+	local moveTo = Items.moveTo
+	Items.moveTo = function() return false end -- the engine refuses
+	flask = flaskOf()
+	req(p7, {make = "CollectInbox"})
+	eq(inbox7.children[1], flask, "a refused move: still in the inbox") eq(#bag7.children, 2, "and nowhere else")
+	has(lastText(p7), "Nothing from the inbox could be moved", "and says so")
+	Items.moveTo = moveTo
+	p7.slots[CONST_SLOT_BACKPACK] = nil
+	req(p7, {make = "CollectInbox"})
+	eq(inbox7.children[1], flask, "no backpack: still in the inbox")
+	has(lastText(p7), "You are not wearing a backpack: 1 item(s) stay in the inbox", "and the reason")
+	inbox7.children[2] = newItem(2472) inbox7.children[2].parent = inbox7
+	req(p7, {make = "CollectInbox"})
+	eq(#inbox7.children, 1, "no backpack: what the stash takes still goes there") eq(activeRows(322), rows7 + 1, "one more row")
+	has(lastText(p7), "You are not wearing a backpack: 1 item(s)", "the rest is told")
+	p7.slots[CONST_SLOT_BACKPACK] = bag7
+	req(p7, {make = "CollectInbox"})
+	eq(#inbox7.children, 0, "a backpack again: it comes") eq(bag7.children[3], flask, "the same item")
 
 	end
 	do
