@@ -261,6 +261,10 @@ function ItemType(id)
 		isStackable = function() return id == 7618 or id == 7620 end}
 end
 
+-- a bag as the engine counts it: `locked` items (the Everfull flasks) only with the third argument (src-patches/0009)
+local function bagCount(held, locked)
+	return function(_, id, _, includeLocked) return (not (locked or {})[id] or includeLocked == true) and held[id] or 0 end
+end
 local byId = {}
 local function creature(id, name, opts)
 	opts = opts or {}
@@ -602,6 +606,7 @@ do
 				ChaosPotions.amount(d, d, "mana", 3, 0, 1)
 				eq(table.concat(got, " "), "health10nil mana20nil mana301", "the server's own arguments")
 				eq(T.purse["Tester Drinker"].flask.health .. "," .. T.purse["Tester Drinker"].flask.mana, "0,1", "only the Everfull is counted")
+				eq(T.purseTold(d).bought.health .. "," .. T.purseTold(d).bought.mana, "1,1", "and the bought ones apart")
 				ChaosPotions, T.purseWatched = oldPotions, oldWatched
 			end
 			-- the 150th kill and a piece the server cannot make, or refuses to put on: one failure, no second try. `lua tests/tester_helper_test.lua unique`
@@ -761,7 +766,7 @@ do
 	ChaosPotionsConfig = {everfull = {{id = 60901, line = "mana", tier = 1, level = 1}}}
 	function st:getMana() return 40 end
 	function st:getMaxMana() return 900 end
-	function st:getItemCount(id) return ({[7618] = 12, [7620] = 3, [60901] = 1})[id] or 0 end
+	st.getItemCount = bagCount({[7618] = 12, [7620] = 3, [60901] = 1}, {[60901] = true})
 	st.slots = {[CONST_SLOT_ARMOR] = {getId = function() return 2463 end}}
 	T.hits[st.id] = nil
 	st.health = 180
@@ -2345,10 +2350,36 @@ do
 	check(HELPER_VERSION >= 78, "the helper is version 78 or later (stock potion tiers)")
 	local savedIT = ItemType
 	ItemType = function(id) return {getClientId = function() return id + 100000 end} end
-	t5.getItemCount = function(_, id) return id == 32086 and 1 or 0 end
+	t5.getItemCount = bagCount({[32086] = 1}, {[32086] = true})
 	talks["!tester"].onSay(t5, "!tester", "info #12")
 	check(last(t5):find('"mana":' .. (32086 + 100000), 1, true) and last(t5):find('"health":0', 1, true),
 		"O823: info: the mana flask it carries, no health potion it does not carry: " .. last(t5))
+	-- O1311: run 52664176438: the flasks are locked, as in the game. A story bot drinks what it bought, then the flask
+	do
+		local getenv, story = os.getenv, true
+		os.getenv = function(k) if story then return ({LT_MODE = "worldwalk", LT_ONLY = "story"})[k] end end
+		local held, lock = {[7618] = 3, [7620] = 0, [32085] = 1, [32086] = 1}, {[32085] = true, [32086] = true}
+		local function drinks(n)
+			t5.getItemCount = bagCount(held, lock)
+			talks["!tester"].onSay(t5, "!tester", "info #" .. n)
+			return tonumber(last(t5):match('"health":(%d+)')) - 100000, tonumber(last(t5):match('"mana":(%d+)')) - 100000
+		end
+		eq(table.concat({drinks(120)}, ","), "7618,32086", "story: the bought health potion, the mana flask")
+		held[7618] = 0
+		eq(table.concat({drinks(121)}, ","), "32085,32086", "story: both flasks once nothing bought is left")
+		held[7618], held[7620] = 9, 9
+		eq(table.concat({drinks(122)}, ","), "7618,7620", "story: bought again, off the flask")
+		story = false
+		eq(table.concat({drinks(123)}, ","), "7618,7620", "every other run: its stock before the kit's weaker flask, as until now")
+		held[7618], held[7620] = 0, 0
+		eq(table.concat({drinks(124)}, ","), "32085,32086", "every other run: the flask before nothing")
+		-- the stock the shop trips count is the bought one alone
+		held[7618] = 4
+		t5.getFreeCapacity = function() return 0 end
+		talks["!tester"].onSay(t5, "!tester", "count 7618 7620 #125")
+		check(last(t5):find('"id":7618,"n":4', 1, true) and last(t5):find('"id":7620,"n":0', 1, true), "count: the flask is no bought potion: " .. last(t5))
+		os.getenv = getenv
+	end
 	ItemType, t5.getItemCount = savedIT, nil
 	-- v59: info names the nearest monster in view (the monster bar's query asks for one), never a summon or another floor
 	local savedSpect = Game.getSpectators

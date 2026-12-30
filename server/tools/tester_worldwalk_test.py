@@ -2218,7 +2218,7 @@ try:
     eq(W.login_line('Tester Aa', 'Warrior', 15, {'id': 8602, 'name': 'jagged sword'}, None, True)[1], False, 'a helper that tells nothing still fails')
     ok(W.own_text(W.own_books(_c)).startswith('loot filter: Autoloot for every item, set by the bot; '), 'the report names the filter of the run')
     eq([(b['at'], b['until'], b['gold']) for b in _b['broke']], [(100, 160, 10)], 'one time without potion and gold, from its first read to the next potion')
-    ok('Everfull drinks: 7 health, 2 mana. 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
+    ok('Everfull drinks: 7 health, 2 mana; bought potions drunk: 0 health, 0 mana (counted by the server). 1 time(s) without a potion and without gold; level 60, 60 s' in W.own_text(_b), W.own_text(_b))
 finally:
     W.OWN_GOLD[0] = W.OWN_LOOT[0] = False
 eq(W.own_books(SimpleNamespace()), None, 'a helper without the purse: no books')
@@ -2487,6 +2487,21 @@ pr.helper['info']['potions']['health'] = 0
 eq(W.health_potions_left(pio), 10, 'a 0 potion id (O823: one stack ran out, `info` asked again) is no false 0 left')
 pr.helper['info']['potions']['health'] = 38645
 eq(W.health_potions_left(pio), None, 'an Everfull flask (client id 38645): the bag count says nothing')
+pr.args = SimpleNamespace(only='story', foot_campaign=True)
+eq(W.health_potions_left(pio), 10, 'O1311: a story bot on the flask: what is left of the bought ones, the flask hides no empty stock')
+_asks = []
+
+
+async def _pr_asked(command, kind, wait):
+    _asks.append(kind)
+    return {'n': [{'id': 7618, 'n': _asks_n}, {'id': 7620, 'n': 0}]} if kind == 'count' else None
+_pr_answers, pio.helper = pio.helper, _pr_asked
+for _asks_n, _want in ((0, ['count']), (40, ['count', 'info'])):
+    del _asks[:]
+    asyncio.run(W.potion_stock(pio, {}, 'x'))
+    eq(_asks, _want, 'O1311: on the flask, %d bought in the bag: the helper is asked which to drink only when there is one' % _asks_n)
+pio.helper = _pr_answers
+del pr.args
 pr.helper['info']['potions']['health'] = 266
 pr.helper_answers = [{'n': [{'id': 7618, 'n': 30}, {'id': 7588, 'n': 50}, {'id': 7620, 'n': 9}]}]
 eq(asyncio.run(W.potion_stock(pio, {}, 'x')), (80, 9), 'PR #816 review: the bag read sums every health potion tier')
@@ -3658,6 +3673,18 @@ try:
             _tells(3160.0, 'foes', {'foes': [{'name': 'Infernal Phantom', 'dist': 1, 'onMe': True}]})
             _tells(3160.5, 'info', {'pos': [41000, 41000, 7], 'potions': {'health': 266}})   # a waypoint ride, no flee
             eq(_late(3161.0, 7, 77), 0, 'a teleport that is no flee: the look from before it does not count either')
+            # O1311, run 52664176438: the bought potions gone, the flask named: it drinks it, by its client id, and the stock stays empty
+            _again()
+            _flask, _out, _was = sorted(W.EVERFULL_CLIENT_IDS)[0], [], dict(_kb.tally)
+            _kb.conn, _conn0 = SimpleNamespace(send=_out.append), _kb.conn
+            _kb.cid, _cid0 = 77, _kb.cid
+            _kb.helper = {'info': {'potions': {'health': _flask, 'health_level': 0}}}
+            _kb.ready.update(flee=9999, potion=0, heal=9999)
+            _late(3200.0, 0, 40)
+            eq([_T.struct.unpack('<H', b[6:8])[0] for b in _out if b[:1] == b'\x84'], [_flask], 'the flask is the item it uses')
+            eq((_kb.tally.get('flask:health', 0) - _was.get('flask:health', 0), _tally() - _was.get('potion:health', 0)), (1, 0), 'a sip of the flask is no bought potion')
+            eq(W.health_potions_left(_kb), 0, 'and the bought stock still reads empty')
+            _kb.conn, _kb.cid = _conn0, _cid0
         finally:
             _T.time.monotonic = _real
     finally:

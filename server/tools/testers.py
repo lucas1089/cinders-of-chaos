@@ -4152,8 +4152,12 @@ class TesterBot(LT.Bot):
         """O695: one more of `kind` in the bot's tally: cast:attack / cast:heal / cast:support / potion:health / potion:mana, refused:<kind of TC.FAILURES>,
         beat:no_spell (a beat the rotation had no ready spell it could pay), beat:held (an attack held for a heal). Cheap, always on, TEST ONLY bots"""
         self.tally[kind] = self.tally.get(kind, 0) + n
-        if kind == 'potion:health':
+        if kind in ('potion:health', 'flask:health'):
             self.drinks = TC.drink_push(getattr(self, 'drinks', None), time.monotonic())   # O1300
+
+    def drank(self, line):
+        """one drink of `line`: 'potion:' a bought one, 'flask:' the story bot's Everfull, so that its sips are not taken off the bought stock"""
+        self.tally_count(('flask:' if TWW.story_run(self) and TWW.on_flask(self, line) else 'potion:') + line)
 
     def keep_alive(self, now):
         """heal by spell under 60 %, by potion (hotkey: use with creature at 0xFFFF on its own id) under 40 %; under
@@ -4251,7 +4255,7 @@ class TesterBot(LT.Bot):
         if story and TWW.OWN_GOLD[0]:
             self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
-        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, (getattr(self, 'tally', None) or {}).get('potion:health', 0)
+        due, drunk = self.health < mark and self.ready.get('potion', 0) <= now, sum((getattr(self, 'tally', None) or {}).get(k, 0) for k in ('potion:health', 'flask:health'))
         if not mana_first and due and self.cid:
             pot = (self.helper.get('info') or {}).get('potions', {}).get('health')
             if pot:
@@ -4259,14 +4263,14 @@ class TesterBot(LT.Bot):
                                + struct.pack('<I', self.cid))
                 self.ready['potion'] = now + 1.1
                 self.mark_act('health potion')
-                self.tally_count('potion:health')
+                self.drank('health')
                 if story:
-                    self.results.log(self, 'do', 'health potion at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
+                    self.results.log(self, 'do', ('health flask' if TWW.on_flask(self, 'health') else 'health potion') + ' at %d %% health, %d %% mana' % (self.health, 100 * (self.mana or 0) // max(1, self.mana_max or 1)))
                 self.results.behaviour('potion', 'tried')
                 self.pend('potion', now)
                 self.last_potion = 'health'
         if story and on:   # O1266: how long its health is under the potion mark, and a potion that was ready and not drunk (pack_push)
-            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) == drunk)):
+            for kind, n in (('beat:foes', 1), ('beat:low', self.health < mark), ('beat:unfed', due and self.tally.get('potion:health', 0) + self.tally.get('flask:health', 0) == drunk)):
                 self.tally_count(kind, int(n))
         role, fight = self.mana_role(), self.in_fight(now)   # O1009: the mana rules of the class role, in a fight or out of one
         pot = (self.helper.get('info') or {}).get('potions', {}).get('mana')
@@ -4287,8 +4291,8 @@ class TesterBot(LT.Bot):
             self.ready['potion'] = now + 1.1
             self.last_potion = 'mana'   # O802: its speech is not the health potion's
             self.mark_act('mana potion')
-            self.tally_count('potion:mana')
-            self.results.log(self, 'do', 'mana potion at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
+            self.drank('mana')
+            self.results.log(self, 'do', ('mana flask' if story and TWW.on_flask(self, 'mana') else 'mana potion') + ' at %d %% mana, %d %% health' % (100 * self.mana // max(1, self.mana_max), self.health))
         if self.stay:   # a check or the keystone scenario holds the bot (a boss fight sets its own heals): the old last-resort rule, and a
             # shield bot leaves on its mana as in free play (O983: three check deaths of live run 8 with the shield drained)
             # O1009: on mana only in a fight (the live world walk fled every 30 s from the temple at full health on its mana)
@@ -11419,7 +11423,8 @@ def worldwalk_end(bots, results):
         # run 50965396987: the story's deaths beside every death of the session, the bag's full refusals and the potion use packets
         tally = getattr(bot, 'tally', None) or {}
         extra = {'deaths_session': getattr(bot, 'deaths_total', deaths), 'room_fails': getattr(bot, 'room_fails_total', 0),
-                 'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)]} if bot is not None else None
+                 'potions_sent': [tally.get('potion:health', 0), tally.get('potion:mana', 0)],
+                 'flask_sent': [tally.get('flask:health', 0), tally.get('flask:mana', 0)]} if bot is not None else None
         if extra is not None and mine['region']['id'] == 'story':
             extra['class'] = getattr(bot, 'cls', None)
             extra['end_stock'] = TWW.own_stock(bot) if TWW.OWN_GOLD[0] else getattr(bot, 'stock_seen', None)   # O1266: {hp, mp, gold} at its last look, seconds before the end

@@ -874,13 +874,15 @@ def pack_push(rec, now, on, taken, tally, foes=(), view=None, peak=None, log=Non
     record, the line of the minute that ended or None). `foes`: the monsters on it, their tiles are kept at the peak. `view`: the helper's answer, for the share of
     the beats among monsters with the mana shield up and slowed. `peak`: the damage a second of FLEE_RATE_WINDOW, `log`: fight_push (minute_text).
     The run above had no count between two retreats, so the start of its pack is not known"""
-    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana', 'beat:foes', 'beat:low', 'beat:unfed')
+    kinds = ('cast:area', 'cast:attack', 'cast:cure', 'potion:health', 'potion:mana', 'flask:health', 'flask:mana', 'beat:foes', 'beat:low', 'beat:unfed')
     line = None
     if rec is not None and now - rec['at'] >= 60.0:
         used = {k: tally.get(k, 0) - rec['tally'].get(k, 0) for k in kinds}
         if rec['on']:
             line = 'pack minute: at most %d on it, at most %s damage/s; area casts %d of %d, %d cures, potions %d health, %d mana' % (
                 rec['on'], rec['taken'], used['cast:area'], used['cast:attack'], used['cast:cure'], used['potion:health'], used['potion:mana'])
+            if used['flask:health'] or used['flask:mana']:
+                line += ', Everfull %d health, %d mana' % (used['flask:health'], used['flask:mana'])
             if peak is not None:
                 line += minute_text(rec['sums'], log, rec['peak'])
             if rec.get('beats'):

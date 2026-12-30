@@ -358,7 +358,7 @@ class Report(unittest.TestCase):
         done = {'acts': [2, 2], 'planned': 2, 'ok': 2, 'fail': 0, 'deaths': 0, 'retries': 1, 'stuck': 0, 'outcome': 'done', 'level': 90,
                 'done': True, 'last': {'key': 'act:b:boss', 'result': 'ok', 'reason': ''}}
         stuck = dict(done, ok=1, fail=1, stuck=1, deaths=1, deaths_session=3, room_fails=7, potions={'used': [12, 40], 'open': True},
-                     potions_sent=[15, 44], outcome='stuck', done=False,
+                     potions_sent=[15, 44], flask_sent=[7, 9], outcome='stuck', done=False,
                      last={'key': 'act:b:kill:z', 'result': 'fail', 'reason': 'stuck: no progress in 15 min at 1,2,7'})
         a2 = job('act-2', 2, {'Tester Aka': done, 'Tester Bel': stuck}, log)
         a3 = job('act-3', 3, {'Tester Cor': dict(done, acts=[3, 3], deaths_session=None)}, log, deaths_session=4)
@@ -372,7 +372,7 @@ class Report(unittest.TestCase):
         self.assertEqual(LR.main(['merge', '--out', out, a2, a3, missing]), 0)
         m = json.loads(read(os.path.join(out, 'campaign-matrix-report.json')))
         self.assertEqual(m['totals'], {'bots': 3, 'done': 2, 'deaths': 1, 'deaths_session': 3, 'stuck': 1, 'jobs': 3})
-        self.assertIn('| 3 | 7 | at least 12 health, 40 mana; 15 / 44 sent |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
+        self.assertIn('| 3 | 7 | at least 12 health, 40 mana; 15 / 44 sent; Everfull 7 / 9 sent |', md)   # run 50965396987: the session's deaths, the bag refusals, the net potions
         by = {a['act']: a for a in m['acts']}
         self.assertEqual((by[2]['bots'], by[2]['done'], by[2]['rate'], by[3]['rate']), (2, 1, 0.5, 1.0))
         self.assertEqual(by['act-4']['missing'], 'no report')

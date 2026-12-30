@@ -271,6 +271,17 @@ def everfull_client_ids(path=os.path.join(os.path.dirname(os.path.abspath(__file
 
 
 EVERFULL_CLIENT_IDS = everfull_client_ids()
+
+
+def on_flask(bot, line):
+    """True while the bot drinks the Everfull flask of `line` ('health' or 'mana'): `info` named its client id"""
+    helper = getattr(bot, 'helper', None)
+    return (((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}).get(line) in EVERFULL_CLIENT_IDS
+
+
+def story_run(bot):
+    args = getattr(bot, 'args', None)
+    return getattr(args, 'only', None) == 'story' and bool(getattr(args, 'foot_campaign', False))
 # O1050: the Gambler of the act's town, with the story bot's own gold (no grant).
 # Live run 49931214440: a level 43 Mystic in its level 8 gear lost 35 % mana to
 # one charger hit. The slots that give the most armour go first.
@@ -1314,7 +1325,7 @@ def own_books(bot):
     npc = getattr(bot, 'own_npc', None) or {}
     out = {'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
-           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
+           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
         if name in ('autoloot', 'autosell'):
@@ -1347,16 +1358,16 @@ def own_books(bot):
 
 def own_text(b):
     """own_books as the reports print it"""
-    flask, doses = b.get('flask') or {}, b.get('doses') or [0, 0]
+    flask, bought, doses = b.get('flask') or {}, b.get('bought') or {}, b.get('doses') or [0, 0]
     rows = b.get('broke') or []
     broke = '%d time(s) without a potion and without gold' % len(rows) + ''.join(
         '; level %s%s' % (r.get('level'), ', %d s' % (r['until'] - r['at']) if r.get('until') is not None else ', to the end') for r in rows[:6])
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
     return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
-            'left %d%s%s. Everfull drinks: %d health, %d mana. %s. %sPieces sold for more than 5,000: %s. %s') % (
+            'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
-        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
+        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND)
 
 
@@ -2230,12 +2241,13 @@ def supplies_low(io):
 
 def health_potions_left(io):
     """the health potions (every tier of POTION_TIERS the level drinks) of the bot's last bag read (potion_stock) less those drunk since; None unknown,
-    or while the bot drinks an Everfull flask (its client id, EVERFULL_CLIENT_IDS: `info` gives client ids). A 0 potion id is no 0 left: O823 sets it when one stack ran out and asks
+    or while the bot drinks an Everfull flask (its client id, EVERFULL_CLIENT_IDS: `info` gives client ids) outside the story: a story bot drinks the
+    bought ones first (H.storyPotion), so on the flask what is left of them is what counts, and its sips have a tally of their own (testers.py drank). A 0 potion id is no 0 left: O823 sets it when one stack ran out and asks
     `info` again (a weaker tier may be in the bag). testers.py keep_alive flees on it in a fight (tester_core.foot_last_flee)"""
     bot = bot_of(io)
     helper = getattr(bot, 'helper', None)
     pots = ((helper.get('info') or {}).get('potions') if isinstance(helper, dict) else None) or {}
-    if pots.get('health') in EVERFULL_CLIENT_IDS:
+    if pots.get('health') in EVERFULL_CLIENT_IDS and not story_run(bot):
         return None
     read = getattr(bot, 'potion_read', None)
     if not read:
@@ -2333,7 +2345,10 @@ async def potion_stock(io, record, stage):
         bot.own_read = health, mana, tally.get('potion:health', 0), tally.get('potion:mana', 0)   # testers.py own_flask
         own_note(bot, (health, mana), bot.purse_now, io.now())
     bot.potion_read = (health, (getattr(bot, 'tally', None) or {}).get('potion:health', 0))   # health_potions_left
-    return health, sum(counts.get(i, 0) for i in ids['mana'])
+    held = health, sum(counts.get(i, 0) for i in ids['mana'])
+    if story_run(bot) and any(n > 0 and on_flask(bot, line) for line, n in zip(('health', 'mana'), held)):
+        await io.helper('info', 'info', ANSWER)   # bought since the flask took over: the bought ones again
+    return held
 
 
 def story_health(bot, held):

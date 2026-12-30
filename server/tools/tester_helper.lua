@@ -266,6 +266,13 @@ function T.kitNow(player)
 	return {act = kit.act, why = kit.why, rows = rows}
 end
 
+-- how many of an item the player carries, a locked one too: the Everfull flasks are locked, and engine patch 0009 leaves a locked item out of
+-- getItemCount without the third argument. Run 52664176438: the Act I bots never saw their flasks, and drank nothing once the bought potions were gone
+function T.carried(player, id)
+	local ok, n = pcall(function() return player:getItemCount(id, -1, true) end)
+	return ok and tonumber(n) or 0
+end
+
 local function info(player)
 	local voc = player:getVocation()
 	local data = {cid = player:getId(), level = player:getLevel(), voc = voc and voc:getId() or nil, pos = posOf(player:getPosition()), -- O685: the class changes in a run (ascension)
@@ -281,9 +288,12 @@ local function info(player)
 	for line, stock in pairs(H.STOCK_POTIONS) do
 		local id
 		if H.storyWalk() then
-			id = H.storyPotion(line, ever, count, player:getLevel(), stock)
+			id = H.storyPotion(line, ever, function(i) return T.carried(player, i) end, player:getLevel(), stock)
 		else
 			id = H.pickPotion(line, H.riftCombatOnly() and {} or ever, count, player:getLevel(), stock)
+			if not id and not H.riftCombatOnly() then -- the kit's own locked flask is weaker than a stock potion of the level: the last resort
+				id = H.pickPotion(line, ever, function(i) return T.carried(player, i) end, player:getLevel(), nil)
+			end
 		end
 		local it = id and ItemType(id)
 		data.potions[line] = it and it:getClientId() or 0
@@ -1039,12 +1049,12 @@ local function giveFlasks(player, levelled)
 	local flasks, flaskWhy = {}, {}
 	for line, e in pairs(tierPotions()) do
 		if not levelled or (tonumber(e.level) or 0) <= player:getLevel() then
-			local okC, n = pcall(function() return player:getItemCount(e.id) end)
+			local okC, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
 			local added
 			if okC and (n or 0) == 0 then
 				local okA, got = pcall(function() return player:addItem(e.id, 1) end)
 				added = okA and got ~= nil and got ~= false
-				okC, n = pcall(function() return player:getItemCount(e.id) end)
+				okC, n = pcall(function() return player:getItemCount(e.id, -1, true) end)
 			end
 			if okC and (n or 0) > 0 then
 				local it = ItemType(e.id)
@@ -5706,7 +5716,7 @@ function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS}
 	T.watchKills()
 	if T.purseWatched or not (ChaosPotions and ChaosPotions.amount) then
 		return
@@ -5715,8 +5725,9 @@ function T.purseOpen(player)
 	local amount = ChaosPotions.amount -- called once a line of every drink the server allowed; only the Everfull's names its tier (potions.lua)
 	function ChaosPotions.amount(who, target, kind, roll, level, tier, ...)
 		local p = T.purse[who:getName()]
-		if p and p.flask[kind] and tier then
-			p.flask[kind] = p.flask[kind] + 1
+		local row = p and (tier and p.flask or p.bought)
+		if row and row[kind] then
+			row[kind] = row[kind] + 1
 		end
 		return amount(who, target, kind, roll, level, tier, ...)
 	end
@@ -5777,7 +5788,7 @@ function T.purseTold(player)
 	end
 	local out = H.stockRow(function(id) return player:getItemCount(id) end, T.storyPotions.health, T.storyPotions.mana, player:getMoney() + player:getBankBalance())
 	local cfg = rawget(_G, "ChaosRetentionLootConfig")
-	out.start, out.by, out.flask, out.at, out.first = p.start, by, p.flask, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
+	out.start, out.by, out.flask, out.bought, out.at, out.first = p.start, by, p.flask, p.bought, os.time(), {kills = p.kills, need = cfg and cfg.firstUnique and cfg.firstUnique.kills or 150}
 	for k, v in pairs(p.first or {}) do
 		out.first[k] = v
 	end
@@ -6221,7 +6232,7 @@ function T.deathScene(player, hits, now)
 		end
 	end
 	local function potion(id)
-		local n = tonumber(player:getItemCount(id)) or 0
+		local n = T.carried(player, id)
 		if n > 0 then
 			out.potions[#out.potions + 1] = {id = id, name = ItemType(id):getName(), n = n}
 		end
