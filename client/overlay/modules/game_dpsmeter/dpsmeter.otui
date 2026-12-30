@@ -151,7 +151,7 @@ DpsMeterPanel < ChaosKitCard
 
     DpsHeadClose
       anchors.right: parent.right
-      !tooltip: tr('Hide the meter (Hunt > DPS Meter shows it again)')
+      !tooltip: tr('Hide the meter (Hunt > Records > DPS Meter shows it again)')
       @onClick: modules.game_dpsmeter.hide()
 
     DpsMiniButton

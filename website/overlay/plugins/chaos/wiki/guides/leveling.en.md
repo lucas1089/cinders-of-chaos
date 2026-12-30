@@ -23,8 +23,8 @@ A step by step path for new players: where to hunt in each level bracket, which 
 
 - **System > Helper**: on your first login the **Auto setup** button blinks. One click sets heals, potions, food, haste and the attack rotation with targeting.
 - **Character > Spellbook** (Alt+S): your spells. **Character > Passive Tree** (Alt+P): your passive points.
-- **Hunt > Hunt Tracker** (Alt+H): experience and loot per hour. Its **Restock** button buys back the supplies you used, plus a 10% fee.
-- **Hunt > Bestiary** (Alt+B) and **Hunt > Kill Tasks**: monster knowledge and kill tasks.
+- **Hunt > Hunting > Hunt Tracker** (Alt+H): experience and loot per hour. Its **Restock** button buys back the supplies you used, plus a 10% fee.
+- **Hunt > Hunting > Bestiary** (Alt+B) and **Adventure > Tasks > Kill Tasks**: monster knowledge and kill tasks.
 - **Adventure > Bounty Board**: daily contracts. **Adventure > Daily Reward**: a {{daily.days}} day streak for the account.
 - **Economy > Crafting Bench** (Alt+C), **Economy > Item Finder** and **Economy > Codex** (Alt+K): crafting, where each item drops and every rule of the game.
 - **Character > Town Portal**: a portal back to town (3 s to open, 60 s cooldown, it lasts 5 minutes and your party can use it).

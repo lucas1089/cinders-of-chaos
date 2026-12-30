@@ -95,7 +95,7 @@ local function whereText(doc)
   if doc.kind == 'codex' then return tr('Codex') .. (doc.tab and (': ' .. convert(doc.tab)) or '') end
   local parts = {}
   if doc.level then parts[#parts + 1] = tr('Level %d+', doc.level) end
-  if doc.menu then parts[#parts + 1] = convert(doc.menu) end
+  if doc.menu then parts[#parts + 1] = convert(H.pick(doc.menu, lang())) end
   return table.concat(parts, '  |  ')
 end
 

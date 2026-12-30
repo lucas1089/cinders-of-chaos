@@ -84,6 +84,8 @@ foreach (array('Comece aqui', 'Guia do iniciante', 'Primeiros passos', 'Conforme
 	if ($w === 'Português') { check(strpos($en, $w) !== false, 'the en page links to Portuguese'); continue; }
 	check(strpos($ptp, $w) !== false, "page pt-BR says: $w");
 }
+check(strpos($en, 'In game: Hunt &gt; Loot &gt; Loot Filter') !== false, 'the guide shows the English Loot Filter path');
+check(strpos($ptp, 'No jogo: Caça &gt; Saque &gt; Loot Filter') !== false, 'the guide shows the Portuguese Loot Filter path');
 foreach (array($en, $ptp) as $html) {
 	check(strpos($html, 'id="steps"') !== false && strpos($html, 'id="levels"') !== false && strpos($html, 'id="anytime"') !== false, 'section anchors');
 	check(strpos($html, 'id="card-goals"') !== false && strpos($html, 'id="card-raid"') !== false, 'card anchors');
