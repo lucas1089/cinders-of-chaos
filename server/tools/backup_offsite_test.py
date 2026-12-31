@@ -193,6 +193,66 @@ class OffsiteRetention(unittest.TestCase):
         self.assertTrue(os.path.isfile(os.path.join(sub, 'chaos-db-old.sql.gz')),
                         'old archive in subdirectory must be preserved')
 
+    def _install_fake_age(self, fail=False):
+        marker = os.path.join(self.tmp, 'age_called')
+        body = (
+            '#!/bin/sh\n'
+            f'echo called >> "{marker}"\n'
+            'out=""\n'
+            'while [ $# -gt 0 ]; do\n'
+            '  case "$1" in -o) out=$2; shift 2 ;; -r|-R) shift 2 ;; *) src=$1; shift ;; esac\n'
+            'done\n'
+            'printf "partial-encrypted-bytes" > "$out"\n'
+            + ('exit 1\n' if fail else 'cat "$src" >> "$out"\nexit 0\n')
+        )
+        p = os.path.join(self.bin, 'age')
+        with open(p, 'w') as f:
+            f.write(body)
+        os.chmod(p, 0o755)
+        return marker
+
+    def test_encrypted_copy_blocks_when_free_space_below_reserve(self):
+        """O1335: encrypted off-site copy checks disk reserve before writing on the backup volume."""
+        self.fill()
+        marker = self._install_fake_age(fail=False)
+        gib = 1024 * 1024 * 1024
+        e = dict(os.environ, PATH=self.bin + os.pathsep + os.environ['PATH'], CHAOS_BACKUP_DIR=self.dir,
+                 CHAOS_BACKUP_REMOTE_KEEP='30', CHAOS_BACKUP_REMOTE='', CHAOS_BACKUP_RSYNC=self.target,
+                 CHAOS_BACKUP_AGE_RECIPIENT='age1testrecipient',
+                 CHAOS_BACKUP_SIM_DISK=f'{20 * gib}:{4 * gib}')
+        r = subprocess.run(['bash', SCRIPT], env=e, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn('insufficient free space', r.stderr)
+        self.assertFalse(os.path.exists(marker), 'age must not run when disk reserve fails')
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith('.offsite-tmp.')], [])
+        self.assertNotIn('chaos-db-chaos-20261219-030000.sql.gz.age', os.listdir(self.target))
+
+    def test_encrypted_copy_cleans_temp_on_encrypt_failure(self):
+        """O1335: encrypted off-site copy writes to a .partial temp file and removes it on failure."""
+        self.fill()
+        marker = self._install_fake_age(fail=True)
+        gib = 1024 * 1024 * 1024
+        e = dict(os.environ, PATH=self.bin + os.pathsep + os.environ['PATH'], CHAOS_BACKUP_DIR=self.dir,
+                 CHAOS_BACKUP_REMOTE_KEEP='30', CHAOS_BACKUP_REMOTE='', CHAOS_BACKUP_RSYNC=self.target,
+                 CHAOS_BACKUP_AGE_RECIPIENT='age1testrecipient',
+                 CHAOS_BACKUP_SIM_DISK=f'{100 * gib}:{50 * gib}')
+        r = subprocess.run(['bash', SCRIPT], env=e, capture_output=True, text=True)
+        self.assertNotEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.exists(marker))
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith('.offsite-tmp.')], [])
+        self.assertNotIn('chaos-db-chaos-20261219-030000.sql.gz.age', os.listdir(self.target))
+
+    def test_encrypted_copy_succeeds_with_enough_space_and_cleans_temp(self):
+        """O1335: encrypted off-site copy succeeds when space >= reserve and removes temp dir afterwards."""
+        self.fill()
+        self._install_fake_age(fail=False)
+        gib = 1024 * 1024 * 1024
+        self.run_offsite(CHAOS_BACKUP_RSYNC=self.target,
+                         CHAOS_BACKUP_AGE_RECIPIENT='age1testrecipient',
+                         CHAOS_BACKUP_SIM_DISK=f'{100 * gib}:{50 * gib}')
+        self.assertIn('chaos-db-chaos-20261219-030000.sql.gz.age', os.listdir(self.target))
+        self.assertEqual([n for n in os.listdir(self.dir) if n.startswith('.offsite-tmp.')], [])
+
 
 if __name__ == '__main__':
     unittest.main()

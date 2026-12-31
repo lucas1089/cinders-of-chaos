@@ -184,6 +184,84 @@ def check_safety(tmp):
     # Also test: with --no-data and NO new data archive written, good_data stays even though it is 40 days old!
     check(good_data.is_file(), 'older intact data archive is never pruned without a newer intact copy')
 
+    # 5) Without pidfd API, backup.sh must NEVER fall back to numeric os.kill(pid, SIGUSR1)
+    nopidfd_bin = Path(tmp) / 'bin_nopidfd'
+    nopidfd_bin.mkdir(parents=True, exist_ok=True)
+    for name in ('mysqldump', 'mariadb-dump'):
+        shutil.copy2(Path(tmp) / 'bin' / name, nopidfd_bin / name)
+    py_wrapper = nopidfd_bin / 'python3'
+    py_wrapper.write_text(
+        f'#!{sys.executable}\n'
+        'import os, signal, sys\n'
+        'args = sys.argv[1:]\n'
+        'if args and args[0] == "-I":\n'
+        '    args = args[1:]\n'
+        'if hasattr(os, "pidfd_open"):\n'
+        '    delattr(os, "pidfd_open")\n'
+        'if hasattr(signal, "pidfd_send_signal"):\n'
+        '    delattr(signal, "pidfd_send_signal")\n'
+        'if args and args[0] == "-c":\n'
+        '    code = args[1]\n'
+        '    sys.argv = ["-c"] + args[2:]\n'
+        'elif args and args[0] == "-":\n'
+        '    code = sys.stdin.read()\n'
+        '    sys.argv = ["-"] + args[1:]\n'
+        'else:\n'
+        '    os.execv(sys.executable, [sys.executable] + sys.argv[1:])\n'
+        'exec(compile(code, "<wrapped>", "exec"), {"__name__": "__main__"})\n',
+        encoding='utf-8',
+    )
+    os.chmod(py_wrapper, 0o755)
+    log5 = Path(tmp) / 'srv5.log'
+    log5.write_text('Server Online\n', encoding='utf-8')
+    eng5 = subprocess.Popen(['bash', eng_path, str(log5), '0'], start_new_session=True)
+    try:
+        for _ in range(100):
+            if os.path.exists(str(log5) + '.ready'):
+                break
+            time.sleep(0.05)
+        env_nopidfd = dict(os.environ, PATH=str(nopidfd_bin) + os.pathsep + os.environ['PATH'],
+                           CHAOS_DB_NAME='chaos')
+        r = subprocess.run(['bash', BACKUP, '--dir', str(Path(tmp) / 'nopidfd_bk'),
+                            '--save-pid', str(eng5.pid), '--save-log', str(log5),
+                            '--save-wait', '2', '--no-data'],
+                           env=env_nopidfd, capture_output=True, text=True, timeout=30)
+        time.sleep(0.3)
+        out5 = r.stdout + r.stderr
+        saved_in_log = '> Saved in steps:' in log5.read_text(encoding='utf-8')
+        check(r.returncode == 0 and 'pidfd unavailable' in out5 and 'dumping without save' in out5 and not saved_in_log,
+              'without pidfd, backup skips SIGUSR1 (never falls back to numeric kill) and dumps safely', out5)
+    finally:
+        eng5.send_signal(signal.SIGTERM)
+        eng5.wait()
+
+    # 6) Backup directory with spaces: newest_intact_size reads the real size (3x reserve) and retention prunes old copies
+    bk_space = Path(tmp) / 'dir with spaces' / 'bk'
+    (bk_space / 'db').mkdir(parents=True, exist_ok=True)
+    spaced_old1 = bk_space / 'db' / 'chaos-db-chaos-20000101-000000.sql.gz'
+    spaced_old2 = bk_space / 'db' / 'chaos-db-chaos-20000102-000000.sql.gz'
+    with gzip.open(spaced_old1, 'wb') as gz:
+        gz.write(b'-- header\nSELECT 1;\n-- Dump completed on 2000-01-01\n')
+    with gzip.open(spaced_old2, 'wb') as gz:
+        gz.write(b'-- header\nSELECT 2;\n' + b'x' * 500 + b'\n-- Dump completed on 2000-01-02\n')
+    sz_newest = spaced_old2.stat().st_size
+    for p, age in ((spaced_old1, 40), (spaced_old2, 35)):
+        mt = time.time() - age * 86400
+        os.utime(p, (mt, mt))
+    # 6a) Preflight disk check sees 3x_last = 3 * sz_newest (not 0!) when CHAOS_BACKUP_DIR has spaces
+    r = subprocess.run(['bash', BACKUP, '--dir', str(bk_space), '--no-data'],
+                       env=dict(base_env, CHAOS_BACKUP_SIM_DISK=f'{20 * gib}:{4 * gib}'),
+                       capture_output=True, text=True, timeout=30)
+    check(r.returncode != 0 and f'3x_last={3 * sz_newest} B' in r.stderr,
+          'newest_intact_size reports real size (3x reserve) when backup dir contains spaces', r.stderr)
+    # 6b) Retention prunes expired copies in a dir with spaces while keeping the new intact dump
+    r = subprocess.run(['bash', BACKUP, '--dir', str(bk_space), '--no-data', '--keep-days', '14'],
+                       env=dict(base_env, CHAOS_BACKUP_SIM_DISK=f'{100 * gib}:{50 * gib}'),
+                       capture_output=True, text=True, timeout=30)
+    remaining = sorted(p.name for p in (bk_space / 'db').glob('chaos-db-chaos-*.sql.gz'))
+    check(r.returncode == 0 and not spaced_old1.exists() and not spaced_old2.exists() and len(remaining) == 1,
+          'retention prunes expired copies when backup dir contains spaces', r.stdout + r.stderr + f' remaining={remaining}')
+
 
 def main():
     tmp = tempfile.mkdtemp(prefix='backup_save_wait_test_')

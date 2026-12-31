@@ -127,21 +127,17 @@ valid_archive() {
 }
 
 newest_intact_size() {
-	local kind=$1 dir=$2 glob_pat=$3 f sz=0
-	shopt -s nullglob
-	local files=()
-	# shellcheck disable=SC2206
-	files=($dir/$glob_pat)
-	shopt -u nullglob
-	if [ "${#files[@]}" -eq 0 ]; then echo 0; return 0; fi
-	while IFS= read -r f; do
+	local kind=$1 dir=$2 glob_pat=$3 entry f sz=0
+	[ -d "$dir" ] || { echo 0; return 0; }
+	while IFS= read -r -d '' entry; do
+		f=${entry#* }
 		[ -n "$f" ] || continue
 		if [ "$kind" = db ]; then
 			if valid_dump "$f"; then sz=$(stat -c %s "$f" 2>/dev/null || echo 0); break; fi
 		else
 			if valid_archive "$f"; then sz=$(stat -c %s "$f" 2>/dev/null || echo 0); break; fi
 		fi
-	done < <(ls -1t -- "${files[@]}" 2>/dev/null || true)
+	done < <(find "$dir" -maxdepth 1 -type f -name "$glob_pat" -printf '%T@ %p\0' 2>/dev/null | sort -z -rn)
 	echo "$sz"
 }
 
@@ -259,25 +255,23 @@ try:
             sys.stderr.write(f'backup: skipping SIGUSR1: pid file changed before signal ({pid} -> {cur_pid})\n')
             sys.exit(1)
 
-    if hasattr(os, 'pidfd_open') and hasattr(signal, 'pidfd_send_signal'):
-        fd = os.pidfd_open(pid, 0)
-        try:
-            # Verify starttime and SigCgt again while holding pidfd (atomic against PID reuse)
-            if read_starttime(pid) != start_ticks:
-                sys.stderr.write(f'backup: skipping SIGUSR1: pid {pid} starttime changed before signal\n')
-                sys.exit(1)
-            caught2, mask2 = catches_usr1(pid)
-            if not caught2:
-                sys.stderr.write(f'backup: skipping SIGUSR1: pid {pid} SigCgt changed ({mask2:x})\n')
-                sys.exit(1)
-            signal.pidfd_send_signal(fd, signal.SIGUSR1)
-        finally:
-            os.close(fd)
-    else:
+    if not (hasattr(os, 'pidfd_open') and hasattr(signal, 'pidfd_send_signal')):
+        sys.stderr.write(f'backup: skipping SIGUSR1: pidfd unavailable for pid {pid}; dumping without save\n')
+        sys.exit(1)
+
+    fd = os.pidfd_open(pid, 0)
+    try:
+        # Verify starttime and SigCgt again while holding pidfd (atomic against PID reuse)
         if read_starttime(pid) != start_ticks:
             sys.stderr.write(f'backup: skipping SIGUSR1: pid {pid} starttime changed before signal\n')
             sys.exit(1)
-        os.kill(pid, signal.SIGUSR1)
+        caught2, mask2 = catches_usr1(pid)
+        if not caught2:
+            sys.stderr.write(f'backup: skipping SIGUSR1: pid {pid} SigCgt changed ({mask2:x})\n')
+            sys.exit(1)
+        signal.pidfd_send_signal(fd, signal.SIGUSR1)
+    finally:
+        os.close(fd)
 except (OSError, ValueError) as e:
     sys.stderr.write(f'backup: skipping SIGUSR1: could not verify pid {pid} ({e})\n')
     sys.exit(1)
@@ -391,18 +385,15 @@ fi
 
 # 4. retention: NEVER delete the last intact copy; corrupt copies warn and do not count as good.
 prune_set() {
-	local kind=$1 dir=$2 glob_pat=$3 keep="" f
-	shopt -s nullglob
-	local files=()
-	# shellcheck disable=SC2206
-	files=($dir/$glob_pat)
-	shopt -u nullglob
-	[ "${#files[@]}" -gt 0 ] || return 0
-	# Sort newest-first by mtime; find the newest INTACT copy
+	local kind=$1 dir=$2 glob_pat=$3 keep="" entry f
+	[ -d "$dir" ] || return 0
+	# Sort newest-first by mtime without word-splitting $dir; find the newest INTACT copy
 	local sorted=()
-	while IFS= read -r f; do
+	while IFS= read -r -d '' entry; do
+		f=${entry#* }
 		[ -n "$f" ] && sorted+=("$f")
-	done < <(ls -1t -- "${files[@]}" 2>/dev/null || true)
+	done < <(find "$dir" -maxdepth 1 -type f -name "$glob_pat" -printf '%T@ %p\0' 2>/dev/null | sort -z -rn)
+	[ "${#sorted[@]}" -gt 0 ] || return 0
 	for f in "${sorted[@]}"; do
 		if [ "$kind" = db ]; then
 			if valid_dump "$f"; then
