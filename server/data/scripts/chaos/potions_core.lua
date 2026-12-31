@@ -107,6 +107,20 @@ function K.grantDue(cfg, s)
 	return (s.lastLogin or 0) > 0
 end
 
+-- O1314: what a grant says of the flasks that went to the inbox, a key of Chaos.t to put after the message, or nil when none did. places: {health =
+-- "backpack" | "inbox", mana = ...} (ChaosPotions.giveAll); the words hold for a full
+-- backpack, no capacity and no backpack. The way out is the Stash window's Inbox button (stash.lua collectInbox): a flask is never stashed, it goes to the backpack
+function K.inboxNote(places)
+	local h, m = (places or {}).health == "inbox", (places or {}).mana == "inbox"
+	if h and m then
+		return " Your Everfull potions could not go into your backpack: they are in your inbox. In a protection zone, open the Stash and press Inbox."
+	elseif h then
+		return " Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."
+	elseif m then
+		return " Your Everfull Mana Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."
+	end
+end
+
 -- ---------------------------------------------------------------- higher tiers (README "Potions", "Higher tiers", O245)
 -- An entry made from another one (`from`) is an upgrade: tier 2 and up, and the tier 1 spirit potion (O247, made from the
 -- tier 1 health potion). Only the others (the tier 1 health and mana potions) are given: nothing is sold (O273).

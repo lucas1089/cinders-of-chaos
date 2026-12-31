@@ -524,6 +524,13 @@ for _bad in (_run[:-1] + ['--own-flee', 'note'], _run[:-1] + ['--own-gold', '--o
         ok(False, '--own-flee refused: %s' % _bad[-2:])
     except SystemExit as _e:
         ok('--own-flee' in str(_e), '--own-flee refused')
+eq([T.parse(_run[:-1] + ['--own-gold'] + _x).own_boss for _x in ([], ['--own-boss', '150'])], [0, 150], 'O1326: --own-boss, off without it')
+for _bad in (_run[:-1] + ['--own-boss', '150'], _run[:-1] + ['--own-gold', '--own-boss', '-1']):
+    try:
+        T.parse(_bad)
+        ok(False, '--own-boss refused: %s' % _bad[-2:])
+    except SystemExit as _e:
+        ok('--own-boss' in str(_e), '--own-boss refused')
 # O1308: the first unique at its kill, the purse read every OWN_PURSE_EVERY seconds and once more before the logout
 def _unique_bot(need, *firsts):
     args, res1 = A(), T.Results(1)
@@ -1280,6 +1287,14 @@ eq(T.start_hp_mana((150, 90, 5, 30), 8), (185, 300), 'a Mystic of level 8: 185 h
 _ss = T.start_stats(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua'),
                          encoding='utf-8').read())
 eq((len(_ss), _ss.get(1)), (22, (150, 90, 5, 30)), 'every class row of the real start_stats.lua is read')
+_sc = T.start_caps(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua'), encoding='utf-8').read())   # O1327
+eq(sorted(_sc), sorted(_ss), 'a capacity for every class row')
+eq([T.start_cap({1: (400, 10), 4: (470, 25)}, v, lv) for v, lv in ((1, 1), (1, 8), (1, 78), (4, 79))], [400, 470, 1170, 2420], 'the level 1 row plus the gains, as the engine adds them')
+try:
+    T.start_cap(_sc, 999, 15)
+    ok(False, 'a class without a row')
+except SystemExit as _e:
+    ok('999' in str(_e), 'a class without a row stops the set-up')
 
 # the bag clean-up asks the helper and resets the count; a dead bot's missing answer is not a failure
 q.alive, q.died = True, False
@@ -4131,6 +4146,14 @@ for _held, _rate, _hp, _want, _flees in ((0, 277, 95, 268, False), (0, 277, 49, 
     _vb.keep_alive(1000.1)
     eq((_drank(_vb), '!tester town' in _vs), ([_want], _flees), 'a Mystic with potions of level %d at %d %% health, %d a second' % (_held, _hp, _rate))
 eq(TC.parse_stats_all(_stats663)[:2], TC.parse_stats(_stats663), 'the most health comes with the mana')
+_free, _cap = TC.parse_caps(_stats663)   # O1327
+ok(0 <= _free <= _cap and _stats663.find(struct.pack('<II', _free, _cap)) > 0, 'the free and the whole capacity of the same packet')
+eq(TC.parse_caps(b'\xa0\x00'), None, 'no whole packet: none')
+_cb, q.loot_left = q, 0
+T.TWW.OWN_GOLD[0] = True
+_cb.on_text('Autoloot: no room or capacity, left in the loot bag.')
+T.TWW.OWN_GOLD[0] = False
+eq(getattr(_cb, 'loot_left', 0), 1, 'a kill whose loot stayed behind is counted')
 
 
 for f in FAILS:

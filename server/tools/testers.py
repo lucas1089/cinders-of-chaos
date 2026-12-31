@@ -445,6 +445,20 @@ def start_stats(text):
     return out
 
 
+def start_caps(text):
+    """O1327: {vocation id: (capacity at level 1, gain a level)} in oz, of the same rows"""
+    return {int(m.group(1)): (int(m.group(2)), int(m.group(3)))
+            for m in re.finditer(r'^\s*\[(\d+)\]\s*=\s*\{[^}]*\bcap = (\d+),[^}]*gaincap = (\d+)', text or '', re.M)}
+
+
+def start_cap(caps, vocation, level):
+    """O1327: the capacity (oz, the `cap` of the players table) of a character of `level` by start_caps. The engine adds the gain at each level-up and takes it at each
+    level lost. No row, no run: a test capacity in its place would pass for a player's"""
+    if vocation not in caps:
+        sys.exit('--own-gold: start_stats.lua has no capacity for vocation %s' % vocation)
+    return caps[vocation][0] + max(0, level - 1) * caps[vocation][1]
+
+
 def start_hp_mana(row, level):
     """health and mana of a character of `level` by its start_stats row (NP.statsFor: the level 1 row plus (level - 1) gains). Run
     50917783128: loadtest.class_stats gave every class 185 / 90 at level 8, a Mystic has 185 / 300 there"""
@@ -531,6 +545,7 @@ def setup(a):
     if not os.path.isfile(path):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua')
     starts = start_stats(LT.read_text(path)) if os.path.isfile(path) else {}
+    caps = start_caps(LT.read_text(path)) if os.path.isfile(path) and getattr(a, 'own_gold', False) else {}   # O1327
     for k, (cls, level) in enumerate(plan):
         while tester_name(i) in taken:
             i += 1
@@ -542,9 +557,11 @@ def setup(a):
         bots.append({'account': new_account_name(), 'password': secrets.token_urlsafe(18), 'name': name,
                      'class': cls, 'vocation': vocs[cls]['id'], 'level': level, 'hp': hp, 'mana': mana, 'ml': ml,
                      'skill': skill, 'town': (story or {}).get('town_id') or a.town, 'pos': list(positions[k]),
-                     # O656: the capacity of a real character of that level (17970 at level 8, the class's gaincap a level); 3000 for every level
+                     # O656: far more than a player has (470 at level 8 for a Mystic), so that no check fails for the weight; 3000 for every level
                      # ran out (0) after enough deaths, each one takes a level and its gaincap, and a bot could carry nothing: "You do not have enough capacity"
                      'cap': 17970 + max(0, level - 8) * int(vocs[cls].get('cap', 20))})
+        if getattr(a, 'own_gold', False):   # O1327: what a player has goes for the weight too
+            bots[-1]['cap'] = start_cap(caps, vocs[cls]['id'], level)
         if story is not None:
             bots[-1].update(story_act=story['act'], balance=story['gold'])
     exist = rows(sql(["SELECT `name` FROM `accounts` WHERE `name` IN (%s);"
@@ -3600,6 +3617,7 @@ class TesterBot(LT.Bot):
         if b'\xa0' in plain:   # O663: the mana of the stats packet, for the mana potion and the spells the bot can pay
             stats = TC.parse_stats_all(plain)
             if stats is not None:
+                TWW.own_weight(self, TC.parse_caps(plain), time.monotonic())   # O1327
                 self.mana, self.mana_max, self.health_max = stats
                 self.mana_hist = TC.mana_push(getattr(self, 'mana_hist', None), time.monotonic(), self.mana, self.mana_max)   # O1010
                 self.pool_hist = TC.pool_push(self.pool_hist, time.monotonic(), self.health if self.health_at is not None else None, self.health_max, self.mana)
@@ -3795,6 +3813,8 @@ class TesterBot(LT.Bot):
                 hurt = self.__dict__.setdefault('hurt_by', {})
                 hurt[self.hits[-1][2].lower()] = hurt.get(self.hits[-1][2].lower(), 0) + self.hits[-1][1]
         del self.recent[:-60]
+        if TWW.LOOT_LEFT in text:   # O1327: one line a kill, not one an item
+            self.loot_left = getattr(self, 'loot_left', 0) + 1
         kind, detail = TC.classify(text)
         if self.grun is not None and kind != 'helper':
             self.group_text(kind, detail, text)   # O809: the experience, loot, rewards and attackers of a group run
@@ -11864,6 +11884,7 @@ def run(a):
         sys.exit('config.lua has bindOnlyGlobalAddress = true: the bots cannot connect over 127.x (give --host)')
     TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
     TWW.OWN_FLEE[0] = getattr(a, 'own_flee', None) or 'act'
+    TWW.OWN_BOSS[0] = getattr(a, 'own_boss', None) or 0   # O1326
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -12119,10 +12140,10 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '', '--own-flee': '', '--story-act': -1, '--story-end': -1,
+                '--boss': '', '--own-flee': '', '--own-boss': 0, '--story-act': -1, '--story-end': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
-             '--story-act': int, '--story-end': int}
+             '--story-act': int, '--story-end': int, '--own-boss': int}
     vals = dict(defaults)
     flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False, '--own-loot': False}
     i = 1
@@ -12193,6 +12214,8 @@ def parse(argv):
         sys.exit('--own-loot goes with run ... --own-gold')
     if a.own_flee not in ('', 'act', 'note') or a.own_flee and not (a.own_gold and a.cmd == 'run'):   # O1311
         sys.exit('--own-flee act | note goes with run ... --own-gold')
+    if not 0 <= a.own_boss <= 1000 or a.own_boss and not (a.own_gold and a.cmd == 'run'):   # O1326
+        sys.exit('--own-boss 1..1000 (doses; 0 or no option is the usual order) goes with run ... --own-gold')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')
