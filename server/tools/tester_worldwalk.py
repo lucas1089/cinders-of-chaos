@@ -4138,6 +4138,20 @@ def login_line(name, cls, level, hand, weapon, need, kit=None, need_kit=False):
     return (LOGIN_LINE if ok else LOGIN_FAIL) + text, ok
 
 
+def test_potions(supply):
+    """the potions a story bot got for the test: 'kit' [health, mana] of its first login, None while the helper never said, 'refill' True where the helper tops them up for
+    nothing (`!tester bag`): every run but one on its own gold (O1308) or with --real-cap (O1340)"""
+    s = supply if isinstance(supply, dict) else {}
+    kit = [s.get('health'), s.get('mana')]
+    return {'kit': kit if None not in kit else None, 'refill': not OWN_GOLD[0] and REAL_CAP[0] is None}
+
+
+def test_potions_text(p):
+    kit = p.get('kit')
+    return '%s; %s' % ('starter kit: %d health + %d mana, TEST potions, given once' % tuple(kit) if kit else 'starter kit: not told by the helper',
+                       'the helper also tops them up for nothing in town and between fights (TEST potions, not counted here)' if p.get('refill') else 'no other potion is given')
+
+
 def gold_text(g):
     """a test_gold as the reports print it"""
     if not isinstance(g, dict):
@@ -5680,6 +5694,8 @@ def report_lines(state, server_errors=0):
             out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
         if v.get('test_gold'):
             out.append(('gold of %s at the start: %s' if v['test_gold'].get('start') else 'test gold of %s, given and not earned: %s') % (b, gold_text(v['test_gold'])))
+        if v.get('test_potions'):
+            out.append('test potions of %s: %s' % (b, test_potions_text(v['test_potions'])))
         if v.get('own_gold'):
             out.append('own gold of %s: %s' % (b, own_text(v['own_gold'])))
         if v.get('real_cap'):

@@ -11561,6 +11561,7 @@ def worldwalk_end(bots, results):
             extra['start_set'] = getattr(bot, 'start_set', None)
             extra['real_cap'] = TWW.real_cap_of(bot)   # O1340
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
+            extra['test_potions'] = TWW.test_potions(getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))

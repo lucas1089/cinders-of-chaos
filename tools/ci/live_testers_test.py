@@ -647,6 +647,8 @@ class Script(unittest.TestCase):
         text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': on})], []))
         self.assertIn('Capacity: option real_cap ON.', text)
         self.assertIn("a player's capacity, 30% kept free at a refill; the gold is TEST gold. Last refill's goal: 50 health, 180 mana; refills the weight did not allow: 0. Capacity: at the end 700 of 2420 oz free; least free 9 oz", text)
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'test_potions': {'kit': [100, 100], 'refill': True}})], []))
+        self.assertIn('| Tester Aka | starter kit: 100 health + 100 mana, TEST potions, given once; the helper also tops them up for nothing', text)
         text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': None})], []))
         self.assertIn('Capacity: option real_cap off.', text)
         self.assertNotIn("a player's capacity", text)

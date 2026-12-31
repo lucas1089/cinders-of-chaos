@@ -2240,6 +2240,15 @@ eq(W.low_marks(SimpleNamespace(fit_goal=[0, 0])), W.POTION_RESERVE, 'the mark ne
 ok('refills the weight did not allow: 1' in W.real_cap_text(W.real_cap_of(_c)), 'the report says so: ' + W.real_cap_text(W.real_cap_of(_c)))
 W.REAL_CAP[0] = None
 
+# the potions given for the test are told in every run
+for _real, _own, _kit, _want in ((None, False, 100, ('100 health + 100 mana, TEST', 'also tops them up')), (.3, False, 100, ('100 health + 100 mana, TEST', 'no other potion')),
+                                 (None, True, 0, ('0 health + 0 mana', 'no other potion')), (None, False, None, ('not told by the helper', 'also tops them up'))):
+    W.REAL_CAP[0], W.OWN_GOLD[0] = _real, _own
+    _tp = W.test_potions({'health': _kit, 'mana': _kit} if _kit is not None else None)
+    W.REAL_CAP[0], W.OWN_GOLD[0] = None, False
+    ok(all(x in W.test_potions_text(_tp) for x in _want), 'test potions, real_cap %s, own gold %s: %s' % (_real, _own, W.test_potions_text(_tp)))
+ok(any('test potions of Tester Aaa' in x for x in W.report_lines({'planned': 1, 'rows': [], 'story': {'Tester Aaa': {'test_potions': _tp}}})), 'and the console report has the line')
+
 # a bag full of loot: no potion fits, so the loot is sold first and the goal is counted again
 class FullShop(WeighedShop):
     async def shop_here(self, name, order, names=None):
