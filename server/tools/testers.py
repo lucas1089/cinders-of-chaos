@@ -464,6 +464,15 @@ def players_cap(a):
     return bool(getattr(a, 'own_gold', False)) or getattr(a, 'real_cap', -1) >= 0
 
 
+def roster_fault(entries, real_cap):
+    """O1340: why these bots cannot play with (--real-cap, `real_cap` >= 0) or without the option, None when they can: the set-up decides their first act and capacity"""
+    if real_cap < 0:
+        made = [b['name'] for b in entries if b.get('real_cap')]
+        return 'made with --real-cap, so the run needs it too: %s' % ', '.join(made) if made else None
+    wrong = [b['name'] for b in entries if b.get('story_act') not in (2, 3, 4, 5, 6) or not b.get('real_cap')]
+    return '--real-cap needs bots of setup --worldwalk --story-act 2..6 --real-cap N, not: %s' % ', '.join(wrong) if wrong else None
+
+
 def start_hp_mana(row, level):
     """health and mana of a character of `level` by its start_stats row (NP.statsFor: the level 1 row plus (level - 1) gains). Run
     50917783128: loadtest.class_stats gave every class 185 / 90 at level 8, a Mystic has 185 / 300 there"""
@@ -567,6 +576,8 @@ def setup(a):
                      'cap': 17970 + max(0, level - 8) * int(vocs[cls].get('cap', 20))})
         if players_cap(a):   # O1327: what a player has goes for the weight too
             bots[-1]['cap'] = start_cap(caps, vocs[cls]['id'], level)
+            if getattr(a, 'real_cap', -1) >= 0:
+                bots[-1]['real_cap'] = True   # roster_fault
         if story is not None:
             bots[-1].update(story_act=story['act'], balance=story['gold'])
     exist = rows(sql(["SELECT `name` FROM `accounts` WHERE `name` IN (%s);"
@@ -11953,6 +11964,9 @@ def run(a):
     if not entries:
         sys.exit('no testers in %s: run setup first' % state_path(a.state))
     entries = entries[:min(a.count or len(entries), TC.MAX_BOTS)]
+    fault = roster_fault(entries, getattr(a, 'real_cap', -1))
+    if fault:
+        sys.exit(fault)
     if a.closed:
         closed_start(a, entries, st)
     guild_finish(a, entries, 'start')   # O808: tester guilds left by an older walking run

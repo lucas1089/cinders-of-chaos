@@ -1668,9 +1668,14 @@ def restock_move(held, gold, dry, now, level, shield, bot=None):
         return 'hunt'
     if not dry:
         return 'trip'
+    if REAL_CAP[0] is not None and dry.get('full'):   # O1340: the weight left no room: not the clock nor more gold, only room for a purchase makes another trip worth it
+        room = getattr(bot, 'potion_room', None)
+        if room is not None and (dry.get('room') is None or room - dry['room'] >= RESTOCK_POTIONS * potion_tier('health', level)[4]):
+            return 'trip'
+        return 'health' if held[0] < POTION_RESERVE[0] else 'shield' if shield and held[1] < POTION_RESERVE[1] else 'hunt'
     under = held[0] < GRIND_HEALTH_FLOOR or (shield and held[1] < GRIND_POTION_FLOOR)
     price = POTION_TIERS['mana'][0][3] if under else potion_tier('mana', level)[3]
-    if gold is not None and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * price and not (REAL_CAP[0] is not None and dry.get('full')):
+    if gold is not None and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * price:
         return 'trip'
     if under and (now - dry['at'] >= RESTOCK_RETRY or 0 < dry.get('failed', 0) < RESTOCK_TRIES):
         return 'trip'
@@ -1695,7 +1700,7 @@ def hunt_move(bot, held, gold, dry, now, level):
     move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot), bot)
     if OWN_GOLD[0]:
         return own_poor(bot, move, held, dry, now)
-    if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held), bot) and gold is not None \
+    if move == 'hunt' and dry and not dry.get('full') and good_stock(bot, held) != held and restock_low(good_stock(bot, held), bot) and gold is not None \
             and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
         return 'trip'
     return move
@@ -1748,7 +1753,7 @@ def dry_after(trip, now, dry=None, bot=None):
         return None
     out = {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip, bot) else 0}
     if trip.get('no_room'):   # O1340: the weight allows no potion: a failed purchase, and more trips would bring no more
-        out['failed'], out['full'] = RESTOCK_TRIES, True
+        out['failed'], out['full'], out['room'] = RESTOCK_TRIES, True, getattr(bot, 'potion_room', None)
     if OWN_GOLD[0] and (trip.get('cap_cut') or trip.get('refused')):
         out['full'] = True   # O1327
     return out

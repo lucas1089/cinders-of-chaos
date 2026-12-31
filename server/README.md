@@ -12637,9 +12637,11 @@ whole capacity a refill leaves free for loot (0 to 90, usual 30). The usual goal
 the other classes cut both lines alike (`potion_room`, `fit_goal`). The budget is weight, not doses: every order of the trip counts with the free capacity less that share, by the kinds the
 bot holds and buys (`potion_stock`); before the server told the capacity nothing is bought. When the weight cut the goal, the loot is sold at the Loot Buyer before the counter and the goal is counted again.
 A hunt goes to town at half of the last goal when that is under the usual mark (`low_marks`), so a small refill does not send the bot back at once, and never under
-`POTION_RESERVE`. When no potion fits, the trip counts as a failed purchase (`no_room`): the step ends as for potions out, with no more trips at once, and the report counts those refills.
+`POTION_RESERVE`. When no potion fits, the trip counts as a failed purchase (`no_room`): the step ends as for potions out, and no other trip is made until there is room for 20 potions more: neither time nor gold opens one. The report counts
+those refills.
 The helper tops nothing up in such a run (`H.realCap`, v107: every `!tester bag` ends in `topUp`), and the rest after a flee no longer asks for it.
-The matrix refuses `real_cap` with act 0 or 1 or with `own_gold` before any job starts, and `testers.py run` refuses it with `--story-end` 0 or 1. **The gold stays test gold**, so such a run says nothing about what a player can pay. The report says whether the option was on, the free
+The matrix refuses `real_cap` with act 0 or 1 or with `own_gold` before any job starts, and `testers.py run` refuses it with `--story-end` 0 or 1
+and with bots the set-up did not make with `--story-act 2..6 --real-cap` (`roster_fault`); such bots do not run without it either. **The gold stays test gold**, so such a run says nothing about what a player can pay. The report says whether the option was on, the free
 percent, the last goal and the capacity (`real capacity of ...`), and that the gold is test gold.
 
 **Act I on its own gold (O1308).** `-f own_gold=true` (off by default, Act I only; `LT_OWN_GOLD=1`, `testers.py setup | run --own-gold`, helper v105, TEST ONLY).

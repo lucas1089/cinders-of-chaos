@@ -2230,6 +2230,11 @@ _c, _r = _tiers('shield', have={}, load=200000)
 _dry = W.dry_after(_r, 1000.0, None, _c)
 eq((_c.fit_goal, bool(_r.get('no_room')), _dry['failed']), ([0, 0], True, W.RESTOCK_TRIES), 'nothing fits: a failed purchase')
 eq([W.hunt_move(_c, (0, 0), 900000, d, 1010.0, 200) for d in (None, _dry)], ['trip', 'health'], 'an empty bag goes to the shop once and then ends the step, never a hunt')
+_t0 = 1000.0
+eq([W.hunt_move(_c, (0, 0), g, _dry, _t0 + s, 200) for s in (1, 299, 300, 600, 3600, 36000) for g in (900000, 9000000)], ['health'] * 12, 'neither the clock nor more gold opens another trip while the weight is the same')
+_c.potion_room += 20 * 350
+eq([W.hunt_move(_c, (0, 0), 900000, _dry, _t0 + s, 200) for s in (1, 300)], ['trip'] * 2, 'room for a purchase opens it')
+_c.potion_room -= 20 * 350
 eq(W.hunt_move(SimpleNamespace(mana_role=lambda: 'shield', fit_goal=[50, 0]), (50, 0), 900000, _dry, 1010.0, 200), 'shield', 'the mana of a shield bot too')
 eq(W.low_marks(SimpleNamespace(fit_goal=[0, 0])), W.POTION_RESERVE, 'the mark never goes under the reserve')
 ok('refills the weight did not allow: 1' in W.real_cap_text(W.real_cap_of(_c)), 'the report says so: ' + W.real_cap_text(W.real_cap_of(_c)))
