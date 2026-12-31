@@ -2024,6 +2024,16 @@ do
 	eq(table.concat(removed, ","), "2160,1987", "bag wipe: the loot is removed, the potions stay")
 	eq(table.concat(added, " "), "7618:70 7620:100", "bag: the potions topped up")
 	check(bt.log.msgs[#bt.log.msgs]:find('bag {"topped":2,"wiped":2}', 1, true) ~= nil or bt.log.msgs[#bt.log.msgs]:find('"wiped":2', 1, true) ~= nil, "bag wipe: the answer line")
+	do -- O1340: with the capacity of a player no `bag` gives a potion, in the story walk only
+		local getenv = os.getenv
+		for _, case in ipairs({{"30", "story", ""}, {"0", "story", ""}, {"", "story", "7618:70 7620:100"}, {"30", "foot", "7618:70 7620:100"}}) do
+			os.getenv = function(key) return ({LT_MODE = "worldwalk", LT_ONLY = case[2], LT_STORY_ACT = case[2] == "story" and "4" or nil, LT_REAL_CAP = case[1]})[key] end
+			added = {}
+			talks["!tester"].onSay(bt, "!tester", "bag wipe")
+			eq(table.concat(added, " "), case[3], "bag O1340: LT_REAL_CAP=" .. case[1] .. ", " .. case[2])
+		end
+		os.getenv = getenv
+	end
 	-- O1010 (live world walk ltww6): the shield bots held stock mana potions only and ran dry; the restock said "topped" into a full bag.
 	-- `bag` (and the login) give the Everfull flasks of the model's tier the level may drink, and count only the stacks really added
 	local realPC = ChaosPotionsConfig

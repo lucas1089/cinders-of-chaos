@@ -379,6 +379,11 @@ function H.ownGold()
 	return H.storyWalk() and os.getenv("LT_OWN_GOLD") == "1"
 end
 
+-- O1340: a story bot with the capacity of a player (LT_REAL_CAP, a percent): it has only the potions it buys, so no command tops them up
+function H.realCap()
+	return H.storyWalk() and (os.getenv("LT_REAL_CAP") or "") ~= ""
+end
+
 -- O1311: what a story bot on its own gold may still ask of the helper: answers that read and change nothing. Every other command, one added later too, is
 -- refused in the one place that runs them (talk.onSay), so none can give an item, a potion, gold or a teleport. Run 52664176438: `bag` gave 200 potions
 H.OWN_GOLD_READS = {info = true, foes = true, xp = true, count = true, purse = true, path = true, tile = true, explore = true, found = true}

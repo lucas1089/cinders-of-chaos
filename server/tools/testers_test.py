@@ -470,6 +470,7 @@ except SystemExit as _e:
 for _argv, _cap in ((['setup', '--worldwalk', '--story-act', '4', '--real-cap', '30'], 30), (['run', '--worldwalk', '--only', 'story', '--closed', '--real-cap', '0'], 0),
                     (['run', '--worldwalk', '--only', 'story', '--closed'], -1), (['setup', '--worldwalk', '--story-act', '1', '--real-cap', '30'], None),
                     (['setup', '--worldwalk', '--story-act', '4', '--real-cap', '91'], None), (['setup', '--worldwalk', '--story-act', '4', '--real-cap', '-2'], None),
+                    (['run', '--worldwalk', '--only', 'story', '--closed', '--story-end', '1', '--real-cap', '30'], None), (['run', '--worldwalk', '--only', 'story', '--closed', '--story-end', '2', '--real-cap', '30'], 30),
                     (['run', '--closed', '--real-cap', '30'], None), (['run', '--worldwalk', '--only', 'story', '--closed', '--own-gold', '--real-cap', '30'], None)):   # O1340
     try:
         _a = T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k'] + _argv[1:])

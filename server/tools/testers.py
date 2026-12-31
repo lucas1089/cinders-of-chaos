@@ -12226,7 +12226,7 @@ def parse(argv):
         sys.exit('--own-boss 1..1000 (doses; 0 or no option is the usual order) goes with run ... --own-gold')
     if a.real_cap != -1 and not 0 <= a.real_cap <= 90:   # O1340: Acts II to VI with the capacity of a player: setup gives it, run buys the potions that fit
         sys.exit('--real-cap 0..90 (percent of the capacity a refill leaves free; no option is the test capacity)')
-    if a.real_cap >= 0 and (a.own_gold or not (a.worldwalk and (a.cmd == 'setup' and 2 <= a.story_act <= 6 or a.cmd == 'run' and a.only == 'story'))):
+    if a.real_cap >= 0 and (a.own_gold or not (a.worldwalk and (a.cmd == 'setup' and 2 <= a.story_act <= 6 or a.cmd == 'run' and a.only == 'story' and a.story_end not in (0, 1)))):
         sys.exit('--real-cap goes with Acts II to VI and without --own-gold: setup --worldwalk --story-act 2..6 --real-cap 30, then run --worldwalk --only story --real-cap 30')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):

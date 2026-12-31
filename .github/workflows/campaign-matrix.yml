@@ -63,7 +63,7 @@ on:
         options: ["note", "act"]
         default: "note"
       real_cap:
-        description: "Acts II to VI: the bots carry what a player can, and a refill leaves this percent of it free (0 to 90, usual 30). Empty: off. The gold stays test gold (O1340)"
+        description: "Acts II to VI: the bots carry what a player can, and a refill leaves this percent of it free (0 to 90, usual 30). Not with own_gold. Empty: off. The gold stays test gold (O1340)"
         required: false
         default: ""
 
@@ -90,6 +90,7 @@ jobs:
           CM_MINUTES: ${{ inputs.minutes }}
           CM_XP_RATE: ${{ inputs.xp_rate }}
           CM_REAL_CAP: ${{ inputs.real_cap }}
+          CM_OWN_GOLD: ${{ inputs.own_gold }}
         run: |
           if ! [[ "$CM_ACTS" =~ ^[0-6](,[0-6])*$ ]]; then
             echo "::error::acts must be numbers from 0 to 6 separated by commas"
@@ -121,6 +122,10 @@ jobs:
           fi
           if [ -n "$CM_REAL_CAP" ] && ! [[ "$CM_REAL_CAP" =~ ^([0-9]|[1-8][0-9]|90)$ ]]; then
             echo "::error::real_cap must be empty or a number from 0 to 90"
+            exit 1
+          fi
+          if [ -n "$CM_REAL_CAP" ] && { [ "${CM_OWN_GOLD:-}" = true ] || [[ "$CM_ACTS" =~ [01] ]]; }; then
+            echo "::error::real_cap goes with acts 2 to 6 only and without own_gold"
             exit 1
           fi
           echo "acts=[$CM_ACTS]" >> "$GITHUB_OUTPUT"

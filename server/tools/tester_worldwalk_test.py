@@ -2156,6 +2156,85 @@ for _role, _kw, _want in (('melee', {}, (258, 258)), ('melee', dict(load=100000)
         eq((_c.held, _r['fit'][0]), (_want, _want[0]), 'O1340: a %s with %s' % (_role, _kw))
     ok(not _c.refused and (sum(_c.held) == 0 or _c.left() >= .3 * _c.whole - 270), 'no order over the weight, the share stays free: %s, %d left' % (_c.held, _c.left()))
 eq(_weighed('shield', held=(0, 0), gold=900000, whole=1797000)[0].held, (100, 1200), 'without the option the goals of before')
+# QA of #1106. 1: after a flee nothing is topped up for nothing
+class _Rest:
+    def __init__(self):
+        self.asked = []
+
+    def alive(self):
+        return True
+
+    async def helper(self, command, kind, wait=4.0):
+        self.asked.append(command)
+        return {'topped': 2}
+
+
+for _on, _asked in ((None, ['bag', 'info']), (.3, ['info'])):
+    W.REAL_CAP[0], _rest, _rs = _on, _Rest(), {}
+    asyncio.run(W.restock(_rest, _rs))
+    eq((_rest.asked, _rs.get('restocked', 0)), (_asked, 0 if _on else 1), 'O1340: the rest after a flee, option %s' % _on)
+W.REAL_CAP[0] = None
+
+
+# 2: the budget is weight, by the kinds the bot holds and buys
+class TierShop(WeighedShop):
+    """a shop of every tier: `have` {item id: number}, each at its own price and weight"""
+    rows = {r[1]: r for rs in W.POTION_TIERS.values() for r in rs}
+    told = True
+
+    def left(self):
+        return max(0, self.whole - self.load - sum(self.rows[i][4] * n for i, n in self.have.items()))
+
+    async def helper(self, command, kind, wait=4.0):
+        if self.told:
+            W.own_weight(self, (self.left(), self.whole), 0.0)
+        if kind != 'count':
+            return await Bot.helper(self, command, kind, wait)
+        return {'n': [{'id': int(i), 'n': self.have.get(int(i), 0)} for i in command.split()[1:]], 'bank': self.gold, 'money': 0, 'slots': 20, 'free': self.left()}
+
+    async def shop_here(self, name, order, names=None):
+        self.orders += (order,)
+        for n, what in zip(order, names):
+            row = next(r for r in self.rows.values() if r[2] == what)
+            if n and n * row[4] <= self.left() and n * row[3] <= self.gold:
+                self.have[row[1]] = self.have.get(row[1], 0) + n
+                self.gold -= n * row[3]
+        return {'window': True, 'bought': sum(order)}
+
+
+def _tiers(role, **kw):
+    c, r = TierShop(role, **dict(dict(gold=900000, level=200, whole=239000, load=72300), **kw)), {}
+    asyncio.run(W.camp_potions(c, c, W.new_state([], {}), {k: v for k, v in _act1.items() if k != 'shield_reserve'}, r))   # Acts II to VI have no reserve
+    return c, r
+
+
+W.REAL_CAP[0] = .3
+_c, _r = _tiers('shield', have={26031: 100})
+ok(.3 * _c.whole <= _c.left() < .3 * _c.whole + 400, 'the case of the QA: 100 supreme health held, 717 oz stay free: %d, %s' % (_c.left(), _c.have))
+_n_bought = []
+for _role in ('shield', 'melee', 'caster'):
+    for _have in ({}, {26031: 40, 7618: 60}, {7620: 100}, {26029: 30, 7588: 80}, {7618: 200}):
+        for _level in (60, 90, 140, 200, 240):
+            for _load in (20000, 72300, 140000):
+                for _gold in (3000, 20000, 900000):
+                    _c, _r = _tiers(_role, have=dict(_have), level=_level, load=_load, gold=_gold)
+                    _n_bought.append(bool(_c.orders and any(map(sum, _c.orders))))
+                    if _n_bought[-1]:
+                        ok(_c.left() >= .3 * _c.whole, 'no purchase goes into the share kept free: %s' % ((_role, _have, _level, _load, _gold, _c.left(), _c.have),))
+ok(sum(_n_bought) > 150, 'and most of them did buy: %d of %d' % (sum(_n_bought), len(_n_bought)))
+_c, _r = _tiers('shield', have={}, told=False)
+eq((any(map(sum, _c.orders)), bool(_r.get('no_room'))), (False, True), 'the server never told the capacity: nothing is bought blind, and the record says so')
+
+# 4: nothing fits: one trip, no hunt with an empty bag, and a failed purchase
+_c, _r = _tiers('shield', have={}, load=200000)
+_dry = W.dry_after(_r, 1000.0, None, _c)
+eq((_c.fit_goal, bool(_r.get('no_room')), _dry['failed']), ([0, 0], True, W.RESTOCK_TRIES), 'nothing fits: a failed purchase')
+eq([W.hunt_move(_c, (0, 0), 900000, d, 1010.0, 200) for d in (None, _dry)], ['trip', 'health'], 'an empty bag goes to the shop once and then ends the step, never a hunt')
+eq(W.hunt_move(SimpleNamespace(mana_role=lambda: 'shield', fit_goal=[50, 0]), (50, 0), 900000, _dry, 1010.0, 200), 'shield', 'the mana of a shield bot too')
+eq(W.low_marks(SimpleNamespace(fit_goal=[0, 0])), W.POTION_RESERVE, 'the mark never goes under the reserve')
+ok('refills the weight did not allow: 1' in W.real_cap_text(W.real_cap_of(_c)), 'the report says so: ' + W.real_cap_text(W.real_cap_of(_c)))
+W.REAL_CAP[0] = None
+
 # a bag full of loot: no potion fits, so the loot is sold first and the goal is counted again
 class FullShop(WeighedShop):
     async def shop_here(self, name, order, names=None):
