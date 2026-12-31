@@ -146,10 +146,23 @@ NAME_NEW = SAY_NEW.replace(
     '\t\t\tmessage = self:parseMessage(message, {[TAG_PLAYERNAME] = named:getName()})\n'
     '\t\tend\n'
     '\t\tif type(message) == "table" then\n')
-# the player for the farewell callbacks (O1337): (stock, new) of unGreet and of onWalkAway; the new line is its own marker
-BYE = [(head + 'if callback == nil or callback() then\n', head + 'if callback == nil or callback(cid) then\n') for head in (
-    '\t\tlocal callback = self:getCallback(CALLBACK_FAREWELL)\n\t\t',
-    '\t\t\tlocal callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)\n\t\t\t')]
+# the player for the farewell callbacks (O1337): (function, stock lines, new lines); looked for inside that function only, so the
+# same lines in a comment or in another function count for nothing
+BYE = [(func, head + 'if callback == nil or callback() then\n', head + 'if callback == nil or callback(cid) then\n') for func, head in (
+    ('\tfunction NpcHandler:unGreet(cid)\n', '\t\tlocal callback = self:getCallback(CALLBACK_FAREWELL)\n\t\t'),
+    ('\tfunction NpcHandler:onWalkAway(cid)\n', '\t\t\tlocal callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)\n\t\t\t'))]
+
+
+def patch_bye(text, func, old, new):
+    """the text with the player in the callback of one farewell function, or None when that function is not the known one"""
+    if text.count(func) != 1:
+        return None
+    start = text.index(func)
+    end = text.find('\n\tend\n', start)
+    body = text[start:end]
+    if end < 0 or body.count(old) + body.count(new) != 1:
+        return None
+    return text[:start] + body.replace(old, new) + text[end:]
 
 
 def patch_npchandler(text):
@@ -157,9 +170,6 @@ def patch_npchandler(text):
     (without the name or the player of a farewell) gets the part it lacks"""
     stock = text
     done = [PARSE_MARK in text, SAY_MARK in text, NAME_MARK in text]
-    byes = [pair for pair in BYE if pair[1] not in text]
-    if all(done) and not byes:
-        return text, 'already'
     if not done[0] and text.count(PARSE_OLD) != 1:
         return text, 'unexpected npchandler.lua (the stock NpcHandler:parseMessage not found once)'
     if not done[1] and text.count(SAY_OLD) != 1:
@@ -172,11 +182,11 @@ def patch_npchandler(text):
         if text.count(SAY_NEW) != 1:
             return stock, 'unexpected npchandler.lua (the opening of NpcHandler:say not found once)'
         text = text.replace(SAY_NEW, NAME_NEW, 1)
-    for old, new in byes:
-        if text.count(old) != 1:
+    for func, old, new in BYE:
+        text = patch_bye(text, func, old, new)
+        if text is None:
             return stock, 'unexpected npchandler.lua (the callback of a farewell or of a player who walks away not found once)'
-        text = text.replace(old, new, 1)
-    return text, 'patched'
+    return text, 'already' if text == stock else 'patched'
 
 
 # ---------------------------------------------------------------- 2. + 3. modules.lua

@@ -242,7 +242,7 @@ local function runPython(fn, text)
 	local status = (h:read("*a") or ""):gsub("%s+$", "")
 	h:close()
 	f = assert(io.open(path, "rb"))
-	local out = f:read("*a")
+	local out = f:read("*a"):gsub("\r\n", "\n") -- Python on Windows writes \r\n
 	f:close()
 	os.remove(path)
 	return out, status
@@ -446,6 +446,20 @@ if SKIP.python("npc_lib_test.lua", "the patch checks") then
 	local oddBye = patched.handler:gsub("callback%(cid%) then", "callback(nil) then")
 	local keptBye, oddStatus = runPython("patch_npchandler", oddBye)
 	ok(oddStatus:find("unexpected", 1, true) ~= nil and keptBye == oddBye, "other lines are reported and left alone: " .. oddStatus)
+	for _, func in ipairs({"unGreet", "onWalkAway"}) do -- the new lines in a note do not stand for the function that runs
+		local a = patched.handler:find("\tfunction NpcHandler:" .. func, 1, true)
+		local _, b = patched.handler:find("\n\tend\n", a, true)
+		local note = "--[[ a note\n" .. patched.handler:sub(patched.handler:find("\n", a, true) + 1, b) .. "]]\n"
+		local function runs(call)
+			return note .. patched.handler:sub(1, a - 1) .. patched.handler:sub(a, b):gsub("callback%(cid%)", call, 1) .. patched.handler:sub(b + 1)
+		end
+		local noted, notedStatus = runPython("patch_npchandler", runs("callback(nil)"))
+		ok(notedStatus:find("unexpected", 1, true) ~= nil and noted == runs("callback(nil)"), func .. ": a note does not hide other lines: " .. notedStatus)
+		noted, notedStatus = runPython("patch_npchandler", runs("callback()"))
+		ok(notedStatus == "patched" and noted == runs("callback(cid)"), func .. ": nor the stock ones: " .. notedStatus)
+		noted, notedStatus = runPython("patch_npchandler", runs("callback(cid)"))
+		ok(notedStatus == "already" and noted == runs("callback(cid)"), func .. ": patched stays: " .. notedStatus)
+	end
 	assert(load(patched.handler))()
 
 	-- a server with the patch of before (no name): it ends at the same file as the stock one; an unknown opening stays

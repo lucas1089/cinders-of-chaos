@@ -478,7 +478,8 @@ server/
    `|PLAYERNAME|` too (O1336): 35 scripts say such a line from their own callback, and the player read the tag; it is the
    `parseMessage` of the greetings, run once on what is said, so a pt-BR text (picked before) has its name as well, and a
    server patched before gets only this part. `unGreet` and `onWalkAway` give their callback the player (O1337): the one of
-   `ChaosI18n.npcMessages` picks the language by it, and a pt-BR player read the farewell in English. An NPC whose `script="..."` names its
+   `ChaosI18n.npcMessages` picks the language by it, and a pt-BR player read the farewell in English; the talk of a generated
+   world's NPCs (`world_npc.lua`) picks it there too, not only at the greeting. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
    "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
    or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised

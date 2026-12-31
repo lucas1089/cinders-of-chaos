@@ -319,9 +319,10 @@ local function creatureSayCallback(cid, type, msg)
 	return false
 end
 
--- the greeting and the farewell in the player's language
-npcHandler:setCallback(CALLBACK_GREET, function(cid)
-	local player = Player(cid)
+-- the greeting and the farewell in the player's language; chosen again when the talk ends (O1337): the messages are the
+-- NPC's, and somebody else may have greeted it since
+local function speak(cid)
+	local player = cid and Player(cid)
 	local lang = player and W.lang(player) or "en"
 	if npc.greet then
 		npcHandler:setMessage(MESSAGE_GREET, W.line(npc.greet, lang))
@@ -331,6 +332,9 @@ npcHandler:setCallback(CALLBACK_GREET, function(cid)
 		npcHandler:setMessage(MESSAGE_WALKAWAY, W.line(npc.farewell, lang))
 	end
 	return true
-end)
+end
+npcHandler:setCallback(CALLBACK_GREET, speak)
+npcHandler:setCallback(CALLBACK_FAREWELL, speak)
+npcHandler:setCallback(CALLBACK_CREATURE_DISAPPEAR, speak)
 npcHandler:setCallback(CALLBACK_MESSAGE_DEFAULT, creatureSayCallback)
 npcHandler:addModule(FocusModule:new())
