@@ -6483,6 +6483,14 @@ if '/actions/workflows/ci.yml/runs?' in url:
     answer(200, read('ci.json', '{"workflow_runs": []}'))
 if '/actions/workflows/windows-package.yml/runs?' in url:
     answer(200, read('runs.json', '{"workflow_runs": []}'))
+if '/actions/workflows/admin-app.yml/runs?' in url:
+    if os.path.exists(os.path.join(stub, 'admin_runs.code')):
+        code = read('admin_runs.code').strip()
+        if code == '000':
+            sys.exit(28)
+        answer(int(code), '{}')
+    if os.path.exists(os.path.join(stub, 'admin_runs.json')):
+        answer(200, read('admin_runs.json', '{"workflow_runs": []}'))
 if re.search(r'/actions/runs/\\d+/jobs', url):
     answer(200, '{"jobs": []}')
 if '/releases?' in url:
@@ -6678,8 +6686,9 @@ esac
                   'CHAOS_ENGINE_TOKEN_FILE'):
             env.pop(k, None)
 
-        def run(*args):
-            return subprocess.run(['bash', SCRIPT, 'auto-update'] + list(args), env=env, capture_output=True, text=True,
+        def run(*args, extra=None):
+            e = dict(env, **extra) if extra else env
+            return subprocess.run(['bash', SCRIPT, 'auto-update'] + list(args), env=e, capture_output=True, text=True,
                                   timeout=120)
 
         def kv(r):
@@ -6888,6 +6897,126 @@ esac
         kitcheck(update_available='yes', rejected='no')
         r = run('run-save', '--foreground')
         check('kit apply' in calls() and st().get('save_result') == 'ok', 'save: a new head is installed: %s' % st())
+
+        # ---- O1320: daily Discord alerts AFTER au_save (active Windows & Admin app workflows; Android paused)
+        today_str = time.strftime('%Y-%m-%d')
+        alert_day_file = os.path.join(austate, 'prep-alert.day')
+        releases(('winpkg', 134, pair_new), ('winpkg', 133, pair_head), ('admin', 50, base))
+        state(prep_day=today_str, prep_dispatch_at='2026-11-25T02:55:00Z', prep_commit='a1b2c3d',
+              prep_engine='current', prep_android='dispatched android-62', prep_admin='dispatched')
+        if os.path.exists(alert_day_file):
+            os.unlink(alert_day_file)
+        put('admin_runs.json', json.dumps({'workflow_runs': [
+            {'id': 901, 'status': 'completed', 'conclusion': 'failure',
+             'head_sha': 'a1b2c3d000000000000000000000000000000000',
+             'created_at': '2026-11-25T03:00:00Z',
+             'html_url': 'https://github.com/o/r/actions/runs/901'}
+        ]}))
+        # 1) QA probe: Discord outbox unavailable -> apply STILL succeeds, 0 alert DMs, day NOT marked
+        bad_botdata = os.path.join(tmp, 'no-botdata')
+        kitcheck(update_available='yes', rejected='no')
+        reset()
+        r = run('run-save', '--foreground', extra={'CHAOS_BOT_DATA': bad_botdata})
+        check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
+              'O1320: unavailable outbox must not block server update: ' + r.stdout + r.stderr)
+        check(not os.path.exists(alert_day_file),
+              'O1320: unavailable outbox must NOT mark prep-alert.day so a retry can deliver')
+
+        # 2) Outbox available: first Admin app failure sends DM with run URL + last good build and marks day
+        before_dms = set(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
+              'O1320: prep failure must NOT block server update: ' + r.stdout + r.stderr)
+        check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/901' in alert_dms[0]
+              and 'adminapp-50' in alert_dms[0] and 'App admin falhou' in alert_dms[0]
+              and 'Android' not in alert_dms[0],
+              'O1320: first Admin app failure sends DM with run URL and last good build (no Android): %r' % alert_dms)
+        check(os.path.exists(alert_day_file) and open(alert_day_file).read().strip() == today_str,
+              'O1320: prep-alert.day marked only after DM queued')
+
+        # 3) QA probe: NEW run ID failing on the SAME day still sends NO second DM (max 1/day)
+        put('admin_runs.json', json.dumps({'workflow_runs': [
+            {'id': 909, 'status': 'completed', 'conclusion': 'failure',
+             'head_sha': 'a1b2c3d000000000000000000000000000000000',
+             'created_at': '2026-11-25T03:10:00Z',
+             'html_url': 'https://github.com/o/r/actions/runs/909'}
+        ]}))
+        before_dms = set(dms())
+        kitcheck()
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
+        check(r.returncode == 0 and not any('Alerta de preparo' in m for m in new_dms),
+              'O1320: new run ID on same day must not repeat DM: %r' % new_dms)
+
+        # 4) Next day with failure: sends one daily reminder DM
+        with open(alert_day_file, 'w') as f:
+            f.write('2020-01-01\n')
+        before_dms = set(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(len(alert_dms) == 1 and 'https://github.com/o/r/actions/runs/909' in alert_dms[0],
+              'O1320: next day sends one daily reminder DM: %r' % alert_dms)
+
+        # 5) Missing Admin app + failed Windows combined in ONE DM; invalid URL sanitized
+        os.unlink(alert_day_file)
+        state(prep_engine='dispatched run 902', prep_admin='dispatched')
+        put('admin_runs.json', json.dumps({'workflow_runs': []}))
+        put('runs.json', json.dumps({'workflow_runs': [
+            {'id': 902, 'run_number': 135, 'status': 'completed', 'conclusion': 'failure',
+             'created_at': '2026-11-25T03:00:00Z', 'updated_at': '2026-11-25T03:20:00Z',
+             'head_sha': 'a1b2c3d000000000000000000000000000000000',
+             'html_url': 'https://github.com/o/r/actions/runs/902'}
+        ]}))
+        before_dms = set(dms())
+        reset()
+        r = run('run-save', '--foreground')
+        new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
+        alert_dms = [m for m in new_dms if 'Alerta de preparo' in m]
+        check(len(alert_dms) == 1 and 'App admin nem começou' in alert_dms[0] and 'adminapp-50' in alert_dms[0]
+              and 'Pacote Windows/Linux falhou' in alert_dms[0]
+              and 'https://github.com/o/r/actions/runs/902' in alert_dms[0] and 'winpkg-134' in alert_dms[0],
+              'O1320: missing Admin app and failed Windows combined in one DM: %r' % alert_dms)
+
+        # 6) Recovery clears prep-alert.day
+        put('admin_runs.json', json.dumps({'workflow_runs': [
+            {'id': 903, 'status': 'completed', 'conclusion': 'success',
+             'head_sha': 'a1b2c3d000000000000000000000000000000000',
+             'created_at': '2026-11-25T03:05:00Z',
+             'html_url': 'https://github.com/o/r/actions/runs/903'}
+        ]}))
+        put('runs.json', json.dumps({'workflow_runs': [
+            {'id': 904, 'run_number': 136, 'status': 'completed', 'conclusion': 'success',
+             'created_at': '2026-11-25T03:05:00Z', 'updated_at': '2026-11-25T03:25:00Z',
+             'head_sha': 'a1b2c3d000000000000000000000000000000000',
+             'html_url': 'https://github.com/o/r/actions/runs/904'}
+        ]}))
+        with open(alert_day_file, 'w') as f:
+            f.write('2020-01-01\n')
+        reset()
+        r = run('run-save', '--foreground')
+        check(not os.path.exists(alert_day_file), 'O1320: successful runs clear prep-alert.day')
+
+        # 7) GitHub API HTTP 500 and HTTP 000 (timeout/network failure) on prep check: no false alert, server update proceeds
+        for err_code in ('500', '000'):
+            put('admin_runs.code', err_code)
+            state(prep_engine='current', prep_admin='dispatched')
+            kitcheck(update_available='yes', rejected='no')
+            before_dms = set(dms())
+            reset()
+            r = run('run-save', '--foreground')
+            new_dms = [open(os.path.join(botdata, 'outbox', x)).read() for x in dms() if x not in before_dms]
+            check(r.returncode == 0 and 'kit apply' in calls() and st().get('save_result') == 'ok',
+                  'O1320: GitHub HTTP %s must not block server update: %s %s' % (err_code, r.stdout, r.stderr))
+            check(not any('Alerta de preparo' in m for m in new_dms),
+                  'O1320: GitHub HTTP %s must not send false prep alert: %r' % (err_code, new_dms))
+        drop('admin_runs.code', 'admin_runs.json')
+
         # the history, a run in the background, no token anywhere
         r = run('log', '200')
         check('save: done (ok)' in r.stdout and 'prep: engine' in r.stdout, 'auto-update log: ' + r.stdout[-300:])
