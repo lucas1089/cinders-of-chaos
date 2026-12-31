@@ -1402,6 +1402,28 @@ def flasks_unread(b):
     return 'no %s flask of tier 1 in the list' % ' and no '.join(lost) if lost else None
 
 
+def own_half(bot):
+    """what the last purse read of the bot lacks to be a whole and measured statement, or None"""
+    b = own_books(bot) or {'lacks': list(OWN_NEEDS)}
+    return 'no ' + ', '.join(b['lacks']) if b['lacks'] else flasks_unread(b)
+
+
+def own_keep(bot, before):
+    """a later read never takes back what an earlier one proved: the rows of `odd` and `flask_odd` of `before` that the last read does not have. A row of `odd` is one
+    entry that can grow: the larger count of the two"""
+    purse = getattr(bot, 'purse', None)
+    if not isinstance(purse, dict) or not isinstance(before, dict) or purse is before:
+        return
+    for key, name in (('odd', lambda r: (r[0], r[2], r[3])), ('flask_odd', lambda r: (r[0], r[4], r[5]))):
+        rows = {name(r): list(r) for r in purse.get(key) or []}
+        for r in before.get(key) or []:
+            n = 1 if key == 'odd' else 3
+            row = rows.setdefault(name(r), list(r))
+            row[n] = max(row[n], r[n])
+        if key in purse or rows:
+            purse[key] = list(rows.values())
+
+
 def own_faults(v):
     """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
     b = v.get('own_gold')
@@ -1444,7 +1466,7 @@ def own_books(bot):
     out = {'final': bool(getattr(bot, 'own_final', False)), 'lacks': [k for k in OWN_NEEDS if k not in purse], 'went': [list(r) for r in purse.get('went') or []], 'gone': dict(purse.get('gone') or {}),
            'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
-           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
+           'at': purse.get('at'), 'after_death': bool(getattr(bot, 'own_dead_read', False)), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
            'flasks': [list(r) for r in purse.get('flasks') or []], 'flask_odd': [list(r) for r in purse.get('flask_odd') or []], 'flask_ok': purse.get('flask_ok'), 'flask_why': purse.get('flask_why'),
            'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
            'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0),
@@ -1497,7 +1519,7 @@ def own_text(b):
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). Everfull flasks carried: %s. %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
-        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
+        ' (balance and ledger read together at %s%s)' % (time.strftime('%H:%M:%S', time.localtime(b['at'])), ', after the last death' if b.get('after_death') else '') if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + OWN_LIMIT + '. ' + cap_text(b.get('cap'), b.get('loot_left') or 0) + lock.strip())
 
 
