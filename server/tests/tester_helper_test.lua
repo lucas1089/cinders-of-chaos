@@ -595,6 +595,7 @@ do
 				else
 					eq(set, nil, name .. ": no set")
 				end
+				eq(table.concat(bag.got or {}, "|"), "2190", name .. ": the kit's wand in the bag, in every scenario")
 				check(out.magic == 64 and table.concat(out.ids, "|") == table.concat(ids, "|"), name .. ": its magic level and the ids it wears")
 				local names = {}
 				for _, x in ipairs(out.worn) do names[x] = (names[x] or 0) + 1 end

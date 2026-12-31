@@ -6104,6 +6104,10 @@ function T.stage(player, bag, S)
 	local C, cfg = rawget(_G, "RetentionLootCore"), rawget(_G, "ChaosRetentionLootConfig")
 	local weapon, set
 	if S.kit then
+		local old = player:getSlotItem(CONST_SLOT_LEFT)
+		if old then
+			old:moveTo(bag) -- the kit's wand goes to the bag as in the other scenarios: they sell it, so the gold stays the same
+		end
 		set = T.actKit(player, bag, S.kit) -- its own weapon, so no unique
 	else
 		weapon = T.handUnique(player, bag, C, cfg, true)
