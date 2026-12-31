@@ -12,6 +12,8 @@ The NPC scripts of the base server were written for a newer library than the one
    parseMessage now fills the tags of every line of a table and hands anything that is not a string back unchanged;
    NpcHandler:say says nothing for a nil message (Seymour's "dead rat" and "destiny" nodes and Pydar's "heal" have no
    text: their reply comes from the node's action or is missing, which used to stop the dialogue with a gsub error).
+   NpcHandler:say also fills |PLAYERNAME| itself, with the same parseMessage (O1336): 35 scripts hand it a line with the
+   tag from their own talk callback, which only greetings and StdModule.say filled, so the player read the tag.
 
 2. Tags no parseInfo filled: |BLESSCOST| and |PVPBLESSCOST| (the blessing priests, 21 replies) and |TIME| (18 replies)
    were printed as they are. StdModule.say now fills them (the blessing cost for the player's level, the world time).
@@ -132,11 +134,23 @@ SAY_NEW = (
     '\t\tend\n'
     '\t\tif type(message) == "table" then\n'
 )
+# the name of the player, for every line said (a table keeps its lines; a delayed line has the name before it waits)
+NAME_MARK = '-- Chaos: the player\'s name in a line a script says itself (patch_base_npcs.py, O1336)'
+NAME_NEW = SAY_NEW.replace(
+    '\t\tif type(message) == "table" then\n',
+    '\t\t' + NAME_MARK + '\n'
+    '\t\tlocal named = Player(focus)\n'
+    '\t\tif named then\n'
+    '\t\t\tmessage = self:parseMessage(message, {[TAG_PLAYERNAME] = named:getName()})\n'
+    '\t\tend\n'
+    '\t\tif type(message) == "table" then\n')
 
 
 def patch_npchandler(text):
-    """returns (new text, status) with status 'patched', 'already' or an error message"""
-    done = [PARSE_MARK in text, SAY_MARK in text]
+    """returns (new text, status) with status 'patched', 'already' or an error message; a file of an earlier install
+    (without the name) gets the part it lacks"""
+    stock = text
+    done = [PARSE_MARK in text, SAY_MARK in text, NAME_MARK in text]
     if all(done):
         return text, 'already'
     if not done[0] and text.count(PARSE_OLD) != 1:
@@ -147,6 +161,10 @@ def patch_npchandler(text):
         text = text.replace(PARSE_OLD, PARSE_NEW, 1)
     if not done[1]:
         text = text.replace(SAY_OLD, SAY_NEW, 1)
+    if not done[2]:
+        if text.count(SAY_NEW) != 1:
+            return stock, 'unexpected npchandler.lua (the opening of NpcHandler:say not found once)'
+        text = text.replace(SAY_NEW, NAME_NEW, 1)
     return text, 'patched'
 
 

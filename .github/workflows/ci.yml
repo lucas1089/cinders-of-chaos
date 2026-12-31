@@ -2722,6 +2722,9 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_shop_keep_test.py
 
+      - name: Expedition rewards go to the balance of their own town (patch_expedition_coins.py, install_all step expeditioncoins, O1331)
+        run: python3 -I server/tools/patch_expedition_coins_test.py
+
       - name: NPC shop prices of -1 sent as 0 (patch_shop_prices.py, install_all step shopprices)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/patch_shop_prices_test.py

@@ -474,7 +474,10 @@ server/
    string with number" on "yes") and `|TIME|` was printed as it is. The tool patches `npc/lib` (exact match on the stock
    lines): lists of lines are said line by line, the tags are filled (blessing 2000 gold up to level 30, then 200 per
    level above 20, at most 20000; the twist of fate at most 50000), a node without text says nothing instead of failing
-   (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. An NPC whose `script="..."` names its
+   (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. `NpcHandler:say` fills
+   `|PLAYERNAME|` too (O1336): 35 scripts say such a line from their own callback, and the player read the tag; it is the
+   `parseMessage` of the greetings, run once on what is said, so a pt-BR text (picked before) has its name as well, and a
+   server patched before gets only this part. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
    "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
    or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised
@@ -8279,6 +8282,10 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     that holds two Everfull items of a slot (a GM gift, an old copy) is refused ("Keep only one"), never a third. The starter
     kit and the login grant (`PT.giveAll`) check the SLOT, not the id: an upgraded character is never given a starting flask next to its
     great one. A restore ({lost}) checks the slot too.
+  - **A flask that does not fit (O1314).** With no room (or no capacity, or no backpack) a given flask goes to the inbox, as before. The message now says so:
+    `PT.giveAll` also returns where each flask went, and `ChaosPotionsCore.inboxNote` words it for the login grant and the starter kit (only the
+    flask that is in the inbox is named). The way out it tells: the Stash window's Inbox button, in a protection zone. A flask is store-bound and locked, so it is
+    never stashed and goes to the backpack, even a full one (`S.collectInbox` moves with the engine's no-limit flag); without a backpack it stays in the inbox. Veyra says it for a flask she gives back (`PT.restore`, third value).
   - **Where the previous tier may be.** Equipped or in any backpack, the store purse, the inbox or a depot chest (`PT.everfullItems`
     walks them). Anywhere else (the floor, another player's container) it is not found and the swap is refused with "Carry your
     Everfull potion in your backpack, your inbox or a depot".
@@ -12632,11 +12639,24 @@ the player's starting gold, and test gold what the helper adds: 0.
   the helper hands it over. The report and one line of the job log (`bot unique: ...`) tell the kill, the minute since the login and the level. `--need-unique` asks for nothing at the
   login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
 
+- **A player's capacity (O1327).** `setup --own-gold` reads the class's `cap` and `gaincap` of `start_stats.lua` (`start_cap`): a Mystic of level 15 carries 540 oz, a Warrior 820.
+  The engine adds the gain at each level-up and takes it at each level lost, so nothing else is needed. Only the ascension, a class change, the login correction and the old island's
+  snapshot set a capacity in the game's scripts; no item, skill, tree or paragon adds any. The store's Loot Bag carries loot without weight and no bot has one; coins go to the bank and weigh nothing.
+  Every other mode keeps the 17,970 oz.
+  A level lost can leave a bot over its weight: then it can take nothing, neither potion nor loot, until it drinks or sells. The shop refuses a whole order over the weight, so the bot orders
+  what fits, once more with half when nothing came, and with a bag cut by the weight the next trip waits 15 minutes, whatever the gold. The helper raises the capacity only in commands
+  that own gold refuses. The first unique leaves the old weapon behind when both do not fit; if it does not fit alone either, by the weights read before, the old one stays in the hand.
+  The report's `Capacity:` line tells free and whole at the last start for a target from a temple, at the last start of all when that was elsewhere (each with its tile), before the boss and at the end, the least free, the seconds under 10 oz, the kills whose loot stayed and the purchases cut or refused.
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, when its purse pays 20 doses (O1315), and again only with
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
   and losing (O1315) stay. A death counts as in every run.
+- **The way to an act boss (O1326).** It is watched like the way to a hunt: under 20 doses it goes to town first.
+  A trip to the shop and the way back stop the stuck clocks of the spot (`progress_due`) and do not renew them; the trip has clocks of its own.
+  `testers.py run --own-boss N` (`LT_OWN_BOSS`) is a bigger order before that boss: what it lacks of N doses, of its level's tier when the purse pays them all; for a Warrior
+  only health potions of that tier count as held. It is off, the official run does not send it, and no number is measured yet. The bots carry about 18,000 oz, a player far less
+  (`data/scripts/chaos/start_stats.lua`), so an N must fit a player's capacity. Potions only: no Gambler, no gear.
 - Potions that come into the bag while it drinks the Everfull (a gift, loot) are seen at the next look at the purse, 10 s apart, and drunk first (O1315).
 - Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). More than the two of tier 1 (one health, one mana), from the first look on, is named in the report and is no pass (O1315). A count that failed, no table of flasks, or a bag that does not show both at the last read is "not measured", which is no pass either, never a zero. One in the inbox is not seen.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
@@ -15070,8 +15090,8 @@ Bugs found by the bots and fixed:
 - **The rate limits of the windows** (`pouch_rules`, `autosell_rules`): `pouches.set` answers once in 200 ms and `pouches.autosell` once in 250 ms; the put-back came at once and got
   no answer (a FAIL "the rules were put back and the window shows None"). The check waits half a second.
 - **A tester's capacity** (`testers.py setup`): every bot was made with `cap` 3000; each death takes a level and the class's `gaincap` (20 to 25), so a bot made at level 1000
-  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is the
-  real one of the level now: 17970 + `gaincap` x (level - 8).
+  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is
+  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. Only a run on its own gold has a player's (O1327).
 - **No arrival tile for the waystone maps** (`waystone_tiers_config.lua` `arrivals` was empty): `wsmap_walk` said SKIP for every bot. The twelve tiles are read from the base map
   (`audit_waystone_maps.py BASE --arrivals`) and committed.
 - `rift_walk` closes a rift the coverage layer left the bot in (a person walks out of a rift he does not play); the arena, tales and broker SKIPs say what the bot heard / saw.
@@ -40241,6 +40261,14 @@ plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common
 - **Limit.** The window still counts the kept copies: the engine makes that list.
 
 Test: `tools/patch_shop_keep_test.py`.
+
+### Expedition rewards (O1331) (`tools/patch_expedition_coins.py`, install step `expeditioncoins`)
+
+Twenty-four base NPC scripts end an expedition by paying a town's coins (storages 48076 to 48080) and its reputation (343585 to 343589). Five read
+the coins of another town before they wrote (Abxal, Fairy, Varshan, Yorda, Ziriak) and two paid the reputation of Dorn for a Hallowfall
+expedition (Bobadormu, Caesper; file names of the scripts): one balance was overwritten with another one plus the reward. The reward is now
+added to the balance of the town that pays the coins (the pairs of `global.lua`), and a balance never set (-1) counts as 0. The amounts stay.
+Balances that were overwritten before are not repaired. Test: `tools/patch_expedition_coins_test.py`.
 
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 
