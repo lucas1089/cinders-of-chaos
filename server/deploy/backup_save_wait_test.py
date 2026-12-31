@@ -76,7 +76,7 @@ def check_safety(tmp):
 
     # 1) Process WITHOUT SIGUSR1 handler (sleep ignores nothing -> SIGUSR1 would kill it if sent!)
     bk1 = Path(tmp) / 'sigcgt'
-    sleeper = subprocess.Popen([shutil.which('sleep') or 'sleep', '60'], start_new_session=True)
+    sleeper = subprocess.Popen(['sleep', '60'], start_new_session=True)
     try:
         r = subprocess.run(['bash', BACKUP, '--dir', str(bk1), '--save-pid', str(sleeper.pid),
                             '--save-wait', '2', '--no-data'],
