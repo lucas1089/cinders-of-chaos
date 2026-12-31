@@ -6197,6 +6197,13 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 - **Save run** (`run-save`). Reads `chaos_kit_update.sh check`. New: a code / engine / map update, a client or
   downloads update, a client pair raised since the last install, or an `android-N` APK whose N is the live client build
   and newer than the published APK. Nothing new: done, no DM. CI of the head not success: skipped with a DM.
+- **Prep workflow failure alerts (O1320).** After every `run-save` completes (`au_check_prep_builds_safe`, bounded to
+  60 s total, never altering `au_save`'s exit status), checks the GitHub Actions runs of active workflows dispatched
+  (or refused) during `prep` (`windows-package.yml` and `admin-app.yml`; the Android game client is paused per
+  `AGENTS.md`). When any failed or never started, combines them into one Discord DM with validated GitHub run link(s)
+  and last good release(s) (`winpkg-N`, `adminapp-N`). Marks `$AUSTATE/prep-alert.day` only after the DM is actually
+  queued in `$BOTDATA/outbox` (at most one DM per day, even with a new run ID), clearing on recovery. Notification only:
+  never blocks or alters the server update. Tested in `chaos_ctl_test.py` `test_auto_update`.
   - The kit update runs `apply --at-save`: the install goes on the copy while the game runs, then the run writes
     `KIT/run/stop` and waits for the daily save. `start-server.sh` exits instead of restarting when that file exists, so
     the save is the only restart. The swap, start, SQL, checks and rollback are the kit's (O440 update-apply). No save
@@ -12654,6 +12661,11 @@ the player's starting gold, and test gold what the helper adds: 0.
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
   Everfull, whose wait the server keeps, and plays on: no lack of potions ends a step. So the last-resort flee at 10 health potions in a fight (`foot_last_flee`, `potions`) is off here; boxed in
   and losing (O1315) stay. A death counts as in every run.
+- **The way to an act boss (O1326).** It is watched like the way to a hunt: under 20 doses it goes to town first.
+  A trip to the shop and the way back stop the stuck clocks of the spot (`progress_due`) and do not renew them; the trip has clocks of its own.
+  `testers.py run --own-boss N` (`LT_OWN_BOSS`) is a bigger order before that boss: what it lacks of N doses, of its level's tier when the purse pays them all; for a Warrior
+  only health potions of that tier count as held. It is off, the official run does not send it, and no number is measured yet. The bots carry about 18,000 oz, a player far less
+  (`data/scripts/chaos/start_stats.lua`), so an N must fit a player's capacity. Potions only: no Gambler, no gear.
 - Potions that come into the bag while it drinks the Everfull (a gift, loot) are seen at the next look at the purse, 10 s apart, and drunk first (O1315).
 - Every Everfull flask is counted by item and tier (`T.flaskWatch`, helper v106). More than the two of tier 1 (one health, one mana), from the first look on, is named in the report and is no pass (O1315). A count that failed, no table of flasks, or a bag that does not show both at the last read is "not measured", which is no pass either, never a zero. One in the inbox is not seen.
 - The report prints one line a bot (`own gold of Tester Aa: ...`): the loot filter, start, coins looted, loot sold, stage rewards, the act's reward (Grael), other income, potions, gear, other
@@ -40210,10 +40222,14 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   all they carried (rarity, name, time left, every attribute). What arrived is counted, because the engine says "no error" when only a part of a stack found room. If the undoing fails
   too, the server log says what is missing (`[Error - shop trade]`).
 - **Gold** is handed out by the engine (`player:addMoney`), as in the base scripts and the stock window: coins that find no room lie on the
-  floor, and that counts as paid. The change of a purchase is counted the same way (O1334): it is the player's, in the bag or on the floor.
-  An undone purchase gives back its price.
+  floor, and that counts as paid. The change of a purchase (O1334) is the player's: the coins are taken one by one, the
+  smallest first, and the change goes to the bags after the goods, whatever it weighs. An undone purchase gives back the same coins. When the bank
+  pays a part, no change is due.
 - **Room.** The engine decides, so a purchase that fits beside a stack goes through. Bought items and coins that are items stay in the
   bags; else nothing changes. With "ignore capacity" on, the shops of another currency put a purchase that does not fit on the floor, as before.
+- **An undone trade** gives items and coins back to the player, never to the floor, also over the limit of weight or with full bags (`T.put`):
+  to the place they had, the bag they came from, else a worn bag. A worn item of a player over the limit comes back into the backpack: the
+  engine puts nothing into a hand then. A player without any bag that takes it finds it in the inbox of the depot, and the server log says so.
 - **Styles.** Words, the order of the checks, worn items in a sale, "buy in backpacks": each family of scripts keeps its own (`T.STYLES`). The
   tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
 - **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When
