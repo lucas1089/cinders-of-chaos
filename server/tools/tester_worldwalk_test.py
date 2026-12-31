@@ -2312,6 +2312,16 @@ eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
 eq((lambda o, r: (o, r[1][2]))(*W.own_order((0, 0), 20000, 14500, 78, True)), ((12, 37), 'strong mana potion'), 'O1327: the weight cuts the doses, not the tier')
 eq(W.own_order((0, 0), 20000, 0, 78, True)[0], (0, 0), 'over its weight: an order of nothing')
+# O1342: one tier down at a time; a tier needs the whole order paid, or OWN_BEST doses of the class's line with those in the bag
+_tier = lambda held, gold, level, shield=True, boss=150, free=10 ** 6: (lambda o, r: (o[1 if shield else 0], r[1 if shield else 0][2]))(*W.own_order(held, gold, free, level, shield, boss))
+for _args, _want in ((((96, 0), 13560, 82), (113, 'great mana potion')), (((96, 0), 10000, 82), (83, 'great mana potion')), (((96, 0), 7000, 82), (87, 'strong mana potion')),
+                     (((96, 0), 4800, 82), (60, 'strong mana potion')), (((96, 0), 4700, 82), (94, 'plain')), (((96, 0), 5900, 76), (73, 'strong mana potion')),
+                     (((96, 0), 1147, 76), (22, 'plain')), (((96, 0), 143, 76), (2, 'plain')), (((96, 45), 1300, 76), (16, 'strong mana potion')), (((96, 45), 1100, 76), (22, 'plain')),
+                     (((96, 70), 60, 76), (1, 'plain')), (((96, 0), 9040, 49), (113, 'plain')), (((96, 0), 0, 82), (0, 'plain'))):
+    eq(_tier(*_args), (_want[0], _want[1].replace('plain', 'mana potion')), 'the tier for %r' % (_args,))
+eq(_tier((0, 90), 9000, 82, False, 0), (60, 'strong health potion'), 'a Warrior by its health line')
+eq(_tier((96, 0), 9040, 76, free=29000), (100, 'strong mana potion'), 'the weight cuts the doses of the tier the gold chose')
+eq(_tier((96, 0), 5000, 82, free=2900), (10, 'strong mana potion'), 'and does not send it to a weaker one')
 eq([W.own_move((0, 0), g, {'gold': 0, 'at': 0, 'full': True}, n, 0) for g, n in ((50000, 10), (50000, 900))], ['hunt', 'trip'], 'a bot full by weight goes again by the time, not by the gold')
 # O1326: before a boss, with the gold of run 52743736441
 eq([(o, rows[1][2]) for o, rows in (W.own_order(h, g, 10 ** 6, lv, sh, 300) for h, g, lv, sh in (

@@ -12683,6 +12683,8 @@ the player's starting gold, and test gold what the helper adds: 0.
   At most 3 trips (`TRIP_MAX`) from the way to one boss, for either reason; then it goes on with what it holds, and the log and the report say so. A death keeps the count, another target or the
   boss's end begins a new one. Run 52969945485: the Mystic drank its last bought potion at 15:14:51,
   and it died at 15:20:31 with no mana. The first read after that had 122,128 gold more than its last purchase left; what it held when it died was not read.
+- **The potion tier (O1342).** The order takes the best tier of the level that the purse pays whole, or that leaves the bot with 60 doses of its line (`OWN_BEST`: mana for a Mystic, else health), those in the bag with
+  them. Else one tier down, at last the plain one. Before, one gold short of the whole order meant plain potions. The weight cuts the doses afterwards, not the tier. With `real_cap` (test gold) the order is as before.
 - **The Ember Cache with its time (O1341, helper v108).** Each payment goes to the activity log (`Embercache paid N gold at HH:MM:SS, level L: G gold now`) and behind the sum in the report. What the times
   do not make up is told as "with no time"; a sum smaller than its payments is noted as "no time for all of the sum" and is no payment.
   A trip to the shop and the way back stop the stuck clocks of the spot (`progress_due`) and do not renew them; the trip has clocks of its own.

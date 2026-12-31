@@ -1246,6 +1246,7 @@ def gold_of(bag):
 OWN_GOLD = [False]
 OWN_ORDER = 100           # doses of one purchase, health and mana together
 OWN_LOW = 20              # doses of the line the class lives on (mana for a shield bot, else health) under which it goes to town
+OWN_BEST = 60             # O1342: doses of the class's line, those in the bag with them, that a tier must bring when the purse does not pay the whole order in it; else one tier down
 OWN_TRIES = 2             # O1327: orders of one visit: the second, of half, when nothing of the first came
 OWN_BOSS = [0]            # O1326: testers.py run --own-boss N: doses, health and mana together, it leaves the shop with for an act boss, when the purse pays them; 0, the order of any other trip
 OWN_GAIN = 1000           # gold more than after its last visit that make another one worth it: 20 plain mana potions
@@ -1263,17 +1264,21 @@ def own_line(bot):
 
 def own_order(held, gold, free, level, shield, boss=0):
     """((health, mana), (health row, mana row)) of one purchase: at most OWN_ORDER doses for the gold and the capacity, in the class's share; the
-    strongest tier its level drinks when the purse pays the whole order in it, else the plain one. O1326: `boss`, the doses of --own-boss: what it lacks of them"""
+    strongest tier its level drinks in which the purse pays the whole order, or leaves it with OWN_BEST doses of its line (O1342), one tier down at a time, at
+    last the plain one. O1326: `boss`, the doses of --own-boss: what it lacks of them"""
     if boss:
         hp = int(boss * OWN_SHARE[0 if shield else 1])
         hp, mp = max(0, hp - held[0]), max(0, boss - hp - held[1])
     else:
         hp = min(int(OWN_ORDER * OWN_SHARE[0 if shield else 1]), max(0, 100 - held[0]))
         mp = min(OWN_ORDER - hp, max(0, 100 - held[1]))
-    for rows in ((potion_tier('health', level), potion_tier('mana', level)), (POTION_TIERS['health'][0], POTION_TIERS['mana'][0])):
+    tiers = [[r for r in POTION_TIERS[line] if r[0] <= (level if isinstance(level, int) else 0)] for line in ('health', 'mana')]
+    for down in range(max(map(len, tiers))):   # O1342: at level 82 with 10,000 gold it bought 113 plain mana potions, and 113 strong ones cost 9,040
+        rows = tuple(t[max(0, len(t) - 1 - down)] for t in tiers)
         cost, weight = (hp * rows[0][i] + mp * rows[1][i] for i in (3, 4))
         pays = min(1.0, gold / cost if cost else 0.0)
-        if pays == 1.0:
+        got = int((mp if shield else hp) * pays)
+        if pays == 1.0 or got and held[1 if shield else 0] + got >= OWN_BEST:
             break
     part = min(pays, free / weight if weight else 0.0)   # O1327: the weight cuts the doses, not the tier: a strong one weighs 7 percent more and heals far more
     return (int(hp * part), int(mp * part)), rows
