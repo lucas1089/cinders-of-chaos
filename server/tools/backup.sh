@@ -149,17 +149,17 @@ newest_intact_size() {
 # (Chunked write pattern adapted from QA reference; reserve formula per operational policy.)
 backup_space() {
 	local mode=$1 path=$2 last_bytes=${3:-0}
-	python3 -I - "$mode" "$path" "$last_bytes" <<'PY'
+	python3 -I -c '
 import os, shutil, sys
 
 mode, path, last_bytes = sys.argv[1], sys.argv[2], int(sys.argv[3])
-directory = os.path.dirname(path) if mode == 'write' else path
-sim = os.environ.get('CHAOS_BACKUP_SIM_DISK', '').strip()
+directory = os.path.dirname(path) if mode == "write" else path
+sim = os.environ.get("CHAOS_BACKUP_SIM_DISK", "").strip()
 written = 0
 
 def disk_stats():
     if sim:
-        tot_s, free_s = sim.split(':', 1)
+        tot_s, free_s = sim.split(":", 1)
         return int(tot_s), max(0, int(free_s) - written)
     du = shutil.disk_usage(directory)
     return du.total, du.free
@@ -169,23 +169,23 @@ def check_free(extra=0):
     reserve = max(5 * 1024 * 1024 * 1024, int(total * 0.10), 3 * last_bytes)
     if free < reserve + extra:
         raise OSError(
-            'insufficient free space in %s: free=%d B, need>=%d B (reserve max(5GiB, 10%%=%d B, 3x_last=%d B) + %d B)'
+            "insufficient free space in %s: free=%d B, need>=%d B (reserve max(5GiB, 10%%=%d B, 3x_last=%d B) + %d B)"
             % (directory, free, reserve + extra, int(total * 0.10), 3 * last_bytes, extra)
         )
 
 try:
     check_free(0)
-    if mode == 'write':
-        with open(path, 'xb', buffering=0) as dest:
-            for chunk in iter(lambda: sys.stdin.buffer.read(1024 * 1024), b''):
+    if mode == "write":
+        with open(path, "xb", buffering=0) as dest:
+            for chunk in iter(lambda: sys.stdin.buffer.read(1024 * 1024), b""):
                 check_free(len(chunk))
                 if dest.write(chunk) != len(chunk):
-                    raise OSError('short write to %s' % path)
+                    raise OSError("short write to %s" % path)
                 written += len(chunk)
             os.fsync(dest.fileno())
 except OSError as e:
-    sys.exit('backup: %s' % e)
-PY
+    sys.exit("backup: %s" % e)
+' "$mode" "$path" "$last_bytes"
 }
 
 # O1335: prove SIGUSR1 handler (SigCgt), exe, uptime, online log and PID+starttime before sending SIGUSR1 via pidfd.
