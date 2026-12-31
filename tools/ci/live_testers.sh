@@ -23,6 +23,7 @@
 #   LT_OWN_LOOT  1 with LT_OWN_GOLD=1: the bots set their loot filter to Autoloot for every item; without it the filter stays the game's default
 #   LT_OWN_FLEE  with LT_OWN_GOLD=1: "act" (default) the last-resort flee goes to the temple and the bot does not count as passed on what a player has;
 #                "note" it is written down and not done (O1311). The helper reads it too
+#   LT_OWN_BOSS  with LT_OWN_GOLD=1: doses the bots leave the shop with for an act boss (O1326, testers.py --own-boss); without it the usual order
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
 #                queued at one NPC in run 50917783128)
 #   LT_TESTERS   the testers.py to run (tools/ci/live_testers_test.py runs this script with a fake one)
@@ -162,7 +163,7 @@ if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [ "${LT_STORY_ACT:-}" = 1 ]; then args+=(--need-unique); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [[ "${LT_STORY_ACT:-}" =~ ^[2-6]$ ]]; then args+=(--need-kit); fi
-if [ "${LT_OWN_GOLD:-}" = 1 ]; then args+=(--own-gold); if [ "${LT_OWN_LOOT:-}" = 1 ]; then args+=(--own-loot); fi; if [ -n "${LT_OWN_FLEE:-}" ]; then args+=(--own-flee "$LT_OWN_FLEE"); fi; fi
+if [ "${LT_OWN_GOLD:-}" = 1 ]; then args+=(--own-gold); if [ "${LT_OWN_LOOT:-}" = 1 ]; then args+=(--own-loot); fi; if [ -n "${LT_OWN_FLEE:-}" ]; then args+=(--own-flee "$LT_OWN_FLEE"); fi; if [ -n "${LT_OWN_BOSS:-}" ]; then args+=(--own-boss "$LT_OWN_BOSS"); fi; fi
 
 echo "== tester bots: $MODE, $COUNT bots, $MINUTES min${ONLY:+, only $ONLY}${BOSS:+, boss $BOSS}"
 # the login lines go to the job log as they are written, nothing else of the console does (its secrets are cut only at the end)
