@@ -1965,6 +1965,8 @@ async def road_trip(io, ex, state, t, shop, record):
     if held:
         record['held'] = list(held)
     state['dry'] = dry_after(trip, io.now(), state.get('dry'))
+    if trip.get('no_room') and state['dry']:   # O1340: dry_after without the bot (its marks here are those of before) cannot tell its load
+        state['dry']['seen'] = load_seen(bot, trip.get('gold_left'))
     return 'foot', held, held
 
 

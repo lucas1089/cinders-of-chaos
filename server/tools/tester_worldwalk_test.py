@@ -2238,6 +2238,19 @@ for _what, _g, _set in (('gold', _g0 + 1, {}), ('free capacity or load', _g0, {'
     eq([W.hunt_move(_c, (0, 0), _g, _dry, _t0 + s, 200) for s in (1, 299, 300)], ['health', 'health', 'trip'], 'another trip after 300 s when the %s changed' % _what)
     vars(_c).clear()
     vars(_c).update(_was)
+_keep = W.town_trip, W.road_low
+
+
+async def _no_room_trip(io, ex, state, t, shop, trip, held):
+    trip.update(before=(0, 0), after=(0, 0), gold_left=_g0, no_room={'free': -1, 'told': True})
+    return 'foot'
+
+
+W.town_trip, W.road_low = _no_room_trip, lambda *a: ('mana', 0, 100)
+_rst = W.new_state([], {})
+asyncio.run(W.road_trip(_c, _c, _rst, dict(stops[2], key='k', x=1100, y=1000, z=7), dict(_act1), {}))
+W.town_trip, W.road_low = _keep
+eq([W.hunt_move(_c, (0, 0), _g0, _rst['dry'], _rst['dry']['at'] + s, 200) for s in (299, 300, 3600)], ['health'] * 3, 'the trip from the road keeps the same record: %s' % (_rst['dry'],))
 _again, _walks = _dry, 0
 for _n in range(20):   # something changes every time: a limit in all
     _c.free_seen += 1
