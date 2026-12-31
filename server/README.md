@@ -40248,6 +40248,7 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
 - **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When
   one is not as expected (no currency yet, other words, trade functions of its own), it is named and nothing is written.
+- **The state of an opening** (O1339) is cleared when the opening ends, also after an error. The error goes on with its own message.
 - **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
   script that passes trade functions of its own to `openShopWindow`.
 - **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
