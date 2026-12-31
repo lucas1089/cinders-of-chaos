@@ -8283,6 +8283,10 @@ Owner request 2026-10-16: "Remove the potion flasks and make the first pots infi
     that holds two Everfull items of a slot (a GM gift, an old copy) is refused ("Keep only one"), never a third. The starter
     kit and the login grant (`PT.giveAll`) check the SLOT, not the id: an upgraded character is never given a starting flask next to its
     great one. A restore ({lost}) checks the slot too.
+  - **A flask that does not fit (O1314).** With no room (or no capacity, or no backpack) a given flask goes to the inbox, as before. The message now says so:
+    `PT.giveAll` also returns where each flask went, and `ChaosPotionsCore.inboxNote` words it for the login grant and the starter kit (only the
+    flask that is in the inbox is named). The way out it tells: the Stash window's Inbox button, in a protection zone. A flask is store-bound and locked, so it is
+    never stashed and goes to the backpack, even a full one (`S.collectInbox` moves with the engine's no-limit flag); without a backpack it stays in the inbox. Veyra says it for a flask she gives back (`PT.restore`, third value).
   - **Where the previous tier may be.** Equipped or in any backpack, the store purse, the inbox or a depot chest (`PT.everfullItems`
     walks them). Anywhere else (the floor, another player's container) it is not found and the swap is refused with "Carry your
     Everfull potion in your backpack, your inbox or a depot".
@@ -12636,6 +12640,14 @@ the player's starting gold, and test gold what the helper adds: 0.
   the helper hands it over. The report and one line of the job log (`bot unique: ...`) tell the kill, the minute since the login and the level. `--need-unique` asks for nothing at the
   login of such a run; a bot whose 150th kill came without the piece in its hand stops the run with an error.
 
+- **A player's capacity (O1327).** `setup --own-gold` reads the class's `cap` and `gaincap` of `start_stats.lua` (`start_cap`): a Mystic of level 15 carries 540 oz, a Warrior 820.
+  The engine adds the gain at each level-up and takes it at each level lost, so nothing else is needed. Only the ascension, a class change, the login correction and the old island's
+  snapshot set a capacity in the game's scripts; no item, skill, tree or paragon adds any. The store's Loot Bag carries loot without weight and no bot has one; coins go to the bank and weigh nothing.
+  Every other mode keeps the 17,970 oz.
+  A level lost can leave a bot over its weight: then it can take nothing, neither potion nor loot, until it drinks or sells. The shop refuses a whole order over the weight, so the bot orders
+  what fits, once more with half when nothing came, and with a bag cut by the weight the next trip waits 15 minutes, whatever the gold. The helper raises the capacity only in commands
+  that own gold refuses. The first unique leaves the old weapon behind when both do not fit; if it does not fit alone either, by the weights read before, the old one stays in the hand.
+  The report's `Capacity:` line tells free and whole at the last start for a target from a temple, at the last start of all when that was elsewhere (each with its tile), before the boss and at the end, the least free, the seconds under 10 oz, the kills whose loot stayed and the purchases cut or refused.
 - No Gambler. Every trip to town sells the loot first, then makes one purchase of at most 100 doses, health and mana together, for what the purse pays.
 - The bot goes to town, from a hunt or on the way to one, under 20 doses of the line its class lives on, when its purse pays 20 doses (O1315), and again only with
   1,000 gold more. A bot whose gold never gets there goes all the same after 15 minutes (`own_poor`): its loot sells there. With an empty bag it drinks the
@@ -15074,8 +15086,8 @@ Bugs found by the bots and fixed:
 - **The rate limits of the windows** (`pouch_rules`, `autosell_rules`): `pouches.set` answers once in 200 ms and `pouches.autosell` once in 250 ms; the put-back came at once and got
   no answer (a FAIL "the rules were put back and the window shows None"). The check waits half a second.
 - **A tester's capacity** (`testers.py setup`): every bot was made with `cap` 3000; each death takes a level and the class's `gaincap` (20 to 25), so a bot made at level 1000
-  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is the
-  real one of the level now: 17970 + `gaincap` x (level - 8).
+  had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is
+  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. Only a run on its own gold has a player's (O1327).
 - **No arrival tile for the waystone maps** (`waystone_tiers_config.lua` `arrivals` was empty): `wsmap_walk` said SKIP for every bot. The twelve tiles are read from the base map
   (`audit_waystone_maps.py BASE --arrivals`) and committed.
 - `rift_walk` closes a rift the coverage layer left the bot in (a person walks out of a rift he does not play); the arena, tales and broker SKIPs say what the bot heard / saw.
@@ -40210,6 +40222,14 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
 - **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
 
 Test: `tools/patch_shop_trade_test.py`.
+
+### Expedition rewards (O1331) (`tools/patch_expedition_coins.py`, install step `expeditioncoins`)
+
+Twenty-four base NPC scripts end an expedition by paying a town's coins (storages 48076 to 48080) and its reputation (343585 to 343589). Five read
+the coins of another town before they wrote (Abxal, Fairy, Varshan, Yorda, Ziriak) and two paid the reputation of Dorn for a Hallowfall
+expedition (Bobadormu, Caesper; file names of the scripts): one balance was overwritten with another one plus the reward. The reward is now
+added to the balance of the town that pays the coins (the pairs of `global.lua`), and a balance never set (-1) counts as 0. The amounts stay.
+Balances that were overwritten before are not repaired. Test: `tools/patch_expedition_coins_test.py`.
 
 ### The gold alert (O1313) (`chaos_telemetry_gold`, `tools/gold_alert_config.json`, `chaos-ctl.sh game-health`)
 

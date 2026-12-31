@@ -5687,7 +5687,9 @@ function T.firstUnique(player, bag)
 end
 
 -- the piece the game's list gives this character, made and put in its hand. `late`: in the middle of a hunt, where a full bag may refuse the old
--- weapon: it is left behind then, as a player leaves it in the corpse
+-- weapon: it is left behind then, as a player leaves it in the corpse, but only for a piece
+-- that fits without it: the weights are read before anything moves, for a bot may carry more than it can after a lost level, and then the
+-- engine gives nothing back into its hand either
 function T.handUnique(player, bag, C, cfg, late)
 	local entry = C.pickUnique(cfg, player:getVocation():getName(), player:getLevel(), ChaosUniqueByName)
 	local item = entry and Game.createItem(entry.id, 1)
@@ -5704,8 +5706,19 @@ function T.handUnique(player, bag, C, cfg, late)
 			break
 		end
 	end
+	if late and old then -- O1327
+		-- the engine's own count, the store bag with it. It says 0 at the limit and at any weight over it: how much over is not known then, and
+		-- even a lighter piece may be refused, so the old weapon stays
+		local free = player:getFreeCapacity()
+		if free <= 0 or item:getWeight() > free + old:getWeight() then
+			out.why = "too heavy, the old weapon stayed in the hand"
+			return out
+		end
+	end
 	local stays = old and (not bag or old:moveTo(bag) == false)
+	local spare -- the old weapon while the piece is tried without it
 	if stays and late then
+		spare = old:clone()
 		old:remove()
 		stays = false
 	end
@@ -5713,8 +5726,17 @@ function T.handUnique(player, bag, C, cfg, late)
 		out.why = "the kit weapon stayed in the hand"
 	else
 		local rv = player:addItemEx(item, false, slot)
+		if rv == RETURNVALUE_NOTENOUGHCAPACITY and late and old and not spare then -- O1327: at the weight a player carries, the old weapon stays behind for it
+			spare = old:clone()
+			old:remove()
+			rv = player:addItemEx(item, false, slot)
+		end
 		out.worn = rv == RETURNVALUE_NOERROR
+		out.left = out.worn and spare ~= nil or nil
 		if not out.worn then
+			if spare and player:addItemEx(spare, false, slot) ~= RETURNVALUE_NOERROR and bag then -- back in the hand, before the piece may fill the bag
+				bag:addItemEx(spare)
+			end
 			out.why = "not worn: " .. tostring(rv)
 		end
 	end

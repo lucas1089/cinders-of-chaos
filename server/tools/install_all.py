@@ -285,6 +285,8 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
                (data/lib/chaos_npc_gold.lua; README "NPC sales in the telemetry (O1312)"; after occupiedprices)
   shoptrade    tools/patch_shop_trade.py         npc/scripts: the base scripts with a trade window of their own trade through
                data/lib/chaos_shop_trade.lua (README "NPC scripts with their own trade window (O1329)"; after npccurrency, npcgold)
+  expeditioncoins  tools/patch_expedition_coins.py  npc/scripts: an expedition NPC adds its reward to the balance of its own town
+               (README "Expedition rewards (O1331)"; after npccurrency)
   servicenpcs  tools/install_service_npcs.py    the five service NPCs (stash keeper, pocket boss NPC, banker, house broker, services
                clerk) and their shared dialogue in data/npc (README "Service NPCs")
   forgenpcs    tools/install_forge_npcs.py       the NPCs made in the Forge (forge_npcs_config.lua) and their shared dialogue in data/npc
@@ -2112,6 +2114,11 @@ def step_shoptrade(server, data, ctx):
     return tool_result(run_tool([tool('patch_shop_trade.py'), data], 'patch_shop_trade.py'))
 
 
+def step_expeditioncoins(server, data, ctx):
+    return tool_result(run_tool([tool('patch_expedition_coins.py'), data], 'patch_expedition_coins.py'))
+
+
+STEPS.insert(STEPS.index('npccurrency') + 1, 'expeditioncoins')  # after the world names, next to the other step of the town coins (O1331)
 STEPS.insert(STEPS.index('npccurrency') + 1, 'shoptrade')  # after it (and npcgold): it reads the currency of a window from the lines npccurrency writes (O1329)
 
 

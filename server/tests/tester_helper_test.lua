@@ -518,7 +518,7 @@ do
 		end
 		ChaosMakeUnique = function(it) it.unique = true return true end
 		function ItemType(id) return {getWeaponType = function() return ({[8602] = 1, [8601] = 3, [2456] = 5, [2190] = 6, [2525] = 4})[id] or 0 end} end
-		local function item(id) return {id = id, getId = function() return id end, getAttribute = function() return 32 end,
+		local function item(id) return {id = id, getId = function() return id end, getAttribute = function() return 32 end, getWeight = function() return 10 end,
 			moveTo = function(self, b) b.got = b.got or {}; b.got[#b.got + 1] = self.id; self.holder.slots[self.slot] = nil return true end} end
 		Game = {createItem = function(id) return item(id) end}
 		local function starter(class, level, left, right, fits)
@@ -581,7 +581,9 @@ do
 				if not room then
 					for _, it in pairs(p.slots) do it.moveTo = function() return false end; it.remove = function(self) self.gone = true; p.slots[self.slot] = nil end end
 				end
-				p.slots[CONST_SLOT_BACKPACK] = bag
+				p.getFreeCapacity = function() return 1000 end
+				for _, it in pairs(p.slots) do it.getWeight = function() return 10 end it.clone = function(self) return {id = self.id, copy = true, getId = self.getId} end end
+				p.slots[CONST_SLOT_BACKPACK] = bag bag.getWeight = function() return 100 end
 				T.purseOpen(p)
 				return p, bag, later, st, function(n) lv = n end
 			end
@@ -610,6 +612,59 @@ do
 			bad.addItemEx = function() return 9 end
 			for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, bad) end
 			check(T.purseTold(bad).first.worn == false and T.purseTold(bad).first.why == "not worn: 9", "a refused piece is told with the reason")
+			do -- O1327: at a player's weight the engine refuses the piece while the old weapon is in the bag: the old one stays behind
+				local savedCap = RETURNVALUE_NOTENOUGHCAPACITY
+				RETURNVALUE_NOTENOUGHCAPACITY = 21
+				local full = hunter("Tester Full", "Warrior", 15, 8602, 2525, true)
+				local old, put, gone = full.slots[CONST_SLOT_LEFT], full.addItemEx, 0
+				old.remove = function() gone = gone + 1 return true end
+				full.addItemEx = function(...) if gone == 0 then return 21 end return put(...) end
+				for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, full) end
+				local first = T.purseTold(full).first
+				check(first.worn and first.left and gone == 1 and full.slots[CONST_SLOT_LEFT].id == 8601, "full by weight: the old weapon stays behind and the piece is in the hand")
+				do -- by weight, as the engine counts: capacity 100, the old weapon 15, bag full or not. Over the limit too (a lost level)
+					for _, room in ipairs({true, false}) do
+						for _, c in ipairs({{70, 15, 8601}, {80, 20, 8601}, {80, 21, 8602}, {80, 25, 8602}, {84, 16, 8601}, {85, 15, 8602}, {90, 10, 8602}, {90, 11, 8602}, {90, 25, 8602}, {120, 25, 8602}, -- the last number: in the store bag
+								{80, 20, 8602, 10}, {70, 20, 8601, 10}, {70, 21, 8602, 10}, {60, 30, 8601, 0}, {40, 10, 8602, 60}}) do
+							local base, new, want, purse = c[1], c[2], c[3], c[4]
+							local q, sack, inBag = nil, {}, {}
+							local function thing(id, w) return {id = id, getId = function() return id end, getWeight = function() return w end, getAttribute = function() return 30 end} end
+							local function weapon(id, w)
+								local it = thing(id, w)
+								it.clone = function() return weapon(id, w) end
+								it.remove = function(self) if q.slots[CONST_SLOT_LEFT] == self then q.slots[CONST_SLOT_LEFT] = nil end for i, x in ipairs(inBag) do if x == self then table.remove(inBag, i) break end end return true end
+								it.moveTo = function(self) if not room then return false end q.slots[CONST_SLOT_LEFT] = nil inBag[#inBag + 1] = self return true end
+								return it
+							end
+							local function carried() local n = base + (purse or 0) for _, x in ipairs(inBag) do n = n + x:getWeight() end local h = q.slots[CONST_SLOT_LEFT] return n + (h and h:getWeight() or 0) end
+							sack.getWeight = function() local n = base for _, x in ipairs(inBag) do n = n + x:getWeight() end return n end
+							sack.addItemEx = function(_, x) if not room then return 3 end if carried() + x:getWeight() > 100 then return 21 end inBag[#inBag + 1] = x return 0 end
+							q = {slots = {[CONST_SLOT_LEFT] = weapon(8602, 15), [CONST_SLOT_BACKPACK] = sack}, getFreeCapacity = function() return math.max(0, 100 - carried()) end, getLevel = function() return 23 end,
+								getVocation = function() return {getName = function() return "Warrior" end} end, getSlotItem = function(self, s) return self.slots[s] end}
+							q.slots[CONST_SLOT_BACKPACK].getId = function() return 1988 end
+							q.addItemEx = function(self, x, _, s) if carried() + x:getWeight() > 100 then return 21 end if self.slots[s] then return 3 end self.slots[s] = x return 0 end
+							local make = Game.createItem
+							Game.createItem = function(id) return weapon(id, new) end
+							local out = T.handUnique(q, sack, RetentionLootCore, ChaosRetentionLootConfig, true)
+							Game.createItem = make
+							local hand, what = q.slots[CONST_SLOT_LEFT], string.format("rest %d, store bag %d, the piece %d, %s bag: ", base, purse or 0, new, room and "open" or "full")
+							eq(hand and hand.id, want, what .. "a weapon in the hand")
+							check((out.worn == true) == (want == 8601) and (out.worn or out.why ~= nil), what .. "told as it is")
+						end
+					end
+				end
+				for _, room in ipairs({true, false}) do -- the engine refuses the piece although it fits: the bot keeps the old one, bag full or not
+					local heavy = hunter("Tester Heavy " .. tostring(room), "Warrior", 15, 8602, 2525, room)
+					local kit, give, out = heavy.slots[CONST_SLOT_LEFT], heavy.addItemEx, 0
+					kit.remove = function(self) out = out + 1 if heavy.slots[CONST_SLOT_LEFT] == self then heavy.slots[CONST_SLOT_LEFT] = nil end return true end
+					heavy.addItemEx = function(q, it, ...) if it.id == 8601 or out == 0 then return 21 end return give(q, it, ...) end
+					for _ = 1, 90 do ChaosRetentionLoot.finish({}, nil, heavy) end
+					local told, hand = T.purseTold(heavy).first, heavy.slots[CONST_SLOT_LEFT]
+					check(out == 1 and hand and hand.id == 8602 and hand.copy, "too heavy even without the old weapon: the old one is back in the hand")
+					check(not told.worn and not told.left and told.why == "not worn: 21", "and the refusal is told, not a weapon left behind")
+				end
+				RETURNVALUE_NOTENOUGHCAPACITY = savedCap
+			end
 			do -- a bought potion passes no tier, the Everfull its own (potions.lua, install_potions.py): only that one is an Everfull drink
 				local oldPotions, oldWatched, got = rawget(_G, "ChaosPotions"), T.purseWatched, {}
 				ChaosPotions, T.purseWatched = {amount = function(_, _, kind, roll, level, tier) got[#got + 1] = kind .. roll .. level .. tostring(tier) return 7 end}, nil
