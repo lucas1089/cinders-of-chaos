@@ -3808,7 +3808,7 @@ class TesterBot(LT.Bot):
                 'by': sorted(by.values(), key=lambda r: (-r[2], r[0]))}
         entry = TC.death_entry(rec, view)
         entry['clock'] = time.strftime('%H:%M:%S')
-        if view['target'] and mine['state'].get('boss_dead') == view['target']:   # O1343: told apart from a death that lost the act
+        if view['target'] and mine['state'].get('act_over') == view['target']:   # O1343: told apart from a death that lost the act
             entry['after_act'] = True
         log = mine['state'].setdefault('death_log', [])
         log.append(entry)

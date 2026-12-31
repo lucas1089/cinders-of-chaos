@@ -1162,7 +1162,7 @@ async def town_trip(io, ex, state, t, shop, record, held=None):
 
 def boss_over(bot, state, t, record, info, when):
     record['boss_dead'] = when
-    state['boss_dead'] = t['key']
+    state['boss_dead'] = state['act_over'] = t['key']   # the first until its row is written, the second to the end (testers.py story_death)
     state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'bosses', 'step', 'kills', 'finished')}
     trip_said(bot, '%s is dead by the record of the server, %s to the shop: the act is done' % (t.get('n') or t['key'], when))
     return BOSS_DEAD

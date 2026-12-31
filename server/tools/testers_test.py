@@ -4065,10 +4065,12 @@ try:
     eq((len(_st['death_log']), _st['death_log'][0]['source'], _st['death_log'][0]['near']), (1, 'server', 4), 'a late record fills the same entry')
     ok('death record: at 900,901,8' in _res.activity.getvalue(), 'and is logged')
     # O1343: the hour and the place of every death, and whether the act was already done by the server's record
-    for _dead in (False, True):
+    for _dead, _closed in ((False, False), (True, False), (True, True)):   # closed: the boss's row is written, the walk still reads the experience
         _db, _st, _res = _dying()
         if _dead:
-            _st['boss_dead'] = 'act:ato1:kill'
+            T.TWW.boss_over(_db, _st, {'key': 'act:ato1:kill', 'n': 'Grael'}, {}, {'acts': 3, 'bosses': 3}, 'on the way')
+        if _closed:
+            _st.pop('boss_dead')
         _db.on_death()
         _db.on_text(_LINE)
         _e = _st['death_log'][0]
