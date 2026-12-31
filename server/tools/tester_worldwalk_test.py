@@ -2312,6 +2312,18 @@ eq(W.own_order((0, 0), 9200, 10 ** 6, 60, False)[1][0][2], 'strong health potion
 eq(W.own_order((0, 0), 5300, 2700, 15, False)[0], (6, 4), 'no more than it can carry')
 eq((lambda o, r: (o, r[1][2]))(*W.own_order((0, 0), 20000, 14500, 78, True)), ((12, 37), 'strong mana potion'), 'O1327: the weight cuts the doses, not the tier')
 eq(W.own_order((0, 0), 20000, 0, 78, True)[0], (0, 0), 'over its weight: an order of nothing')
+# O1342: one tier down at a time; a tier needs the whole order paid, or OWN_BEST doses of the class's line with those in the bag
+_tier = lambda held, gold, level, shield=True, boss=150, free=10 ** 6: (lambda o, r: (o[1 if shield else 0], r[1 if shield else 0][2]))(*W.own_order(held, gold, free, level, shield, boss))
+for _args, _want in ((((96, 0), 13560, 82), (113, 'great mana potion')), (((96, 0), 10000, 82), (83, 'great mana potion')), (((96, 0), 7000, 82), (87, 'strong mana potion')),
+                     (((96, 0), 4800, 82), (60, 'strong mana potion')), (((96, 0), 4700, 82), (94, 'plain')), (((96, 0), 5900, 76), (73, 'strong mana potion')),
+                     (((96, 0), 1147, 76), (22, 'plain')), (((96, 0), 143, 76), (2, 'plain')), (((96, 45), 1300, 76), (16, 'strong mana potion')), (((96, 45), 1100, 76), (22, 'plain')),
+                     (((96, 70), 60, 76), (1, 'plain')), (((96, 0), 9040, 49), (113, 'plain')), (((96, 0), 0, 82), (0, 'plain'))):
+    eq(_tier(*_args), (_want[0], _want[1].replace('plain', 'mana potion')), 'the tier for %r' % (_args,))
+eq((_tier((78, 45), 1800, 50, boss=0), _tier((78, 45), 1799, 50, boss=0)), ((15, 'strong mana potion'), (26, 'mana potion')), 'the paid part is counted exactly: 15 doses, not 14.999')
+eq([(_n, _c) for _n in range(1, 61) for _c in range(1, 61) if (lambda o, r: o[1])(*W.own_order((100, 100 - _n), 80 * _c, 10 ** 6, 50, True)) != (_c if _c < _n and 100 - _n + _c >= 60 else min(_n, 80 * _c // 50) if _c < _n else _n)], [], 'every purse that pays whole doses')
+eq(_tier((0, 90), 9000, 82, False, 0), (60, 'strong health potion'), 'a Warrior by its health line')
+eq(_tier((96, 0), 9040, 76, free=29000), (100, 'strong mana potion'), 'the weight cuts the doses of the tier the gold chose')
+eq(_tier((96, 0), 5000, 82, free=2900), (10, 'strong mana potion'), 'and does not send it to a weaker one')
 eq([W.own_move((0, 0), g, {'gold': 0, 'at': 0, 'full': True}, n, 0) for g, n in ((50000, 10), (50000, 900))], ['hunt', 'trip'], 'a bot full by weight goes again by the time, not by the gold')
 # O1326: before a boss, with the gold of run 52743736441
 eq([(o, rows[1][2]) for o, rows in (W.own_order(h, g, 10 ** 6, lv, sh, 300) for h, g, lv, sh in (
@@ -2461,6 +2473,16 @@ try:
     eq(_qb['start'] + sum(_qb[k] for k in ('loot', 'sales', 'stages', 'act', 'cache', 'goals', 'other')) - sum(_qb[k] for k in ('potions', 'gear', 'costs')), W.own_stock(_q)['gold'], 'the ledger closes on the end stock')
     eq(_qb['loot'], _qb['auto'], 'and no coin is left over between two reads')
     ok('left 16003 (balance and ledger read together at ' in W.own_text(_qb) and 'First unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand. ' in W.own_text(_qb), W.own_text(_qb))
+    # O1344: the gear at the end; only the starting one, the first unique aside, is told as weaker than a player
+    _pg = {'wore': [[8819, 'robe'], [2190, 'wand of vortex']], 'worn': [[8819, 'robe'], [23719, 'scorcher']], 'first': {'id': 23719}}
+    eq(W.gear_text(W.own_gear(_pg)), 'robe, scorcher (roupa inicial; mais fraco que um jogador comum)', 'the starting gear and the unique')
+    eq(W.gear_text(W.own_gear(dict(_pg, worn=[[24741, 'fur armor'], [23719, 'scorcher']]))), 'fur armor, scorcher', 'one piece it found: no such word')
+    eq(W.gear_text(W.own_gear(dict(_pg, first=None))), 'robe, scorcher', 'a weapon from elsewhere')
+    eq([W.gear_text(W.own_gear(x)) for x in ({}, dict(_pg, worn=[]))], ['not told by the helper'] * 2, 'an old helper, or no answer')
+    W.STAGED[0] = 'geared'
+    eq(W.gear_text(W.own_gear(_pg)), 'robe, scorcher', 'the set it was given is no starting gear')
+    W.STAGED[0] = None
+    ok('Worn at the end: robe, scorcher (roupa inicial; mais fraco que um jogador comum). ' in W.own_text(W.own_books(SimpleNamespace(purse=dict(_t1, **_pg), purse_now=1, own_npc={}))), 'in the report')
     # O1341: the payments of the Embercache with their time
     _log = []
     _p = SimpleNamespace(results=SimpleNamespace(log=lambda bot, kind, text: _log.append((kind, text))), own_npc={})
@@ -6151,6 +6173,182 @@ try:
 finally:
     W.OWN_GOLD[0] = False
 
+# O1343: the boss may die before the bot leaves for the shop or on the way there (local run of 2026-12-31: Grael died 127 s after the bot had turned back, the
+# act was done, and the bot walked on and died): the server's record of the act and of its boss ends the target, nothing else does
+class BossRoad(RoadHunt):
+    level = 86
+    def __init__(self, dies, record=(3, 3), mana=21):
+        super().__init__((41000, 41900, 7), mana, 60000, None, per_kill=1)
+        self.stock[7618], self.dies, self.record, self.purse_now, self.asked, self.rate = 96, dies, record, 60000, 0, 0.1
+
+    async def helper(self, command, kind, wait=4.0):
+        got = await super().helper(command, kind, wait)
+        return self.campaign(got) if command == 'campaign state' else got
+
+    def campaign(self, got):
+        self.asked += 1
+        acts, bosses = self.record if self.dies is not None and self.clock >= self.dies else (1, 1)
+        got.update(active=True, quests=True, acts=acts, bosses=bosses, step=1 if acts == 3 else 5, kills=0, finished=0)
+        return got
+
+    def drink(self, n):   # at every step of the walk, as the beat of testers.py does
+        super().drink(n)
+        if getattr(self, 'boss_ask', None):
+            W.boss_told(self, self.campaign({}))
+
+
+W.OWN_GOLD[0] = True
+try:
+    _bs = dict(_road[0], kind='boss', key='act:ato1:boss', act_index=1, step=5, n='Grael')
+    _bs.pop('patrol', None)
+    def boss_road(*a, **kw):
+        bot = BossRoad(*a, **kw)
+        row = road_walk(bot, [_bs])[0]
+        return bot, row, ((row['supplies'].get('approach') or {}).get('restocks') or [])
+    _shop_at = _bs.get('restock') or _bs['shop']
+    # before it leaves: it does not go at all
+    _bb, _r, _trips = boss_road(0)
+    eq((_r['result'], _r['reason'], len(_trips), 'after' in (_trips or [{}])[0]), ('ok', '', 1, False), 'dead before the way to the shop: done, nothing bought')
+    eq((_trips[0].get('boss_dead'), _bb.clock <= 12), ('before the trip', True), 'and not one step to the shop: %r s' % _bb.clock)
+    eq({k: _r['credit'][k] for k in ('acts', 'bosses')}, {'acts': 3, 'bosses': 3}, 'by the record of the server, kept in the row')
+    # on the way
+    _bb, _r, _trips = boss_road(30)
+    eq((_r['result'], len(_trips), _trips[0].get('boss_dead')), ('ok', 1, 'on the way'), 'dead on the way to the shop: done')
+    ok('after' not in _trips[0] and _bb.pos != (_shop_at['x'], _shop_at['y'], _shop_at['z']) and _bb.pos != (41000, 41900, 7) and _bb.clock < 60, 'it stops where it is: %r at %r s' % (_bb.pos, _bb.clock))
+    eq([getattr(_bb, k, None) for k in ('boss_ask', 'boss_dead')], [None, None], 'nobody asks after the trip')
+    # alive: to the shop and back as before
+    _bb, _r, _trips = boss_road(None)
+    ok(len(_trips) == 1 and _trips[0]['after'][1] >= 60 and 'boss_dead' not in _trips[0], 'the boss lives: it buys as before: %r' % (_trips,))
+    eq(_r['result'], 'fail', 'and the act is not done')
+    # half a record is none: level, gold, the act alone or the boss alone say nothing
+    for _rec in ((3, 1), (1, 3)):
+        _bb, _r, _trips = boss_road(30, _rec)
+        ok('boss_dead' not in _trips[0] and _trips[0].get('after'), 'acts %d, bosses %d: it goes on to the shop' % _rec)
+    _alive = {'active': True, 'quests': True, 'acts': 3, 'bosses': 3, 'step': 1}
+    eq([W.boss_won(_bs, v) for v in (_alive, None, {'err': 'x'}, dict(_alive, active=False), dict(_alive, quests=None), dict(_alive, bosses=None), dict(_alive, acts=7), dict(_alive, err='x'))],
+       [True] + [False] * 7, 'only a whole answer of the act counts')
+    eq([W.boss_won(dict(_bs, final=True), dict(_alive, finished=f)) for f in (0, 1)], [False, True], 'the last act asks for the end of the campaign too')
+    eq(W.boss_won(dict(_bs, kind='zone'), _alive), False, 'a hunt is no boss')
+
+    # the answer comes while the bot stands at the counter: no order after it
+    class Counter(BossRoad):
+        told_at = None
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count' and getattr(self, 'boss_ask', None) and self.pos == (_shop_at['x'], _shop_at['y'], _shop_at['z']):
+                self.reads = getattr(self, 'reads', 0) + 1
+                if self.reads == self.told_at:
+                    self.dies = 0
+                    W.boss_told(self, self.campaign({}))
+            return got
+
+        async def shop_here(self, name, order, names=None):
+            self.orders = getattr(self, 'orders', []) + [(bool(getattr(self, 'boss_dead', None)), tuple(order))]
+            return await super().shop_here(name, order, names)
+
+    def counter(at, own):
+        W.OWN_GOLD[0] = own
+        bot = Counter(None)
+        bot.told_at = at
+        if own:
+            r = road_walk(bot, [_bs])[0]
+            return bot, r, r['supplies']['approach']['restocks']
+        saved, W.continuous_leg = W.continuous_leg, RoadHunt.walk   # the plain refill (camp_potions), the trip alone
+        state, trip = dict(W.new_state([], {}), gear_at=200), {}
+        try:
+            how = asyncio.run(W.town_trip(bot, bot, state, _bs, _shop_at, trip))
+        finally:
+            W.continuous_leg = saved
+        return bot, {'result': 'ok' if how == W.BOSS_DEAD and state['credit'][_bs['key']]['acts'] == 3 else how}, [trip]
+    for _own in (True, False):
+        _bb, _r, _trips = counter(1, _own)
+        eq((getattr(_bb, 'orders', []), _r['result'], _trips[0]['boss_dead'], 'requested' in _trips[0]), ([], 'ok', 'on the way', False), 'told while the bag was read at the shop: nothing ordered (own gold %s)' % _own)
+        _bb, _r, _trips = counter(None, _own)
+        ok(_bb.orders and not any(o[0] for o in _bb.orders), 'the boss lives: it orders: %r' % (_bb.orders,))
+        _all = len(_bb.orders)
+        _bb, _r, _trips = counter(2, _own)
+        eq((len(_bb.orders), _r['result'], _bb.gold < 60000), (1, 'ok', True), 'told after the first order (%d with the boss alive): that one is kept, no other' % _all)
+    W.OWN_GOLD[0] = True
+
+    # the answer came, then the bot dies on the same trip: by the walk's own end or by a cut of its task; the act stays, the death beside it
+    class Late(BossRoad):
+        died, deaths_total, how = False, 0, 'return'
+        def alive(self):
+            return not self.died
+
+        def drink(self, n):
+            self.steps = getattr(self, 'steps', 0) + 1 if getattr(self, 'boss_ask', None) else 0
+            if self.steps == 3 and self.how != 'before':
+                self.dies = 0
+            super().drink(n)
+            if self.how == 'before' and self.steps == 3 or getattr(self, 'boss_dead', None):
+                if self.how == 'stuck':
+                    self.clock += 10 ** 5
+                    raise asyncio.CancelledError()
+                self.died, self.deaths_total = True, 1
+                if self.how == 'cut':
+                    raise asyncio.CancelledError()
+
+    _late_next = dict(_road[0], key='act:ato2:kill:campos')
+    def late(how, targets=(_bs,), staged=None, prior=False):
+        bot, saved = Late(None), (W.continuous_leg, W.hunt_hold, W.story_tree, W.camp_supplies, W.recovery_dry)
+        async def supplies(io, *a):   # the refill after the login brings nothing: the trip comes on the way
+            return await saved[3](io, *a) if getattr(io, 'boss_ask', None) else 'foot'
+        bot.how = how
+        region = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': bot.pos, 'targets': list(targets)}
+        state = dict(W.new_state([region], {}), gear_at=200)
+        if prior:
+            W.row(state, targets[0], 'fail', 'died in combat', 'Far', extra={'deaths': 1})
+            state['retry_pending'] = True
+        async def leg(io, ex, state, t, near):
+            how = await RoadHunt.walk(io, ex, state, t, near)
+            return 'gone' if io.died else how
+        async def no_tree(io, state):
+            return None
+        W.continuous_leg, W.hunt_hold, W.story_tree, W.STAGED[0] = leg, FarHunt.hold, no_tree, staged
+        W.camp_supplies, W.recovery_dry = supplies, lambda *a: None
+        out = None
+        try:
+            out = asyncio.run(W.story_walk(bot, bot, state, region))
+        except asyncio.CancelledError:
+            out = 'cut'
+            W.story_cut(state, region, 'Far', bot)
+        finally:
+            W.continuous_leg, W.hunt_hold, W.story_tree, W.camp_supplies, W.recovery_dry = saved
+            W.STAGED[0] = None
+        return bot, state, region, out
+    for _how, _out in (('return', 'done'), ('cut', 'cut')):
+        for _prior in (False, True):
+            _bb, _st, _rg, _got = late(_how, prior=_prior)
+            _r = _st['rows'][-1]
+            eq((_got, len(_st['rows']), _r['result'], _r['reason'], _r['deaths'], *[(_r.get('credit') or {}).get(k) for k in ('acts', 'bosses')], _st['done']),
+               (_out, 1, 'ok', '', 1 + _prior, 3, 3, {_bs['key']: 'ok'}), 'told, then dead on the trip (%s): done, the death beside it' % _how)
+            ok(_r['secs'] > 0, 'with the time it took (%s): %r s' % (_how, _r['secs']))
+            eq((len(_r.get('attempts') or []), _st.get('boss_dead')), (int(_prior), None), 'one row, the attempt before in it')
+    _bb, _st, _rg, _got = late('before')
+    eq((_st['rows'][-1]['result'], _st['rows'][-1]['reason'][:14], _st.get('credit')), ('fail', 'died in combat', None), 'dead with the boss alive: as before')
+    # a story of more acts goes on after the login, a staged one does not
+    _bb, _st, _rg, _got = late('return', (_bs, _late_next))
+    eq((_got, _st.get('recoveries'), [r['result'] for r in _st['rows']]), ('recovering', 1, ['ok']), 'the next act waits for the login')
+    _bb.died, _bb.home_spot, _bb.how = False, _bb.pos, 'alive'
+    _seen = []
+    async def _next_leg(io, ex, state, t, near):
+        _seen.append(t.get('key'))
+        return 'no path'
+    _saved = W.continuous_leg, W.story_tree
+    async def _no_tree(io, state):
+        return None
+    W.continuous_leg, W.story_tree = _next_leg, _no_tree
+    try:
+        asyncio.run(W.walk_foot(_bb, _bb, _st, _rg))
+    finally:
+        W.continuous_leg, W.story_tree = _saved
+    ok(_seen and [r['key'] for r in _st['rows']] == [_bs['key'], _late_next['key']] and 'unexpected' not in _st['rows'][-1]['reason'], 'it sets out for the next target from its temple: %r %r' % (_seen, _st['rows'][-1]['reason']))
+    _bb, _st, _rg, _got = late('return', (_bs, _late_next), 'poor')
+    eq((_got, _st.get('recoveries', 0)), ('ended', 0), 'a staged bot is not brought back')
+finally:
+    W.OWN_GOLD[0] = False
+
 # the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
 _far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)
 _rows = road_walk(_far, _road[:1])
@@ -6997,6 +7195,69 @@ eq((_lr['n'], _lr['lived'], _lr['died'], _lr['losing'], _lr['open']['least']), (
 eq(_said1314, ['under 40 % health: lived 30 s on, least 29 %, at 90 %; the flee rule said go', 'under 40 % health: died 5 s on, least 20 %, at 0 %; the flee rule said stay'], 'a line for each')
 ok('. Under 40 % health 3 time(s): 30 s on it lived 1, died 1; the flee rule said go in 1' in W.flee_text({'low': {k: _lr[k] for k in ('n', 'lived', 'died', 'losing')}}), 'the report has them')
 ok('Under' not in W.flee_text({}), 'none: no word of it')
+# O1343: a staged scenario: its fights one by one, the report, and never a PASS
+_core = open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), 'tester_helper_core.lua'), encoding='utf-8').read()
+for _n, _s in W.STAGED_SETS.items():
+    ok('%s = {level = %d, gold = %d, health = {%d, %d}, mana = {%d, %d}' % ((_n, _s['level'], _s['gold']) + _s['health'] + _s['mana']) in _core, 'the helper gives what the report says: ' + _n)
+_sl = []
+_sb = SimpleNamespace(hits=[], health=100, mana=500, mana_max=1000, last_pos=(10, 10, 7), level=76, own_read=(96, 20, 0, 0), tally={}, stage_goal=9, stage_tree={'defense': 'D1', 'damage': 'M2'},
+                      results=SimpleNamespace(log=lambda b, k, t: _sl.append(t)),
+                      supply={'staged': {'level': 76, 'gold': 43, 'health': 96, 'mana': 20, 'magic': 64, 'worn': ['Cinder-Wick Wand'], 'ids': [23719, 2461, 1988, 8819, 2175, 2649, 2643]}})
+_sb.health_max, _sb.mana_max = 727, 2454
+_ww = lambda *ids: [{'name': 'Werebear', 'id': i, 'onMe': True} for i in ids]
+W.STAGED[0] = 'poor'
+try:
+    W.staged_beat(_sb, 1.0, [])
+    eq(getattr(_sb, 'stage_fights', []), [], 'nothing near: no fight')
+    W.staged_beat(_sb, 2.0, _ww(1, 2, 3))
+    _sb.hits += [(3.0, 400, 'Werebear'), (3.5, 100, 'Werebear')]
+    _sb.health, _sb.mana, _sb.tally['potion:mana'] = 40, 100, 5
+    W.staged_beat(_sb, 4.0, _ww(2, 3, 4))
+    _sb.health, _sb.mana, _sb.tally['flask:mana'] = 90, 700, 2
+    for _t in (6.0, 8.9, 9.1, 12.0):
+        W.staged_beat(_sb, _t, [])
+    eq([(r['met'], r['most'], r['taken'], r['doses'], r['flask'], r['health'], [round(x, 1) for x in r['mana']], r['secs'], r['end']) for r in _sb.stage_fights],
+       [({'werebear': 4}, {'werebear': 3}, {'werebear': 500}, [[96, 20], [96, 15]], [0, 2], [100, 40, 90], [20.4, 4.1, 28.5], 2.0, 'over')], 'one fight, each hit counted once')
+    _sb.last_pos = (12, 12, 9)
+    W.staged_beat(_sb, 20.0, _ww(9))
+    W.staged_beat(_sb, 21.0, _ww(9))
+    W.staged_beat(_sb, 22.0, [], 'died')
+    W.staged_beat(_sb, 23.0, [], 'cut')
+    eq([r['end'] for r in _sb.stage_fights], ['over', 'died'], 'a death closes the fight; the end of the run opens none')
+    eq((_sb.stage_floor['doses'], sum('on the floor of the boss' in x for x in _sl)), ([96, 15], 1), 'the boss floor is told once')
+    _sf = W.staged_facts(_sb, [{'kind': 'boss', 'result': 'fail', 'reason': 'died'}])
+    _tx = W.staged_text(_sf)
+    ok(_tx[0].startswith('CENÁRIO MONTADO, não vale como Ato I. Scenario poor: ') and '43 gold, 96 ' in _tx[0], _tx[0])
+    ok('gear: Cinder-Wick Wand' in _tx and 'build: D1; M2' in _tx and 'reached the floor of the boss at level 76 with 96 + 15 doses' in ' '.join(_tx) and 'the boss: fail (died)' in ' '.join(_tx), _tx)
+    ok(any(x.startswith('fight 1, over: 2.0 s, 10,10,7 to 10,10,7; met 4 werebear; most on it at once 3 werebear; doses 96 health + 20 mana to 96 health + 15 mana') and x.endswith('damage taken 500 (500 werebear)') for x in _tx), _tx)
+    ok('NOT AS PLANNED' not in ' '.join(_tx), 'staged as asked')
+    ok('UNLIKE' not in ' '.join(_tx) and 'maximum health 727, mana 2454 at level 76' in ' '.join(_tx) and 'magic level 64' in ' '.join(_tx), 'beside the run: %r' % (_tx,))
+    for _k, _v, _off in (('health', 655, False), ('health', 654, True), ('mana', 2208, True), ('mana', 2700, True), ('mana', None, True)):
+        eq(W.staged_like(dict(_sf, body=dict(_sf['body'], **{_k: _v}))).startswith('UNLIKE THE RUN'), _off, 'a tenth off the run, either way: %s %s' % (_k, _v))
+    ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=[23719]))).startswith('UNLIKE THE RUN: it wears'), 'other pieces are named')
+    _set = {'level': 76, 'gold': 43, 'health': 37, 'mana': 113, 'magic': 67, 'worn': ['muck rod'], 'ids': [18411, 8902, 2457, 24741, 2647, 2643, 1988]}
+    _gt = dict(_sf, name='geared', given=_set)
+    ok('UNLIKE' not in W.staged_like(_gt) and 'no unique' in W.staged_like(_gt) and W.staged_fault(_gt) is None, 'O1344: the set is meant: ' + W.staged_like(_gt))
+    ok(W.staged_like(dict(_gt, given=dict(_set, ids=_set['ids'][1:]))).startswith('UNLIKE THE RUN: it wears'), 'a piece of the set missing')
+    ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=_set['ids']))).startswith('UNLIKE'), 'and the set in another scenario is told')
+    for _bad in (None, {'why': 'x'}, dict(_sf['given'], mana=19), dict(_sf['given'], level=75)):
+        ok('NOT AS PLANNED' in ' '.join(W.staged_text(dict(_sf, given=_bad))), 'said when the helper gave something else: %r' % (_bad,))
+    _rg = {'id': 'story', 'kind': 'story', 'name': 'x', 'start': [1, 1, 7], 'acts': [1], 'targets': [{'kind': 'boss', 'key': 'act:ato1:boss', 'region': 'act:ato1', 'n': 'Grael', 'x': 1, 'y': 1, 'z': 9}]}
+    for _ex, _want in (({}, True), ({'staged': dict(_sf, boss='ok')}, False)):
+        _run, _sub = W.new_state([_rg], {}), W.new_state([_rg], {})
+        W.row(_sub, _rg['targets'][0], 'ok', bot='Tester Aaa', secs=60, extra={})
+        eq(W.story_fold(_run, {'region': _rg, 'state': _sub, 'outcome': 'done'}, 'Tester Aaa', 0, 76, _ex)['done'], _want, 'a staged bot is never through its act: %r' % (_ex,))
+    _st = dict(W.new_state([], {}), planned=1, rows=[{'key': 'act:ato1:boss', 'kind': 'boss', 'result': 'ok'}])
+    W.STAGED[0] = None   # as live_testers_report.py reads run.json
+    eq(W.verdict(_st, 0)[0], 'FAIL', 'a boss killed is no PASS there')
+    _vd = W.verdict(_st, 0)
+    _st.pop('staged')
+    ok('CENÁRIO' not in str(W.verdict(_st, 0)), 'a run without it says nothing of it')
+    W.STAGED[0] = 'poor'
+    ok(_vd[0] != 'PASS' and 'CENÁRIO MONTADO, não vale como Ato I' in str(_vd[1]), 'never a PASS: %r' % (_vd,))
+    eq(W.retry_story(dict(W.new_state([], {}), rows=[{'kind': 'boss', 'result': 'fail', 'reason': 'died'}]), {'id': 'story'}, _sb), False, 'no second try')
+finally:
+    W.STAGED[0] = None
 _mv = SimpleNamespace(bot=SimpleNamespace(last_pos=(1000, 1000, 7), look_from=0.0), now=lambda: 50.0)
 W.moved_to(_mv, (1003, 1000, 7))
 eq(_mv.bot.look_from, 0.0, 'a few tiles: the same place')

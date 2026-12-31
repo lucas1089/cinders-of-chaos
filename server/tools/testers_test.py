@@ -477,6 +477,26 @@ for _argv, _cap in ((['setup', '--worldwalk', '--story-act', '4', '--real-cap', 
         eq((_a.real_cap, T.players_cap(_a)), (_cap, _cap is not None and _cap >= 0), '--real-cap with ' + ' '.join(_argv))
     except SystemExit as _e:
         eq((_cap, '--real-cap' in str(_e)), (None, True), '--real-cap refused with ' + ' '.join(_argv))
+_gha = os.environ.pop('GITHUB_ACTIONS', None)   # O1343: a staged scenario: one Mystic on its own gold, never in the official run
+_stg = ['--own-gold', '--staged', 'poor']
+for _argv, _ci, _want in ((['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Mystic'] + _stg, None, 'poor'), (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1'] + _stg, None, 'poor'),
+                          (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1'] + _stg, 'true', None), (['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Mystic'] + _stg, 'true', None),
+                          (['setup', '--worldwalk', '--story-act', '1', '--count', '3', '--classes', 'Mystic'] + _stg, None, None), (['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Warrior'] + _stg, None, None),
+                          (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--staged', 'poor'], None, None), (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--own-gold', '--staged', 'rich'], None, None)):
+    if _ci:
+        os.environ['GITHUB_ACTIONS'] = _ci
+    try:
+        eq(T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k'] + _argv[1:]).staged, _want, '--staged with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_want, '--staged' in str(_e), 'CENÁRIO MONTADO, não vale como Ato I' in str(_e)), (None, True, bool(_ci)), '--staged refused with ' + ' '.join(_argv))
+    os.environ.pop('GITHUB_ACTIONS', None)
+for _n, _want in (('poor', (True, False)), ('stocked', (True, False)), ('geared', (False, True))):   # O1344: a bot in the set is stopped for a missing piece, not for the unique
+    _a = T.parse(['run', '--server-dir', '/s', '--key-file', '/k', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--need-unique', '--own-gold', '--staged', _n])
+    eq((_a.need_unique, _a.need_kit), _want, '--staged ' + _n)
+if _gha is not None:
+    os.environ['GITHUB_ACTIONS'] = _gha
+_sb = [{'name': 'Tester Aaa', 'story_act': 1, 'staged': 'poor'}]
+eq([T.staged_fault(_b, _s) is None for _b, _s in ((_sb, 'poor'), (_sb, 'stocked'), (_sb, ''), ([{'name': 'Tester Aaa'}], 'poor'), ([{'name': 'Tester Aaa'}], ''))], [True, False, False, False, True], 'the set-up and the run play the same scenario')
 _two = [{'name': 'Tester Aaa', 'story_act': 2, 'real_cap': True}, {'name': 'Tester Aab', 'story_act': 6, 'real_cap': True}]   # O1340: the run reads the act its bots began in from the set-up
 eq([T.roster_fault(_b, _on) is None for _b, _on in ((_two, 30), (_two, 0), ([dict(_two[0], story_act=1), _two[1]], 30), ([dict(_two[0], story_act=0)], 30), ([{'name': 'Tester Aaa', 'real_cap': True}], 30),
                                                    ([{'name': 'Tester Aaa', 'story_act': 2}], 30), ([{'name': 'Tester Aaa', 'story_act': 1}], -1), ([{'name': 'Tester Aaa'}], -1), (_two, -1))],
@@ -501,6 +521,34 @@ eq(_fb.own_read, (50, 5, 12, 3), 'and the count goes on from there')
 _fb.flask_at, _fb.helper['info'] = 0, {'potions': {'health': 266, 'mana': 268}}
 _fb.own_purse({'gold': 5, 'hp': 50, 'mp': 5})
 eq(_asked.count('!tester info'), 1, 'off the flask nothing is asked')
+# O1343: on a trip to the shop from the way to a boss: the act's record asked every 3 s, and the server's answer tells the walk
+_asked.clear()
+_fb.ask_boss(200)
+eq(_asked, [], 'no trip from a boss: nothing asked')
+_fb.boss_ask = {'kind': 'boss', 'key': 'act:ato1:boss', 'act_index': 1}
+_fb.ask_boss(200), _fb.ask_boss(202), _fb.ask_boss(203)
+eq(_asked, ['!tester campaign state'] * 2, 'at 200 and 203 s')
+for _bosses, _dead in ((1, False), (3, True)):
+    _fb.on_text('[tester-helper] campaign ' + json.dumps({'active': True, 'quests': True, 'acts': 3, 'bosses': _bosses, 'step': 1}))
+    eq((bool(getattr(_fb, 'boss_dead', None)), T.TWW.supplies_low(SimpleNamespace(bot=_fb))), (_dead, _dead), 'acts 3, bosses %d: the walk to the shop %s' % (_bosses, 'ends' if _dead else 'goes on'))
+_fb.boss_ask = _fb.boss_dead = None
+
+
+# ... and in the open trade window: what was sent stays, nothing more is sent
+async def _counter_cut(told, refused=False):
+    out, bot = [], SimpleNamespace(boss_dead=None, conn=None, say=lambda *a: None, results=SimpleNamespace(keep=lambda k: None, count=lambda *a: None), buy_too_soon=False)
+    async def drain():
+        return None
+    bot.conn = SimpleNamespace(send=out.append, w=SimpleNamespace(drain=drain))
+    async def nap(s):
+        if s == 1.5:
+            bot.shop = [dict(id=1, sub=0, buy=50, sell=0, name='health potion'), dict(id=2, sub=0, buy=50, sell=0, name='mana potion')]
+        elif sum(1 for p in out if p[:1] == b'\x7a') == told:
+            bot.boss_dead, bot.buy_too_soon = {'acts': 3}, refused
+    io = SimpleNamespace(bot=bot, alive=lambda: True, sleep=nap)
+    await T.JourneyIO.shop_here(io, 'Veyra', (150, 150), ('health potion', 'mana potion'))
+    return sum(1 for p in out if p[:1] == b'\x7a')
+eq([asyncio.run(_counter_cut(n)) for n in (99, 1, 3)] + [asyncio.run(_counter_cut(1, True))], [4, 1, 3, 1], 'the act done with the window open: no further purchase, no refused one again')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)
@@ -4016,6 +4064,19 @@ try:
     _db.on_text(_LINE)
     eq((len(_st['death_log']), _st['death_log'][0]['source'], _st['death_log'][0]['near']), (1, 'server', 4), 'a late record fills the same entry')
     ok('death record: at 900,901,8' in _res.activity.getvalue(), 'and is logged')
+    # O1343: the hour and the place of every death, and whether the act was already done by the server's record
+    for _dead, _closed in ((False, False), (True, False), (True, True)):   # closed: the boss's row is written, the walk still reads the experience
+        _db, _st, _res = _dying()
+        if _dead:
+            T.TWW.boss_over(_db, _st, {'key': 'act:ato1:kill', 'n': 'Grael'}, {}, {'acts': 3, 'bosses': 3}, 'on the way')
+        if _closed:
+            _st.pop('boss_dead')
+        _db.on_death()
+        _db.on_text(_LINE)
+        _e = _st['death_log'][0]
+        ok(_re.fullmatch('[0-2][0-9]:[0-5][0-9]:[0-5][0-9]', _e.get('clock') or ''), 'the hour stays with a late record: %r' % (_e.get('clock'),))
+        _say = [l for l in T.TWW.report_lines(dict(T.TWW.new_state([], {}), death_log=[dict(_e, bot='X')])) if l.startswith('death of X')]
+        eq((len(_say), 'at %s' % _e.get('clock') in _say[0], '900,901,8' in _say[0], 'after the act was done' in _say[0]), (1, True, True, _dead), 'the report: %s' % _say)
     _db, _st, _res = _dying('foot')
     _db.on_text(_LINE)
     _db.on_death()

@@ -835,6 +835,59 @@ def time_push(bot, now, back, fight, pos):
     return 'time spent: ' + ', '.join('%s %d s' % (k, round(n.get(k, 0))) for k in ('fight', 'way', 'retreat', 'wait'))
 
 
+STAGE_GAP = 5.0           # O1343: seconds with nothing aiming at the bot and no hit after which a fight is over
+
+
+def stage_push(rec, now, foes, hits, state, end=None):
+    """O1343: the fights of a staged scenario one by one. `foes`: the monsters that aim at the bot, `hits`: its hits (hit_push), `state`: {'pos', 'health' (percent), 'mana' (percent),
+    'doses': [health, mana potions left], 'flask': [health, mana drinks of the Everfull]}. `end`: 'died' or 'cut' closes the open one. -> (rec, the row of a fight that ended, or None).
+    rec: {'open', 'upto', 'n'}"""
+    rec = rec or {'open': None, 'upto': now, 'n': 0}
+    new = [(t, n, who) for t, n, who in hits or () if t > rec['upto']]
+    if new:
+        rec['upto'] = max(t for t, _, _ in new)
+    row = rec['open']
+    if row is None and (foes or new) and end is None:
+        rec['n'] += 1
+        row = rec['open'] = {'n': rec['n'], 'at': now, 'last': now, 'from': state.get('pos'), 'most': {}, 'ids': {}, 'taken': {}, 'start': state, 'least': [state.get('health'), state.get('mana')]}
+    if row is None:
+        return rec, None
+    if foes or new:
+        row['last'] = now
+    now_on = {}
+    for f in foes or ():
+        name = str(f.get('name') or '?').lower()
+        now_on[name] = now_on.get(name, 0) + 1
+        if f.get('id') is not None:
+            row['ids'].setdefault(name, set()).add(f['id'])
+    for name, n in now_on.items():
+        row['most'][name] = max(row['most'].get(name, 0), n)
+    for _, n, who in new:
+        row['taken'][who.lower()] = row['taken'].get(who.lower(), 0) + n
+    row['least'] = [b if a is None else a if b is None else min(a, b) for a, b in zip(row['least'], (state.get('health'), state.get('mana')))]
+    if end is None and now - row['last'] < STAGE_GAP:
+        return rec, None
+    rec['open'] = None
+    start = row['start']
+    used = lambda k: [max(0, a - b) for a, b in zip(state[k], start[k])] if state.get(k) and start.get(k) else None
+    drunk = used('flask')
+    return rec, {'n': row['n'], 'secs': round(row['last'] - row['at'], 1), 'from': row['from'], 'to': state.get('pos'), 'most': row['most'], 'met': {k: len(v) for k, v in row['ids'].items()},
+                 'taken': row['taken'], 'doses': [start.get('doses'), state.get('doses')], 'flask': drunk, 'health': [start.get('health'), row['least'][0], 0 if end == 'died' else state.get('health')],
+                 'mana': [start.get('mana'), row['least'][1], state.get('mana')], 'end': end or 'over'}
+
+
+def stage_line(r):
+    """a stage_push row as the log and the report print it"""
+    def of(d):
+        return ', '.join('%d %s' % (n, k) for k, n in sorted(d.items(), key=lambda x: -x[1])) or 'none'
+    pair = lambda p: '%s to %s' % tuple('?' if v is None else '%d health + %d mana' % tuple(v) for v in p)
+    pct = lambda p: 'start %s %%, least %s %%, end %s %%' % tuple('?' if v is None else round(v) for v in p)
+    at = lambda p: ','.join(str(c) for c in p or ['?'])
+    return 'fight %d, %s: %s s, %s to %s; met %s; most on it at once %s; doses %s, Everfull %s; mana %s; health %s; damage taken %d (%s)' % (
+        r['n'], r['end'], r['secs'], at(r['from']), at(r['to']), of(r['met']), of(r['most']), pair(r['doses']), '?' if r['flask'] is None else '%d health + %d mana' % tuple(r['flask']),
+        pct(r['mana']), pct(r['health']), sum(r['taken'].values()), of(r['taken']))
+
+
 def low_push(rec, now, health, lost=False, dead=False):
     """O1315: the stays under FLEE_AT percent of a story bot on foot, counted and never acted on (the walking retreat is what that mark is for):
     {'n', 'lived', 'died', 'losing', 'open'}. `lost`: the flee rule said go at some moment of them. -> (rec, the line of a stay that ended, or None)"""
@@ -1583,6 +1636,8 @@ async def paced_buy(bot, item_id, sub, amount, sleep):
         await sleep(BUY_GAP)
         if not bot.buy_too_soon:
             return True
+        if getattr(bot, 'boss_dead', None):   # O1343: refused, and the act is done since: not asked again
+            break
     return False
 
 

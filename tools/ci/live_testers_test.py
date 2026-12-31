@@ -632,6 +632,53 @@ class Script(unittest.TestCase):
         self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 25, 'a workflow_dispatch has at most 25 inputs')
         self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
 
+    def test_staged(self):
+        """O1343: a staged scenario goes to the set-up and the bots alike, no workflow knows it, and the report says it is no Act I"""
+        sh = {n: read(os.path.join(REPO, 'tools', 'ci', n)) for n in ('unity_live_check.sh', 'live_testers.sh')}
+        self.assertIn('if [ -n "${LT_STAGED:-}" ]; then placement+=(--staged "$LT_STAGED"); fi', sh['unity_live_check.sh'])
+        self.assertIn('if [ -n "${LT_STAGED:-}" ]; then args+=(--staged "$LT_STAGED"); fi', sh['live_testers.sh'])
+        flows = os.path.join(REPO, '.github', 'workflows')
+        for name in os.listdir(flows):
+            self.assertNotRegex(read(os.path.join(flows, name)), 'LT_STAGED|--staged ', name)
+        given = {'level': 76, 'gold': 43, 'health': 96, 'mana': 20, 'worn': ['wand']}
+        text = '\n'.join(LR.story_extra([('Tester Aa', {'staged': {'name': 'poor', 'given': given, 'tree': [], 'floor': None, 'boss': 'fail', 'reason': 'died', 'fights': []}})], []))
+        self.assertIn('**CENÁRIO MONTADO, não vale como Ato I**', text)
+        self.assertIn('did NOT reach the floor of the boss', text)
+        # the merge refuses it with either gate, alone or beside a real run, and whatever its report says of the act
+        walker = {'acts': [1], 'planned': 1, 'ok': 1, 'fail': 0, 'deaths': 0, 'outcome': 'done', 'done': True, 'class': 'Mystic'}
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as said:
+            dirs = {}
+            for name, extra in (('real', {}), ('staged', {'staged': {'name': 'poor', 'given': given, 'tree': [], 'floor': None, 'boss': 'ok', 'fights': []}})):
+                dirs[name] = os.path.join(d, name)
+                os.makedirs(dirs[name])
+                with open(os.path.join(dirs[name], 'live-testers-report.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'worldwalk': {'story': {'Tester Aa': dict(walker, **extra)}}}, f)
+            dirs['bare'] = os.path.join(d, 'bare')   # its bot never began: only the run says it was staged
+            os.makedirs(dirs['bare'])
+            with open(os.path.join(dirs['bare'], 'live-testers-report.json'), 'w', encoding='utf-8') as f:
+                json.dump({'worldwalk': LR.worldwalk_facts({'staged': 'poor', 'done': {}, 'rows': [], 'planned': 1})}, f)
+            out = os.path.join(d, 'out')
+            for gate in ([], ['--gate'], ['--gate-setup']):
+                self.assertEqual([LR.main(['merge', '--out', out] + gate + [dirs[n] for n in names]) for names in (['real'], ['staged'], ['real', 'staged'], ['real', 'bare'])], [0, 3, 3, 3], gate)
+            self.assertIn('CENÁRIO MONTADO, não vale como Ato I: staged', said.getvalue())
+            LR.main(['merge', '--out', out, dirs['real'], dirs['staged']])
+            self.assertIn('CENÁRIO MONTADO, não vale como Ato I: staged', read(os.path.join(out, 'campaign-matrix-report.md')))
+            with open(os.path.join(out, 'campaign-matrix-report.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f)['totals']['done'], 1, 'only the real one is through')
+
+    def test_gear_at_the_end(self):
+        """O1344: the official report names the gear of a bot on its own gold"""
+        gold = {'setup': 4800, 'helper': 0, 'kit': 500, 'total': 5300, 'start': True}
+        text = '\n'.join(LR.story_extra([('Tester Aa', {'test_gold': gold, 'own_gold': {'worn': {'worn': ['robe', 'wand'], 'start': True}}})], []))
+        self.assertIn('| Tester Aa | robe, wand (roupa inicial; mais fraco que um jogador comum) |', text)
+        # a staged run has no test gold: its gear is told by its own books all the same, in the report and in the merge
+        for name in ('poor', 'stocked', 'geared'):
+            v = {'test_gold': None, 'staged': {'name': name, 'given': None, 'fights': []}, 'own_gold': {'worn': {'worn': ['fur armor', 'last piece'], 'start': False}}, 'acts': [1]}
+            for text in ('\n'.join(LR.story_extra([('Tester Aa', v)], [])), LR.merge_markdown(LR.merge_facts([('act-1', {'worldwalk': {'story': {'Tester Aa': v}}})]))):
+                self.assertRegex(text, r'Gear at the end\.\n\n\| bot \| worn \|\n\|---\|---\|\n\| (act-1 )?Tester Aa \| fur armor, last piece \|', name)
+        for own in (None, {}):
+            self.assertNotIn('Gear at the end', '\n'.join(LR.story_extra([('Tester Aa', {'test_gold': dict(gold, start=False), 'own_gold': own})], [])), 'a run on test gold')
+
     def test_real_cap(self):
         """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
         for cap in ('30', '0', ''):

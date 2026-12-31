@@ -124,7 +124,7 @@ def worldwalk_facts(d, errors=0):
              for k, v in findings.items()}
     return {**TWW.movement_summary(d), 'verdict': verdict, 'why': why, 'world': d.get('world'), 'totals': TWW.totals(d), 'rows': TWW.report_rows(d),
             'split': d.get('split') or {}, 'teleports': int(d.get('teleports') or 0), 'deaths': int(d.get('deaths') or 0),
-            'deaths_session': d.get('deaths_session'),
+            'deaths_session': d.get('deaths_session'), 'staged': d.get('staged'),   # O1343
             'recheck_totals': TWW.recheck_totals(d), 'recheck': d.get('recheck') or {},
             'again_counts': d.get('again_counts') or {}, 'changed': d.get('changed') or {},
             'finding_spots': {k: ps for k, ps in spots.items() if ps}, 'findings': {k: v.get('n', 0) for k, v in findings.items()},
@@ -136,13 +136,17 @@ def story_extra(story, deaths):
     story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
     arms = [(b, v['weapon']) for b, v in story if isinstance(v.get('weapon'), dict)]
     tries = [(b, v) for b, v in story if 'flees' in v]   # a report from before O1190 has none
-    if not deaths and not arms and not tries and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
+    if not deaths and not arms and not tries and not any(isinstance(v.get(k), dict) for _, v in story for k in ('test_gold', 'own_gold', 'staged')):
         return []
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
     import tester_core as TC
     import tester_worldwalk as TWW
     gold = [(b, v['test_gold']) for b, v in story if isinstance(v.get('test_gold'), dict)]
     out = []
+    staged = [(b, v['staged']) for b, v in story if isinstance(v.get('staged'), dict)]
+    if staged:   # O1343
+        out += ['**%s**' % TWW.STAGED_NAME, '', '| bot | staged scenario |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(line, 900)) for b, v in staged for line in TWW.staged_text(v)] + ['']
     if tries:
         out += ['Attempts: a target lost to a last-resort flee or a death is tried again on foot from the temple; a story through with a flee says so.',
                 '', '| bot | flees and attempts |', '|---|---|']
@@ -156,6 +160,10 @@ def story_extra(story, deaths):
     if own:
         out += ['Gold at the start: what a player has after the prologue.', '', '| bot | gold |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in own] + ['']
+    dressed = [(b, v['own_gold'].get('worn')) for b, v in story if v.get('own_gold') and isinstance(v['own_gold'], dict)]
+    if dressed:   # O1344: by the bot's own books, a staged run has them too
+        out += ['Gear at the end.', '', '| bot | worn |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.gear_text(g), 400)) for b, g in dressed] + ['']
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']
@@ -410,6 +418,8 @@ def merge_facts(reports):
         w = (d or {}).get('worldwalk') or {}
         deaths += [dict(e, job=label) for e in w.get('death_log') or []]
         for name, v in sorted((w.get('story') or {}).items()):
+            if v.get('staged'):
+                v = dict(v, done=False)   # O1343: never through its act, whatever its report says
             first = (v.get('acts') or [None])[0]
             a = acts.setdefault(first, {'act': first, 'bots': 0, 'done': 0, 'ok': 0, 'planned': 0, 'deaths': 0, 'deaths_session': 0, 'stuck': 0,
                                         'flees': 0, 'done_after_flee': 0, 'jobs': []})
@@ -502,7 +512,9 @@ def merge_gate(m, completion=True):
 
 def merge(dirs, out, gate=False):
     """campaign-matrix.yml's aggregate job: every DIR (a downloaded live-testers artifact, its name the job's label) -> OUT/campaign-matrix-report.md,
-    .json and server-errors.txt. Exit 0 when written (a job that left no report is a row that says so)"""
+    .json and server-errors.txt. Exit 0 when written (a job that left no report is a row that says so); 3 for a staged run, with or without a gate (O1343)"""
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))
+    import tester_worldwalk as TWW
     reports = []
     for d in dirs:
         path = os.path.join(d, 'live-testers-report.json')
@@ -515,7 +527,9 @@ def merge(dirs, out, gate=False):
         reports.append((os.path.basename(os.path.normpath(d)), data))
     m = merge_facts(reports)
     os.makedirs(out, exist_ok=True)
-    text = merge_markdown(m)
+    staged = [label for label, d in reports for w in [(d or {}).get('worldwalk') or {}] if w.get('staged') or any(v.get('staged') for v in (w.get('story') or {}).values())]
+    refused = ['%s: %s' % (TWW.STAGED_NAME, ', '.join(staged))] if staged else []
+    text = ''.join('**%s**\n\n' % r for r in refused) + merge_markdown(m)
     with open(os.path.join(out, 'campaign-matrix-report.md'), 'w', encoding='utf-8') as f:
         f.write(text)
     # the act and bot tables in the job log too: run 51402979877 named only the acts with no bot through, not how many passed the others
@@ -524,12 +538,10 @@ def merge(dirs, out, gate=False):
         f.write(json.dumps(m, indent=1, sort_keys=True) + '\n')
     with open(os.path.join(out, 'server-errors.txt'), 'w', encoding='utf-8') as f:
         f.write(errors_text(m['errors']).replace('time(s)', 'time(s) in all jobs'))
-    if gate:
-        why = merge_gate(m, gate != 'setup')
-        for w in why:
-            print('::error::campaign matrix: %s' % w)
-        return 3 if why else 0
-    return 0
+    why = refused + (merge_gate(m, gate != 'setup') if gate else [])
+    for w in why:
+        print('::error::campaign matrix: %s' % w)
+    return 3 if why else 0
 
 
 def progress_lines(run):
