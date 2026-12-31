@@ -6062,6 +6062,65 @@ try:
         finally:
             W.continuous_leg, W.hunt_stock = leg, stock
         return len((rec.get('approach') or {}).get('restocks') or []), st['dry']
+    # the shop of the preparation (walk_foot) is a visit like any other: the real purchase, then the way to the boss
+    class PrepHunt(PaidHunt):
+        free = None
+
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count' and self.free is not None:
+                got['free'] = self.free
+            return got
+
+    def prep_walk(gold, pay, free=None, dose=0.02):
+        bot, seen = PrepHunt(0, gold, 0, dose=dose), []
+        bot.free, real = free, W.approach
+
+        async def on_the_way(io, ex, state, t, near, held, bag, record, shop=None):
+            v, bot.gold = state.get('visit') or {}, bot.gold + pay
+            bot.purse_now = bot.gold
+            how = await real(io, ex, state, t, near, held, bag, record, shop)
+            seen.append((v.get('doses'), v.get('gold'), v.get('full'), len((record.get('approach') or {}).get('restocks') or [])))
+            return 'far'   # the fight itself is not asked here
+        W.approach = on_the_way
+        try:
+            road_walk(bot, [dict(_bt, shop=_bt.get('shop') or _bt['restock'])])
+        finally:
+            W.approach = real
+        return seen[:1], bot
+    for _pay, _trips in ((0, 0), (957, 0), (1000, 1)):
+        _seen, _far = prep_walk(1050, _pay)
+        eq((_seen[0][1:], 20 <= _seen[0][0] < 22), ((50, False, _trips), True), 'a preparation that left %r, then %d gold more' % (_seen, _pay))
+    _seen, _far = prep_walk(90000, 0, free=14000)
+    ok(_seen[0][2] is True and _seen[0][1] >= 1000, 'a preparation cut by the weight says so: %r' % (_seen,))
+    # 38 bought by the weight, 19 left in the bag, a potion sent that was never drunk: the watch reads 18, the bag 19
+    def sent_walk(mana):
+        bot, st = PaidHunt(mana, 4000, 0, dose=0), W.new_state([], {})
+        W.visit_note(st, {'after': [96, 38], 'own_line': 1, 'gold_left': 4000, 'cap_cut': True}, bot.now())
+        st['current'], legs, rec = _bt['key'], [], {}
+
+        async def leg(io, ex, state, t, near):
+            if len(legs) > 50:
+                return 'foot'
+            bot.tally['potion:mana'] = bot.tally.get('potion:mana', 0) + 1   # sent at every look, never drunk
+            bot.clock += 1
+            legs.append(io.trip_watch and io.trip_watch())
+            return 'fled' if legs[-1] else 'foot' if len(legs) > 50 else await leg(io, ex, state, t, near)
+        real, W.continuous_leg = W.continuous_leg, leg
+        trip, trips = W.town_trip, []
+
+        async def town(io, ex, state, t, shop, record, held=None):
+            trips.append(tuple(held))
+            return 'foot'
+        W.town_trip = town
+        try:
+            asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, _bt, 3, (96, mana), {}, rec), 20))
+        finally:
+            W.continuous_leg, W.town_trip = real, trip
+        return legs[0], trips, bot.reads
+    eq(sent_walk(19)[:2], (True, []), 'the bag decides, not the potions sent: 19 of 38 drunk is no room yet')
+    ok(sent_walk(19)[2] <= 2 * 6, 'the bag is read every 10 s at most, not at every potion sent: %d reads in 50 s' % sent_walk(19)[2])
+    eq(sent_walk(18)[1][:1], [(96, 18)], 'and 20 of 38 is')
     eq(late_walk(5000, None)[0], 1, 'a stale 5,000, a bag with 43, then the payment: the bar is 43, so one trip')
     eq(late_walk(5000, {'gold': 43, 'at': -10 ** 6, 'failed': 0})[0], 1, 'the bag that says no is not overruled by the time gone by')
     eq(paid_walk(20, 43, 0, visit=_v)[2].purse_now, 43, 'nothing came in')

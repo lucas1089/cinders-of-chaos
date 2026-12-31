@@ -12678,7 +12678,8 @@ the player's starting gold, and test gold what the helper adds: 0.
 - **The way to an act boss (O1326).** It is watched like the way to a hunt: under 20 doses it goes to town first.
   **Gold on that way (O1341).** A bot with fewer than 20 doses, from the start or since a drink on the way, watches its purse (the read of every 10 s). It turns back once the gold pays 20 doses and
   another visit can bring more than the last one (`visit_note`, kept when that one left 20 doses or more too): 1,000 gold more than it left. A visit that left 20 doses or more and 1,000 gold needs no
-  new gold; if the weight cut its order, 20 doses must be drunk since. Time alone sends nobody back from the road. When the bag says no, the gold of that very read is what the next 1,000 are counted from.
+  new gold; if the weight cut its order, 20 doses must be drunk since, by the bag and not by the potions
+  sent (it is read again after 10 s at the earliest). Every purchase counts as a visit, that of the preparation too. Time alone sends nobody back from the road. When the bag says no, the gold of that very read is what the next 1,000 are counted from.
   At most 3 trips (`TRIP_MAX`) from the way to one boss, for either reason; then it goes on with what it holds, and the log and the report say so. A death keeps the count, another target or the
   boss's end begins a new one. Run 52969945485: the Mystic drank its last bought potion at 15:14:51,
   and it died at 15:20:31 with no mana. The first read after that had 122,128 gold more than its last purchase left; what it held when it died was not read.
