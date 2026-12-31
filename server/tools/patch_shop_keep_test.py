@@ -409,6 +409,34 @@ shop.sell(500, BLADE, 0, 2, true) is(p:getItemCount(COIN), 50, "coin item: paid"
 new({}, {item(BLADE), item(BLADE)}) ChaosShopTrade.open(500, LIST, {storage = 48078, name = "town coins"}, "town")
 shop.sell(500, BLADE, 0, 2, true) is(p.town, 50, "town coins: paid") receipt(BLADE, 2, 2, 0, 50, "town coins: the receipt")
 is(ChaosShopTrade.opening, nil, "the currency is not left for the next shop") new({}, {item(BLADE)}) stock() shop.sell(500, BLADE, 0, 1, true) receipt(BLADE, 1, 1, 0, 10, "gold again")
+-- the state of a window ends with its opening (O1339)
+local TOWN, engine, seen = {storage = 48078, name = "town coins"}, openShopWindow, nil
+local function town() return ChaosShopTrade.open(500, LIST, TOWN, "town") end
+local function next_shop(what)
+	is(ChaosShopTrade.opening, nil, what .. ": no state left") new({}, {item(BLADE), item(BLADE)})
+	open(function(_, id, _, amount) for _ = 1, amount do p.pack.items[1]:remove() end p:addMoney(10 * amount) return true end)
+	is(shop.sell(500, BLADE, 0, 2, true), true, what .. ": sold") is(gold, 20, what .. ": paid") receipt(BLADE, 2, 2, 0, 20, what .. ": the next shop")
+end
+local broken = {"no window"}
+for _, e in ipairs({"no window", broken}) do
+	openShopWindow = function() seen = ChaosShopTrade.opening error(e, 0) end
+	local done, why = pcall(town) openShopWindow = engine
+	is(done, false, "opening error: raised") is(why, e, "opening error: as it was") is(seen, TOWN, "opening error: the currency was set") next_shop("opening error")
+end
+openShopWindow = function() return false, nil, "why", nil end
+local function all(...) return select("#", ...), ... end
+local count, one, two, three = all(town()) openShopWindow = engine
+is(count, 4, "refused: every answer") is(one, false, "refused: the first") is(two, nil, "refused: the second") is(three, "why", "refused: the third") next_shop("refused")
+is(town(), "opened", "opened: the answer") next_shop("opened")
+for _, breaks in ipairs({false, true}) do -- a window opened while another one opens
+	local AZURE = {item = COIN}
+	openShopWindow = function()
+		if ChaosShopTrade.opening == AZURE then if breaks then error("inner", 0) end return "inner" end
+		is(pcall(ChaosShopTrade.open, 500, LIST, AZURE, "azure"), not breaks, "inside: the inner window") seen = ChaosShopTrade.opening return "outer"
+	end
+	is(town(), "outer", "inside: the outer answer") openShopWindow = engine
+	is(seen, TOWN, "inside: the outer currency is back") next_shop("inside")
+end
 -- a shop with rules of its own (the Loot Buyer), an error in a shop, a player who left, a window that only sells
 new({}, {rare(), unique()}) open(function() p.pack.items[1]:remove() p:addMoney(60) ChaosShopKeep.kept(5) return false end) -- 5: more than was asked
 is(shop.sell(500, BLADE, 0, 2, true), false, "its own rules: the shop's answer") receipt(BLADE, 2, 1, 1, 60, "its own rules: the receipt") ChaosShopKeep.kept(1)
