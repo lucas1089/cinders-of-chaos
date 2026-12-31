@@ -2230,11 +2230,24 @@ _c, _r = _tiers('shield', have={}, load=200000)
 _dry = W.dry_after(_r, 1000.0, None, _c)
 eq((_c.fit_goal, bool(_r.get('no_room')), _dry['failed']), ([0, 0], True, W.RESTOCK_TRIES), 'nothing fits: a failed purchase')
 eq([W.hunt_move(_c, (0, 0), 900000, d, 1010.0, 200) for d in (None, _dry)], ['trip', 'health'], 'an empty bag goes to the shop once and then ends the step, never a hunt')
-_t0 = 1000.0
-eq([W.hunt_move(_c, (0, 0), g, _dry, _t0 + s, 200) for s in (1, 299, 300, 600, 3600, 36000) for g in (900000, 9000000)], ['health'] * 12, 'neither the clock nor more gold opens another trip while the weight is the same')
-_c.potion_room += 20 * 350
-eq([W.hunt_move(_c, (0, 0), 900000, _dry, _t0 + s, 200) for s in (1, 300)], ['trip'] * 2, 'room for a purchase opens it')
-_c.potion_room -= 20 * 350
+_t0, _g0 = 1000.0, _r['gold_left']
+eq([W.hunt_move(_c, (0, 0), _g0, _dry, _t0 + s, 200) for s in (1, 299, 300, 600, 3600, 36000)], ['health'] * 6, 'the clock alone never opens another trip')
+for _what, _g, _set in (('gold', _g0 + 1, {}), ('free capacity or load', _g0, {'free_seen': _c.free_seen + 5000}), ('level', _g0, {'level': 201})):
+    _was = dict(vars(_c))
+    vars(_c).update(_set)
+    eq([W.hunt_move(_c, (0, 0), _g, _dry, _t0 + s, 200) for s in (1, 299, 300)], ['health', 'health', 'trip'], 'another trip after 300 s when the %s changed' % _what)
+    vars(_c).clear()
+    vars(_c).update(_was)
+_again, _walks = _dry, 0
+for _n in range(20):   # something changes every time: a limit in all
+    _c.free_seen += 1
+    if W.hunt_move(_c, (0, 0), _g0, _again, _again['at'] + 300, 200) != 'trip':
+        break
+    _walks, _again = _walks + 1, W.dry_after(_r, _again['at'] + 300, _again, _c)
+eq((_walks, W.hunt_move(_c, (0, 0), _g0 + 9, _again, 10 ** 6, 200)), (W.RESTOCK_TRIES - 1, 'health'), 'three refills without room in all, then the potions are out')
+W.REAL_CAP[0] = None
+eq([W.hunt_move(SimpleNamespace(mana_role=lambda: 'shield'), (0, 0), 0, {'gold': 0, 'at': _t0, 'failed': 0}, _t0 + s, 200) for s in (299, 300)], ['health', 'trip'], 'without the option the clock is as before')
+W.REAL_CAP[0] = .3
 eq(W.hunt_move(SimpleNamespace(mana_role=lambda: 'shield', fit_goal=[50, 0]), (50, 0), 900000, _dry, 1010.0, 200), 'shield', 'the mana of a shield bot too')
 eq(W.low_marks(SimpleNamespace(fit_goal=[0, 0])), W.POTION_RESERVE, 'the mark never goes under the reserve')
 ok('refills the weight did not allow: 1' in W.real_cap_text(W.real_cap_of(_c)), 'the report says so: ' + W.real_cap_text(W.real_cap_of(_c)))

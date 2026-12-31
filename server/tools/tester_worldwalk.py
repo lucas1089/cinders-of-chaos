@@ -1654,6 +1654,11 @@ async def own_potions(io, ex, state, shop, record):
     return 'foot'
 
 
+def load_seen(bot, gold):
+    """O1340: (gold, level, free capacity, whole capacity) at the last read: the same after a refill the weight did not allow, the next one would bring nothing either"""
+    return gold, getattr(bot, 'level', None), getattr(bot, 'free_seen', None), potion_whole(bot)
+
+
 def restock_low(held, bot=None):
     low = low_marks(bot)
     return held[0] < low[0] or held[1] < low[1]
@@ -1668,9 +1673,8 @@ def restock_move(held, gold, dry, now, level, shield, bot=None):
         return 'hunt'
     if not dry:
         return 'trip'
-    if REAL_CAP[0] is not None and dry.get('full'):   # O1340: the weight left no room: not the clock nor more gold, only room for a purchase makes another trip worth it
-        room = getattr(bot, 'potion_room', None)
-        if room is not None and (dry.get('room') is None or room - dry['room'] >= RESTOCK_POTIONS * potion_tier('health', level)[4]):
+    if REAL_CAP[0] is not None and dry.get('full'):   # O1340: the weight left no room: the clock opens another trip only when something changed since, RESTOCK_TRIES in all
+        if dry.get('none', 0) < RESTOCK_TRIES and now - dry['at'] >= RESTOCK_RETRY and load_seen(bot, gold) != dry.get('seen'):
             return 'trip'
         return 'health' if held[0] < POTION_RESERVE[0] else 'shield' if shield and held[1] < POTION_RESERVE[1] else 'hunt'
     under = held[0] < GRIND_HEALTH_FLOOR or (shield and held[1] < GRIND_POTION_FLOOR)
@@ -1753,7 +1757,7 @@ def dry_after(trip, now, dry=None, bot=None):
         return None
     out = {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip, bot) else 0}
     if trip.get('no_room'):   # O1340: the weight allows no potion: a failed purchase, and more trips would bring no more
-        out['failed'], out['full'], out['room'] = RESTOCK_TRIES, True, getattr(bot, 'potion_room', None)
+        out.update(failed=RESTOCK_TRIES, full=True, none=(dry or {}).get('none', 0) + 1, seen=load_seen(bot, trip.get('gold_left')))
     if OWN_GOLD[0] and (trip.get('cap_cut') or trip.get('refused')):
         out['full'] = True   # O1327
     return out
@@ -2587,6 +2591,7 @@ async def potion_stock(io, record, stage):
     bot = bot_of(io)
     bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}
     bot.potion_room = potion_room(bot, answer.get('free'), counts)
+    bot.free_seen = answer.get('free')
     if REAL_CAP[0] is not None:   # O1340: the share kept free is not there for a purchase: every order of this trip counts with the rest, by its own weight
         weigh, whole = {r[1]: r[4] for r in POTION_TIERS['health']}, potion_whole(bot)
         bot.health_load = sum(n * weigh.get(i, 0) for i, n in bot.health_counts.items())
