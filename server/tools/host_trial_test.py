@@ -389,19 +389,21 @@ with tempfile.TemporaryDirectory() as tmp:
        and not shims,
        '2nd cp failure must remove probe and shim and preserve rc=42: rc=%d shims=%r' % (r.returncode, shims))
 
-    # 5) Failure removing zz_loadtest_probe.lua during cleanup: still removes hunt, restores config.lua, removes shim, exits != 0
+    # 5) Failure removing zz_loadtest_probe.lua during cleanup: still removes hunt, restores config.lua, does NOT restart server, removes shim, exits != 0
     real_rm = '/bin/rm' if os.path.exists('/bin/rm') else '/usr/bin/rm'
     rm_wrapper = ('#!/usr/bin/env bash\n'
                   'case "$*" in *zz_loadtest_probe.lua*) echo "simulated rm probe fail" >&2; exit 1 ;; esac\n'
                   'exec %s "$@"\n' % real_rm)
-    r, c, pkg, shims = run_case('fail_rm_probe', ['--cleanup-only'], sysbin_wrappers={'rm': rm_wrapper})
-    # Pre-seed probe, hunt and config backup before re-running directly on a prepared package
     pkg5 = os.path.join(tmp, 'fail_rm_probe2', 'pkg')
     sysbin5 = os.path.join(tmp, 'fail_rm_probe2', 'sysbin')
     tdir5 = os.path.join(tmp, 'fail_rm_probe2', 'tmpdir')
     os.makedirs(sysbin5, exist_ok=True)
     os.makedirs(tdir5, exist_ok=True)
     make_fake_pkg(pkg5, with_pkg_mariadb=True, pkg_supports_skip_ssl=True)
+    start_marker5 = os.path.join(tmp, 'fail_rm_probe2', 'restarted')
+    with open(os.path.join(pkg5, 'start-server.sh'), 'w') as f:
+        f.write('#!/usr/bin/env bash\necho started >> %r\nmkdir -p logs run\necho $$ > run/start.pid\necho "Server Online" >> logs/server.log\n' % start_marker5)
+    os.chmod(os.path.join(pkg5, 'start-server.sh'), 0o755)
     open(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_probe.lua'), 'w').write('-- probe\n')
     open(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'), 'w').write('-- hunt\n')
     open(os.path.join(pkg5, 'server', 'config.lua.host-trial.bak'), 'w').write('maxPlayers = 100\n')
@@ -417,9 +419,11 @@ with tempfile.TemporaryDirectory() as tmp:
        and not os.path.exists(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'))
        and open(os.path.join(pkg5, 'server', 'config.lua')).read().strip() == 'maxPlayers = 100'
        and not os.path.exists(os.path.join(pkg5, 'server', 'config.lua.host-trial.bak'))
+       and not os.path.exists(start_marker5)
+       and not os.path.exists(os.path.join(pkg5, 'run', 'start.pid'))
        and not shims5,
-       'rm probe failure must still remove hunt, restore config.lua, remove shim and exit != 0: rc=%d cfg=%r shims=%r'
-       % (r5.returncode, open(os.path.join(pkg5, 'server', 'config.lua')).read(), shims5))
+       'rm probe failure must leave server stopped, remove hunt, restore config.lua, remove shim and exit != 0: rc=%d restarted=%s cfg=%r shims=%r'
+       % (r5.returncode, os.path.exists(start_marker5), open(os.path.join(pkg5, 'server', 'config.lua')).read(), shims5))
 
     # 6) --cleanup-only with SQL failure: exits != 0 and removes shim
     r, c, pkg, shims = run_case('cleanup_sql_fail', ['--cleanup-only'], fail_sql=True)
@@ -430,5 +434,72 @@ with tempfile.TemporaryDirectory() as tmp:
     r, c, pkg, shims = run_case('cleanup_restart_fail', ['--cleanup-only'], fail_restart=True)
     ok(r.returncode != 0 and not shims,
        '--cleanup-only with restart failure must exit != 0 and remove shim: rc=%d shims=%r' % (r.returncode, shims))
+
+    # 8) $PKG/database symlink pointing outside $PKG: refused BEFORE starting any service or running SQL
+    outside_db = os.path.join(tmp, 'outside_db')
+    os.makedirs(outside_db, exist_ok=True)
+    pkg8 = os.path.join(tmp, 'symlink_db', 'pkg')
+    os.makedirs(pkg8, exist_ok=True)
+    make_fake_pkg(pkg8, with_pkg_mariadb=True, pkg_supports_skip_ssl=True)
+    os.rmdir(os.path.join(pkg8, 'database'))
+    os.symlink(outside_db, os.path.join(pkg8, 'database'))
+    os.unlink(os.path.join(pkg8, 'run', 'start.pid'))
+    start_marker8 = os.path.join(tmp, 'symlink_db', 'started')
+    with open(os.path.join(pkg8, 'start-server.sh'), 'w') as f:
+        f.write('#!/usr/bin/env bash\ntouch %r\nexit 0\n' % start_marker8)
+    os.chmod(os.path.join(pkg8, 'start-server.sh'), 0o755)
+    call_log8 = os.path.join(tmp, 'symlink_db', 'calls.log')
+    r8 = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg8, '--cleanup-only'],
+                        env=dict(os.environ, CALL_LOG=call_log8), capture_output=True, text=True, timeout=30)
+    ok(r8.returncode == 2 and not os.path.exists(start_marker8) and not os.path.exists(call_log8),
+       'symlink $PKG/database must be refused before starting service or running SQL: rc=%d err=%r' % (r8.returncode, r8.stderr))
+
+    # 9) DB target changes during restart_server: revalidation blocks DELETE in both setup/cleanup AND trap cleanup(), restores files
+    pkg9 = os.path.join(tmp, 'db_switch_on_restart', 'pkg')
+    tdir9 = os.path.join(tmp, 'db_switch_on_restart', 'tmpdir')
+    os.makedirs(tdir9, exist_ok=True)
+    make_fake_pkg(pkg9, with_pkg_mariadb=True, pkg_supports_skip_ssl=True, with_poi=True)
+    switch_flag = os.path.join(tmp, 'db_switch_on_restart', 'switched')
+    # start-server.sh flips the fake DB to report outside_db after restart_server runs
+    with open(os.path.join(pkg9, 'start-server.sh'), 'w') as f:
+        f.write('#!/usr/bin/env bash\ntouch %r\nmkdir -p logs run\necho $$ > run/start.pid\necho "Server Online" >> logs/server.log\n' % switch_flag)
+    os.chmod(os.path.join(pkg9, 'start-server.sh'), 0o755)
+    mp9 = os.path.join(pkg9, 'mariadb', 'bin', 'mariadb')
+    with open(mp9, 'w') as f:
+        f.write('#!/usr/bin/env bash\n'
+                'if [ "${1:-}" = "--help" ]; then printf "  --skip-ssl\\n"; exit 0; fi\n'
+                'sql=$(cat)\n'
+                'echo "SQL:$sql" >> "$CALL_LOG"\n'
+                'if printf "%%s" "$sql" | grep -q "@@datadir"; then\n'
+                '  if [ -f %r ]; then printf "%%s\\n" %r; else printf "%%s\\n" %r; fi\n'
+                '  exit 0\n'
+                'fi\n'
+                'printf "0\\n"\n' % (switch_flag, outside_db, os.path.join(pkg9, 'database')))
+    os.chmod(mp9, 0o755)
+    call_log9 = os.path.join(tmp, 'db_switch_on_restart', 'calls.log')
+    r9 = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg9, '--counts', '5'],
+                        env=dict(os.environ, CALL_LOG=call_log9, TMPDIR=tdir9), capture_output=True, text=True, timeout=30)
+    calls9 = open(call_log9).read() if os.path.exists(call_log9) else ''
+    shims9 = [x for x in os.listdir(tdir9) if os.path.isdir(os.path.join(tdir9, x))]
+    ok(r9.returncode != 0 and 'DELETE' not in calls9
+       and not os.path.exists(os.path.join(pkg9, 'server', 'data', 'scripts', 'zz_loadtest_probe.lua'))
+       and not os.path.exists(os.path.join(pkg9, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'))
+       and open(os.path.join(pkg9, 'server', 'config.lua')).read().strip() == 'maxPlayers = 100'
+       and not shims9,
+       'DB switch after restart must block DELETE in setup AND trap cleanup while restoring files: rc=%d calls=%r' % (r9.returncode, calls9))
+
+    # 10) cleanup_shim rm failure: warns on stderr and exits != 0
+    shim_rm_wrapper = ('#!/usr/bin/env bash\n'
+                       'case "$*" in *%s*) echo "simulated shim rm fail" >&2; exit 1 ;; esac\n'
+                       'exec %s "$@"\n' % (os.path.join(tmp, 'shim_rm_fail', 'tmpdir'), real_rm))
+    r10, _, _, _ = run_case('shim_rm_fail', ['--cleanup-only'], sysbin_wrappers={'rm': shim_rm_wrapper})
+    ok(r10.returncode != 0 and 'shim' in r10.stderr.lower(),
+       'cleanup_shim failure must warn and exit != 0: rc=%d err=%r' % (r10.returncode, r10.stderr))
+
+    # 11) --keep on failed preparation: preserves rc=42 and warns about partial files
+    r11, _, pkg11, shims11 = run_case('keep_on_fail', ['--counts', '5', '--keep'], with_poi=True,
+                                      sysbin_wrappers={'cp': cp_wrapper})
+    ok(r11.returncode == 42 and '--keep' in r11.stderr and not shims11,
+       '--keep on failed prep must preserve rc=42, warn on stderr and remove shim: rc=%d err=%r' % (r11.returncode, r11.stderr))
 
 print('host_trial: %d checks passed' % checks)

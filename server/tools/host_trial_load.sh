@@ -78,6 +78,16 @@ if [ ! -d "$PKG/database" ]; then
   echo "host_trial_load: package database folder is missing ($PKG/database)" >&2
   exit 2
 fi
+if [ -L "$PKG/database" ]; then
+  echo "host_trial_load: refusing symlink package database ($PKG/database)" >&2
+  exit 2
+fi
+PKG_REAL=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$PKG")
+DB_REAL=$(python3 -I -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$PKG/database")
+if [ "$DB_REAL" != "$PKG_REAL/database" ]; then
+  echo "host_trial_load: refusing package database ($DB_REAL) outside package root ($PKG_REAL)" >&2
+  exit 2
+fi
 
 # loadtest.py calls "mysql". Prefer the package's bundled MariaDB client when present and pass --skip-ssl
 # only on local 127.0.0.1 connections (MariaDB 11.4+ defaults to TLS, while the package DB has no TLS cert)
@@ -85,13 +95,17 @@ fi
 # pipefail cannot fail with SIGPIPE when --help writes more than a pipe buffer. When no bundled client
 # exists, the system "mysql" is used unchanged.
 SHIM=""
-DB_VERIFIED=0
 NEED_CLEANUP=0
 RESTART_ON_CLEANUP=0
 
 cleanup_shim() {
-  [ -z "$SHIM" ] || rm -rf "$SHIM"
+  [ -n "$SHIM" ] || return 0
+  if ! rm -rf "$SHIM"; then
+    echo "host_trial_load: failed to remove temporary shim directory ($SHIM)" >&2
+    return 1
+  fi
   SHIM=""
+  return 0
 }
 
 on_exit() {
@@ -101,7 +115,10 @@ on_exit() {
   if [ "$NEED_CLEANUP" -eq 1 ] && [ "$KEEP" -eq 0 ]; then
     cleanup || clean_rc=$?
   else
-    cleanup_shim
+    if [ "$NEED_CLEANUP" -eq 1 ] && [ "$KEEP" -eq 1 ] && [ "$orig_rc" -ne 0 ]; then
+      echo "host_trial_load: --keep set; leaving partial test files and config in place after failure (rc=$orig_rc)" >&2
+    fi
+    cleanup_shim || clean_rc=$?
   fi
   if [ "$orig_rc" -ne 0 ]; then
     exit "$orig_rc"
@@ -161,12 +178,16 @@ restart_server() {
   return 1
 }
 
-# O1338: prove via SELECT @@datadir that the running database is $PKG/database before any DELETE, setup or file edit.
+# O1338: prove via SELECT @@datadir that the running database is $PKG_REAL/database before any DELETE, setup or file edit.
 verify_package_db() {
-  python3 -I - "$PKG/database" <<'PY'
+  python3 -I - "$PKG_REAL" "$DB_REAL" <<'PY' || return $?
 import os, shutil, subprocess, sys, tempfile
 
-expected = os.path.realpath(sys.argv[1])
+pkg_real = os.path.realpath(sys.argv[1])
+expected = os.path.realpath(sys.argv[2])
+if expected != os.path.join(pkg_real, 'database'):
+    sys.stderr.write('host_trial_load: refusing package database (%s) outside package root (%s)\n' % (expected, pkg_real))
+    sys.exit(2)
 fd, opt = tempfile.mkstemp(prefix='chaos_ht_db_', suffix='.cnf')
 try:
     os.chmod(opt, 0o600)
@@ -189,14 +210,13 @@ try:
         sys.stderr.write('host_trial_load: empty @@datadir from database; refusing to continue\n')
         sys.exit(2)
     actual = os.path.realpath(actual_raw)
-    if actual != expected:
+    if actual != expected or os.path.commonpath([pkg_real, actual]) != pkg_real:
         sys.stderr.write('host_trial_load: refusing database whose @@datadir (%s) != package database (%s)\n' % (actual, expected))
         sys.exit(2)
 finally:
     if os.path.exists(opt):
         os.unlink(opt)
 PY
-  DB_VERIFIED=1
 }
 
 set_config() {
@@ -216,19 +236,23 @@ PY
 
 cleanup() {
   set +e
-  local clean_rc=0
+  local clean_rc=0 lua_failed=0
   echo "Clean up: bots, test scripts, config.lua ..."
-  if [ "$DB_VERIFIED" -eq 1 ]; then
+  if verify_package_db; then
     if ! "${LT[@]}" cleanup; then
       echo "loadtest.py cleanup failed: run it again with --cleanup-only" >&2
       clean_rc=1
     fi
+  else
+    echo "host_trial_load: skipping loadtest.py cleanup because package database could not be verified" >&2
+    clean_rc=1
   fi
   for lua_f in "$SRV/data/scripts/zz_loadtest_probe.lua" "$SRV/data/scripts/zz_loadtest_hunt.lua"; do
     if [ -e "$lua_f" ] || [ -L "$lua_f" ]; then
       if ! rm -f "$lua_f"; then
         echo "host_trial_load: failed to remove $lua_f" >&2
         clean_rc=1
+        lua_failed=1
       fi
     fi
   done
@@ -238,13 +262,20 @@ cleanup() {
       clean_rc=1
     fi
   fi
-  if [ "$RESTART_ON_CLEANUP" -eq 1 ]; then
+  if [ "$lua_failed" -eq 1 ]; then
+    echo "host_trial_load: test Lua script(s) could not be removed; leaving server stopped" >&2
+    if running; then
+      (cd "$PKG" && ./stop-server.sh) || true
+    fi
+  elif [ "$RESTART_ON_CLEANUP" -eq 1 ]; then
     if ! restart_server; then
       echo "host_trial_load: failed to restart server during cleanup" >&2
       clean_rc=1
     fi
   fi
-  cleanup_shim
+  if ! cleanup_shim; then
+    clean_rc=1
+  fi
   return "$clean_rc"
 }
 
@@ -268,9 +299,11 @@ cp "$HERE/loadtest_hunt.lua" "$SRV/data/scripts/zz_loadtest_hunt.lua"
 set_config
 RESTART_ON_CLEANUP=1
 restart_server
+verify_package_db
 
 echo "Creating $MAX bot characters ..."
 "${LT[@]}" cleanup >/dev/null 2>&1 || true
+verify_package_db
 if [ $CLASSES -eq 1 ]; then
   "${LT[@]}" setup --count "$MAX" "${CLASS_ARGS[@]}" --power 1.6
 else
