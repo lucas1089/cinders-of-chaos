@@ -6195,6 +6195,13 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
 - **Save run** (`run-save`). Reads `chaos_kit_update.sh check`. New: a code / engine / map update, a client or
   downloads update, a client pair raised since the last install, or an `android-N` APK whose N is the live client build
   and newer than the published APK. Nothing new: done, no DM. CI of the head not success: skipped with a DM.
+- **Prep workflow failure alerts (O1320).** After every `run-save` completes (`au_check_prep_builds_safe`, bounded to
+  60 s total, never altering `au_save`'s exit status), checks the GitHub Actions runs of active workflows dispatched
+  (or refused) during `prep` (`windows-package.yml` and `admin-app.yml`; the Android game client is paused per
+  `AGENTS.md`). When any failed or never started, combines them into one Discord DM with validated GitHub run link(s)
+  and last good release(s) (`winpkg-N`, `adminapp-N`). Marks `$AUSTATE/prep-alert.day` only after the DM is actually
+  queued in `$BOTDATA/outbox` (at most one DM per day, even with a new run ID), clearing on recovery. Notification only:
+  never blocks or alters the server update. Tested in `chaos_ctl_test.py` `test_auto_update`.
   - The kit update runs `apply --at-save`: the install goes on the copy while the game runs, then the run writes
     `KIT/run/stop` and waits for the daily save. `start-server.sh` exits instead of restarting when that file exists, so
     the save is the only restart. The swap, start, SQL, checks and rollback are the kit's (O440 update-apply). No save
