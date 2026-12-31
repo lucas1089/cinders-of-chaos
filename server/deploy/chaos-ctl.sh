@@ -2088,13 +2088,14 @@ case $cmd in
   backup)
     [ -x "$REPO/server/tools/backup.sh" ] || die "no $REPO/server/tools/backup.sh"
     if p=$(engine_pid); then
-      save=(--save-pid "$p")
+      save=(--save-pid "$p" --save-exe "$SERVER/tfs" --save-min-uptime "${CHAOS_BACKUP_MIN_UPTIME_S:-120}" --save-log "$LOG")
+      [ -f "$PIDFILE" ] && save+=(--save-pid-file "$PIDFILE")
     elif [ -n "$KIT" ]; then
       # O1335: on the Linux kit the unit's main process is start-server.sh; SIGUSR1 would kill it.
       # Without a running engine PID (starting up or stopped), dump without sending any signal.
       save=()
     else
-      save=(--save-service "$UNIT")
+      save=(--save-service "$UNIT" --save-exe "$SERVER/tfs" --save-min-uptime "${CHAOS_BACKUP_MIN_UPTIME_S:-120}" --save-log "$LOG")
     fi
     # the kit's own database client and dump tool, when the system has none
     [ -d "$ROOT/mariadb/bin" ] && PATH="$PATH:$ROOT/mariadb/bin"
@@ -2107,20 +2108,42 @@ case $cmd in
     ;;
   backup-timer)
     # O1335: manage chaos-backup.service/.timer for both Linux kit (/opt/chaos-trial) and standard layouts without a
-    # manual drop-in, scheduled outside the 05:00-08:10 auto-update window, with 24 h stale-backup Discord DM alerts.
+    # manual drop-in, scheduled outside the 05:00-08:10 auto-update window, with 24 h stale/failed-backup Discord DM alerts.
     bsub=${1:-status}
     [ $# -le 1 ] || die "backup-timer [status | on | off | check-stale]"
     bt_dir="${BACKUPDIR:-/var/backups/chaos}"
     bt_newest() {
-      python3 -I - "$bt_dir/db" <<'PY' 2>/dev/null || echo "- -1"
-import glob, os, sys, time
-files = [p for p in glob.glob(os.path.join(sys.argv[1], 'chaos-db-*.sql.gz')) if os.path.isfile(p)]
-if not files:
-    print('- -1')
-    sys.exit(0)
-newest = max(files, key=lambda p: os.path.getmtime(p))
-age = max(0, int(time.time() - os.path.getmtime(newest)))
-print('%s %d' % (os.path.basename(newest), age))
+      python3 -I - "$bt_dir/db" "${CHAOS_BACKUP_MIN_DB_BYTES:-20}" <<'PY' 2>/dev/null || echo "- -1 0"
+import glob, gzip, os, sys, time
+
+db_dir, min_bytes = sys.argv[1], int(sys.argv[2])
+files = [p for p in glob.glob(os.path.join(db_dir, 'chaos-db-*.sql.gz')) if os.path.isfile(p) and not os.path.islink(p)]
+files.sort(key=lambda p: os.path.getmtime(p), reverse=True)
+
+def intact_dump(path):
+    try:
+        if os.path.getsize(path) < min_bytes:
+            return False
+        last = b''
+        with gzip.open(path, 'rb') as gz:
+            for chunk in iter(lambda: gz.read(65536), b''):
+                if not chunk:
+                    break
+                lines = (last + chunk).splitlines()
+                if lines:
+                    last = lines[-1]
+        return last.startswith(b'-- Dump completed')
+    except Exception:
+        return False
+
+corrupt = 0
+for p in files:
+    if intact_dump(p):
+        age = max(0, int(time.time() - os.path.getmtime(p)))
+        print('%s %d %d' % (os.path.basename(p), age, corrupt))
+        sys.exit(0)
+    corrupt += 1
+print('- -1 %d' % corrupt)
 PY
     }
     case $bsub in
@@ -2137,8 +2160,9 @@ PY
         echo "schedule=${bsched:-none}"
         bnext=$(systemctl show chaos-backup.timer -p NextElapseUSecRealtime --value 2>/dev/null | head -n 1)
         echo "next=${bnext:-none}"
-        read -r bfile bage <<< "$(bt_newest)"
+        read -r bfile bage bcorrupt <<< "$(bt_newest)"
         echo "newest_backup=$bfile"
+        echo "corrupt_backups=${bcorrupt:-0}"
         if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
           echo "newest_age_h=missing"
           echo "stale=yes"
@@ -2186,35 +2210,61 @@ PY
         echo "backup_timer=off"
         ;;
       check-stale)
-        read -r bfile bage <<< "$(bt_newest)"
+        read -r bfile bage bcorrupt <<< "$(bt_newest)"
         btoday=$(date +%F)
         bstamp="$bt_dir/.stale-alert.day"
-        if [ "${bage:-"-1"}" -ge 0 ] 2>/dev/null && [ "$bage" -le 86400 ]; then
-          rm -f "$bstamp" 2>/dev/null || true
+        bfstamp="$bt_dir/.fail-alert.day"
+        bsres="${SERVICE_RESULT:-success}"
+        bexit="${EXIT_STATUS:-}"
+        run_failed=0
+        if [ "$bsres" != "success" ]; then
+          run_failed=1
+        fi
+        is_stale=0
+        if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null || [ "$bage" -gt 86400 ]; then
+          is_stale=1
+        fi
+        echo "newest_backup=$bfile"
+        echo "corrupt_backups=${bcorrupt:-0}"
+        if [ "$is_stale" -eq 0 ] && [ "$run_failed" -eq 0 ]; then
+          rm -f "$bstamp" "$bfstamp" 2>/dev/null || true
           echo "stale=no"
-          echo "newest_backup=$bfile"
+          echo "last_run=ok"
           echo "newest_age_h=$((bage / 3600))"
           exit 0
         fi
-        echo "stale=yes"
-        echo "newest_backup=$bfile"
-        bprev=$(head -n 1 "$bstamp" 2>/dev/null || true)
+        if [ "$is_stale" -eq 1 ]; then echo "stale=yes"; else echo "stale=no"; fi
+        if [ "$run_failed" -eq 1 ]; then echo "last_run=failed"; else echo "last_run=ok"; fi
+        # Choose alert stamp and message: failed run alerts even when a recent intact dump exists
+        if [ "$run_failed" -eq 1 ] && [ "$is_stale" -eq 0 ]; then
+          use_stamp="$bfstamp"
+          btitle="Falha no backup (O1335)"
+          bmsg="A última execução do chaos-backup falhou (SERVICE_RESULT=$bsres${bexit:+, EXIT_STATUS=$bexit}), embora exista cópia íntegra recente ($bfile, $((bage / 3600)) h). Confira: journalctl -u chaos-backup."
+        else
+          use_stamp="$bstamp"
+          btitle="Backup atrasado (O1335)"
+          if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
+            bmsg="Nenhum backup íntegro do banco encontrado em $bt_dir/db (corrompidos ignorados: ${bcorrupt:-0})."
+          else
+            bh=$((bage / 3600))
+            bmsg="O backup íntegro mais recente do banco ($bfile) tem ${bh} h (limite: 24 h; corrompidos ignorados: ${bcorrupt:-0})."
+          fi
+          if [ "$run_failed" -eq 1 ]; then
+            bmsg="$bmsg A última execução também falhou (SERVICE_RESULT=$bsres${bexit:+, EXIT_STATUS=$bexit})."
+          fi
+          bmsg="$bmsg Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
+        fi
+        bprev=$(head -n 1 "$use_stamp" 2>/dev/null || true)
         if [ "$bprev" = "$btoday" ]; then
           echo "alert=already-sent-today"
           exit 0
         fi
-        if [ "${bage:-"-1"}" -lt 0 ] 2>/dev/null; then
-          bmsg="Nenhum backup do banco encontrado em $bt_dir/db. Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
-        else
-          bh=$((bage / 3600))
-          bmsg="O backup mais recente do banco ($bfile) tem ${bh} h (limite: 24 h). Confira: chaos-ctl.sh backup-timer status e journalctl -u chaos-backup."
-        fi
         # Mark the day ONLY after the DM is actually queued in the bot's outbox
-        if bot_dm_checked backup-stale "Backup atrasado (O1335)" "$bmsg"; then
+        if bot_dm_checked backup-stale "$btitle" "$bmsg"; then
           mkdir -p "$bt_dir" 2>/dev/null || true
-          btmp=$(mktemp "$bt_dir/.stale-alert.XXXXXX" 2>/dev/null || true)
+          btmp=$(mktemp "$bt_dir/.alert-day.XXXXXX" 2>/dev/null || true)
           if [ -n "$btmp" ] && printf '%s\n' "$btoday" > "$btmp" 2>/dev/null; then
-            mv -f "$btmp" "$bstamp" 2>/dev/null || rm -f "$btmp"
+            mv -f "$btmp" "$use_stamp" 2>/dev/null || rm -f "$btmp"
           else
             rm -f "${btmp:-}"
           fi

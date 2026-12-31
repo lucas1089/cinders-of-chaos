@@ -307,13 +307,42 @@ exit 0
         check(r.returncode == 0 and 'installed=yes' in r.stdout and 'enabled=yes' in r.stdout,
               'backup-timer status: ' + r.stdout)
 
-        # 4) check-stale: fresh -> no DM; > 24 h -> 1 DM; same day repeat -> no 2nd DM; next day -> 1 DM; fresh -> clears
-        dump = os.path.join(bdir, 'db', 'chaos-db-chaos-20261230-091500.sql.gz')
-        with open(dump, 'wb') as f:
-            f.write(b'gz')
+        # 4) check-stale: corrupt dump does NOT count as fresh; intact fresh -> no DM; SERVICE_RESULT!=success -> DM even with fresh dump;
+        #    > 24 h -> outbox fail does not mark day -> recovery sends 1 DM -> same day no 2nd DM -> next day 1 DM -> fresh clears
+        import gzip
+        bad_dump = os.path.join(bdir, 'db', 'chaos-db-chaos-20261230-091600.sql.gz')
+        with open(bad_dump, 'wb') as f:
+            f.write(b'truncated-not-gzip')
         r = run('backup-timer', 'check-stale')
-        check(r.returncode == 0 and 'stale=no' in r.stdout and not dms(),
-              'fresh backup: no stale alert: ' + r.stdout)
+        check(r.returncode == 0 and 'stale=yes' in r.stdout and 'corrupt_backups=1' in r.stdout and len(dms()) == 1,
+              'corrupt recent dump must NOT count as fresh: ' + r.stdout + r.stderr)
+        os.unlink(bad_dump)
+        for x in dms():
+            os.unlink(os.path.join(botdata, 'outbox', x))
+        if os.path.exists(os.path.join(bdir, '.stale-alert.day')):
+            os.unlink(os.path.join(bdir, '.stale-alert.day'))
+
+        dump = os.path.join(bdir, 'db', 'chaos-db-chaos-20261230-091500.sql.gz')
+        with gzip.open(dump, 'wb') as f:
+            f.write(b'-- dump\nSELECT 1;\n-- Dump completed on 2026-12-30\n')
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and 'stale=no' in r.stdout and 'last_run=ok' in r.stdout and not dms(),
+              'fresh intact backup: no stale alert: ' + r.stdout)
+
+        # Failed backup unit (SERVICE_RESULT=exit-code) MUST alert even when a fresh intact dump exists
+        r = run('backup-timer', 'check-stale', extra={'SERVICE_RESULT': 'exit-code', 'EXIT_STATUS': '1'})
+        check(r.returncode == 0 and 'stale=no' in r.stdout and 'last_run=failed' in r.stdout
+              and 'alert=sent' in r.stdout and len(dms()) == 1,
+              'failed SERVICE_RESULT must alert even with fresh intact dump: ' + r.stdout + r.stderr)
+        r = run('backup-timer', 'check-stale', extra={'SERVICE_RESULT': 'exit-code', 'EXIT_STATUS': '1'})
+        check(r.returncode == 0 and 'alert=already-sent-today' in r.stdout and len(dms()) == 1,
+              'failed SERVICE_RESULT same day: does not repeat DM: ' + r.stdout)
+        r = run('backup-timer', 'check-stale')
+        check(r.returncode == 0 and not os.path.exists(os.path.join(bdir, '.fail-alert.day')),
+              'successful run clears .fail-alert.day')
+        for x in dms():
+            os.unlink(os.path.join(botdata, 'outbox', x))
+
         old_t = time.time() - 26 * 3600
         os.utime(dump, (old_t, old_t))
         # Outbox unavailable: must report alert=failed (exit != 0), log error, and NOT mark .stale-alert.day
