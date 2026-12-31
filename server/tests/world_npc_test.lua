@@ -163,6 +163,23 @@ current = mkPlayer({pt = true, hp = 40})
 greet(1)
 eq(messages[MESSAGE_GREET], "Paz, |PLAYERNAME|.", "the greeting in pt-BR")
 eq(messages[MESSAGE_FAREWELL], "Tchau.", "the farewell in pt-BR")
+-- two players in turn (O1337): the end of a talk has the language of who leaves, not of who greeted last
+do
+	local ptPlayer, enPlayer, one = current, mkPlayer({}), Player
+	Player = function(cid) return cid == 1 and ptPlayer or cid == 2 and enPlayer or nil end
+	for _, id in ipairs({"CALLBACK_FAREWELL", "CALLBACK_CREATURE_DISAPPEAR"}) do
+		local message = id == "CALLBACK_FAREWELL" and MESSAGE_FAREWELL or MESSAGE_WALKAWAY
+		greet(1)
+		greet(2)
+		check(callbacks[_G[id]](1) == true, id .. ": the talk may end")
+		eq(messages[message], "Tchau.", id .. ": pt-BR after an English greeting")
+		greet(1)
+		callbacks[_G[id]](2)
+		eq(messages[message], "Bye.", id .. ": English after a pt-BR greeting")
+		check(callbacks[_G[id]](nil) == true and callbacks[_G[id]](3) == true, id .. ": nobody there, no error")
+	end
+	Player = one
+end
 local r = say(cb, "cura")
 check(healed[1] == 60 and r:find("feridas", 1, true), "the priest heals the missing health")
 current = mkPlayer({fight = true, hp = 10})

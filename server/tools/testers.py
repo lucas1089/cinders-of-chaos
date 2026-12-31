@@ -3208,6 +3208,41 @@ class TesterBot(LT.Bot):
             else:
                 pause = min(120, pause * 2)  # the server is down or restarting: try again, slower each time
             await asyncio.sleep(pause * (0.5 + random.random()))
+        if TWW.OWN_GOLD[0] and self.died and not getattr(self, 'own_final', False):
+            await self.own_after_death()
+
+    async def own_after_death(self):
+        """O1325: a run that ends on a death has no last read (run 52743736441: the Mystic died at 14:05:58, the run was over at 14:06:03). One more login only
+        to ask for the purse: no `info`, no guard, no rotation, so it gets, drinks, buys and does nothing. It stands where a death takes it, the temple.
+        A read that is half a statement or could not count the flasks is asked for again; what it proved stays (TWW.own_keep)"""
+        for _ in range(OWN_DEAD_TRIES):
+            await asyncio.sleep(OWN_DEAD_WAIT)
+            try:
+                self.conn = await self.enter_game(*await self.login_server())
+            except Exception as e:  # noqa: BLE001 - told, and the read stays unmade
+                self.results.log(self, 'login', 'failed for the last read: %s' % LT.failure_reason(self.stage, e))
+                continue
+            self.alive, reader = True, asyncio.ensure_future(self.drain())
+            self.results.log(self, 'login', 'in game after the last death, only to read')
+            before = getattr(self, 'purse', None)
+            try:
+                await self.own_last()
+            finally:
+                reader.cancel()
+                try:
+                    self.conn.send(b'\x14')
+                    await self.conn.w.drain()
+                except Exception:  # noqa: BLE001 - the link is gone already
+                    pass
+                self.conn.w.close()
+                self.alive = False
+            if self.own_final:
+                self.own_dead_read = True   # the report tells it from a read before the death, whose gold still had what the death took
+                TWW.own_keep(self, before)
+                half = TWW.own_half(self)
+                self.results.log(self, 'login', 'last read made after the last death: %s gold%s' % (getattr(self, 'purse_now', None), ', not whole: %s' % half if half else ''))
+                if not half:
+                    return
 
     def own_purse(self, data):
         """O1308: the helper's balance and ledger of one moment; the last one is the report's. O1311: once own_last asked, only the answer with its number
@@ -11516,6 +11551,7 @@ def worldwalk_end(bots, results):
     WORLDWALK['regions'] = {}
 
 
+OWN_DEAD_TRIES, OWN_DEAD_WAIT = 3, 3.0   # O1325: logins only to read after the last death, and the seconds before each
 OWN_PURSE_EVERY, OWN_LAST_WAIT = 10.0, 15   # O1308: seconds between two reads of the purse, and the longest wait for the last one
 LOGIN_TOLD_WAIT = 90.0   # O1303: seconds in the game without the helper's first answer (it comes after 1.5 s)
 NO_UNIQUE_EXIT = 7       # O1303: --need-unique and a bot without the expected unique in its hand, or --need-kit and a piece missing (O1307); tools/ci/live_testers.sh names it

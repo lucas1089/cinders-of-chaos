@@ -240,11 +240,15 @@ local function deliver(player, id, rows, floor)
 end
 
 -- ---------------------------------------------------------------- from the player
--- the copies player:removeItem would take, in its order: {{item, units}, ...}, or nil when there are too few
-function T.find(player, id, amount, subType, ignoreEquipped)
+-- the copies player:removeItem would take, in its order: {{item, units}, ...}, or nil when there are too few. `why(item)`: true for one
+-- that must stay with the player, as a bag that holds one
+function T.find(player, id, amount, subType, ignoreEquipped, why)
 	local rows, left = {}, amount
+	local function stays(item)
+		return locked(item) or (why and why(item)) and true or false
+	end
 	local function held(item)
-		return locked(item) or (item:isContainer() and each(item, locked))
+		return stays(item) or (item:isContainer() and each(item, stays))
 	end
 	local function see(item)
 		if item:getId() ~= id or (subType ~= -1 and item:getSubType() ~= subType) or held(item) then
@@ -574,7 +578,16 @@ function T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped)
 	if not (style.sold and g and g.sell and amount and amount <= T.MOST) then
 		return false
 	end
-	local value, kind = g.sell * amount, ItemType(id)
+	local kind = ItemType(id)
+	local sub, bags = kind:isFluidContainer() and subType or -1, style.worn == "ask" and (ignoreEquipped and true or false) or style.worn == false
+	local keep = not spec and ChaosShopKeep -- a shop that pays gold keeps rare items (O1328)
+	if keep then
+		amount = keep.part(player, id, amount, sub, bags)
+		if amount < 1 then
+			return false -- the player is told what stays
+		end
+	end
+	local value = g.sell * amount
 	if style.sellCap and not ignoreEquipped and player:getFreeCapacity() < kind:getWeight(amount) then
 		say(player, {SMALL, style.cap[2]})
 		return false
@@ -582,15 +595,12 @@ function T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped)
 		player:sendCancelMessage(RETURNVALUE_NOTPOSSIBLE)
 		return false
 	end
-	if style.worn ~= "ask" then
-		ignoreEquipped = not style.worn
-	end
 	local coins = spec and spec.item and make(spec.item, value)
 	if spec and spec.item and not coins then
 		player:sendCancelMessage(RETURNVALUE_NOTPOSSIBLE)
 		return false
 	end
-	local rows = T.find(player, id, amount, kind:isFluidContainer() and subType or -1, ignoreEquipped and true or false)
+	local rows = T.find(player, id, amount, sub, bags, keep and keep.why)
 	local back = rows and T.take(player, rows)
 	if not back then
 		return false -- too few of them: the shop's list is sent again by the engine
@@ -628,9 +638,12 @@ function T.open(cid, list, spec, style, npcHandler)
 			return done
 		end
 	end
-	return openShopWindow(cid, list,
+	T.opening = spec -- the receipts of the window name what was paid in this currency (chaos_shop_keep.lua)
+	local opened = openShopWindow(cid, list,
 		buys and trade(function(player, id, _, amount, ignoreCap, inBackpacks) return T.buy(player, goods, spec, style, id, amount, ignoreCap, inBackpacks, npcHandler) end) or nil,
 		sells and trade(function(player, id, subType, amount, ignoreEquipped) return T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped) end) or nil)
+	T.opening = nil
+	return opened
 end
 
 return T

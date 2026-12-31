@@ -14,6 +14,8 @@ The NPC scripts of the base server were written for a newer library than the one
    text: their reply comes from the node's action or is missing, which used to stop the dialogue with a gsub error).
    NpcHandler:say also fills |PLAYERNAME| itself, with the same parseMessage (O1336): 35 scripts hand it a line with the
    tag from their own talk callback, which only greetings and StdModule.say filled, so the player read the tag.
+   unGreet and onWalkAway give their callback the player (O1337), as greet and onCreatureDisappear do: the callback of
+   ChaosI18n.npcMessages picks the language of the farewell by it, and without it a pt-BR player read the English one.
 
 2. Tags no parseInfo filled: |BLESSCOST| and |PVPBLESSCOST| (the blessing priests, 21 replies) and |TIME| (18 replies)
    were printed as they are. StdModule.say now fills them (the blessing cost for the player's level, the world time).
@@ -144,15 +146,37 @@ NAME_NEW = SAY_NEW.replace(
     '\t\t\tmessage = self:parseMessage(message, {[TAG_PLAYERNAME] = named:getName()})\n'
     '\t\tend\n'
     '\t\tif type(message) == "table" then\n')
+# the player for the farewell callbacks (O1337): (function, stock lines, new lines); looked for in the code of that function only:
+# the same lines in another function, a comment or a string count for nothing
+BYE = [(func, head + 'if callback == nil or callback() then\n', head + 'if callback == nil or callback(cid) then\n') for func, head in (
+    ('\tfunction NpcHandler:unGreet(cid)\n', '\t\tlocal callback = self:getCallback(CALLBACK_FAREWELL)\n\t\t'),
+    ('\tfunction NpcHandler:onWalkAway(cid)\n', '\t\t\tlocal callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)\n\t\t\t'))]
+
+
+LUA_NOT_CODE = re.compile(r'''--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
+
+
+def lua_code(text):
+    """the text with its comments and strings blanked, every other character at its place"""
+    return LUA_NOT_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
+def patch_bye(text, func, old, new):
+    """the text with the player in the callback of one farewell function, or None when that function is not the known one"""
+    code = lua_code(text)
+    start = code.find(func)
+    end = code.find('\n\tend\n', start)
+    if start < 0 or end < 0 or code.count(func) != 1 or code.count(old, start, end) + code.count(new, start, end) != 1:
+        return None
+    at = code.find(old, start, end)
+    return text if at < 0 else text[:at] + new + text[at + len(old):]
 
 
 def patch_npchandler(text):
     """returns (new text, status) with status 'patched', 'already' or an error message; a file of an earlier install
-    (without the name) gets the part it lacks"""
+    (without the name or the player of a farewell) gets the part it lacks"""
     stock = text
     done = [PARSE_MARK in text, SAY_MARK in text, NAME_MARK in text]
-    if all(done):
-        return text, 'already'
     if not done[0] and text.count(PARSE_OLD) != 1:
         return text, 'unexpected npchandler.lua (the stock NpcHandler:parseMessage not found once)'
     if not done[1] and text.count(SAY_OLD) != 1:
@@ -165,7 +189,11 @@ def patch_npchandler(text):
         if text.count(SAY_NEW) != 1:
             return stock, 'unexpected npchandler.lua (the opening of NpcHandler:say not found once)'
         text = text.replace(SAY_NEW, NAME_NEW, 1)
-    return text, 'patched'
+    for func, old, new in BYE:
+        text = patch_bye(text, func, old, new)
+        if text is None:
+            return stock, 'unexpected npchandler.lua (the callback of a farewell or of a player who walks away not found once)'
+    return text, 'already' if text == stock else 'patched'
 
 
 # ---------------------------------------------------------------- 2. + 3. modules.lua

@@ -40,6 +40,9 @@ end
 function G.sold(player, gold)
 	pcall(function()
 		gold = math.floor(tonumber(gold) or 0)
+		if ChaosShopKeep and ChaosShopKeep.sale then -- the receipt of the trade window (O1328)
+			ChaosShopKeep.sale.paid = ChaosShopKeep.sale.paid + gold
+		end
 		local key = gold > 0 and G.keyOf(player:getLevel())
 		if key then
 			local had = math.max(0, tonumber(player:getStorageValue(key)) or 0)
