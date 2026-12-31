@@ -96,6 +96,7 @@ local function onSell(cid, itemid, subType, amount, ignoreEquipped)
 		end)
 	end
 	if kept > 0 then
+		if ChaosShopKeep and ChaosShopKeep.kept then ChaosShopKeep.kept(kept) end -- the receipt of the sale (O1328)
 		player:sendTextMessage(MESSAGE_INFO_DESCR, t(player, kept == 1 and
 			"Kept %d copy: locked, a unique (salvage it or sell it on the market) or a container that is not empty." or
 			"Kept %d copies: locked, a unique (salvage it or sell it on the market) or a container that is not empty.", kept))

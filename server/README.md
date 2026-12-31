@@ -784,7 +784,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)") |
+| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)"); server -> client `saleSupport` `{version = 1}` before a shop that buys opens and `saleResult` `{item, requested, sold, kept, paid}` after each sale, from `data/lib/chaos_shop_keep.lua` ("Common shops keep rare items (O1328)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -40240,6 +40240,37 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
 - **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
 
 Test: `tools/patch_shop_trade_test.py`.
+
+### Common shops keep rare items (O1328) (`data/lib/chaos_shop_keep.lua`, `tools/patch_shop_keep.py`, install step `shopkeep`)
+
+The stock sale takes copies by item id, whichever comes first in the bags, and pays the plain price for all. A Rare sword sold beside a
+plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common NPC shops keep such an item with the player and say so.
+
+- **What stays.** Rarity Magic or above (`ChaosRarity.rank` 3 on, an old id as the rarity it became) and every unique. The item is not
+  moved nor changed. Common and Uncommon copies of the same sale are sold. A bag with a kept item inside stays too. Locked items stay as before.
+- **Where.** Every sale that pays gold: the trade window (`ShopModule:callbackOnSell`), the sale by chat (`ShopModule.onConfirm`,
+  `doPlayerSellItem`: it never reached `callbackOnSell`) and the base scripts with a window of their own (`ChaosShopTrade.sell`, O1329).
+  "Sell all" is the window's sale, one packet per kind of item. Not changed: the Loot Buyer, salvage, the market, the Auto Seller, quests
+  that take an item, and the NPCs that pay in another currency (azure and town coins).
+- **What the player reads**, once per sale, 0.7 s after the last packet of a "Sell all", in their language: "Kept 1 item with a rarity: the
+  Loot Buyer pays more for it." and "Kept 1 unique item: salvage it or sell it on the market." No more are told than were asked to be sold.
+- **What the client hears: a receipt of every sale**, on opcode 113. `openShopWindow` is wrapped once for all NPCs, so the Loot Buyer and
+  the coin shops send it too. A shop that buys says `{"action":"saleSupport","data":{"version":1}}` before its window opens. Each sale packet
+  that reaches the shop is answered, after the items and the money moved and before the engine's last list of goods, by
+  `{"action":"saleResult","data":{"item":client id,"requested":n,"sold":n,"kept":n,"paid":n}}`: `sold` is counted in the bags, never more than was asked, `paid` is what the
+  shop paid in its own currency, `kept` the copies that stay for the player's sake; a sale of nothing is answered with zeros. No
+  `saleSupport`: an older server, and the client goes by the list of goods as before. The engine answers some packets itself and there is no
+  receipt then (a locked item, an amount above 100): the client sends one sale at a time and gives up after its own wait.
+- **In full or not at all.** The items leave by the one removal of all shops (`ChaosShopTrade.find` and `.take`, O1329), in the window and by
+  chat. Every answer of the engine is read: a copy that cannot be removed gives the others back, and nothing is paid. The stock removal
+  (`player:removeItem`) says yes without looking.
+- **A bag that is sold goes with its content**, unpaid, as in the stock shop; only a kept or a locked item inside holds it back. The Loot Buyer
+  takes empty containers only.
+- **The install step** reads a file that is already marked: if it is not what the tool writes, the step fails and writes nothing.
+- **Telemetry (O1312).** The gold told is the gold paid, for the copies sold.
+- **Limit.** The window still counts the kept copies: the engine makes that list.
+
+Test: `tools/patch_shop_keep_test.py`.
 
 ### Expedition rewards (O1331) (`tools/patch_expedition_coins.py`, install step `expeditioncoins`)
 

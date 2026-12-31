@@ -2718,6 +2718,10 @@ jobs:
       - name: NPC scripts with their own trade window (patch_shop_trade.py, install_all step shoptrade, O1329)
         run: python3 -I server/tools/patch_shop_trade_test.py
 
+      - name: The common NPC shops keep rare items (patch_shop_keep.py, install_all step shopkeep, O1328)
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/patch_shop_keep_test.py
+
       - name: Expedition rewards go to the balance of their own town (patch_expedition_coins.py, install_all step expeditioncoins, O1331)
         run: python3 -I server/tools/patch_expedition_coins_test.py
 
