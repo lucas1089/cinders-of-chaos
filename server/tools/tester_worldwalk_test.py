@@ -5979,6 +5979,7 @@ try:
     eq(W.OWN_BOSS, [0], 'no order of its own before a boss unless asked')
     for _doses, _mana in ((0, 100), (300, 225)):
         _far, _rec = RoadHunt((40130, 41328, 7), 100, 90000, 9, per_kill=1), {}
+        _st.pop('boss_trips', None)   # O1341: a run of its own
         _far.goal_kills, _leg, W.continuous_leg, W.OWN_BOSS[0] = 10 ** 6, W.continuous_leg, RoadHunt.walk, _doses
         try:
             _how = asyncio.run(W.approach(_far, _far, _st, _bt, 3, (100, 100), {}, _rec))
@@ -6006,12 +6007,12 @@ try:
             if self.clock - self.polled >= 10:   # testers.py own_flask
                 self.purse_now, self.polled = self.gold, self.clock
 
-    def paid_walk(mana, gold, pay, dry=None, old=0, **kw):
-        bot, rec, st = PaidHunt(mana, gold, pay, **kw), {}, W.new_state([], {})
+    def paid_walk(mana, gold, pay, dry=None, old=0, st=None, bt=_bt, **kw):
+        bot, rec, st = PaidHunt(mana, gold, pay, **kw), {}, st or W.new_state([], {})
         st['current'], st['dry'] = _bt['key'], dry and dict(dry, at=bot.now() - old)
         leg, W.continuous_leg = W.continuous_leg, RoadHunt.walk
         try:
-            how = asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, _bt, 3, (96, mana), {}, rec), 20))
+            how = asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, bt, 3, (96, mana), {}, rec), 20))
         finally:
             W.continuous_leg = leg
         return how, [(x['held'][1], x['after'][1]) for x in (rec.get('approach') or {}).get('restocks') or []], bot
@@ -6027,6 +6028,20 @@ try:
     # the last purchase of that run itself: 19 held, 143 gold, the visit before it 15 minutes ago (OWN_RETRY): two bought, and 20 leave no `dry` behind; the gold comes after it
     _how, _way, _far = paid_walk(21, 143, 122128, {'gold': 52, 'failed': 0}, old=900, after=150)
     eq((_how, len(_way), _way[:1] and _way[0][1] <= 22, _way[1:] and _way[1][1] >= 60), ('foot', 2, True, True), 'the same purse and bag as at 15:12: %r' % (_way,))
+    # a rich bot whose way costs more than a full bag: 16 trips before the cap, then the gold was gone
+    _st = W.new_state([], {})
+    _how, _way, _far = paid_walk(100, 122128, 0, dose=0.31, st=_st)
+    eq((_how, len(_way), _far.pos), ('foot', W.TRIP_MAX, (_bt['x'], _bt['y'], _bt['z'])), 'three trips, then on to the boss: %r' % (_way,))
+    eq([(r['key'], r['trips'], r['level']) for r in _far.own_capped], [(_bt['key'], 3, 77)], 'said once')
+    ok('No more trips to the shop on the way to act:ato1:boss after 3: low at level 77 with %d gold, it went on with what it held. ' % _far.gold in W.own_text(W.own_books(SimpleNamespace(purse=_t1, purse_now=1, own_npc={}, own_capped=_far.own_capped))), 'and in the report')
+    ok('No more trips' not in W.own_text(W.own_books(SimpleNamespace(purse=_t1, purse_now=1, own_npc={}))), 'nothing without it')
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st)[1]), 0, 'the bot died and walks again to the same boss: the count stays')
+    eq(len(paid_walk(0, 43, 122128, {'gold': 43, 'failed': 0}, st=_st)[1]), 0, 'new gold does not lift the cap')
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st, bt=dict(_bt, key='act:ato2:boss'))[1]), W.TRIP_MAX, 'another target: a new count')
+    _st['boss_trips'] = {'key': _bt['key'], 'n': 2, 'told': False}
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st)[1]), 1, 'two before the death and one after it')
+    paid_walk(100, 0, 0, dose=0.01, st=_st, bt=dict(_bt, kind='zone', key='act:ato2:kill:x', step=2))
+    eq((_st['boss_trips']['key'], _st['boss_trips']['n']), ('act:ato2:kill:x', 0), 'a hunt after the boss ends its count')
     _far = PaidHunt(0, 43, 0)
     _far.purse_now = 5000   # a read that the bag does not confirm
     _far.polled = 10 ** 9
