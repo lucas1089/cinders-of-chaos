@@ -379,6 +379,36 @@ function H.ownGold()
 	return H.storyWalk() and os.getenv("LT_OWN_GOLD") == "1"
 end
 
+-- O1343: a staged scenario before the boss of Act I (LT_STAGED, only with own gold): what the bot of run 52969945485 had there, or a full bag in its
+-- place. The level, the gold and the bag stand in tester_worldwalk.py STAGED too (its test compares them). -> the row, or nil
+H.STAGED = {
+	poor = {level = 76, gold = 43, health = {7618, 96}, mana = {7620, 20}},
+	stocked = {level = 76, gold = 43, health = {7618, 37}, mana = {7589, 113}},
+}
+function H.staged()
+	return H.ownGold() and not os.getenv("GITHUB_ACTIONS") and os.getenv("LT_STORY_ACT") == "1" and H.STAGED[os.getenv("LT_STAGED") or ""] or nil
+end
+
+-- the plan of `campaign act 1` with every step before the boss done and the waypoints of the act's own zones open
+function H.stagedPlan(idx, cfg)
+	local plan, why = H.campaignActPlan(1, idx, cfg)
+	local after = plan and H.campaignActPlan(2, idx, cfg)
+	if not after then
+		return nil, why or "no act after the first"
+	end
+	local seen = 0
+	for _, act in ipairs(idx.acts) do
+		if not act.post then
+			seen = seen + 1
+			if seen == 2 then -- the talk, a hunt for every zone but the last, the way into the last, the boss (campaign_core.lua K.questSteps)
+				plan.step = #(act.zones or {}) + 2
+			end
+		end
+	end
+	plan.waypoints = after.waypoints
+	return plan
+end
+
 -- O1340: a story bot with the capacity of a player (LT_REAL_CAP, a percent): it has only the potions it buys, so no command tops them up
 function H.realCap()
 	return H.storyWalk() and (os.getenv("LT_REAL_CAP") or "") ~= ""

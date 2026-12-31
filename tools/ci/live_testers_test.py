@@ -632,6 +632,19 @@ class Script(unittest.TestCase):
         self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 25, 'a workflow_dispatch has at most 25 inputs')
         self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
 
+    def test_staged(self):
+        """O1343: a staged scenario goes to the set-up and the bots alike, no workflow knows it, and the report says it is no Act I"""
+        sh = {n: read(os.path.join(REPO, 'tools', 'ci', n)) for n in ('unity_live_check.sh', 'live_testers.sh')}
+        self.assertIn('if [ -n "${LT_STAGED:-}" ]; then placement+=(--staged "$LT_STAGED"); fi', sh['unity_live_check.sh'])
+        self.assertIn('if [ -n "${LT_STAGED:-}" ]; then args+=(--staged "$LT_STAGED"); fi', sh['live_testers.sh'])
+        flows = os.path.join(REPO, '.github', 'workflows')
+        for name in os.listdir(flows):
+            self.assertNotRegex(read(os.path.join(flows, name)), 'LT_STAGED|--staged ', name)
+        given = {'level': 76, 'gold': 43, 'health': 96, 'mana': 20, 'worn': ['wand']}
+        text = '\n'.join(LR.story_extra([('Tester Aa', {'staged': {'name': 'poor', 'given': given, 'tree': [], 'floor': None, 'boss': 'fail', 'reason': 'died', 'fights': []}})], []))
+        self.assertIn('**CENÁRIO MONTADO, não vale como Ato I**', text)
+        self.assertIn('did NOT reach the floor of the boss', text)
+
     def test_real_cap(self):
         """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
         for cap in ('30', '0', ''):

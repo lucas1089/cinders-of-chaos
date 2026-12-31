@@ -1284,6 +1284,91 @@ def own_order(held, gold, free, level, shield, boss=0):
     return (int(hp * part), int(mp * part)), rows
 
 
+STAGED_NAME = 'CENÁRIO MONTADO, não vale como Ato I'
+# O1343: testers.py --staged NAME: Act I from the temple of its town with only the boss left. 'poor': the Mystic of run 52969945485 after its last purchase (15:12:46); 'stocked': the same
+# bot with the bag of --own-boss 150, strong mana. tester_helper_core.lua H.STAGED gives the bag; what stands in both is compared by the test
+STAGED_SETS = {'poor': {'level': 76, 'gold': 43, 'health': (7618, 96), 'mana': (7620, 20)}, 'stocked': {'level': 76, 'gold': 43, 'health': (7618, 37), 'mana': (7589, 113)}}
+STAGED_ML = 64   # the set-up would give 75 at level 76 (loadtest.class_stats). That bot began Act I at 46 and trained: 180,000 to 260,000 mana spent (its casts by their cost) make 63 to 66. An estimate: no log has it
+# what that run recorded of the Mystic at level 76 (death record, 15:10:42): the client ids it wore, and its health and mana with the passive tree
+STAGED_RUN = {'worn': [1988, 2175, 2461, 2643, 2649, 8819, 23719], 'health': 727, 'mana': 2454}
+STAGED = [None]           # the name of the scenario of this run
+
+
+def doses_left(bot):
+    """[health, mana potions] of the last bag read (potion_stock) less those drunk since, None unread"""
+    read, tally = getattr(bot, 'own_read', None), getattr(bot, 'tally', None) or {}
+    return [max(0, read[i] - (tally.get('potion:' + line, 0) - read[i + 2])) for i, line in enumerate(('health', 'mana'))] if read else None
+
+
+def staged_beat(bot, now, foes, end=None):
+    """O1343: TC.stage_push for a bot of a staged scenario, its rows kept and logged; the first tile on the boss's floor is noted: the way there is behind it"""
+    tally, top, at = getattr(bot, 'tally', None) or {}, getattr(bot, 'mana_max', None), getattr(bot, 'last_pos', None)
+    mana = getattr(bot, 'mana', None)
+    now_has = {'pos': list(at) if at else None, 'health': getattr(bot, 'health', None), 'mana': 100.0 * mana / top if mana is not None and top else None, 'doses': doses_left(bot),
+               'flask': [tally.get('flask:health', 0), tally.get('flask:mana', 0)]}
+    bot.stage_rec, row = TC.stage_push(getattr(bot, 'stage_rec', None), now, foes, getattr(bot, 'hits', None), now_has, end)
+    log = getattr(getattr(bot, 'results', None), 'log', None)
+    if at and getattr(bot, 'stage_floor', None) is None and at[2] == getattr(bot, 'stage_goal', None):
+        bot.stage_floor = dict(now_has, level=getattr(bot, 'level', None))
+        if callable(log):
+            log(bot, 'do', 'staged: on the floor of the boss at %s, doses %s' % (at, now_has['doses']))
+    if bot.stage_rec['open'] and not hasattr(bot, 'stage_body'):   # at its first fight the points of the tree are spent
+        bot.stage_body = {'level': getattr(bot, 'level', None), 'health': getattr(bot, 'health_max', None), 'mana': top}
+    if row:
+        bot.__dict__.setdefault('stage_fights', []).append(row)
+        if callable(log):
+            log(bot, 'do', 'staged ' + TC.stage_line(row))
+
+
+def staged_facts(bot, rows):
+    """O1343: what the report tells of a staged bot; `rows`: its targets"""
+    tree = getattr(bot, 'stage_tree', None) or {}
+    boss = next((r for r in rows or () if r.get('kind') == 'boss'), {})
+    return {'name': STAGED[0], 'given': (getattr(bot, 'supply', None) or {}).get('staged'), 'tree': [t for t in (tree.get('defense'), tree.get('damage')) if t],
+            'body': getattr(bot, 'stage_body', None), 'floor': getattr(bot, 'stage_floor', None), 'boss': boss.get('result'), 'reason': boss.get('reason'), 'fights': list(getattr(bot, 'stage_fights', None) or [])}
+
+
+def staged_fault(v):
+    """why the helper did not stage the scenario as asked, or None"""
+    want, got = STAGED_SETS.get(v.get('name')) or {}, v.get('given')
+    if not isinstance(got, dict) or got.get('why'):
+        return 'the helper did not stage it: %s' % ((got or {}).get('why') or 'nothing told')
+    off = ['%s %s, not %s' % (k, got.get(k), w) for k, w in (('level', want.get('level')), ('gold', want.get('gold')), ('health', want['health'][1]), ('mana', want['mana'][1])) if got.get(k) != w]
+    return 'staged otherwise: ' + ', '.join(off) if off else None
+
+
+def staged_like(v):
+    """the staged bot beside the one of the run it stands for: a line, 'UNLIKE THE RUN' ahead of it when a piece differs or its health or mana is more than a tenth off"""
+    got, body, off = v.get('given') or {}, v.get('body') or {}, []
+    if sorted(got.get('ids') or []) != STAGED_RUN['worn']:
+        off.append('it wears %s, the run %s' % (sorted(got.get('ids') or []), STAGED_RUN['worn']))
+    for k in ('health', 'mana'):
+        if not body.get(k):
+            off.append('its maximum %s was not read' % k)
+        elif abs(body[k] - STAGED_RUN[k]) > 0.1 * STAGED_RUN[k]:
+            off.append('maximum %s %d, the run %d' % (k, body[k], STAGED_RUN[k]))
+    return '%smaximum health %s, mana %s at level %s (the run: %d and %d at 76); magic level %s (the run: not recorded, about %d by its casts); armor and resistances: not recorded in the run, the same pieces' % (
+        'UNLIKE THE RUN: %s. ' % '; '.join(off) if off else '', body.get('health'), body.get('mana'), body.get('level'), STAGED_RUN['health'], STAGED_RUN['mana'], got.get('magic'), STAGED_ML)
+
+
+def staged_text(v):
+    """staged_facts as lines"""
+    got, want = v.get('given') or {}, STAGED_SETS.get(v.get('name')) or {}
+    names = {r[1]: r[2] for rows in POTION_TIERS.values() for r in rows}
+    out = ['%s. Scenario %s: Act I from the town with every step before the boss marked as done; level %s, %s gold, %s %s, %s %s' % (
+        STAGED_NAME, v.get('name'), got.get('level'), got.get('gold'), got.get('health'), names.get((want.get('health') or (0,))[0]), got.get('mana'), names.get((want.get('mana') or (0,))[0]))]
+    if staged_fault(v):
+        out.append('NOT AS PLANNED: ' + staged_fault(v))
+    out.append('gear: ' + (', '.join(got.get('worn') or []) or 'not told'))
+    out.append(staged_like(v))
+    out.append('build: ' + ('; '.join(v.get('tree') or []) or 'not told'))
+    floor = v.get('floor')
+    out.append('result: %s; the boss: %s%s' % (
+        'reached the floor of the boss at level %s with %s doses' % (floor.get('level'), ' + '.join(map(str, floor.get('doses') or ['?']))) if floor else 'did NOT reach the floor of the boss',
+        v.get('boss') or 'not reached', ' (%s)' % v['reason'] if v.get('reason') else ''))
+    return out + [TC.stage_line(r) for r in v.get('fights') or []]
+
+
 REAL_CAP = [None]         # O1340: testers.py --real-cap: the share of the whole capacity a refill leaves free (0.3), None the test capacity and the full goals
 FIT_HEALTH = 50           # O1340: the health potions a shield bot's refill keeps, however little fits; the rest of the room is mana's
 
@@ -2778,6 +2863,8 @@ async def story_tree(io, state):
         await TX.gear_tree_rest(io, g)
     entry = {'level': level, 'defense': g.get('tree'), 'damage': g.get('tree_rest'), 'notes': g['notes'][:3]}
     state.setdefault('tree', []).append(entry)
+    if STAGED[0] and not hasattr(bot, 'stage_tree'):
+        bot.stage_tree = entry   # O1343: the build it starts with
     log = getattr(getattr(bot, 'results', None), 'log', None)
     if callable(log) and (entry['defense'] or entry['damage']):
         log(bot, 'do', '; '.join(t for t in (entry['defense'], entry['damage']) if t))
@@ -3560,7 +3647,7 @@ def flees_counted(r):
 
 def retry_story(state, region, bot):
     """Keep the failed row until the next login. A run ending before that login still reports the death."""
-    if region['id'] != 'story' or not state['rows'] or state['teleports']:
+    if region['id'] != 'story' or not state['rows'] or state['teleports'] or STAGED[0]:   # O1343: after a death the bag is no longer the scenario's
         return False
     last = state['rows'][-1]
     return (last['result'] == 'fail' and last['reason'].startswith('died in combat')
@@ -4359,6 +4446,7 @@ def new_state(regions, split):
     return {'regions': [{k: r[k] for k in ('id', 'kind', 'name', 'start')} for r in regions], 'split': split,
             'planned': sum(len(r['targets']) for r in regions), 'rows': [], 'teleports': 0, 'deaths': 0, 'explore': TE.new_world(),
             'done': {}, 'gone': {},
+            **({'staged': STAGED[0]} if STAGED[0] else {}),   # O1343: the report is judged by a process that never saw the option
             # O1008: the city temples (a flee, a death and the end of a skip put the bot there)
             'temples': [[r['name'], list(r['start'])] for r in regions if r.get('kind') == 'city' and r.get('start')]}
 
@@ -5757,7 +5845,7 @@ def verdict(state, server_errors=0):
     if not state or not state.get('planned'):
         return 'FAIL', ['no target planned: no campaign world on the server, or its data has no city, act or zone']
     t = totals(state)
-    why = []
+    why = [STAGED_NAME] if state.get('staged') else []   # O1343: never a PASS
     if t['fail']:
         why.append('%d target(s) failed' % t['fail'])
     rc = recheck_totals(state)
@@ -5814,6 +5902,8 @@ def report_lines(state, server_errors=0):
                 out.append('travel of %s: %s' % (b, travel_text(v['travel'])))
         if v.get('xp'):
             out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
+        if v.get('staged'):
+            out += ['staged %s: %s' % (b, line) for line in staged_text(v['staged'])]
         if v.get('test_gold'):
             out.append(('gold of %s at the start: %s' if v['test_gold'].get('start') else 'test gold of %s, given and not earned: %s') % (b, gold_text(v['test_gold'])))
         if v.get('test_potions'):

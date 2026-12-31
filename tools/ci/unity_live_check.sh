@@ -850,6 +850,7 @@ setup_tester_run() {
     # the act's quest town is the bots' home (tester_worldwalk.story_start town_id): no --town 1 (run 50917783128, acts 2-6)
     placement+=(--story-act "$LT_STORY_ACT")
     if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi   # O1308: the prologue's pay in place of the test gold; the helper reads it too
+    if [ -n "${LT_STAGED:-}" ]; then placement+=(--staged "$LT_STAGED"); fi   # O1343: a staged scenario; testers.py refuses it in GitHub Actions
     if [ -n "${LT_REAL_CAP:-}" ]; then placement+=(--real-cap "$LT_REAL_CAP"); fi   # O1340: the capacity of a player
   else
     placement+=(--town 1)

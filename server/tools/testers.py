@@ -464,6 +464,12 @@ def players_cap(a):
     return bool(getattr(a, 'own_gold', False)) or getattr(a, 'real_cap', -1) >= 0
 
 
+def staged_fault(entries, staged):
+    """O1343: why these bots cannot play with (--staged NAME) or without the scenario, None when they can: the set-up gives their level"""
+    wrong = [b['name'] for b in entries if (b.get('staged') or '') != (staged or '')]
+    return 'not made by setup with %s: %s' % ('--staged ' + staged if staged else 'no --staged', ', '.join(wrong)) if wrong else None
+
+
 def roster_fault(entries, real_cap):
     """O1340: why these bots cannot play with (--real-cap, `real_cap` >= 0) or without the option, None when they can: the set-up decides their first act and capacity"""
     if real_cap < 0:
@@ -548,6 +554,8 @@ def setup(a):
             sys.exit('--story-act %d: no such story act with a quest town in the installed campaign world' % a.story_act)
         if getattr(a, 'own_gold', False):
             story['gold'] = TWW.prologue_pay()
+        if getattr(a, 'staged', ''):   # O1343: the helper gives the bag and marks the steps
+            story.update({k: TWW.STAGED_SETS[a.staged][k] for k in ('level', 'gold')})
         plan = [(cls, story['level']) for cls, _ in plan]
         positions = [tuple(story['temple']) for _ in plan]
         print('story act %d (%s): level %d, the temple of %s, %d bank gold' % (
@@ -580,6 +588,8 @@ def setup(a):
                 bots[-1]['real_cap'] = True   # roster_fault
         if story is not None:
             bots[-1].update(story_act=story['act'], balance=story['gold'])
+        if getattr(a, 'staged', ''):
+            bots[-1].update(staged=a.staged, ml=TWW.STAGED_ML)
     exist = rows(sql(["SELECT `name` FROM `accounts` WHERE `name` IN (%s);"
                       % ','.join("'%s'" % b['account'] for b in bots)]))
     if exist:
@@ -3738,6 +3748,8 @@ class TesterBot(LT.Bot):
         self.died = self.after_death = True
         if self.low_rec:
             self.low_watch(time.monotonic(), dead=True)
+        if TWW.STAGED[0]:
+            TWW.staged_beat(self, time.monotonic(), [], 'died')
         self.held = False   # O992: a death ends the check's hold (raid_mode skips a dead bot); the check run again holds it again
         if isinstance(getattr(self, 'ready', None), dict):
             self.ready.pop('shield', None)   # O983: the death took the shield: it is cast again after the login
@@ -4369,6 +4381,8 @@ class TesterBot(LT.Bot):
             if line:
                 self.results.log(self, 'do', line)
             self.low_watch(now, lost)
+            if TWW.STAGED[0]:
+                TWW.staged_beat(self, now, [f for f in (foes or {}).get('foes') or () if isinstance(f, dict) and f.get('onMe')])
             line = TC.empty_push(self, now, on)
             if line:
                 self.results.log(self, 'do', line)
@@ -11497,6 +11511,9 @@ def worldwalk_setup(a, bots, results, clock):
         for b in bots:
             mine = (TWW.story_plan(world, getattr(b, 'story_act', 0), None if end < 0 else end) if a.only == 'story'
                     else TWW.foot_plan(regions))
+            if mine and TWW.STAGED[0]:   # O1343: only the boss is left
+                mine[0]['targets'] = [t for t in mine[0]['targets'] if t['kind'] == 'boss']
+                b.stage_goal = mine[0]['targets'][-1]['z']
             if mine:
                 WORLDWALK['foot'][b.name] = {'region': mine[0], 'state': TWW.new_state(mine, {b.name: [mine[0]['id']]}),
                                              'started': False, 'outcome': 'not started'}
@@ -11562,6 +11579,9 @@ def worldwalk_end(bots, results):
             extra['real_cap'] = TWW.real_cap_of(bot)   # O1340
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
             extra['test_potions'] = TWW.test_potions(getattr(bot, 'supply', None))
+            if TWW.STAGED[0]:   # O1343: its gold and its bag are the scenario's, told there
+                TWW.staged_beat(bot, time.monotonic(), [], 'cut')
+                extra.update(test_gold=None, test_potions=None, staged=TWW.staged_facts(bot, mine['state']['rows']))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
@@ -11904,6 +11924,7 @@ def run(a):
     TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
     TWW.OWN_FLEE[0] = getattr(a, 'own_flee', None) or 'act'
     TWW.OWN_BOSS[0] = getattr(a, 'own_boss', None) or 0   # O1326
+    TWW.STAGED[0] = getattr(a, 'staged', '') or None   # O1343
     TWW.REAL_CAP[0] = a.real_cap / 100.0 if getattr(a, 'real_cap', -1) >= 0 else None   # O1340
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
@@ -11965,7 +11986,7 @@ def run(a):
     if not entries:
         sys.exit('no testers in %s: run setup first' % state_path(a.state))
     entries = entries[:min(a.count or len(entries), TC.MAX_BOTS)]
-    fault = roster_fault(entries, getattr(a, 'real_cap', -1))
+    fault = roster_fault(entries, getattr(a, 'real_cap', -1)) or staged_fault(entries, getattr(a, 'staged', ''))
     if fault:
         sys.exit(fault)
     if a.closed:
@@ -12163,7 +12184,7 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '', '--own-flee': '', '--own-boss': 0, '--story-act': -1, '--story-end': -1, '--real-cap': -1,
+                '--boss': '', '--own-flee': '', '--own-boss': 0, '--staged': '', '--story-act': -1, '--story-end': -1, '--real-cap': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
              '--story-act': int, '--story-end': int, '--own-boss': int, '--real-cap': int}
@@ -12239,6 +12260,13 @@ def parse(argv):
         sys.exit('--own-flee act | note goes with run ... --own-gold')
     if not 0 <= a.own_boss <= 1000 or a.own_boss and not (a.own_gold and a.cmd == 'run'):   # O1326
         sys.exit('--own-boss 1..1000 (doses; 0 or no option is the usual order) goes with run ... --own-gold')
+    if a.staged:   # O1343
+        if os.environ.get('GITHUB_ACTIONS'):
+            sys.exit('--staged: %s. The official run and the matrix refuse it' % TWW.STAGED_NAME)
+        if a.staged not in TWW.STAGED_SETS or not a.own_gold or a.count != 1:
+            sys.exit('--staged %s goes with one bot on its own gold: setup --worldwalk --story-act 1 --own-gold --count 1, then run ... --own-gold' % ' | '.join(sorted(TWW.STAGED_SETS)))
+        if a.cmd == 'setup' and a.classes != 'Mystic':
+            sys.exit('--staged is a scenario of a Mystic: --classes Mystic')
     if a.real_cap != -1 and not 0 <= a.real_cap <= 90:   # O1340: Acts II to VI with the capacity of a player: setup gives it, run buys the potions that fit
         sys.exit('--real-cap 0..90 (percent of the capacity a refill leaves free; no option is the test capacity)')
     if a.real_cap >= 0 and (a.own_gold or not (a.worldwalk and (a.cmd == 'setup' and 2 <= a.story_act <= 6 or a.cmd == 'run' and a.only == 'story' and a.story_end not in (0, 1)))):

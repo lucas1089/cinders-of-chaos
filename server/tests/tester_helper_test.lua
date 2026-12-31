@@ -555,6 +555,46 @@ do
 		check(not w.worn and w.why == "not worn: 9" and bag.got[2] == 8601, "refused by the server: said, and the piece is in the bag")
 		p, bag, w = starter("Warrior", 61, 8602, 2525)
 		check(w.name == nil and w.why ~= nil and p.slots[CONST_SLOT_LEFT].id == 8602, "above the rule's level: none")
+		do -- O1343: a staged scenario: exactly its bag, its gold and the class's unique, whatever the kit gave
+			env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1"}
+			eq(H.staged(), nil, "staged: off unless asked")
+			env.LT_STAGED = "other"
+			eq(H.staged(), nil, "staged: no such scenario")
+			for name, S in pairs(H.STAGED) do
+				env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1"}
+				local p, bag = starter("Mystic", 76, 2190, 2175)
+				env.LT_OWN_GOLD, env.LT_STAGED = "1", name
+				eq(H.staged(), S, "staged: " .. name)
+				local have, cash, bank, st = {[7618] = 5, [7590] = 3, [26029] = 1}, 500, 20, {}
+				local most = 0
+				bag.addItem = function(_, id, n) most = math.max(most, n); have[id] = (have[id] or 0) + n end
+				p.getItemCount = function(_, id) return have[id] or 0 end
+				p.removeItem = function(_, id, n) have[id] = have[id] - n return true end
+				p.getMoney, p.getBankBalance = function() return cash end, function() return bank end
+				p.removeMoney, p.setBankBalance = function(_, n) cash = cash - n return true end, function(_, n) bank = n end
+				p.setStorageValue = function(_, k, v) st[k] = v end
+				p.getFreeCapacity = function() return 1000 end
+				for _, it in pairs(p.slots) do it.getName = function() return "kit piece" end end
+				p.getMagicLevel = function() return 64 end
+				local make = Game.createItem
+				Game.createItem = function(id) local it = make(id); it.getName = function() return "Cinder-Wick Wand" end return it end
+				local out, w = T.stage(p, bag, S)
+				Game.createItem = make
+				check(cash == 0 and bank == 43 and out.gold == 43 and out.level == 76, name .. ": 43 gold and no coin of the kit")
+				check(have[S.health[1]] == S.health[2] and have[S.mana[1]] == S.mana[2] and have[7590] == 0 and have[26029] == 0, name .. ": its potions and none of the kit's")
+				check(out.health == S.health[2] and out.mana == S.mana[2] and most <= 100, name .. ": told as counted, in stacks")
+				check(w.worn and w.id == 23719 and st[ChaosRetentionLootConfig.firstUnique.storage] == 1000000, name .. ": the first unique in the hand, and no second one")
+				table.sort(out.ids)
+				check(out.magic == 64 and table.concat(out.ids, "|") == "2175|23719", name .. ": its magic level and the ids it wears")
+				eq(table.concat(out.worn, "|"), "kit piece|Cinder-Wick Wand" == table.concat(out.worn, "|") and "kit piece|Cinder-Wick Wand" or "Cinder-Wick Wand|kit piece", name .. ": the gear by name")
+				env.LT_STORY_ACT = "2"
+				eq(H.staged(), nil, "staged: Act I only")
+				env.LT_STORY_ACT, env.LT_OWN_GOLD = "1", nil
+				eq(H.staged(), nil, "staged: own gold only")
+				env.LT_OWN_GOLD, env.GITHUB_ACTIONS = "1", "true"
+				eq(H.staged(), nil, "staged: never in GitHub Actions")
+			end
+		end
 		do -- O1308: on its own gold the piece comes at the kill that earns it, by the game's counter, rule and list
 			local rules = dofile("data/scripts/chaos/campaign_config.lua").quests
 			eq(H.PROLOGUE_KILLS, 2 * rules.kills, "own gold: two hunts of the prologue")
@@ -6980,6 +7020,20 @@ do
 			"campaign act " .. n .. ": response payload: " .. m)
 	end
 	eq(refreshed, 7, "campaign act: refreshed tracker for each call")
+	do -- O1343: Act I staged: the boss's step, its zones' waypoints open, its own bit not set
+		local getenv = os.getenv
+		local env = {LT_MODE = "worldwalk", LT_STORY_ACT = "1", LT_OWN_GOLD = "1", LT_STAGED = "poor"}
+		os.getenv = function(key) return env[key] end
+		talks["!tester"].onSay(tp, "!tester", "campaign act 1 #947")
+		os.getenv = getenv
+		local steps = CK.questSteps({cities = {}, actBoss = {[fakeActs[2].id] = "Grael"}}, {id = fakeActs[2].id, index = 2, zones = {{id = "a", level = {1, 2}}, {id = "b", level = {1, 2}}, {id = "c", level = {1, 2}, boss = "Grael"}}}, {})
+		local talk = steps[1].kind == "talk" and 0 or 1
+		eq(steps[#steps].kind, "boss", "staged: the last step of an act is its boss")
+		eq(tp.store[st.base + st.step], #steps + talk, "staged: on that step")
+		eq(tp.store[st.base + st.acts], 1, "staged: only the prologue is done")
+		eq(tp.store[st.base + st.waypoints], 63, "staged: the waypoints of the prologue and of Act I")
+		refreshed = 7
+	end
 	-- smaller campaign (only 2 story acts): asking for act 2 is refused without touching storage
 	local prevActs = tp.store[st.base + st.acts]
 	ChaosCampaign.idx = {acts = {fakeActs[1], fakeActs[2], fakeActs[8]}, zones = fakeZones}

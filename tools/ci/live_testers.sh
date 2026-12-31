@@ -24,6 +24,7 @@
 #   LT_OWN_FLEE  with LT_OWN_GOLD=1: "act" (default) the last-resort flee goes to the temple and the bot does not count as passed on what a player has;
 #                "note" it is written down and not done (O1311). The helper reads it too
 #   LT_OWN_BOSS  with LT_OWN_GOLD=1: doses the bots leave the shop with for an act boss (O1326, testers.py --own-boss); without it the usual order
+#   LT_STAGED    with LT_OWN_GOLD=1 and one Mystic (O1343): "poor" or "stocked", Act I staged with only the boss left; never in GitHub Actions, never a PASS
 #   LT_REAL_CAP  with LT_STORY_ACT 2 to 6 (O1340): percent of the capacity a refill leaves free (usual 30): the bots have a player's capacity and buy the potions that fit;
 #                the gold stays test gold. Without it the test capacity
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile
@@ -165,6 +166,7 @@ if [ -n "$STORY_END" ]; then args+=(--story-end "$STORY_END"); fi
 if [ -n "$RAMP" ]; then args+=(--ramp "$RAMP"); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [ "${LT_STORY_ACT:-}" = 1 ]; then args+=(--need-unique); fi
 if [ "$MODE" = worldwalk ] && [ "$ONLY" = story ] && [[ "${LT_STORY_ACT:-}" =~ ^[2-6]$ ]]; then args+=(--need-kit); fi
+if [ -n "${LT_STAGED:-}" ]; then args+=(--staged "$LT_STAGED"); fi
 if [ -n "${LT_REAL_CAP:-}" ]; then args+=(--real-cap "$LT_REAL_CAP"); fi
 if [ "${LT_OWN_GOLD:-}" = 1 ]; then args+=(--own-gold); if [ "${LT_OWN_LOOT:-}" = 1 ]; then args+=(--own-loot); fi; if [ -n "${LT_OWN_FLEE:-}" ]; then args+=(--own-flee "$LT_OWN_FLEE"); fi; if [ -n "${LT_OWN_BOSS:-}" ]; then args+=(--own-boss "$LT_OWN_BOSS"); fi; fi
 

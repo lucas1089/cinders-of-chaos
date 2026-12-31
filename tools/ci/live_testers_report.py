@@ -136,13 +136,17 @@ def story_extra(story, deaths):
     story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
     arms = [(b, v['weapon']) for b, v in story if isinstance(v.get('weapon'), dict)]
     tries = [(b, v) for b, v in story if 'flees' in v]   # a report from before O1190 has none
-    if not deaths and not arms and not tries and not any(isinstance(v.get('test_gold'), dict) for _, v in story):
+    if not deaths and not arms and not tries and not any(isinstance(v.get(k), dict) for _, v in story for k in ('test_gold', 'staged')):
         return []
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
     import tester_core as TC
     import tester_worldwalk as TWW
     gold = [(b, v['test_gold']) for b, v in story if isinstance(v.get('test_gold'), dict)]
     out = []
+    staged = [(b, v['staged']) for b, v in story if isinstance(v.get('staged'), dict)]
+    if staged:   # O1343
+        out += ['**%s**' % TWW.STAGED_NAME, '', '| bot | staged scenario |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(line, 900)) for b, v in staged for line in TWW.staged_text(v)] + ['']
     if tries:
         out += ['Attempts: a target lost to a last-resort flee or a death is tried again on foot from the temple; a story through with a flee says so.',
                 '', '| bot | flees and attempts |', '|---|---|']

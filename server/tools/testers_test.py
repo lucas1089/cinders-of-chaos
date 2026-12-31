@@ -477,6 +477,23 @@ for _argv, _cap in ((['setup', '--worldwalk', '--story-act', '4', '--real-cap', 
         eq((_a.real_cap, T.players_cap(_a)), (_cap, _cap is not None and _cap >= 0), '--real-cap with ' + ' '.join(_argv))
     except SystemExit as _e:
         eq((_cap, '--real-cap' in str(_e)), (None, True), '--real-cap refused with ' + ' '.join(_argv))
+_gha = os.environ.pop('GITHUB_ACTIONS', None)   # O1343: a staged scenario: one Mystic on its own gold, never in the official run
+_stg = ['--own-gold', '--staged', 'poor']
+for _argv, _ci, _want in ((['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Mystic'] + _stg, None, 'poor'), (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1'] + _stg, None, 'poor'),
+                          (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1'] + _stg, 'true', None), (['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Mystic'] + _stg, 'true', None),
+                          (['setup', '--worldwalk', '--story-act', '1', '--count', '3', '--classes', 'Mystic'] + _stg, None, None), (['setup', '--worldwalk', '--story-act', '1', '--count', '1', '--classes', 'Warrior'] + _stg, None, None),
+                          (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--staged', 'poor'], None, None), (['run', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--own-gold', '--staged', 'rich'], None, None)):
+    if _ci:
+        os.environ['GITHUB_ACTIONS'] = _ci
+    try:
+        eq(T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k'] + _argv[1:]).staged, _want, '--staged with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_want, '--staged' in str(_e), 'CENÁRIO MONTADO, não vale como Ato I' in str(_e)), (None, True, bool(_ci)), '--staged refused with ' + ' '.join(_argv))
+    os.environ.pop('GITHUB_ACTIONS', None)
+if _gha is not None:
+    os.environ['GITHUB_ACTIONS'] = _gha
+_sb = [{'name': 'Tester Aaa', 'story_act': 1, 'staged': 'poor'}]
+eq([T.staged_fault(_b, _s) is None for _b, _s in ((_sb, 'poor'), (_sb, 'stocked'), (_sb, ''), ([{'name': 'Tester Aaa'}], 'poor'), ([{'name': 'Tester Aaa'}], ''))], [True, False, False, False, True], 'the set-up and the run play the same scenario')
 _two = [{'name': 'Tester Aaa', 'story_act': 2, 'real_cap': True}, {'name': 'Tester Aab', 'story_act': 6, 'real_cap': True}]   # O1340: the run reads the act its bots began in from the set-up
 eq([T.roster_fault(_b, _on) is None for _b, _on in ((_two, 30), (_two, 0), ([dict(_two[0], story_act=1), _two[1]], 30), ([dict(_two[0], story_act=0)], 30), ([{'name': 'Tester Aaa', 'real_cap': True}], 30),
                                                    ([{'name': 'Tester Aaa', 'story_act': 2}], 30), ([{'name': 'Tester Aaa', 'story_act': 1}], -1), ([{'name': 'Tester Aaa'}], -1), (_two, -1))],

@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 108
+HELPER_VERSION = 109
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -6066,6 +6066,41 @@ function T.flasksToBag(player, bag)
 	return n
 end
 
+-- O1343: the bag, the gold and the hand of a staged scenario (H.staged), once the kit is on: the kit's potions and coins go, the class's first unique comes
+-- into the hand without its 150 kills. -> what the bot really has then, for the report
+function T.stage(player, bag, S)
+	for _, ids in pairs(T.storyPotions) do
+		for _, id in ipairs(ids) do
+			local n = player:getItemCount(id)
+			if n > 0 then
+				player:removeItem(id, n)
+			end
+		end
+	end
+	if player:getMoney() > 0 then
+		player:removeMoney(player:getMoney())
+	end
+	player:setBankBalance(S.gold)
+	for _, row in ipairs({S.health, S.mana}) do
+		local left = row[2]
+		while left > 0 do
+			bag:addItem(row[1], math.min(100, left))
+			left = left - 100
+		end
+	end
+	local C, cfg = rawget(_G, "RetentionLootCore"), rawget(_G, "ChaosRetentionLootConfig")
+	local weapon = T.handUnique(player, bag, C, cfg, true)
+	player:setStorageValue(cfg.firstUnique.storage, tonumber(cfg.firstUnique.doneValue) or 1000000)
+	local out = {level = player:getLevel(), gold = player:getMoney() + player:getBankBalance(), health = player:getItemCount(S.health[1]), mana = player:getItemCount(S.mana[1]), magic = player:getMagicLevel(), worn = {}, ids = {}}
+	for slot = 1, 10 do
+		local item = player:getSlotItem(slot)
+		if item then
+			out.worn[#out.worn + 1], out.ids[#out.ids + 1] = item:getName(), item:getId()
+		end
+	end
+	return out, weapon
+end
+
 local function supplies(player)
 	if player:getStorageValue(STORE + 1) == 1 then
 		return
@@ -6118,8 +6153,18 @@ local function supplies(player)
 	if player.setBankBalance then
 		player:setBankBalance(player:getBankBalance() + gold)
 	end
+	local staged = H.staged()
+	if staged then
+		local ok, has, weapon = pcall(T.stage, player, bag, staged)
+		supply.staged = ok and has or {why = tostring(has)}
+		supply.weapon = ok and weapon or supply.weapon
+	end
 	if H.ownGold() then
 		T.purseOpen(player)
+	end
+	if staged and supply.weapon and supply.weapon.worn then -- counted as given: T.countKill gives no second one
+		local p = T.purse[player:getName()]
+		p.kills, p.first = 150, {id = supply.weapon.id, name = supply.weapon.name, atk = supply.weapon.atk, worn = true, kill = 150, secs = 0, level = player:getLevel()}
 	end
 	player:setStorageValue(STORE + 1, 1)
 end
@@ -9044,7 +9089,12 @@ function commands.campaign(player, arg)
 		return
 	end
 	if want.what == "act" then
-		local plan, why = H.campaignActPlan(want.act, X.idx, cfg)
+		local plan, why
+		if H.staged() and want.act == 1 then -- O1343
+			plan, why = H.stagedPlan(X.idx, cfg)
+		else
+			plan, why = H.campaignActPlan(want.act, X.idx, cfg)
+		end
 		if not plan then
 			tell(player, "campaign", state({err = why, act = want.act}))
 			return

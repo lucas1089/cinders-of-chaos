@@ -7007,6 +7007,59 @@ eq((_lr['n'], _lr['lived'], _lr['died'], _lr['losing'], _lr['open']['least']), (
 eq(_said1314, ['under 40 % health: lived 30 s on, least 29 %, at 90 %; the flee rule said go', 'under 40 % health: died 5 s on, least 20 %, at 0 %; the flee rule said stay'], 'a line for each')
 ok('. Under 40 % health 3 time(s): 30 s on it lived 1, died 1; the flee rule said go in 1' in W.flee_text({'low': {k: _lr[k] for k in ('n', 'lived', 'died', 'losing')}}), 'the report has them')
 ok('Under' not in W.flee_text({}), 'none: no word of it')
+# O1343: a staged scenario: its fights one by one, the report, and never a PASS
+_core = open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), 'tester_helper_core.lua'), encoding='utf-8').read()
+for _n, _s in W.STAGED_SETS.items():
+    ok('%s = {level = %d, gold = %d, health = {%d, %d}, mana = {%d, %d}}' % ((_n, _s['level'], _s['gold']) + _s['health'] + _s['mana']) in _core, 'the helper gives what the report says: ' + _n)
+_sl = []
+_sb = SimpleNamespace(hits=[], health=100, mana=500, mana_max=1000, last_pos=(10, 10, 7), level=76, own_read=(96, 20, 0, 0), tally={}, stage_goal=9, stage_tree={'defense': 'D1', 'damage': 'M2'},
+                      results=SimpleNamespace(log=lambda b, k, t: _sl.append(t)),
+                      supply={'staged': {'level': 76, 'gold': 43, 'health': 96, 'mana': 20, 'magic': 64, 'worn': ['Cinder-Wick Wand'], 'ids': [23719, 2461, 1988, 8819, 2175, 2649, 2643]}})
+_sb.health_max, _sb.mana_max = 727, 2454
+_ww = lambda *ids: [{'name': 'Werebear', 'id': i, 'onMe': True} for i in ids]
+W.STAGED[0] = 'poor'
+try:
+    W.staged_beat(_sb, 1.0, [])
+    eq(getattr(_sb, 'stage_fights', []), [], 'nothing near: no fight')
+    W.staged_beat(_sb, 2.0, _ww(1, 2, 3))
+    _sb.hits += [(3.0, 400, 'Werebear'), (3.5, 100, 'Werebear')]
+    _sb.health, _sb.mana, _sb.tally['potion:mana'] = 40, 100, 5
+    W.staged_beat(_sb, 4.0, _ww(2, 3, 4))
+    _sb.health, _sb.mana, _sb.tally['flask:mana'] = 90, 700, 2
+    for _t in (6.0, 8.9, 9.1, 12.0):
+        W.staged_beat(_sb, _t, [])
+    eq([(r['met'], r['most'], r['taken'], r['doses'], r['flask'], r['health'], [round(x, 1) for x in r['mana']], r['secs'], r['end']) for r in _sb.stage_fights],
+       [({'werebear': 4}, {'werebear': 3}, {'werebear': 500}, [[96, 20], [96, 15]], [0, 2], [100, 40, 90], [20.4, 4.1, 28.5], 2.0, 'over')], 'one fight, each hit counted once')
+    _sb.last_pos = (12, 12, 9)
+    W.staged_beat(_sb, 20.0, _ww(9))
+    W.staged_beat(_sb, 21.0, _ww(9))
+    W.staged_beat(_sb, 22.0, [], 'died')
+    W.staged_beat(_sb, 23.0, [], 'cut')
+    eq([r['end'] for r in _sb.stage_fights], ['over', 'died'], 'a death closes the fight; the end of the run opens none')
+    eq((_sb.stage_floor['doses'], sum('on the floor of the boss' in x for x in _sl)), ([96, 15], 1), 'the boss floor is told once')
+    _sf = W.staged_facts(_sb, [{'kind': 'boss', 'result': 'fail', 'reason': 'died'}])
+    _tx = W.staged_text(_sf)
+    ok(_tx[0].startswith('CENÁRIO MONTADO, não vale como Ato I. Scenario poor: ') and '43 gold, 96 ' in _tx[0], _tx[0])
+    ok('gear: Cinder-Wick Wand' in _tx and 'build: D1; M2' in _tx and 'reached the floor of the boss at level 76 with 96 + 15 doses' in ' '.join(_tx) and 'the boss: fail (died)' in ' '.join(_tx), _tx)
+    ok(any(x.startswith('fight 1, over: 2.0 s, 10,10,7 to 10,10,7; met 4 werebear; most on it at once 3 werebear; doses 96 health + 20 mana to 96 health + 15 mana') and x.endswith('damage taken 500 (500 werebear)') for x in _tx), _tx)
+    ok('NOT AS PLANNED' not in ' '.join(_tx), 'staged as asked')
+    ok('UNLIKE' not in ' '.join(_tx) and 'maximum health 727, mana 2454 at level 76' in ' '.join(_tx) and 'magic level 64' in ' '.join(_tx), 'beside the run: %r' % (_tx,))
+    for _k, _v, _off in (('health', 655, False), ('health', 654, True), ('mana', 2208, True), ('mana', 2700, True), ('mana', None, True)):
+        eq(W.staged_like(dict(_sf, body=dict(_sf['body'], **{_k: _v}))).startswith('UNLIKE THE RUN'), _off, 'a tenth off the run, either way: %s %s' % (_k, _v))
+    ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=[23719]))).startswith('UNLIKE THE RUN: it wears'), 'other pieces are named')
+    for _bad in (None, {'why': 'x'}, dict(_sf['given'], mana=19), dict(_sf['given'], level=75)):
+        ok('NOT AS PLANNED' in ' '.join(W.staged_text(dict(_sf, given=_bad))), 'said when the helper gave something else: %r' % (_bad,))
+    _st = dict(W.new_state([], {}), planned=1, rows=[{'key': 'act:ato1:boss', 'kind': 'boss', 'result': 'ok'}])
+    W.STAGED[0] = None   # as live_testers_report.py reads run.json
+    eq(W.verdict(_st, 0)[0], 'FAIL', 'a boss killed is no PASS there')
+    _vd = W.verdict(_st, 0)
+    _st.pop('staged')
+    ok('CENÁRIO' not in str(W.verdict(_st, 0)), 'a run without it says nothing of it')
+    W.STAGED[0] = 'poor'
+    ok(_vd[0] != 'PASS' and 'CENÁRIO MONTADO, não vale como Ato I' in str(_vd[1]), 'never a PASS: %r' % (_vd,))
+    eq(W.retry_story(dict(W.new_state([], {}), rows=[{'kind': 'boss', 'result': 'fail', 'reason': 'died'}]), {'id': 'story'}, _sb), False, 'no second try')
+finally:
+    W.STAGED[0] = None
 _mv = SimpleNamespace(bot=SimpleNamespace(last_pos=(1000, 1000, 7), look_from=0.0), now=lambda: 50.0)
 W.moved_to(_mv, (1003, 1000, 7))
 eq(_mv.bot.look_from, 0.0, 'a few tiles: the same place')
