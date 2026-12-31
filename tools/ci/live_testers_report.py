@@ -136,7 +136,7 @@ def story_extra(story, deaths):
     story: [(bot label, its numbers)], deaths: [(bot label, entry)]"""
     arms = [(b, v['weapon']) for b, v in story if isinstance(v.get('weapon'), dict)]
     tries = [(b, v) for b, v in story if 'flees' in v]   # a report from before O1190 has none
-    if not deaths and not arms and not tries and not any(isinstance(v.get(k), dict) for _, v in story for k in ('test_gold', 'staged')):
+    if not deaths and not arms and not tries and not any(isinstance(v.get(k), dict) for _, v in story for k in ('test_gold', 'own_gold', 'staged')):
         return []
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'server', 'tools'))   # merge never ran worldwalk_facts
     import tester_core as TC
@@ -160,9 +160,10 @@ def story_extra(story, deaths):
     if own:
         out += ['Gold at the start: what a player has after the prologue.', '', '| bot | gold |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in own] + ['']
-    if own:   # O1344
+    dressed = [(b, v['own_gold'].get('worn')) for b, v in story if v.get('own_gold') and isinstance(v['own_gold'], dict)]
+    if dressed:   # O1344: by the bot's own books, a staged run has them too
         out += ['Gear at the end.', '', '| bot | worn |', '|---|---|']
-        out += ['| %s | %s |' % (cell(b), cell(TWW.gear_text((v.get('own_gold') or {}).get('worn')), 400)) for b, v in story if isinstance(v.get('own_gold'), dict)] + ['']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.gear_text(g), 400)) for b, g in dressed] + ['']
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']

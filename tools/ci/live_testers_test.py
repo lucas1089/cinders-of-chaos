@@ -671,6 +671,13 @@ class Script(unittest.TestCase):
         gold = {'setup': 4800, 'helper': 0, 'kit': 500, 'total': 5300, 'start': True}
         text = '\n'.join(LR.story_extra([('Tester Aa', {'test_gold': gold, 'own_gold': {'worn': {'worn': ['robe', 'wand'], 'start': True}}})], []))
         self.assertIn('| Tester Aa | robe, wand (roupa inicial; mais fraco que um jogador comum) |', text)
+        # a staged run has no test gold: its gear is told by its own books all the same, in the report and in the merge
+        for name in ('poor', 'stocked', 'geared'):
+            v = {'test_gold': None, 'staged': {'name': name, 'given': None, 'fights': []}, 'own_gold': {'worn': {'worn': ['fur armor', 'last piece'], 'start': False}}, 'acts': [1]}
+            for text in ('\n'.join(LR.story_extra([('Tester Aa', v)], [])), LR.merge_markdown(LR.merge_facts([('act-1', {'worldwalk': {'story': {'Tester Aa': v}}})]))):
+                self.assertRegex(text, r'Gear at the end\.\n\n\| bot \| worn \|\n\|---\|---\|\n\| (act-1 )?Tester Aa \| fur armor, last piece \|', name)
+        for own in (None, {}):
+            self.assertNotIn('Gear at the end', '\n'.join(LR.story_extra([('Tester Aa', {'test_gold': dict(gold, start=False), 'own_gold': own})], [])), 'a run on test gold')
 
     def test_real_cap(self):
         """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
