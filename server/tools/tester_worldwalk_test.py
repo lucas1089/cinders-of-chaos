@@ -2119,6 +2119,68 @@ _c, _r = CountedShop('melee', gold=W.GEAR_KEEP + 50 * W.POTION_TIERS['health'][0
 asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), _act1, _r))
 ok(100 < _c.held[0] <= 150 and _c.gold >= 0, 'a poor one buys what its gold pays: %s, %s left' % (_c.held, _c.gold))
 
+# O1340: with a player's capacity the refill's goal is what fits, a share of the capacity left free
+class WeighedShop(CountedShop):
+    """a shop that delivers nothing over the weight; `load`: the gear and the loot (hundredths of an oz)"""
+    whole, load, refused = 242000, 30000, 0
+
+    def left(self):
+        return max(0, self.whole - self.load - sum(self.held) * 270)
+
+    async def helper(self, command, kind, wait=4.0):
+        W.own_weight(self, (self.left(), self.whole), 0.0)
+        out = await super().helper(command, kind, wait)
+        if kind == 'count':
+            out['free'] = self.left()
+        return out
+
+    async def shop_here(self, name, order, names=None):
+        if sum(order) * 270 > self.left():
+            self.refused += 1
+            return {'window': True, 'bought': 0}
+        return await super().shop_here(name, order, names)
+
+
+def _weighed(role, **kw):
+    c, r = WeighedShop(role, **kw), {}
+    asyncio.run(W.camp_potions(c, c, W.new_state([], {}), _act1, r))
+    return c, r
+
+
+for _role, _kw, _want in (('melee', {}, (258, 258)), ('melee', dict(load=100000), (128, 129)), ('caster', {}, (86, 430)), ('shield', {}, (50, 466)), ('shield', dict(load=100000), (50, 207)),
+                          ('shield', dict(whole=900000), (100, 1200)), ('shield', dict(held=(90, 30)), None), ('shield', dict(load=241000, held=(0, 0)), (0, 0))):
+    W.REAL_CAP[0] = .3
+    _c, _r = _weighed(_role, **dict(dict(held=(0, 0), gold=900000), **_kw))
+    W.REAL_CAP[0] = None
+    if _want:
+        eq((_c.held, _r['fit'][0]), (_want, _want[0]), 'O1340: a %s with %s' % (_role, _kw))
+    ok(not _c.refused and (sum(_c.held) == 0 or _c.left() >= .3 * _c.whole - 270), 'no order over the weight, the share stays free: %s, %d left' % (_c.held, _c.left()))
+eq(_weighed('shield', held=(0, 0), gold=900000, whole=1797000)[0].held, (100, 1200), 'without the option the goals of before')
+# a bag full of loot: no potion fits, so the loot is sold first and the goal is counted again
+class FullShop(WeighedShop):
+    async def shop_here(self, name, order, names=None):
+        if name == 'Loot Buyer':
+            self.load, self.sold = 30000, True
+            return {'window': True}
+        return await super().shop_here(name, order, names)
+
+
+W.REAL_CAP[0] = .3
+_c, _r = FullShop('shield', held=(0, 0), gold=900000, load=241000, sold=False), {}
+asyncio.run(W.camp_potions(_c, _c, W.new_state([], {}), dict(_act1, buyer=dict(n='Loot Buyer', x=1000, y=1000, z=7)), _r))
+eq((_c.sold, _c.held, _r['fit']), (True, (50, 466), [50, 466]), 'O1340: the loot goes, then what fits')
+_c, _r = _weighed('shield', held=(50, 300), gold=900000, load=120000)
+eq((_c.orders, 'fit' in _r), ((), False), 'a bag with enough for what fits stays out of the shop')
+W.REAL_CAP[0] = None
+_low = SimpleNamespace(fit_goal=(50, 140))
+eq((W.low_marks(_low), W.real_cap_of(_low)), (W.GRIND_RESTOCK, None), 'without the option the marks of before')
+W.REAL_CAP[0] = .3
+eq((W.low_marks(_low), W.low_marks(SimpleNamespace()), W.restock_low((26, 71), _low), W.restock_low((26, 69), _low)),
+   (tuple(min(a, b) for a, b in zip(W.GRIND_RESTOCK, (25, 70))), W.GRIND_RESTOCK, False, True), 'a small refill has a lower mark, so the bot is not back in town at once')
+ok("a player's capacity, 30% kept free" in W.real_cap_text(W.real_cap_of(_c)) and 'TEST gold' in W.real_cap_text(W.real_cap_of(_c)), 'the report says what was real and what was not')
+W.REAL_CAP[0] = None
+ok('test capacity' in W.real_cap_text(None), 'and says so without the option')
+
 # O1308: Act I on its own gold
 eq(W.prologue_pay(), 4800, 'the pay of the prologue, from the game files: 10 minutes of hunting at level 15')
 _plain = (W.POTION_TIERS['health'][0], W.POTION_TIERS['mana'][0])

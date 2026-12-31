@@ -159,6 +159,10 @@ def story_extra(story, deaths):
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']
+    caps = [(b, v.get('real_cap')) for b, v in story if 'real_cap' in v]   # O1340: a run says it whether the option was on or off
+    if gold and caps:
+        out += ['Capacity: option real_cap %s.' % ('ON' if any(c for _, c in caps) else 'off'), '', '| bot | capacity |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.real_cap_text(c), 700)) for b, c in caps] + ['']
     if arms:   # a bot that found no weapon at the Gambler is not a bot the map was too hard for
         n = {}
         for _, w in arms:

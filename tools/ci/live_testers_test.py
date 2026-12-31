@@ -490,6 +490,7 @@ assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
 assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
 assert opt('--own-flee') == (os.environ.get('LT_OWN_FLEE', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
 assert opt('--own-boss') == (os.environ.get('LT_OWN_BOSS', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
+assert opt('--real-cap') == os.environ.get('LT_REAL_CAP', ''), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -628,8 +629,26 @@ class Script(unittest.TestCase):
         self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
         self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])
         self.assertIn("LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}", wf)
-        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
+        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 25, 'a workflow_dispatch has at most 25 inputs')
         self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+
+    def test_real_cap(self):
+        """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
+        for cap in ('30', '0', ''):
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='4', WANT_KIT='1', LT_REAL_CAP=cap)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        self.assertIn('required: false\n        default: ""', wf.split('      real_cap:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn("LT_REAL_CAP: ${{ matrix.act >= 2 && inputs.real_cap || '' }}", wf)
+        self.assertIn('if [ -n "${LT_REAL_CAP:-}" ]; then placement+=(--real-cap "$LT_REAL_CAP"); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+        gold = {'setup': 61725, 'helper': 0, 'kit': 0, 'total': 61725}
+        on = {'free': 30, 'fit': [50, 180], 'cap': {'now': [70000, 242000], 'least': 900, 'full': 12.0, 'cuts': 0, 'refused': 0, 'marks': []}, 'loot_left': 2}
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': on})], []))
+        self.assertIn('Capacity: option real_cap ON.', text)
+        self.assertIn("a player's capacity, 30% kept free at a refill; the gold is TEST gold. Last refill's goal: 50 health, 180 mana. Capacity: at the end 700 of 2420 oz free; least free 9 oz", text)
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': None})], []))
+        self.assertIn('Capacity: option real_cap off.', text)
+        self.assertNotIn("a player's capacity", text)
 
     def test_a_missing_piece_of_the_set_stops_the_job(self):
         line = 'bot login FAIL: Tester Aka, Mystic, level 240, hand: venom rod (item 26757), set of act 4: nothing worn, complete: NO, missing boots terra boots'
