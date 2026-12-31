@@ -68,19 +68,51 @@ set -a
 # shellcheck disable=SC1091
 . "$PKG/chaos.env"
 set +a
+
+# O1338: host_trial_load.sh is strictly for a Linux server package and its own local database.
+if [ "${CHAOS_DB_HOST:-127.0.0.1}" != "127.0.0.1" ]; then
+  echo "host_trial_load: refusing CHAOS_DB_HOST=${CHAOS_DB_HOST} (must be 127.0.0.1, the package's own database)" >&2
+  exit 2
+fi
+if [ ! -d "$PKG/database" ]; then
+  echo "host_trial_load: package database folder is missing ($PKG/database)" >&2
+  exit 2
+fi
+
 # loadtest.py calls "mysql". Prefer the package's bundled MariaDB client when present and pass --skip-ssl
 # only on local 127.0.0.1 connections (MariaDB 11.4+ defaults to TLS, while the package DB has no TLS cert)
 # when the client supports --skip-ssl (O1338). Read --help into a variable instead of piping to grep -q so
 # pipefail cannot fail with SIGPIPE when --help writes more than a pipe buffer. When no bundled client
 # exists, the system "mysql" is used unchanged.
 SHIM=""
+DB_VERIFIED=0
+NEED_CLEANUP=0
+RESTART_ON_CLEANUP=0
+
+cleanup_shim() {
+  [ -z "$SHIM" ] || rm -rf "$SHIM"
+  SHIM=""
+}
+
+on_exit() {
+  local orig_rc=$?
+  trap - EXIT
+  local clean_rc=0
+  if [ "$NEED_CLEANUP" -eq 1 ] && [ "$KEEP" -eq 0 ]; then
+    cleanup || clean_rc=$?
+  else
+    cleanup_shim
+  fi
+  if [ "$orig_rc" -ne 0 ]; then
+    exit "$orig_rc"
+  fi
+  exit "$clean_rc"
+}
+trap on_exit EXIT
+
 if [ -x "$PKG/mariadb/bin/mariadb" ]; then
   SHIM=$(mktemp -d)
-  trap '[ -z "$SHIM" ] || rm -rf "$SHIM"' EXIT
-  mdb_help=""
-  if [ "${CHAOS_DB_HOST:-127.0.0.1}" = "127.0.0.1" ]; then
-    mdb_help=$("$PKG/mariadb/bin/mariadb" --help 2>&1 || true)
-  fi
+  mdb_help=$("$PKG/mariadb/bin/mariadb" --help 2>&1 || true)
   {
     printf '#!/usr/bin/env bash\n'
     if [[ $mdb_help == *--skip-ssl* ]]; then
@@ -129,6 +161,44 @@ restart_server() {
   return 1
 }
 
+# O1338: prove via SELECT @@datadir that the running database is $PKG/database before any DELETE, setup or file edit.
+verify_package_db() {
+  python3 -I - "$PKG/database" <<'PY'
+import os, shutil, subprocess, sys, tempfile
+
+expected = os.path.realpath(sys.argv[1])
+fd, opt = tempfile.mkstemp(prefix='chaos_ht_db_', suffix='.cnf')
+try:
+    os.chmod(opt, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        f.write('[client]\n')
+        for key, env in (('user', 'CHAOS_DB_USER'), ('password', 'CHAOS_DB_PASS'),
+                         ('host', 'CHAOS_DB_HOST'), ('port', 'CHAOS_DB_PORT')):
+            val = os.environ.get(env, '')
+            if val:
+                f.write('%s="%s"\n' % (key, val.replace('\\', '\\\\').replace('"', '\\"')))
+    db = os.environ.get('CHAOS_DB_NAME', 'chaos')
+    cmd = [shutil.which('mysql') or 'mysql', '--defaults-extra-file=' + opt, '--batch', '--skip-column-names', db]
+    proc = subprocess.run(cmd, input=b'SELECT @@datadir;\n', stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = proc.stdout.decode(errors='replace').strip()
+    if proc.returncode != 0 or not out:
+        sys.stderr.write('host_trial_load: could not verify package database @@datadir (rc=%d): %s\n' % (proc.returncode, out))
+        sys.exit(2)
+    actual_raw = out.splitlines()[-1].strip()
+    if not actual_raw:
+        sys.stderr.write('host_trial_load: empty @@datadir from database; refusing to continue\n')
+        sys.exit(2)
+    actual = os.path.realpath(actual_raw)
+    if actual != expected:
+        sys.stderr.write('host_trial_load: refusing database whose @@datadir (%s) != package database (%s)\n' % (actual, expected))
+        sys.exit(2)
+finally:
+    if os.path.exists(opt):
+        os.unlink(opt)
+PY
+  DB_VERIFIED=1
+}
+
 set_config() {
   [ -f "$CFG.host-trial.bak" ] || cp -p "$CFG" "$CFG.host-trial.bak"
   python3 -I - "$CFG" "$((MAX + 10))" <<'PY'
@@ -145,27 +215,58 @@ PY
 }
 
 cleanup() {
+  set +e
+  local clean_rc=0
   echo "Clean up: bots, test scripts, config.lua ..."
-  "${LT[@]}" cleanup || echo "loadtest.py cleanup failed: run it again with --cleanup-only" >&2
-  rm -f "$SRV/data/scripts/zz_loadtest_probe.lua" "$SRV/data/scripts/zz_loadtest_hunt.lua"
-  if [ -f "$CFG.host-trial.bak" ]; then
-    mv -f "$CFG.host-trial.bak" "$CFG"
+  if [ "$DB_VERIFIED" -eq 1 ]; then
+    if ! "${LT[@]}" cleanup; then
+      echo "loadtest.py cleanup failed: run it again with --cleanup-only" >&2
+      clean_rc=1
+    fi
   fi
-  restart_server || true
-  [ -z "$SHIM" ] || rm -rf "$SHIM"
+  for lua_f in "$SRV/data/scripts/zz_loadtest_probe.lua" "$SRV/data/scripts/zz_loadtest_hunt.lua"; do
+    if [ -e "$lua_f" ] || [ -L "$lua_f" ]; then
+      if ! rm -f "$lua_f"; then
+        echo "host_trial_load: failed to remove $lua_f" >&2
+        clean_rc=1
+      fi
+    fi
+  done
+  if [ -f "$CFG.host-trial.bak" ]; then
+    if ! mv -f "$CFG.host-trial.bak" "$CFG"; then
+      echo "host_trial_load: failed to restore $CFG from $CFG.host-trial.bak" >&2
+      clean_rc=1
+    fi
+  fi
+  if [ "$RESTART_ON_CLEANUP" -eq 1 ]; then
+    if ! restart_server; then
+      echo "host_trial_load: failed to restart server during cleanup" >&2
+      clean_rc=1
+    fi
+  fi
+  cleanup_shim
+  return "$clean_rc"
 }
 
 if [ $ONLY_CLEAN -eq 1 ]; then
   running || restart_server
-  cleanup
-  exit 0
+  verify_package_db
+  RESTART_ON_CLEANUP=1
+  NEED_CLEANUP=0
+  rc=0
+  cleanup || rc=$?
+  exit "$rc"
 fi
 
+running || restart_server
+verify_package_db
+
 mkdir -p "$OUT"
+NEED_CLEANUP=1
 cp "$HERE/loadtest_probe.lua" "$SRV/data/scripts/zz_loadtest_probe.lua"
 cp "$HERE/loadtest_hunt.lua" "$SRV/data/scripts/zz_loadtest_hunt.lua"
 set_config
-[ $KEEP -eq 1 ] || trap cleanup EXIT
+RESTART_ON_CLEANUP=1
 restart_server
 
 echo "Creating $MAX bot characters ..."

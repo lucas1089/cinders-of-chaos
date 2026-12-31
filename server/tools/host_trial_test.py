@@ -234,19 +234,28 @@ for sh in ('host_trial.sh', 'host_trial_load.sh'):
     ok(r.returncode == 0, 'bash -n %s: %s' % (sh, r.stdout.decode(errors='replace')))
 
 
-# --- host_trial_load.sh: DB client --skip-ssl shim & missing chaos_poi.lua guard (O1338)
+# --- host_trial_load.sh: DB isolation, --skip-ssl shim, missing chaos_poi.lua, trap & cleanup (O1338)
 import tempfile  # noqa: E402
 
 
-def make_fake_pkg(root, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports_skip_ssl=True):
+def make_fake_pkg(root, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports_skip_ssl=True,
+                  datadir_override=None, fail_sql=False, fail_restart=False, with_poi=False):
     srv = os.path.join(root, 'server')
     os.makedirs(os.path.join(srv, 'data', 'scripts'), exist_ok=True)
+    os.makedirs(os.path.join(root, 'database'), exist_ok=True)
     os.makedirs(os.path.join(root, 'logs'), exist_ok=True)
     os.makedirs(os.path.join(root, 'run'), exist_ok=True)
+    if with_poi:
+        with open(os.path.join(srv, 'data', 'chaos_poi.lua'), 'w') as f:
+            f.write('{k = "temple", x = 100, y = 100, z = 7, n = "Town"},\n')
+    start_body = (
+        '#!/usr/bin/env bash\nexit 1\n' if fail_restart else
+        '#!/usr/bin/env bash\nmkdir -p logs run\necho $$ > run/start.pid\necho $$ > run/server.pid\necho "Server Online" >> logs/server.log\n'
+    )
     for rel, body in (
         ('server/tfs', '#!/usr/bin/env bash\nexit 0\n'),
-        ('start-server.sh', '#!/usr/bin/env bash\nmkdir -p logs run\necho $$ > run/start.pid\necho "Server Online" >> logs/server.log\n'),
-        ('stop-server.sh', '#!/usr/bin/env bash\nrm -f run/start.pid\n'),
+        ('start-server.sh', start_body),
+        ('stop-server.sh', '#!/usr/bin/env bash\nrm -f run/start.pid run/server.pid\n'),
     ):
         p = os.path.join(root, rel)
         with open(p, 'w') as f:
@@ -256,23 +265,37 @@ def make_fake_pkg(root, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports
         f.write('maxPlayers = 100\n')
     with open(os.path.join(root, 'chaos.env'), 'w') as f:
         f.write('CHAOS_DB_HOST=%s\nCHAOS_DB_PORT=3307\nCHAOS_DB_USER=chaos\nCHAOS_DB_PASS=pw\nCHAOS_DB_NAME=chaos\n' % db_host)
+    datadir = os.path.join(root, 'database') if datadir_override is None else datadir_override
+    # Fake DB client answers SELECT @@datadir with `datadir`, and DELETE/SELECT COUNT with `0` (or fails when fail_sql=True)
+    sql_handler = (
+        'sql=$(cat)\n'
+        'echo "%s $*" >> "$CALL_LOG"\n'
+        'echo "SQL:$sql" >> "$CALL_LOG"\n'
+        'if printf "%%s" "$sql" | grep -q "@@datadir"; then\n'
+        '  if [ "${FAIL_DATADIR:-0}" = "1" ]; then echo "ERROR 2002" >&2; exit 1; fi\n'
+        '  printf "%%s\\n" %r\n'
+        '  exit 0\n'
+        'fi\n'
+        'if [ "%d" = "1" ]; then echo "ERROR 1045 simulated SQL fail" >&2; exit 1; fi\n'
+        'printf "0\\n"\n'
+    )
     if with_pkg_mariadb:
         os.makedirs(os.path.join(root, 'mariadb', 'bin'), exist_ok=True)
         mp = os.path.join(root, 'mariadb', 'bin', 'mariadb')
         # Emit >256 KB after --skip-ssl so a grep -q | pipefail bug would reliably hit SIGPIPE
         if pkg_supports_skip_ssl:
-            help_cmd = 'printf "  --skip-ssl  Disable SSL\\n"; python3 -c "print(\'x\'*1024 + \'\\n\', end=\'\') if False else print((\'  --opt padding line for sigpipe test\\n\') * 8000)"'
+            help_cmd = 'printf "  --skip-ssl  Disable SSL\\n"; python3 -c "print((\'  --opt padding line for sigpipe test\\n\') * 8000)"'
         else:
             help_cmd = 'printf "  --host=name\\n"'
         with open(mp, 'w') as f:
             f.write('#!/usr/bin/env bash\n'
-                    'if [ "${1:-}" = "--help" ]; then %s; exit 0; fi\n'
-                    'echo "pkg_mariadb $*" >> "$CALL_LOG"\n'
-                    'printf "0\\n"\n' % help_cmd)
+                    'if [ "${1:-}" = "--help" ]; then %s; exit 0; fi\n' % help_cmd
+                    + (sql_handler % ('pkg_mariadb', datadir, 1 if fail_sql else 0)))
         os.chmod(mp, 0o755)
-    # mark already running so --cleanup-only skips restart before cleanup
+    # mark already running so --cleanup-only does not restart before verifying DB
     with open(os.path.join(root, 'run', 'start.pid'), 'w') as f:
         f.write(str(os.getpid()) + '\n')
+    return sql_handler % ('sys_mysql', datadir, 1 if fail_sql else 0)
 
 
 with tempfile.TemporaryDirectory() as tmp:
@@ -286,44 +309,126 @@ with tempfile.TemporaryDirectory() as tmp:
     ok(not os.path.exists(os.path.join(pkg1, 'server', 'config.lua.host-trial.bak')),
        'missing chaos_poi.lua must fail before modifying config.lua')
 
-    # Helper to run --cleanup-only and return recorded mysql/mariadb calls
-    def run_cleanup_case(name, db_host, with_pkg_mariadb, pkg_supports_skip_ssl):
+    def run_case(name, extra_args, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports_skip_ssl=True,
+                 datadir_override=None, fail_sql=False, fail_restart=False, with_poi=False, extra_env=None,
+                 sysbin_wrappers=None):
         case_dir = os.path.join(tmp, name)
         pkg = os.path.join(case_dir, 'pkg')
         sysbin = os.path.join(case_dir, 'sysbin')
+        tdir = os.path.join(case_dir, 'tmpdir')
         os.makedirs(sysbin, exist_ok=True)
+        os.makedirs(tdir, exist_ok=True)
         call_log = os.path.join(case_dir, 'calls.log')
-        make_fake_pkg(pkg, db_host=db_host, with_pkg_mariadb=with_pkg_mariadb,
-                      pkg_supports_skip_ssl=pkg_supports_skip_ssl)
+        sys_sql_body = make_fake_pkg(pkg, db_host=db_host, with_pkg_mariadb=with_pkg_mariadb,
+                                     pkg_supports_skip_ssl=pkg_supports_skip_ssl,
+                                     datadir_override=datadir_override, fail_sql=fail_sql,
+                                     fail_restart=fail_restart, with_poi=with_poi)
         sys_mysql = os.path.join(sysbin, 'mysql')
         with open(sys_mysql, 'w') as f:
-            f.write('#!/usr/bin/env bash\necho "sys_mysql $*" >> "$CALL_LOG"\nprintf "0\\n"\n')
+            f.write('#!/usr/bin/env bash\n' + sys_sql_body)
         os.chmod(sys_mysql, 0o755)
-        env = dict(os.environ, PATH=sysbin + ':' + os.environ['PATH'], CALL_LOG=call_log)
-        r = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg, '--cleanup-only'],
+        for wname, wbody in (sysbin_wrappers or {}).items():
+            wp = os.path.join(sysbin, wname)
+            with open(wp, 'w') as f:
+                f.write(wbody)
+            os.chmod(wp, 0o755)
+        env = dict(os.environ, PATH=sysbin + ':' + os.environ['PATH'], CALL_LOG=call_log, TMPDIR=tdir)
+        if extra_env:
+            env.update(extra_env)
+        r = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg] + extra_args,
                            env=env, capture_output=True, text=True, timeout=30)
         calls = open(call_log).read() if os.path.exists(call_log) else ''
-        ok(r.returncode == 0, '%s: --cleanup-only rc=%d out=%r err=%r' % (name, r.returncode, r.stdout, r.stderr))
-        return calls
+        leftover_shims = [x for x in os.listdir(tdir) if os.path.isdir(os.path.join(tdir, x))]
+        return r, calls, pkg, leftover_shims
 
-    # 2a) Modern package mariadb + 127.0.0.1: uses package mariadb WITH --skip-ssl AFTER --defaults-extra-file
-    c = run_cleanup_case('pkg_modern_local', '127.0.0.1', True, True)
-    ok('pkg_mariadb --defaults-extra-file=' in c and ' --skip-ssl --batch ' in c and 'sys_mysql' not in c,
-       'modern package mariadb on 127.0.0.1 must keep --defaults-extra-file first and pass --skip-ssl: %r' % c)
+    # 2a) Modern package mariadb + 127.0.0.1: keeps --defaults-extra-file first, passes --skip-ssl, removes shim
+    r, c, _, shims = run_case('pkg_modern_local', ['--cleanup-only'], '127.0.0.1', True, True)
+    ok(r.returncode == 0 and 'pkg_mariadb --defaults-extra-file=' in c and ' --skip-ssl --batch ' in c
+       and 'sys_mysql' not in c and not shims,
+       'modern package mariadb on 127.0.0.1: rc=%d calls=%r shims=%r' % (r.returncode, c, shims))
 
-    # 2b) Older package mariadb (no --skip-ssl in --help) + 127.0.0.1: uses package mariadb WITHOUT --skip-ssl
-    c = run_cleanup_case('pkg_old_local', '127.0.0.1', True, False)
-    ok('pkg_mariadb ' in c and '--skip-ssl' not in c and 'sys_mysql' not in c,
-       'older package mariadb without --skip-ssl support must omit --skip-ssl: %r' % c)
+    # 2b) Older package mariadb (no --skip-ssl in --help) + 127.0.0.1: omits --skip-ssl
+    r, c, _, shims = run_case('pkg_old_local', ['--cleanup-only'], '127.0.0.1', True, False)
+    ok(r.returncode == 0 and 'pkg_mariadb ' in c and '--skip-ssl' not in c and 'sys_mysql' not in c and not shims,
+       'older package mariadb without --skip-ssl: rc=%d calls=%r' % (r.returncode, c))
 
-    # 2c) Modern package mariadb + remote host: uses package mariadb WITHOUT --skip-ssl
-    c = run_cleanup_case('pkg_modern_remote', '10.0.0.5', True, True)
-    ok('pkg_mariadb ' in c and '--skip-ssl' not in c and 'sys_mysql' not in c,
-       'package mariadb on non-127.0.0.1 host must NOT pass --skip-ssl: %r' % c)
+    # 2c) No bundled package mariadb: uses system mysql unchanged (no --skip-ssl)
+    r, c, _, shims = run_case('sys_mysql_only', ['--cleanup-only'], '127.0.0.1', False, False)
+    ok(r.returncode == 0 and 'sys_mysql ' in c and '--skip-ssl' not in c and 'pkg_mariadb' not in c and not shims,
+       'system mysql without bundled mariadb: rc=%d calls=%r' % (r.returncode, c))
 
-    # 2d) No bundled package mariadb: uses system mysql unchanged (no --skip-ssl)
-    c = run_cleanup_case('sys_mysql_only', '127.0.0.1', False, False)
-    ok('sys_mysql ' in c and '--skip-ssl' not in c and 'pkg_mariadb' not in c,
-       'system mysql without bundled mariadb must stay unchanged: %r' % c)
+    # 3a) Remote CHAOS_DB_HOST is refused before any SQL or file change
+    r, c, pkg, shims = run_case('remote_host', ['--cleanup-only'], '10.0.0.5', True, True)
+    ok(r.returncode != 0 and '127.0.0.1' in r.stderr and 'DELETE' not in c and 'pkg_mariadb' not in c and not shims,
+       'remote CHAOS_DB_HOST must be refused without SQL: rc=%d err=%r calls=%r' % (r.returncode, r.stderr, c))
+
+    # 3b) Local 127.0.0.1 but @@datadir belongs to another package: refused without DELETE or file edits
+    other_db = os.path.join(tmp, 'other_pkg', 'database')
+    os.makedirs(other_db, exist_ok=True)
+    r, c, pkg, shims = run_case('wrong_datadir', ['--cleanup-only'], '127.0.0.1', True, True, datadir_override=other_db)
+    ok(r.returncode != 0 and '@@datadir' in r.stderr and 'DELETE' not in c and not shims,
+       'mismatched @@datadir must refuse without DELETE: rc=%d err=%r calls=%r' % (r.returncode, r.stderr, c))
+
+    # 3c) Empty / failing @@datadir query: refused without DELETE
+    r, c, pkg, shims = run_case('fail_datadir', ['--cleanup-only'], '127.0.0.1', True, True,
+                                extra_env={'FAIL_DATADIR': '1'})
+    ok(r.returncode != 0 and '@@datadir' in r.stderr and 'DELETE' not in c and not shims,
+       'failing @@datadir query must refuse without DELETE: rc=%d err=%r calls=%r' % (r.returncode, r.stderr, c))
+
+    # 4) Failure on 2nd Lua copy (loadtest_hunt.lua, exit 42): trap cleans up zz_loadtest_probe.lua and shim, preserves rc=42
+    real_cp = '/bin/cp' if os.path.exists('/bin/cp') else '/usr/bin/cp'
+    cp_wrapper = ('#!/usr/bin/env bash\n'
+                  'case "$*" in *loadtest_hunt.lua*) echo "simulated cp fail" >&2; exit 42 ;; esac\n'
+                  'exec %s "$@"\n' % real_cp)
+    r, c, pkg, shims = run_case('fail_second_cp', ['--counts', '5'], with_poi=True,
+                                sysbin_wrappers={'cp': cp_wrapper})
+    ok(r.returncode == 42
+       and not os.path.exists(os.path.join(pkg, 'server', 'data', 'scripts', 'zz_loadtest_probe.lua'))
+       and not os.path.exists(os.path.join(pkg, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'))
+       and not os.path.exists(os.path.join(pkg, 'server', 'config.lua.host-trial.bak'))
+       and not shims,
+       '2nd cp failure must remove probe and shim and preserve rc=42: rc=%d shims=%r' % (r.returncode, shims))
+
+    # 5) Failure removing zz_loadtest_probe.lua during cleanup: still removes hunt, restores config.lua, removes shim, exits != 0
+    real_rm = '/bin/rm' if os.path.exists('/bin/rm') else '/usr/bin/rm'
+    rm_wrapper = ('#!/usr/bin/env bash\n'
+                  'case "$*" in *zz_loadtest_probe.lua*) echo "simulated rm probe fail" >&2; exit 1 ;; esac\n'
+                  'exec %s "$@"\n' % real_rm)
+    r, c, pkg, shims = run_case('fail_rm_probe', ['--cleanup-only'], sysbin_wrappers={'rm': rm_wrapper})
+    # Pre-seed probe, hunt and config backup before re-running directly on a prepared package
+    pkg5 = os.path.join(tmp, 'fail_rm_probe2', 'pkg')
+    sysbin5 = os.path.join(tmp, 'fail_rm_probe2', 'sysbin')
+    tdir5 = os.path.join(tmp, 'fail_rm_probe2', 'tmpdir')
+    os.makedirs(sysbin5, exist_ok=True)
+    os.makedirs(tdir5, exist_ok=True)
+    make_fake_pkg(pkg5, with_pkg_mariadb=True, pkg_supports_skip_ssl=True)
+    open(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_probe.lua'), 'w').write('-- probe\n')
+    open(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'), 'w').write('-- hunt\n')
+    open(os.path.join(pkg5, 'server', 'config.lua.host-trial.bak'), 'w').write('maxPlayers = 100\n')
+    open(os.path.join(pkg5, 'server', 'config.lua'), 'w').write('maxPlayers = 15\n')
+    with open(os.path.join(sysbin5, 'rm'), 'w') as f:
+        f.write(rm_wrapper)
+    os.chmod(os.path.join(sysbin5, 'rm'), 0o755)
+    env5 = dict(os.environ, PATH=sysbin5 + ':' + os.environ['PATH'], CALL_LOG=os.path.join(tmp, 'fail_rm_probe2', 'calls.log'), TMPDIR=tdir5)
+    r5 = subprocess.run(['bash', os.path.join(HERE, 'host_trial_load.sh'), '--pkg', pkg5, '--cleanup-only'],
+                        env=env5, capture_output=True, text=True, timeout=30)
+    shims5 = [x for x in os.listdir(tdir5) if os.path.isdir(os.path.join(tdir5, x))]
+    ok(r5.returncode != 0
+       and not os.path.exists(os.path.join(pkg5, 'server', 'data', 'scripts', 'zz_loadtest_hunt.lua'))
+       and open(os.path.join(pkg5, 'server', 'config.lua')).read().strip() == 'maxPlayers = 100'
+       and not os.path.exists(os.path.join(pkg5, 'server', 'config.lua.host-trial.bak'))
+       and not shims5,
+       'rm probe failure must still remove hunt, restore config.lua, remove shim and exit != 0: rc=%d cfg=%r shims=%r'
+       % (r5.returncode, open(os.path.join(pkg5, 'server', 'config.lua')).read(), shims5))
+
+    # 6) --cleanup-only with SQL failure: exits != 0 and removes shim
+    r, c, pkg, shims = run_case('cleanup_sql_fail', ['--cleanup-only'], fail_sql=True)
+    ok(r.returncode != 0 and not shims,
+       '--cleanup-only with SQL failure must exit != 0 and remove shim: rc=%d shims=%r' % (r.returncode, shims))
+
+    # 7) --cleanup-only with restart failure: exits != 0 and removes shim
+    r, c, pkg, shims = run_case('cleanup_restart_fail', ['--cleanup-only'], fail_restart=True)
+    ok(r.returncode != 0 and not shims,
+       '--cleanup-only with restart failure must exit != 0 and remove shim: rc=%d shims=%r' % (r.returncode, shims))
 
 print('host_trial: %d checks passed' % checks)
