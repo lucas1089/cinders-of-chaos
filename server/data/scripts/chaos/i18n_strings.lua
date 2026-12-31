@@ -2153,6 +2153,17 @@ return {
 		-- Everfull potions (potions.lua, data/lib/chaos_potions.lua)
 		["You received an Everfull Health Potion and an Everfull Mana Potion. They never run out."] =
 			"Você recebeu uma Everfull Health Potion e uma Everfull Mana Potion. Elas nunca acabam.",
+		-- a flask that did not fit (potions_core.lua inboxNote, newplayer.lua, Veyra; O1314)
+		[" Your Everfull potions could not go into your backpack: they are in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Suas poções Everfull não puderam ir para a mochila: estão na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		[" Your Everfull Health Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Sua Everfull Health Potion não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		[" Your Everfull Mana Potion could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			" Sua Everfull Mana Potion não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		["Here is your %s again. It could not go into your backpack: it is in your inbox. In a protection zone, open the Stash and press Inbox."] =
+			"Aqui está sua %s de novo. Ela não pôde ir para a mochila: está na sua caixa de entrada. Numa zona de proteção, abra o Stash e aperte Inbox.",
+		["You are wearing the %s starter gear."] =
+			"Você está usando o equipamento inicial de %s.",
 		-- the upgrade hint (potions_core.lua hintMessage, data/lib/chaos_potions.lua hint; O465)
 		["Potion upgrade"] = "Melhoria de poção",
 		["Your Everfull potion can be upgraded: %s. Ask %s in the hub, or buy the swap in the store. How it works explains it: open Help Search (Alt+F) and type \"potion\"."] =

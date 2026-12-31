@@ -1909,6 +1909,17 @@ def parse_stats_all(plain):
     """(mana, max mana, max health) from the last player stats packet (0xA0) of a server message, else None. The packet is in the middle of a message, so every
     0xA0 byte is tried and one must read as a stats packet: health under its maximum, free capacity under capacity, mana under its maximum,
     a level of 1 to 5000 (cast_relay.py op_stats has the same layout)"""
+    best = _stats_of(plain)
+    return best and (best[4], best[5], best[1])
+
+
+def parse_caps(plain):
+    """O1327: (free capacity, capacity) in hundredths of an oz from the same packet, else None"""
+    best = _stats_of(plain)
+    return best and best[2:4]
+
+
+def _stats_of(plain):
     best = None
     i = plain.find(b'\xa0')
     while i != -1:
@@ -1917,7 +1928,7 @@ def parse_stats_all(plain):
             level = struct.unpack_from('<H', plain, i + STATS_HEAD)[0]
             mana, mana_max = struct.unpack_from('<II', plain, i + STATS_MANA)
             if 0 < mhp <= 10 ** 7 and hp <= mhp and free <= cap and 1 <= level <= 5000 and 0 < mana_max <= 10 ** 7 and mana <= mana_max:
-                best = (mana, mana_max, mhp)
+                best = (hp, mhp, free, cap, mana, mana_max)
         i = plain.find(b'\xa0', i + 1)
     return best
 
