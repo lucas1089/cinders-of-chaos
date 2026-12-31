@@ -45,6 +45,7 @@ Standard library only (the router's map reading needs numpy; without it the plai
 """
 import asyncio
 from contextlib import contextmanager
+from fractions import Fraction
 import json
 import math
 import os
@@ -1276,11 +1277,11 @@ def own_order(held, gold, free, level, shield, boss=0):
     for down in range(max(map(len, tiers))):   # O1342: at level 82 with 10,000 gold it bought 113 plain mana potions, and 113 strong ones cost 9,040
         rows = tuple(t[max(0, len(t) - 1 - down)] for t in tiers)
         cost, weight = (hp * rows[0][i] + mp * rows[1][i] for i in (3, 4))
-        pays = min(1.0, gold / cost if cost else 0.0)
+        pays = Fraction(1) if gold >= cost > 0 else Fraction(gold) / cost if cost else Fraction(0)   # exact: 3/11 of 55 doses is 15, a float gave 14
         got = int((mp if shield else hp) * pays)
-        if pays == 1.0 or got and held[1 if shield else 0] + got >= OWN_BEST:
+        if pays == 1 or got and held[1 if shield else 0] + got >= OWN_BEST:
             break
-    part = min(pays, free / weight if weight else 0.0)   # O1327: the weight cuts the doses, not the tier: a strong one weighs 7 percent more and heals far more
+    part = min(pays, Fraction(free) / weight) if weight > free else pays   # O1327: the weight cuts the doses, not the tier: a strong one weighs 7 percent more and heals far more
     return (int(hp * part), int(mp * part)), rows
 
 
@@ -4410,8 +4411,8 @@ def story_fold(run, mine, name, deaths=0, level=None, extra=None):
         'credit_waits': dict(sub.get('credit_waits') or {})}   # s each kill step's wait reached (CREDIT_WAIT, grown by CREDIT_IDLE)
     if extra:
         run['story'][name].update(extra)
-        if own_faults(run['story'][name]):
-            run['story'][name]['done'] = False   # O1311: through, but not on what a player has
+        if own_faults(run['story'][name]) or extra.get('staged'):
+            run['story'][name]['done'] = False   # O1311: through, but not on what a player has; O1343: a staged scenario is no act
         if 'deaths_session' in extra:
             run['deaths_session'] = run.get('deaths_session', 0) + int(extra['deaths_session'] or 0)
     return run['story'][name]

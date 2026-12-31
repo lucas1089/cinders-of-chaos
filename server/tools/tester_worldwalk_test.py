@@ -2319,6 +2319,8 @@ for _args, _want in ((((96, 0), 13560, 82), (113, 'great mana potion')), (((96, 
                      (((96, 0), 1147, 76), (22, 'plain')), (((96, 0), 143, 76), (2, 'plain')), (((96, 45), 1300, 76), (16, 'strong mana potion')), (((96, 45), 1100, 76), (22, 'plain')),
                      (((96, 70), 60, 76), (1, 'plain')), (((96, 0), 9040, 49), (113, 'plain')), (((96, 0), 0, 82), (0, 'plain'))):
     eq(_tier(*_args), (_want[0], _want[1].replace('plain', 'mana potion')), 'the tier for %r' % (_args,))
+eq((_tier((78, 45), 1800, 50, boss=0), _tier((78, 45), 1799, 50, boss=0)), ((15, 'strong mana potion'), (26, 'mana potion')), 'the paid part is counted exactly: 15 doses, not 14.999')
+eq([(_n, _c) for _n in range(1, 61) for _c in range(1, 61) if (lambda o, r: o[1])(*W.own_order((100, 100 - _n), 80 * _c, 10 ** 6, 50, True)) != (_c if _c < _n and 100 - _n + _c >= 60 else min(_n, 80 * _c // 50) if _c < _n else _n)], [], 'every purse that pays whole doses')
 eq(_tier((0, 90), 9000, 82, False, 0), (60, 'strong health potion'), 'a Warrior by its health line')
 eq(_tier((96, 0), 9040, 76, free=29000), (100, 'strong mana potion'), 'the weight cuts the doses of the tier the gold chose')
 eq(_tier((96, 0), 5000, 82, free=2900), (10, 'strong mana potion'), 'and does not send it to a weaker one')
@@ -7049,6 +7051,11 @@ try:
     ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=[23719]))).startswith('UNLIKE THE RUN: it wears'), 'other pieces are named')
     for _bad in (None, {'why': 'x'}, dict(_sf['given'], mana=19), dict(_sf['given'], level=75)):
         ok('NOT AS PLANNED' in ' '.join(W.staged_text(dict(_sf, given=_bad))), 'said when the helper gave something else: %r' % (_bad,))
+    _rg = {'id': 'story', 'kind': 'story', 'name': 'x', 'start': [1, 1, 7], 'acts': [1], 'targets': [{'kind': 'boss', 'key': 'act:ato1:boss', 'region': 'act:ato1', 'n': 'Grael', 'x': 1, 'y': 1, 'z': 9}]}
+    for _ex, _want in (({}, True), ({'staged': dict(_sf, boss='ok')}, False)):
+        _run, _sub = W.new_state([_rg], {}), W.new_state([_rg], {})
+        W.row(_sub, _rg['targets'][0], 'ok', bot='Tester Aaa', secs=60, extra={})
+        eq(W.story_fold(_run, {'region': _rg, 'state': _sub, 'outcome': 'done'}, 'Tester Aaa', 0, 76, _ex)['done'], _want, 'a staged bot is never through its act: %r' % (_ex,))
     _st = dict(W.new_state([], {}), planned=1, rows=[{'key': 'act:ato1:boss', 'kind': 'boss', 'result': 'ok'}])
     W.STAGED[0] = None   # as live_testers_report.py reads run.json
     eq(W.verdict(_st, 0)[0], 'FAIL', 'a boss killed is no PASS there')

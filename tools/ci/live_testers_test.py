@@ -644,6 +644,27 @@ class Script(unittest.TestCase):
         text = '\n'.join(LR.story_extra([('Tester Aa', {'staged': {'name': 'poor', 'given': given, 'tree': [], 'floor': None, 'boss': 'fail', 'reason': 'died', 'fights': []}})], []))
         self.assertIn('**CENÁRIO MONTADO, não vale como Ato I**', text)
         self.assertIn('did NOT reach the floor of the boss', text)
+        # the merge refuses it with either gate, alone or beside a real run, and whatever its report says of the act
+        walker = {'acts': [1], 'planned': 1, 'ok': 1, 'fail': 0, 'deaths': 0, 'outcome': 'done', 'done': True, 'class': 'Mystic'}
+        with tempfile.TemporaryDirectory() as d, contextlib.redirect_stdout(io.StringIO()) as said:
+            dirs = {}
+            for name, extra in (('real', {}), ('staged', {'staged': {'name': 'poor', 'given': given, 'tree': [], 'floor': None, 'boss': 'ok', 'fights': []}})):
+                dirs[name] = os.path.join(d, name)
+                os.makedirs(dirs[name])
+                with open(os.path.join(dirs[name], 'live-testers-report.json'), 'w', encoding='utf-8') as f:
+                    json.dump({'worldwalk': {'story': {'Tester Aa': dict(walker, **extra)}}}, f)
+            dirs['bare'] = os.path.join(d, 'bare')   # its bot never began: only the run says it was staged
+            os.makedirs(dirs['bare'])
+            with open(os.path.join(dirs['bare'], 'live-testers-report.json'), 'w', encoding='utf-8') as f:
+                json.dump({'worldwalk': LR.worldwalk_facts({'staged': 'poor', 'done': {}, 'rows': [], 'planned': 1})}, f)
+            out = os.path.join(d, 'out')
+            for gate in ([], ['--gate'], ['--gate-setup']):
+                self.assertEqual([LR.main(['merge', '--out', out] + gate + [dirs[n] for n in names]) for names in (['real'], ['staged'], ['real', 'staged'], ['real', 'bare'])], [0, 3, 3, 3], gate)
+            self.assertIn('CENÁRIO MONTADO, não vale como Ato I: staged', said.getvalue())
+            LR.main(['merge', '--out', out, dirs['real'], dirs['staged']])
+            self.assertIn('CENÁRIO MONTADO, não vale como Ato I: staged', read(os.path.join(out, 'campaign-matrix-report.md')))
+            with open(os.path.join(out, 'campaign-matrix-report.json'), encoding='utf-8') as f:
+                self.assertEqual(json.load(f)['totals']['done'], 1, 'only the real one is through')
 
     def test_real_cap(self):
         """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
