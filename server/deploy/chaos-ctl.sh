@@ -3625,25 +3625,6 @@ sys.exit(0 if json.load(open(sys.argv[1]))["protections"]["pair_key"] is True el
       install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$box/autoupdate-$(date +%Y%m%d-%H%M%S)-$RANDOM.md" 2>/dev/null || true
       rm -f "$f"
     }
-    # O1320: strict variant of au_dm that returns 0 ONLY when the message is actually written to the bot's outbox.
-    au_dm_checked() {
-      local box="$BOTDATA/outbox" grp f dst
-      [ -d "$BOTDATA" ] && id "$BOTUSER" >/dev/null 2>&1 || return 1
-      grp=$(id -gn "$BOTUSER") || return 1
-      install -d -m 0750 -o "$BOTUSER" -g "$grp" "$box" 2>/dev/null || return 1
-      f=$(mktemp "$AUSTATE/dm.XXXXXX") || return 1
-      if ! printf '**Atualização automática (O767)**\n%s\n' "$1" > "$f"; then
-        rm -f "$f"
-        return 1
-      fi
-      dst="$box/autoupdate-$(date +%Y%m%d-%H%M%S)-$$-$RANDOM.md"
-      if ! install -m 0640 -o "$BOTUSER" -g "$grp" "$f" "$dst" 2>/dev/null; then
-        rm -f "$f"
-        return 1
-      fi
-      rm -f "$f"
-      return 0
-    }
     au_kv() { sed -n "s/^$1=//p" <<< "$2" | head -n 1; }
     # the game's daily save: HH:MM of the serversave.lua line of globalevents.xml that is not commented out
     au_game_time() {
@@ -4047,8 +4028,8 @@ PY
         alerts="${alerts:+$alerts; }$msg"
       done
       if [ -n "$alerts" ]; then
-        # Mark the day ONLY after the DM is actually queued in the bot's outbox
-        if au_dm_checked "Alerta de preparo (auto-update): $alerts. A atualização do servidor não foi bloqueada."; then
+        # Mark the day ONLY after the DM is actually queued in the bot's outbox (shared bot_dm_checked)
+        if bot_dm_checked autoupdate "Atualização automática (O767)" "Alerta de preparo (auto-update): $alerts. A atualização do servidor não foi bloqueada." "$AUSTATE"; then
           tmpday=$(mktemp "$AUSTATE/prep-alert.XXXXXX" 2>/dev/null) || return 0
           if printf '%s\n' "$today" > "$tmpday" 2>/dev/null; then
             mv -f "$tmpday" "$stamp" 2>/dev/null || rm -f "$tmpday"
