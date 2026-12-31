@@ -259,12 +259,16 @@ def make_fake_pkg(root, db_host='127.0.0.1', with_pkg_mariadb=True, pkg_supports
     if with_pkg_mariadb:
         os.makedirs(os.path.join(root, 'mariadb', 'bin'), exist_ok=True)
         mp = os.path.join(root, 'mariadb', 'bin', 'mariadb')
-        help_txt = '  --skip-ssl  Disable SSL\n' if pkg_supports_skip_ssl else '  --host=name\n'
+        # Emit >256 KB after --skip-ssl so a grep -q | pipefail bug would reliably hit SIGPIPE
+        if pkg_supports_skip_ssl:
+            help_cmd = 'printf "  --skip-ssl  Disable SSL\\n"; python3 -c "print(\'x\'*1024 + \'\\n\', end=\'\') if False else print((\'  --opt padding line for sigpipe test\\n\') * 8000)"'
+        else:
+            help_cmd = 'printf "  --host=name\\n"'
         with open(mp, 'w') as f:
             f.write('#!/usr/bin/env bash\n'
-                    'if [ "${1:-}" = "--help" ]; then printf %r; exit 0; fi\n'
+                    'if [ "${1:-}" = "--help" ]; then %s; exit 0; fi\n'
                     'echo "pkg_mariadb $*" >> "$CALL_LOG"\n'
-                    'printf "0\\n"\n' % help_txt)
+                    'printf "0\\n"\n' % help_cmd)
         os.chmod(mp, 0o755)
     # mark already running so --cleanup-only skips restart before cleanup
     with open(os.path.join(root, 'run', 'start.pid'), 'w') as f:

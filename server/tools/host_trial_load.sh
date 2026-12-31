@@ -70,15 +70,20 @@ set -a
 set +a
 # loadtest.py calls "mysql". Prefer the package's bundled MariaDB client when present and pass --skip-ssl
 # only on local 127.0.0.1 connections (MariaDB 11.4+ defaults to TLS, while the package DB has no TLS cert)
-# when the client supports --skip-ssl. When no bundled client exists, the system "mysql" is used unchanged.
+# when the client supports --skip-ssl (O1338). Read --help into a variable instead of piping to grep -q so
+# pipefail cannot fail with SIGPIPE when --help writes more than a pipe buffer. When no bundled client
+# exists, the system "mysql" is used unchanged.
 SHIM=""
 if [ -x "$PKG/mariadb/bin/mariadb" ]; then
   SHIM=$(mktemp -d)
   trap '[ -z "$SHIM" ] || rm -rf "$SHIM"' EXIT
+  mdb_help=""
+  if [ "${CHAOS_DB_HOST:-127.0.0.1}" = "127.0.0.1" ]; then
+    mdb_help=$("$PKG/mariadb/bin/mariadb" --help 2>&1 || true)
+  fi
   {
     printf '#!/usr/bin/env bash\n'
-    if [ "${CHAOS_DB_HOST:-127.0.0.1}" = "127.0.0.1" ] \
-       && "$PKG/mariadb/bin/mariadb" --help 2>&1 | grep -q -- '--skip-ssl'; then
+    if [[ $mdb_help == *--skip-ssl* ]]; then
       # shellcheck disable=SC2016
       printf 'if [[ ${1:-} == --defaults-* || ${1:-} == --no-defaults ]]; then\n'
       # shellcheck disable=SC2016
