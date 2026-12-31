@@ -796,6 +796,23 @@ do
 		for _, r in ipairs(T.purseTold(own).by) do plus, minus = plus + r[2], minus + r[3] end
 		eq(plus, 1107, "own gold: every income of a script is counted")
 		eq(minus, 53, "own gold: and every cost")
+		do -- O1341: each payment of the Ember Cache with its second, the gold after it and the level; no other script's, no cost
+			eq(#T.purseTold(own).cache, 0, "cache: none yet")
+			local source, from = H.goldSource, "embercache"
+			H.goldSource = function() return from end
+			local had, at = own.bank + own.cash, os.time()
+			Player.setBankBalance(own, own.bank + 122128)
+			Player.setBankBalance(own, own.bank - 5)
+			from = "goals"
+			Player.setBankBalance(own, own.bank + 9)
+			H.goldSource = source
+			local rows = T.purseTold(own).cache
+			eq(#rows, 1, "cache: one payment, one row")
+			check(rows[1][1] >= at and rows[1][1] <= os.time(), "cache: its second")
+			eq(rows[1][2] .. "," .. rows[1][3] .. "," .. rows[1][4], "122128," .. (had + 122128) .. "," .. own:getLevel(), "cache: gold, balance after it, level")
+			check(#H.encode("purse", T.purseTold(own)) > 0, "cache: it goes out")
+			Player.setBankBalance(own, own.bank - 122132)
+		end
 		do -- O1311: one lock for every command, and a ledger that names what came from nowhere
 			local say, p = talks["!tester"].onSay, T.purse["Tester Own"]
 			local bag, tele, addItem = {[7618] = 0, [7620] = 0}, 0, own.addItem

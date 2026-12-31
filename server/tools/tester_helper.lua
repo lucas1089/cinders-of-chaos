@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 107
+HELPER_VERSION = 108
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -5962,6 +5962,7 @@ function T.purseTold(player)
 		end
 	end
 	table.sort(out.flasks, function(a, b) return a[1] < b[1] end)
+	out.cache = (T.ledgers[name] or {}).cache or {}
 	out.odd, out.refused, out.flees, out.came, out.went, out.gone = p.odd, p.refused, p.flees, {}, {}, p.gone
 	for _, line in ipairs({"health", "mana"}) do
 		for src, n in pairs(p.came[line]) do
@@ -8797,7 +8798,12 @@ function T.wrapGold(class, goblin)
 					return seen
 				end, function(seen)
 					seen.led.busy = nil
-					H.ledgerAdd(seen.led.rows, seen.src, gold(seen.who) - seen.had)
+					local has = gold(seen.who)
+					H.ledgerAdd(seen.led.rows, seen.src, has - seen.had)
+					if seen.src == "embercache" and has > seen.had then -- O1341: each payment with its second, the gold after it and the level
+						seen.led.cache = seen.led.cache or {}
+						seen.led.cache[#seen.led.cache + 1] = {os.time(), has - seen.had, has, seen.who:getLevel()}
+					end
 				end)
 				class[key] = W[key]
 			end

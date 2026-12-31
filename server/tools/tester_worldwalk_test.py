@@ -2461,6 +2461,18 @@ try:
     eq(_qb['start'] + sum(_qb[k] for k in ('loot', 'sales', 'stages', 'act', 'cache', 'goals', 'other')) - sum(_qb[k] for k in ('potions', 'gear', 'costs')), W.own_stock(_q)['gold'], 'the ledger closes on the end stock')
     eq(_qb['loot'], _qb['auto'], 'and no coin is left over between two reads')
     ok('left 16003 (balance and ledger read together at ' in W.own_text(_qb) and 'First unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand. ' in W.own_text(_qb), W.own_text(_qb))
+    # O1341: the payments of the Embercache with their time
+    _log = []
+    _p = SimpleNamespace(results=SimpleNamespace(log=lambda bot, kind, text: _log.append((kind, text))), own_npc={})
+    _pay = [[1000, 3663, 9000, 40], [1300, 3500, 122171, 82]]
+    W.own_told(_p, dict(_t1, cache=_pay[:1])), W.own_told(_p, dict(_t1, cache=_pay)), W.own_told(_p, dict(_t1, cache=_pay))
+    _hm = [W.time.strftime('%H:%M:%S', W.time.localtime(x)) for x in (1000, 1300)]
+    eq(_log, [('do', 'Embercache paid 3663 gold at %s, level 40: 9000 gold now' % _hm[0]), ('do', 'Embercache paid 3500 gold at %s, level 82: 122171 gold now' % _hm[1])], 'each payment is one line of the log')
+    ok('Embercache 7163 (3663 at %s, level 40, 9000 after it; 3500 at %s, level 82, 122171 after it), goals' % tuple(_hm) in W.own_text(W.own_books(_p)), W.own_text(W.own_books(_p)))
+    W.own_told(_p, dict(_t1, cache=_pay[:1]))
+    ok('Embercache 7163 (3663 at %s, level 40, 9000 after it; 3500 with no time), goals' % _hm[0] in W.own_text(W.own_books(_p)), 'a sum the times do not make up says so')
+    _neg = W.cache_text({'cache': 500, 'cache_at': [[1000, 600, 900, 20]]})
+    ok('no time for all of the sum: it is 100 less than these payments' in _neg and '-100' not in _neg, 'and one they exceed is noted, never a payment of -100: ' + _neg)
     eq([W.unique_line('Tester Aa', 'Warrior', f) for f in (None, {'kills': 149, 'need': 150}, _t2['first'], dict(_t2['first'], worn=False, why='not worn: 9'), {'kills': 150, 'need': 150, 'why': 'no list'})],
        [None, None, ('bot unique: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand', True),
         ('bot unique FAIL: Tester Aa, Warrior, first unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, NOT in the hand: not worn: 9', False),
@@ -5969,6 +5981,7 @@ try:
     eq(W.OWN_BOSS, [0], 'no order of its own before a boss unless asked')
     for _doses, _mana in ((0, 100), (300, 225)):
         _far, _rec = RoadHunt((40130, 41328, 7), 100, 90000, 9, per_kill=1), {}
+        _st.pop('boss_trips', None)   # O1341: a run of its own
         _far.goal_kills, _leg, W.continuous_leg, W.OWN_BOSS[0] = 10 ** 6, W.continuous_leg, RoadHunt.walk, _doses
         try:
             _how = asyncio.run(W.approach(_far, _far, _st, _bt, 3, (100, 100), {}, _rec))
@@ -5976,6 +5989,165 @@ try:
             W.continuous_leg, W.OWN_BOSS[0] = _leg, 0
         _way = (_rec.get('approach') or {}).get('restocks') or []
         eq((_how, [(x['held'][1] < W.OWN_LOW, x['after'][1]) for x in _way][:1]), ('foot', [(True, _mana)]), 'low on the way to the boss: to the shop, --own-boss %d, and on' % _doses)
+    # O1341: run 52969945485, 15:12 to 15:20: the Mystic back on the way to Grael with 96 health and 20 mana potions and 43 gold; 122,128 more were read after its death, here they come on the road
+    class PaidHunt(RoadHunt):
+        level = 77
+
+        def __init__(self, mana, gold, pay, dose=0.1, after=60):
+            super().__init__((40130, 41328, 7), mana, gold, None, per_kill=1)
+            self.stock[7618], self.rate, self.pay, self.after, self.reads = 96, dose, pay, after, 0
+            self.purse_now, self.polled = gold, 0.0
+
+        async def helper(self, command, kind, wait=4.0):
+            self.reads += kind == 'count'
+            return await super().helper(command, kind, wait)
+
+        def drink(self, n):   # called at every step of the walk
+            super().drink(n)
+            if self.pay and self.clock >= self.after:
+                self.gold, self.pay = self.gold + self.pay, 0
+            if self.clock - self.polled >= 10:   # testers.py own_flask
+                self.purse_now, self.polled = self.gold, self.clock
+
+    def paid_walk(mana, gold, pay, dry=None, old=0, st=None, bt=_bt, visit=None, **kw):
+        bot, rec, st = PaidHunt(mana, gold, pay, **kw), {}, st or W.new_state([], {})
+        st['current'], st['dry'] = _bt['key'], dry and dict(dry, at=bot.now() - old)
+        if visit:   # a trip as town_trip leaves it
+            st['dry'] = W.dry_after(visit, bot.now() - old)
+            W.visit_note(st, visit, bot.now() - old)
+        leg, W.continuous_leg = W.continuous_leg, RoadHunt.walk
+        try:
+            how = asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, bt, 3, (96, mana), {}, rec), 20))
+        finally:
+            W.continuous_leg = leg
+        return how, [(x['held'][1], x['after'][1]) for x in (rec.get('approach') or {}).get('restocks') or []], bot
+
+    for _mana in range(21):   # 0 to 20 doses, after a purchase that was too small
+        _how, _way, _far = paid_walk(_mana, 43, 122128, {'gold': 43, 'failed': 0})
+        eq((_how, len(_way) == 1 and _way[0][0] < W.OWN_LOW and _way[0][1] >= 60), ('foot', True), '%d doses, 43 gold, then 122,128: to the shop, and on to the boss: %r' % (_mana, _way))
+        _how, _way, _far = paid_walk(_mana, 43, 0, {'gold': 43, 'failed': 0})
+        eq((_how, _way, _far.reads <= 2), ('foot', [], True), '%d doses and 43 gold to the end: no trip, no bag read again and again (%d)' % (_mana, _far.reads))
+    eq([len(paid_walk(0, 43, p, {'gold': 43, 'failed': 0})[1]) for p in (999, 1000)], [0, 1], 'OWN_GAIN more than at the last visit, not one coin less')
+    eq([len(paid_walk(0, 43, p)[1]) for p in (900, 1000)], [0, 1], 'no visit behind it: the price of OWN_LOW doses')
+    eq(paid_walk(0, 43, 122128, {'gold': 43, 'failed': 0, 'full': True})[1], [], 'its weight cut the last order: gold buys nothing')
+    # 21 doses, 143 gold, the last visit 15 minutes ago (OWN_RETRY): it comes under OWN_LOW on the way, and the time sends nobody back there either
+    _how, _way, _far = paid_walk(21, 143, 122128, {'gold': 52, 'failed': 0}, old=900, after=150)
+    eq((_how, len(_way), _way[:1] and _way[0][1] >= 60), ('foot', 1, True), 'one trip, for the gold: %r' % (_way,))
+    # the visit that left 20 doses or more counts as the poorer one does
+    _v = {'after': [96, 20], 'own_line': 1, 'gold_left': 43}
+    eq(W.dry_after(_v, 0), None, 'dry_after forgets it: a hunt decides as before')
+    for _old in (0, 900, 10 ** 5):
+        eq([len(paid_walk(20, 43, p, visit=_v, old=_old, after=0)[1]) for p in (0, 957, 999, 1000)], [0, 0, 0, 1], 'under 20 on the way: OWN_GAIN more than that visit left, %d s after it' % _old)
+        _how, _way, _far = paid_walk(20, 4000, 0, visit=dict(_v, gold_left=4000, cap_cut=True), old=_old, dose=0.03)
+        eq((_way, 0 < _far.tally['potion:mana'] < 20), ([], True), 'the weight cut its order and a few doses are drunk: no trip, %d s after it' % _old)
+        eq(paid_walk(20, 43, 0, {'gold': 43, 'failed': 0, 'full': True}, old=_old)[1], [], 'an older visit without room: no trip, %d s after it' % _old)
+    eq(len(paid_walk(60, 4000, 0, visit=dict(_v, after=[96, 60], gold_left=4000, cap_cut=True))[1]), 1, '41 doses drunk since the cut order: the weight is there again')
+    eq(len(paid_walk(60, 43, 0, visit=dict(_v, after=[96, 60]))[1]), 0, 'and with no gold it is no reason')
+    eq(len(paid_walk(60, 50000, 0, visit=dict(_v, after=[96, 60], gold_left=50000))[1]), 1, 'a purse that stayed rich pays the next one')
+    eq([r[0] for r in paid_walk(20, 4000, 0, visit=dict(_v, gold_left=4000, cap_cut=True))[1]], [0], 'and with all 20 drunk')
+    # the gold that comes in between the bag that said no and the next step of the walk
+    def late_walk(seen, dry):
+        bot, rec, st = PaidHunt(1, 43, 0), {}, W.new_state([], {})
+        st['current'], st['dry'], bot.purse_now, bot.polled = _bt['key'], dry, seen, bot.now()
+        leg, W.continuous_leg, stock = W.continuous_leg, RoadHunt.walk, W.hunt_stock
+
+        async def paid_late(io, record, stage):
+            held = await stock(io, record, stage)
+            if stage == 'credit' and bot.gold == 43:   # own_flask reads the payment while the bag's answer is still at work
+                bot.gold = bot.purse_now = 122171
+            return held
+        W.hunt_stock = paid_late
+        try:
+            asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, _bt, 3, (96, 1), {}, rec), 20))
+        finally:
+            W.continuous_leg, W.hunt_stock = leg, stock
+        return len((rec.get('approach') or {}).get('restocks') or []), st['dry']
+    # the shop of the preparation (walk_foot) is a visit like any other: the real purchase, then the way to the boss
+    class PrepHunt(PaidHunt):
+        free = None
+
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count' and self.free is not None:
+                got['free'] = self.free
+            return got
+
+    def prep_walk(gold, pay, free=None, dose=0.02):
+        bot, seen = PrepHunt(0, gold, 0, dose=dose), []
+        bot.free, real = free, W.approach
+
+        async def on_the_way(io, ex, state, t, near, held, bag, record, shop=None):
+            v, bot.gold = state.get('visit') or {}, bot.gold + pay
+            bot.purse_now = bot.gold
+            how = await real(io, ex, state, t, near, held, bag, record, shop)
+            seen.append((v.get('doses'), v.get('gold'), v.get('full'), len((record.get('approach') or {}).get('restocks') or [])))
+            return 'far'   # the fight itself is not asked here
+        W.approach = on_the_way
+        try:
+            road_walk(bot, [dict(_bt, shop=_bt.get('shop') or _bt['restock'])])
+        finally:
+            W.approach = real
+        return seen[:1], bot
+    for _pay, _trips in ((0, 0), (957, 0), (1000, 1)):
+        _seen, _far = prep_walk(1050, _pay)
+        eq((_seen[0][1:], 20 <= _seen[0][0] < 22), ((50, False, _trips), True), 'a preparation that left %r, then %d gold more' % (_seen, _pay))
+    _seen, _far = prep_walk(90000, 0, free=14000)
+    ok(_seen[0][2] is True and _seen[0][1] >= 1000, 'a preparation cut by the weight says so: %r' % (_seen,))
+    # 38 bought by the weight, 19 left in the bag, a potion sent that was never drunk: the watch reads 18, the bag 19
+    def sent_walk(mana):
+        bot, st = PaidHunt(mana, 4000, 0, dose=0), W.new_state([], {})
+        W.visit_note(st, {'after': [96, 38], 'own_line': 1, 'gold_left': 4000, 'cap_cut': True}, bot.now())
+        st['current'], legs, rec = _bt['key'], [], {}
+
+        async def leg(io, ex, state, t, near):
+            if len(legs) > 50:
+                return 'foot'
+            bot.tally['potion:mana'] = bot.tally.get('potion:mana', 0) + 1   # sent at every look, never drunk
+            bot.clock += 1
+            legs.append(io.trip_watch and io.trip_watch())
+            return 'fled' if legs[-1] else 'foot' if len(legs) > 50 else await leg(io, ex, state, t, near)
+        real, W.continuous_leg = W.continuous_leg, leg
+        trip, trips = W.town_trip, []
+
+        async def town(io, ex, state, t, shop, record, held=None):
+            trips.append(tuple(held))
+            return 'foot'
+        W.town_trip = town
+        try:
+            asyncio.run(asyncio.wait_for(W.approach(bot, bot, st, _bt, 3, (96, mana), {}, rec), 20))
+        finally:
+            W.continuous_leg, W.town_trip = real, trip
+        return legs[0], trips, bot.reads
+    eq(sent_walk(19)[:2], (True, []), 'the bag decides, not the potions sent: 19 of 38 drunk is no room yet')
+    ok(sent_walk(19)[2] <= 2 * 6, 'the bag is read every 10 s at most, not at every potion sent: %d reads in 50 s' % sent_walk(19)[2])
+    eq(sent_walk(18)[1][:1], [(96, 18)], 'and 20 of 38 is')
+    eq(late_walk(5000, None)[0], 1, 'a stale 5,000, a bag with 43, then the payment: the bar is 43, so one trip')
+    eq(late_walk(5000, {'gold': 43, 'at': -10 ** 6, 'failed': 0})[0], 1, 'the bag that says no is not overruled by the time gone by')
+    eq(paid_walk(20, 43, 0, visit=_v)[2].purse_now, 43, 'nothing came in')
+    # a rich bot whose way costs more than a full bag: 16 trips before the cap, then the gold was gone
+    _st = W.new_state([], {})
+    _how, _way, _far = paid_walk(100, 122128, 0, dose=0.31, st=_st)
+    eq((_how, len(_way), _far.pos), ('foot', W.TRIP_MAX, (_bt['x'], _bt['y'], _bt['z'])), 'three trips, then on to the boss: %r' % (_way,))
+    eq([(r['key'], r['trips'], r['level']) for r in _far.own_capped], [(_bt['key'], 3, 77)], 'said once')
+    ok('No more trips to the shop on the way to act:ato1:boss after 3: low at level 77 with %d gold, it went on with what it held. ' % _far.gold in W.own_text(W.own_books(SimpleNamespace(purse=_t1, purse_now=1, own_npc={}, own_capped=_far.own_capped))), 'and in the report')
+    ok('No more trips' not in W.own_text(W.own_books(SimpleNamespace(purse=_t1, purse_now=1, own_npc={}))), 'nothing without it')
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st)[1]), 0, 'the bot died and walks again to the same boss: the count stays')
+    eq(len(paid_walk(0, 43, 122128, {'gold': 43, 'failed': 0}, st=_st)[1]), 0, 'new gold does not lift the cap')
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st, bt=dict(_bt, key='act:ato2:boss'))[1]), W.TRIP_MAX, 'another target: a new count')
+    _st['boss_trips'] = {'key': _bt['key'], 'n': 2, 'told': False}
+    eq(len(paid_walk(100, 122128, 0, dose=0.31, st=_st)[1]), 1, 'two before the death and one after it')
+    paid_walk(100, 0, 0, dose=0.01, st=_st, bt=dict(_bt, kind='zone', key='act:ato2:kill:x', step=2))
+    eq((_st['boss_trips']['key'], _st['boss_trips']['n']), ('act:ato2:kill:x', 0), 'a hunt after the boss ends its count')
+    _far = PaidHunt(0, 43, 0)
+    _far.purse_now = 5000   # a read that the bag does not confirm
+    _far.polled = 10 ** 9
+    for _kind, _state, _want in (('boss', {'dry': None}, True), ('zone', {'dry': None}, None), ('boss', None, None)):
+        _low = W.approach_watch(_far, dict(_bt, kind=_kind), (96, 0), None, _state)
+        eq(_low and _low(), _want, 'the purse is watched on the way to a boss only: %s' % _kind)
+    eq([W.own_paid(_far, h, None, b) for h, b in (((96, 0), 4001), ((96, 0), 4000), ((96, 20), None))], [False, True, False], 'a watch that led to no trip waits for OWN_GAIN more; 20 doses are not low')
+    eq(W.own_paid(_far, (96, 0), {'gold': 5000, 'at': -10 ** 6}), False, 'the time gone by sends nobody back from the road')
+    _far.purse_now = None
+    eq(W.own_paid(_far, (96, 0), None), False, 'a purse nobody read stops nothing')
 finally:
     W.OWN_GOLD[0] = False
 
