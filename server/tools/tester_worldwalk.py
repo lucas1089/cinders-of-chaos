@@ -1584,7 +1584,7 @@ def cache_text(b):
         return ''
     rest = b['cache'] - sum(r[1] for r in rows)
     return ' (%s)' % '; '.join(['%d at %s, level %s, %d after it' % (plus, time.strftime('%H:%M:%S', time.localtime(at)), level, left) for at, plus, left, level in rows]
-                               + ['%d with no time' % rest] * bool(rest))
+                               + ['%d with no time' % rest] * (rest > 0) + ['no time for all of the sum: it is %d less than these payments' % -rest] * (rest < 0))
 
 
 def own_text(b):
@@ -1790,11 +1790,29 @@ def dry_after(trip, now, dry=None, bot=None):
     return out
 
 
+def visit_note(state, trip, now):
+    """O1341: the last visit to the shop on own gold, kept when it filled the bag to OWN_LOW too (dry_after forgets that one): road_dry"""
+    after, line = trip.get('after') or trip.get('before'), trip.get('own_line', 0)
+    if OWN_GOLD[0] and after:
+        state['visit'] = {'gold': trip.get('gold_left'), 'at': now, 'doses': after[line], 'full': bool(trip.get('cap_cut') or trip.get('refused'))}
+
+
+def road_dry(state, left):
+    """O1341: the `dry` by which the way to a boss decides with `left` doses, the same for a bot that began it under OWN_LOW and for one that comes under it there. After a visit
+    that left OWN_LOW or more: None when another can bring more (OWN_GAIN stayed in the purse, and the weight, if it cut the order, has let go of OWN_LOW doses), else its record"""
+    dry, v = state.get('dry'), state.get('visit')
+    if dry or not v:
+        return dry
+    full = v['full'] and v['doses'] - left < OWN_LOW
+    return None if not full and (v['gold'] or 0) >= OWN_GAIN else {'gold': v['gold'], 'at': v['at'], 'failed': 0, 'full': full}
+
+
 def recovery_dry(state, trip, now):
     """O1311: on its own gold the shop visit after a death counts as a trip: with too little gold for OWN_LOW doses the bot hunts on, on the Everfull,
     and does not go straight back to town for nothing (local proof 2026-12-30: 18 doses, 31 gold left, a walk to the hunt and back at once)"""
     if OWN_GOLD[0] and (trip.get('after') or trip.get('before')):
         state['dry'] = dry_after(trip, now, state.get('dry'))
+        visit_note(state, trip, now)
 
 
 def hunt_shop(shop, state, bot):
@@ -1992,6 +2010,7 @@ async def road_trip(io, ex, state, t, shop, record):
     if held:
         record['held'] = list(held)
     state['dry'] = dry_after(trip, io.now(), state.get('dry'))
+    visit_note(state, trip, io.now())
     if trip.get('no_room') and state['dry']:   # O1340: dry_after without the bot (its marks here are those of before) cannot tell its load
         state['dry']['seen'] = load_seen(bot, trip.get('gold_left'))
     return 'foot', held, held
@@ -2019,13 +2038,16 @@ def approach_watch(io, t, held, bag, state=None, bar=None):
         line = own_line(bot)
         kind = ('potion:health', 'potion:mana')[line]
         mark = (getattr(bot, 'tally', None) or {}).get(kind, 0)
-        if held and shop and t['kind'] == 'boss' and held[line] < OWN_LOW and state is not None:
+        if held and shop and t['kind'] == 'boss' and state is not None:
             # O1341: too poor for the last order is not too poor for the whole way. Run 52969945485: the Mystic went on to Grael with 20 doses and 43 gold,
-            # drank them, got 122,128 gold on the road and died there with it, with no mana
+            # drank them and died with no mana; the first read after that death had 122,128 gold more than the last purchase left (the purse at the death was not read)
             def paid():
                 left = list(held)
                 left[line] = max(0, held[line] - ((getattr(bot, 'tally', None) or {}).get(kind, 0) - mark))
-                return own_paid(bot, left, state.get('dry'), bar)
+                state['road_left'] = left[line]
+                if getattr(bot, 'purse_now', None) is None and held[line] >= OWN_LOW:
+                    return left[line] < OWN_LOW   # no read of the purse yet: the bag tells
+                return own_paid(bot, left, road_dry(state, left[line]), bar)
             return paid
         # O1326: the way to a boss too. In run 52743736441 it was not watched: the Mystic drank 98 mana potions on it and walked on with none
         if not held or not shop or t['kind'] not in ('zone', 'boss') or held[line] < OWN_LOW:
@@ -2117,7 +2139,6 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
                 return how
             held = await hunt_stock(io, {}, 'approach') or held
             continue
-        poor = OWN_GOLD[0] and held and held[own_line(bot_of(io))] < OWN_LOW   # own_paid broke it off
         held, info = None, None   # the walk goes on unwatched unless the hunt's step is still open
         if hunt:
             state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, town_shop(t.get('restock') or t.get('shop'), spot, state), math.inf)
@@ -2134,13 +2155,22 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
             continue
         way = record.setdefault('approach', {})
         trips = len(way.get('restocks') or [])
-        how, _, _ = await credit_supplies(io, ex, state, t, way, state.get('dry'), here=pos(info.get('pos')) if info else None)
+        dry = kept = state.get('dry')
+        boss = OWN_GOLD[0] and t['kind'] == 'boss'
+        if boss:   # O1341: the bag is judged as the watch judged it: by what the last visit left, never by the time gone by
+            dry, bot_of(io).poor_since = road_dry(state, state['road_left']), None
+            dry = dry and dict(dry, at=io.now())
+        how, _, _ = await credit_supplies(io, ex, state, t, way, dry, here=pos(info.get('pos')) if info else None)
         if count:
             count['n'] += len(way.get('restocks') or []) - trips   # one that a death cut short counts too
         if how != 'foot':
             return how
-        if poor and len(way.get('restocks') or []) == trips:
-            bar = getattr(bot_of(io), 'purse_now', None)   # O1341: the bag itself said no: the same gold does not stop the walk again
+        if boss and len(way.get('restocks') or []) > trips:
+            bar = None
+        elif boss:
+            state['dry'] = kept
+            if (way.get('held') or (OWN_LOW, OWN_LOW))[own_line(bot_of(io))] < OWN_LOW:
+                bar = way.get('purse')   # O1341: the gold of the very read that said no: it does not stop the walk again, what came in since does
         read = {}
         asked = held = await hunt_stock(io, read, 'approach')
         bag = read.get('approach_bag')
@@ -2242,6 +2272,8 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         return 'credit stock unavailable', dry, None
     record['held'] = list(held)   # the step's last field read (potion_flow)
     bot = bot_of(io)
+    if OWN_GOLD[0]:
+        record['purse'] = gold_of(read.get('credit_bag'))   # approach
     good = good_stock(bot, held, dry)
     move = hunt_move(bot, held, gold_of(read.get('credit_bag')), dry, io.now(), getattr(bot, 'level', None))
     # Run 51830222107: 361 doses sufficed for a patrol but ran out crossing
@@ -2293,6 +2325,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
         record['held'] = list(after)
     short_trip(state, short, good, good_stock(bot, after))
     dry = state['dry'] = dry_after(trip, io.now(), dry, bot)   # it outlives the step: the next one knows the trip was made
+    visit_note(state, trip, io.now())
     return 'foot', dry, after
 
 
@@ -2840,6 +2873,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                     return 'grind restock ' + how
                 short_trip(state, short, good, good_stock(bot, trip.get('after') or trip.get('before')))
                 dry = state['dry'] = dry_after(trip, io.now(), dry, bot)
+                visit_note(state, trip, io.now())
                 todo = []
                 continue
         # A temple or restock on another floor must not waive the gate. Route back to the hunt.
