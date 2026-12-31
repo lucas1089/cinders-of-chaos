@@ -30,6 +30,7 @@ local PLAIN_DELAY = 350   -- ms of hover before the plain text, when there is no
 local TIP_RETRY = 2       -- seconds before a request without an answer is sent again
 
 local window, view, sellAll, session
+local pendingSaleSupport
 local base = {}            -- what was taken from game_npctrade: its functions and the handlers it had connected
 local currency = L.newState()
 local st                   -- the open shop (nil when none)
@@ -293,6 +294,10 @@ local function selectedCard()
   return st.selectedKey and st.cardsByKey[st.selectedKey] or nil
 end
 
+local function saleBusy(selling)
+  return st.saleSupport and (session.queue ~= nil or (selling and st.manualSale ~= nil))
+end
+
 -- recompute what the window shows; `rebuild`: the shop's list changed (new shop, other tab): new card widgets
 refresh = function(rebuild)
   if not st or not alive(window) or not window:isVisible() then return end
@@ -329,8 +334,12 @@ refresh = function(rebuild)
   view:update({ visible = visible, selected = st.selectedKey, tab = st.tab, empty = empty })
   local card = selectedCard()
   local d = card and M.detail(c, card, st.amount) or nil
-  if d then st.amount = d.amount end
+  if d then
+    st.amount = d.amount
+    d.canTrade = d.canTrade and not saleBusy(st.tab == M.SELL)
+  end
   view:setSelection(card, d, c)
+  view.ui.sellAllButton:setEnabled(not saleBusy(true))
   if card and st.npcNote then -- the NPC's answer to the last trade (V35)
     view.ui.warnLabel:setText(st.npcNote)
   end
@@ -376,6 +385,7 @@ local function toggleFocus(on)
 end
 
 local function hideShop()
+  pendingSaleSupport = nil
   clearHover()
   if session then session:finish() end
   closeSellAll()
@@ -424,6 +434,7 @@ local function doTrade()
   if not (st and session and session.open) then return end
   local card = selectedCard()
   if not card or st.amount < 1 then return end
+  if saleBusy(st.tab == M.SELL) then return end
   if session.queue then
     session.queue:cancel()
     session.queue = nil
@@ -435,6 +446,18 @@ local function doTrade()
   if st.tab == M.BUY then
     g_game.buyItem(card.item.ptr, amount, prefs.ignoreCapacity, prefs.bags and isGold())
   else
+    if st.saleSupport and not st.saleBlocked then
+      local manual = { item = itemId(card.item), amount = amount }
+      st.manualSale = manual
+      session:schedule(function()
+        if st.manualSale == manual then
+          st.manualSale = nil
+          st.saleBlocked = true
+          refresh()
+        end
+      end, M.QUEUE_TIMEOUT)
+      refresh()
+    end
     g_game.sellItem(card.item.ptr, amount, not prefs.sellEquipped)
   end
 end
@@ -457,9 +480,16 @@ local function infoBox(text)
   if displayInfoBox then displayInfoBox(tr('Sell all'), text) end
 end
 
--- sell the rows one packet at a time, each only after the server's player goods confirmed the one before
+-- Sell the rows one request at a time, after a receipt or matching legacy player goods.
 local function startSale(rows)
   if not (st and session and session.open and g_game.isOnline()) then return false end
+  if st.saleSupport then
+    if saleBusy(true) then return false end
+    if st.saleBlocked then
+      infoBox(queueError(''))
+      return false
+    end
+  end
   if session.queue then session.queue:cancel() end
   session.queue = nil
   local generation = session.generation
@@ -467,7 +497,8 @@ local function startSale(rows)
   local entries = {}
   for _, r in ipairs(rows) do
     if sellQuantity(r.item.ptr, excludeEquipped) > 0 then
-      entries[#entries + 1] = { ptr = r.item.ptr, price = r.price, key = r.key }
+      entries[#entries + 1] = { ptr = r.item.ptr, price = r.price, key = r.key,
+        cid = itemId(r.item) }
     end
   end
   local queue
@@ -476,11 +507,13 @@ local function startSale(rows)
     quantity = function(e) return sellQuantity(e.ptr, excludeEquipped) end,
     capped = function(e) return st and st.owned[e.ptr:getId()] == M.PLAYER_GOODS_CAP end,
     money = getMoney,
+    saleSupport = st.saleSupport,
     sell = function(e, amount) g_game.sellItem(e.ptr, amount, excludeEquipped) end,
     schedule = function(fn, delay) return session:schedule(fn, delay) end,
     cancel = removeEvent,
     onFinish = function(sold, proceeds)
       if session.queue == queue then session.queue = nil end
+      refresh()
       if sold > 0 then
         infoBox(tr('The server confirmed %s items sold for %s %s.', tostring(sold), comma_value and comma_value(tostring(proceeds)) or tostring(proceeds),
           currencyName()))
@@ -488,11 +521,16 @@ local function startSale(rows)
     end,
     onError = function(message)
       if session.queue == queue then session.queue = nil end
+      -- An engine refusal can lack a receipt. No later sale can be safely associated with that packet
+      -- until the shop reopens, since a late receipt has no request ID.
+      if st.saleSupport then st.saleBlocked = true end
+      refresh()
       infoBox(queueError(message))
     end,
   })
   session.queue = queue
   queue:start(entries)
+  if session.queue == queue and st.saleSupport then refresh() end
   return true
 end
 
@@ -572,7 +610,7 @@ local function confirmSellAll()
 end
 
 local function openSellAll()
-  if not st or st.tab ~= M.SELL then return end
+  if not st or st.tab ~= M.SELL or saleBusy(true) then return end
   closeSellAll()
   local root = g_ui.getRootWidget()
   local w = g_ui.createWidget('TradeSellAllWindow', root)
@@ -670,11 +708,12 @@ local function relabelShop()
 end
 
 local function onOpenNpcTrade(items)
+  local saleSupport = pendingSaleSupport ~= nil and now() - pendingSaleSupport <= L.CURRENCY_TTL
   hideShop()
   session:begin()
   loadIgnore()
   local p = player()
-  st = { tab = M.BUY, items = parseItems(items), owned = {}, money = 0, freeCap = p and p:getFreeCapacity() or 0,
+  st = { tab = M.BUY, saleSupport = saleSupport, items = parseItems(items), owned = {}, money = 0, freeCap = p and p:getFreeCapacity() or 0,
     search = '', category = 'all', amount = 1, cardsByKey = {}, variants = {}, tips = {}, tipAsked = {} }
   -- the player goods come right after this packet: the window waits for them
   session:schedule(showShop)
@@ -692,6 +731,7 @@ local function onPlayerGoods(money, items)
     local id = item[1]:getId()
     st.owned[id] = (st.owned[id] or 0) + item[2]
   end
+  if st.manualSale and st.manualSale.received then st.manualSale = nil end
   refresh()
   if sellAll then renderSellAll() end
   if session.queue then session.queue:onGoods() end
@@ -710,7 +750,20 @@ end
 -- opcode 113: the currency of the shop that opens next, or the balance after a purchase or a sale; or an item's tooltip
 local function onCurrency(_, _, buffer)
   local ok, m = pcall(json.decode, buffer)
-  if ok and type(m) == 'table' and m.action == 'tip' then return onTip(m.data) end
+  if ok and type(m) == 'table' then
+    if m.action == 'tip' then return onTip(m.data) end
+    if m.action == 'saleSupport' then
+      pendingSaleSupport = type(m.data) == 'table' and m.data.version == 1 and now() or nil
+      return
+    end
+    if m.action == 'saleResult' then
+      if not (st and st.saleSupport and not st.saleBlocked and session.open) then return end
+      local manual = st.manualSale
+      if manual and M.matchesSaleResult(m.data, manual.item, manual.amount) then manual.received = true end
+      if session.queue then session.queue:onSaleResult(m.data) end
+      return
+    end
+  end
   local spec = L.parseCurrency(buffer, json.decode)
   local what = L.receive(currency, spec, now())
   if what == 'update' and st then refresh() end
