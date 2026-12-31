@@ -147,7 +147,7 @@ restart_server() {
   fi
   local offset
   offset=$(stat -c %s "$LOG" 2>/dev/null || echo 0)
-  (cd "$PKG" && ./start-server.sh -d)
+  (cd "$PKG" && ./start-server.sh -d) || return 1
   echo "Waiting for \"Server Online\" (the map takes a few minutes) ..."
   for _ in $(seq 1 900); do
     # counted, not `grep -q`: that one leaves at the match, tail gets SIGPIPE on a busy log and pipefail says "no"
