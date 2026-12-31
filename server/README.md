@@ -12631,6 +12631,20 @@ The prologue and Act I are unchanged. **Results of Acts II to VI from before O13
 | VI | Mystic | legs | glacier kilt (7896) | 40 | Krulmash (Act V) |
 | VI | Mystic | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
 
+**Acts II to VI with the capacity of a player (O1340).** `-f real_cap=30` (empty by default: off; Acts II to VI only; `LT_REAL_CAP=30`, `testers.py setup | run --real-cap 30`, TEST ONLY).
+The bots have the class's capacity at their level (`start_cap`, as O1327) in place of the 17,970 oz, and the goal of a refill is the potions that fit: the number is the percent of the
+whole capacity a refill leaves free for loot (0 to 90, usual 30). The usual goals stay the most a refill buys. A shield bot keeps 50 health potions and gives the rest of the room to mana;
+the other classes cut both lines alike (`potion_room`, `fit_goal`). The budget is weight, not doses: every order of the trip counts with the free capacity less that share, by the kinds the
+bot holds and buys (`potion_stock`); before the server told the capacity nothing is bought. When the weight cut the goal, the loot is sold at the Loot Buyer before the counter and the goal is counted again.
+A hunt goes to town at half of the last goal when that is under the usual mark (`low_marks`), so a small refill does not send the bot back at once, and never under
+`POTION_RESERVE`. When no potion fits, the trip counts as a failed purchase (`no_room`): the step ends as for potions out, and another trip is made only 300 s later and when the gold, the level, the free
+capacity or the load changed since (`load_seen`), three such refills in all. The report counts them.
+The helper tops nothing up in such a run (`H.realCap`, v107: every `!tester bag` ends in `topUp`), and the rest after a flee no longer asks for it.
+The matrix refuses `real_cap` with act 0 or 1 or with `own_gold` before any job starts, and `testers.py run` refuses it with `--story-end` 0 or 1
+and with bots the set-up did not make with `--story-act 2..6 --real-cap` (`roster_fault`); such bots do not run without it either. The report's `test potions` line tells, in every run, the starter kit's 100 health and 100 mana potions as test potions, and that the helper tops them up for nothing where it still does.
+**The gold stays test gold**, so such a run says nothing about what a player can pay. The report says whether the option was on, the free
+percent, the last goal and the capacity (`real capacity of ...`), and that the gold is test gold.
+
 **Act I on its own gold (O1308).** `-f own_gold=true` (off by default, Act I only; `LT_OWN_GOLD=1`, `testers.py setup | run --own-gold`, helper v105, TEST ONLY).
 Every other run gives an Act I bot 81,725 gold and 200 potions that no player has. With the option it starts with 5,300 gold and no bought potion:
 
@@ -15103,7 +15117,7 @@ Bugs found by the bots and fixed:
   no answer (a FAIL "the rules were put back and the window shows None"). The check waits half a second.
 - **A tester's capacity** (`testers.py setup`): every bot was made with `cap` 3000; each death takes a level and the class's `gaincap` (20 to 25), so a bot made at level 1000
   had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is
-  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. Only a run on its own gold has a player's (O1327).
+  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. A player's is in a run on its own gold (O1327) and with `real_cap` (O1340).
 - **No arrival tile for the waystone maps** (`waystone_tiers_config.lua` `arrivals` was empty): `wsmap_walk` said SKIP for every bot. The twelve tiles are read from the base map
   (`audit_waystone_maps.py BASE --arrivals`) and committed.
 - `rift_walk` closes a rift the coverage layer left the bot in (a person walks out of a rift he does not play); the arena, tales and broker SKIPs say what the bot heard / saw.

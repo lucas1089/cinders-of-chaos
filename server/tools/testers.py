@@ -455,8 +455,22 @@ def start_cap(caps, vocation, level):
     """O1327: the capacity (oz, the `cap` of the players table) of a character of `level` by start_caps. The engine adds the gain at each level-up and takes it at each
     level lost. No row, no run: a test capacity in its place would pass for a player's"""
     if vocation not in caps:
-        sys.exit('--own-gold: start_stats.lua has no capacity for vocation %s' % vocation)
+        sys.exit('--own-gold, --real-cap: start_stats.lua has no capacity for vocation %s' % vocation)
     return caps[vocation][0] + max(0, level - 1) * caps[vocation][1]
+
+
+def players_cap(a):
+    """True when the set-up gives the capacity of a player: a run on its own gold (O1327), or --real-cap (O1340)"""
+    return bool(getattr(a, 'own_gold', False)) or getattr(a, 'real_cap', -1) >= 0
+
+
+def roster_fault(entries, real_cap):
+    """O1340: why these bots cannot play with (--real-cap, `real_cap` >= 0) or without the option, None when they can: the set-up decides their first act and capacity"""
+    if real_cap < 0:
+        made = [b['name'] for b in entries if b.get('real_cap')]
+        return 'made with --real-cap, so the run needs it too: %s' % ', '.join(made) if made else None
+    wrong = [b['name'] for b in entries if b.get('story_act') not in (2, 3, 4, 5, 6) or not b.get('real_cap')]
+    return '--real-cap needs bots of setup --worldwalk --story-act 2..6 --real-cap N, not: %s' % ', '.join(wrong) if wrong else None
 
 
 def start_hp_mana(row, level):
@@ -545,7 +559,7 @@ def setup(a):
     if not os.path.isfile(path):
         path = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'scripts', 'chaos', 'start_stats.lua')
     starts = start_stats(LT.read_text(path)) if os.path.isfile(path) else {}
-    caps = start_caps(LT.read_text(path)) if os.path.isfile(path) and getattr(a, 'own_gold', False) else {}   # O1327
+    caps = start_caps(LT.read_text(path)) if os.path.isfile(path) and players_cap(a) else {}   # O1327
     for k, (cls, level) in enumerate(plan):
         while tester_name(i) in taken:
             i += 1
@@ -560,8 +574,10 @@ def setup(a):
                      # O656: far more than a player has (470 at level 8 for a Mystic), so that no check fails for the weight; 3000 for every level
                      # ran out (0) after enough deaths, each one takes a level and its gaincap, and a bot could carry nothing: "You do not have enough capacity"
                      'cap': 17970 + max(0, level - 8) * int(vocs[cls].get('cap', 20))})
-        if getattr(a, 'own_gold', False):   # O1327: what a player has goes for the weight too
+        if players_cap(a):   # O1327: what a player has goes for the weight too
             bots[-1]['cap'] = start_cap(caps, vocs[cls]['id'], level)
+            if getattr(a, 'real_cap', -1) >= 0:
+                bots[-1]['real_cap'] = True   # roster_fault
         if story is not None:
             bots[-1].update(story_act=story['act'], balance=story['gold'])
     exist = rows(sql(["SELECT `name` FROM `accounts` WHERE `name` IN (%s);"
@@ -4158,7 +4174,8 @@ class TesterBot(LT.Bot):
                 next_ping = now + 2
             # O1311: a bot on its own gold never keeps its bag here: `!tester bag` gives 200 potions, and the sale takes it from the temple to the Loot Buyer by the
             # helper. Run 52664176438: the Warrior's walk after its death ended there, "unexpected start". It sells on its own way (own_potions)
-            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None) and not TWW.OWN_GOLD[0]:
+            if (self.room_fails >= ROOM_FAILS_BAG or now >= next_bag) and self.cid and not getattr(self, 'rift_attempt', None) and not TWW.OWN_GOLD[0] \
+                    and TWW.REAL_CAP[0] is None:   # O1340: its potions are only those that fit: no free top-up
                 next_bag = now + BAG_EVERY
                 try:
                     if self.room_fails >= ROOM_FAILS_BAG:
@@ -11542,7 +11559,9 @@ def worldwalk_end(bots, results):
             extra['start_weapon'] = (getattr(bot, 'supply', None) or {}).get('weapon')
             extra['own_gold'] = (TWW.own_books(bot) or {'missing': True}) if TWW.OWN_GOLD[0] else None
             extra['start_set'] = getattr(bot, 'start_set', None)
+            extra['real_cap'] = TWW.real_cap_of(bot)   # O1340
             extra['test_gold'] = TWW.test_gold(getattr(bot, 'story_gold', 0), getattr(bot, 'supply', None))
+            extra['test_potions'] = TWW.test_potions(getattr(bot, 'supply', None))
         TWW.story_fold(st, mine, name, deaths, mine.get('level', getattr(bot, 'level', None)), extra)
     WORLDWALK['foot'] = {}
     TWW.not_reached(st, list(WORLDWALK['regions'].values()))
@@ -11885,6 +11904,7 @@ def run(a):
     TWW.OWN_GOLD[0], TWW.OWN_LOOT[0] = bool(getattr(a, 'own_gold', False)), bool(getattr(a, 'own_loot', False))   # O1308
     TWW.OWN_FLEE[0] = getattr(a, 'own_flee', None) or 'act'
     TWW.OWN_BOSS[0] = getattr(a, 'own_boss', None) or 0   # O1326
+    TWW.REAL_CAP[0] = a.real_cap / 100.0 if getattr(a, 'real_cap', -1) >= 0 else None   # O1340
     a.guard_key = read_key_file(a.key_file)
     a.client_build = guard_build(cfg, lambda path: LT.read_text(os.path.join(a.server_dir, path)))
     print('client build %d (clientGuardBuilds / min_package of clientGuardManifest)' % a.client_build, flush=True)
@@ -11945,6 +11965,9 @@ def run(a):
     if not entries:
         sys.exit('no testers in %s: run setup first' % state_path(a.state))
     entries = entries[:min(a.count or len(entries), TC.MAX_BOTS)]
+    fault = roster_fault(entries, getattr(a, 'real_cap', -1))
+    if fault:
+        sys.exit(fault)
     if a.closed:
         closed_start(a, entries, st)
     guild_finish(a, entries, 'start')   # O808: tester guilds left by an older walking run
@@ -12140,10 +12163,10 @@ def parse(argv):
                 '--levels': ','.join(str(v) for v in LEVELS), '--classes': 'auto', '--hash-iterations': 120000, '--town': 1,
                 '--minutes': TC.DEFAULT_MINUTES, '--host': '127.0.0.1', '--port': 7171, '--log': '',
                 '--key-file': '', '--rsa-key': '', '--scenarios': '', '--ramp': 1.0, '--kick-wait': KICK_WAIT, '--only': '', '--retreat-at': 0, '--prep-minutes': 0, '--live-dir': '',
-                '--boss': '', '--own-flee': '', '--own-boss': 0, '--story-act': -1, '--story-end': -1,
+                '--boss': '', '--own-flee': '', '--own-boss': 0, '--story-act': -1, '--story-end': -1, '--real-cap': -1,
                 '--site': os.environ.get('CHAOS_SITE_DIR') or '/var/www/chaos'}
     types = {'--count': int, '--hash-iterations': int, '--town': int, '--minutes': int, '--port': int, '--ramp': float, '--kick-wait': int, '--retreat-at': int, '--prep-minutes': int,
-             '--story-act': int, '--story-end': int, '--own-boss': int}
+             '--story-act': int, '--story-end': int, '--own-boss': int, '--real-cap': int}
     vals = dict(defaults)
     flags = {'--yes': False, '--dry-run': False, '--keystones': False, '--checks': False, '--closed': False, '--journey': False, '--no-gear': False, '--video': False, '--no-live': False, '--no-nav': False, '--teleports': False, '--guided': False, '--worldwalk': False, '--need-unique': False, '--need-kit': False, '--own-gold': False, '--own-loot': False}
     i = 1
@@ -12216,6 +12239,10 @@ def parse(argv):
         sys.exit('--own-flee act | note goes with run ... --own-gold')
     if not 0 <= a.own_boss <= 1000 or a.own_boss and not (a.own_gold and a.cmd == 'run'):   # O1326
         sys.exit('--own-boss 1..1000 (doses; 0 or no option is the usual order) goes with run ... --own-gold')
+    if a.real_cap != -1 and not 0 <= a.real_cap <= 90:   # O1340: Acts II to VI with the capacity of a player: setup gives it, run buys the potions that fit
+        sys.exit('--real-cap 0..90 (percent of the capacity a refill leaves free; no option is the test capacity)')
+    if a.real_cap >= 0 and (a.own_gold or not (a.worldwalk and (a.cmd == 'setup' and 2 <= a.story_act <= 6 or a.cmd == 'run' and a.only == 'story' and a.story_end not in (0, 1)))):
+        sys.exit('--real-cap goes with Acts II to VI and without --own-gold: setup --worldwalk --story-act 2..6 --real-cap 30, then run --worldwalk --only story --real-cap 30')
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')

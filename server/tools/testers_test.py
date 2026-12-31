@@ -467,6 +467,20 @@ try:
     ok(False, '--own-loot without --own-gold')
 except SystemExit as _e:
     ok('--own-gold' in str(_e), '--own-loot goes with --own-gold')
+for _argv, _cap in ((['setup', '--worldwalk', '--story-act', '4', '--real-cap', '30'], 30), (['run', '--worldwalk', '--only', 'story', '--closed', '--real-cap', '0'], 0),
+                    (['run', '--worldwalk', '--only', 'story', '--closed'], -1), (['setup', '--worldwalk', '--story-act', '1', '--real-cap', '30'], None),
+                    (['setup', '--worldwalk', '--story-act', '4', '--real-cap', '91'], None), (['setup', '--worldwalk', '--story-act', '4', '--real-cap', '-2'], None),
+                    (['run', '--worldwalk', '--only', 'story', '--closed', '--story-end', '1', '--real-cap', '30'], None), (['run', '--worldwalk', '--only', 'story', '--closed', '--story-end', '2', '--real-cap', '30'], 30),
+                    (['run', '--closed', '--real-cap', '30'], None), (['run', '--worldwalk', '--only', 'story', '--closed', '--own-gold', '--real-cap', '30'], None)):   # O1340
+    try:
+        _a = T.parse(_argv[:1] + ['--server-dir', '/s', '--key-file', '/k'] + _argv[1:])
+        eq((_a.real_cap, T.players_cap(_a)), (_cap, _cap is not None and _cap >= 0), '--real-cap with ' + ' '.join(_argv))
+    except SystemExit as _e:
+        eq((_cap, '--real-cap' in str(_e)), (None, True), '--real-cap refused with ' + ' '.join(_argv))
+_two = [{'name': 'Tester Aaa', 'story_act': 2, 'real_cap': True}, {'name': 'Tester Aab', 'story_act': 6, 'real_cap': True}]   # O1340: the run reads the act its bots began in from the set-up
+eq([T.roster_fault(_b, _on) is None for _b, _on in ((_two, 30), (_two, 0), ([dict(_two[0], story_act=1), _two[1]], 30), ([dict(_two[0], story_act=0)], 30), ([{'name': 'Tester Aaa', 'real_cap': True}], 30),
+                                                   ([{'name': 'Tester Aaa', 'story_act': 2}], 30), ([{'name': 'Tester Aaa', 'story_act': 1}], -1), ([{'name': 'Tester Aaa'}], -1), (_two, -1))],
+   [True, True, False, False, False, False, True, True, False], 'the roster of Acts II to VI made with --real-cap, with the option only')
 _fb = T.TesterBot(8, dict(bot), A(), 1, T.Results(1), {'rotation': [], 'heal': None})
 _asked = []
 _fb.say, _fb.tally, _fb.own_read = _asked.append, {'potion:health': 12, 'potion:mana': 3}, (10, 5, 2, 3)

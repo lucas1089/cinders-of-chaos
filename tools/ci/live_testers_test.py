@@ -490,6 +490,7 @@ assert ('--own-gold' in args) == (os.environ.get('LT_OWN_GOLD') == '1'), args
 assert ('--own-loot' in args) == (os.environ.get('LT_OWN_GOLD') == os.environ.get('LT_OWN_LOOT') == '1'), args
 assert opt('--own-flee') == (os.environ.get('LT_OWN_FLEE', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
 assert opt('--own-boss') == (os.environ.get('LT_OWN_BOSS', '') if os.environ.get('LT_OWN_GOLD') == '1' else ''), args
+assert opt('--real-cap') == os.environ.get('LT_REAL_CAP', ''), args
 if os.environ.get('FAKE_LOGIN'):
     print('guard key and other console text')
     print(os.environ['FAKE_LOGIN'], flush=True)
@@ -628,8 +629,29 @@ class Script(unittest.TestCase):
         self.assertIn("LT_OWN_LOOT: ${{ matrix.act == 1 && inputs.own_gold && inputs.own_loot && '1' || '' }}", wf)
         self.assertIn('type: boolean\n        default: false', wf.split('      own_gold:', 1)[1].split('\n\n', 1)[0])
         self.assertIn("LT_OWN_GOLD: ${{ matrix.act == 1 && inputs.own_gold && '1' || '' }}", wf)
-        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 10, 'a workflow_dispatch has at most 10 inputs')
+        self.assertLessEqual(wf.split('permissions:', 1)[0].count('description:'), 25, 'a workflow_dispatch has at most 25 inputs')
         self.assertIn('if [ "${LT_OWN_GOLD:-}" = 1 ]; then placement+=(--own-gold); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+
+    def test_real_cap(self):
+        """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
+        for cap in ('30', '0', ''):
+            p, _ = self.run_script(LT_MODE='worldwalk', LT_ONLY='story', WANT_ONLY='story', LT_STORY_ACT='4', WANT_KIT='1', LT_REAL_CAP=cap)
+            self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        wf = read(os.path.join(REPO, '.github', 'workflows', 'campaign-matrix.yml'))
+        self.assertIn('required: false\n        default: ""', wf.split('      real_cap:', 1)[1].split('\n\n', 1)[0])
+        self.assertIn('CM_OWN_GOLD: ${{ inputs.own_gold }}', wf)
+        self.assertIn("LT_REAL_CAP: ${{ matrix.act >= 2 && inputs.real_cap || '' }}", wf)
+        self.assertIn('if [ -n "${LT_REAL_CAP:-}" ]; then placement+=(--real-cap "$LT_REAL_CAP"); fi', read(os.path.join(REPO, 'tools', 'ci', 'unity_live_check.sh')))
+        gold = {'setup': 61725, 'helper': 0, 'kit': 0, 'total': 61725}
+        on = {'free': 30, 'fit': [50, 180], 'cap': {'now': [70000, 242000], 'least': 900, 'full': 12.0, 'cuts': 0, 'refused': 0, 'marks': []}, 'loot_left': 2}
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': on})], []))
+        self.assertIn('Capacity: option real_cap ON.', text)
+        self.assertIn("a player's capacity, 30% kept free at a refill; the gold is TEST gold. Last refill's goal: 50 health, 180 mana; refills the weight did not allow: 0. Capacity: at the end 700 of 2420 oz free; least free 9 oz", text)
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'test_potions': {'kit': [100, 100], 'refill': True}})], []))
+        self.assertIn('| Tester Aka | starter kit: 100 health + 100 mana, TEST potions, given once; the helper also tops them up for nothing', text)
+        text = '\n'.join(LR.story_extra([('Tester Aka', {'test_gold': gold, 'real_cap': None})], []))
+        self.assertIn('Capacity: option real_cap off.', text)
+        self.assertNotIn("a player's capacity", text)
 
     def test_a_missing_piece_of_the_set_stops_the_job(self):
         line = 'bot login FAIL: Tester Aka, Mystic, level 240, hand: venom rod (item 26757), set of act 4: nothing worn, complete: NO, missing boots terra boots'
@@ -797,8 +819,8 @@ class Workflow(unittest.TestCase):
         if bash_runs():
             plan = wf.split('Check the inputs\n        id: acts', 1)[1].split('run: |', 1)[1].split('\n  act:', 1)[0]
             with tempfile.TemporaryDirectory() as folder:
-                def check(acts, minutes='240', rate='1', classes='Mystic', bots='15'):
-                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS=bots, CM_MINUTES=minutes, CM_XP_RATE=rate, CM_CLASSES=classes, GITHUB_OUTPUT=os.path.join(folder, 'o'))
+                def check(acts, minutes='240', rate='1', classes='Mystic', bots='15', more=None):
+                    env = dict(os.environ, CM_ACTS=acts, CM_BOTS=bots, CM_MINUTES=minutes, CM_XP_RATE=rate, CM_CLASSES=classes, GITHUB_OUTPUT=os.path.join(folder, 'o'), **(more or {}))
                     return subprocess.run(['bash', '-c', plan], env=env, capture_output=True, text=True).returncode
                 self.assertEqual(check('0,1,2,3,4,5,6'), 0)
                 self.assertEqual(check('2,2'), 1, 'an act twice: two artifacts of one name')
@@ -808,6 +830,12 @@ class Workflow(unittest.TestCase):
                 self.assertEqual([check('1', classes=c) for c in ('Warrior', 'Ranger,Warrior', 'Mystic,Warrior,Ranger')], [0, 0, 0])
                 self.assertEqual([check('1', classes=c) for c in ('', 'Monk', 'Warrior,', 'Warrior, Ranger', 'Ranger,Ranger')], [1] * 5)
                 self.assertEqual([check('1', classes='Mystic,Warrior,Ranger', bots=b) for b in ('2', '3')], [1, 0])
+                real = lambda acts, cap, gold='false': check(acts, more={'CM_REAL_CAP': cap, 'CM_OWN_GOLD': gold})   # O1340: refused before any job starts
+                self.assertEqual([real(a, '30') for a in ('2', '2,6', '2,3,4,5,6')], [0, 0, 0])
+                self.assertEqual([real(a, '30') for a in ('1', '1,2', '0', '0,1,2,3,4,5,6')], [1] * 4)
+                self.assertEqual([real(a, '30', 'true') for a in ('1', '2', '1,2')], [1] * 3)
+                self.assertEqual([real('2', c) for c in ('0', '90', '91', '-1', 'x')], [0, 0, 1, 1, 1])
+                self.assertEqual([real('1', '', g) for g in ('true', 'false')], [0, 0])
                 check('0,1')
                 self.assertIn('acts=[0,1]', read(os.path.join(folder, 'o')))
         e2e = read(os.path.join(REPO, 'tools', 'ci', 'story_e2e.sh'))
