@@ -666,6 +666,12 @@ class Script(unittest.TestCase):
             with open(os.path.join(out, 'campaign-matrix-report.json'), encoding='utf-8') as f:
                 self.assertEqual(json.load(f)['totals']['done'], 1, 'only the real one is through')
 
+    def test_gear_at_the_end(self):
+        """O1344: the official report names the gear of a bot on its own gold"""
+        gold = {'setup': 4800, 'helper': 0, 'kit': 500, 'total': 5300, 'start': True}
+        text = '\n'.join(LR.story_extra([('Tester Aa', {'test_gold': gold, 'own_gold': {'worn': {'worn': ['robe', 'wand'], 'start': True}}})], []))
+        self.assertIn('| Tester Aa | robe, wand (roupa inicial; mais fraco que um jogador comum) |', text)
+
     def test_real_cap(self):
         """O1340: off by default, Acts II to VI only, the same number for the set-up and the bots, and the report says which it was"""
         for cap in ('30', '0', ''):

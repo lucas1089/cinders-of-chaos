@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 109
+HELPER_VERSION = 110
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -5749,11 +5749,23 @@ end
 -- O1308 (only with LT_OWN_GOLD): the gold every script gives or takes (the ledger of `paths`, T.wrapGold) and the Everfull drinks, counted a bot. The
 -- NPCs run in a Lua state of their own: what they pay and take is read by the bot from its purse (tester_worldwalk.py own_potions)
 T.purse = {}
+-- what a player wears: {{id, name}} from the head down
+function T.wornNow(player)
+	local out = {}
+	for slot = 1, 10 do
+		local item = player.getSlotItem and player:getSlotItem(slot)
+		if item and slot ~= CONST_SLOT_BACKPACK then
+			out[#out + 1] = {item:getId(), item.getName and item:getName() or "?"}
+		end
+	end
+	return out
+end
+
 function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS,
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS, wore = T.wornNow(player),
 		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}, went = {health = {}, mana = {}}, blind = {health = 0, mana = 0}, gone = {}, drinkers = {}}
 	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
 	T.unsourced(player, T.purse[name])
@@ -5963,6 +5975,7 @@ function T.purseTold(player)
 	end
 	table.sort(out.flasks, function(a, b) return a[1] < b[1] end)
 	out.cache = (T.ledgers[name] or {}).cache or {}
+	out.wore, out.worn = p.wore, T.wornNow(player) -- O1344: at the start and now
 	out.odd, out.refused, out.flees, out.came, out.went, out.gone = p.odd, p.refused, p.flees, {}, {}, p.gone
 	for _, line in ipairs({"health", "mana"}) do
 		for src, n in pairs(p.came[line]) do
@@ -6013,8 +6026,8 @@ T.KIT_SLOTS = {weapon = CONST_SLOT_LEFT, offhand = CONST_SLOT_RIGHT, helmet = CO
 
 -- O1307: a story bot of Acts II to VI wears the fixed set of its act and class (H.ACT_KITS) in place of the starter kit's pieces.
 -- -> {act, rows = {{slot, id, name, why not worn}}, why}, nil in any other run
-function T.actKit(player, bag)
-	local act = H.kitAct()
+function T.actKit(player, bag, act)
+	act = act or H.kitAct()
 	if not act then
 		return nil
 	end
@@ -6089,7 +6102,12 @@ function T.stage(player, bag, S)
 		end
 	end
 	local C, cfg = rawget(_G, "RetentionLootCore"), rawget(_G, "ChaosRetentionLootConfig")
-	local weapon = T.handUnique(player, bag, C, cfg, true)
+	local weapon, set
+	if S.kit then
+		set = T.actKit(player, bag, S.kit) -- its own weapon, so no unique
+	else
+		weapon = T.handUnique(player, bag, C, cfg, true)
+	end
 	player:setStorageValue(cfg.firstUnique.storage, tonumber(cfg.firstUnique.doneValue) or 1000000)
 	local out = {level = player:getLevel(), gold = player:getMoney() + player:getBankBalance(), health = player:getItemCount(S.health[1]), mana = player:getItemCount(S.mana[1]), magic = player:getMagicLevel(), worn = {}, ids = {}}
 	for slot = 1, 10 do
@@ -6098,7 +6116,7 @@ function T.stage(player, bag, S)
 			out.worn[#out.worn + 1], out.ids[#out.ids + 1] = item:getName(), item:getId()
 		end
 	end
-	return out, weapon
+	return out, weapon, set
 end
 
 local function supplies(player)
@@ -6155,9 +6173,10 @@ local function supplies(player)
 	end
 	local staged = H.staged()
 	if staged then
-		local ok, has, weapon = pcall(T.stage, player, bag, staged)
+		local ok, has, weapon, set = pcall(T.stage, player, bag, staged)
 		supply.staged = ok and has or {why = tostring(has)}
-		supply.weapon = ok and weapon or supply.weapon
+		supply.weapon = ok and (weapon or not staged.kit and supply.weapon) or nil
+		supply.set = ok and set or supply.set
 	end
 	if H.ownGold() then
 		T.purseOpen(player)

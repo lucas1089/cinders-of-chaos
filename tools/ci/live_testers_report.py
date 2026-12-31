@@ -160,6 +160,9 @@ def story_extra(story, deaths):
     if own:
         out += ['Gold at the start: what a player has after the prologue.', '', '| bot | gold |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in own] + ['']
+    if own:   # O1344
+        out += ['Gear at the end.', '', '| bot | worn |', '|---|---|']
+        out += ['| %s | %s |' % (cell(b), cell(TWW.gear_text((v.get('own_gold') or {}).get('worn')), 400)) for b, v in story if isinstance(v.get('own_gold'), dict)] + ['']
     if gold:
         out += ['Test gold: given to the bot, not earned in the campaign.', '', '| bot | total (setup, helper, kit) |', '|---|---|']
         out += ['| %s | %s |' % (cell(b), cell(TWW.gold_text(g))) for b, g in gold] + ['']

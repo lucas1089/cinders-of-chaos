@@ -490,6 +490,9 @@ for _argv, _ci, _want in ((['setup', '--worldwalk', '--story-act', '1', '--count
     except SystemExit as _e:
         eq((_want, '--staged' in str(_e), 'CENÁRIO MONTADO, não vale como Ato I' in str(_e)), (None, True, bool(_ci)), '--staged refused with ' + ' '.join(_argv))
     os.environ.pop('GITHUB_ACTIONS', None)
+for _n, _want in (('poor', (True, False)), ('stocked', (True, False)), ('geared', (False, True))):   # O1344: a bot in the set is stopped for a missing piece, not for the unique
+    _a = T.parse(['run', '--server-dir', '/s', '--key-file', '/k', '--worldwalk', '--only', 'story', '--closed', '--count', '1', '--need-unique', '--own-gold', '--staged', _n])
+    eq((_a.need_unique, _a.need_kit), _want, '--staged ' + _n)
 if _gha is not None:
     os.environ['GITHUB_ACTIONS'] = _gha
 _sb = [{'name': 'Tester Aaa', 'story_act': 1, 'staged': 'poor'}]

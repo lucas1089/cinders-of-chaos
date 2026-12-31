@@ -12271,7 +12271,9 @@ def parse(argv):
         sys.exit('--real-cap 0..90 (percent of the capacity a refill leaves free; no option is the test capacity)')
     if a.real_cap >= 0 and (a.own_gold or not (a.worldwalk and (a.cmd == 'setup' and 2 <= a.story_act <= 6 or a.cmd == 'run' and a.only == 'story' and a.story_end not in (0, 1)))):
         sys.exit('--real-cap goes with Acts II to VI and without --own-gold: setup --worldwalk --story-act 2..6 --real-cap 30, then run --worldwalk --only story --real-cap 30')
+    a.need_unique = a.need_unique and a.staged not in TWW.STAGED_WORN   # O1344: it wears a set, not the unique
     a.need_kit = flags['--need-kit']   # O1307: Acts II to VI: a bot that does not wear every piece of its act's set ends the run at once
+    a.need_kit = a.need_kit or a.cmd == 'run' and a.staged in TWW.STAGED_WORN
     if a.need_kit and not (a.cmd == 'run' and a.worldwalk and a.only == 'story'):
         sys.exit('--need-kit is a run option of the story walk: run --worldwalk --only story --need-kit')
     a.no_gear = flags['--no-gear']   # O658: no gear-up before the hard checks (the old gearless run, for a comparison)

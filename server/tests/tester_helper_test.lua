@@ -574,19 +574,31 @@ do
 				p.removeMoney, p.setBankBalance = function(_, n) cash = cash - n return true end, function(_, n) bank = n end
 				p.setStorageValue = function(_, k, v) st[k] = v end
 				p.getFreeCapacity = function() return 1000 end
-				for _, it in pairs(p.slots) do it.getName = function() return "kit piece" end end
+				for s, it in pairs(p.slots) do it.getName = function() return "kit piece" end; it.remove = function() p.slots[s] = nil end end
 				p.getMagicLevel = function() return 64 end
-				local make = Game.createItem
+				local make, crafting = Game.createItem, ChaosCrafting
+				ChaosCrafting = {createItem = function(id) local it = item(id); it.getName = function() return "set piece" end return it end}
 				Game.createItem = function(id) local it = make(id); it.getName = function() return "Cinder-Wick Wand" end return it end
-				local out, w = T.stage(p, bag, S)
-				Game.createItem = make
+				local out, w, set = T.stage(p, bag, S)
+				Game.createItem, ChaosCrafting = make, crafting
 				check(cash == 0 and bank == 43 and out.gold == 43 and out.level == 76, name .. ": 43 gold and no coin of the kit")
 				check(have[S.health[1]] == S.health[2] and have[S.mana[1]] == S.mana[2] and have[7590] == 0 and have[26029] == 0, name .. ": its potions and none of the kit's")
 				check(out.health == S.health[2] and out.mana == S.mana[2] and most <= 100, name .. ": told as counted, in stacks")
-				check(w.worn and w.id == 23719 and st[ChaosRetentionLootConfig.firstUnique.storage] == 1000000, name .. ": the first unique in the hand, and no second one")
+				check((w and w.worn and w.id == 23719) == (S.kit == nil and true or nil) and st[ChaosRetentionLootConfig.firstUnique.storage] == 1000000, name .. ": the first unique in the hand, and no second one")
 				table.sort(out.ids)
-				check(out.magic == 64 and table.concat(out.ids, "|") == "2175|23719", name .. ": its magic level and the ids it wears")
-				eq(table.concat(out.worn, "|"), "kit piece|Cinder-Wick Wand" == table.concat(out.worn, "|") and "kit piece|Cinder-Wick Wand" or "Cinder-Wick Wand|kit piece", name .. ": the gear by name")
+				local ids = {2175, 23719}
+				if S.kit then
+					ids = {}
+					for _, r in ipairs(H.ACT_KITS[S.kit].Mystic) do ids[#ids + 1] = r[2] end
+					table.sort(ids)
+					check(set.act == 2 and #set.rows == #ids and p.slots[CONST_SLOT_LEFT].id == 18411, name .. ": the whole set of Act II, its own wand in the hand")
+				else
+					eq(set, nil, name .. ": no set")
+				end
+				check(out.magic == 64 and table.concat(out.ids, "|") == table.concat(ids, "|"), name .. ": its magic level and the ids it wears")
+				local names = {}
+				for _, x in ipairs(out.worn) do names[x] = (names[x] or 0) + 1 end
+				check(S.kit and names["set piece"] == #ids and #out.worn == #ids or not S.kit and #out.worn == 2 and names["kit piece"] == 1 and names["Cinder-Wick Wand"] == 1, name .. ": the gear by name: " .. table.concat(out.worn, "|"))
 				env.LT_STORY_ACT = "2"
 				eq(H.staged(), nil, "staged: Act I only")
 				env.LT_STORY_ACT, env.LT_OWN_GOLD = "1", nil
@@ -829,6 +841,15 @@ do
 		eq(own.bank + own.cash, 5300, "own gold: the prologue's pay and the kit's 500, nothing else")
 		local told = T.purseTold(own)
 		eq(told.start, 5300, "own gold: the start is told")
+		do -- O1344: what it wore at the start and wears now
+			local look, p = own.getSlotItem, T.purse["Tester Own"].wore
+			local function piece(id, name) return {getId = function() return id end, getName = function() return name end} end
+			T.purse["Tester Own"].wore = {{8819, "robe"}}
+			own.getSlotItem = function(_, s) return ({[CONST_SLOT_LEFT] = piece(23719, "wand"), [CONST_SLOT_BACKPACK] = piece(1988, "backpack")})[s] end
+			local t = T.purseTold(own)
+			check(#t.worn == 1 and t.worn[1][1] == 23719 and t.worn[1][2] == "wand" and t.wore[1][1] == 8819, "own gold: the gear of the start and of the read, no backpack")
+			own.getSlotItem, T.purse["Tester Own"].wore = look, p
+		end
 		eq(#told.by, 0, "own gold: the start is no income")
 		eq(T.supply["Tester Own"].health, 0, "own gold: the supply says so")
 		Player.setBankBalance(own, 5900); Player.setBankBalance(own, 5850); Player.addMoney(own, 7); Player.removeMoney(own, 3)

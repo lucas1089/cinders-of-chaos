@@ -2473,6 +2473,16 @@ try:
     eq(_qb['start'] + sum(_qb[k] for k in ('loot', 'sales', 'stages', 'act', 'cache', 'goals', 'other')) - sum(_qb[k] for k in ('potions', 'gear', 'costs')), W.own_stock(_q)['gold'], 'the ledger closes on the end stock')
     eq(_qb['loot'], _qb['auto'], 'and no coin is left over between two reads')
     ok('left 16003 (balance and ledger read together at ' in W.own_text(_qb) and 'First unique Hatchet (item 8601) at kill 150, minute 8.5, level 23, in the hand. ' in W.own_text(_qb), W.own_text(_qb))
+    # O1344: the gear at the end; only the starting one, the first unique aside, is told as weaker than a player
+    _pg = {'wore': [[8819, 'robe'], [2190, 'wand of vortex']], 'worn': [[8819, 'robe'], [23719, 'scorcher']], 'first': {'id': 23719}}
+    eq(W.gear_text(W.own_gear(_pg)), 'robe, scorcher (roupa inicial; mais fraco que um jogador comum)', 'the starting gear and the unique')
+    eq(W.gear_text(W.own_gear(dict(_pg, worn=[[24741, 'fur armor'], [23719, 'scorcher']]))), 'fur armor, scorcher', 'one piece it found: no such word')
+    eq(W.gear_text(W.own_gear(dict(_pg, first=None))), 'robe, scorcher', 'a weapon from elsewhere')
+    eq([W.gear_text(W.own_gear(x)) for x in ({}, dict(_pg, worn=[]))], ['not told by the helper'] * 2, 'an old helper, or no answer')
+    W.STAGED[0] = 'geared'
+    eq(W.gear_text(W.own_gear(_pg)), 'robe, scorcher', 'the set it was given is no starting gear')
+    W.STAGED[0] = None
+    ok('Worn at the end: robe, scorcher (roupa inicial; mais fraco que um jogador comum). ' in W.own_text(W.own_books(SimpleNamespace(purse=dict(_t1, **_pg), purse_now=1, own_npc={}))), 'in the report')
     # O1341: the payments of the Embercache with their time
     _log = []
     _p = SimpleNamespace(results=SimpleNamespace(log=lambda bot, kind, text: _log.append((kind, text))), own_npc={})
@@ -7012,7 +7022,7 @@ ok('Under' not in W.flee_text({}), 'none: no word of it')
 # O1343: a staged scenario: its fights one by one, the report, and never a PASS
 _core = open(os.path.join(os.path.dirname(os.path.abspath(W.__file__)), 'tester_helper_core.lua'), encoding='utf-8').read()
 for _n, _s in W.STAGED_SETS.items():
-    ok('%s = {level = %d, gold = %d, health = {%d, %d}, mana = {%d, %d}}' % ((_n, _s['level'], _s['gold']) + _s['health'] + _s['mana']) in _core, 'the helper gives what the report says: ' + _n)
+    ok('%s = {level = %d, gold = %d, health = {%d, %d}, mana = {%d, %d}' % ((_n, _s['level'], _s['gold']) + _s['health'] + _s['mana']) in _core, 'the helper gives what the report says: ' + _n)
 _sl = []
 _sb = SimpleNamespace(hits=[], health=100, mana=500, mana_max=1000, last_pos=(10, 10, 7), level=76, own_read=(96, 20, 0, 0), tally={}, stage_goal=9, stage_tree={'defense': 'D1', 'damage': 'M2'},
                       results=SimpleNamespace(log=lambda b, k, t: _sl.append(t)),
@@ -7049,6 +7059,11 @@ try:
     for _k, _v, _off in (('health', 655, False), ('health', 654, True), ('mana', 2208, True), ('mana', 2700, True), ('mana', None, True)):
         eq(W.staged_like(dict(_sf, body=dict(_sf['body'], **{_k: _v}))).startswith('UNLIKE THE RUN'), _off, 'a tenth off the run, either way: %s %s' % (_k, _v))
     ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=[23719]))).startswith('UNLIKE THE RUN: it wears'), 'other pieces are named')
+    _set = {'level': 76, 'gold': 43, 'health': 37, 'mana': 113, 'magic': 67, 'worn': ['muck rod'], 'ids': [18411, 8902, 2457, 24741, 2647, 2643, 1988]}
+    _gt = dict(_sf, name='geared', given=_set)
+    ok('UNLIKE' not in W.staged_like(_gt) and 'no unique' in W.staged_like(_gt) and W.staged_fault(_gt) is None, 'O1344: the set is meant: ' + W.staged_like(_gt))
+    ok(W.staged_like(dict(_gt, given=dict(_set, ids=_set['ids'][1:]))).startswith('UNLIKE THE RUN: it wears'), 'a piece of the set missing')
+    ok(W.staged_like(dict(_sf, given=dict(_sf['given'], ids=_set['ids']))).startswith('UNLIKE'), 'and the set in another scenario is told')
     for _bad in (None, {'why': 'x'}, dict(_sf['given'], mana=19), dict(_sf['given'], level=75)):
         ok('NOT AS PLANNED' in ' '.join(W.staged_text(dict(_sf, given=_bad))), 'said when the helper gave something else: %r' % (_bad,))
     _rg = {'id': 'story', 'kind': 'story', 'name': 'x', 'start': [1, 1, 7], 'acts': [1], 'targets': [{'kind': 'boss', 'key': 'act:ato1:boss', 'region': 'act:ato1', 'n': 'Grael', 'x': 1, 'y': 1, 'z': 9}]}

@@ -24,7 +24,7 @@
 #   LT_OWN_FLEE  with LT_OWN_GOLD=1: "act" (default) the last-resort flee goes to the temple and the bot does not count as passed on what a player has;
 #                "note" it is written down and not done (O1311). The helper reads it too
 #   LT_OWN_BOSS  with LT_OWN_GOLD=1: doses the bots leave the shop with for an act boss (O1326, testers.py --own-boss); without it the usual order
-#   LT_STAGED    with LT_OWN_GOLD=1 and one Mystic (O1343): "poor" or "stocked", Act I staged with only the boss left; never in GitHub Actions, never a PASS
+#   LT_STAGED    with LT_OWN_GOLD=1 and one Mystic (O1343): "poor", "stocked" or "geared", Act I staged with only the boss left; never in GitHub Actions, never a PASS
 #   LT_REAL_CAP  with LT_STORY_ACT 2 to 6 (O1340): percent of the capacity a refill leaves free (usual 30): the bots have a player's capacity and buy the potions that fit;
 #                the gold stays test gold. Without it the test capacity
 #   LT_RAMP      optional seconds between two bot logins (testers.py --ramp, default 1; campaign-matrix.yml: 15 bots on one temple tile

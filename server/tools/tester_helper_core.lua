@@ -384,6 +384,7 @@ end
 H.STAGED = {
 	poor = {level = 76, gold = 43, health = {7618, 96}, mana = {7620, 20}},
 	stocked = {level = 76, gold = 43, health = {7618, 37}, mana = {7589, 113}},
+	geared = {level = 76, gold = 43, health = {7618, 37}, mana = {7589, 113}, kit = 2}, -- stocked, in the set of ACT_KITS that stands for the end of Act I
 }
 function H.staged()
 	return H.ownGold() and not os.getenv("GITHUB_ACTIONS") and os.getenv("LT_STORY_ACT") == "1" and H.STAGED[os.getenv("LT_STAGED") or ""] or nil

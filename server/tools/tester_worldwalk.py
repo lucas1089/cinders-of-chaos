@@ -1288,7 +1288,9 @@ def own_order(held, gold, free, level, shield, boss=0):
 STAGED_NAME = 'CENÁRIO MONTADO, não vale como Ato I'
 # O1343: testers.py --staged NAME: Act I from the temple of its town with only the boss left. 'poor': the Mystic of run 52969945485 after its last purchase (15:12:46); 'stocked': the same
 # bot with the bag of --own-boss 150, strong mana. tester_helper_core.lua H.STAGED gives the bag; what stands in both is compared by the test
-STAGED_SETS = {'poor': {'level': 76, 'gold': 43, 'health': (7618, 96), 'mana': (7620, 20)}, 'stocked': {'level': 76, 'gold': 43, 'health': (7618, 37), 'mana': (7589, 113)}}
+STAGED_SETS = {'poor': {'level': 76, 'gold': 43, 'health': (7618, 96), 'mana': (7620, 20)}, 'stocked': {'level': 76, 'gold': 43, 'health': (7618, 37), 'mana': (7589, 113)},
+               'geared': {'level': 76, 'gold': 43, 'health': (7618, 37), 'mana': (7589, 113)}}   # O1344: 'stocked' in the set of Act II (H.ACT_KITS), what a player is expected to have found by the end of Act I
+STAGED_WORN = {'geared': [1988, 2457, 2643, 2647, 8902, 18411, 24741]}   # the ids of a scenario that does not wear what the run wore; the boots stay the kit's
 STAGED_ML = 64   # the set-up would give 75 at level 76 (loadtest.class_stats). That bot began Act I at 46 and trained: 180,000 to 260,000 mana spent (its casts by their cost) make 63 to 66. An estimate: no log has it
 # what that run recorded of the Mystic at level 76 (death record, 15:10:42): the client ids it wore, and its health and mana with the passive tree
 STAGED_RUN = {'worn': [1988, 2175, 2461, 2643, 2649, 8819, 23719], 'health': 727, 'mana': 2454}
@@ -1341,15 +1343,17 @@ def staged_fault(v):
 def staged_like(v):
     """the staged bot beside the one of the run it stands for: a line, 'UNLIKE THE RUN' ahead of it when a piece differs or its health or mana is more than a tenth off"""
     got, body, off = v.get('given') or {}, v.get('body') or {}, []
-    if sorted(got.get('ids') or []) != STAGED_RUN['worn']:
-        off.append('it wears %s, the run %s' % (sorted(got.get('ids') or []), STAGED_RUN['worn']))
+    want = STAGED_WORN.get(v.get('name'))
+    if sorted(got.get('ids') or []) != (want or STAGED_RUN['worn']):
+        off.append('it wears %s, %s %s' % (sorted(got.get('ids') or []), 'its set is' if want else 'the run', want or STAGED_RUN['worn']))
     for k in ('health', 'mana'):
         if not body.get(k):
             off.append('its maximum %s was not read' % k)
         elif abs(body[k] - STAGED_RUN[k]) > 0.1 * STAGED_RUN[k]:
             off.append('maximum %s %d, the run %d' % (k, body[k], STAGED_RUN[k]))
-    return '%smaximum health %s, mana %s at level %s (the run: %d and %d at 76); magic level %s (the run: not recorded, about %d by its casts); armor and resistances: not recorded in the run, the same pieces' % (
-        'UNLIKE THE RUN: %s. ' % '; '.join(off) if off else '', body.get('health'), body.get('mana'), body.get('level'), STAGED_RUN['health'], STAGED_RUN['mana'], got.get('magic'), STAGED_ML)
+    return '%smaximum health %s, mana %s at level %s (the run: %d and %d at 76); magic level %s (the run: not recorded, about %d by its casts); armor and resistances: not recorded in the run, %s' % (
+        'UNLIKE THE RUN: %s. ' % '; '.join(off) if off else '', body.get('health'), body.get('mana'), body.get('level'), STAGED_RUN['health'], STAGED_RUN['mana'], got.get('magic'), STAGED_ML,
+        'other pieces on purpose: the set of the end of Act I (O1307), no unique; its book and wand add 3 to the magic level' if want else 'the same pieces')
 
 
 def staged_text(v):
@@ -1636,7 +1640,7 @@ def own_books(bot):
            'flasks': [list(r) for r in purse.get('flasks') or []], 'flask_odd': [list(r) for r in purse.get('flask_odd') or []], 'flask_ok': purse.get('flask_ok'), 'flask_why': purse.get('flask_why'),
            'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
            'cache_at': [list(r) for r in purse['cache']] if 'cache' in purse else None,
-           'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0), 'capped': [dict(r) for r in getattr(bot, 'own_capped', None) or []],
+           'worn': own_gear(purse), 'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0), 'capped': [dict(r) for r in getattr(bot, 'own_capped', None) or []],
            'came': [list(r) for r in purse.get('came') or []], 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
     for name, plus, minus in purse.get('by') or []:
@@ -1678,6 +1682,23 @@ def cache_text(b):
                                + ['%d with no time' % rest] * (rest > 0) + ['no time for all of the sum: it is %d less than these payments' % -rest] * (rest < 0))
 
 
+START_GEAR = 'roupa inicial; mais fraco que um jogador comum'
+
+
+def own_gear(purse):
+    """O1344: what a bot on its own gold wore at the last read, {'worn': [names], 'start': True when it is what it began Act I with, the first unique aside}; None untold"""
+    worn, wore = purse.get('worn'), purse.get('wore')
+    if not worn or not wore:
+        return None
+    began = {r[0] for r in wore} | {(purse.get('first') or {}).get('id')}
+    return {'worn': [r[1] for r in worn], 'start': STAGED[0] not in STAGED_WORN and all(r[0] in began for r in worn)}
+
+
+def gear_text(g):
+    """own_gear as the reports print it"""
+    return '%s%s' % (', '.join(g['worn']), ' (%s)' % START_GEAR if g.get('start') else '') if g else 'not told by the helper'
+
+
 def own_text(b):
     """own_books as the reports print it"""
     if b.get('missing'):
@@ -1689,7 +1710,7 @@ def own_text(b):
     auto = ' (the autoloot counted %d)' % b['auto'] if b.get('auto') and b['auto'] != b['loot'] else ''
     capped = ''.join('No more trips to the shop on the way to %s after %d: low at level %s with %s gold, it went on with what it held. ' % (
         r.get('key'), r.get('trips'), r.get('level'), r.get('gold')) for r in b.get('capped') or [])   # O1341
-    lock = capped + 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done (%d more beats of it within 30 s of a note). %s' % (
+    lock = 'Worn at the end: %s. ' % gear_text(b.get('worn')) + capped + 'Potions by source: %s. Potions out by script, drinks apart: %s. Out with no script seen: %s. Helper commands refused: %s. Last-resort flees: %d done, %d noted and not done (%d more beats of it within 30 s of a note). %s' % (
         ', '.join('%d %s from %s' % (n, line, src) for line, src, n in sorted(b.get('came') or [])) or 'none',
         ', '.join('%d %s to %s' % (n, line, src) for line, src, n in sorted(b.get('went') or [])) or 'none', ', '.join('%d %s' % (n, what) for what, n in sorted((b.get('gone') or {}).items())) or 'none',
         ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
