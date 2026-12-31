@@ -1045,6 +1045,8 @@ async def portal_home(io, state, shop):
     if await portal_look(io):   # the camp round a zone's start: the server refuses the portal there, and its seal is near (seal_home)
         return None
     for _ in range(PORTAL_TRIES):
+        if getattr(bot_of(io), 'boss_dead', None):
+            return None
         if io.now() - began > PORTAL_SECS:
             why += '; no quiet moment in %d s' % PORTAL_SECS
             break
@@ -1109,18 +1111,58 @@ async def seal_home(io, ex, state, t, shop, record, held, far=None):
     return await seal_ride(io, ex, state, home)
 
 
+BOSS_ASK = 3.0            # s between two looks at the act's record on a trip to the shop from the way to its boss (testers.py ask_boss)
+BOSS_DEAD = 'the boss is dead'
+
+
+def boss_won(t, info):
+    """O1343: True when the server's record (`campaign state`) has the act of the boss target `t` done and its boss killed. Nothing else counts: no level, no gold"""
+    if t.get('kind') != 'boss' or not isinstance(info, dict) or info.get('err') or not info.get('active') or not info.get('quests'):
+        return False
+    index = t['act_index']
+    if t.get('final') and not info.get('finished'):
+        return False
+    return info.get('acts') == (1 << (index + 1)) - 1 and bool((info.get('bosses') or 0) >> index & 1)
+
+
+def boss_told(bot, info):
+    """an answer of `campaign state` while the bot is on a trip to the shop: a dead boss breaks its walk off (supplies_low)"""
+    if boss_won(getattr(bot, 'boss_ask', None) or {}, info):
+        bot.boss_dead = info
+
+
 async def town_trip(io, ex, state, t, shop, record, held=None):
-    """_town_trip, told to the stuck watch (progress_due)"""
-    trip = state['trip'] = {'spot': getattr(bot_of(io), 'last_pos', None), 'at': io.now(), 'done': False, 'back': None}
+    """_town_trip, told to the stuck watch (progress_due). O1343: from the way to a boss it asks for the act's record before it leaves and on the way: the boss may
+    have died to what was still on it. Then the trip ends there: BOSS_DEAD, state['boss_dead'] and the record in the row (walk_foot)"""
+    bot = bot_of(io)
+    if t.get('kind') == 'boss' and 'act_index' in t:
+        info = await io.helper('campaign state', 'campaign', ANSWER)
+        if boss_won(t, info):
+            return boss_over(bot, state, t, record, info, 'before the trip')
+        bot.boss_ask = t
+    trip = state['trip'] = {'spot': getattr(bot, 'last_pos', None), 'at': io.now(), 'done': False, 'back': None}
     try:
         how = await _town_trip(io, ex, state, t, shop, record, held)
+        info = getattr(bot, 'boss_dead', None)
     except BaseException:   # cut by a death, a relog or the watch: the bot goes on from elsewhere, without a trip
         state['trip'] = None
         raise
+    finally:
+        bot.boss_ask = bot.boss_dead = None
     trip['done'] = True
+    if info and io.alive():
+        return boss_over(bot, state, t, record, info, 'on the way')
     if trip_back(trip, getattr(bot_of(io), 'last_pos', None)):
         trip['back'] = io.now()
     return how
+
+
+def boss_over(bot, state, t, record, info, when):
+    record['boss_dead'] = when
+    state['boss_dead'] = t['key']
+    state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'bosses', 'step', 'kills', 'finished')}
+    trip_said(bot, '%s is dead by the record of the server, %s to the shop: the act is done' % (t.get('n') or t['key'], when))
+    return BOSS_DEAD
 
 
 async def _town_trip(io, ex, state, t, shop, record, held=None):
@@ -2698,6 +2740,8 @@ def supplies_low(io):
     """True while a level gate leg watches the mana potions (io.grind_watch = (held at the read, potion:mana tally then, floor)) and the
     bot holds under that floor (GRIND_POTION_FLOOR when none is given), or the health potions (io.grind_health_watch, the same form),
     or the bag has none of a watched kind: the engine found none (testers.py O823 set the kind to 0), or only the Everfull flask is left"""
+    if getattr(bot_of(io), 'boss_dead', None):   # O1343: no way to the shop is left to walk (town_trip)
+        return True
     trip = getattr(io, 'trip_watch', None)   # the walk to a hunt (approach_watch)
     if trip and trip():
         return True
@@ -3825,7 +3869,9 @@ async def walk_foot(io, ex, state, region):
                     how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
                 else:
                     how = await approach(io, ex, state, t, near, *leaving, supplies, flee_shop(region, t))
-        if how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
+        if state.pop('boss_dead', None) == t['key']:
+            how, credited, reached = 'foot', True, True   # O1343: the act was given while the bot was off to the shop (town_trip); it does not walk back
+        elif how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
             credit = supplies['credit'] = {}

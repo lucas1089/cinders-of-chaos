@@ -521,6 +521,17 @@ eq(_fb.own_read, (50, 5, 12, 3), 'and the count goes on from there')
 _fb.flask_at, _fb.helper['info'] = 0, {'potions': {'health': 266, 'mana': 268}}
 _fb.own_purse({'gold': 5, 'hp': 50, 'mp': 5})
 eq(_asked.count('!tester info'), 1, 'off the flask nothing is asked')
+# O1343: on a trip to the shop from the way to a boss: the act's record asked every 3 s, and the server's answer tells the walk
+_asked.clear()
+_fb.ask_boss(200)
+eq(_asked, [], 'no trip from a boss: nothing asked')
+_fb.boss_ask = {'kind': 'boss', 'key': 'act:ato1:boss', 'act_index': 1}
+_fb.ask_boss(200), _fb.ask_boss(202), _fb.ask_boss(203)
+eq(_asked, ['!tester campaign state'] * 2, 'at 200 and 203 s')
+for _bosses, _dead in ((1, False), (3, True)):
+    _fb.on_text('[tester-helper] campaign ' + json.dumps({'active': True, 'quests': True, 'acts': 3, 'bosses': _bosses, 'step': 1}))
+    eq((bool(getattr(_fb, 'boss_dead', None)), T.TWW.supplies_low(SimpleNamespace(bot=_fb))), (_dead, _dead), 'acts 3, bosses %d: the walk to the shop %s' % (_bosses, 'ends' if _dead else 'goes on'))
+_fb.boss_ask = _fb.boss_dead = None
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)

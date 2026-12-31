@@ -6173,6 +6173,65 @@ try:
 finally:
     W.OWN_GOLD[0] = False
 
+# O1343: the boss may die before the bot leaves for the shop or on the way there (local run of 2026-12-31: Grael died 127 s after the bot had turned back, the
+# act was done, and the bot walked on and died): the server's record of the act and of its boss ends the target, nothing else does
+class BossRoad(RoadHunt):
+    level = 86
+    def __init__(self, dies, record=(3, 3), mana=21):
+        super().__init__((41000, 41900, 7), mana, 60000, None, per_kill=1)
+        self.stock[7618], self.dies, self.record, self.purse_now, self.asked, self.rate = 96, dies, record, 60000, 0, 0.1
+
+    async def helper(self, command, kind, wait=4.0):
+        got = await super().helper(command, kind, wait)
+        return self.campaign(got) if command == 'campaign state' else got
+
+    def campaign(self, got):
+        self.asked += 1
+        acts, bosses = self.record if self.dies is not None and self.clock >= self.dies else (1, 1)
+        got.update(active=True, quests=True, acts=acts, bosses=bosses, step=1 if acts == 3 else 5, kills=0, finished=0)
+        return got
+
+    def drink(self, n):   # at every step of the walk, as the beat of testers.py does
+        super().drink(n)
+        if getattr(self, 'boss_ask', None):
+            W.boss_told(self, self.campaign({}))
+
+
+W.OWN_GOLD[0] = True
+try:
+    _bs = dict(_road[0], kind='boss', key='act:ato1:boss', act_index=1, step=5, n='Grael')
+    _bs.pop('patrol', None)
+    def boss_road(*a, **kw):
+        bot = BossRoad(*a, **kw)
+        row = road_walk(bot, [_bs])[0]
+        return bot, row, ((row['supplies'].get('approach') or {}).get('restocks') or [])
+    _shop_at = _bs.get('restock') or _bs['shop']
+    # before it leaves: it does not go at all
+    _bb, _r, _trips = boss_road(0)
+    eq((_r['result'], _r['reason'], len(_trips), 'after' in (_trips or [{}])[0]), ('ok', '', 1, False), 'dead before the way to the shop: done, nothing bought')
+    eq((_trips[0].get('boss_dead'), _bb.clock <= 12), ('before the trip', True), 'and not one step to the shop: %r s' % _bb.clock)
+    eq({k: _r['credit'][k] for k in ('acts', 'bosses')}, {'acts': 3, 'bosses': 3}, 'by the record of the server, kept in the row')
+    # on the way
+    _bb, _r, _trips = boss_road(30)
+    eq((_r['result'], len(_trips), _trips[0].get('boss_dead')), ('ok', 1, 'on the way'), 'dead on the way to the shop: done')
+    ok('after' not in _trips[0] and _bb.pos != (_shop_at['x'], _shop_at['y'], _shop_at['z']) and _bb.pos != (41000, 41900, 7) and _bb.clock < 60, 'it stops where it is: %r at %r s' % (_bb.pos, _bb.clock))
+    eq([getattr(_bb, k, None) for k in ('boss_ask', 'boss_dead')], [None, None], 'nobody asks after the trip')
+    # alive: to the shop and back as before
+    _bb, _r, _trips = boss_road(None)
+    ok(len(_trips) == 1 and _trips[0]['after'][1] >= 60 and 'boss_dead' not in _trips[0], 'the boss lives: it buys as before: %r' % (_trips,))
+    eq(_r['result'], 'fail', 'and the act is not done')
+    # half a record is none: level, gold, the act alone or the boss alone say nothing
+    for _rec in ((3, 1), (1, 3)):
+        _bb, _r, _trips = boss_road(30, _rec)
+        ok('boss_dead' not in _trips[0] and _trips[0].get('after'), 'acts %d, bosses %d: it goes on to the shop' % _rec)
+    _alive = {'active': True, 'quests': True, 'acts': 3, 'bosses': 3, 'step': 1}
+    eq([W.boss_won(_bs, v) for v in (_alive, None, {'err': 'x'}, dict(_alive, active=False), dict(_alive, quests=None), dict(_alive, bosses=None), dict(_alive, acts=7), dict(_alive, err='x'))],
+       [True] + [False] * 7, 'only a whole answer of the act counts')
+    eq([W.boss_won(dict(_bs, final=True), dict(_alive, finished=f)) for f in (0, 1)], [False, True], 'the last act asks for the end of the campaign too')
+    eq(W.boss_won(dict(_bs, kind='zone'), _alive), False, 'a hunt is no boss')
+finally:
+    W.OWN_GOLD[0] = False
+
 # the count of trips is one for the way and the hunt; an exhausted one leaves the walk alone
 _far = RoadHunt((40130, 41328, 7), 800, 10 ** 6, 60, per_kill=9)
 _rows = road_walk(_far, _road[:1])

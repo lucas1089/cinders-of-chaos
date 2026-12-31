@@ -3339,6 +3339,12 @@ class TesterBot(LT.Bot):
         if line:
             self.results.log(self, 'do', line)
 
+    def ask_boss(self, now):
+        """O1343: on a trip to the shop from the way to a boss: is the act done? (TWW.town_trip)"""
+        if getattr(self, 'boss_ask', None) and self.conn and now >= getattr(self, 'boss_ask_at', 0):
+            self.boss_ask_at = now + TWW.BOSS_ASK
+            self.say('!tester campaign state')
+
     def own_flask(self, now):
         """O1308: the helper names the potion to drink, the bought one while the bag holds any, else the Everfull: asked again when a line runs out"""
         lf = (getattr(self.args, 'ops', None) or {}).get('lootfilter')
@@ -3867,6 +3873,8 @@ class TesterBot(LT.Bot):
             self.helper[hk] = data
             if hk == 'purse':
                 self.own_purse(data)
+            elif hk == 'campaign':
+                TWW.boss_told(self, data)
             elif hk == 'count' and TWW.OWN_GOLD[0] and isinstance(data.get('purse'), dict):
                 self.own_unique(data['purse'].get('first'))
             if hk in ('town', 'camp'):
@@ -4389,6 +4397,8 @@ class TesterBot(LT.Bot):
             line = TC.time_push(self, now, self.falling_back, on > 0 or TC.hit_lately(now, self.hit_at, None), getattr(self, 'last_pos', None))
             if line:
                 self.results.log(self, 'do', line)
+        if story:
+            self.ask_boss(now)
         if story and TWW.OWN_GOLD[0]:
             self.own_flask(now)
         mark = max(heal_at[1], getattr(self, 'rest_potion', 0), potion_at)
