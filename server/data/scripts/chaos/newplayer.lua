@@ -193,8 +193,10 @@ function NP.giveWearable(player, force)
 			inbox = giveStack(player, container, e.id, e.count or 1) or inbox
 		end
 	end
+	local note
 	if ChaosPotions and ChaosPotions.giveAll then -- the Everfull health and mana potions (potions.lua)
-		ChaosPotions.giveAll(player, container)
+		local _, places = ChaosPotions.giveAll(player, container)
+		note = ChaosPotionsCore and ChaosPotionsCore.inboxNote and ChaosPotionsCore.inboxNote(places) -- O1314: where they really are
 	end
 	setS(player, "wear", os.time())
 	-- a Thief made with the kit has its second dagger: no later one-time grant (classes.lua grantOffhand)
@@ -205,8 +207,9 @@ function NP.giveWearable(player, force)
 	if NP.snapshotAddItems then
 		NP.snapshotAddItems(player)
 	end
-	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You are wearing the %s starter gear. Your Everfull potions are in your backpack.",
-		NP.vocationName(player:getVocation():getId())))
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, note and "You are wearing the %s starter gear."
+		or "You are wearing the %s starter gear. Your Everfull potions are in your backpack.", NP.vocationName(player:getVocation():getId()))
+		.. (note and Chaos.t(player, note) or ""))
 	return true, inbox
 end
 

@@ -191,9 +191,11 @@ function login.onLogin(player)
 		lastLogin = player:getLastLoginSaved()}) then
 		return true
 	end
-	if PT.giveAll(player) > 0 then
+	local given, places = PT.giveAll(player)
+	if given > 0 then
+		local note = K.inboxNote(places) -- O1314: a flask in the inbox is said
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player,
-			"You received an Everfull Health Potion and an Everfull Mana Potion. They never run out."))
+			"You received an Everfull Health Potion and an Everfull Mana Potion. They never run out.") .. (note and Chaos.t(player, note) or ""))
 	end
 	return true
 end
