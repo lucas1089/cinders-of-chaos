@@ -1175,7 +1175,7 @@ def boss_row(state, region, bot='', io=None):
     if t is None or t['key'] in state['done']:
         return False
     died = max(0, (getattr(bot_of(io), 'deaths_total', 0) or 0) - state.get('deaths_from', 0)) if io is not None else 0
-    row(state, t, 'ok', '', bot, extra=dict(route_report(state, bot), supplies=state.pop('pending_supplies', {}), credit=state['credit'].get(t['key']),
+    row(state, t, 'ok', '', bot, max(0, io.now() - state.get('target_at', io.now())) if io is not None else 0, extra=dict(route_report(state, bot), supplies=state.pop('pending_supplies', {}), credit=state['credit'].get(t['key']),
                                             deaths=died, reached=True))
     state.pop('boss_dead')
     return True
@@ -3562,7 +3562,7 @@ async def story_weapon(io, state, trip, a, gold, keep, slots=None):
     if row is None:
         w['result'] = 'gold'
         return a, gold
-    if not io.alive() or getattr(bot_of(io), 'boss_dead', None):
+    if not io.alive():
         return a, gold
     await io.sleep(TX.GAMBLE_GAP)
     got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
@@ -3658,7 +3658,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
                 before = None
                 trip['notes'].append('before purchase: ' + (why or 'missing worn slots'))
         for row in buys:
-            if not io.alive() or getattr(bot_of(io), 'boss_dead', None):
+            if not io.alive():
                 break
             await io.sleep(TX.GAMBLE_GAP)
             got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
@@ -3800,6 +3800,7 @@ async def walk_foot(io, ex, state, region):
         began = io.now()
         retries = state.get('foot_retries', 0)
         died0 = state['deaths_from'] = getattr(bot_of(io), 'deaths_total', 0) or 0
+        state['target_at'] = began
         supplies = {}
         if region['id'] == 'story':
             # A timer or a cancelled task can end the walk before row() runs.
@@ -6021,7 +6022,8 @@ def report_lines(state, server_errors=0):
         if v.get('start_set'):
             out.append('%s starts with the %s' % (b, kit_told(v['start_set'])[0]))
     for e in state.get('death_log') or []:
-        out.append('death of %s (level %s, %s): %s' % (e.get('bot'), e.get('level'), e.get('target'), TC.death_line(e)))
+        out.append('death of %s%s (level %s, %s%s): %s' % (e.get('bot'), ' at %s' % e['clock'] if e.get('clock') else '', e.get('level'), e.get('target'),
+                                                          ", after the act was done by the server's record" if e.get('after_act') else '', TC.death_line(e)))
     by = {}
     for r in state.get('rows') or []:
         b = by.setdefault(r['kind'], {'ok': 0, 'fail': 0, 'skip': 0})

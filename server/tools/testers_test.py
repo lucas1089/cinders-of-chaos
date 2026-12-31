@@ -4064,6 +4064,17 @@ try:
     _db.on_text(_LINE)
     eq((len(_st['death_log']), _st['death_log'][0]['source'], _st['death_log'][0]['near']), (1, 'server', 4), 'a late record fills the same entry')
     ok('death record: at 900,901,8' in _res.activity.getvalue(), 'and is logged')
+    # O1343: the hour and the place of every death, and whether the act was already done by the server's record
+    for _dead in (False, True):
+        _db, _st, _res = _dying()
+        if _dead:
+            _st['boss_dead'] = 'act:ato1:kill'
+        _db.on_death()
+        _db.on_text(_LINE)
+        _e = _st['death_log'][0]
+        ok(_re.fullmatch('[0-2][0-9]:[0-5][0-9]:[0-5][0-9]', _e.get('clock') or ''), 'the hour stays with a late record: %r' % (_e.get('clock'),))
+        _say = [l for l in T.TWW.report_lines(dict(T.TWW.new_state([], {}), death_log=[dict(_e, bot='X')])) if l.startswith('death of X')]
+        eq((len(_say), 'at %s' % _e.get('clock') in _say[0], '900,901,8' in _say[0], 'after the act was done' in _say[0]), (1, True, True, _dead), 'the report: %s' % _say)
     _db, _st, _res = _dying('foot')
     _db.on_text(_LINE)
     _db.on_death()

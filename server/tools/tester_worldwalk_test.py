@@ -6323,6 +6323,7 @@ try:
             _r = _st['rows'][-1]
             eq((_got, len(_st['rows']), _r['result'], _r['reason'], _r['deaths'], *[(_r.get('credit') or {}).get(k) for k in ('acts', 'bosses')], _st['done']),
                (_out, 1, 'ok', '', 1 + _prior, 3, 3, {_bs['key']: 'ok'}), 'told, then dead on the trip (%s): done, the death beside it' % _how)
+            ok(_r['secs'] > 0, 'with the time it took (%s): %r s' % (_how, _r['secs']))
             eq((len(_r.get('attempts') or []), _st.get('boss_dead')), (int(_prior), None), 'one row, the attempt before in it')
     _bb, _st, _rg, _got = late('before')
     eq((_st['rows'][-1]['result'], _st['rows'][-1]['reason'][:14], _st.get('credit')), ('fail', 'died in combat', None), 'dead with the boss alive: as before')

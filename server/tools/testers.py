@@ -1872,8 +1872,6 @@ class JourneyIO(CheckIO):
             # Match the trade names since client item ids can differ from server ids.
             loot = [i for i in bot.shop if i['sell'] > 0 and 'potion' not in str(i.get('name') or '').lower()]
             for item in loot[:TC.SELL_ITEMS]:
-                if getattr(bot, 'boss_dead', None):   # O1343: the act is done: no trade begins any more
-                    break
                 bot.conn.send(TC.sale_packet(item['id'], item['sub'], TC.SELL_AMOUNT))
                 await bot.conn.w.drain()
                 sold += 1
@@ -1886,7 +1884,7 @@ class JourneyIO(CheckIO):
                 if not item or not amount:
                     continue
                 # Each trade packet buys at most one stack.
-                while amount > 0 and self.alive() and not getattr(bot, 'boss_dead', None):
+                while amount > 0 and self.alive() and not getattr(bot, 'boss_dead', None):   # O1343: the act is done: no further order
                     batch = min(amount, 100)
                     if not await TC.paced_buy(bot, item['id'], item['sub'], batch, self.sleep):
                         break
@@ -3809,6 +3807,9 @@ class TesterBot(LT.Bot):
                 'onMe': None if foes is None else sum(1 for f in foes if f.get('onMe')), 'foes': None if foes is None else len(foes),
                 'by': sorted(by.values(), key=lambda r: (-r[2], r[0]))}
         entry = TC.death_entry(rec, view)
+        entry['clock'] = time.strftime('%H:%M:%S')
+        if view['target'] and mine['state'].get('boss_dead') == view['target']:   # O1343: told apart from a death that lost the act
+            entry['after_act'] = True
         log = mine['state'].setdefault('death_log', [])
         log.append(entry)
         del log[:-DEATH_LOG_KEEP]
