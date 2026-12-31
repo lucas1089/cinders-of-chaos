@@ -1636,6 +1636,8 @@ async def paced_buy(bot, item_id, sub, amount, sleep):
         await sleep(BUY_GAP)
         if not bot.buy_too_soon:
             return True
+        if getattr(bot, 'boss_dead', None):   # O1343: refused, and the act is done since: not asked again
+            break
     return False
 
 

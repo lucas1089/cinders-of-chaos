@@ -532,6 +532,23 @@ for _bosses, _dead in ((1, False), (3, True)):
     _fb.on_text('[tester-helper] campaign ' + json.dumps({'active': True, 'quests': True, 'acts': 3, 'bosses': _bosses, 'step': 1}))
     eq((bool(getattr(_fb, 'boss_dead', None)), T.TWW.supplies_low(SimpleNamespace(bot=_fb))), (_dead, _dead), 'acts 3, bosses %d: the walk to the shop %s' % (_bosses, 'ends' if _dead else 'goes on'))
 _fb.boss_ask = _fb.boss_dead = None
+
+
+# ... and in the open trade window: what was sent stays, nothing more is sent
+async def _counter_cut(told, refused=False):
+    out, bot = [], SimpleNamespace(boss_dead=None, conn=None, say=lambda *a: None, results=SimpleNamespace(keep=lambda k: None, count=lambda *a: None), buy_too_soon=False)
+    async def drain():
+        return None
+    bot.conn = SimpleNamespace(send=out.append, w=SimpleNamespace(drain=drain))
+    async def nap(s):
+        if s == 1.5:
+            bot.shop = [dict(id=1, sub=0, buy=50, sell=0, name='health potion'), dict(id=2, sub=0, buy=50, sell=0, name='mana potion')]
+        elif sum(1 for p in out if p[:1] == b'\x7a') == told:
+            bot.boss_dead, bot.buy_too_soon = {'acts': 3}, refused
+    io = SimpleNamespace(bot=bot, alive=lambda: True, sleep=nap)
+    await T.JourneyIO.shop_here(io, 'Veyra', (150, 150), ('health potion', 'mana potion'))
+    return sum(1 for p in out if p[:1] == b'\x7a')
+eq([asyncio.run(_counter_cut(n)) for n in (99, 1, 3)] + [asyncio.run(_counter_cut(1, True))], [4, 1, 3, 1], 'the act done with the window open: no further purchase, no refused one again')
 _sent, _fb.conn = [], SimpleNamespace(send=lambda b: _sent.append(b))   # the loot filter of a player who sells its loot, once
 _fb.args.ops = {'lootfilter': 41}
 _fb.own_flask(120)

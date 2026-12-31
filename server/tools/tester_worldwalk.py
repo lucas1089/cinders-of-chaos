@@ -1127,8 +1127,11 @@ def boss_won(t, info):
 
 def boss_told(bot, info):
     """an answer of `campaign state` while the bot is on a trip to the shop: a dead boss breaks its walk off (supplies_low)"""
-    if boss_won(getattr(bot, 'boss_ask', None) or {}, info):
+    if not getattr(bot, 'boss_dead', None) and boss_won(getattr(bot, 'boss_ask', None) or {}, info):
         bot.boss_dead = info
+        note = getattr(bot, 'boss_note', None)
+        if note:   # written down at once: a death or a cut later on the trip takes nothing of it (boss_row)
+            note(info)
 
 
 async def town_trip(io, ex, state, t, shop, record, held=None):
@@ -1139,19 +1142,19 @@ async def town_trip(io, ex, state, t, shop, record, held=None):
         info = await io.helper('campaign state', 'campaign', ANSWER)
         if boss_won(t, info):
             return boss_over(bot, state, t, record, info, 'before the trip')
-        bot.boss_ask = t
+        bot.boss_ask, bot.boss_note = t, lambda info: boss_over(bot, state, t, record, info, 'on the way')
     trip = state['trip'] = {'spot': getattr(bot, 'last_pos', None), 'at': io.now(), 'done': False, 'back': None}
     try:
         how = await _town_trip(io, ex, state, t, shop, record, held)
-        info = getattr(bot, 'boss_dead', None)
+        dead = getattr(bot, 'boss_dead', None)
     except BaseException:   # cut by a death, a relog or the watch: the bot goes on from elsewhere, without a trip
         state['trip'] = None
         raise
     finally:
-        bot.boss_ask = bot.boss_dead = None
+        bot.boss_ask = bot.boss_dead = bot.boss_note = None
     trip['done'] = True
-    if info and io.alive():
-        return boss_over(bot, state, t, record, info, 'on the way')
+    if dead:
+        return BOSS_DEAD
     if trip_back(trip, getattr(bot_of(io), 'last_pos', None)):
         trip['back'] = io.now()
     return how
@@ -1163,6 +1166,24 @@ def boss_over(bot, state, t, record, info, when):
     state.setdefault('credit', {})[t['key']] = {k: info.get(k) for k in ('acts', 'bosses', 'step', 'kills', 'finished')}
     trip_said(bot, '%s is dead by the record of the server, %s to the shop: the act is done' % (t.get('n') or t['key'], when))
     return BOSS_DEAD
+
+
+def boss_row(state, region, bot='', io=None):
+    """O1343: the row of a target whose boss was dead by the record (boss_over) when a death, the watch or the run's end cut its walk before walk_foot wrote it:
+    done, with the deaths beside it. -> True when it wrote one"""
+    t = next((t for t in region['targets'] if t['key'] == state.get('boss_dead')), None)
+    if t is None or t['key'] in state['done']:
+        return False
+    died = max(0, (getattr(bot_of(io), 'deaths_total', 0) or 0) - state.get('deaths_from', 0)) if io is not None else 0
+    row(state, t, 'ok', '', bot, extra=dict(route_report(state, bot), supplies=state.pop('pending_supplies', {}), credit=state['credit'].get(t['key']),
+                                            deaths=died, reached=True))
+    state.pop('boss_dead')
+    return True
+
+
+async def at_counter(io, name, **order):
+    """io.shop_here, and nothing at all once the act is done (O1343)"""
+    return None if getattr(bot_of(io), 'boss_dead', None) else await io.shop_here(name, **order)
 
 
 async def _town_trip(io, ex, state, t, shop, record, held=None):
@@ -1786,7 +1807,7 @@ async def own_potions(io, ex, state, shop, record):
         if how == 'foot' and io.alive():
             _, was = await stock('buyer')
             dear = list(getattr(bot, 'own_dear', None) or [])
-            sale = await io.shop_here(shop['buyer']['n'], order=(0, 0))
+            sale = await at_counter(io, shop['buyer']['n'], order=(0, 0))
             record['buyer_window'] = bool(sale and sale.get('window'))
             _, now = await stock('sale')
             if None not in (was, now):
@@ -1802,7 +1823,7 @@ async def own_potions(io, ex, state, shop, record):
     if how != 'foot':
         return 'apothecary ' + how
     held, gold = await stock('shop')
-    if held and io.alive():
+    if held and io.alive() and not getattr(bot, 'boss_dead', None):
         record['at_shop'] = record['after'] = held
         bag = record.get('shop_bag') or {}
         boss = OWN_BOSS[0] if str(state.get('current') or '').endswith(':boss') else 0
@@ -1816,9 +1837,9 @@ async def own_potions(io, ex, state, shop, record):
             weighed['cuts'] = weighed.get('cuts', 0) + 1
         try:
             for _ in range(OWN_TRIES):
-                if not any(order) or not bag.get('slots') or not io.alive():
+                if not any(order) or not bag.get('slots') or not io.alive() or getattr(bot, 'boss_dead', None):
                     break
-                result = await io.shop_here(shop['n'], order=order, names=(rows[0][2], rows[1][2]))
+                result = await at_counter(io, shop['n'], order=order, names=(rows[0][2], rows[1][2]))
                 record['window'] = bool(result and result.get('window'))
                 after, left = await stock('after')
                 if after:
@@ -3252,7 +3273,7 @@ async def camp_potions(io, ex, state, shop, record):
             return 'loot buyer ' + how
         if io.alive():
             await stock('buyer')
-            sale = await io.shop_here(buyer['n'], order=(0, 0))
+            sale = await at_counter(io, buyer['n'], order=(0, 0))
             record['buyer_window'] = bool(sale and sale.get('window'))
             await stock('sale')
     how = await npc_leg(io, ex, state, shop)
@@ -3260,7 +3281,7 @@ async def camp_potions(io, ex, state, shop, record):
         return 'apothecary ' + how
     # The walk back can consume potions too.
     held = await stock('shop')
-    if held and io.alive():
+    if held and io.alive() and not getattr(bot_of(io), 'boss_dead', None):
         record['at_shop'] = held
         health_goal, mana_target = bag_goal(shop, bot_of(io))   # O1340: the sale may have made room
         record['mana_target'] = mana_target
@@ -3315,7 +3336,7 @@ async def camp_potions(io, ex, state, shop, record):
         previous = 'shop'
         record['after'] = held
         if hp or mp:
-            result = await io.shop_here(shop['n'], order=(hp, mp), names=names)
+            result = await at_counter(io, shop['n'], order=(hp, mp), names=names)
             record['window'] = bool(result and result.get('window'))
             record['refill'] = record['after'] = await stock('refill')
             previous = 'refill'
@@ -3328,7 +3349,7 @@ async def camp_potions(io, ex, state, shop, record):
                 record['after'] = await stock(previous)
                 if record['after'] == record['refill'] and can_buy_mana(previous, mp, tier[1]) and io.alive():
                     record['retry_requested'] = (0, mp)
-                    retry = await io.shop_here(shop['n'], order=(0, mp), names=names)
+                    retry = await at_counter(io, shop['n'], order=(0, mp), names=names)
                     record['retry_window'] = bool(retry and retry.get('window'))
                     previous = 'retry'
                     record['retry'] = record['after'] = await stock(previous)
@@ -3344,7 +3365,7 @@ async def camp_potions(io, ex, state, shop, record):
                 break
             hp += amount
             record['requested'] = hp, mp
-            order = await io.shop_here(shop['n'], order=(amount, 0), names=names)
+            order = await at_counter(io, shop['n'], order=(amount, 0), names=names)
             stage = 'health%d' % (held[0] + amount)
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
@@ -3357,7 +3378,7 @@ async def camp_potions(io, ex, state, shop, record):
             hp += amount
             record['requested'] = hp, mp
             record['better_health'] = [row[2], amount]
-            order = await io.shop_here(shop['n'], order=(amount, 0), names=(row[2], names[1]))
+            order = await at_counter(io, shop['n'], order=(amount, 0), names=(row[2], names[1]))
             record['better'] = record['after'] = await stock('better')
             record['after_bag'] = record.get('better_bag', {})
             previous = 'better' if order and order.get('window') and delivered(held, record['after'], (amount, 0), amount * row[3],
@@ -3399,7 +3420,7 @@ async def camp_potions(io, ex, state, shop, record):
             record['requested'] = hp, mp
             record[stage + '_potion'] = reserve[2]
             before_bag = record.get(previous + '_bag')
-            order = await io.shop_here(shop['n'], order=(0, amount), names=(names[0], reserve[2]))
+            order = await at_counter(io, shop['n'], order=(0, amount), names=(names[0], reserve[2]))
             record[stage + '_window'] = bool(order and order.get('window'))
             record[stage] = record['after'] = await stock(stage)
             record['after_bag'] = record.get(stage + '_bag', {})
@@ -3541,7 +3562,7 @@ async def story_weapon(io, state, trip, a, gold, keep, slots=None):
     if row is None:
         w['result'] = 'gold'
         return a, gold
-    if not io.alive():
+    if not io.alive() or getattr(bot_of(io), 'boss_dead', None):
         return a, gold
     await io.sleep(TX.GAMBLE_GAP)
     got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
@@ -3637,7 +3658,7 @@ async def story_gear(io, ex, state, gambler, record, mana=100):
                 before = None
                 trip['notes'].append('before purchase: ' + (why or 'missing worn slots'))
         for row in buys:
-            if not io.alive():
+            if not io.alive() or getattr(bot_of(io), 'boss_dead', None):
                 break
             await io.sleep(TX.GAMBLE_GAP)
             got = await io.request('gamble', 'buy', {'i': row['i'], 'w': a.get('w'), 'id': row.get('id')}, ('state', 'result'), ANSWER)
@@ -3766,6 +3787,7 @@ async def walk_foot(io, ex, state, region):
     if hasattr(io, 'chase'):
         await io.chase(False)
     expected = tuple(region['start'])
+    woke = state['rows'][-1] if state.pop('credit_death', False) else None   # O1343: the row before this login: done, and the bot died after it
     if region.get('seals') and not state.get('travel'):
         state['travel'] = travel_state(region['seals'])
     for t in region['targets']:
@@ -3777,7 +3799,7 @@ async def walk_foot(io, ex, state, region):
         state['current'] = t['key']   # the stuck watch's target (story_walk)
         began = io.now()
         retries = state.get('foot_retries', 0)
-        died0 = getattr(bot_of(io), 'deaths_total', 0) or 0
+        died0 = state['deaths_from'] = getattr(bot_of(io), 'deaths_total', 0) or 0
         supplies = {}
         if region['id'] == 'story':
             # A timer or a cancelled task can end the walk before row() runs.
@@ -3806,8 +3828,8 @@ async def walk_foot(io, ex, state, region):
         trees = len(state.get('tree', []))
         if region['id'] == 'story':
             await story_tree(io, state)   # O1048
-        if start is not None and (start == expected or ((prior or not state['rows']) and start[2] == expected[2] and cheb(start, expected) <= 3)
-                                  or own_respawn(bot_of(io), prior, start)):
+        if start is not None and (start == expected or ((prior or woke or not state['rows']) and start[2] == expected[2] and cheb(start, expected) <= 3)
+                                  or own_respawn(bot_of(io), prior or woke, start)):
             how = 'foot'
             if prior:
                 shop = flee_shop(region, t) if after_flee else t.get('restock') or t.get('shop')
@@ -3869,9 +3891,7 @@ async def walk_foot(io, ex, state, region):
                     how = await npc_leg(io, ex, state, t, near)   # beside it, else within its talk radius (review of #826)
                 else:
                     how = await approach(io, ex, state, t, near, *leaving, supplies, flee_shop(region, t))
-        if state.pop('boss_dead', None) == t['key']:
-            how, credited, reached = 'foot', True, True   # O1343: the act was given while the bot was off to the shop (town_trip); it does not walk back
-        elif how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
+        if state.get('boss_dead') != t['key'] and how == 'foot' and region['id'] == 'story' and io.alive() and not fled_since(io, began) and not state['teleports']:
             if t['kind'] == 'npc':
                 await io.npc_hi(t['n'], TE.NPC_WAIT)
             credit = supplies['credit'] = {}
@@ -3886,14 +3906,19 @@ async def walk_foot(io, ex, state, region):
             if at and not arrived(t, at, goal, near):
                 # it kept its distance: back to the boss's spot. The act is won wherever it stands: a way that fails is noted, no failure
                 supplies['boss_return'] = {'from': list(at), 'how': await continuous_leg(io, ex, state, dict(t, kind='spot'), near)}
+        given = state.get('boss_dead') == t['key']
+        if given:   # O1343: the act was given while the bot was off to the shop (town_trip); it does not walk back, and what befell it since is told beside it
+            how, credited, reached = 'foot', True, True
         if region['id'] == 'story' and io.alive():
             supplies['arrival'] = await potion_stock(io, supplies, 'arrival')
         end = await where(io) if io.alive() else None
-        if run_ended(io):
+        if run_ended(io) and not given:
             state['walk_deaths'] = state.get('walk_deaths', 0) + max(0, (getattr(bot_of(io), 'deaths_total', 0) or 0) - died0)
             fold_walk(state, io, t)   # the retreats of a target the run's end cut off still count
             return  # the remaining targets are incomplete, not a path failure
-        if getattr(bot_of(io), 'died', False):
+        if given:
+            pass
+        elif getattr(bot_of(io), 'died', False):
             how = 'died in combat'
         elif last_resort(io):
             how = 'last-resort flee (%s)' % last_resort(io)
@@ -3915,6 +3940,8 @@ async def walk_foot(io, ex, state, region):
         if region['id'] == 'story':
             result.update(route_report(state, ex.name))
         state.pop('pending_supplies', None)
+        if given:
+            state.pop('boss_dead')
         if region['id'] == 'story' and io.alive():
             await xp_note(io, state)
         if region['id'] == 'story':
@@ -3926,6 +3953,9 @@ async def walk_foot(io, ex, state, region):
             finish_retry(state, result)
         fold_walk(state, io, t)
         if not ok:
+            break
+        if given and (getattr(bot_of(io), 'died', False) or not io.alive()):
+            state['credit_death'] = bool(died)   # the next login goes on with the next target (story_try)
             break
         expected = end
 
@@ -4225,6 +4255,9 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
         if outcome == 'failed' and retry_story(state, region, bot_of(io)) and not run_ended(io):
             state['retry_pending'] = True
             return 'recovering'
+        if outcome == 'ended' and state.get('credit_death') and not STAGED[0] and state.get('recoveries', 0) < STORY_RECOVERIES and not run_ended(io):
+            state['recoveries'] = state.get('recoveries', 0) + 1
+            return 'recovering'
         if outcome == 'failed' and retry_flee(state, region, bot_of(io)) and io.alive() and not run_ended(io):
             state['retry_pending'] = True
             return 'fled'
@@ -4232,6 +4265,7 @@ async def story_try(io, ex, state, region, stuck=STORY_STUCK, poll=30.0):
     finally:
         if not task.done():
             task.cancel()   # the bot's own task was cancelled (a death, the run's end): the walk goes with it
+        boss_row(state, region, getattr(ex, 'name', ''), io)
         prior = state.get('retry_row')
         if prior:
             if prior['key'] in state['done']:
@@ -4267,6 +4301,8 @@ async def _story_watch(io, ex, state, region, task, stuck, poll):
             t = next((t for t in region['targets'] if t['key'] == state.get('current')), None)
             if t is not None:
                 fold_walk(state, io, t)   # the cancelled walk_foot never folded the retreats of the target it stuck on
+            if boss_row(state, region, getattr(ex, 'name', ''), io):
+                return story_outcome(state, region)
             if t is not None and t['key'] not in state['done']:
                 name = getattr(ex, 'name', '')
                 extra = {'end': list(at) if at else None, 'step_events': dict(getattr(io, 'step_events', {})),

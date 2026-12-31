@@ -6229,6 +6229,122 @@ try:
        [True] + [False] * 7, 'only a whole answer of the act counts')
     eq([W.boss_won(dict(_bs, final=True), dict(_alive, finished=f)) for f in (0, 1)], [False, True], 'the last act asks for the end of the campaign too')
     eq(W.boss_won(dict(_bs, kind='zone'), _alive), False, 'a hunt is no boss')
+
+    # the answer comes while the bot stands at the counter: no order after it
+    class Counter(BossRoad):
+        told_at = None
+        async def helper(self, command, kind, wait=4.0):
+            got = await super().helper(command, kind, wait)
+            if kind == 'count' and getattr(self, 'boss_ask', None) and self.pos == (_shop_at['x'], _shop_at['y'], _shop_at['z']):
+                self.reads = getattr(self, 'reads', 0) + 1
+                if self.reads == self.told_at:
+                    self.dies = 0
+                    W.boss_told(self, self.campaign({}))
+            return got
+
+        async def shop_here(self, name, order, names=None):
+            self.orders = getattr(self, 'orders', []) + [(bool(getattr(self, 'boss_dead', None)), tuple(order))]
+            return await super().shop_here(name, order, names)
+
+    def counter(at, own):
+        W.OWN_GOLD[0] = own
+        bot = Counter(None)
+        bot.told_at = at
+        if own:
+            r = road_walk(bot, [_bs])[0]
+            return bot, r, r['supplies']['approach']['restocks']
+        saved, W.continuous_leg = W.continuous_leg, RoadHunt.walk   # the plain refill (camp_potions), the trip alone
+        state, trip = dict(W.new_state([], {}), gear_at=200), {}
+        try:
+            how = asyncio.run(W.town_trip(bot, bot, state, _bs, _shop_at, trip))
+        finally:
+            W.continuous_leg = saved
+        return bot, {'result': 'ok' if how == W.BOSS_DEAD and state['credit'][_bs['key']]['acts'] == 3 else how}, [trip]
+    for _own in (True, False):
+        _bb, _r, _trips = counter(1, _own)
+        eq((getattr(_bb, 'orders', []), _r['result'], _trips[0]['boss_dead'], 'requested' in _trips[0]), ([], 'ok', 'on the way', False), 'told while the bag was read at the shop: nothing ordered (own gold %s)' % _own)
+        _bb, _r, _trips = counter(None, _own)
+        ok(_bb.orders and not any(o[0] for o in _bb.orders), 'the boss lives: it orders: %r' % (_bb.orders,))
+        _all = len(_bb.orders)
+        _bb, _r, _trips = counter(2, _own)
+        eq((len(_bb.orders), _r['result'], _bb.gold < 60000), (1, 'ok', True), 'told after the first order (%d with the boss alive): that one is kept, no other' % _all)
+    W.OWN_GOLD[0] = True
+
+    # the answer came, then the bot dies on the same trip: by the walk's own end or by a cut of its task; the act stays, the death beside it
+    class Late(BossRoad):
+        died, deaths_total, how = False, 0, 'return'
+        def alive(self):
+            return not self.died
+
+        def drink(self, n):
+            self.steps = getattr(self, 'steps', 0) + 1 if getattr(self, 'boss_ask', None) else 0
+            if self.steps == 3 and self.how != 'before':
+                self.dies = 0
+            super().drink(n)
+            if self.how == 'before' and self.steps == 3 or getattr(self, 'boss_dead', None):
+                if self.how == 'stuck':
+                    self.clock += 10 ** 5
+                    raise asyncio.CancelledError()
+                self.died, self.deaths_total = True, 1
+                if self.how == 'cut':
+                    raise asyncio.CancelledError()
+
+    _late_next = dict(_road[0], key='act:ato2:kill:campos')
+    def late(how, targets=(_bs,), staged=None, prior=False):
+        bot, saved = Late(None), (W.continuous_leg, W.hunt_hold, W.story_tree, W.camp_supplies, W.recovery_dry)
+        async def supplies(io, *a):   # the refill after the login brings nothing: the trip comes on the way
+            return await saved[3](io, *a) if getattr(io, 'boss_ask', None) else 'foot'
+        bot.how = how
+        region = {'id': 'story', 'kind': 'act', 'name': 'Act I', 'start': bot.pos, 'targets': list(targets)}
+        state = dict(W.new_state([region], {}), gear_at=200)
+        if prior:
+            W.row(state, targets[0], 'fail', 'died in combat', 'Far', extra={'deaths': 1})
+            state['retry_pending'] = True
+        async def leg(io, ex, state, t, near):
+            how = await RoadHunt.walk(io, ex, state, t, near)
+            return 'gone' if io.died else how
+        async def no_tree(io, state):
+            return None
+        W.continuous_leg, W.hunt_hold, W.story_tree, W.STAGED[0] = leg, FarHunt.hold, no_tree, staged
+        W.camp_supplies, W.recovery_dry = supplies, lambda *a: None
+        out = None
+        try:
+            out = asyncio.run(W.story_walk(bot, bot, state, region))
+        except asyncio.CancelledError:
+            out = 'cut'
+            W.story_cut(state, region, 'Far', bot)
+        finally:
+            W.continuous_leg, W.hunt_hold, W.story_tree, W.camp_supplies, W.recovery_dry = saved
+            W.STAGED[0] = None
+        return bot, state, region, out
+    for _how, _out in (('return', 'done'), ('cut', 'cut')):
+        for _prior in (False, True):
+            _bb, _st, _rg, _got = late(_how, prior=_prior)
+            _r = _st['rows'][-1]
+            eq((_got, len(_st['rows']), _r['result'], _r['reason'], _r['deaths'], *[(_r.get('credit') or {}).get(k) for k in ('acts', 'bosses')], _st['done']),
+               (_out, 1, 'ok', '', 1 + _prior, 3, 3, {_bs['key']: 'ok'}), 'told, then dead on the trip (%s): done, the death beside it' % _how)
+            eq((len(_r.get('attempts') or []), _st.get('boss_dead')), (int(_prior), None), 'one row, the attempt before in it')
+    _bb, _st, _rg, _got = late('before')
+    eq((_st['rows'][-1]['result'], _st['rows'][-1]['reason'][:14], _st.get('credit')), ('fail', 'died in combat', None), 'dead with the boss alive: as before')
+    # a story of more acts goes on after the login, a staged one does not
+    _bb, _st, _rg, _got = late('return', (_bs, _late_next))
+    eq((_got, _st.get('recoveries'), [r['result'] for r in _st['rows']]), ('recovering', 1, ['ok']), 'the next act waits for the login')
+    _bb.died, _bb.home_spot, _bb.how = False, _bb.pos, 'alive'
+    _seen = []
+    async def _next_leg(io, ex, state, t, near):
+        _seen.append(t.get('key'))
+        return 'no path'
+    _saved = W.continuous_leg, W.story_tree
+    async def _no_tree(io, state):
+        return None
+    W.continuous_leg, W.story_tree = _next_leg, _no_tree
+    try:
+        asyncio.run(W.walk_foot(_bb, _bb, _st, _rg))
+    finally:
+        W.continuous_leg, W.story_tree = _saved
+    ok(_seen and [r['key'] for r in _st['rows']] == [_bs['key'], _late_next['key']] and 'unexpected' not in _st['rows'][-1]['reason'], 'it sets out for the next target from its temple: %r %r' % (_seen, _st['rows'][-1]['reason']))
+    _bb, _st, _rg, _got = late('return', (_bs, _late_next), 'poor')
+    eq((_got, _st.get('recoveries', 0)), ('ended', 0), 'a staged bot is not brought back')
 finally:
     W.OWN_GOLD[0] = False
 
