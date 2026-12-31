@@ -1391,6 +1391,15 @@ def own_move(held, gold, dry, now, line, level=None):
     return 'trip' if pays and (not dry or not dry.get('full') and (gold or 0) - (dry.get('gold') or 0) >= OWN_GAIN) else 'hunt'
 
 
+def own_paid(bot, held, dry, bar=None):
+    """O1341: True when own_move sends a bot under OWN_LOW to the shop for its gold alone (OWN_LOW doses paid, OWN_GAIN more than at the last visit), never for
+    the time gone by. The gold is the last read of the purse (testers.py own_flask, every 10 s). `bar`: the gold at a watch that led to no trip; OWN_GAIN more"""
+    gold, line = getattr(bot, 'purse_now', None), own_line(bot)
+    if gold is None or bar is not None and gold - bar < OWN_GAIN or held[line] >= OWN_LOW:
+        return False
+    return own_move(held, gold, dry, dry['at'] if dry else 0, line, getattr(bot, 'level', None)) == 'trip'
+
+
 def own_poor(bot, move, held, dry, now):
     """O1315: own_move's 'hunt' of a bot that is low and too poor for the shop, with no trip behind it whose time would count: 'trip' after OWN_RETRY of that"""
     if move != 'hunt' or dry or held[own_line(bot)] >= OWN_LOW:
@@ -1408,6 +1417,11 @@ def own_told(bot, told, gold=None):
     """one answer of the helper's T.purseTold: the balance and all that made it, of the same moment. The last one is the report's; never half of one and half of another"""
     if isinstance(told, dict) and not told.get('err'):
         bot.purse, bot.purse_now = told, told.get('gold', gold)
+        seen = bot.__dict__.setdefault('cache_seen', set())   # O1341: one line in the log for each payment, whichever read brings it first
+        for at, plus, left, level in (tuple(r) for r in told.get('cache') or []):
+            if (at, plus, left) not in seen:
+                seen.add((at, plus, left))
+                trip_said(bot, 'Embercache paid %d gold at %s, level %s: %d gold now' % (plus, time.strftime('%H:%M:%S', time.localtime(at)), level, left))
     elif gold is not None and not getattr(bot, 'purse', None):
         bot.purse_now = gold
 
@@ -1530,6 +1544,7 @@ def own_books(bot):
            'at': purse.get('at'), 'after_death': bool(getattr(bot, 'own_dead_read', False)), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
            'flasks': [list(r) for r in purse.get('flasks') or []], 'flask_odd': [list(r) for r in purse.get('flask_odd') or []], 'flask_ok': purse.get('flask_ok'), 'flask_why': purse.get('flask_why'),
            'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
+           'cache_at': [list(r) for r in purse['cache']] if 'cache' in purse else None,
            'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0),
            'came': [list(r) for r in purse.get('came') or []], 'broke': [dict(b) for b in getattr(bot, 'broke', None) or []]}
     auto, seen, npc_gold = 0, set(), {'sales': 0, 'potions': 0}
@@ -1562,6 +1577,16 @@ def own_books(bot):
     return out
 
 
+def cache_text(b):
+    """O1341: the payments of the Embercache behind its sum, each with its time; '' for a helper that tells none"""
+    rows = b.get('cache_at')
+    if rows is None or not b.get('cache'):
+        return ''
+    rest = b['cache'] - sum(r[1] for r in rows)
+    return ' (%s)' % '; '.join(['%d at %s, level %s, %d after it' % (plus, time.strftime('%H:%M:%S', time.localtime(at)), level, left) for at, plus, left, level in rows]
+                               + ['%d with no time' % rest] * bool(rest))
+
+
 def own_text(b):
     """own_books as the reports print it"""
     if b.get('missing'):
@@ -1576,9 +1601,9 @@ def own_text(b):
         ', '.join('%d %s to %s' % (n, line, src) for line, src, n in sorted(b.get('went') or [])) or 'none', ', '.join('%d %s' % (n, what) for what, n in sorted((b.get('gone') or {}).items())) or 'none',
         ', '.join('%s %d' % r for r in sorted((b.get('refused') or {}).items())) or 'none',
         b.get('flees') or 0, b.get('flees_noted') or 0, b.get('flees_skipped') or 0, ''.join('NOT PASSED on what a player has: %s. ' % w for w in own_faults({'own_gold': b})))
-    return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
+    return ('loot filter: %s; start %d, coins looted %d%s, loot sold %d, stage rewards %d, act reward %d, Embercache %d%s, goals %d, other income %d; potions %d (%d health, %d mana doses), gear %d, other costs %d; '
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). Everfull flasks carried: %s. %s. %sPieces sold for more than 5,000: %s. %s') % (
-        'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
+        'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], cache_text(b), b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
         ' (balance and ledger read together at %s%s)' % (time.strftime('%H:%M:%S', time.localtime(b['at'])), ', after the last death' if b.get('after_death') else '') if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + OWN_LIMIT + '. ' + cap_text(b.get('cap'), b.get('loot_left') or 0) + lock.strip())
@@ -1983,7 +2008,7 @@ def gear_near(t, state, bot, here, shop, left):
                 and left >= trip_need(trip_mana(here, shop, MANA_PER_TILE_WORST) or 0))
 
 
-def approach_watch(io, t, held, bag, state=None):
+def approach_watch(io, t, held, bag, state=None, bar=None):
     """the mana watch of the walk to a hunt: a call that is True once the bag read less the potions sent since is at trip_level where the bot
     stands. None when the way is not watched, or the bag is at that count already (a trip was just refused or blocked). Run 52009605195:
     the kills of Campos de Varn all came on the way there, 745 potions in 40 minutes with no watch armed and no bag read"""
@@ -1992,6 +2017,14 @@ def approach_watch(io, t, held, bag, state=None):
         line = own_line(bot)
         kind = ('potion:health', 'potion:mana')[line]
         mark = (getattr(bot, 'tally', None) or {}).get(kind, 0)
+        if held and shop and t['kind'] == 'boss' and held[line] < OWN_LOW and state is not None:
+            # O1341: too poor for the last order is not too poor for the whole way. Run 52969945485: the Mystic went on to Grael with 20 doses and 43 gold,
+            # drank them, got 122,128 gold on the road and died there with it, with no mana
+            def paid():
+                left = list(held)
+                left[line] = max(0, held[line] - ((getattr(bot, 'tally', None) or {}).get(kind, 0) - mark))
+                return own_paid(bot, left, state.get('dry'), bar)
+            return paid
         # O1326: the way to a boss too. In run 52743736441 it was not watched: the Mystic drank 98 mana potions on it and walked on with none
         if not held or not shop or t['kind'] not in ('zone', 'boss') or held[line] < OWN_LOW:
             return None
@@ -2022,13 +2055,13 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
     """the walk to a target with its potions watched (approach_watch, road_watch): it breaks off for the shop as a hunt does (far_trip through
     credit_supplies: one count of trips for the way and the hunt) or by road_trip, and starts again. No trip once the server has the step's
     kills: the walk ends, and the next departure decides. The bag is read only when a watch fires"""
-    started, asked = io.now(), None
+    started, asked, bar = io.now(), None, None
     shop = t.get('restock') or t.get('shop') or shop
     while True:
         check = bool(shop) and travel_check(state)   # the short live run walks its first road
         if not check and await seal_ride(io, ex, state, t) and held:
             held = await hunt_stock(io, {}, 'approach') or held   # drunk on the way to the seal
-        low, road = approach_watch(io, t, held, bag, state), road_watch(io, t, shop, held, asked, state)
+        low, road = approach_watch(io, t, held, bag, state, bar), road_watch(io, t, shop, held, asked, state)
         fired = []   # a watch that broke the walk off stays so: the fight may take the bag out of its range before the bag is read
 
         def watch():
@@ -2059,6 +2092,7 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
                 return how
             held = await hunt_stock(io, {}, 'approach') or held
             continue
+        poor = OWN_GOLD[0] and held and held[own_line(bot_of(io))] < OWN_LOW   # own_paid broke it off
         held, info = None, None   # the walk goes on unwatched unless the hunt's step is still open
         if hunt:
             state['gear_asked'] = state.get('gear_asked') or gear_near(t, state, bot_of(io), spot, town_shop(t.get('restock') or t.get('shop'), spot, state), math.inf)
@@ -2073,9 +2107,13 @@ async def approach(io, ex, state, t, near, held, bag, record, shop=None):
                 return how
             bag = None   # approach_watch: gold unknown, so the road's watch alone goes on
             continue
-        how, _, _ = await credit_supplies(io, ex, state, t, record.setdefault('approach', {}), state.get('dry'), here=pos(info.get('pos')) if info else None)
+        way = record.setdefault('approach', {})
+        trips = len(way.get('restocks') or [])
+        how, _, _ = await credit_supplies(io, ex, state, t, way, state.get('dry'), here=pos(info.get('pos')) if info else None)
         if how != 'foot':
             return how
+        if poor and len(way.get('restocks') or []) == trips:
+            bar = getattr(bot_of(io), 'purse_now', None)   # O1341: the bag itself said no: the same gold does not stop the walk again
         read = {}
         asked = held = await hunt_stock(io, read, 'approach')
         bag = read.get('approach_bag')
