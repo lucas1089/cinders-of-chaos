@@ -146,23 +146,30 @@ NAME_NEW = SAY_NEW.replace(
     '\t\t\tmessage = self:parseMessage(message, {[TAG_PLAYERNAME] = named:getName()})\n'
     '\t\tend\n'
     '\t\tif type(message) == "table" then\n')
-# the player for the farewell callbacks (O1337): (function, stock lines, new lines); looked for inside that function only, so the
-# same lines in a comment or in another function count for nothing
+# the player for the farewell callbacks (O1337): (function, stock lines, new lines); looked for in the code of that function only:
+# the same lines in another function, a comment or a string count for nothing
 BYE = [(func, head + 'if callback == nil or callback() then\n', head + 'if callback == nil or callback(cid) then\n') for func, head in (
     ('\tfunction NpcHandler:unGreet(cid)\n', '\t\tlocal callback = self:getCallback(CALLBACK_FAREWELL)\n\t\t'),
     ('\tfunction NpcHandler:onWalkAway(cid)\n', '\t\t\tlocal callback = self:getCallback(CALLBACK_CREATURE_DISAPPEAR)\n\t\t\t'))]
 
 
+LUA_NOT_CODE = re.compile(r'''--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
+
+
+def lua_code(text):
+    """the text with its comments and strings blanked, every other character at its place"""
+    return LUA_NOT_CODE.sub(lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+
+
 def patch_bye(text, func, old, new):
     """the text with the player in the callback of one farewell function, or None when that function is not the known one"""
-    if text.count(func) != 1:
+    code = lua_code(text)
+    start = code.find(func)
+    end = code.find('\n\tend\n', start)
+    if start < 0 or end < 0 or code.count(func) != 1 or code.count(old, start, end) + code.count(new, start, end) != 1:
         return None
-    start = text.index(func)
-    end = text.find('\n\tend\n', start)
-    body = text[start:end]
-    if end < 0 or body.count(old) + body.count(new) != 1:
-        return None
-    return text[:start] + body.replace(old, new) + text[end:]
+    at = code.find(old, start, end)
+    return text if at < 0 else text[:at] + new + text[at + len(old):]
 
 
 def patch_npchandler(text):

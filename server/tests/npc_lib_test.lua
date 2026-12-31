@@ -449,16 +449,25 @@ if SKIP.python("npc_lib_test.lua", "the patch checks") then
 	for _, func in ipairs({"unGreet", "onWalkAway"}) do -- the new lines in a note do not stand for the function that runs
 		local a = patched.handler:find("\tfunction NpcHandler:" .. func, 1, true)
 		local _, b = patched.handler:find("\n\tend\n", a, true)
-		local note = "--[[ a note\n" .. patched.handler:sub(patched.handler:find("\n", a, true) + 1, b) .. "]]\n"
-		local function runs(call)
-			return note .. patched.handler:sub(1, a - 1) .. patched.handler:sub(a, b):gsub("callback%(cid%)", call, 1) .. patched.handler:sub(b + 1)
+		local head = patched.handler:find("\n", a, true) -- the end of the function's first line
+		local lines = patched.handler:sub(head + 1, b)
+		local dashed = "\t--" .. lines:gsub("\n(.)", "\n\t--%1")
+		for where, note in pairs({["block note"] = "--[[ a note\n" .. lines .. "]]\n", ["levelled note"] = "\t--[=[ a note ]]\n" .. lines .. "]=]\n",
+				["line notes"] = dashed, ["string"] = "local _ = [==[\n" .. lines .. "]==]\n"}) do
+			for _, inside in ipairs({false, true}) do -- before the whole file, and as the first lines of the function itself
+				local what = func .. ", " .. where .. (inside and " inside it" or " outside")
+				local function runs(call)
+					local body = lines:gsub("callback%(cid%)", call, 1)
+					return (inside and "" or note) .. patched.handler:sub(1, head) .. (inside and note or "") .. body .. patched.handler:sub(b + 1)
+				end
+				local noted, notedStatus = runPython("patch_npchandler", runs("callback(nil)"))
+				ok(notedStatus:find("unexpected", 1, true) ~= nil and noted == runs("callback(nil)"), what .. ": does not hide other lines: " .. notedStatus)
+				noted, notedStatus = runPython("patch_npchandler", runs("callback()"))
+				ok(notedStatus == "patched" and noted == runs("callback(cid)"), what .. ": nor the stock ones: " .. notedStatus)
+				noted, notedStatus = runPython("patch_npchandler", runs("callback(cid)"))
+				ok(notedStatus == "already" and noted == runs("callback(cid)"), what .. ": patched stays: " .. notedStatus)
+			end
 		end
-		local noted, notedStatus = runPython("patch_npchandler", runs("callback(nil)"))
-		ok(notedStatus:find("unexpected", 1, true) ~= nil and noted == runs("callback(nil)"), func .. ": a note does not hide other lines: " .. notedStatus)
-		noted, notedStatus = runPython("patch_npchandler", runs("callback()"))
-		ok(notedStatus == "patched" and noted == runs("callback(cid)"), func .. ": nor the stock ones: " .. notedStatus)
-		noted, notedStatus = runPython("patch_npchandler", runs("callback(cid)"))
-		ok(notedStatus == "already" and noted == runs("callback(cid)"), func .. ": patched stays: " .. notedStatus)
 	end
 	assert(load(patched.handler))()
 
