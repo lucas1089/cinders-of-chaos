@@ -850,6 +850,27 @@ do
 			check(#t.worn == 1 and t.worn[1][1] == 23719 and t.worn[1][2] == "wand" and t.wore[1][1] == 8819, "own gold: the gear of the start and of the read, no backpack")
 			own.getSlotItem, T.purse["Tester Own"].wore = look, p
 		end
+		for i, name in ipairs({"poor", "stocked", "geared"}) do -- O1343: a staged bot through its login: the walk opens once, before its first kill
+			env.LT_STAGED = name
+			local stage, who, ran = T.stage, "Tester Sg" .. ("abc"):sub(i, i), 0
+			local b = newbie(268439920 + i, who)
+			b.getItemCount = function() return 0 end
+			T.stage = function(_, _, S) return {}, not S.kit and {id = 23719, name = "Cinder-Wick Wand", worn = true} or nil, S.kit and {act = 2, rows = {}} or nil end
+			events.TesterHelperLogin.onLogin(b)
+			T.stage = stage
+			local real = T.commands.campaign
+			T.commands.campaign = function() ran = ran + 1 end
+			talks["!tester"].onSay(b, "!tester", "campaign act 1 #1")
+			eq(ran, 1, "staged " .. name .. ": `campaign act 1` opens the walk")
+			T.purse[who].first = T.purse[who].first or {}
+			T.countKill(b, T.purse[who])
+			talks["!tester"].onSay(b, "!tester", "campaign act 1 #2")
+			eq(ran, 1, "staged " .. name .. ": and is refused after the first kill")
+			T.commands.campaign = real
+			events.TesterHelperLogout.onLogout(b)
+			T.purse[who] = nil
+		end
+		env.LT_STAGED = nil
 		eq(#told.by, 0, "own gold: the start is no income")
 		eq(T.supply["Tester Own"].health, 0, "own gold: the supply says so")
 		Player.setBankBalance(own, 5900); Player.setBankBalance(own, 5850); Player.addMoney(own, 7); Player.removeMoney(own, 3)

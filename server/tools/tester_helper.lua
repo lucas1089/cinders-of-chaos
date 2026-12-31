@@ -1024,7 +1024,7 @@ function talk.onSay(player, words, param)
 	end
 	if H.ownGold() then -- O1311: the one lock of a run on its own gold
 		local p = T.purse[player:getName()]
-		local allowed, why = H.ownGoldAllows(cmd, arg, p ~= nil and p.kills > H.PROLOGUE_KILLS)
+		local allowed, why = H.ownGoldAllows(cmd, arg, p ~= nil and p.kills > p.began)
 		if p and cmd == "town" then
 			p.flees = p.flees + (allowed and 1 or 0)
 		end
@@ -5765,7 +5765,7 @@ function T.purseOpen(player)
 	local name = player:getName()
 	T.ledgers[name] = {rows = {}}
 	T.wrapGold(rawget(_G, "Player"))
-	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS, wore = T.wornNow(player),
+	T.purse[name] = {start = player:getMoney() + player:getBankBalance(), flask = {health = 0, mana = 0}, bought = {health = 0, mana = 0}, at = os.time(), kills = H.PROLOGUE_KILLS, began = H.PROLOGUE_KILLS, wore = T.wornNow(player),
 		flees = 0, refused = {}, odd = {}, came = {health = {}, mana = {}}, went = {health = {}, mana = {}}, blind = {health = 0, mana = 0}, gone = {}, drinkers = {}}
 	T.wrapPotions({Player = rawget(_G, "Player"), Container = rawget(_G, "Container"), Item = rawget(_G, "Item")})
 	T.unsourced(player, T.purse[name])
@@ -6183,7 +6183,7 @@ local function supplies(player)
 	end
 	if staged and supply.weapon and supply.weapon.worn then -- counted as given: T.countKill gives no second one
 		local p = T.purse[player:getName()]
-		p.kills, p.first = 150, {id = supply.weapon.id, name = supply.weapon.name, atk = supply.weapon.atk, worn = true, kill = 150, secs = 0, level = player:getLevel()}
+		p.kills, p.began, p.first = 150, 150, {id = supply.weapon.id, name = supply.weapon.name, atk = supply.weapon.atk, worn = true, kill = 150, secs = 0, level = player:getLevel()}
 	end
 	player:setStorageValue(STORE + 1, 1)
 end
