@@ -615,6 +615,15 @@ function T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped)
 	return true
 end
 
+-- O1339: the state of an opening ends with it, whatever came of it: `before` is back, an error goes on as it was, every answer is handed on
+local function opened(before, ok, ...)
+	T.opening = before
+	if not ok then
+		error((...), 0)
+	end
+	return ...
+end
+
 function T.open(cid, list, spec, style, npcHandler)
 	style = T.STYLES[style]
 	if not style or (spec and not (spec.item or (spec.storage and spec.name))) then
@@ -638,12 +647,11 @@ function T.open(cid, list, spec, style, npcHandler)
 			return done
 		end
 	end
+	local before = T.opening
 	T.opening = spec -- the receipts of the window name what was paid in this currency (chaos_shop_keep.lua)
-	local opened = openShopWindow(cid, list,
+	return opened(before, pcall(openShopWindow, cid, list,
 		buys and trade(function(player, id, _, amount, ignoreCap, inBackpacks) return T.buy(player, goods, spec, style, id, amount, ignoreCap, inBackpacks, npcHandler) end) or nil,
-		sells and trade(function(player, id, subType, amount, ignoreEquipped) return T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped) end) or nil)
-	T.opening = nil
-	return opened
+		sells and trade(function(player, id, subType, amount, ignoreEquipped) return T.sell(player, goods, spec, style, id, amount, subType, ignoreEquipped) end) or nil))
 end
 
 return T
