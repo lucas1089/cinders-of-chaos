@@ -2,7 +2,7 @@
 -- The cards (proper-case name, price, weight, owned count, category), the search / category / sort rules, how many
 -- of an item the player can buy or sell and why not more, the total and what is left after, the "Sell all" preview, the
 -- ignore list of the quick sale, the sale queue (one packet of at most 100 at a time, the next one only after the
--- server's player goods say the last one went through) and the session that owns the delayed work of one shop.
+-- server confirms the last one went through) and the session that owns the delayed work of one shop.
 TradeModel = {}
 local M = TradeModel
 
@@ -345,12 +345,21 @@ function M.newSession(schedule, cancel)
   return s
 end
 
--- Sells the entries one packet at a time. The player goods the server sends after a sale are the only
--- acknowledgment; the timer is a failure timeout, never permission to send more. options = {isValid, quantity(entry),
--- money(), sell(entry, amount), schedule(fn, ms), cancel(event), onFinish(sold, proceeds), onError(message),
--- capped(entry)}.
+-- A shop with saleSupport sends a saleResult after its Lua handler commits, then final player goods. An older
+-- shop confirms through matching player goods alone. The timer is a failure timeout for either path.
 M.QUEUE_TIMEOUT = 5000
 M.QUEUE_MAX_PACKETS = 1000
+
+local function whole(value, max)
+  return type(value) == 'number' and value >= 0 and value <= max and value == math.floor(value)
+end
+
+function M.matchesSaleResult(result, item, requested)
+  if type(result) ~= 'table' or result.item ~= item or result.requested ~= requested then return false end
+  local sold, kept, paid = result.sold, result.kept, result.paid
+  return whole(sold, requested) and whole(kept, requested - sold) and whole(paid, 9007199254740991)
+    and (sold > 0 or paid == 0)
+end
 
 function M.newQueue(options)
   local q = { options = options, entries = {}, index = 1, sold = 0, proceeds = 0, packets = 0 }
@@ -405,9 +414,30 @@ function M.newQueue(options)
     end, M.QUEUE_TIMEOUT)
     self.options.sell(entry, amount)
   end
+  local function complete(self, sold, proceeds)
+    self.options.cancel(self.timeout)
+    self.timeout = nil
+    self.pending = nil
+    self.sold = self.sold + sold
+    self.proceeds = self.proceeds + proceeds
+    self.options.schedule(function() self:advance() end, 0)
+  end
+  function q:onSaleResult(result)
+    local p = self.pending
+    if not self.options.saleSupport or not self.active or not p or p.receipt or not self.options.isValid()
+        or not M.matchesSaleResult(result, p.entry.cid, p.amount) then return end
+    p.receipt = { sold = result.sold, paid = result.paid }
+  end
   function q:onGoods()
     local pending = self.pending
     if not self.active or not pending or not self.options.isValid() then return end
+    if self.options.saleSupport then
+      local receipt = pending.receipt
+      if not receipt then return end -- goods produced while the NPC removes items
+      if receipt.sold < pending.amount then self.index = self.index + 1 end
+      complete(self, receipt.sold, receipt.paid)
+      return
+    end
     local quantity = self.options.quantity(pending.entry)
     local proceeds = self.options.money() - pending.money
     -- the packet caps an item's count at 255: a sale can leave the capped count as it was, but the price is credited
@@ -416,12 +446,7 @@ function M.newQueue(options)
     if proceeds ~= pending.entry.price * pending.amount or not countMatches then
       return -- an unrelated inventory or money update is no acknowledgment
     end
-    self.options.cancel(self.timeout)
-    self.timeout = nil
-    self.pending = nil
-    self.sold = self.sold + pending.amount
-    self.proceeds = self.proceeds + proceeds
-    self.options.schedule(function() self:advance() end, 0)
+    complete(self, pending.amount, proceeds)
   end
   return q
 end

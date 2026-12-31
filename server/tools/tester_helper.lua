@@ -188,7 +188,7 @@ local TRADERS = {"Material Broker", "Loot Buyer", "Wandering Merchant"}
 
 -- chaos-ctl.sh reads this line: a server that still runs an older copy (no "v" or another number in its "running" line)
 -- counts as "helper not loaded", so `testers start` restarts it. Raise it with every change of the helper files.
-HELPER_VERSION = 106
+HELPER_VERSION = 107
 TesterHelper = TesterHelper or {ids = {}, step = 0, hits = {}, loginAt = {}}
 local T = TesterHelper
 T.hits, T.loginAt, T.guard = T.hits or {}, T.loginAt or {}, T.guard or {} -- a reload keeps the table of an older version
@@ -1092,7 +1092,7 @@ end
 -- potions only, about 850 mana each against about 800 damage a second, and ran out in 9 to 135 minutes); -> the stacks really added
 -- (a full backpack refuses them: ltww6 counted 166 "topped" restocks that put nothing in) and the stacks refused
 local function topUp(player)
-	if H.riftCombatOnly() then
+	if H.riftCombatOnly() or H.realCap() then -- O1340: every `bag` ends here
 		return 0, 0
 	end
 	pcall(giveFlasks, player, true)

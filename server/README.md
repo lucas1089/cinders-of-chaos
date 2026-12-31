@@ -477,7 +477,9 @@ server/
    (Sevias's dead rats), the delayed lines of a long reply stop when the player logs out. `NpcHandler:say` fills
    `|PLAYERNAME|` too (O1336): 35 scripts say such a line from their own callback, and the player read the tag; it is the
    `parseMessage` of the greetings, run once on what is said, so a pt-BR text (picked before) has its name as well, and a
-   server patched before gets only this part. An NPC whose `script="..."` names its
+   server patched before gets only this part. `unGreet` and `onWalkAway` give their callback the player (O1337): the one of
+   `ChaosI18n.npcMessages` picks the language by it, and a pt-BR player read the farewell in English; the talk of a generated
+   world's NPCs (`world_npc.lua`) picks it there too, not only at the greeting. An NPC whose `script="..."` names its
    file in another letter case (the base `Addoner.xml` asks for `addoner.lua`, the file is `Addoner.lua`: fine on Windows,
    "Can not load script" twice at every Linux start) gets the file's real name. In `npc/scripts/*.lua` every `<`, `>`, `<=`
    or `>=` comparison of `talkState[NAME]` reads `(talkState[NAME] or 0)`: a player with no talk state yet raised
@@ -784,7 +786,7 @@ collision check") and be added here.
 | 110 | `stash` | `stash.lua` | `game_stash` | also Find my item (`make` "Find", O412) |
 | 111 | `depotTabs` | none (retired, O316) | none (`game_depottabs` deleted) | reserved: nothing sends or reads it, no new opcode takes it |
 | 112 | `walkRules` | `freestep.lua`, `freestep_core.lua` | `game_walkrules` | server -> client `state {d = 1 \| 0}` (a player's diagonal step costs a straight one, config `playerDiagonalSameStep`), at login, on hello, on a change; client -> server `hello` (O1005, see "Freestep (O1004)") |
-| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)") |
+| 113 | `npcCurrency` | `item_tooltip.lua` (the `tip` requests), `data/lib/chaos_npc_currency.lua` (run by the base NPC scripts of a custom currency, `tools/patch_npc_currency.py`) | `game_npctradewindow` | server -> client, JSON `{action = "currency", data = {code, name, item?, amount, again?}}`: the currency of the shop that opens next, and its balance after each purchase and sale ("NPC currencies"); client -> server `tip` `{cid, name}` and the answer `tip` `{cid, name, tip or false}` from `item_tooltip.lua` ("Item tooltips in the NPC shop (O1242)"); server -> client `saleSupport` `{version = 1}` before a shop that buys opens and `saleResult` `{item, requested, sold, kept, paid}` after each sale, from `data/lib/chaos_shop_keep.lua` ("Common shops keep rare items (O1328)") |
 | 114 | `weather` | `weather.lua`, `weather_core.lua` | `game_chaosweather` | server -> client `set {k = "rain" / "none", i = 1..3, f = fade ms, a = "embers" / "motes" / "dust" (optional, O226), m = "ice" / "swamp" / "desert" / "fire" / "crypt" (optional, O234), s = the biome sound "crypt" / "cave" / "forest" / "swamp" / "desert" / "snow" / "lava" / "sky" / "town" / "shore" (optional, O891, read by `game_chaosambience`)}`, client -> server `hello` (see "Weather on the client (O208)", "Ambient particles (O226)", "Area colour mood (O234)") |
 | 115 | `unlocks` | `unlocks.lua`, `unlocks_core.lua`, `unlocks_config.lua` | `client_chaos_topbar` | server -> client `state {entries = [{key, level, menu, act?}], unlocked = [key], seen = [key], next? = {key, level, act?}, all? = true}` (login, `hello`, every level change; `act`: the act of the story that opens it, O1192) and `new {key, level, menu, title, why = [line1, line2]}` (one entry just unlocked, one per 75 s); client -> server `hello` and `seen {key}` (see "The top menu reveals systems by level (O259)") |
 | 116 | `everfull` | `potions_helper.lua`, `data/lib/chaos_potions.lua`, `potions_core.lua` | `game_helperrotation` | server -> client `held {v = 1, health? = {look, tier, level, line, ready}, mana? = {...}}` (the Everfull each slot carries, by its client look; at login, after an upgrade and when it changes, checked every 3 s), client -> server `sync` (see "Potions", "The helper and the tiers (O246)") |
@@ -12636,6 +12638,20 @@ The prologue and Act I are unchanged. **Results of Acts II to VI from before O13
 | VI | Mystic | legs | glacier kilt (7896) | 40 | Krulmash (Act V) |
 | VI | Mystic | boots | golden boots (2646) | any | Hellhunter Pyrarch (Act V) |
 
+**Acts II to VI with the capacity of a player (O1340).** `-f real_cap=30` (empty by default: off; Acts II to VI only; `LT_REAL_CAP=30`, `testers.py setup | run --real-cap 30`, TEST ONLY).
+The bots have the class's capacity at their level (`start_cap`, as O1327) in place of the 17,970 oz, and the goal of a refill is the potions that fit: the number is the percent of the
+whole capacity a refill leaves free for loot (0 to 90, usual 30). The usual goals stay the most a refill buys. A shield bot keeps 50 health potions and gives the rest of the room to mana;
+the other classes cut both lines alike (`potion_room`, `fit_goal`). The budget is weight, not doses: every order of the trip counts with the free capacity less that share, by the kinds the
+bot holds and buys (`potion_stock`); before the server told the capacity nothing is bought. When the weight cut the goal, the loot is sold at the Loot Buyer before the counter and the goal is counted again.
+A hunt goes to town at half of the last goal when that is under the usual mark (`low_marks`), so a small refill does not send the bot back at once, and never under
+`POTION_RESERVE`. When no potion fits, the trip counts as a failed purchase (`no_room`): the step ends as for potions out, and another trip is made only 300 s later and when the gold, the level, the free
+capacity or the load changed since (`load_seen`), three such refills in all. The report counts them.
+The helper tops nothing up in such a run (`H.realCap`, v107: every `!tester bag` ends in `topUp`), and the rest after a flee no longer asks for it.
+The matrix refuses `real_cap` with act 0 or 1 or with `own_gold` before any job starts, and `testers.py run` refuses it with `--story-end` 0 or 1
+and with bots the set-up did not make with `--story-act 2..6 --real-cap` (`roster_fault`); such bots do not run without it either. The report's `test potions` line tells, in every run, the starter kit's 100 health and 100 mana potions as test potions, and that the helper tops them up for nothing where it still does.
+**The gold stays test gold**, so such a run says nothing about what a player can pay. The report says whether the option was on, the free
+percent, the last goal and the capacity (`real capacity of ...`), and that the gold is test gold.
+
 **Act I on its own gold (O1308).** `-f own_gold=true` (off by default, Act I only; `LT_OWN_GOLD=1`, `testers.py setup | run --own-gold`, helper v105, TEST ONLY).
 Every other run gives an Act I bot 81,725 gold and 200 potions that no player has. With the option it starts with 5,300 gold and no bought potion:
 
@@ -12689,6 +12705,9 @@ the player's starting gold, and test gold what the helper adds: 0.
 - **No statement, no pass (O1311).** A run on its own gold fails when a bot's helper never told its purse (`extrato ausente`), told half of it (`OWN_NEEDS`), or did not answer the last
   read before the logout (`own_last`). That request carries a number (`#N`), and only the answer with the same number is the last read: a periodic answer
   still under way is dropped. A bot that died or lost its connection at the end has no last read.
+- **The last read of a dead bot (O1325).** A run that ends while a bot is dead logs it in once more (`own_after_death`, 3 tries), asks for the purse and logs
+  out. It sends no other command, so it gets, drinks and buys nothing. A read that is half a
+  statement or could not count the flasks is asked for again within the same tries; what it proved (potions, gold or a flask from nowhere) stays in the report. The report then says "read together at ..., after the last death".
 - **The last-resort flee (O1311).** No player has that teleport. `-f own_flee=act` (`LT_OWN_FLEE`, `testers.py run --own-flee`; the default of the scripts, while the campaign matrix sends `note`) does it, and the bot "finished with an emergency exit":
   the run is a FAIL and the bot does not count as through. `note` writes it down, does not do it, and the bot fights on; the helper refuses it too.
 - **Loot filter.** It stays as the game gives it to a new player: coins to the bank, orbs and materials to the backpack, the rest in the corpse. So the only thing to sell is
@@ -15105,7 +15124,7 @@ Bugs found by the bots and fixed:
   no answer (a FAIL "the rules were put back and the window shows None"). The check waits half a second.
 - **A tester's capacity** (`testers.py setup`): every bot was made with `cap` 3000; each death takes a level and the class's `gaincap` (20 to 25), so a bot made at level 1000
   had a capacity of 0 after 150 deaths and "You do not have enough capacity" for a 20 gold sickle (`gather_walk` FAIL "bought and the backpack holds no tool"). The cap is
-  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. Only a run on its own gold has a player's (O1327).
+  17970 + `gaincap` x (level - 8) now. That is not a player's: a Mystic of level 8 has 470. A player's is in a run on its own gold (O1327) and with `real_cap` (O1340).
 - **No arrival tile for the waystone maps** (`waystone_tiers_config.lua` `arrivals` was empty): `wsmap_walk` said SKIP for every bot. The twelve tiles are read from the base map
   (`audit_waystone_maps.py BASE --arrivals`) and committed.
 - `rift_walk` closes a rift the coverage layer left the bot in (a person walks out of a rift he does not play); the arena, tales and broker SKIPs say what the bot heard / saw.
@@ -15892,6 +15911,7 @@ base map's coordinates (`chaos_poi.lua`, the first spawn file), so no bot stood 
 - **No place.** `setup` and `run` stop and name the level. They check every level of `--levels`, whatever the count.
 - On the world of winpkg-172: 460 places for level 100, 1,338 for 300, 2,060 for 600 and 530 for 1000.
 - The base map is as before, held by `tools/loadtest_test.py`.
+- **Host trial load runner (`server/tools/host_trial_load.sh`, O1338).** Refuses any `CHAOS_DB_HOST` other than `127.0.0.1` and verifies `SELECT @@datadir` matches `$PKG/database` before any `DELETE`, `setup`, Lua copy, or `config.lua` edit (including `--cleanup-only`). When the package ships its own `mariadb/bin/mariadb` client, the `mysql` shim passes `--skip-ssl` after `--defaults-extra-file` if supported (read without piping to `grep -q`); older clients and environments using a system `mysql` stay unchanged. Installs the full cleanup trap before copying Lua or editing `config.lua`, continues every cleanup step on error, always removes the temporary shim, and propagates cleanup failures without hiding the test exit code. Without `--classes`, a missing `data/chaos_poi.lua` (campaign-world packages) fails before touching `config.lua` and directs the caller to `--classes`. Tests: `server/tools/host_trial_test.py`.
 
 ### Load rehearsal check in CI (B5)
 
@@ -40239,11 +40259,43 @@ purchase and a sale. They now open their window with `ChaosShopTrade.open(cid, l
   tool reads the style from the old functions. Of an item listed twice the last row counts, as before. Prices and lists do not change.
 - **Order.** After `npcgold` and `npccurrency`, which writes the currency of a window into the script. The tool reads all scripts first. When
   one is not as expected (no currency yet, other words, trade functions of its own), it is named and nothing is written.
+- **The state of an opening** (O1339) is cleared when the opening ends, also after an error. The error goes on with its own message.
 - **A new NPC script** with its own window uses `ChaosShopTrade.open`. The install step and CI (`patch_shop_trade.py --check`) fail on a
   script that passes trade functions of its own to `openShopWindow`.
 - **Left alone.** Grizzly Adams opens a window without any trade function: nothing can be bought or sold there.
 
 Test: `tools/patch_shop_trade_test.py`.
+
+### Common shops keep rare items (O1328) (`data/lib/chaos_shop_keep.lua`, `tools/patch_shop_keep.py`, install step `shopkeep`)
+
+The stock sale takes copies by item id, whichever comes first in the bags, and pays the plain price for all. A Rare sword sold beside a
+plain one was gone for the price of a plain sword. Owner, 2026-12-30: the common NPC shops keep such an item with the player and say so.
+
+- **What stays.** Rarity Magic or above (`ChaosRarity.rank` 3 on, an old id as the rarity it became) and every unique. The item is not
+  moved nor changed. Common and Uncommon copies of the same sale are sold. A bag with a kept item inside stays too. Locked items stay as before.
+- **Where.** Every sale that pays gold: the trade window (`ShopModule:callbackOnSell`), the sale by chat (`ShopModule.onConfirm`,
+  `doPlayerSellItem`: it never reached `callbackOnSell`) and the base scripts with a window of their own (`ChaosShopTrade.sell`, O1329).
+  "Sell all" is the window's sale, one packet per kind of item. Not changed: the Loot Buyer, salvage, the market, the Auto Seller, quests
+  that take an item, and the NPCs that pay in another currency (azure and town coins).
+- **What the player reads**, once per sale, 0.7 s after the last packet of a "Sell all", in their language: "Kept 1 item with a rarity: the
+  Loot Buyer pays more for it." and "Kept 1 unique item: salvage it or sell it on the market." No more are told than were asked to be sold.
+- **What the client hears: a receipt of every sale**, on opcode 113. `openShopWindow` is wrapped once for all NPCs, so the Loot Buyer and
+  the coin shops send it too. A shop that buys says `{"action":"saleSupport","data":{"version":1}}` before its window opens. Each sale packet
+  that reaches the shop is answered, after the items and the money moved and before the engine's last list of goods, by
+  `{"action":"saleResult","data":{"item":client id,"requested":n,"sold":n,"kept":n,"paid":n}}`: `sold` is counted in the bags, never more than was asked, `paid` is what the
+  shop paid in its own currency, `kept` the copies that stay for the player's sake; a sale of nothing is answered with zeros. No
+  `saleSupport`: an older server, and the client goes by the list of goods as before. The engine answers some packets itself and there is no
+  receipt then (a locked item, an amount above 100): the client sends one sale at a time and gives up after its own wait.
+- **In full or not at all.** The items leave by the one removal of all shops (`ChaosShopTrade.find` and `.take`, O1329), in the window and by
+  chat. Every answer of the engine is read: a copy that cannot be removed gives the others back, and nothing is paid. The stock removal
+  (`player:removeItem`) says yes without looking.
+- **A bag that is sold goes with its content**, unpaid, as in the stock shop; only a kept or a locked item inside holds it back. The Loot Buyer
+  takes empty containers only.
+- **The install step** reads a file that is already marked: if it is not what the tool writes, the step fails and writes nothing.
+- **Telemetry (O1312).** The gold told is the gold paid, for the copies sold.
+- **Limit.** The window still counts the kept copies: the engine makes that list.
+
+Test: `tools/patch_shop_keep_test.py`.
 
 ### Expedition rewards (O1331) (`tools/patch_expedition_coins.py`, install step `expeditioncoins`)
 

@@ -1279,13 +1279,73 @@ def own_order(held, gold, free, level, shield, boss=0):
     return (int(hp * part), int(mp * part)), rows
 
 
+REAL_CAP = [None]         # O1340: testers.py --real-cap: the share of the whole capacity a refill leaves free (0.3), None the test capacity and the full goals
+FIT_HEALTH = 50           # O1340: the health potions a shield bot's refill keeps, however little fits; the rest of the room is mana's
+
+
+def potion_whole(bot):
+    """the whole capacity (hundredths of an oz) by the last stats packet, 0 before the first"""
+    return ((getattr(bot, 'own_cap', None) or {}).get('now') or (0, 0))[1]
+
+
+def potion_room(bot, free, counts):
+    """O1340: the weight (hundredths of an oz) all potions may have: what is free and what the potions in the bag weigh, less the share kept free. None without the option or
+    before the server told the capacity"""
+    whole = potion_whole(bot)
+    if REAL_CAP[0] is None or not whole or not isinstance(free, int):
+        return None
+    weigh = {r[1]: r[4] for rows in POTION_TIERS.values() for r in rows}
+    return max(0, int(free + sum(n * weigh.get(i, 0) for i, n in counts.items()) - REAL_CAP[0] * whole))
+
+
+def fit_goal(bot, health, mana):
+    """O1340: (health, mana) of a refill cut to what fits (potion_room), unchanged without --real-cap. A shield bot keeps FIT_HEALTH, any other class cuts both lines alike"""
+    room = getattr(bot, 'potion_room', None)
+    if REAL_CAP[0] is None or room is None:
+        return health, mana
+    level = getattr(bot, 'level', None)
+    wh, wm = potion_tier('health', level)[4], potion_tier('mana', level)[4]
+    if health * wh + mana * wm <= room:
+        return health, mana
+    bot.fit_cut = True
+    part = room / (health * wh + mana * wm)
+    hp = min(health, max(FIT_HEALTH, int(health * part)), room // wh) if shield_bot(bot) else int(health * part)
+    return hp, min(mana, max(0, room - hp * wh) // wm)
+
+
+def low_marks(bot):
+    """O1340: (health, mana) under which a hunt goes to the shop: GRIND_RESTOCK, or half of the last refill's goal when less than twice that fitted, never
+    under POTION_RESERVE: a bag with no potion is low whatever fits"""
+    goal = getattr(bot, 'fit_goal', None)
+    if REAL_CAP[0] is None or not goal:
+        return GRIND_RESTOCK
+    return tuple(max(least, min(usual, g // 2)) for least, usual, g in zip(POTION_RESERVE, GRIND_RESTOCK, goal))
+
+
+def real_cap_of(bot):
+    """O1340: what the report tells of a run with --real-cap; None without the option"""
+    if REAL_CAP[0] is None:
+        return None
+    return {'free': round(REAL_CAP[0] * 100), 'fit': list(getattr(bot, 'fit_goal', None) or []), 'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0),
+            'no_room': getattr(bot, 'no_room', 0)}
+
+
+def real_cap_text(v):
+    """O1340: the line of a bot: whether it had the capacity of a player, and what kind of gold it played with"""
+    if not v:
+        return 'test capacity (about 18,000 oz, no player has it) and test gold.'
+    fit = v.get('fit') or []
+    return "a player's capacity, %d%% kept free at a refill; the gold is TEST gold. Last refill's goal: %s; refills the weight did not allow: %d. %s" % (
+        v['free'], '%d health, %d mana' % tuple(fit) if len(fit) == 2 else 'no refill', v.get('no_room') or 0, cap_text(v.get('cap'), v.get('loot_left') or 0, False).rstrip())
+
+
 CAP_LOW = 1000            # O1327: hundredths of an oz free under which a bot is told as full: three potions
 LOOT_LEFT = 'Autoloot: no room or capacity'   # lootfilter.lua's line to the owner
 
 
 def own_weight(bot, caps, now):
     """O1327: the free and whole capacity of every stats packet of a bot on its own gold: the last, the least free, and the seconds nearly full"""
-    if not OWN_GOLD[0] or not caps:
+    if not OWN_GOLD[0] and REAL_CAP[0] is None or not caps:
         return
     w = bot.__dict__.setdefault('own_cap', {'marks': [], 'least': caps[0], 'full': 0.0, 'cuts': 0, 'refused': 0})
     if w.get('since') is not None:
@@ -1297,12 +1357,12 @@ def own_weight(bot, caps, now):
 def own_mark(bot, when, origin=None):
     """O1327: the capacity at a moment the report asks for: it leaves for a target ('leaves', from `origin`: start_label), it stands before an act boss ('boss')"""
     w = getattr(bot, 'own_cap', None)
-    if OWN_GOLD[0] and w:
+    if (OWN_GOLD[0] or REAL_CAP[0] is not None) and w:
         w['marks'].append([when] + w['now'] + [getattr(bot, 'level', None), origin])
 
 
-def cap_text(w, left):
-    """O1327: the capacity line of own_text"""
+def cap_text(w, left, own=True):
+    """O1327: the capacity line of own_text; `own` False: without the purchases of own_potions"""
     def oz(m):
         return '%d of %d oz free' % (m[0] // 100, m[1] // 100)
     if not w or not w.get('now'):
@@ -1314,8 +1374,9 @@ def cap_text(w, left):
     marks = ['%s %s (level %s)' % (name, oz(m[1:3]), m[3]) for name, m in
              [('last start from a temple, %s:' % m[4], m) for m in town] + [('last start, from %s:' % (m[4] or 'a tile not told'), m) for m in last]
              + [('before the boss', m) for m in [x for x in rows if x[0] == 'boss'][-1:]]]
-    return 'Capacity: %s; least free %d oz, %d s under %d oz; kills with loot left for room or weight %d; purchases cut by the weight %d, refused %d. ' % (
-        ', '.join(marks + ['at the end ' + oz(w['now'])]), w['least'] // 100, w['full'], CAP_LOW // 100, left, w['cuts'], w['refused'])
+    return 'Capacity: %s; least free %d oz, %d s under %d oz; kills with loot left for room or weight %d%s. ' % (
+        ', '.join(marks + ['at the end ' + oz(w['now'])]), w['least'] // 100, w['full'], CAP_LOW // 100, left,
+        '; purchases cut by the weight %d, refused %d' % (w['cuts'], w['refused']) if own else '')
 
 
 def own_move(held, gold, dry, now, line, level=None):
@@ -1402,6 +1463,28 @@ def flasks_unread(b):
     return 'no %s flask of tier 1 in the list' % ' and no '.join(lost) if lost else None
 
 
+def own_half(bot):
+    """what the last purse read of the bot lacks to be a whole and measured statement, or None"""
+    b = own_books(bot) or {'lacks': list(OWN_NEEDS)}
+    return 'no ' + ', '.join(b['lacks']) if b['lacks'] else flasks_unread(b)
+
+
+def own_keep(bot, before):
+    """a later read never takes back what an earlier one proved: the rows of `odd` and `flask_odd` of `before` that the last read does not have. A row of `odd` is one
+    entry that can grow: the larger count of the two"""
+    purse = getattr(bot, 'purse', None)
+    if not isinstance(purse, dict) or not isinstance(before, dict) or purse is before:
+        return
+    for key, name in (('odd', lambda r: (r[0], r[2], r[3])), ('flask_odd', lambda r: (r[0], r[4], r[5]))):
+        rows = {name(r): list(r) for r in purse.get(key) or []}
+        for r in before.get(key) or []:
+            n = 1 if key == 'odd' else 3
+            row = rows.setdefault(name(r), list(r))
+            row[n] = max(row[n], r[n])
+        if key in purse or rows:
+            purse[key] = list(rows.values())
+
+
 def own_faults(v):
     """why a bot of a story run (`story_fold`'s record) did not pass on what a player has: gold or potions from nowhere, a last-resort flee"""
     b = v.get('own_gold')
@@ -1444,7 +1527,7 @@ def own_books(bot):
     out = {'final': bool(getattr(bot, 'own_final', False)), 'lacks': [k for k in OWN_NEEDS if k not in purse], 'went': [list(r) for r in purse.get('went') or []], 'gone': dict(purse.get('gone') or {}),
            'start': purse.get('start') or 0, 'act': 0, 'stages': 0, 'cache': 0, 'goals': 0, 'other': 0, 'gear': 0, 'costs': 0, 'names': [], 'sales': npc.get('sales', 0),
            'dear': [list(r) for r in npc.get('dear', ())], 'potions': npc.get('potions', 0), 'doses': npc.get('doses', [0, 0]), 'left': getattr(bot, 'purse_now', None) or 0,
-           'at': purse.get('at'), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
+           'at': purse.get('at'), 'after_death': bool(getattr(bot, 'own_dead_read', False)), 'unique': purse.get('first'), 'filter': 'autoloot' if OWN_LOOT[0] else 'default', 'flask': purse.get('flask') or {}, 'bought': purse.get('bought') or {}, 'odd': [list(r) for r in purse.get('odd') or []],
            'flasks': [list(r) for r in purse.get('flasks') or []], 'flask_odd': [list(r) for r in purse.get('flask_odd') or []], 'flask_ok': purse.get('flask_ok'), 'flask_why': purse.get('flask_why'),
            'refused': purse.get('refused') or {}, 'flees': max(purse.get('flees') or 0, getattr(bot, 'own_flees', 0)), 'flees_noted': getattr(bot, 'own_noted', 0), 'flees_skipped': getattr(bot, 'own_skipped', 0),
            'cap': getattr(bot, 'own_cap', None), 'loot_left': getattr(bot, 'loot_left', 0),
@@ -1497,7 +1580,7 @@ def own_text(b):
             'left %d%s%s. Everfull drinks: %d health, %d mana; bought potions drunk: %d health, %d mana (counted by the server). Everfull flasks carried: %s. %s. %sPieces sold for more than 5,000: %s. %s') % (
         'Autoloot for every item, set by the bot' if b.get('filter') == 'autoloot' else "the game's default", b['start'], b['loot'], auto, b['sales'], b['stages'], b['act'], b['cache'], b['goals'], b['other'], b['potions'], doses[0], doses[1], b['gear'], b['costs'], b['left'],
         ' (%s)' % ', '.join(b['names']) if b.get('names') else '',
-        ' (balance and ledger read together at %s)' % time.strftime('%H:%M:%S', time.localtime(b['at'])) if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
+        ' (balance and ledger read together at %s%s)' % (time.strftime('%H:%M:%S', time.localtime(b['at'])), ', after the last death' if b.get('after_death') else '') if b.get('at') else '', flask.get('health', 0), flask.get('mana', 0), bought.get('health', 0), bought.get('mana', 0), ', '.join('%d of item %s (%s, tier %s)' % (n, i, kind, tier) for i, kind, tier, n in b.get('flasks') or []) or ('not measured' if flasks_unread(b) or 'flask_ok' in (b.get('lacks') or []) else 'none'), broke, unique_text(b['unique']).replace('first', 'First', 1) + '. ' if b.get('unique') else '',
         ', '.join('%s (%s, item level %d) %d' % tuple(r) for r in b.get('dear') or []) or 'none', OWN_GROUND + '. ' + OWN_LIMIT + '. ' + cap_text(b.get('cap'), b.get('loot_left') or 0) + lock.strip())
 
 
@@ -1571,19 +1654,29 @@ async def own_potions(io, ex, state, shop, record):
     return 'foot'
 
 
-def restock_low(held):
-    return held[0] < GRIND_RESTOCK[0] or held[1] < GRIND_RESTOCK[1]
+def load_seen(bot, gold):
+    """O1340: (gold, level, free capacity, whole capacity) at the last read: the same after a refill the weight did not allow, the next one would bring nothing either"""
+    return gold, getattr(bot, 'level', None), getattr(bot, 'free_seen', None), potion_whole(bot)
 
 
-def restock_move(held, gold, dry, now, level, shield):
+def restock_low(held, bot=None):
+    low = low_marks(bot)
+    return held[0] < low[0] or held[1] < low[1]
+
+
+def restock_move(held, gold, dry, now, level, shield, bot=None):
     """what a hunting bot does about its potions: 'hunt', 'trip' (to the act's apothecary), or the line that ends the step: 'health',
     'shield'. `dry`: None, or the last trip that left it under GRIND_RESTOCK (dry_after)"""
     if OWN_GOLD[0]:
         return own_move(held, gold, dry, now, 1 if shield else 0, level)
-    if not restock_low(held):
+    if not restock_low(held, bot):
         return 'hunt'
     if not dry:
         return 'trip'
+    if REAL_CAP[0] is not None and dry.get('full'):   # O1340: the weight left no room: the clock opens another trip only when something changed since, RESTOCK_TRIES in all
+        if dry.get('none', 0) < RESTOCK_TRIES and now - dry['at'] >= RESTOCK_RETRY and load_seen(bot, gold) != dry.get('seen'):
+            return 'trip'
+        return 'health' if held[0] < POTION_RESERVE[0] else 'shield' if shield and held[1] < POTION_RESERVE[1] else 'hunt'
     under = held[0] < GRIND_HEALTH_FLOOR or (shield and held[1] < GRIND_POTION_FLOOR)
     price = POTION_TIERS['mana'][0][3] if under else potion_tier('mana', level)[3]
     if gold is not None and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * price:
@@ -1608,10 +1701,10 @@ def good_stock(bot, held, dry=None):
 
 def hunt_move(bot, held, gold, dry, now, level):
     """restock_move by good_stock. A dry bot that has earned RESTOCK_POTIONS potions of its tier since goes again, however many weaker ones it holds"""
-    move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot))
+    move = restock_move(good_stock(bot, held, dry), gold, dry, now, level, shield_bot(bot), bot)
     if OWN_GOLD[0]:
         return own_poor(bot, move, held, dry, now)
-    if move == 'hunt' and dry and good_stock(bot, held) != held and restock_low(good_stock(bot, held)) and gold is not None \
+    if move == 'hunt' and dry and not dry.get('full') and good_stock(bot, held) != held and restock_low(good_stock(bot, held), bot) and gold is not None \
             and dry.get('gold') is not None and gold - dry['gold'] >= RESTOCK_POTIONS * potion_tier('health', level)[3]:
         return 'trip'
     return move
@@ -1647,11 +1740,11 @@ def short_trip(state, short, held, after):
         state['short_off'] = True
 
 
-def restock_failed(trip):
+def restock_failed(trip, bot=None):
     """True when a trip to town left the bag under GRIND_RESTOCK with the gold of RESTOCK_POTIONS plain potions in hand: the purchase
     failed. An order of nothing is no failure: the bag had no room or capacity for more"""
     after = trip.get('after') or trip.get('before')
-    if OWN_GOLD[0] or after and not restock_low(after) or not any(trip.get('requested') or (1,)):
+    if OWN_GOLD[0] or after and not restock_low(after, bot) or not any(trip.get('requested') or (1,)):
         return False
     return (trip.get('gold_left') or 0) >= RESTOCK_POTIONS * POTION_TIERS['mana'][0][3]
 
@@ -1660,9 +1753,11 @@ def dry_after(trip, now, dry=None, bot=None):
     """the `dry` record of a trip to town, {'gold', 'at', 'failed'}: None when it filled the bag to GRIND_RESTOCK. `dry`: the record
     before it; `failed`: the trips in a row whose purchase failed. `bot`: a melee class counts good_stock"""
     after = good_stock(bot, trip.get('after') or trip.get('before'))
-    if after and (after[trip.get('own_line', 0)] >= OWN_LOW if OWN_GOLD[0] else not restock_low(after)):   # O1308: its purchases are small, a hundred is a full trip
+    if after and (after[trip.get('own_line', 0)] >= OWN_LOW if OWN_GOLD[0] else not restock_low(after, bot)):   # O1308: its purchases are small, a hundred is a full trip
         return None
-    out = {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip) else 0}
+    out = {'gold': trip.get('gold_left'), 'at': now, 'failed': (dry or {}).get('failed', 0) + 1 if restock_failed(trip, bot) else 0}
+    if trip.get('no_room'):   # O1340: the weight allows no potion: a failed purchase, and more trips would bring no more
+        out.update(failed=RESTOCK_TRIES, full=True, none=(dry or {}).get('none', 0) + 1, seen=load_seen(bot, trip.get('gold_left')))
     if OWN_GOLD[0] and (trip.get('cap_cut') or trip.get('refused')):
         out['full'] = True   # O1327
     return out
@@ -1870,6 +1965,8 @@ async def road_trip(io, ex, state, t, shop, record):
     if held:
         record['held'] = list(held)
     state['dry'] = dry_after(trip, io.now(), state.get('dry'))
+    if trip.get('no_room') and state['dry']:   # O1340: dry_after without the bot (its marks here are those of before) cannot tell its load
+        state['dry']['seen'] = load_seen(bot, trip.get('gold_left'))
     return 'foot', held, held
 
 
@@ -2114,7 +2211,7 @@ async def credit_supplies(io, ex, state, t, record, dry, *, departure=False, her
     if move in ('health', 'shield'):
         return 'credit %s potions out' % move, dry, held
     if move == 'hunt' and not first_gear:
-        dry = dry if restock_low(good_stock(bot, held)) else None
+        dry = dry if restock_low(good_stock(bot, held), bot) else None
         state['dry'] = dry
         return 'foot', dry, held
     trip = {'level': getattr(bot_of(io), 'level', None), 'held': list(held), 'why': 'potions' if move != 'hunt' else 'gear'}
@@ -2495,6 +2592,12 @@ async def potion_stock(io, record, stage):
     health = sum(counts.get(i, 0) for i in ids['health'])
     bot = bot_of(io)
     bot.health_counts = {i: counts.get(i, 0) for i in ids['health']}
+    bot.potion_room = potion_room(bot, answer.get('free'), counts)
+    bot.free_seen = answer.get('free')
+    if REAL_CAP[0] is not None:   # O1340: the share kept free is not there for a purchase: every order of this trip counts with the rest, by its own weight
+        weigh, whole = {r[1]: r[4] for r in POTION_TIERS['health']}, potion_whole(bot)
+        bot.health_load = sum(n * weigh.get(i, 0) for i, n in bot.health_counts.items())
+        record[stage + '_bag']['free'] = answer['free'] - math.ceil(REAL_CAP[0] * whole) if whole and isinstance(answer.get('free'), int) else 0
     bot.health_strong = counts.get(potion_tier('health', getattr(bot, 'level', None))[1], 0)   # those of its level: story_health
     if OWN_GOLD[0]:
         own_told(bot, answer.get('purse'), gold_of(record[stage + '_bag']))
@@ -2659,7 +2762,7 @@ async def _level_gate(io, ex, state, t, record, name, key):
                 move, gear = stranded_move(held) if move == 'trip' else move, False
             if move in ('health', 'shield'):
                 return 'grind %s potions out' % move   # the trip just made could not fill it: the gate ends here, not in the pack
-            if not restock_low(good_stock(bot, held)):
+            if not restock_low(good_stock(bot, held), bot):
                 dry = state['dry'] = None
             if move == 'trip' or gear:
                 trip = {'level': getattr(bot, 'level', level), 'held': list(held)}
@@ -2767,8 +2870,9 @@ def bag_goal(shop, bot):
     """O1266: (health, mana) potions of a refill, before a shield bot's reserve"""
     mana = shop.get('mana_target', 300)
     if shop.get('prologue') or not hasattr(bot, 'mana_role') or bot.mana_role() != 'melee':
-        return 100, mana
-    return max(MELEE_POTIONS[0], shop.get('road_health', 0)), min(mana, MELEE_POTIONS[1])
+        hp, whole = fit_goal(bot, 100, max(mana, shop.get('shield_reserve', mana)) if shield_bot(bot) else mana)   # O1340: a shield's reserve shares the room too
+        return hp, min(mana, whole)
+    return fit_goal(bot, max(MELEE_POTIONS[0], shop.get('road_health', 0)), min(mana, MELEE_POTIONS[1]))
 
 
 def delivered(before, after, order, price, bags):
@@ -2819,12 +2923,13 @@ async def camp_potions(io, ex, state, shop, record):
 
     before = await stock('before')
     record['before'] = before
+    bot_of(io).fit_cut = False
     health_goal, mana_target = bag_goal(shop, bot_of(io))
     record['mana_target'] = mana_target
     record['potions'] = list(names)
     # Extra stacks use only spare gold. The setup balance and the mandatory refill stay the same.
     def current_target():
-        return shop.get('shield_reserve', mana_target) if shield_bot(bot_of(io)) else mana_target
+        return max(mana_target, fit_goal(bot_of(io), health_goal, shop.get('shield_reserve', mana_target))[1]) if shield_bot(bot_of(io)) else mana_target
 
     reserve_target = current_target()
 
@@ -2861,17 +2966,19 @@ async def camp_potions(io, ex, state, shop, record):
         if (reserve_target - before[1] >= 100 and record['before_bag'].get('slots', 0) >= slots
                 and can_buy_mana('before', 100, plain, GEAR_KEEP)):
             enough = enough[0], reserve_target
-    if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1]):
+    # O1340: the goals were cut by the weight: the loot is sold before the counter, and a bag that is only `enough` because loot takes its room goes there too
+    cut = getattr(bot_of(io), 'fit_cut', False)
+    if not before or (story_health(bot_of(io), before[0]) >= enough[0] and before[1] >= enough[1] and not (cut and restock_low(before, bot_of(io)))):
         return 'foot'
     # Only the regular Loot Buyer can make room (or gold) here. No bag top-up or item drops.
     buyer = shop.get('buyer')
     gold = lambda stage: sum(int(record.get(stage + '_bag', {}).get(k, 0) or 0) for k in ('bank', 'money'))
     # A shield user depends on the whole planned refill for the journey.
     # Sell loot before the counter even if the purse pays for the first stack alone.
-    needed = mana_target if shield_bot(bot_of(io)) else 100
-    cost = max(0, 100 - story_health(bot_of(io), before[0])) * tier[0][3] + max(0, needed - before[1]) * tier[1][3]
+    needed = mana_target if shield_bot(bot_of(io)) else min(100, mana_target)
+    cost = max(0, min(100, health_goal) - story_health(bot_of(io), before[0])) * tier[0][3] + max(0, needed - before[1]) * tier[1][3]
     short = any(k in record['before_bag'] for k in ('bank', 'money')) and gold('before') < cost
-    if buyer and (record['before_bag'].get('slots') == 0 or short) and io.alive():
+    if buyer and (record['before_bag'].get('slots') == 0 or short or cut) and io.alive():
         how = await npc_leg(io, ex, state, buyer)
         if how != 'foot':
             return 'loot buyer ' + how
@@ -2887,10 +2994,22 @@ async def camp_potions(io, ex, state, shop, record):
     held = await stock('shop')
     if held and io.alive():
         record['at_shop'] = held
+        health_goal, mana_target = bag_goal(shop, bot_of(io))   # O1340: the sale may have made room
+        record['mana_target'] = mana_target
         # Combat on the way to the shop can unlock the shield as well as a new tier.
         reserve_target = record['shop_target'] = current_target()
+        if REAL_CAP[0] is not None:
+            b, wh, wm = bot_of(io), potion_tier('health', level)[4], potion_tier('mana', level)[4]
+            if b.potion_room is not None:   # the health it holds weighs what its kinds weigh; the mana gets what that and the missing health leave
+                rest = b.potion_room - b.health_load - max(0, health_goal - held[0]) * wh
+                reserve_target = record['shop_target'] = min(reserve_target, max(0, rest) // wm)
+                mana_target = record['mana_target'] = min(mana_target, reserve_target)
+            record['fit'] = b.fit_goal = [health_goal, reserve_target]
+            if b.potion_room is None or max(held[0], health_goal) < POTION_RESERVE[0] or shield_bot(b) and max(held[1], reserve_target) < POTION_RESERVE[1]:
+                record['no_room'] = {'free': record['shop_bag'].get('free'), 'told': b.potion_room is not None}
+                b.no_room = getattr(b, 'no_room', 0) + 1
         level = getattr(bot_of(io), 'level', None)
-        hp, mp = max(0, 100 - story_health(bot_of(io), held[0])), max(0, 100 - held[1])
+        hp, mp = max(0, min(100, health_goal) - story_health(bot_of(io), held[0])), max(0, min(100, mana_target) - held[1])
         # run 50965396987: a level 128 bot asked for 100 great mana potions (12,000) with 2,506 in the bank and the NPC sold none;
         # the order asks at most what the gold and the capacity pay (a stack over it is refused whole), the short part in the record.
         # The NPC sells the health line first, so the mana line (the shield is the Mystic's life) takes the gold and room first and the
@@ -2903,7 +3022,7 @@ async def camp_potions(io, ex, state, shop, record):
             later_gold, _ = later_mana(held[1] + mp)
             if later_gold:
                 # Never starve the first stack or the basic health refill.
-                base_hp = max(0, 100 - held[0])
+                base_hp = max(0, min(100, health_goal) - held[0])
                 hp_row, plain = POTION_TIERS['health'][0], POTION_TIERS['mana'][0]
                 future = max(0, min(later_gold // plain[3],
                                     (purse - base_hp * hp_row[3]) // plain[3] - mp,
@@ -2919,6 +3038,8 @@ async def camp_potions(io, ex, state, shop, record):
             tier = health_row, mana_row
             names = tier[0][2], tier[1][2]
             record['potions'] = list(names)
+            if REAL_CAP[0] is not None:   # O1340: health_order fills to 100
+                hp = min(hp, max(0, health_goal - held[0]))
             hp = max(0, min(hp, health_gold // health_row[3], (free - mp * mana_row[4]) // health_row[4]))
         if (hp, mp) != want:
             record['short'] = {'wanted': list(want), 'gold': gold('shop'), 'free': bag.get('free', 0)}
@@ -2976,7 +3097,7 @@ async def camp_potions(io, ex, state, shop, record):
         # A quieter walk may bring a partial reserve back to town. Finish
         # each stack before starting the next one, checking the actual cost.
         stages = {200: 'reserve', 300: 'return', 400: 'boss', 500: 'home'}
-        for target_mp in range(200, reserve_target + 1, 100):
+        for target_mp in [*range(200, reserve_target + 1, 100)] + ([reserve_target] if reserve_target > 100 and reserve_target % 100 else []):
             stage = stages.get(target_mp, 'stock%d' % target_mp)
             if previous is None or not io.alive():
                 break
@@ -4024,6 +4145,20 @@ def login_line(name, cls, level, hand, weapon, need, kit=None, need_kit=False):
     return (LOGIN_LINE if ok else LOGIN_FAIL) + text, ok
 
 
+def test_potions(supply):
+    """the potions a story bot got for the test: 'kit' [health, mana] of its first login, None while the helper never said, 'refill' True where the helper tops them up for
+    nothing (`!tester bag`): every run but one on its own gold (O1308) or with --real-cap (O1340)"""
+    s = supply if isinstance(supply, dict) else {}
+    kit = [s.get('health'), s.get('mana')]
+    return {'kit': kit if None not in kit else None, 'refill': not OWN_GOLD[0] and REAL_CAP[0] is None}
+
+
+def test_potions_text(p):
+    kit = p.get('kit')
+    return '%s; %s' % ('starter kit: %d health + %d mana, TEST potions, given once' % tuple(kit) if kit else 'starter kit: not told by the helper',
+                       'the helper also tops them up for nothing in town and between fights (TEST potions, not counted here)' if p.get('refill') else 'no other potion is given')
+
+
 def gold_text(g):
     """a test_gold as the reports print it"""
     if not isinstance(g, dict):
@@ -4862,7 +4997,7 @@ async def restock(io, state=None):
     06:22, 06:25 and 07:22, and fled on their mana every 30 s from then on (Aad 245 flees), the walk mostly from the temple"""
     if not io.alive():
         return False
-    r = await io.helper('bag', 'bag', ANSWER)
+    r = await io.helper('bag', 'bag', ANSWER) if REAL_CAP[0] is None else None   # O1340: `bag` gives potions for nothing
     await io.helper('info', 'info', ANSWER)
     if state is not None:
         state['restocks'] = state.get('restocks', 0) + 1
@@ -5566,8 +5701,12 @@ def report_lines(state, server_errors=0):
             out.append('experience of %s: %s' % (b, xp_text(v['xp'])))
         if v.get('test_gold'):
             out.append(('gold of %s at the start: %s' if v['test_gold'].get('start') else 'test gold of %s, given and not earned: %s') % (b, gold_text(v['test_gold'])))
+        if v.get('test_potions'):
+            out.append('test potions of %s: %s' % (b, test_potions_text(v['test_potions'])))
         if v.get('own_gold'):
             out.append('own gold of %s: %s' % (b, own_text(v['own_gold'])))
+        if v.get('real_cap'):
+            out.append('real capacity of %s: %s' % (b, real_cap_text(v['real_cap'])))
         if v.get('start_weapon'):
             out.append('%s %s' % (b, start_weapon_text(v['start_weapon'])))
         if v.get('start_set'):

@@ -1514,6 +1514,10 @@ return {
 			"Só aparece o que você carrega. Uma cópia rara paga o próprio preço, diga a lista o que disser.",
 		["You carry nothing I buy. Coins, orbs, keys, quest items and store items stay with you; ores, herbs, hides and fish go to the Material Broker."] =
 			"Você não carrega nada que eu compre. Moedas, orbes, chaves, itens de quest e itens da loja ficam com você; minérios, ervas, couros e peixes vão para o Material Broker.",
+		["Kept %d item with a rarity: the Loot Buyer pays more for it."] = "Guardei %d item com raridade: o Loot Buyer paga mais por ele.",
+		["Kept %d items with a rarity: the Loot Buyer pays more for them."] = "Guardei %d itens com raridade: o Loot Buyer paga mais por eles.",
+		["Kept %d unique item: salvage it or sell it on the market."] = "Guardei %d item único: faça salvage ou venda no market.",
+		["Kept %d unique items: salvage them or sell them on the market."] = "Guardei %d itens únicos: faça salvage ou venda no market.",
 		["Sold %dx %s for %s gold."] = "Vendeu %dx %s por %s de ouro.",
 		["Kept %d copy: locked, a unique (salvage it or sell it on the market) or a container that is not empty."] =
 			"Guardou %d cópia: travada, um único (faça salvage ou venda no market) ou um recipiente que não está vazio.",
