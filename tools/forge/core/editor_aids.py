@@ -8,7 +8,7 @@ from collections import Counter, defaultdict
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from . import editor_catalog as cat
-from .otbm_edit import OtbmDoc, Pos, Tile, item_id
+from .otbm_edit import OtbmDoc, Pos, Tile, _read_tile, item_id
 
 Tick = Callable[[int, int], None]
 CELL = 16  # differences closer than this belong to one region
@@ -157,17 +157,43 @@ def graph(store: Any, tick: Tick) -> Tuple[Set[Pos], Set[Pos], Dict[Pos, List[Po
     doors: Set[Pos] = set()
     ways: Dict[Pos, List[Pos]] = {}
     door = {i for i, r in store.items.items.items() if "door" in (r.get("name") or "").lower()}
-    for pos, t in store._need().tiles(tick):
-        ok, ch = store._walk_info([i for i in t[2] if item_id(i) not in door])
-        if ok:
+    d = store._need()
+    seen: Dict[bytes, Tuple[bool, bool, bool, List[Pos]]] = {}  # tiles with the same bytes after their place say the same
+
+    def read(t: Tile) -> Tuple[bool, bool, bool, List[Pos]]:
+        ids = [item_id(i) for i in t[2]]
+        ok, ch = store._walk_info([i for i in ids if i not in door])
+        return ok, ch, any(i in door for i in ids), [tuple(i["to"]) for i in t[2] if isinstance(i, dict) and i.get("to") and any(i["to"])]  # type: ignore[misc]
+
+    def keep(pos: Pos, of: Tuple[bool, bool, bool, List[Pos]]) -> None:
+        if of[0]:
             walk.add(pos)
-        if ch:
+        if of[1]:
             change.add(pos)
-        for it in t[2]:
-            if item_id(it) in door:
-                doors.add(pos)
-            if isinstance(it, dict) and it.get("to") and any(it["to"]):
-                ways.setdefault(pos, []).append(tuple(it["to"]))  # type: ignore[arg-type]
+        if of[2]:
+            doors.add(pos)
+        if of[3]:
+            ways[pos] = list(of[3])
+
+    keys = d.area_keys()
+    edits = dict(d.edits)
+    for n, key in enumerate(keys):
+        cached = key in d._spans
+        for pos, (kind, start, props, end) in list(d._area(key).items()):
+            if pos in edits:
+                continue
+            raw = d.raw[start:end]
+            cut = raw[:2] + raw[4:] if b"\xfd" not in raw[2:4] else raw  # its two bytes of place out; an escaped one is read alone
+            of = seen.get(cut)
+            if of is None:
+                of = seen[cut] = read(_read_tile(d.raw, kind, start, props, end))
+            keep(pos, of)
+        if not cached:
+            d._spans.pop(key, None)
+        tick(n + 1, len(keys))
+    for pos, t in edits.items():
+        if t:
+            keep(pos, read(t))
     return walk, change, ways, doors
 
 

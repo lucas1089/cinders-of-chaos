@@ -7,6 +7,7 @@ import base64
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -31,7 +32,7 @@ import page_run  # noqa: E402
 import testskip  # noqa: E402
 
 import forge as forge_srv  # noqa: E402
-from core import editor_store  # noqa: E402
+from core import editor_aids, editor_store  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.editor_catalog import build_catalog, creatures  # noqa: E402
 from core.otbm_edit import (  # noqa: E402
@@ -432,6 +433,25 @@ class StoreTests(unittest.TestCase):
                 break
             time.sleep(0.05)
         self.assertIn("ponto de partida", st["output"])
+
+    def test_the_ground_read_by_bytes_is_the_ground_read_tile_by_tile(self) -> None:
+        self.knows()
+        pc, rnd = self.ed.catalog()["pieces"], random.Random(3)
+        d = OtbmDoc(width=1024, height=1024)
+        kinds = [[36300], [36456], [36300, pc["hole"]], [36300, 2160], [36300, {"i": pc["teleport"], "to": [300, 300, 7]}], [36300, {"i": pc["teleport"], "to": [301, 300, 7]}], [2160], [36300, {"i": 2160, "n": 0xFD}]]
+        for x in range(230, 262):  # 253, 254 and 255 are escaped in the file
+            for y in range(230, 262):
+                d.set((x, y, 7), [rnd.choice((0, 1)), rnd.choice((0, 0, 7)), rnd.choice(kinds)])
+        d = OtbmDoc(d.to_bytes())
+        d.set((240, 240, 7), [0, 0, [2160]])
+        d.set((241, 240, 7), None)
+        with mock.patch.object(self.ed, "doc", d):
+            walk, change, ways, _doors = editor_aids.graph(self.ed, lambda a, b: None)
+            plain = {p: self.ed._walk_info(t[2]) for p, t in d.tiles()}
+        self.assertEqual(walk, {p for p, (ok, _c) in plain.items() if ok})
+        self.assertEqual(change, {p for p, (_ok, c) in plain.items() if c})
+        self.assertEqual(ways, {p: [tuple(t[2][1]["to"])] for p, t in d.tiles() if len(t[2]) > 1 and isinstance(t[2][1], dict) and t[2][1].get("to")})
+        self.assertGreater(len(walk), 500)
 
     def test_ids_nobody_uses(self) -> None:
         got = self.job("free-ids", of="u", n=3)["ids"]

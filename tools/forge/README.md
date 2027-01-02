@@ -251,7 +251,7 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 - **Retângulo.** Shift e arraste com um pincel preenche o retângulo em um passo. Com a parede, faz só o contorno.
 - **Comparar mapas.** Com um ponto de restauração, outro mapa seu ou um arquivo. As diferenças aparecem por região e por cor.
   `Ver o outro` mostra o trecho no lugar, sem mudar nada. `Trazer as marcadas` traz tiles, criaturas e a casa que faltar, e Ctrl+Z desfaz.
-- **Caminho entre dois pontos.** O trajeto mais rápido de um jogador por portas, escadas e teleportes, com cada troca na lista. Também no botão direito de um tile.
+- **Caminho entre dois pontos.** O trajeto mais rápido de um jogador por portas, escadas e teleportes, com cada troca na lista. Também no botão direito de um tile. No mundo inteiro da campanha leva cerca de um minuto.
 - **Imagem de referência.** Uma imagem sua por cima do mapa, com opacidade, para desenhar seguindo. Não entra no mapa, não é gravada e não sai da página.
 - **Ctrl+K ou J** no editor vai a qualquer coisa: posição colada em qualquer formato, cidade, casa, nota, criatura, painel, ferramenta, pincel ou item. A última linha procura em toda a Forge.
 - **Diagnóstico** confere também: portas e saídas de casas, depósito sem cidade, teleportes que se devolvem, escadas e buracos para o nada,
