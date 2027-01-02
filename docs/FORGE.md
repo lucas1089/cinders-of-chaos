@@ -220,6 +220,16 @@ imagem de referência, Ctrl+K a qualquer coisa do mapa, mais conferências no di
 Um gerador faz água, montanha com topo, trilhas, vaus, ruínas, acampamentos e cavernas ligados entre si. Traçado por pontos, formas no arraste, seleção em vários andares,
 quatro modos de ver, troca por item parecido e o minimapa do client. Detalhes: `tools/forge/README.md`.
 
+#### 3.7.8d Meus scripts (O1350)
+
+O dono escreve poucas linhas e a área selecionada muda por elas, como prévia. O script roda em um worker dentro de um quadro sem origem e com uma política que não deixa buscar nada.
+Ele só devolve pedidos, conferidos um a um antes de entrar na prévia. Detalhes: `tools/forge/README.md` "Meus scripts (O1350)".
+
+#### 3.7.8e Modelo 3D no ângulo do jogo (O1355)
+
+A aba Sprites lê um `.glb` ou `.obj` na página, toca os movimentos do arquivo e desenha os quatro lados no ângulo oblíquo, com borda dura, poucas cores e contorno escuro.
+A folha vai para o montador de objetos. Detalhes: `tools/forge/README.md` "Modelo 3D no ângulo do jogo (O1355)".
+
 #### 3.7.9 Agrupar por aparência (O1143)
 
 O painel do editor lê o par inteiro no computador do dono e junta os itens pela imagem: variações de chão, conjuntos de 12 bordas, paredes, decoração e repetidos.
