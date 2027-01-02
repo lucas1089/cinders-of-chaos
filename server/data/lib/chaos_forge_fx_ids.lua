@@ -4,6 +4,9 @@
 -- Read only through data/lib/chaos_forge_fx.lua, which answers nothing for a row above config.lua chaosClientPair.
 ChaosForgeFxIds = {
 	effects = {
+		fr_fire_burst = {id = 10445, dirs = 1, dx = 0, dy = 0, ms = 780, el = "fire", pair = 128},
+		fr_star_burst = {id = 10446, dirs = 1, dx = 0, dy = 0, ms = 630, el = "ice", pair = 128},
+		fr_pyre_blast = {id = 10447, dirs = 1, dx = 0, dy = 0, ms = 700, el = "fire", pair = 128},
 	},
 	missiles = {
 	},

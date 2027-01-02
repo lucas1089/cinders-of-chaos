@@ -292,6 +292,23 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: supplied by the owner, source author not recorded
   - Licence: free to use, per the owner (2026-11-06); no licence text came with the file
   - Used for: temple floors, gilded borders, mosaic, carpet, walls, pillars, torch and statue pedestals, placed with the map editor
+- **OpenTibia Sprite Pack**
+  - Author: Daniel, ElderDark, Erick Etchebeur, Frenvius, Galiant, Hunter Killer, Leshrot, Madarada, Nordberg, Noxz, Peonso, Saphron, Somni, Way20, wesleyt10, Weto and the other contributors of the pack
+  - Licence: Creative Commons Attribution 4.0 International (CC BY 4.0), https://creativecommons.org/licenses/by/4.0/
+  - Credit: OpenTibia Sprite Pack contributors, CC BY 4.0, https://github.com/peonso/opentibia_sprite_pack; cut, colours reduced, some floor edges added
+  - Used for: floors and their edges, walls, cliffs, trees, plants, stones, statues, crystal pillars and gems, weapon and armour looks, flasks and three spell effects (pair 128, O1357, client/tools/sprites/gen_free_art.py); a moss and a soil floor, two walls, trees, bushes and a whirlwind that were in the game before
+- **Keal Atis rocks and trunk**
+  - Author: Keal Atis
+  - Licence: shared by the author as free to use
+  - Used for: two rock heaps, two boulders and a dead trunk (pair 128)
+- **Shadowsong tablets and barrels**
+  - Author: Shadowsong
+  - Licence: shared by the author as free for use
+  - Used for: four elemental tablets and seven alchemy barrels (pair 128)
+- **marek12 casks and cracked earth**
+  - Author: marek12
+  - Licence: shared by the author as free to use
+  - Used for: four steel casks and a dry cracked earth floor, its edges made by us (pair 128)
 - **Hunting area maps**
   - Author: RyuKage
   - Licence: free map, shared as free to use; the map files carry no licence text

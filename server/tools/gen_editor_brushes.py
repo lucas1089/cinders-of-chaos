@@ -110,7 +110,9 @@ HEAVEN = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'ruined_
 VOID_LIP = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'void_lip.csv')
 REALMS = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'library_realms.csv')
 TWO_REALMS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')   # O1121: its ab_* and as_* rows, O1170: rl_* and tc_*
-REALM_PALETTES = {'ab': 'Cinders abyss', 'as': 'Cinders astral heaven', 'rl': 'Cinders land of rot', 'tc': 'Cinders blighted crypt'}
+REALM_PALETTES = {'ab': 'Cinders abyss', 'as': 'Cinders astral heaven', 'rl': 'Cinders land of rot', 'tc': 'Cinders blighted crypt', 'fr': 'Cinders open lands'}
+FREE_Z = {'dry': 1560, 'clay': 1570, 'scree': 1580, 'obsidian': 1590, 'cobble': 3340, 'boulder': 3350, 'hex': 3360, 'grass': 3540}   # O1357: fr_*, pair 128
+FREE_WORN = {'grass': 9, 'clay': 7, 'hex': 2, 'cobble': 5}   # from this tile on a floor is worn or cracked: rarer in its brush
 HEAVEN_PALETTE = 'Cinders ruined heaven'
 REALMS_PALETTE = 'Cinders heaven'
 VOID_LIP_PALETTE = 'Cinders sky void lips'
@@ -540,7 +542,8 @@ def build_sky(hrows, lrows, rrows, scfg, krows, borders, grounds):
 
 
 def read_two_realms(path=TWO_REALMS):
-    """the abyss, the astral heaven (O1121), the land of rot and the blighted crypt (O1170) in the Forge's object table: key, id (server), kind, name"""
+    """the abyss, the astral heaven (O1121), the land of rot and the blighted crypt (O1170), the community
+    art (O1357) in the Forge's object table: key, id (server), kind, name"""
     if not os.path.exists(path):
         return []
     with open(path, encoding='utf-8', newline='') as f:
@@ -589,6 +592,30 @@ def build_two_realms(trows, cfg, borders, grounds):
                               'solo_optional': False, 'zorder': z}
 
 
+def free_floors(trows):
+    """{family: [its floor rows]} of the community art (O1357)"""
+    out = {}
+    for r in trows:
+        m = re.fullmatch(r'fr_(\w+)_\d\d', r['key'])
+        if m and r['kind'] == 'ground':
+            out.setdefault(m[1], []).append(r)
+    return out
+
+
+def build_free(trows, borders, grounds):
+    """one brush a floor of the community art, its tiles mixed, with its 12 edges; the root floor has rims of its own (raw palette)"""
+    by = {r['key']: r['id'] for r in trows}
+    for fam, tiles in free_floors(trows).items():
+        blks = []
+        if fam in FREE_Z:
+            borders[BORDER_PREFIX + 'fr_' + fam] = [0] + [by['fr_%s_%s' % (fam, s)] for s in SLOTS]
+            blks = [{'align': 'outer', 'border': BORDER_PREFIX + 'fr_' + fam, 'to': '*'}]
+        worn = FREE_WORN.get(fam, 99)
+        grounds[NAME_PREFIX + re.sub(r' \d+$', '', tiles[0]['name'])] = {
+            'borders': blks, 'friends': [], 'hate_friends': False, 'items': [[r['id'], 20 if n < worn else 4] for n, r in enumerate(tiles, 1)],
+            'lookid': tiles[0]['id'], 'optional': '', 'solo_optional': False, 'zorder': FREE_Z.get(fam, 1550)}
+
+
 def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, crows=(), prows=(), hrows=(), lrows=(),
                   rrows=(), scfg=None, trows=(), tcfg=None):
     borders, grounds = {}, {}
@@ -616,6 +643,7 @@ def build_brushes(rows, planner, nrows=None, ncfg=None, krows=None, kcfg=None, c
         build_sky(hrows, lrows, rrows, scfg or sky_config(), krows, borders, grounds)
     if trows:
         build_two_realms(trows, tcfg or two_realms_config(), borders, grounds)
+        build_free(trows, borders, grounds)
     for fam, gs, pieces in (crypt_families(crows) if crows else ()):
         key = BORDER_PREFIX + fam
         borders[key] = [0] + [pieces[s] for s in SLOTS]
@@ -693,7 +721,7 @@ def build_tilesets(rows, nrows=None, krows=None, crows=(), prows=(), drows=(), d
     if wrows:
         out['raw'][WATERFALLS_PALETTE] = [r['id'] for r in wrows]
     if trows:
-        floors = {gid for _z, gid in two_realms_config()[0].values()}
+        floors = {gid for _z, gid in two_realms_config()[0].values()} | {r['id'] for rs in free_floors(trows).values() for r in rs}
         for side, palette in REALM_PALETTES.items():
             mine = [r for r in trows if r['key'].startswith(side + '_')]
             out['terrain'][palette] = [r['id'] for r in mine if r['id'] in floors]

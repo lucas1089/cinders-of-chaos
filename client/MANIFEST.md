@@ -12387,6 +12387,25 @@ Owner 2026-12-28: "coloque um search nas opções pra encontrar a opção mais r
 - `optionssearch.lua` holds the match (tested). `options.lua` reads the entries from the same rows the pages are drawn from, each time a search starts, so a new option needs no entry of its own.
 - Pictures: the UI tour with `only=settings_search` types seven searches and opens a result of each (stills `settings_search_*`, `settings_found_*`).
 
+## Free community art (O1357; built 2027-01-02; pair 128, not on windows-assets yet)
+
+Owner 2027-01-02, on the two pictures of picked art: "Pode". Authors, licences and credit lines: docs/CREDITS.md.
+
+- **Content.** Pair 127 plus 338 items from 48748 to 49085 (server +4000) and the effects 10445 to 10447, the lot 128 of
+  `art_import/forge_objects/objects.json`, keys `fr_*`: eight floors with their 12 edges (withered grass, canyon clay, stony soil, obsidian, hexagon
+  paving, brown cobble, slate boulders, dry earth) and a root floor with rims; walls of cobble, round blocks, slabs, ice, plaster and logs, with
+  windows, arches, low pieces and ruined ends; two cliff sets; trees, weeds, mushrooms, stones, rune stones; statues, crystal pillars, cradles and
+  great gems; barrels, casks, rocks; 23 items to carry; a fire burst, a star burst and a pyre blast.
+- **Tool.** `gen_free_art.py make --src DIR --write` cuts the pieces `art_import/free_art_cuts.csv` names (source by digest), makes the background clear,
+  brings a family to 48 colours or fewer and draws the edges of four floors that had none from the floor's own tiles; `check` runs in CI.
+- **Measured against pair 127.** Every piece against the 1.9 million sprites, recoloured copies too: no copy of base game art. Left out: pieces the
+  pair already had (two floors, two walls, thorn trees, ferns, a whirlwind, four trees) and a blood soil rim that follows a base game set too closely.
+- **Build.** `forge_objects.py build P127/Tibia.dat P127/Tibia.spr OUT`, then `live`. md5: dat c887ff794d8056d2d87d340d12e0daa3 (17,339,394 bytes), spr
+  6121b3cf15337e7131ed43beddb7a546 (1,795,073,830 bytes).
+- **Server.** Step `forgeobjects`; each row waits for `chaosClientPair` 128. The 23 items to carry are looks only: no attack, armour or drop yet.
+- **Editors.** Brushes and the palettes "Cinders open lands" (`gen_editor_brushes.py`); worn tiles are rarer in a brush.
+- **Left.** Publish on windows-assets with the owner's word, then `PAIR_ASSETS` 128 and the pair tables of the client.
+
 ## Pair 127: the Plague Pit pool and the Caltrop Scatter caltrops (O1252; built 2026-12-28; `PAIR_ASSETS` 127; windows-assets 686ba14c9)
 
 Owner 2026-12-26: the Plague Pit pool covers the 3 x 3 of its damage; the caltrops are bigger, lighter and readable on a dark floor. Owner

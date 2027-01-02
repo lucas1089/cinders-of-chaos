@@ -6761,6 +6761,9 @@ effect,10441,keep,3,2200,0,0,normal,O1060: a purchased effect or projectile keep
 effect,10442,keep,2,3200,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,death/aura 64x32px 32f
 effect,10443,keep,3,5800,0,0,normal,"O1252: redrawn from purchased 10438, keeps its pixel art",earth/surface 96x96px 54f
 effect,10444,keep,3,5100,0,0,normal,"O1252: redrawn from purchased 10440, keeps its pixel art",physical/area 96x96px 16f
+effect,10445,keep,1,780,0,0,normal,O1078: an effect or projectile made in the Forge keeps its pixel art,fire/effect 32x32px 13f
+effect,10446,keep,1,630,0,0,normal,O1078: an effect or projectile made in the Forge keeps its pixel art,ice/effect 32x32px 9f
+effect,10447,keep,2,700,0,0,normal,O1078: an effect or projectile made in the Forge keeps its pixel art,fire/effect 64x64px 10f
 missile,1,keep,2,0,0,0,normal,auto,neutral/missile 44x7px 8f
 missile,2,keep,3,0,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,any/missile 96x96px 8f
 missile,3,keep,3,0,0,0,normal,O1060: a purchased effect or projectile keeps its pixel art,any/missile 96x96px 8f

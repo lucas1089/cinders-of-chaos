@@ -39,7 +39,7 @@ while PAIR_ASSETS < PAIR_RUINED_HEAVEN, PAIR_LIBRARY_REALMS, PAIR_VOID_LIP.
 The abyss and the astral heaven (O1121): the ab_* and as_* rows of server/data/items/forge_objects.csv, every piece in a palette
 (kind realm, realm_ground or border); a border set takes the border pieces of one key only; with --dat their ids are pending
 while PAIR_ASSETS < PAIR_FORGE_OBJECTS. The land of rot and the blighted crypt (O1170): the same for the rl_* and tc_* rows
-(PAIR_ROT).
+(PAIR_ROT), and for the fr_* rows of the community art (O1357, PAIR_FREE_ART).
 With --dat every id the files name must be a client thing of that pair that draws a picture (a sprite that is not 0):
 an id of a later pair, or a blank one, is a dead reference in the editor (run it on the pair the editor ships).
 Exit 0 and one line when all is well."""
@@ -62,7 +62,7 @@ CRYPT_KIT = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'cryp
 CRYPT_KIND = {'ground': 'crypt_ground', 'border': 'border'}   # the crypt kit rows (O886) as kinds of this check
 PACK_TILES = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_tiles.csv')
 TWO_REALMS = os.path.join(ROOT, 'server', 'data', 'items', 'forge_objects.csv')   # O1121, O1170
-REALM_KEYS = ('ab_', 'as_', 'rl_', 'tc_')
+REALM_KEYS = ('ab_', 'as_', 'rl_', 'tc_', 'fr_')
 PACK_KIND = {'ground': 'pack_ground', 'border': 'border', 'solid': 'pack_decor', 'flat': 'pack_decor'}   # O910
 PACK_DECOR3 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor3.csv')   # O912
 PACK_DECOR4 = os.path.join(ROOT, 'client', 'tools', 'sprites', 'art_import', 'pack_decor4.csv')   # O915
@@ -325,7 +325,8 @@ def check(cinders=CINDERS, art_items=ART_ITEMS, nature=NATURE, dat=None, skykit=
     for i, r in sorted(two.items()):
         if i not in seen:
             problems.append('realm %s (id %d) is in no palette' % (r['key'], i))
-    for key in sorted({r['key'].rsplit('_', 1)[0] for r in two.values() if r['kind'] == 'border' and not r['key'].endswith('_end')}):
+    for key in sorted({r['key'].rsplit('_', 1)[0] for r in two.values() if r['kind'] == 'border' and not r['key'].endswith('_end')
+                       and '_rim_' not in r['key']}):
         want = [next((i for i, r in two.items() if r['key'] == key + '_' + s), None) for s in EDGE_SLOTS]
         if want not in [v[1:] for v in borders.values()]:
             problems.append('realm edge set %s: no border set is its 12 pieces in order' % key)
@@ -536,6 +537,7 @@ def main(argv=None):
                          (decor3_dat, client_pair.PAIR_PACK_DECOR3), (decor4_dat, client_pair.PAIR_PACK_DECOR4),
                          (waterfalls_dat, client_pair.PAIR_WATERFALLS), (lambda d: realms_dat(d, client_pair.PAIR_FORGE_OBJECTS), client_pair.PAIR_FORGE_OBJECTS),
                          (lambda d: realms_dat(d, client_pair.PAIR_ROT), client_pair.PAIR_ROT),
+                         (lambda d: realms_dat(d, client_pair.PAIR_FREE_ART), client_pair.PAIR_FREE_ART),
                          (lambda d: sky_dat(d, tables={'void_lip': None, 'realms': None}), client_pair.PAIR_RUINED_HEAVEN),
                          (lambda d: sky_dat(d, tables={'heaven': None, 'void_lip': None}), client_pair.PAIR_LIBRARY_REALMS),
                          (lambda d: sky_dat(d, tables={'heaven': None, 'realms': None}), client_pair.PAIR_VOID_LIP)):
@@ -549,7 +551,7 @@ def main(argv=None):
               'PAIR_ART_RESTORE: the live pair before pair 102)' % (len(pending), os.path.basename(dat)))
     if nat_pending:
         print('PENDING: %d library nature, sky kit, crypt kit, pack tile or pack decor ids are not drawn in %s (client_pair.PAIR_ASSETS '
-              'under the pair of their kit: 97, 98, 103, 104, 105, 107, 110, 112, 114, 116, 123, 125)' % (len(nat_pending), os.path.basename(dat)))
+              'under the pair of their kit: 97, 98, 103, 104, 105, 107, 110, 112, 114, 116, 123, 125, 128)' % (len(nat_pending), os.path.basename(dat)))
     if problems:
         for p in problems:
             print('FAIL', p)

@@ -469,6 +469,9 @@ jobs:
           # the land of rot and the blighted crypt (O1170, joins pair 125): 135 pieces, the same tests
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms.py check
           /tmp/fxenv/bin/python -I client/tools/sprites/gen_rot_realms_test.py
+          # Freely licensed community art (O1357, pair 128): the cuts are in the lot, floors and edges fit
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_free_art.py check
+          /tmp/fxenv/bin/python -I client/tools/sprites/gen_free_art_test.py
           /tmp/fxenv/bin/python -I tools/forge/objects_test.py
           /tmp/fxenv/bin/python -I tools/forge/look_groups_test.py  # items grouped by how they look (O1143)
           /tmp/fxenv/bin/python -I tools/forge/spritemaker_test.py  # the sprite and tile maker (O1144)

@@ -235,7 +235,8 @@ def tags_text(rows, text):
     lines = text.splitlines()
     names = {r['name'] for r in rows}
     keep = [l for l in lines if l.split(',')[1:2] != [] and l.split(',')[1] not in names]
-    return '\n'.join(keep + ['%s,%s,%s' % (r['id'], r['name'], r['element']) for r in rows]) + '\n'
+    mine = ['%s,%s,%s' % (r['id'], r['name'], r['element']) for r in rows]
+    return '\n'.join(keep[:1] + sorted(keep[1:] + mine, key=lambda l: int(l.split(',')[0]))) + '\n'  # later pairs have ids after these
 
 
 def write(path, text, check):
