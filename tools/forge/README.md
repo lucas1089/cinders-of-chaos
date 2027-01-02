@@ -147,7 +147,7 @@ Código: `static/editor_mechs.js`, `core/mechs.py`, `server/tools/map_mechs.py`.
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 244 mapas e 22 imagens do dono: 62 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
+A Forge vem com o que aprendeu de 257 mapas e 22 imagens: 67 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -273,6 +273,28 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 
 `static/editor_region.js` tem o gerador e as regras puras, `static/editor_draw.js` a tela.
 
+### Meus scripts (O1350)
+
+Painel `Meus scripts` do editor. Selecione a área, escolha um exemplo ou um script seu e clique em `Rodar na seleção`.
+O resultado vem como prévia, com outras variações, e um Ctrl+Z desfaz depois de confirmado.
+
+- As primeiras linhas do script, em comentário, viram os campos da tela: número, escolha, chão, parede, decoração ou texto.
+- `Copiar guia` copia tudo o que um script pode usar. Quem não programa cola em um assistente e diz o que quer.
+- **O script roda fechado.** Ele não tem rede, não vê arquivos, a página nem o resto da Forge, e para em 10 segundos. Ele só devolve pedidos, e a Forge recusa o que sai da área ou usa um nome que não existe.
+- Áreas travadas e a máscara de pintura continuam valendo. Até 512 x 512 por vez e 200 mil mudanças.
+- Os scripts guardados ficam em `_library.json`, junto dos seus pincéis, e vão com a exportação da biblioteca.
+
+`static/editor_scripts.js` tem as regras e a tela, `data/editor_scripts.json` os exemplos e o guia.
+
+## Simular mortes e comparar monstros (O1348)
+
+- Aba `Monstros` > `Loot`, embaixo da tabela: `Simular mortes` rola de 10 a 10.000 mortes com a tabela que está na tela, gravada ou não. Mostra o ouro com azar, no meio e com sorte,
+  e por item quantas vezes caiu, quantas peças, a maior espera e a chance de não cair nenhum.
+- `Comparar`, no alto do monstro, põe até três outros ao lado: vida, experiência, golpe, dano por segundo, cura, ouro por vida, loot e resistências.
+- Orbes, gemas, únicos, raridade e o corte de lixo por nível ficam de fora, porque o servidor os rola depois.
+
+`static/monlab.js` tem a conta e a tela.
+
 ## Configs e missões em formulário (O1073)
 
 - **Configs:** aba `Créditos` > `Configs Lua`. Escolha o arquivo e mude os valores. A busca acha por nome, texto ou número. Linhas de uma lista podem ser copiadas ou tiradas.
@@ -312,6 +334,19 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Efeito e projétil** saem no servidor pela chave: `ChaosForgeFx.at(pos, "chave")` e `ChaosForgeFx.shoot(de, para, "chave")`, em `server/data/lib/chaos_forge_fx.lua`. Antes do par, não sai nada. `Guardar` também atualiza a tabela de elementos, os sons, o mapa HD e o projétil de reserva.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
+
+### Modelo 3D no ângulo do jogo (O1355)
+
+Aba `Sprites` > `Modelo 3D`. Abra um `.glb`, ou um `.obj` com o `.mtl` junto, ou solte o arquivo na tela.
+
+- **Criatura ou personagem.** Sai a folha pronta: norte, leste, sul e oeste, com o movimento parado e o andar que você escolher entre os do arquivo. Os pés caem no ponto das nossas roupas e um andar que sai do lugar fica no lugar.
+- **Objeto do cenário.** Mostra o topo e dois lados, como os móveis do mapa. Escolha qual lado fica virado para quem joga.
+- Inclinação, quanto se vê por cima, brilho, sombra, contorno e número de cores têm controle. `Voltar ao ângulo do jogo` traz os valores certos.
+- `Levar ao montador` abre o `Montar objeto` já com tamanho, quadros e tempos. Lá a Forge mede a inclinação e o acabamento, e você diz de onde veio a arte.
+- O modelo é lido e desenhado na página e não sai do seu computador. Limite de 80 MB e 400 mil faces. Arquivo com compressão própria precisa ser exportado de novo sem ela.
+- Modelo de outra pessoa segue a licença dela, como qualquer arte: o crédito vai em `docs/CREDITS.md`.
+
+`static/model3d.js` faz tudo, sem biblioteca.
 
 ### Terra podre e cripta infestada (O1170)
 
