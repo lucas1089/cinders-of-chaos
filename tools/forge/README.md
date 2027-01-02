@@ -147,7 +147,7 @@ Código: `static/editor_mechs.js`, `core/mechs.py`, `server/tools/map_mechs.py`.
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 257 mapas e 22 imagens: 67 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
+A Forge vem com o que aprendeu de 285 mapas e 22 imagens: 74 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
