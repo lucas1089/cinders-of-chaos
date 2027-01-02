@@ -17,7 +17,7 @@
     ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'], ['line', 'Traçado', 'Shift+T', 'Rio, trilha, muro ou decoração por uma curva de pontos.'], ['ruler', 'Régua', 'Shift+R', 'Arraste para medir. Esc apaga a medida.'],
   ];
   const TABS = [['ground', 'Chão'], ['wall', 'Paredes'], ['doodad', 'Decoração'], ['item', 'Itens'], ['carpet', 'Tapetes'], ['edge', 'Bordas'], ['creature', 'Criaturas'], ['fav', 'Favoritos'], ['mine', 'Minhas']];
-  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['compare', 'Comparar mapas'], ['way', 'Caminho entre dois pontos'], ['ref', 'Imagem de referência'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['looks', 'Agrupar por aparência'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['mechs', 'Mecanismos'], ['quest', 'Missões'], ['files', 'Arquivos'], ['send', 'Enviar mapa ao jogo'], ['undo', 'Histórico']];
+  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['scripts', 'Meus scripts'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['compare', 'Comparar mapas'], ['way', 'Caminho entre dois pontos'], ['ref', 'Imagem de referência'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['looks', 'Agrupar por aparência'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['mechs', 'Mecanismos'], ['quest', 'Missões'], ['files', 'Arquivos'], ['send', 'Enviar mapa ao jogo'], ['undo', 'Histórico']];
 
   let said = ''; // the status bar's message
   // ---------------------------------------------------------------- shared helpers
@@ -230,7 +230,7 @@
       await say('Lendo o lugar', 0.05); if (prep) await prep();
       const list = [], g = T.gen || {};
       for (let i = 0; i < count; i++) {
-        const s = seed(), at = (k) => 0.1 + 0.85 * (i + k) / count; await say(count > 1 ? `Montando ${i + 1} de ${count}` : 'Montando', at(0)); const d = build(s); d.seed = s;
+        const s = seed(), at = (k) => 0.1 + 0.85 * (i + k) / count; await say(count > 1 ? `Montando ${i + 1} de ${count}` : 'Montando', at(0)); const d = await build(s); d.seed = s;
         if (d.fill && g.fill !== false) { await say('Fechando em volta', at(0.6)); const n = await fillDraft(d, s); if (n) d.info = `${d.info ? d.info + ' · ' : ''}${n} tiles em volta`; }
         list.push(d);
       }

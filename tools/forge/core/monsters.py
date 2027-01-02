@@ -561,6 +561,10 @@ class MonsterStore:
             }
         return {"mode": mode, "count": len(peers), "level_min": lv_min, "level_max": lv_max, "metrics": metrics}
 
+    def _prices(self, ids: List[str]) -> Dict[int, List[Any]]:
+        """item id -> name and what an NPC pays, for the loot simulator of the page"""
+        return {int(i): [self.items.name_of(int(i)), self.items.price_of(int(i))] for i in ids if i.isdigit()}
+
     def detail(self, monster_id: str) -> Dict[str, Any]:
         with self._lock:
             meta = self.entries.get(monster_id)
@@ -591,6 +595,7 @@ class MonsterStore:
                 "look_idle": self.ownership.idle_info(meta["look_type"], meta["name"]),
                 "added_loot": added,
                 "rate_loot": self.rate_loot,
+                "prices": self._prices([str(r.get("id") or "") for r in model.get("loot") or []] + [str(r["id"]) for r in added]),
                 "neighbors": neighbors,
                 "validation": validation,
                 "in_game_text": _in_game_text(model, meta.get("pt_name", "")),

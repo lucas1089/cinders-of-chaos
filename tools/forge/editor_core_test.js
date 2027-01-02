@@ -488,5 +488,22 @@ test('a piece of a sprite is lifted, turned and put down inside its frame', () =
   assert.deepStrictEqual([...Q.writes(p, 0, 0, W, W, { fw: 4, fh: 4, every: true, whole: true }).keys()].length, 16);
 });
 
+test('scripts of the owner (O1350): the header, a run and what is refused', () => {
+  const S = require('./static/editor_scripts.js'), head = S.parse('// @titulo Meu script\n// @numero tam 9 3 40 Tamanho da mancha\n// @escolha modo a|b Modo\n// @chao solo\n// @andares 9\nconst x = 1; // @numero nao 1 1 1');
+  assert.deepStrictEqual([head.title, head.floors, head.bad, head.params.map((p) => [p.id, p.kind, p.label])], ['Meu script', 3, [], [['tam', 'numero', 'Tamanho da mancha'], ['modo', 'escolha', 'Modo'], ['solo', 'chao', 'solo']]]);
+  assert.deepStrictEqual(S.values(head.params, { tam: '99', modo: 'z', solo: lush }), { tam: 40, modo: 'a', solo: lush });
+  assert.deepStrictEqual(['// @numero 1x 1 1 1', '// @nada x', '// @numero a 5 9 1', '// @escolha b'].map((t) => S.parse(t).bad.length), [1, 1, 1, 1]);
+  const inside = new Function('return (' + S.INSIDE + ')')(), m = world(40, 40, lush), box = { x0: 5, y0: 5, x1: 24, y1: 24, z: 7 }, wall = Object.keys(cat.walls)[0];
+  const play = (src, p, seed, keys) => { let got; inside({ src, p: p || {}, seed: seed || 1, box, floors: 0, keys, tiles: S.snapshot(m, cat, box, 0) }, (a) => { got = a; }); return got; };
+  const put = (got, seed) => { const tx = new C.Tx(m, cat); return [S.lay(tx, got.orders, box, 0, {}, seed || 1), tx]; };
+  for (const [name, src] of Object.entries(S.EXAMPLES)) { const h = S.parse(src), p = S.values(h.params, { chao: sand, parede: wall, peca: Object.keys(cat.doodads)[0] }), got = play(src, p); assert.deepStrictEqual([h.bad, got.error], [[], undefined], name); put(got); assert.deepStrictEqual(play(src, p).orders, got.orders, name + ' is not the same twice'); }
+  const spots = S.EXAMPLES['Manchas de outro chão'], a = play(spots, { chao: sand, tamanho: 6, quanto: 50 }), [made, tx] = put(a); assert.ok(made.keys.size > 20 && made.keys.size < 400); for (const k of made.keys) assert.strictEqual(cat.groundName(tx.get(...unkey(k))), sand); assert.notDeepStrictEqual(play(spots, { chao: sand, tamanho: 6, quanto: 50 }, 2).orders, a.orders);
+  assert.strictEqual(play('area.cada((x, y) => mapa.limpa(x, y));', {}, 1, ['6,6', '7,6']).orders.length, 2); // only the chosen tiles of a crooked selection
+  const t = play('const t = mapa.tile(5, 5); diz(t.chao, t.livre, mapa.tile(1, 1), area.largura);'); assert.deepStrictEqual(t.lines, [`${lush} true null 20`]);
+  assert.match(play('nada()').error, /nada/); assert.match(play('for (let i = 0; i < 300000; i++) mapa.limpa(5, 5);').error, /200 mil/);
+  const no = (orders, what) => assert.throws(() => put({ orders }), what); no([['chao', 1, 5, 7, lush]], /saiu da área/); no([['chao', 5, 5, 6, lush]], /saiu da área/); no([['chao', 5.5, 5, 7, lush]], /saiu/); no([['chao', 5, 5, 7, '__proto__']], /Não há chão/); no([['item', 5, 5, 7, 1]], /id entre/); no([['apaga', 5, 5, 7, 1]], /não existe/); no('x', /não devolveu/);
+  const [mob] = put({ orders: [['criatura', 8, 8, 7, 'Wolf']] }); assert.deepStrictEqual(mob.spawns, [{ x: 8, y: 8, z: 7, r: 1, m: [['Wolf', 0, 0, 60, 0, 2]] }]);
+});
+
 console.log(n + ' tests passed, ' + bad + ' failed');
 process.exit(bad ? 1 : 0);
