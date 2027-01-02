@@ -356,7 +356,8 @@ pushCb.onMoveCreature = function(player, creature, fromPosition, toPosition)
 	if other and other ~= player and toPosition then
 		IH.pushed[other:getId()] = K.posKey(toPosition)
 	end
-	return true
+	-- the last callback's answer counts: nobody is pushed in the arena of the mini-events (miniarena.lua, O1349)
+	return not (ChaosMiniArena and ChaosMiniArena.at and ChaosMiniArena.at(creature:getPosition()))
 end
 pushCb:register()
 

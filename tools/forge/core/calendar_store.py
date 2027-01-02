@@ -29,7 +29,7 @@ KINDS: Dict[str, Tuple[str, str, str]] = {
 }
 FESTIVE = {"carnaval", "easter", "harvest", "xmas", "anniversary"}
 NAMES = {"Blood Moon": "Lua de Sangue", "Chaos Rift": "Fenda do Caos", "Loot Frenzy": "Frenesi de Saque", "Tower Ascension": "Ascensão da Torre", "Ritual of Growth": "Ritual do Crescimento", "Ritual of Plenty": "Ritual da Fartura",
-         "Ritual of Training": "Ritual do Treino", "Ritual of Rifts": "Ritual das Fendas", "Ember Rush": "Corrida das Brasas", "Champion Hunt": "Caça aos campeões", "Gathering Race": "Corrida da coleta", "Arena Free-for-all": "Arena livre", "Profession Surge": "Surto de profissões"}
+         "Ritual of Training": "Ritual do Treino", "Ritual of Rifts": "Ritual das Fendas", "Ember Rush": "Corrida das Brasas", "Champion Hunt": "Caça aos campeões", "Gathering Race": "Corrida da coleta", "Arena Free-for-all": "Arena livre", "Profession Surge": "Surto de profissões", "Soot Swarm": "Enxame de fuligem", "Safe Ground": "Chão seguro", "Fire Rain": "Chuva de fogo"}
 WEEK = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 LAUNCH = re.compile(r"\d{4}-\d{2}-\d{2} \d{2}:\d{2}")
 

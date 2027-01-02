@@ -1484,6 +1484,8 @@ class EditorStore:
             return self.catalog()
         if path == "learned":
             return self.learned()
+        if path == "scripts":  # the examples of the owner's scripts (O1350)
+            return json.loads((Path(__file__).resolve().parent.parent / "data" / "editor_scripts.json").read_text(encoding="utf-8"))
         if path == "mechanics":
             return json.loads((Path(__file__).resolve().parent.parent / "data" / "mechanics.json").read_text(encoding="utf-8"))
         if path == "sound":  # the game's own music and biome sounds, by name from a closed list

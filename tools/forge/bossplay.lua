@@ -188,6 +188,15 @@ while now <= stop and hp > 0 do
 			for i, t in ipairs(p.telegraphs) do if t == a.spec then index = i end end
 			local budget, out1, got = G.budget(tel.warnMs - (tel.lockAt - now), p.fair), 0, 0
 			local e = put({t = now, kind = "telegraph", i = index, warn = a.warnMs, tiles = pack(tel.tiles), share = tel.share, pulses = tel.pulses, from = {}, to = {}})
+			if tel.passes then -- shots that walk: the tiles they cover at each step
+				e.steps, e.travel, e.stepMs = {}, tel.info.travel, ChaosShotCore.stepMs(a.spec.stepMs)
+				for _, lane in ipairs(tel.info.lanes) do
+					for s, at in ipairs((ChaosShotCore.path(lane, function(x, y) return grid.set[G.key(x, y)] ~= nil end))) do
+						e.steps[s] = e.steps[s] or {}
+						for _, t in ipairs(at.bar) do e.steps[s][#e.steps[s] + 1] = {t.x, t.y} end
+					end
+				end
+			end
 			for i, w in ipairs(who) do
 				e.from[i] = {w.x, w.y}
 				if tel.set[G.key(w.x, w.y)] then
@@ -198,7 +207,7 @@ while now <= stop and hp > 0 do
 				e.to[i] = {w.x, w.y}
 			end
 			e.marked, e.escaped = got, out1
-			landing[#landing + 1] = now + a.warnMs + 700
+			landing[#landing + 1] = now + a.warnMs + (tel.info.travel or 0) + 700
 			walkUntil = got > 0 and now + 1200 or walkUntil
 		elseif a.kind == "channel" then
 			channel = {hp = G.totemHealth(a.spec, players), endAt = now + a.warnMs}

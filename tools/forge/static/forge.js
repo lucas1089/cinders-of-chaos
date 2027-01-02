@@ -563,6 +563,7 @@
     $('btn-save').disabled = !m.editable || !state.dirty || !state.validation.ok;
     $('btn-dup-monster').disabled = m.source !== 'xml';
     $('btn-bossfight').classList.toggle('hidden', !m.is_boss);
+    window.ForgeMonLab.start();
     $('btn-bossfight').onclick = () => window.ForgeBossFight.open(m.name.toLowerCase());
     renderSubtabs();
     renderEditorBody();
@@ -836,6 +837,7 @@
         </div>
       `;
       updateGoldEstimate();
+      window.ForgeMonLab.box(body);
     } else if (sub === 'looks') {
       const lk = state.model.look || {};
       const pal = state.lists.outfit_palette || [];
@@ -1096,6 +1098,7 @@
         state.model.loot[Number(el.dataset.lootI)][el.dataset.lootK] = el.value;
         markDirty();
         updateGoldEstimate();
+        window.ForgeMonLab.paint();
       });
     });
     body.querySelectorAll('[data-del-loot]').forEach((btn) => {
@@ -1121,6 +1124,7 @@
               <span class="muted mono">${it.price ? fmtNum(it.price) + ' gp' : ''}</span>
             </button>`
           ).join('') || '<div class="muted" style="padding:8px">Nenhum item.</div>';
+          if (state.detail.prices) (data.items || []).forEach((it) => { state.detail.prices[it.id] = [it.name || '', it.price || 0]; });
           lr.classList.remove('hidden');
           lr.querySelectorAll('[data-pick-id]').forEach((row) => {
             row.addEventListener('click', () => {

@@ -39,6 +39,22 @@ eq(M.showJoin({ phase = 'running' }), true, 'join while running')
 eq(M.showJoin({ phase = 'announce' }), false, 'no join before')
 eq(M.showJoin({ phase = 'running', joined = true }), false, 'no join twice')
 eq(M.showJoin({ phase = 'open', kind = 'surge' }), false, 'no join for the surge')
+-- the arena games (O1349)
+local game = { kind = 'survival', arena = true, unit = 'rounds', phase = 'open' }
+eq(M.showJoin(game), true, 'arena: join while open')
+eq((M.youLine(game)), 'Press Join in a protection zone.', 'arena: how to join')
+eq(M.placeLine(game), nil, 'arena: no place before the first round')
+game.phase = 'announce'
+eq((M.youLine(game)), 'The door opens for one minute.', 'arena: before')
+game.phase = 'running'
+eq(M.showJoin(game), false, 'arena: no join once it runs')
+eq((M.youLine(game)), 'The door is closed.', 'arena: closed')
+game.round, game.left = 4, 7
+eq(M.placeLine(game), 'Round 4 - still in: 7', 'arena: round and players')
+game.joined, game.score, game.rank = true, 3, 2
+eq((M.youLine(game)), 'You: 3 rounds (rank 2)', 'arena: still in')
+game.out = true
+eq((M.youLine(game)), 'You: 3 rounds (rank 2) - out', 'arena: out')
 eq(M.color('ffa'), '#b48cff', 'kind colour')
 eq(M.color('x'), '#e3c04f', 'default colour')
 
@@ -48,7 +64,8 @@ if type(pt) == 'table' then
   for _, key in ipairs({ 'Starts in %s', 'Join now - it starts in %s', 'Ends in %s', 'Counting the rewards...', 'kills',
     'gathered', 'points', 'Champions left: %d', 'Where: %s', 'Every gather gives double profession experience.',
     'Not joined: press Join or walk in.', 'You: %d %s', '(rank %d)', 'idle: act to keep counting', 'Mini-event', 'Join',
-    'Ember Rush', 'Champion Hunt', 'Gathering Race', 'Arena Free-for-all', 'Profession Surge' }) do
+    'Ember Rush', 'Champion Hunt', 'Gathering Race', 'Arena Free-for-all', 'Profession Surge', 'Soot Swarm', 'Safe Ground', 'Fire Rain', 'rounds', 'out',
+    'Round %d - still in: %d', 'Press Join in a protection zone.', 'The door is closed.', 'The door opens for one minute.' }) do
     if not pt[key] then print('FAIL no pt-BR for ' .. key); fails = fails + 1 end
   end
   -- with the pt-BR table as tr

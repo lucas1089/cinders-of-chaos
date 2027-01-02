@@ -31,10 +31,10 @@ testers near an area no longer make the waves and the boss bigger).
 The season pass and the daily rewards are O818 (tester_daily.py), not this module.
 
 O829, the scheduled mini-events (minievents.lua): heard from the broadcasts and the toasts (warn 10 and 1 minutes before, start, skip,
-end, reward); the names of the five kinds keep a line of another event from being read as one. They are the players': the server
+end, reward); the names of the eight kinds keep a line of another event from being read as one. They are the players': the server
 refuses a tester's join outside closed test mode, so the bot skips them with that reason; in closed mode it decides by level (the free-
 for-all needs level 150) and personality (a hunter takes the Ember Rush, the Champion Hunt and the free-for-all, a trader or an explorer
-the Gathering Race; the Profession Surge needs no joining) and joins by the HUD's Join (opcode 251 `minijoin`). A start is checked against the slots of
+the Gathering Race; the Profession Surge needs no joining, the three arena games of O1349 are left to the players) and joins by the HUD's Join (opcode 251 `minijoin`). A start is checked against the slots of
 minievents_config.lua in Brasilia time.
 """
 import calendar
@@ -108,6 +108,7 @@ TEMPLATES = (
     ('worldevent', 'end', 'The %s in %s is over.'),
     # O829: the scheduled mini-events (minievents.lua); hear() takes them only when the first %s is a mini-event name (MINI_KINDS)
     ('minievent', 'warn', '%s in %d minute%s! %s Join from its window or walk in.'),
+    ('minievent', 'warn', '%s in %d minute%s! %s Wait in a protection zone: the door is open for one minute.'),
     ('minievent', 'start', '%s has begun! %s'),
     ('minievent', 'end', 'The %s is over. Top: %s. Players rewarded: %d.'),
     ('minievent', 'end', 'The %s is over.'),
@@ -118,7 +119,8 @@ TEMPLATES = (
 )
 # O829: the names of the mini-event kinds (minievents_config.lua kinds[*].name; proper names, the same in pt-BR) -> the kind
 MINI_KINDS = {'Ember Rush': 'emberrush', 'Champion Hunt': 'champion', 'Gathering Race': 'gathering', 'Arena Free-for-all': 'ffa',
-              'Profession Surge': 'surge'}
+              'Profession Surge': 'surge', 'Soot Swarm': 'survival', 'Safe Ground': 'safetiles', 'Fire Rain': 'firerain'}
+MINI_ARENA = ('survival', 'safetiles', 'firerain')   # O1349: games of quick steps on a screen, which a bot does not play
 # the share of each personality's pull toward a kind (decide): the fight kinds pull a hunter, the race a trader and an explorer
 MINI_PULL = {'emberrush': {'hunter': 0.6, 'social': 0.3, 'explorer': 0.2, 'trader': 0.1},
              'champion': {'hunter': 0.7, 'social': 0.35, 'explorer': 0.15, 'trader': 0.0},
@@ -496,13 +498,15 @@ def decide(ev, bot, rng):
 
 
 def decide_mini(ev, bot, rng):
-    """O829: ('join' | 'skip', reason) for a mini-event. ev: sub (the kind: emberrush, champion, gathering, ffa, surge), min_level,
+    """O829: ('join' | 'skip', reason) for a mini-event. ev: sub (the kind, MINI_KINDS), min_level,
     closed; bot as decide reads it"""
     if not ev.get('closed'):
         return 'skip', MINI_PLAYERS
     sub = ev.get('sub')
     if sub == 'surge':
         return 'skip', 'the Profession Surge needs no joining: its gathers count double where it gathers anyway'
+    if sub in MINI_ARENA:
+        return 'skip', 'an arena game of quick steps: a bot does not play it'
     if sub not in MINI_PULL:
         return 'skip', 'a mini-event it cannot name (no kind in the line)'
     level, need = int(bot.get('level') or 0), int(ev.get('min_level') or 0)

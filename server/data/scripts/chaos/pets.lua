@@ -204,7 +204,10 @@ local function zoneFlags(player)
 			f[key] = true
 		end
 	end
-	try("arena", function() return ChaosArena and ChaosArena.isInside and ChaosArena.isInside(player) end)
+	try("arena", function()
+		return (ChaosArena and ChaosArena.isInside and ChaosArena.isInside(player))
+			or (ChaosMiniArena and ChaosMiniArena.isInside and ChaosMiniArena.isInside(player)) -- O1349
+	end)
 	try("siege", function() return ChaosSiege and ChaosSiege.locate and ChaosSiege.locate(pos) ~= nil end)
 	try("pvpZone", function()
 		local tile = Tile(pos)

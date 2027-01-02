@@ -133,7 +133,7 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 ### 3.5 NPCs, missões e storages (fase 4)
 
 - **Temos:**
-  - **30 NPCs XML e 32 scripts Lua** em `server/data/npc/`;
+  - **31 NPCs XML e 34 scripts Lua** em `server/data/npc/`;
   - as quests (`tales_config.lua`, `mainquest_config.lua`, `campaign_config.lua`) e `check_quest_npcs.py` (as marcas de quest);
   - a tabela de storages no `server/README.md` "Storage keys" (blocos de 7100000 a 7127999), e as lojas com `check_npc_prices.py`.
 - **Na Forge:**
@@ -219,6 +219,16 @@ imagem de referência, Ctrl+K a qualquer coisa do mapa, mais conferências no di
 
 Um gerador faz água, montanha com topo, trilhas, vaus, ruínas, acampamentos e cavernas ligados entre si. Traçado por pontos, formas no arraste, seleção em vários andares,
 quatro modos de ver, troca por item parecido e o minimapa do client. Detalhes: `tools/forge/README.md`.
+
+#### 3.7.8d Meus scripts (O1350)
+
+O dono escreve poucas linhas e a área selecionada muda por elas, como prévia. O script roda em um worker dentro de um quadro sem origem e com uma política que não deixa buscar nada.
+Ele só devolve pedidos, conferidos um a um antes de entrar na prévia. Detalhes: `tools/forge/README.md` "Meus scripts (O1350)".
+
+#### 3.7.8e Modelo 3D no ângulo do jogo (O1355)
+
+A aba Sprites lê um `.glb` ou `.obj` na página, toca os movimentos do arquivo e desenha os quatro lados no ângulo oblíquo, com borda dura, poucas cores e contorno escuro.
+A folha vai para o montador de objetos. Detalhes: `tools/forge/README.md` "Modelo 3D no ângulo do jogo (O1355)".
 
 #### 3.7.9 Agrupar por aparência (O1143)
 
@@ -471,7 +481,7 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 
 ### 7.4 NPCs, missões, storages e scripts
 
-- 30 NPCs XML e 32 scripts Lua em `server/data/npc/`. 6 CSVs de nomes e looks.
+- 31 NPCs XML e 34 scripts Lua em `server/data/npc/`. 6 CSVs de nomes e looks.
 - Lojas de três jeitos: XML, Lua com `ShopModule` e tabelas de ouro nos configs.
 - Muitos NPCs nascem por script no boot, não no mapa: 8 scripts chamam `createNpc`.
 - Textos pt-BR: `i18n_strings.lua` com 10448 linhas, mais pares `{en, pt}` dentro dos configs.

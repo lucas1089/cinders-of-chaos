@@ -467,7 +467,7 @@ class HttpApiTests(unittest.TestCase):
         code, body = self._get("/api/npcs/list")
         self.assertEqual(code, 200)
         nl = json.loads(body.decode("utf-8"))
-        self.assertEqual(nl["counts"]["all"], 30)
+        self.assertEqual(nl["counts"]["all"], len(list((REPO_DIR / "server/data/npc").glob("*.xml"))))
 
         code, body = self._get("/api/npcs/detail?id=Loot%20Buyer.xml")
         self.assertEqual(code, 200)
@@ -1021,9 +1021,9 @@ class Phase3VocationsCalcTests(unittest.TestCase):
 
 
 class Phase4NpcsTests(unittest.TestCase):
-    def test_all_30_npc_xmls_round_trip_byte_exact(self) -> None:
+    def test_all_npc_xmls_round_trip_byte_exact(self) -> None:
         files = sorted((REPO_DIR / "server/data/npc").glob("*.xml"))
-        self.assertEqual(len(files), 30)
+        self.assertGreaterEqual(len(files), 31)
         for p in files:
             raw = p.read_text(encoding="utf-8")
             parsed = nx.parse_npc_xml(raw)
@@ -1858,7 +1858,23 @@ class PagesTests(unittest.TestCase):
     """unsaved work, the undo and the windows of the page (ForgePages, the first part of static/forge.js)"""
 
     def test_the_real_page(self) -> None:
-        page_run.run(self, "undo", "cancel_the_comparison", "refused_save", "leave_the_browser", "late_answers", "texts_typed")
+        page_run.run(self, "monster_lab", "undo", "cancel_the_comparison", "refused_save", "leave_the_browser", "late_answers", "texts_typed")
+
+    def test_the_loot_simulator(self) -> None:
+        """static/monlab.js (O1348): the rolls against the law they follow, the comparison's numbers"""
+        node = testskip.which("node", part="the loot simulator")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        r = subprocess.run([node, str(FORGE_DIR / "monlab_test.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
+    def test_the_3d_model(self) -> None:
+        """static/model3d.js (O1355): the four sides, the lean, the walk and the refusals on a figure built in the test"""
+        node = testskip.which("node", part="the 3D model at the game's angle")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        r = subprocess.run([node, str(FORGE_DIR / "model3d_test.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_the_shared_part(self) -> None:
         node = testskip.which("node", part="the shared part of the pages")

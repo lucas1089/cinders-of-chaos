@@ -1710,6 +1710,118 @@ do
 	check(found == 5, "the solo soaks were found (" .. found .. ")")
 end
 
+-- O1352: the kind "shot": shots that cross the marked tiles one by one after the warning
+do
+	local grid = G.boxGrid({x = 100, y = 100, z = 7}, 10)
+	local function shape(spec, ctx)
+		spec.kind = "shot"
+		ctx.grid, ctx.boss = grid, {x = 100, y = 100, z = 7}
+		return G.shape(G.scaleShape(spec, ctx.size or 1), ctx)
+	end
+	local tiles, info = shape({length = 6, stepMs = 200}, {target = {x = 103, y = 100}, rand = function() error("an aimed shot draws no number") end})
+	eq(#tiles, 6, "shot: one lane of six tiles")
+	check(G.tileSet(tiles)[G.key(106, 100)] and not G.tileSet(tiles)[G.key(100, 100)], "shot: through the target, not on the boss")
+	eq(info.passes[G.key(103, 100)], 600, "shot: on the third tile after three steps")
+	eq(info.travel, 1200, "shot: over after six")
+	eq(G.travelMs({kind = "shot", length = 6, stepMs = 200}), 1200, "shot: the time the cadence leaves")
+	eq(G.travelMs({kind = "line", length = 6}), 0, "shot: no other kind takes any")
+	_, info = shape({count = 3, onPlayers = 3, length = 6}, {size = 2, target = {x = 104, y = 97},
+		players = {{x = 104, y = 97}, {x = 95, y = 100}}, rand = function() return 1 end})
+	eq(#info.lanes, 3, "shot: three shots")
+	check(info.lanes[1].x == 100 and info.lanes[1].y == 99 and info.lanes[1].dx == 4 and info.lanes[1].dy == -2, "shot: the target first, from the nearest tile of the body")
+	check(info.lanes[2].x == 99 and info.lanes[2].dx == -4, "shot: then the other player, each once")
+	check(info.lanes[3].dx == 0 and info.lanes[3].dy == -1, "shot: the rest along the eight ways")
+	_, info = shape({count = 8, onPlayers = 0}, {rand = function() error("all eight ways need no number") end})
+	eq(#info.lanes, 8, "shot: all eight ways")
+
+	local shots = {}
+	for name, p in pairs(dofile("data/scripts/chaos/boss_mechanics_config.lua").profiles) do
+		for _, t in ipairs(p.telegraphs or {}) do
+			if t.kind == "shot" then
+				shots[#shots + 1] = name
+			end
+		end
+	end
+	check(#shots >= 4, "shot: four bosses use it (" .. #shots .. ")")
+
+	-- on the mocked engine
+	function Pos:sendDistanceEffect() end
+	dofile("data/scripts/chaos/walkshot.lua")
+	for _, c in pairs(creatures) do
+		if c.player then
+			c.pos = {x = 300, y = 300, z = 7}
+		end
+	end
+	cfg.profiles["shot boss"] = {label = "Shooter", size = 1, element = "fire", difficulty = 0, every = 9000, firstMs = 1000, compensate = false,
+		telegraphs = {{key = "bolt", label = "Bolt", kind = "shot", length = 8, stepMs = 200, share = 0.4, hit = "x", fallback = 1}}}
+	local function begin()
+		hits = {}
+		local sb = make({name = "Shot Boss", pos = {x = 200, y = 200, z = 7}, hp = 100000})
+		local a = make({name = "Near", player = true, pos = {x = 202, y = 200, z = 7}, hp = 10000})
+		local c = make({name = "Far", player = true, pos = {x = 206, y = 200, z = 7}, hp = 10000})
+		sb.target = a.id
+		local t0 = T
+		M.attach(sb, nil, {center = {x = 200, y = 200, z = 7}, radius = 8})
+		runTo(t0 + 1000)
+		return sb, a, c, t0 + 1000 + G.warnMs(cfg.profiles["shot boss"].telegraphs[1], 0)
+	end
+	local function took(p)
+		local n = 0
+		for _, h in ipairs(hits) do
+			n = n + (h.target == p.id and 1 or 0)
+		end
+		return n
+	end
+	local sb, a, c, go = begin()
+	check(M.dangerFor(sb.id, a.pos) ~= nil and M.dangerFor(sb.id, a.pos).marked[G.key(206, 200)], "shot: the testers read the warned tiles")
+	runTo(go + 300)
+	eq(took(a), 0, "shot: launched, not there yet")
+	runTo(go + 450)
+	eq(took(a), 1, "shot: hit when it arrives")
+	eq(a.hp, 6000, "shot: the share of the row")
+	local d = M.dangerFor(sb.id, a.pos)
+	local ahead = M.dangerFor(sb.id, c.pos)
+	check(ahead and ahead.left == 1200 - 450 and ahead.goal ~= nil, "shot: a bot ahead of it knows its time and a way out")
+	check(d and not d.marked[G.key(202, 200)] and d.marked[G.key(206, 200)], "shot: behind it the floor is free, ahead it is not")
+	c.pos = {x = 206, y = 201, z = 7}
+	runTo(go + 3000)
+	eq(took(c), 0, "shot: the far player had time to step aside")
+	local tally = M.tallyFor(sb.id)
+	check(tally.fired == 1 and tally.exposed == 2 and tally.taken == 1, "shot: counted once")
+	eq((select(2, ChaosShots.count())), 0, "shot: none left")
+	check(M.dangerFor(sb.id, a.pos) == nil, "shot: the danger is over")
+	creatures[a.id], creatures[c.id], creatures[sb.id] = nil, nil, nil
+	runTo(T + 500)
+
+	-- the boss dies, the fight is detached: nothing flies on
+	sb, a, c, go = begin()
+	runTo(go + 100)
+	eq((select(2, ChaosShots.count())), 1, "shot: in the air")
+	creatures[sb.id] = nil
+	runTo(go + 3000)
+	eq(#hits, 0, "shot: a dead boss hits nobody")
+	eq((select(2, ChaosShots.count())), 0, "shot: and leaves none")
+	creatures[a.id], creatures[c.id] = nil, nil
+	sb, a, c, go = begin()
+	runTo(go + 100)
+	M.detach(sb)
+	eq((select(2, ChaosShots.count())), 0, "shot: a closed fight ends them at once")
+	creatures[a.id], creatures[c.id], creatures[sb.id] = nil, nil, nil
+	runTo(T + 500)
+
+	-- the switch off: the whole mark strikes at once
+	ChaosShotConfig.enabled = false
+	sb, a, c, go = begin()
+	runTo(go + 50)
+	check(took(a) == 1 and took(c) == 1, "shot off: the mark strikes at once")
+	runTo(go + 400)
+	check(M.dangerFor(sb.id, a.pos) == nil, "shot off: and is over")
+	ChaosShotConfig.enabled = true
+	M.detach(sb)
+	creatures[a.id], creatures[c.id], creatures[sb.id] = nil, nil, nil
+	cfg.profiles["shot boss"] = nil
+end
+
 print(string.format("boss_mechanics_test: %d checks, %d failures", count, failures))
 if failures > 0 then
 	os.exit(1)

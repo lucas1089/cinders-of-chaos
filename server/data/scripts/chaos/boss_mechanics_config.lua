@@ -13,6 +13,9 @@
 --   every       ms between two telegraphs (x (1 - 0.25 x difficulty)), never less than the warning + gapMs
 --   telegraphs  {key, label, kind (G.SHAPES), sizes, share (of max health, to whoever stands on a marked tile at the
 --               hit), hit (effect name), fallback (stock effect), tip (counterplay, for the wiki and the README)}
+--               kind shot (O1352, walkshot_core.lua): after the warning `count` shots cross the marked tiles one by one, stepMs
+--               a tile: onPlayers of them at a player each (the target first), the others along the eight ways; length in
+--               tiles, halfWidth to each side, bounce = how often one turns back off a wall. One share at most per player
 --   adds        phases at health fractions: mode immune (no damage while they live) | shield (reduce) | empower (the
 --               boss hits perAdd harder per living add) | heal (perAdd of max health per living add every 5 s);
 --               type = the monster type spawned (renamed to `name`), count + perPlayer x (players - 1), health
@@ -376,8 +379,8 @@ local CFG = {
 			telegraphs = {
 				{key = "spore_ring", label = "Spore Ring", kind = "ring", inner = 2, outer = 5, share = 0.35, hit = "venom_splash",
 					fallback = "CONST_ME_GREEN_RINGS", tip = "A ring of spores: stand close to her or far away."},
-				{key = "root_line", label = "Creeping Root", kind = "line", halfWidth = 1, length = 8, share = 0.3, hit = "earth_spikes",
-					fallback = "CONST_ME_STONES", tip = "A root runs towards you: sidestep."}
+				{key = "root_line", label = "Creeping Root", kind = "shot", halfWidth = 1, length = 8, stepMs = 250, share = 0.3,
+					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "A root runs towards you, tile by tile: sidestep."}
 			},
 			debuff = {key = "mould", label = "Mould", perStack = 0.03, max = 5, everyMs = 2500, decayMs = 6000,
 				tip = "Her blows stack Mould (+3% damage taken each): step away now and then."},
@@ -543,8 +546,9 @@ local CFG = {
 			label = "Sister Morvane", size = 2, element = "fire", difficulty = 0.25, every = 9500,
 			fair = {refLevel = 2000},
 			telegraphs = {
-				{key = "cinder_procession", label = "Cinder Procession", kind = "lines", count = 3, share = 0.35,
-					hit = "fire_explosion", fallback = "CONST_ME_FIREAREA", tip = "Embers march along three lines: stand between them."},
+				{key = "cinder_procession", label = "Cinder Procession", kind = "shot", count = 5, onPlayers = 1, length = 12, stepMs = 300,
+					share = 0.35, hit = "fire_explosion", fallback = "CONST_ME_FIREAREA",
+					tip = "Embers march out of her along five lines, one towards you: stand between them."},
 				{key = "burning_psalm", label = "Burning Psalm", kind = "cross", halfWidth = 1, share = 0.4,
 					hit = "meteor_strike", fallback = "CONST_ME_FIREAREA", tip = "Fire runs out of her in a cross: stand on a diagonal."}
 			},
@@ -765,8 +769,9 @@ local CFG = {
 			telegraphs = {
 				{key = "legion_charge", label = "Legion Charge", kind = "line", halfWidth = 1, length = 10, share = 0.4,
 					hit = "big_shock_blood_9", fallback = "CONST_ME_GROUNDSHAKER", tip = "He charges a three-wide line towards you: sidestep."},
-				{key = "spear_volley", label = "Spear Volley", kind = "lines", count = 3, share = 0.35,
-					hit = "earth_spikes", fallback = "CONST_ME_STONES", tip = "Spears fly along three lines: stand between them."}
+				{key = "spear_volley", label = "Spear Volley", kind = "shot", count = 3, onPlayers = 3, length = 14, stepMs = 150,
+					share = 0.35, hit = "earth_spikes", fallback = "CONST_ME_STONES",
+					tip = "He throws three spears, the first at you: leave their lines before they come."}
 			},
 			adds = {
 				{at = 0.5, mode = "empower", perAdd = 0.12, type = WARD, name = "War Banner", count = 3, health = 5000,
@@ -855,8 +860,9 @@ local CFG = {
 			label = "Serravine", size = 2, radius = 15, element = "energy", difficulty = 0.25, every = 9500,
 			fair = {refLevel = 1500},
 			telegraphs = {
-				{key = "shard_lines", label = "Shard Lines", kind = "lines", count = 3, share = 0.35,
-					hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA", tip = "Shards fly along three lines: stand between them."},
+				{key = "shard_lines", label = "Shard Lines", kind = "shot", count = 3, onPlayers = 3, length = 20, bounce = 1,
+					stepMs = 150, share = 0.35, hit = "lightning_strike", fallback = "CONST_ME_ENERGYAREA",
+					tip = "Three shards fly out and turn back off the walls: stay off the marked tiles until they are gone."},
 				{key = "broken_mirror", label = "Broken Mirror", kind = "cross", halfWidth = 1, share = 0.4,
 					hit = "big_lightning_burst_7", fallback = "CONST_ME_ENERGYAREA", tip = "Light breaks through her in a cross: stand on a diagonal."}
 			},
