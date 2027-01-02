@@ -179,7 +179,7 @@ TESTS = ('test_journey', 'test_testers', 'test_auto_update', 'test_engine_build'
          'test_botmap', 'test_minievent_status', 'test_metrics', 'test_botcheck_top', 'test_newplayer', 'test_feedback',
          'test_pay_refund', 'test_oauth', 'test_github_private', 'test_pair_key', 'test_hardening_status', 'test_timezone',
          'test_house_fix', 'test_house_store_check', 'test_launch_wipe', 'test_world', 'test_world_fetch',
-         'test_realmwar_swap', 'test_revealmap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
+         'test_realmwar_swap', 'test_revealmap', 'test_worldmap', 'test_spawn_data', 'test_failsafe', 'test_season_builds')
 
 
 TEST_TIMEOUT = 600  # seconds for one test function (the slowest takes ~40 s); a stuck one fails instead of hanging the run
@@ -1484,6 +1484,78 @@ def test_revealmap():
             r = run('revealmap-build')
             check(r.returncode == 0 and kv(r).get('revealmap') == 'off' and not os.path.exists(ptr) and os.listdir(out) == ['keep.txt'],
                   'off: the file and the pointer are deleted: ' + r.stdout + r.stderr)
+
+
+WORLDMAP_TOOL_STUB = """import json, os, sys
+a = sys.argv[1:]
+with open(os.path.join(os.environ['STUB'], 'calls'), 'a') as f:
+    f.write('gen_public_map ' + ' '.join(a) + '\\n')
+if os.environ.get('STUB_WMFAIL'):
+    sys.exit('boom')
+d = os.path.join(a[a.index('--site') + 1], 'worldmap-0123456789ab')
+os.makedirs(d, exist_ok=True)
+open(os.path.join(d, 'meta.json'), 'w').write('{}')
+json.dump({'v': 1, 'url': 'worldmap-0123456789ab', 'built': 1, 'floors': [{'z': 7}], 'places': {'city.a': [1, 2, 7]}},
+          open(a[a.index('--pointer') + 1], 'w'))
+print('worldmap=built')
+"""
+
+
+def test_worldmap():
+    """chaos-ctl.sh worldmap-build / worldmap-status (O1351): the tool's arguments, the refusals, a failed build, --background, and
+    world-install starting it behind its answer"""
+    with tempfile.TemporaryDirectory() as tmp:
+        stub, repo, server, site = (os.path.join(tmp, n) for n in ('stub', 'repo', 'server', 'site'))
+        for d in (stub, os.path.join(server, 'data'), site, os.path.join(repo, 'server', 'tools')):
+            os.makedirs(d)
+        with open(os.path.join(repo, 'server', 'tools', 'gen_public_map.py'), 'w') as f:
+            f.write(WORLDMAP_TOOL_STUB)
+        pywrap = '#!/bin/bash\nif [ "$1" = -I ] && [ "$2" = -c ] && [ "$3" = "import numpy, PIL" ]; then exit ${STUB_NOPIL:-0}; fi\nexec %s "$@"\n' % testskip.which('python3')
+        with open(os.path.join(stub, 'python3'), 'w') as f:
+            f.write(pywrap)
+        os.chmod(os.path.join(stub, 'python3'), 0o755)
+        log = os.path.join(tmp, 'log', 'worldmap.log')
+        env = dict(os.environ, PATH=stub + ':' + os.environ['PATH'], STUB=stub, CHAOS_CTL_NO_SUDO='1', CHAOS_SERVER_DIR=server,
+                   CHAOS_REPO=repo, CHAOS_CTL_CONF=os.path.join(tmp, 'none.conf'), CHAOS_PID_FILE=os.path.join(tmp, 'no.pid'),
+                   CHAOS_LOG=os.path.join(tmp, 'no.log'), CHAOS_ENV=os.path.join(tmp, 'chaos.env'), CHAOS_SITE_DIR=site,
+                   CHAOS_WORLDMAP_LOG=log)
+        for k in ('SUDO_USER', 'CHAOS_UNIT', 'CHAOS_ROOT', 'CHAOS_KIT_DIR'):
+            env.pop(k, None)
+
+        def run(*args, extra=None):
+            return subprocess.run(['bash', SCRIPT] + list(args), env=dict(env, **(extra or {})), capture_output=True, text=True, timeout=60)
+
+        def kv(r):
+            return dict(l.split('=', 1) for l in r.stdout.splitlines() if '=' in l)
+        ptr = os.path.join(server, 'data', 'chaos_worldmap.json')
+        r = run('worldmap-status')
+        check(r.returncode == 0 and kv(r).get('map') == 'no' and kv(r).get('running') == 'no', 'worldmap-status: no map yet: ' + r.stdout + r.stderr)
+        check(run('worldmap-build', 'x').returncode != 0 and run('worldmap-status', 'x').returncode != 0, 'worldmap-*: unknown arguments refused')
+        r = run('worldmap-build', extra={'STUB_NOPIL': '1'})
+        check(r.returncode != 0 and 'worldmap-needs-pillow' in r.stderr, 'worldmap-build: no Pillow is named: ' + r.stderr)
+        r = run('worldmap-build', extra={'CHAOS_SITE_DIR': os.path.join(tmp, 'nosite')})
+        check(r.returncode != 0 and 'no site folder' in r.stderr, 'worldmap-build: no site is named: ' + r.stderr)
+        check(not os.path.exists(os.path.join(stub, 'calls')), 'worldmap-build: a refusal ran nothing')
+        r = run('worldmap-build', '--force')
+        with open(os.path.join(stub, 'calls')) as f:
+            check(f.read() == 'gen_public_map %s --site %s --pointer %s --force\n' % (server, site, ptr), 'worldmap-build: the tool and its arguments')
+        check(r.returncode == 0 and kv(r).get('worldmap') == 'built', 'worldmap-build: ' + r.stdout + r.stderr)
+        k = kv(run('worldmap-status'))
+        check(k.get('map') == 'yes' and k.get('floors') == '1' and k.get('places') == '1' and k.get('folder') == 'worldmap-0123456789ab',
+              'worldmap-status after a build: %r' % k)
+        r = run('worldmap-build', extra={'STUB_WMFAIL': '1'})
+        check(r.returncode != 0 and 'unchanged' in r.stderr and os.path.isfile(ptr), 'worldmap-build: a failure leaves the map in use: ' + r.stderr)
+        os.remove(ptr)
+        r = run('worldmap-build', '--background')
+        for _ in range(100):
+            if os.path.isfile(ptr):
+                break
+            time.sleep(0.1)
+        check(r.returncode == 0 and kv(r).get('worldmap') == 'started' and kv(r).get('log') == log and os.path.isfile(ptr),
+              'worldmap-build --background: started and done by itself: ' + r.stdout + r.stderr)
+    with open(SCRIPT) as f:
+        wblock = f.read().split('world-status|world-install|world-revert)', 1)[1].split('\n    ;;\n', 1)[0]
+    check('"$SELF" worldmap-build --background' in wblock, 'world-install draws the world map of the site again')
 
 
 def test_botmap():

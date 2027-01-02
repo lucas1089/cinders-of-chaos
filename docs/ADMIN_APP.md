@@ -634,6 +634,7 @@ acima).
 | `house-store-check [--rescue [--write]]` | AR > Mapa e conteúdo > Itens das casas |
 | `world-status`, `world-install NOME [--write]`, `world-revert [--write]` | AR > Mapa e conteúdo > Mundo gerado (O963; precisa do APK novo) |
 | `revealmap-status`, `revealmap-build [--force]` | AR > Mapa e conteúdo > Mapa revelado (beta) (O1254; precisa do APK novo) |
+| `worldmap-status`, `worldmap-build [--force]` | sem botão: roda sozinho em cada atualização do servidor e em cada mundo instalado (mapa do site, O1351). Se precisar refazer: `sudo /opt/chaos/repo/server/deploy/chaos-ctl.sh worldmap-build --force` |
 | `world-fetch NOME` | AR > Mapa e conteúdo > Mundo gerado > Baixar mundo (precisa do APK novo) |
 | `spawn-data [--write]` | AR > Mapa e conteúdo > Dados de spawn |
 | `realmwar-swap [--write]` | AR > Mapa e conteúdo > Guerra dos Reinos (O864; precisa do APK novo) |

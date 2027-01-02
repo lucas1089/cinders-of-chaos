@@ -68,7 +68,8 @@
 #                         site_commit; else since this update's start) and CHAOS_SITE_ENV exists
 #                         (--no-site skips it); then, when the Discord bot unit is installed, chaos-ctl.sh
 #                         discord-bot install (the bot's code from the new checkout, restarted only when it changed); then
-#                         chaos-ctl.sh revealmap-build (the beta's explored map of the installed world, O1254)
+#                         chaos-ctl.sh revealmap-build (the beta's explored map of the installed world, O1254) and
+#                         worldmap-build (the world map of the website, O1351)
 #           Steps 8-10 never undo the server update: a failure there ends with RESULT warn.
 #           --at-save (the automatic daily update, O767): the stop of step 6 (or of step 5 without staging) is the daily
 #           server save instead of systemctl stop. The kit's start-server.sh restarts the engine after the save; the
@@ -1185,6 +1186,14 @@ cmd_apply() {
       log "revealed map: up to date"
     else
       warn="$warn revealmap"; log "WARN: revealmap-build failed (above); the players' maps stay as they are"
+    fi
+  fi
+  # the world map of the website follows it too (O1351): seconds when nothing changed, two minutes for a new world or new map art
+  if [ -d "$SITE" ] && [ -f "$REPO/server/tools/gen_public_map.py" ]; then
+    if CHAOS_SERVER_DIR="$SERVER" CHAOS_SITE_DIR="$SITE" "$REPO/server/deploy/chaos-ctl.sh" worldmap-build 2>&1 | tail -n 15; [ "${PIPESTATUS[0]}" = 0 ]; then
+      log "world map of the site: up to date"
+    else
+      warn="$warn worldmap"; log "WARN: worldmap-build failed (above); the map on the site stays as it is"
     fi
   fi
   # O1305: update prebuilt Rust services (wsbridge-rs, clientservices-rs) to winpkg-$LATEST only if already in use;
