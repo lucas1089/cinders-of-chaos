@@ -208,6 +208,23 @@ class Looks:
             out += groups
         return sorted(out, key=lambda g: g[0])
 
+    def near(self, server: int, most: int) -> List[Tuple[int, int]]:
+        """(server id, how alike 0-100) of the items of the same kind and size that look most like this one; twins count once"""
+        r = self.at[server]
+        rows = np.nonzero((self.kind == self.kind[r]) & (self.size == self.size[r]))[0]
+        d = np.sqrt((((self.colours[rows] - self.colours[r]) * CHANNELS) ** 2).sum(1)) + 0.35 * np.abs(self.rough[rows] - self.rough[r]) + 12 * np.abs(self.cover[rows] - self.cover[r]).mean(1)
+        out: List[Tuple[int, int]] = []
+        seen = {self.digest[r].tobytes()}
+        for k in np.argsort(d, kind="stable"):
+            look = self.digest[rows[k]].tobytes()
+            if look in seen:
+                continue
+            seen.add(look)
+            out.append((int(self.server[rows[k]]), int(round(100 * float(np.exp(-d[k] / 12))))))
+            if len(out) >= most:
+                break
+        return out
+
     def same(self) -> List[List[int]]:
         """items with the very same picture"""
         by: Dict[bytes, List[int]] = {}

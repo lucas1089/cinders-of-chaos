@@ -11,6 +11,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import forge  # noqa: E402
 import page_run  # noqa: E402
 from core import look_groups as L  # noqa: E402
 
@@ -61,6 +62,11 @@ class LookGroupTests(unittest.TestCase):
         wall = next(g for g in got["groups"] if g.get("wall"))["wall"]
         self.assertEqual(wall, {"horizontal": [1500, 1501], "vertical": [1502, 1503], "corner": [1504, 1505], "pole": [1506, 1507]})
         self.assertEqual(got["same"], [[1201, 1300]])
+        alike = looks.near(1200, 3)  # its variants first, its twin once, then the red floor
+        self.assertEqual(({i for i, _ in alike[:3]}, [n for _, n in alike] == sorted((n for _, n in alike), reverse=True)), ({1201, 1202, 1203}, True))
+        self.assertGreater(alike[0][1], 60)
+        self.assertLess(looks.near(1200, 9)[3][1], 20)
+        self.assertEqual(len(looks.near(1201, 50)), 7)
         self.assertNotIn(1601, looks.at)  # nothing to see
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "a" / "l.npz"
@@ -82,6 +88,35 @@ class LookGroupTests(unittest.TestCase):
                     self.assertGreater(grid[0].sum(), grid[7].sum(), (name, slot))
                 if "w" in slot:
                     self.assertGreater(grid[:, 0].sum(), grid[:, 7].sum(), (name, slot))
+
+
+class ClientMapTest(unittest.TestCase):
+    """the open map as the minimap of our client (O1346): here because the tool that writes it needs numpy"""
+
+    def test_the_map_with_its_unsaved_tiles_reads_back(self) -> None:
+        for d in ("server/tools", "tools/map"):
+            sys.path.insert(0, str(Path(__file__).resolve().parents[2] / d))
+        import audit_map_synth
+        import gen_revealed_map
+        from core.config import ForgeConfig
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(__file__).resolve().parents[2]
+            server, app = forge.create_server(port=0, config_path=Path(tmp) / "forge.json", cfg=ForgeConfig(repo_dir=str(repo)))
+            self.addCleanup(server.server_close)
+            ed = app.editor
+            ed.root = Path(tmp) / "editor"
+            ed.new("ilha", 2048, 2048)
+            ed.apply({"open": ed.name, "tiles": [[1000, 1000, 7, 0, 0, [100]], [1001, 1000, 7, 0, 0, [100, 200]]]})
+            with self.assertRaisesRegex(ValueError, "Falta a pasta data"):
+                ed._client_map({}, lambda a, b: None)
+            ed.facts.base_dir = Path(tmp) / "data"
+            audit_map_synth.write_items(str(Path(tmp) / "data" / "items"), {100: dict(name="grass", group=1), 200: dict(name="stone wall", flags=1, order=2)})
+            got = ed._client_map({}, lambda a, b: None)
+            raw, _kind, name = ed.http_get("client-map", lambda k: "")
+            self.assertEqual((name, len(raw)), (ed.name + ".otmm", got["size"]))
+            block = gen_revealed_map.read_otmm(raw)[(960, 960, 7)]
+            on, wall = block[40 * 64 + 40], block[40 * 64 + 41]
+            self.assertEqual((int(on["flags"]) & gen_revealed_map.F_NOT_WALKABLE, bool(int(wall["flags"]) & gen_revealed_map.F_NOT_WALKABLE)), (0, True))
 
 
 class PageTest(unittest.TestCase):

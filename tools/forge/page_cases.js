@@ -125,6 +125,18 @@ const cases = {
     sel(1007, 1000, 1012, 1003, 7); key('r'); await rest(); assert.ok(/giro/.test(p.$('#toast').textContent)); assert.ok(await srv(1007, 1005, 7)); same(E.spawns.map((s) => [s.x, s.y]), [[1008, 1002]]);
     sel(1007, 1000, 1010, 1003, 7); key('r'); await rest(); same(E.spawns.map((s) => [s.x, s.y, s.m[0][5]]), [[1008, 1001, 3]]); assert.strictEqual((await srv(1009, 1001, 7))[2][1].i, 1740);
   },
+  /** O1346: a line through points, a ring with Shift, a round selection over the floors, the view of one's own changes */
+  async editor_draw(p) {
+    const { E, C, go, key, rest, srv, at } = await editor(p), N = p.w.ForgeRegion; await go(1012, 1012, 7); E.ui.setTool('line'); const click = (x, y) => { at('pointerdown', x, y); at('pointerup', x, y); };
+    E.T.line.what = 'river'; E.T.line.wide = 3; E.T.line.rough = 0; click(1006, 1010); click(1012, 1014); click(1018, 1010); assert.strictEqual(E.T.line.pts.length, 3); assert.strictEqual(E.undo.length, 0, 'the line changed the map before its end');
+    key('Enter'); await p.until(() => E.undo.length === 1, 'the river'); for (const [x, y] of [[1006, 1010], [1012, 1014], [1018, 1010]]) assert.strictEqual(E.cat.groundName(E.world.get(x, y, 7)), 'water_deep'); assert.strictEqual(E.T.line.pts.length, 0);
+    click(1006, 1020); key('Escape'); assert.strictEqual(E.T.line.pts.length, 0); assert.strictEqual(E.T.tool, 'line'); await E.doUndo(); assert.notStrictEqual(E.cat.groundName(E.world.get(1012, 1014, 7)), 'water_deep');
+    E.ui.setTool('ground'); E.T.ground = 'cinders fine sand'; E.T.box = 'anel'; E.T.size = 1; fire(E.canvas, 'pointerdown', Object.assign(((q) => ({ clientX: q[0] + 2, clientY: q[1] + 2 }))(E.screen(1006, 1006)), { pointerId: 1, button: 0, shiftKey: true })); at('pointermove', 1014, 1014); at('pointerup', 1014, 1014); await p.until(() => E.undo.length === 1, 'the ring');
+    assert.strictEqual(E.cat.groundName(E.world.get(1010, 1006, 7)), 'cinders fine sand'); assert.notStrictEqual(E.cat.groundName(E.world.get(1010, 1010, 7)), 'cinders fine sand'); assert.notStrictEqual(E.cat.groundName(E.world.get(1006, 1006, 7)), 'cinders fine sand');
+    E.ui.setTool('sel'); E.T.box = 'circulo'; E.T.deep = 'todos'; at('pointerdown', 1000, 1016); at('pointermove', 1008, 1024); at('pointerup', 1008, 1024); const one = N.shape('circulo', 1000, 1016, 1008, 1024, 7).length; await p.until(() => E.sel.size === one * 3, 'the floors above and below');
+    E.T.deep = 'um'; E.T.box = 'cheio'; E.setView('changed', true); E.setView('faulty', true); E.setView('counts', true); await rest(); E.redraw(); await rest(); for (const k of ['changed', 'faulty', 'counts']) E.setView(k, false);
+    E.ui.panelTo('gen'); p.change(p.$('#gn-kind'), 'regiao'); const d = await p.until(() => p.$('[data-dial="agua"]'), 'the dials'); d.value = '0.9'; d.onchange(); assert.strictEqual(E.T.gen.region.agua, 0.9);
+  },
   /** 75: copy, cut and paste load what they read and where they write; a paste right after a cut waits for it */
   async editor_clipboard(p) {
     const { E, C, go, key, rest, srv } = await editor(p), ctrl = { ctrlKey: true }; await go(1000, 1000, 7); assert.ok(!E.world.has(1000, 1000, 6)); E.sel = new Set([...C.rectKeys(1000, 1000, 1003, 1003, 6), ...C.rectKeys(1000, 1000, 1003, 1003, 7)]);

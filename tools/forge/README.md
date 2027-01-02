@@ -171,7 +171,7 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 
 | Onde | O que faz |
 |---|---|
-| `Geradores` | 138, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
+| `Geradores` | 139, em grupos, com busca e `Surpresa`. De 5 x 5 a 1024 x 1024: abaixo do mínimo de um gerador sai a versão pequena dele. |
 | `Detalhar` | Passa por cima do que já está no mapa: manchas de outro chão, luz nas paredes e decoração do bioma. Não mexe no que existe nem fecha passagem. |
 | `Contorno` | Orgânico, com braços, raiz, meia-lua, estrela torta, serpente, bolsões ligados ou sorteado. Vale para qualquer gerador. Escadas, chefe, casas e templo nunca são cortados. |
 | `Becos sem saída` | De 0 a 1. Cava braços tortos que não levam a lugar nenhum. Alguns terminam em um achado. |
@@ -258,6 +258,20 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
   pontos onde não se anda, criaturas que o servidor não conhece, spawns vazios, duas criaturas no mesmo tile e pilhas acima de 10 itens.
 
 `core/editor_aids.py` faz o que lê o mapa inteiro, `static/editor_aid_rules.js` tem as regras puras e `static/editor_aids.js` os painéis.
+
+### Região natural, traçado, formas e modos de ver (O1346)
+
+- **Região natural completa.** Gerador do grupo Terreno: lagos, rios com afluentes, montanhas com topo e escada, mata, ruínas, acampamentos e cavernas embaixo, tudo de uma vez.
+  Sete controles dizem quanto de cada coisa. A trilha procura o terreno fácil e contorna a água. Quando precisa passar, faz vau, ponte de 3 tiles ou passagem na rocha. Todo lugar fica alcançável, também o topo e as cavernas.
+  De 34 x 34 para cima. Com uma seleção, a região nasce dentro dela.
+- **Traçado** (Shift+T). Clique ponto a ponto e Enter põe uma curva no mapa: rio, trilha, rocha, chão, parede, decoração ou borracha. Largura até 25 e margem torta à escolha. Botão direito volta um ponto.
+- **Formas.** Com Shift e um pincel: cheio, moldura, círculo ou anel. Moldura e anel têm a espessura do tamanho do pincel. Na ferramenta Selecionar a forma vale sem Shift.
+- **Selecionar em vários andares.** Este andar, com os de baixo, com os de cima ou todos. Copiar, mover e apagar valem para todos os andares selecionados.
+- **Exibir** ganhou quatro modos: `Falta chão ou item desconhecido`, `Só o que mudei` desde que o mapa abriu, `Contagem de criaturas` por quadrado de 16 tiles e `Cores do minimapa` em qualquer zoom.
+- **Trocar por um parecido.** Botão direito em um item, ou `Parecidos` em Seleção > Trocar. Mostra os 30 itens mais parecidos em cor e forma. Precisa do par de sprites; a primeira leitura leva cerca de um minuto.
+- **Minimapa do client.** No painel Minimapa, um arquivo `.otmm` com o mapa inteiro explorado, com o que ainda não foi gravado. Precisa de `base_dir` e numpy. Guarde uma cópia do `minimap.otmm` do client antes de pôr este no lugar.
+
+`static/editor_region.js` tem o gerador e as regras puras, `static/editor_draw.js` a tela.
 
 ## Configs e missões em formulário (O1073)
 

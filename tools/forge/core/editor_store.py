@@ -18,8 +18,10 @@ import os
 import re
 import shutil
 import struct
+import subprocess
 import sys
 import tarfile
+import tempfile
 import threading
 import time
 import zipfile
@@ -775,12 +777,12 @@ class EditorStore:
     # ------------------------------------------------------------ jobs over the whole map
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
         work = {"search": self._search, "diagnose": self._diagnose, "clean": self._clean, "replace": self._replace, "import": self._import,
-                "learn": self._learn, "looks": self._looks, "world": self._world, "send": self._send,
+                "learn": self._learn, "looks": self._looks, "alike": self._alike, "client-map": self._client_map, "world": self._world, "send": self._send,
                 "house": self._house, "house-top": self._house_top,
                 **{k: partial(f, self) for k, f in (("compare", aids.compare), ("compare-take", aids.take), ("path", aids.path), ("free-ids", aids.free_ids))}}.get(kind)
         if work is None:
             raise ValueError("Tarefa desconhecida.")
-        if kind not in ("world", "looks"):
+        if kind not in ("world", "looks", "alike"):
             self._need()
 
         def run(rec: Any) -> None:
@@ -790,7 +792,7 @@ class EditorStore:
                     raise RuntimeError("Cancelado.")
             if kind == "world":
                 rec.result = self._world(body, tick, rec)
-            elif kind in ("search", "diagnose", "learn", "looks", "send", "house-top", "compare", "path", "free-ids"):  # only reads: the map stays usable meanwhile
+            elif kind in ("search", "diagnose", "learn", "looks", "send", "house-top", "compare", "path", "free-ids", "alike", "client-map"):  # only reads: the map stays usable meanwhile
                 rec.result = work(body, tick)
             else:
                 with self.lock:
@@ -1246,13 +1248,36 @@ class EditorStore:
                 "doodads": sorted(doodads, key=key)[:400]}
 
     def _looks(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
-        """every item of the pair put together by how it looks (core/look_groups.py); the numbers are kept for the next time"""
-        if not self.facts.pair:
-            raise ValueError("Falta o par de sprites: escolha a pasta dele em Ajustes.")
+        """every item of the pair put together by how it looks (core/look_groups.py)"""
         from . import look_groups
         strict = str(q.get("strict") or "parecido")
         if strict not in look_groups.STRICT:
             raise ValueError("Escolha igual, parecido ou solto.")
+        looks = self._measured(tick)
+        lib, cat_ = self.library(), self.catalog()
+        known: Set[int] = set()
+
+        def note(v: Any) -> None:  # an id, or [id, chance] rows
+            if isinstance(v, int):
+                known.add(v)
+            elif isinstance(v, list):
+                for r in v:
+                    note(r[0] if isinstance(r, list) and r else r)
+        for src in (cat_, lib):
+            for g in [*(src.get("grounds") or {}).values(), *(src.get("doodads") or {}).values()]:
+                note(g.get("items"))
+            for b in (src.get("borders") or {}).values():
+                note(b)
+            for w in (src.get("walls") or {}).values():
+                for k in ("horizontal", "vertical", "corner", "pole"):
+                    note(w.get(k))
+        return look_groups.report(looks, self.items.name_of, known.__contains__, strict, lambda a, b: tick(9 * b + a, 10 * b))
+
+    def _measured(self, tick: Callable[[int, int], None]) -> Any:
+        """the numbers of every picture of the pair, kept for the next time"""
+        if not self.facts.pair:
+            raise ValueError("Falta o par de sprites: escolha a pasta dele em Ajustes.")
+        from . import look_groups
         spr, ds, items = self.sprites._spr, self.sprites._datspr, self.sprites._dat.items
         files = [self.sprites.pair_dir / "Tibia.dat", self.sprites.pair_dir / "Tibia.spr", self.sprites._find_otb_path()]
         key = "|".join([str(look_groups.VERSION), *(f"{p.stat().st_size}.{p.stat().st_mtime_ns}" if p else "" for p in files)])
@@ -1283,24 +1308,34 @@ class EditorStore:
             rows = [(c, s, look_groups.kind_of(self.facts.get(s)), (items[c - 100].w, items[c - 100].h)) for c, s in wear.items()]
             looks = look_groups.Looks.read(rows, picture, lambda a, b: tick(9 * a, 10 * b))
             looks.save(store, key)
-        lib, cat_ = self.library(), self.catalog()
-        known: Set[int] = set()
+        return looks
 
-        def note(v: Any) -> None:  # an id, or [id, chance] rows
-            if isinstance(v, int):
-                known.add(v)
-            elif isinstance(v, list):
-                for r in v:
-                    note(r[0] if isinstance(r, list) and r else r)
-        for src in (cat_, lib):
-            for g in [*(src.get("grounds") or {}).values(), *(src.get("doodads") or {}).values()]:
-                note(g.get("items"))
-            for b in (src.get("borders") or {}).values():
-                note(b)
-            for w in (src.get("walls") or {}).values():
-                for k in ("horizontal", "vertical", "corner", "pole"):
-                    note(w.get(k))
-        return look_groups.report(looks, self.items.name_of, known.__contains__, strict, lambda a, b: tick(9 * b + a, 10 * b))
+    def _alike(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        """the items that look most like one: same kind and size, the closest first"""
+        looks, sid = self._measured(tick), int(q.get("id") or 0)
+        if sid not in looks.at:
+            raise ValueError("Esse item não tem imagem no par de sprites.")
+        return {"id": sid, "items": [{"i": s, "like": n, "name": self.items.name_of(s)} for s, n in looks.near(sid, max(1, min(60, int(q.get("n") or 24))))]}
+
+    def _client_map(self, q: Dict[str, Any], tick: Callable[[int, int], None]) -> Dict[str, Any]:
+        """the open map as the explored minimap of our client, by the tool that makes the one of the beta (server/tools/gen_revealed_map.py)"""
+        items = self.facts.base_dir / "items" if self.facts.base_dir else None
+        if not items or not (items / "items.otb").is_file():
+            raise ValueError("Falta a pasta data do servidor: escolha em Ajustes.")
+        with self.lock:
+            raw, name = self._need().to_bytes(), self.name
+        out = self._dir(name) / "minimap"
+        tick(1, 4)
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "map.otbm").write_bytes(raw)
+            r = subprocess.run([sys.executable, "-I", str(self.repo / "server/tools/gen_revealed_map.py"), "--map", str(Path(tmp) / "map.otbm"), "--items", str(items), "--out", tmp],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
+            made = sorted(Path(tmp).glob("*.otmm"))
+            if r.returncode or not made:
+                raise ValueError("O minimapa não saiu: " + ((r.stderr or r.stdout).strip().splitlines() or ["sem resposta"])[-1][:300])
+            out.mkdir(parents=True, exist_ok=True)
+            _atomic(out / f"{name}.otmm", made[0].read_bytes())
+        return {"file": str(out / f"{name}.otmm"), "size": (out / f"{name}.otmm").stat().st_size}
 
     def _world(self, q: Dict[str, Any], tick: Callable[[int, int], None], rec: Any) -> Dict[str, Any]:
         """the repository's own world generator (server/tools/world_gen.py), its result opened in the editor"""
@@ -1464,6 +1499,12 @@ class EditorStore:
         if path == "download":
             raw, name = self.download()
             return raw, "application/zip", name
+        if path == "client-map":
+            self._need()
+            file = self._dir(self.name) / "minimap" / f"{self.name}.otmm"
+            if not file.is_file():
+                raise ValueError("Faça o minimapa antes.")
+            return file.read_bytes(), "application/octet-stream", file.name
         if path == "backups":
             return {"backups": self.backups(q("name") or self.name)}
         raise KeyError(path)

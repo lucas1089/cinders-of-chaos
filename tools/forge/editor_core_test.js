@@ -7,6 +7,7 @@ const C = require('./static/editor_core.js');
 const G = require('./static/editor_gen.js');
 require('./static/editor_shape.js');
 require('./static/editor_kinds.js');
+const N = require('./static/editor_region.js');
 const K = require('./static/editor_learned.js');
 const M = require('./static/editor_build.js');
 const A = require('./static/editor_aid_rules.js');
@@ -193,6 +194,29 @@ for (const kind of Object.keys(G.KINDS)) test(kind + ' takes any size from 5 x 5
     if (!G.KINDS[kind].bare && w > 13) allReached(m, ch.map((c) => key(c[0], c[1], c[2])), label, 8);
     for (const q of got.spawns) for (const c of q.m) assert.ok(cat.walkable(m.get(q.x + c[1], q.y + c[2], q.z)), label + ' spawn');
   }
+});
+test('a whole region: water, rock with a top, trails, caves, all of it reached, and its dials', () => {
+  const share = (p, v) => p.floors[1].filter((c) => c === v).length / (p.w * p.h); let tops = 0, mouths = 0, over = 0;
+  for (let s = 1; s < 9; s++) {
+    const [w, h] = s % 2 ? [110, 84] : [72, 120], m = new C.World(), tx = new C.Tx(m, cat), p = G.make('regiao', w, h, s, {}), got = G.paintPlan(tx, p, 100, 100, 6, Object.keys(G.THEMES)[(s * 2) % 15], s, { monsters: ['Rat'] }), label = 'regiao seed ' + s;
+    allReached(m, tx.commit().map((c) => key(c[0], c[1], c[2])), label); assert.strictEqual(G.regions(p, 1).length, 1, label);
+    assert.ok(share(p, G.WATER) > 0.03 && share(p, G.PATH) > 0.02 && share(p, G.ROCK) < 0.5 && share(p, G.GARDEN) > 0.3, label); assert.ok(p.open(p.entry[0], p.entry[1], 1), label);
+    tops += p.links.filter((l) => l.d < 0).length; mouths += p.links.filter((l) => l.d > 0).length; over += p.crossings.length; assert.ok(got.spawns.length > 5, label);
+  }
+  assert.ok(tops > 4 && mouths > 8 && over > 8, [tops, mouths, over].join());
+  const none = Object.fromEntries(N.DIALS.map(([k]) => [k, 0])), flat = G.make('regiao', 80, 80, 3, { region: none }); assert.strictEqual(share(flat, G.WATER) + share(flat, G.ROCK), 0); assert.strictEqual(flat.links.length, 0);
+  const dial = (k, v, c) => share(G.make('regiao', 90, 90, 4, { region: Object.assign({}, none, { [k]: v }) }), c); assert.ok(dial('agua', 1, G.WATER) > 2 * dial('agua', 0.3, G.WATER)); assert.ok(dial('serra', 1, G.ROCK) > 1.5 * dial('serra', 0.3, G.ROCK));
+});
+test('the way of a trail takes the cheap cells', () => {
+  const cost = new Float32Array(81).fill(1); for (let y = 0; y < 8; y++) cost[y * 9 + 4] = 50; const way = N.route(cost, 9, 9, 0, 8); assert.strictEqual(way[0], 0); assert.strictEqual(way[way.length - 1], 8); assert.ok(way.includes(8 * 9 + 4)); assert.deepStrictEqual(N.route(cost, 9, 9, 5, 5), [5]);
+});
+test('a curve passes its points with no gap, a band has its width, shapes are closed', () => {
+  const pts = [[10, 10], [30, 14], [34, 30], [12, 40]], c = N.curve(pts); for (const p of pts) assert.ok(c.some(([x, y]) => x === p[0] && y === p[1]), p.join());
+  c.forEach((q, i) => { if (i) assert.ok(c.slice(0, i).some((o) => Math.max(Math.abs(o[0] - q[0]), Math.abs(o[1] - q[1])) === 1)); }); assert.deepStrictEqual(N.curve([[1, 2]]), [[1, 2]]);
+  for (const wide of [1, 2, 3, 5, 9]) { const b = N.band(Array.from({ length: 21 }, (_, i) => [i + 20, 50]), wide, 0, 7); assert.strictEqual(b.filter((k) => unkey(k)[0] === 30).length, wide, 'width ' + wide); }
+  const sq = N.square([[0, 0], [1, 1], [2, 1], [3, 2]]); sq.forEach((q, i) => { if (i) assert.strictEqual(Math.abs(q[0] - sq[i - 1][0]) + Math.abs(q[1] - sq[i - 1][1]), 1); });
+  const n = (k, t) => N.shape(k, 0, 0, 10, 10, 7, t).length; assert.strictEqual(n('cheio'), 121); assert.strictEqual(n('moldura', 1), 40); assert.strictEqual(n('moldura', 2), 72); assert.ok(n('circulo') > 85 && n('circulo') < 121); assert.ok(n('anel', 1) < n('circulo') / 2);
+  for (const t of [1, 2]) { const ring = new Set(N.shape('anel', 0, 0, 14, 10, 7, t)), seen = new Set([key(7, 5, 7)]), todo = [[7, 5]]; while (todo.length) { const [x, y] = todo.pop(); for (const [a, b] of C.N8) { const k = key(x + a, y + b, 7); assert.ok(x + a >= 0 && y + b >= 0 && x + a <= 14 && y + b <= 10, 'the ring leaks'); if (!ring.has(k) && !seen.has(k)) { seen.add(k); todo.push([x + a, y + b]); } } } }
 });
 test('under 5 x 5 there is no place', () => assert.throws(() => G.make('hunt', 4, 9, 1, {})));
 test('big plans stay whole and quick', () => { const t0 = Date.now(); for (const kind of ['caverna', 'hunt_mega', 'salas', 'planicie']) { const p = G.make(kind, 300, 260, 3, {}); assert.strictEqual(G.regions(p, 0).length, 1, kind); } assert.ok(Date.now() - t0 < 30000); });

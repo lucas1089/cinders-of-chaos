@@ -303,7 +303,7 @@
     g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.imageSmoothingEnabled = false;
     g.fillStyle = '#080605'; g.fillRect(0, 0, cv.w, cv.h);
     E.moving = false; E.fast = false;
-    const small = s < 10, fx = window.ForgeFx, waves = fx && fx.busy(), jolt = waves ? fx.shake(now) : null;
+    const tiny = s < 10, small = tiny || !!E.view.flat, fx = window.ForgeFx, waves = fx && fx.busy(), jolt = waves ? fx.shake(now) : null;
     if (jolt) g.translate(...jolt);
     if (small) { E.drawMini(g, cv.w, cv.h, E.cam.x, E.cam.y, z, s); ghostMini(g, z, s); }
     else {
@@ -326,7 +326,7 @@
         }
       }
     }
-    overlay(g, x0, y0, x1, y1, s, z, small, now);
+    overlay(g, x0, y0, x1, y1, s, z, tiny, now);
     if (fx) { try { if (fx.draw(g, s, z, now)) E.moving = E.fast = true; } catch (e) { fx.clear(); console.error(e); g.setTransform(cv.dpr, 0, 0, cv.dpr, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; E.redraw(); } } // a broken effect never freezes the map
     if (E.veil && fx) { fx.veil(g, s, z, now, E.veil); E.moving = E.fast = true; if (E.veil.gone && now - E.veil.gone > 260) E.veil = null; }
     if (E.stage && E.stage(g, s, z, now, box)) E.moving = E.fast = true;
