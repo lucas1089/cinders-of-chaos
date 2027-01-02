@@ -335,6 +335,19 @@ Aba `Sprites` > `Montar objeto`. Precisa do numpy e do Pillow.
 - **Roupa** não tem passo próprio. Com o par no ar, escolha o id novo na aba `Monstros`.
 - `core/objects_store.py` prepara e grava, `static/objects.js` desenha, `client/tools/sprites/forge_objects.py` tem as regras e monta.
 
+### Modelo 3D no ângulo do jogo (O1355)
+
+Aba `Sprites` > `Modelo 3D`. Abra um `.glb`, ou um `.obj` com o `.mtl` junto, ou solte o arquivo na tela.
+
+- **Criatura ou personagem.** Sai a folha pronta: norte, leste, sul e oeste, com o movimento parado e o andar que você escolher entre os do arquivo. Os pés caem no ponto das nossas roupas e um andar que sai do lugar fica no lugar.
+- **Objeto do cenário.** Mostra o topo e dois lados, como os móveis do mapa. Escolha qual lado fica virado para quem joga.
+- Inclinação, quanto se vê por cima, brilho, sombra, contorno e número de cores têm controle. `Voltar ao ângulo do jogo` traz os valores certos.
+- `Levar ao montador` abre o `Montar objeto` já com tamanho, quadros e tempos. Lá a Forge mede a inclinação e o acabamento, e você diz de onde veio a arte.
+- O modelo é lido e desenhado na página e não sai do seu computador. Limite de 80 MB e 400 mil faces. Arquivo com compressão própria precisa ser exportado de novo sem ela.
+- Modelo de outra pessoa segue a licença dela, como qualquer arte: o crédito vai em `docs/CREDITS.md`.
+
+`static/model3d.js` faz tudo, sem biblioteca.
+
 ### Terra podre e cripta infestada (O1170)
 
 O lote do par 125 traz 135 peças feitas por código. No editor de mapas elas são os temas `Terra podre` e `Cripta infestada`, com chão, paredes,

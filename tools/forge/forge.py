@@ -78,6 +78,7 @@ STATIC_FILES = {
     "editor_shape.js": ("editor_shape.js", "application/javascript; charset=utf-8"),
     "editor_region.js": ("editor_region.js", "application/javascript; charset=utf-8"),
     "editor_draw.js": ("editor_draw.js", "application/javascript; charset=utf-8"),
+    "model3d.js": ("model3d.js", "application/javascript; charset=utf-8"),
     "editor_scripts.js": ("editor_scripts.js", "application/javascript; charset=utf-8"),
     "editor_kinds.js": ("editor_kinds.js", "application/javascript; charset=utf-8"),
     "editor_boss.js": ("editor_boss.js", "application/javascript; charset=utf-8"),

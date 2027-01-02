@@ -747,6 +747,7 @@
               <button id="btn-spr-sv-objects" class="btn-chip" type="button">Montar objeto</button>
               <button id="btn-spr-sv-atelier" class="btn-chip" type="button">Ateliê</button>
               <button id="btn-spr-sv-maker" class="btn-chip" type="button">Criar</button>
+              <button id="btn-spr-sv-model" class="btn-chip" type="button">Modelo 3D</button>
             </div>
             <div class="chip-row">
               <span class="badge mono">OWN_ART travado</span>
@@ -864,6 +865,8 @@
           <div id="spr-view-atelier" class="hidden"></div>
           <!-- Sub-view 5: the sprite and tile maker (O1144), drawn by spritemaker.js -->
           <div id="spr-view-maker" class="hidden"></div>
+          <!-- 3D model at the game's angle (O1355) -->
+          <div id="spr-view-model" class="hidden" style="flex:1;min-height:0;overflow-y:auto;padding:14px"></div>
 
           <!-- Sub-view 2: Pair Browser & facing.csv -->
           <div id="spr-view-pair" class="hidden" style="flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:12px">
@@ -1599,6 +1602,7 @@
   <script src="/static/sprites.js"></script>
   <script src="/static/refine.js"></script>
   <script src="/static/spritemaker.js"></script>
+  <script src="/static/model3d.js"></script>
   <script src="/static/objects.js"></script>
   <script src="/static/pixel_piece.js"></script>
   <script src="/static/atelier.js"></script>

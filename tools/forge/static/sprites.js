@@ -541,12 +541,13 @@
 
   function switchSubview(sv, o) {
     st.subview = sv;
-    for (const k of ['studio', 'pair', 'objects', 'atelier', 'maker']) {
+    for (const k of ['studio', 'pair', 'objects', 'atelier', 'maker', 'model']) {
       $(`spr-view-${k}`).classList.toggle('hidden', sv !== k);
       $(`btn-spr-sv-${k}`).classList.toggle('active', sv === k);
     }
     if (sv === 'atelier') window.ForgeAtelier.show(o).catch((e) => B().toast(e.message, true));
     if (sv === 'maker') window.ForgeSpriteMaker.open().catch((e) => B().toast(e.message, true));
+    if (sv === 'model') window.ForgeModel3D.open(); else window.ForgeModel3D.stop();
     if (sv === 'pair') window.ForgePair.open(o); else window.ForgePair.stop();
     if (sv === 'objects') window.ForgeObjects.open(o).catch((e) => B().toast(e.message, true)); else window.ForgeObjects.stop();
   }
@@ -557,6 +558,7 @@
     $('btn-spr-sv-objects').addEventListener('click', () => switchSubview('objects'));
     $('btn-spr-sv-atelier').addEventListener('click', () => switchSubview('atelier'));
     $('btn-spr-sv-maker').addEventListener('click', () => switchSubview('maker'));
+    $('btn-spr-sv-model').addEventListener('click', () => switchSubview('model'));
     $('btn-spr-to-object').addEventListener('click', () => {
       if (st.detail && st.detail.status === 'approved') switchSubview('objects', st.detail.slug);
       else B().toast('Aprove a sprite antes de montar.', true);
@@ -718,6 +720,8 @@
   }
 
   window.ForgeSprites = { activate, reload, selectSprite, mark, show: loadList, shortcuts: () => (st.overview && st.overview.shortcuts) || [], openPair: (o) => switchSubview('pair', o), openAtelier: (o) => switchSubview('atelier', o),
+    /** a sheet made here goes to the assembler with what is known of it */
+    async toObjects(file, known) { switchSubview('objects'); await window.ForgeObjects.give(file, known); },
     /** a PNG dropped on the assembler or the workshop is art for them, not something to learn from */
-    drop: (files) => { const one = files.length === 1 && /\.png$/i.test(files[0].name) ? files[0] : null, to = { objects: window.ForgeObjects, atelier: window.ForgeAtelier, maker: window.ForgeSpriteMaker }[st.subview]; if (!one || !to) return false; to.take(one); return true; } };
+    drop: (files) => { if (st.subview === 'model' && [...files].some((f) => /\.(glb|obj)$/i.test(f.name))) { window.ForgeModel3D.take(files); return true; } const one = files.length === 1 && /\.png$/i.test(files[0].name) ? files[0] : null, to = { objects: window.ForgeObjects, atelier: window.ForgeAtelier, maker: window.ForgeSpriteMaker }[st.subview]; if (!one || !to) return false; to.take(one); return true; } };
 })();

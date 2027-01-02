@@ -185,5 +185,6 @@
   }
   /** a PNG dropped on the page: a new object from it, or the new picture of the one that is open */
   const drop = (file) => take(file).catch((e) => B().toast(e.message, true));
-  window.ForgeObjects = { open, stop, take: (file) => { if (st.src !== 'png') { reset(); st.src = 'png'; } drop(file); } };
+  window.ForgeObjects = { open, stop,
+    async give(file, k) { if (!st.view) await load(); reset(); st.src = 'png'; st.f.cat = k.cat; await take(file); Object.assign(st.f, { w: k.size, h: k.size, frames: k.frames.slice(), ms: k.ms.slice(0, Math.max(1, k.frames.length)) }); draw(); check(); }, take: (file) => { if (st.src !== 'png') { reset(); st.src = 'png'; } drop(file); } };
 })();

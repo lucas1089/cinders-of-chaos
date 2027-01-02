@@ -1868,6 +1868,14 @@ class PagesTests(unittest.TestCase):
         r = subprocess.run([node, str(FORGE_DIR / "monlab_test.js")], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_the_3d_model(self) -> None:
+        """static/model3d.js (O1355): the four sides, the lean, the walk and the refusals on a figure built in the test"""
+        node = testskip.which("node", part="the 3D model at the game's angle")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        r = subprocess.run([node, str(FORGE_DIR / "model3d_test.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+
     def test_the_shared_part(self) -> None:
         node = testskip.which("node", part="the shared part of the pages")
         if not node:
