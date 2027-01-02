@@ -257,6 +257,7 @@ jobs:
           /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art.py --check  # chest presence strips of game_chestshow (O1032)
           /tmp/fxenv/bin/python -I client/tools/gen_chestshow_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit.py --check  # design system kit: pieces of chaos_kit.otui and kit_tokens.lua (docs/UI_DESIGN_SYSTEM.md)
+          /tmp/fxenv/bin/python -I client/tools/gen_dragon_crest.py --check
           /tmp/fxenv/bin/python -I client/tools/gen_ui_kit_test.py  # tokens, styles, doc tables, contrast, touch sizes
           /tmp/fxenv/bin/python -I client/tools/gen_cosmeticfx_art_test.py
           /tmp/fxenv/bin/python -I client/tools/gen_orbit_art.py --check  # orbiting aura strips of game_cosmeticfx (O927)

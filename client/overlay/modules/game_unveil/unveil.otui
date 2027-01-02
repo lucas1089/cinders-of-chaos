@@ -146,3 +146,8 @@ ChaosKitMainWindow
     width: 120
     !text: tr('Unveil')
     @onClick: modules.game_unveil.confirm()
+
+  // the dragon crest of a boss or reward window (O1361)
+  ChaosKitDragonCrest
+  ChaosKitDragonVineLeft
+  ChaosKitDragonVineRight

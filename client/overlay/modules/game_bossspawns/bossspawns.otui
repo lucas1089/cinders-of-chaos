@@ -294,3 +294,8 @@ ChaosKitMainWindow
       width: 112
     !text: tr('Refresh')
     @onClick: modules.game_bossspawns.refresh()
+
+  // the dragon crest of a boss or reward window (O1361)
+  ChaosKitDragonCrest
+  ChaosKitDragonVineLeft
+  ChaosKitDragonVineRight

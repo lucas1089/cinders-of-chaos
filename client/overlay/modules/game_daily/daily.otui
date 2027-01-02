@@ -274,3 +274,8 @@ ChaosKitMainWindow
 
     RewardsPage
       id: collectionPage
+
+  // the dragon crest of a boss or reward window (O1361)
+  ChaosKitDragonCrest
+  ChaosKitDragonVineLeft
+  ChaosKitDragonVineRight

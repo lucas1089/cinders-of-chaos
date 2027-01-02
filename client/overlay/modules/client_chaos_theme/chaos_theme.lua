@@ -571,6 +571,7 @@ function init()
   g_ui.importStyle('styles')
   g_ui.importStyle('compat')
   g_ui.importStyle('chaos_kit') -- activity rewards extend the kit's slots
+  g_ui.importStyle('dragon_crest')
   g_ui.importStyle('activity_stage')
   installWidgetHelpers()
   connect(UIWidget, { onStyleApply = onStyleApply })

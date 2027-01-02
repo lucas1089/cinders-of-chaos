@@ -373,3 +373,4 @@ Token values of the `plain` look (every other token keeps the value of section 2
 
 Owner 2026-12-29: Dungeons follows the "boss stage" model. A destination window (Dungeons; Raid and Season when they are redrawn) may show one stage picture with soft light and gradients behind the boss. The exception covers that picture only: frame, buttons, text and lists stay flat kit pieces. Ember stays on the one main action.
 
+Owner 2027-01-02 ("Pode fazer todos"): boss and reward windows wear the dragon crest (O1361). Styles `ChaosKitDragonCrest`, `ChaosKitDragonVineLeft` and `ChaosKitDragonVineRight` of `client_chaos_theme/dragon_crest.otui`, put last in the window. They take no room, no clicks and no focus. Worn by Raid, Boss Spawns, Dungeons, Rewards and Unveil. A working window (bag, market, skills) never wears it. The title stays left of the crest: at 1x it may reach 120 px before the middle. Art: `client/tools/gen_dragon_crest.py`.

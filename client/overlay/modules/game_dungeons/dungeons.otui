@@ -1032,3 +1032,8 @@ ChaosKitMainWindow
       size: 190 32
       !text: tr('Join')
       @onClick: modules.game_dungeons.joinQueue()
+
+  // the dragon crest of a boss or reward window (O1361)
+  ChaosKitDragonCrest
+  ChaosKitDragonVineLeft
+  ChaosKitDragonVineRight

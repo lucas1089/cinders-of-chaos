@@ -376,6 +376,11 @@ RaidWindow < ChaosKitMainWindow
       !tooltip: tr('Leave the raid instance (not in the middle of a boss fight). Its progress stays saved for the week.')
       @onClick: modules.game_raid.leave()
 
+  // the dragon crest of a boss or reward window (O1361)
+  ChaosKitDragonCrest
+  ChaosKitDragonVineLeft
+  ChaosKitDragonVineRight
+
 // ---------------------------------------------------------------- the HUD (left of the map, under the character plate)
 RaidHud < ChaosKitPanel
   id: raidHud

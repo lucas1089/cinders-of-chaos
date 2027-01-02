@@ -301,6 +301,10 @@ Free effect, icon, font and sprite packs. Their files name no author, except the
   - Author: Keal Atis
   - Licence: shared by the author as free to use
   - Used for: two rock heaps, two boulders and a dead trunk (pair 128)
+- **Dragon window ornaments**
+  - Author: Shadowsong Designs, published by Richard K.
+  - Licence: Creative Commons Zero 1.0 (CC0)
+  - Used for: the dragon crest and the vines of the boss and reward windows
 - **Shadowsong tablets and barrels**
   - Author: Shadowsong
   - Licence: shared by the author as free for use
