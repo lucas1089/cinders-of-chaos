@@ -273,6 +273,28 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 
 `static/editor_region.js` tem o gerador e as regras puras, `static/editor_draw.js` a tela.
 
+### Meus scripts (O1350)
+
+Painel `Meus scripts` do editor. Selecione a área, escolha um exemplo ou um script seu e clique em `Rodar na seleção`.
+O resultado vem como prévia, com outras variações, e um Ctrl+Z desfaz depois de confirmado.
+
+- As primeiras linhas do script, em comentário, viram os campos da tela: número, escolha, chão, parede, decoração ou texto.
+- `Copiar guia` copia tudo o que um script pode usar. Quem não programa cola em um assistente e diz o que quer.
+- **O script roda fechado.** Ele não tem rede, não vê arquivos, a página nem o resto da Forge, e para em 10 segundos. Ele só devolve pedidos, e a Forge recusa o que sai da área ou usa um nome que não existe.
+- Áreas travadas e a máscara de pintura continuam valendo. Até 512 x 512 por vez e 200 mil mudanças.
+- Os scripts guardados ficam em `_library.json`, junto dos seus pincéis, e vão com a exportação da biblioteca.
+
+`static/editor_scripts.js` tem as regras e a tela, `data/editor_scripts.json` os exemplos e o guia.
+
+## Simular mortes e comparar monstros (O1348)
+
+- Aba `Monstros` > `Loot`, embaixo da tabela: `Simular mortes` rola de 10 a 10.000 mortes com a tabela que está na tela, gravada ou não. Mostra o ouro com azar, no meio e com sorte,
+  e por item quantas vezes caiu, quantas peças, a maior espera e a chance de não cair nenhum.
+- `Comparar`, no alto do monstro, põe até três outros ao lado: vida, experiência, golpe, dano por segundo, cura, ouro por vida, loot e resistências.
+- Orbes, gemas, únicos, raridade e o corte de lixo por nível ficam de fora, porque o servidor os rola depois.
+
+`static/monlab.js` tem a conta e a tela.
+
 ## Configs e missões em formulário (O1073)
 
 - **Configs:** aba `Créditos` > `Configs Lua`. Escolha o arquivo e mude os valores. A busca acha por nome, texto ou número. Linhas de uma lista podem ser copiadas ou tiradas.

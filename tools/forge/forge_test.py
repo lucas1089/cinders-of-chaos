@@ -1858,7 +1858,15 @@ class PagesTests(unittest.TestCase):
     """unsaved work, the undo and the windows of the page (ForgePages, the first part of static/forge.js)"""
 
     def test_the_real_page(self) -> None:
-        page_run.run(self, "undo", "cancel_the_comparison", "refused_save", "leave_the_browser", "late_answers", "texts_typed")
+        page_run.run(self, "monster_lab", "undo", "cancel_the_comparison", "refused_save", "leave_the_browser", "late_answers", "texts_typed")
+
+    def test_the_loot_simulator(self) -> None:
+        """static/monlab.js (O1348): the rolls against the law they follow, the comparison's numbers"""
+        node = testskip.which("node", part="the loot simulator")
+        if not node:
+            self.skipTest("testskip.which found no node")
+        r = subprocess.run([node, str(FORGE_DIR / "monlab_test.js")], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_the_shared_part(self) -> None:
         node = testskip.which("node", part="the shared part of the pages")

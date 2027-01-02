@@ -22,6 +22,13 @@ async function editor(p, extra) {
 }
 const RAT = (x, y, name) => ({ x, y, z: 7, r: 3, m: [[name || 'Rat', 0, 0, 60, 0, 2]] });
 const cases = {
+  /** O1348: the loot of the open monster is rolled with its unsaved changes; two monsters stand side by side */
+  async monster_lab(p) {
+    const { w } = p, B = w.ForgeBridge; await p.until(() => B.state.monsters && B.state.monsters.length > 9, 'the monsters'); const hunt = B.state.monsters.filter((m) => m.source === 'xml' && m.category === 'hunt');
+    await B.selectMonster(hunt[0].id); await p.until(() => p.$('[data-sub="loot"]'), 'the tabs'); p.$('[data-sub="loot"]').click(); const text = () => p.$('#ml-out').innerHTML; await p.until(() => /mortes/.test(text()), 'the run');
+    const was = text(); p.$('#ml-again').click(); assert.notStrictEqual(text(), was, 'a new roll gave the same kills'); B.state.model.loot = [{ id: '2160', chance: '100000', countmax: '1' }]; B.state.detail.added_loot = []; w.ForgeMonLab.paint(); assert.match(text(), /10\.000\.000/);
+    p.$('#btn-moncompare').click(); await p.until(() => /Nível/.test(p.$('#mc-body').innerHTML), 'the window'); p.type(p.$('#mc-pick'), hunt[1].name); await p.until(() => p.$('[data-mc-add]'), 'the monster found'); p.$('[data-mc-add]').click(); await p.until(() => p.$('[data-mc-drop]'), 'the second column'); assert.strictEqual(w.ForgeMonLab.chosen.others.length, 1);
+  },
   /** 31: an undo changes the files; a page that holds them reads again, and asks before unsaved work goes */
   async undo(p) {
     const { w } = p; await p.tab('shop', '#sh-count'); let reads = 0;
