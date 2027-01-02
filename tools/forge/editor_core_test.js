@@ -9,6 +9,8 @@ require('./static/editor_shape.js');
 require('./static/editor_kinds.js');
 const K = require('./static/editor_learned.js');
 const M = require('./static/editor_build.js');
+const A = require('./static/editor_aid_rules.js');
+const Q = require('./static/pixel_piece.js');
 K.setModel(JSON.parse(fs.readFileSync(__dirname + '/data/map_model.json', 'utf8')));
 const argv = process.argv.slice(2).filter((a) => !/^--/.test(a));
 const raw = JSON.parse(fs.readFileSync(argv[0], 'utf8'));
@@ -436,6 +438,30 @@ test('groups by look become brushes (O1143)', () => {
   assert.strictEqual(L.split({ kind: 'edge', name: '', ids: edge, twins: [], had: 0, edge, score: 80 }, [60001])[0].edge, undefined, 'a set with a piece missing');
   const rows = L.read({ groups: [floor, wall], same: [[5, 6]] }), plain = (s) => s.toLowerCase();
   assert.strictEqual(L.pick(rows, 'ground', 'GRA', true, plain).length, 1); assert.strictEqual(L.pick(rows, 'ground', '3', true, plain)[0].name, 'muro'); assert.strictEqual(L.pick([Object.assign({}, floor, { had: 3 })], 'ground', '', true, plain).length, 0);
+});
+
+test('a position is read in any form, and only a position', () => {
+  for (const s of ['1023, 1044, 7', '{x = 1023, y = 1044, z = 7}', 'x="1023" y="1044" z="7"', 'Position(1023, 1044, 7)', 'centerx="1023" centery="1044" centerz="7"', '1023 1044 7', '(1023,1044,7)']) assert.deepStrictEqual(A.placeIn(s), [1023, 1044, 7], s);
+  assert.deepStrictEqual(A.placeIn('100 200'), [100, 200]); for (const s of ['', 'rat', '2148', 'sala 3, 4', '1, 2, 16', '70000, 1, 7', '1 2 3 4']) assert.strictEqual(A.placeIn(s), null, s);
+});
+test('ids go on the chosen item of each tile, unique ids one by one in reading order', () => {
+  const m = world(4, 2, lush), keys = C.rectKeys(0, 0, 3, 1, 7), id = 1740, put = new C.Tx(m, cat); for (const [x, y] of [[2, 0], [0, 1], [3, 1]]) { const t = put.get(x, y, 7); put.set(x, y, 7, [t[0], t[1], [...t[2], id, { i: 2148, n: 5 }]]); } put.commit();
+  assert.deepStrictEqual(A.itemsIn(m, cat, keys), [[id, 3], [2148, 3]]); assert.strictEqual(A.count(m, cat, keys, id), 3); assert.strictEqual(A.count(m, cat, keys, 9), 0);
+  const tx = new C.Tx(m, cat); assert.strictEqual(A.mark(tx, keys, id, { a: 47001 }), 3); assert.strictEqual(A.mark(tx, keys, id, { us: [5001, 5002, 5003] }), 3); tx.commit();
+  assert.deepStrictEqual([[2, 0], [0, 1], [3, 1]].map(([x, y]) => m.get(x, y, 7)[2].slice(-2)), [5001, 5002, 5003].map((u) => [{ i: id, a: 47001, u }, { i: 2148, n: 5 }]));
+  const off = new C.Tx(m, cat); A.mark(off, keys, id, { a: 0 }); A.mark(off, keys, id, { us: [0, 0, 0] }); off.commit(); assert.strictEqual(m.get(2, 0, 7)[2].slice(-2)[0], id);
+});
+test('the ruler, the outline of a rectangle and the closest name first', () => {
+  const r = A.ruler([10, 10], [13, 20]); assert.deepStrictEqual([r.w, r.h, r.steps, r.straight], [4, 11, 10, 13]); assert.strictEqual(A.outline(5, 5, 1, 1, 7).length, 16); assert.strictEqual(A.outline(1, 1, 1, 1, 7).length, 1);
+  assert.deepStrictEqual(A.best([['Casa do Porto'], ['Porto'], ['Aporto'], ['Porto Velho'], ['Águia']], 'porto').map((q) => q[0]), ['Porto', 'Porto Velho', 'Casa do Porto', 'Aporto']); assert.strictEqual(A.best([['Águia']], 'aguia').length, 1);
+});
+test('a piece of a sprite is lifted, turned and put down inside its frame', () => {
+  const W = 8, sheet = new Array(64).fill(''); sheet[0] = 'aa0000'; sheet[1] = 'bb0000'; sheet[9] = 'cc0000'; const p = Q.lift((x, y) => sheet[y * W + x], [0, 0, 1, 1]);
+  assert.deepStrictEqual(p.px, ['aa0000', 'bb0000', '', 'cc0000']); assert.deepStrictEqual(Q.mirror(p).px, ['bb0000', 'aa0000', 'cc0000', '']); assert.deepStrictEqual(Q.flip(p).px, ['', 'cc0000', 'aa0000', 'bb0000']); assert.deepStrictEqual(Q.turn(p).px, ['', 'aa0000', 'cc0000', 'bb0000']);
+  let t = p; for (let i = 0; i < 4; i++) t = Q.turn(t); assert.deepStrictEqual(t, p);
+  const w = Q.writes(p, 1, 0, W, W, { hole: [0, 0, 1, 1], fw: 4, fh: 4 }); assert.deepStrictEqual([...w].sort((a, b) => a[0] - b[0]), [[0, ''], [1, 'aa0000'], [2, 'bb0000'], [8, ''], [9, ''], [10, 'cc0000']]);
+  assert.ok([...Q.writes(p, 3, 0, W, W, { fw: 4, fh: 4 }).keys()].every((i) => i % 4 === 3 || i % 4 === 0)); assert.strictEqual(Q.writes(p, 3, 0, W, W, { fw: 4, fh: 4 }).size, 2); // half of it past the frame stays out
+  assert.deepStrictEqual([...Q.writes(p, 0, 0, W, W, { fw: 4, fh: 4, every: true, whole: true }).keys()].length, 16);
 });
 
 console.log(n + ' tests passed, ' + bad + ' failed');

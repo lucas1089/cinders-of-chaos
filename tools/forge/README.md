@@ -242,6 +242,23 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
   Em andares debaixo da terra, ou sem espaço acima, só o térreo é usado.
 - **Jeito da decoração.** O que você define em "Como fica no mapa" vale também nos geradores, no detalhamento e nos cenários por palavras: lugar, moitas, distância e ids virados para a parede.
 
+### Medir, comparar, traçar e ir a qualquer coisa (O1345)
+
+- **Destino do teleporte.** Em `Propriedades`, `Escolher no mapa` ao lado do destino. Troque de andar se precisar e clique no tile. Esc cancela.
+- **Ids em muitos itens.** Selecione uma área e abra `Propriedades`. Escolha o item da lista, ou o do topo de cada tile, e ponha o mesmo action id em todos.
+  `Dar unique ids em sequência` usa só ids que o mapa e os scripts do servidor não usam. `Próximo livre` faz isso para um item.
+- **Régua** (Shift+R): arraste para ver largura, altura, passos e quantas telas do jogo. Esc apaga.
+- **Retângulo.** Shift e arraste com um pincel preenche o retângulo em um passo. Com a parede, faz só o contorno.
+- **Comparar mapas.** Com um ponto de restauração, outro mapa seu ou um arquivo. As diferenças aparecem por região e por cor.
+  `Ver o outro` mostra o trecho no lugar, sem mudar nada. `Trazer as marcadas` traz tiles, criaturas e a casa que faltar, e Ctrl+Z desfaz.
+- **Caminho entre dois pontos.** O trajeto mais rápido de um jogador por portas, escadas e teleportes, com cada troca na lista. Também no botão direito de um tile. No mundo inteiro da campanha leva cerca de um minuto.
+- **Imagem de referência.** Uma imagem sua por cima do mapa, com opacidade, para desenhar seguindo. Não entra no mapa, não é gravada e não sai da página.
+- **Ctrl+K ou J** no editor vai a qualquer coisa: posição colada em qualquer formato, cidade, casa, nota, criatura, painel, ferramenta, pincel ou item. A última linha procura em toda a Forge.
+- **Diagnóstico** confere também: portas e saídas de casas, depósito sem cidade, teleportes que se devolvem, escadas e buracos para o nada,
+  pontos onde não se anda, criaturas que o servidor não conhece, spawns vazios, duas criaturas no mesmo tile e pilhas acima de 10 itens.
+
+`core/editor_aids.py` faz o que lê o mapa inteiro, `static/editor_aid_rules.js` tem as regras puras e `static/editor_aids.js` os painéis.
+
 ## Configs e missões em formulário (O1073)
 
 - **Configs:** aba `Créditos` > `Configs Lua`. Escolha o arquivo e mude os valores. A busca acha por nome, texto ou número. Linhas de uma lista podem ser copiadas ou tiradas.
@@ -256,6 +273,8 @@ Não tem conta, nuvem nem sala online: a Forge escuta só em `127.0.0.1`. Para e
 
 - Aba `Sprites` > `Par (.dat/.spr)`: todos os itens, roupas, efeitos e mísseis, por página. Filtros: com animação, sem uso, sem `items.xml`, vazios e por flag. Um clique mostra a coisa se movendo, com flags, tempo e quem usa.
 - Aba `Itens` > `Grade`: a sprite real de cada item, com atalhos para os itens sem `items.xml` e para as sprites livres.
+- **Comparar com outro par** (O1345): escreva a pasta do outro par. A Forge lista o que é novo, o que sumiu, o que mudou de desenho e o que mudou só de flags ou tempo, com as duas figuras lado a lado.
+  O desenho conta pelos pixels, então um par só renumerado não aparece como mudança. Leva cerca de um minuto na primeira vez.
 - Só leitura. `core/pair_store.py` lê o par, `static/pair.js` desenha.
 
 ## Montador de objetos (O1075)
@@ -794,7 +813,7 @@ Botão `Publicar`, no alto. Mostra o que mudou desde a última publicação e le
 
 ## Atalhos de teclado
 
-- `Ctrl+K`: paleta rápida de comandos e navegação.
+- `Ctrl+K`: paleta rápida de comandos e navegação. Com um mapa aberto no Editor, vai a qualquer coisa do mapa.
 - `Ctrl+S`: salvar alterações na aba ativa (mostra diff antes de gravar quando aplicável).
 - `Ctrl+Z`: desfazer a última gravação. Se um arquivo dela mudou depois (à mão, por um Atualizar, por outra ferramenta), a Forge recusa, diz o nome dele e não mexe em nada. A gravação continua na lista: volte o arquivo ao que a Forge gravou e desfaça de novo.
 
@@ -844,6 +863,9 @@ Em **Sprites > Ateliê**:
 - Uma textura nossa, em PNG de 32 px de altura, vira chão do mesmo jeito.
 
 A arte do par nunca vai para o repositório. O `objects.json` guarda só a receita: o item de origem, a mudança de cor, o formato da borda e os pixels que você pintou. `client/tools/sprites/forge_recipes.py` desenha a figura na montagem e recusa um par cuja figura de origem mudou.
+
+**Selecionar** (S, O1345): arraste uma área e depois arraste a seleção, ou use as setas. Ctrl+C, Ctrl+X e Ctrl+V funcionam, e a cópia cai no quadro sob o mouse, no mesmo lugar dele.
+`Quadro inteiro` com `Colar trocando tudo` copia um quadro por cima de outro. Há também espelhar, virar e girar. Com `Pintar em todos os quadros`, a mudança vale em todos. O número de quadros é o do item de origem.
 
 Um PNG solto em cima de `Montar objeto` ou do ateliê abre direto nele.
 

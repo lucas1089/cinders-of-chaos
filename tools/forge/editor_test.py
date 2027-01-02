@@ -7,6 +7,7 @@ import base64
 import io
 import json
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -31,7 +32,7 @@ import page_run  # noqa: E402
 import testskip  # noqa: E402
 
 import forge as forge_srv  # noqa: E402
-from core import editor_store  # noqa: E402
+from core import editor_aids, editor_store  # noqa: E402
 from core.config import ForgeConfig  # noqa: E402
 from core.editor_catalog import build_catalog, creatures  # noqa: E402
 from core.otbm_edit import (  # noqa: E402
@@ -147,11 +148,11 @@ class RuleTests(unittest.TestCase):
 class PageTests(unittest.TestCase):
     def test_page_has_every_id_the_scripts_ask_for(self) -> None:
         html = (FORGE_DIR / "static" / "index.html").read_text(encoding="utf-8")
-        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js", "editor_looks.js", "editor_mechs.js", "editor_send.js"))
+        js = "".join((FORGE_DIR / "static" / n).read_text(encoding="utf-8") for n in ("editor.js", "editor_more.js", "editor_studio.js", "editor_extras.js", "editor_looks.js", "editor_mechs.js", "editor_send.js", "editor_aids.js"))
         have = set(re.findall(r'id="([\w-]+)"', html)) | set(re.findall(r'id="([\w-]+)"', js)) | set(re.findall(r"check\('([\w-]+)'", js))
-        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md|lk|sd)-[\w-]+)'\)", js))
+        asked = set(re.findall(r"\$\('((?:ed|sl|sc|gn|gw|dg|le|nt|kb|hs|tw|wp|qs|fl|mm|pr|se|ly|ej|vw|to|st|cr|eb|fa|md|lk|sd|mn|cm|wy|rf)-[\w-]+)'\)", js))
         self.assertEqual(sorted(asked - have), [])
-        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor_looks.js", "editor_mechs.js", "editor_send.js", "editor.css"):
+        for name in ("editor_core.js", "editor_gen.js", "editor_learned.js", "editor_build.js", "editor_studio.js", "editor_extras.js", "editor_view.js", "editor.js", "editor_looks.js", "editor_mechs.js", "editor_send.js", "editor_aid_rules.js", "editor_aids.js", "editor.css"):
             self.assertIn("/static/" + name, html)
             self.assertIn(name, forge_srv.STATIC_FILES)
         self.assertNotRegex(html + js, r"(src|href)=\"https?://")
@@ -370,6 +371,114 @@ class StoreTests(unittest.TestCase):
         g = self.job("clean", what="group", radius=12)
         self.assertEqual(sorted(str(s.get("a")) for s in g["spawns"]), ["None", "{'chaoshunt': 'h'}"])  # an install finds its spawns by the mark
         self.assertEqual(g["spawns"][0]["m"][0][6], {"chaosapex": "Rat"})
+
+    def test_two_maps_side_by_side(self) -> None:
+        other = sample()
+        other.set((101, 201, 7), [0, 0, [36456]])  # another ground, apart from the next one
+        other.set((500, 500, 6), [1, 9, [36300, 1740]])  # only there, of a house the open map lacks
+        other.set((300, 600, 8), None)  # only here
+        pack = io.BytesIO()
+        with zipfile.ZipFile(pack, "w") as zf:
+            zf.writestr("b.otbm", other.to_bytes())
+            zf.writestr("b-spawn.xml", write_spawns([{"x": 500, "y": 500, "z": 6, "r": 1, "m": [["Rat", 0, 0, 60, 0, 2]]}]))
+            zf.writestr("b-house.xml", write_houses([{"id": 9, "name": "Nova", "entry": [501, 500, 6], "rent": 0, "town": 1}], {9: 1}))
+        self.assertEqual(self.call("/api/editor/upload?mode=compare&filename=b.zip", pack.getvalue()), {"compare": "b.zip"})
+        r = self.job("compare")
+        rows = {tuple(g["box"]): g["kinds"] for g in r["regions"]}
+        self.assertEqual(rows, {(101, 201, 101, 201, 7): {"tile": 1}, (500, 500, 500, 500, 6): {"new": 1}, (300, 600, 300, 600, 8): {"gone": 1}})
+        far = next(g["id"] for g in r["regions"] if g["box"][4] == 6)
+        self.assertEqual(self.call("/api/editor/compare-see", {"id": far})["tiles"], [[500, 500, 6, 1, 9, [36300, 1740]]])
+        t = self.job("compare-take", ids=[far])
+        self.assertEqual((t["tiles"], t["houses_new"], [h["id"] for h in t["houses"]], t["spawns"][-1]["m"][0][0]), (1, 1, [9], "Rat"))
+        self.assertEqual(self.ed.doc.get((500, 500, 6)), [1, 9, [36300, 1740]])
+        self.assertEqual(self.ed.doc.get((101, 201, 7))[2], [36300])  # what was not chosen stays
+        self.assertEqual(self.job("compare")["total"], 2)
+        self.call("/api/editor/undo", {"op": t["op"]})
+        self.assertIsNone(self.ed.doc.get((500, 500, 6)))
+        self.assertEqual(self.job("compare")["total"], 3)
+        self.call("/api/editor/save", {"label": "ponto"})
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [36456]]]})
+        points = self.call(f"/api/editor/backups?name={urllib.parse.quote(self.name)}")["backups"]
+        r = self.job("compare", backup=points[0]["id"], label="antes")
+        self.assertIn([100, 200, 7, "tile"], [p for g in r["regions"] for p in g["at"]])
+        self.assertEqual(r["label"], "antes")
+
+    def knows(self, **more) -> None:
+        """the facts of a few items, as a server with its items.otb gives them"""
+        pc = self.ed.catalog()["pieces"]
+        self.ed.facts.load()
+        self.ed.facts._facts.update({36300: {"n": "grass", "o": 0}, pc["hole"]: {"n": "hole", "o": 2, "fc": "down"}, pc["teleport"]: {"n": "teleport", "o": 2}, 2160: {"n": "coin", "o": 5}, **more})
+
+    def test_the_way_by_floors_teleports_and_doors(self) -> None:
+        self.knows()
+        d = self.job("path", a=[100, 200, 7], b=[119, 200, 7])
+        self.assertEqual((d["found"], d["steps"], d["links"]), (True, 19, []))
+        # an island: only a teleport leads to it
+        tiles = [[700 + i, 700, 7, 0, 0, [36300]] for i in range(5)] + [[106, 205, 7, 0, 0, [36300, {"i": 1387, "to": [700, 700, 7]}]]]
+        self.call("/api/editor/apply", {"open": self.name, "tiles": tiles})
+        d = self.job("path", a=[106, 200, 7], b=[704, 700, 7])
+        self.assertEqual((d["found"], d["steps"], d["links"]), (True, 10, [{"how": "teleport", "at": [106, 205, 7], "to": [700, 700, 7]}]))
+        d = self.job("path", a=[704, 700, 7], b=[100, 200, 7])  # no way back
+        self.assertEqual((d["found"], d["reached"]), (False, 5))
+        # one floor down by a hole
+        hole = self.ed.catalog()["pieces"]["hole"]
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[110, 210, 7, 0, 0, [36300, hole]]] + [[109 + i, 209 + j, 8, 0, 0, [36300]] for i in range(3) for j in range(3)]})
+        d = self.job("path", a=[110, 205, 7], b=[110, 210, 8])
+        self.assertEqual([q["how"] for q in d["links"]], ["floor"])
+        rec = self.call("/api/editor/job", {"kind": "path", "a": [5, 5, 7], "b": [100, 200, 7]})
+        for _ in range(100):
+            st = self.call(f"/api/jobs/{rec['id']}")
+            st = st.get("job", st)
+            if st["status"] not in ("running", "pending"):
+                break
+            time.sleep(0.05)
+        self.assertIn("ponto de partida", st["output"])
+
+    def test_the_ground_read_by_bytes_is_the_ground_read_tile_by_tile(self) -> None:
+        self.knows()
+        pc, rnd = self.ed.catalog()["pieces"], random.Random(3)
+        d = OtbmDoc(width=1024, height=1024)
+        kinds = [[36300], [36456], [36300, pc["hole"]], [36300, 2160], [36300, {"i": pc["teleport"], "to": [300, 300, 7]}], [36300, {"i": pc["teleport"], "to": [301, 300, 7]}], [2160], [36300, {"i": 2160, "n": 0xFD}]]
+        for x in range(230, 262):  # 253, 254 and 255 are escaped in the file
+            for y in range(230, 262):
+                d.set((x, y, 7), [rnd.choice((0, 1)), rnd.choice((0, 0, 7)), rnd.choice(kinds)])
+        d = OtbmDoc(d.to_bytes())
+        d.set((240, 240, 7), [0, 0, [2160]])
+        d.set((241, 240, 7), None)
+        with mock.patch.object(self.ed, "doc", d):
+            walk, change, ways, _doors = editor_aids.graph(self.ed, lambda a, b: None)
+            plain = {p: self.ed._walk_info(t[2]) for p, t in d.tiles()}
+        self.assertEqual(walk, {p for p, (ok, _c) in plain.items() if ok})
+        self.assertEqual(change, {p for p, (_ok, c) in plain.items() if c})
+        self.assertEqual(ways, {p: [tuple(t[2][1]["to"])] for p, t in d.tiles() if len(t[2]) > 1 and isinstance(t[2][1], dict) and t[2][1].get("to")})
+        self.assertGreater(len(walk), 500)
+
+    def test_ids_nobody_uses(self) -> None:
+        got = self.job("free-ids", of="u", n=3)["ids"]
+        taken = self.ed.doc
+        self.assertEqual(len(set(got)), 3)
+        self.assertTrue(all(i >= 1000 and i != 2002 for i in got))
+        self.call("/api/editor/apply", {"open": self.name, "tiles": [[100, 200, 7, 0, 0, [36300, {"i": 1987, "c": [{"i": 2160, "u": got[0]}]}]]]})  # inside a chest counts
+        self.assertEqual(self.job("free-ids", of="u", n=2)["ids"], got[1:])
+        a = self.job("free-ids", of="a", n=5000)["ids"]
+        self.assertFalse({1001, *range(47000, 48000)} & set(a))
+        self.assertIs(taken, self.ed.doc)
+
+    def test_more_faults(self) -> None:
+        pc = self.ed.catalog()["pieces"]
+        door, hole, tele = pc["door_h"], pc["hole"], pc["teleport"]
+        self.knows()
+        with mock.patch.object(self.ed.items, "items", {**self.ed.items.items, door: {"name": "closed door"}}):
+            self.call("/api/editor/apply", {"open": self.name, "houses": [
+                {"id": 3, "name": "Com porta", "entry": [105, 206, 7], "rent": 0, "town": 1}, {"id": 4, "name": "Sem porta", "entry": [900, 900, 7], "rent": 0, "town": 1}],
+                "waypoints": [{"name": "a", "pos": [102, 202, 7]}, {"name": "a", "pos": [950, 950, 7]}], "spawns": [
+                {"x": 110, "y": 203, "z": 7, "r": 1, "m": [["Nobody Knows Me", 0, 0, 60, 0, 2], ["Nobody Knows Me", 0, 0, 60, 0, 2]]}, {"x": 111, "y": 203, "z": 7, "r": 1, "m": []}],
+                "tiles": [[104, 205, 7, 0, 3, [36300, door]], [107, 205, 7, 0, 0, [36300, hole]], [100, 200, 7, 0, 0, [36300] + [2160] * 11],
+                          [101, 200, 7, 0, 0, [36300, {"i": tele, "to": [103, 200, 7]}]], [103, 200, 7, 0, 0, [36300, {"i": tele, "to": [101, 200, 7]}]], [102, 200, 7, 0, 0, [36300, pc["lockers"][0]]]]})
+            d = self.job("diagnose", reach=False)
+        n = {k: v["n"] for k, v in d["issues"].items()}
+        for code, want in (("housedoor", 3), ("stairs", 1), ("pile", 1), ("teleloop", 2), ("depot", 1), ("waypoint", 2), ("creature", 2), ("spawntwin", 1), ("spawnempty", 1)):
+            self.assertEqual(n.get(code), want, (code, d["issues"].get(code)))
 
     def test_mechanics_creatures_and_export(self) -> None:
         mech = self.call("/api/editor/mechanics")

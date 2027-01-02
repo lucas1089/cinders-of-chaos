@@ -56,9 +56,31 @@
     box.querySelectorAll('[data-pstep]').forEach((b) => { b.onclick = () => { const n = id + Number(b.dataset.pstep); if (n >= st.data.first && n <= st.data.last) show(kind, n); }; });
     box.querySelectorAll('[data-pitem]').forEach((b) => { b.onclick = () => window.ForgeItems.openId(Number(b.dataset.pitem)); });
   }
+  // ---------------------------------------------------------------- beside another pair (O1345)
+  const HOW = { new: 'Novas', gone: 'Sumiram', art: 'Desenho mudou', form: 'Flags ou tempo' }, vs = { folder: '', sum: null, how: '', page: 1, asked: 0 };
+  async function compare() {
+    const folder = $('pv-folder').value.trim(); if (!folder) throw new Error('Escreva a pasta do outro par.'); localStorage.setItem('forge.pair.vs', folder);
+    const { data: rec } = await B().api('/api/pair/compare', { method: 'POST', body: { folder } });
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 400)); const d = (await B().api('/api/jobs/' + rec.id, { allowError: true })).data, j = d.job || d; if ($('pv-say')) $('pv-say').textContent = `Comparando: ${j.progress || 0}%`;
+      if (j.status === 'running' || j.status === 'pending') continue; if (j.status !== 'passed') { $('pv-say').textContent = ''; throw new Error((j.output || 'A comparação falhou.').split('\n').pop().replace(/^\w+Error: /, '')); }
+      Object.assign(vs, { sum: j.result, how: '', page: 1 }); return beside();
+    }
+  }
+  async function beside() {
+    const box = $('spr-pair-vs-box'), mine = ++vs.asked, sum = vs.sum, n = sum && sum.kinds[st.kind], d = sum ? (await B().api(`/api/pair/differs?${new URLSearchParams({ kind: st.kind, how: vs.how, page: vs.page })}`)).data : null; if (mine !== vs.asked) return;
+    const pic = (id, other) => `<img src="${thumb(st.kind, id)}${other ? '&other=1' : ''}" alt="${other ? 'no outro' : 'no aberto'}" loading="lazy">`, none = '<div class="pair-ph mono">vazio</div>';
+    box.innerHTML = `<form id="pv-form" class="form-actions" style="gap:6px;justify-content:flex-start"><input class="input mono" id="pv-folder" style="width:360px" placeholder="Pasta com Tibia.dat e Tibia.spr" value="${esc(vs.folder || (sum && sum.folder) || localStorage.getItem('forge.pair.vs') || '')}"><button class="btn btn-secondary btn-sm" type="submit">Comparar</button><span class="muted" id="pv-say"></span></form>
+      ${d ? `<div class="chip-row">${Object.entries(HOW).map(([k, t]) => `<button type="button" class="btn-chip${vs.how === k ? ' active' : ''}" data-how="${k}">${t} <span class="mono">${n[k]}</span></button>`).join('')}${d.total_pages > 1 ? `<button type="button" class="btn-chip" data-vstep="-1">←</button><span class="mono muted">${d.page}/${d.total_pages}</span><button type="button" class="btn-chip" data-vstep="1">→</button>` : ''}</div>
+      <p class="muted">À esquerda o outro par, à direita o aberto.</p><div class="spr-pair-grid">${d.items.map((q) => `<button type="button" class="pair-cell" data-vid="${q.id}" title="${esc(q.name || 'sem nome')}"><span class="pair-two">${q.how === 'new' ? none : pic(q.id, true)}${q.how === 'gone' ? none : pic(q.id)}</span><span class="mr-name">${esc(q.name || HOW[q.how])}</span><span class="item-card-id">#${q.id}</span></button>`).join('') || '<p class="muted">Nenhuma diferença aqui.</p>'}</div>` : ''}`;
+    $('pv-form').onsubmit = (ev) => { ev.preventDefault(); vs.folder = ''; compare().catch((e) => B().toast(e.message, true)); }; $('pv-folder').oninput = (ev) => { vs.folder = ev.target.value; };
+    box.querySelectorAll('[data-how]').forEach((b) => { b.onclick = () => { vs.how = vs.how === b.dataset.how ? '' : b.dataset.how; vs.page = 1; beside(); }; });
+    box.querySelectorAll('[data-vstep]').forEach((b) => { b.onclick = () => { vs.page += Number(b.dataset.vstep); beside(); }; });
+    box.querySelectorAll('[data-vid]').forEach((b) => { b.onclick = () => show(st.kind, Number(b.dataset.vid)); });
+  }
   function bind() {
-    if (st.bound) return; st.bound = true; let wait = 0;
-    document.querySelectorAll('[data-pkind]').forEach((b) => { b.onclick = () => { if (st.kind === b.dataset.pkind) return; Object.assign(st, { kind: b.dataset.pkind, only: 'all', flag: '', sel: null }); stop(); $('spr-pair-one').classList.add('hidden'); load(1); }; });
+    if (st.bound) return; st.bound = true; let wait = 0; $('spr-pair-vs').ontoggle = () => { if ($('spr-pair-vs').open) beside().catch((e) => B().toast(e.message, true)); };
+    document.querySelectorAll('[data-pkind]').forEach((b) => { b.onclick = () => { if (st.kind === b.dataset.pkind) return; Object.assign(st, { kind: b.dataset.pkind, only: 'all', flag: '', sel: null }); stop(); $('spr-pair-one').classList.add('hidden'); vs.how = ''; vs.page = 1; load(1); if (vs.sum) beside(); }; });
     $('spr-pair-search').oninput = (e) => { st.q = e.target.value; clearTimeout(wait); wait = setTimeout(() => load(1), 200); };
     $('spr-pair-flag').onchange = (e) => { st.flag = e.target.value; load(1); };
     $('btn-spr-pair-prev').onclick = () => { if (st.page > 1) load(st.page - 1); };

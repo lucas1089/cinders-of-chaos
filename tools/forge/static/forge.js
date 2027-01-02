@@ -1970,6 +1970,7 @@
   }
 
   window.ForgeBridge = {
+    search: (q) => { openCmdK(); $('cmdk-input').value = q; renderCmdK(q); },
     tabs: () => TABS,
     rowPic,
     lookTint,
