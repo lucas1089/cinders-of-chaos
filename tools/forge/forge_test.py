@@ -467,7 +467,7 @@ class HttpApiTests(unittest.TestCase):
         code, body = self._get("/api/npcs/list")
         self.assertEqual(code, 200)
         nl = json.loads(body.decode("utf-8"))
-        self.assertEqual(nl["counts"]["all"], 30)
+        self.assertEqual(nl["counts"]["all"], len(list((REPO_DIR / "server/data/npc").glob("*.xml"))))
 
         code, body = self._get("/api/npcs/detail?id=Loot%20Buyer.xml")
         self.assertEqual(code, 200)
@@ -1021,9 +1021,9 @@ class Phase3VocationsCalcTests(unittest.TestCase):
 
 
 class Phase4NpcsTests(unittest.TestCase):
-    def test_all_30_npc_xmls_round_trip_byte_exact(self) -> None:
+    def test_all_npc_xmls_round_trip_byte_exact(self) -> None:
         files = sorted((REPO_DIR / "server/data/npc").glob("*.xml"))
-        self.assertEqual(len(files), 30)
+        self.assertGreaterEqual(len(files), 31)
         for p in files:
             raw = p.read_text(encoding="utf-8")
             parsed = nx.parse_npc_xml(raw)

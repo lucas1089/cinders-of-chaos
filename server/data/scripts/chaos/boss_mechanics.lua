@@ -438,6 +438,107 @@ local function ctxOf(f, players)
 		target = tp and {x = tp.x, y = tp.y, z = tp.z} or ppos[1], players = ppos, rand = rand}
 end
 
+-- O683: the tally of what was warned and what was taken (M.tallyFor): one exposure per player a telegraph could have hit
+local function tallyRow(f, label)
+	local tally = f.tally or {fired = 0, exposed = 0, taken = 0, by = {}}
+	f.tally = tally
+	local row = tally.by[label] or {fired = 0, exposed = 0, taken = 0}
+	tally.by[label] = row
+	return function(what)
+		tally[what], row[what] = tally[what] + 1, row[what] + 1
+	end
+end
+
+-- O1352: the shots of a "shot" telegraph leave after its warning (walkshot.lua) and cross the marked tiles one by one. A player takes the
+-- share at most once, and only on a tile that is still marked. false: no shot flies (the switch, the limits) and the whole mark strikes at
+-- once like any other telegraph
+local function launch(f, tel, spec, mark)
+	if not (ChaosShots and tel.passes) then
+		return false
+	end
+	local id, token = f.id, f.token
+	local function fight()
+		local fl = M.fights[id]
+		return fl and fl.token == token and Monster(id) and fl or nil
+	end
+	local z = f.grid.z
+	local stepMs = ChaosShotCore.stepMs(spec.stepMs)
+	local seen = {}
+	local ok = ChaosShots.launch("bm:" .. id, tel.info.lanes, {
+		stepMs = stepMs, element = G.elementOf(f.st) or f.profile.element,
+		alive = function()
+			return fight() ~= nil
+		end,
+		open = function(x, y)
+			return f.grid.set[G.key(x, y)] ~= nil
+		end,
+		targets = function()
+			local out = {}
+			local fl = fight()
+			for _, p in ipairs(fl and fightPlayers(fl) or {}) do
+				local pp = p:getPosition()
+				if tel.set[G.key(pp.x, pp.y)] then
+					out[#out + 1] = {id = p:getId(), x = pp.x, y = pp.y}
+				end
+			end
+			return out
+		end,
+		hit = function(pid)
+			local fl, p = fight(), Player(pid)
+			if fl and p then
+				local count = tallyRow(fl, spec.label)
+				if not seen[pid] then -- came after the launch
+					count("exposed")
+				end
+				count("taken")
+				local pp = p:getPosition()
+				fx({x = pp.x, y = pp.y, z = pp.z}, spec.hit, spec.fallback)
+				hit(fl, p, tel.share)
+			end
+		end,
+		-- the mark goes with the shots: what they have crossed is free again
+		onStep = function(n)
+			if mark and ChaosTelegraph and n % 2 == 1 then
+				local left, set = {}, G.liveSet(tel, mnow())
+				for _, t in ipairs(tel.tiles) do
+					if set[G.key(t.x, t.y)] then
+						left[#left + 1] = t
+					end
+				end
+				if #left > 0 then
+					pcall(ChaosTelegraph.move, mark, left, math.max(stepMs, tel.endAt - mnow()))
+				end
+			end
+		end,
+		onEnd = function(why)
+			if why == "done" then
+				if mark and ChaosTelegraph then
+					pcall(ChaosTelegraph.close, mark.id)
+				end
+				for _, lane in ipairs(tel.info.lanes) do -- each shot bursts where it ends
+					local way = ChaosShotCore.path(lane, function(x, y)
+						return f.grid.set[G.key(x, y)] ~= nil
+					end)
+					local last = way[#way]
+					if last then
+						fx({x = last.x, y = last.y, z = z}, spec.hit, spec.fallback)
+					end
+				end
+			end
+		end
+	})
+	if not ok then
+		return false
+	end
+	local count = tallyRow(f, spec.label)
+	count("fired")
+	for _, p in ipairs(fightPlayers(f)) do
+		seen[p:getId()] = true
+		count("exposed")
+	end
+	return true
+end
+
 local function telegraph(f, spec, warnMs)
 	local players = fightPlayers(f)
 	if #players == 0 then
@@ -451,7 +552,7 @@ local function telegraph(f, spec, warnMs)
 	-- O652: the danger the tester bots read (M.dangerFor): the marks as the server sent them, until the hit
 	local keep = {}
 	for _, e in ipairs(f.danger or {}) do
-		if e.hitAt > now - 200 then
+		if (e.tel.endAt or e.hitAt) > now - 200 then
 			keep[#keep + 1] = e
 		end
 	end
@@ -465,7 +566,7 @@ local function telegraph(f, spec, warnMs)
 	local mark
 	if ChaosTelegraph then
 		f.markSeq = (f.markSeq or 0) + 1
-		mark = ChaosTelegraph.open("bm:" .. f.id .. ":" .. f.markSeq, tel.tiles, {ms = warnMs, user = "bossMechanics"})
+		mark = ChaosTelegraph.open("bm:" .. f.id .. ":" .. f.markSeq, tel.tiles, {ms = warnMs + (tel.passes and ChaosShotCore.stepMs(spec.stepMs) or 0), user = "bossMechanics"})
 	end
 	local function draw(fn, art)
 		if mark and ChaosTelegraph then
@@ -534,6 +635,10 @@ local function telegraph(f, spec, warnMs)
 		if not fl or fl.token ~= token then
 			return
 		end
+		if launch(fl, tel, spec, mark) then
+			return
+		end
+		tel.passes, tel.endAt = nil, nil -- no shot in the air: the mark is over with this hit
 		for i, t in ipairs(tel.tiles) do
 			if i % 2 == 1 then
 				fx(t, spec.hit, spec.fallback)
@@ -542,17 +647,13 @@ local function telegraph(f, spec, warnMs)
 		if ChaosBigFx and ChaosBigFx.bossHit then
 			pcall(ChaosBigFx.bossHit, tel.tiles, G.elementOf(fl.st) or fl.profile.element)
 		end
-		-- O683: the tally of what was warned and what was taken (M.tallyFor): one exposure per player a telegraph could have hit
-		local tally = fl.tally or {fired = 0, exposed = 0, taken = 0, by = {}}
-		fl.tally = tally
-		local row = tally.by[spec.label] or {fired = 0, exposed = 0, taken = 0}
-		tally.by[spec.label] = row
-		tally.fired, row.fired = tally.fired + 1, row.fired + 1
+		local count = tallyRow(fl, spec.label)
+		count("fired")
 		for _, p in ipairs(fightPlayers(fl)) do
 			local pp = p:getPosition()
-			tally.exposed, row.exposed = tally.exposed + 1, row.exposed + 1
+			count("exposed")
 			if tel.set[G.key(pp.x, pp.y)] then
-				tally.taken, row.taken = tally.taken + 1, row.taken + 1
+				count("taken")
 				hit(fl, p, tel.share)
 			end
 		end
@@ -644,13 +745,17 @@ function M.dangerFor(bossId, pos, who)
 	local now = mnow()
 	local live, marked, labels, soonest = {}, {}, {}, nil
 	for _, e in ipairs(f.danger) do
-		if e.hitAt > now - 200 then
+		if (e.tel.endAt or e.hitAt) > now - 200 then
 			live[#live + 1] = e
-			for k in pairs(e.tel.set) do
+			for k in pairs(G.liveSet(e.tel, now)) do -- shots in the air: the tiles still ahead of them
 				marked[k] = true
 			end
 			labels[#labels + 1] = e.label
-			soonest = soonest and math.min(soonest, e.hitAt) or e.hitAt
+			local at = e.hitAt
+			if e.tel.passes and now >= at then -- in the air: when they reach the bot's tile, else when they are through
+				at = at + (pos and e.tel.passes[G.key(pos.x, pos.y)] or e.tel.info.travel)
+			end
+			soonest = soonest and math.min(soonest, at) or at
 		end
 	end
 	f.danger = live
@@ -911,6 +1016,9 @@ local function cleanup(f)
 			m:remove()
 		end
 		M.addOf[f.channel.totem] = nil
+	end
+	if ChaosShots then
+		ChaosShots.stop("bm:" .. f.id) -- and its shots in the air (O1352)
 	end
 	if ChaosTelegraph then
 		pcall(ChaosTelegraph.closePrefix, "bm:" .. f.id .. ":") -- the floor marks of a cancelled hit (O549)

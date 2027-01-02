@@ -52,7 +52,7 @@ for _, m in ipairs(slots) do
 end
 
 -- a full day: each slot's event at its Brasilia minute, the kinds in turn, every kind within a day, the same hour sees
--- every kind within 5 days
+-- every kind within 8 days
 local evs = M.dayEvents(cfg, d)
 eq(#evs, 9, "nine events a day")
 local seen = {}
@@ -60,11 +60,15 @@ for i, ev in ipairs(evs) do
 	local dd, ss = M.day(cfg, ev.at)
 	eq(dd, d, "event " .. i .. " on its day")
 	eq(ss, slots[i] * 60, "event " .. i .. " at its minute")
-	eq(ev.kind, cfg.rotation[(d * 9 + i - 1) % 5 + 1], "rotation " .. i)
+	eq(ev.kind, cfg.rotation[(d * 9 + i - 1) % 8 + 1], "rotation " .. i)
 	eq(ev.key, d * 100 + i, "key " .. i)
 	check(ev.at < ev.runAt and ev.runAt < ev.endsAt and ev.endsAt < ev.closeAt, "times in order " .. i)
 	eq(ev.endsAt - ev.at, cfg.kinds[ev.kind].minutes * 60, "length " .. i)
-	check(ev.minutes >= 10 and ev.minutes <= 20, "10-20 minutes " .. i)
+	if cfg.kinds[ev.kind].arena then
+		check(ev.minutes >= 5 and ev.minutes <= 10, "an arena game: 5-10 minutes " .. i)
+	else
+		check(ev.minutes >= 10 and ev.minutes <= 20, "10-20 minutes " .. i)
+	end
 	seen[ev.kind] = true
 	if i > 1 then
 		check(evs[i - 1].closeAt < ev.at - 10 * 60, "no overlap with the warning of the next " .. i)
@@ -74,14 +78,14 @@ for _, k in ipairs(cfg.rotation) do
 	check(seen[k], "kind " .. k .. " runs every day")
 end
 local hourKinds = {}
-for dd = d, d + 4 do
+for dd = d, d + 7 do
 	hourKinds[M.event(cfg, dd, 5).kind] = true
 end
 local nk = 0
 for _ in pairs(hourKinds) do
 	nk = nk + 1
 end
-eq(nk, 5, "one hour sees every kind within 5 days")
+eq(nk, 8, "one hour sees every kind within 8 days")
 -- consecutive slots never repeat a kind, also across midnight
 local prev
 for dd = d, d + 2 do
@@ -133,14 +137,25 @@ eq(M.adhoc(cfg, "nope", T0), nil, "unknown kind")
 local champ = M.event(cfg, d, 1, "champion")
 check(M.huntBand(cfg, champ) ~= nil, "hunt band")
 local bands = {}
-for i = 1, 9 do
-	bands[M.huntBand(cfg, M.event(cfg, d, i, "emberrush")).area] = true
+local profs8, rushes = {}, 0
+for dd = d, d + 8 do
+	for _, e in ipairs(M.dayEvents(cfg, dd)) do
+		if e.kind == "emberrush" and rushes < #cfg.huntBands then
+			rushes = rushes + 1
+			bands[M.huntBand(cfg, e).area] = true
+		elseif e.kind == "gathering" then
+			profs8[M.profession(cfg, e)] = true
+		end
+	end
+end
+for _, p in ipairs(cfg.kinds.gathering.professions) do
+	check(profs8[p], "the race comes round to " .. p)
 end
 local nb = 0
 for _ in pairs(bands) do
 	nb = nb + 1
 end
-eq(nb, #cfg.huntBands, "the Ember Rush visits every band in a day")
+eq(nb, #cfg.huntBands, "the Ember Rush visits every band in as many runs as there are bands")
 check(M.profession(cfg, champ) ~= nil, "profession")
 -- PvP: only between two joined players, both in the same allowed PvP place
 check(M.ffaCounts(cfg, true, true, "pvp zone", "pvp zone"), "both joined in the Marches")
@@ -251,6 +266,46 @@ for _, lv in ipairs({20, 100, 149, 150, 499, 500, 1299, 1300, 2500}) do
 		local g = M.gold(cfg, kind, lv, 1, 1, true, HUNT)
 		check(g <= M.curve(HUNT, lv) * 0.3, "one event is at most 0.3 h of hunting gold (" .. kind .. " " .. lv .. ")")
 	end
+end
+-- the arena games (O1349): off with their arena, the lowest level, the gold by rounds, no active seconds asked
+do
+	local off = {}
+	for k, v in pairs(cfg) do
+		off[k] = v
+	end
+	off.arena = {enabled = false}
+	eq(#M.rotation(off), 5, "arena off: the five kinds of before")
+	for _, kind in ipairs(M.rotation(off)) do
+		check(cfg.kinds[kind].arena == nil, "arena off: no " .. kind)
+	end
+	eq(#M.rotation(cfg), 8, "arena on: all eight")
+	eq(M.minLevel(cfg, "survival"), 8, "level 8 plays")
+	eq(M.hudLevel(cfg, "survival"), 8, "and sees the HUD")
+	eq(M.hudLevel(cfg, "ffa"), 20, "the free-for-all's HUD from 20 as before")
+	check(M.gold(cfg, "survival", 8, 1, 1, false, HUNT) > 0, "level 8 gets its gold")
+	eq(M.gold(cfg, "survival", 7, 1, 1, false, HUNT), 0, "level 7 none")
+	eq(M.gold(cfg, "emberrush", 8, 1, 1, false, HUNT), 0, "level 8 none elsewhere")
+	local full = M.gold(cfg, "firerain", 500, 0.5, 2, false, HUNT, 99)
+	eq(M.gold(cfg, "firerain", 500, 0.5, 2, false, HUNT), full, "the full gold past fullRounds")
+	local half = M.gold(cfg, "firerain", 500, 0.5, 2, false, HUNT, cfg.kinds.firerain.fullRounds / 2)
+	check(math.abs(half - full / 2) <= 1, "half the rounds, half the gold")
+	local g = M.event(cfg, d, 1, "safetiles")
+	local b = M.newBook(g)
+	M.join(b, {guid = 1, name = "Ann", level = 2000}, g.at)
+	M.join(b, {guid = 2, name = "Bob", level = 8}, g.at)
+	M.join(b, {guid = 3, name = "Cid", level = 300}, g.at)
+	b.entries[1].score, b.entries[1].lasted = 5, 30000
+	b.entries[2].score, b.entries[2].lasted = 5, 31000
+	b.entries[3].score, b.entries[3].lasted = 2, 9000
+	local r = M.rewards(cfg, g, b, HUNT, {}, d)
+	eq(r[1].name, "Bob", "as many rounds: who stayed longer, at level 8 too")
+	eq(r[1].ok and r[2].ok, true, "both rewarded without active seconds")
+	eq(r[3].why, "low", "too few rounds")
+	eq(#r[1].items, 1, "below the first band only the item of the place")
+	local h = M.hud(cfg, g, "running", g.runAt, b, 2)
+	eq(h.unit, "rounds", "hud unit")
+	eq(h.arena, true, "hud arena")
+	eq(h.idle, false, "never idle")
 end
 -- the surge pays nothing
 local surge = M.event(cfg, d, 1, "surge")

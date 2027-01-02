@@ -133,7 +133,7 @@ texto, comentários incluídos, fica igual byte a byte. O teste de ida e volta f
 ### 3.5 NPCs, missões e storages (fase 4)
 
 - **Temos:**
-  - **30 NPCs XML e 32 scripts Lua** em `server/data/npc/`;
+  - **31 NPCs XML e 33 scripts Lua** em `server/data/npc/`;
   - as quests (`tales_config.lua`, `mainquest_config.lua`, `campaign_config.lua`) e `check_quest_npcs.py` (as marcas de quest);
   - a tabela de storages no `server/README.md` "Storage keys" (blocos de 7100000 a 7127999), e as lojas com `check_npc_prices.py`.
 - **Na Forge:**
@@ -481,7 +481,7 @@ Contagem feita no repo, sem servidor instalado. Serve de base para cada tela.
 
 ### 7.4 NPCs, missões, storages e scripts
 
-- 30 NPCs XML e 32 scripts Lua em `server/data/npc/`. 6 CSVs de nomes e looks.
+- 31 NPCs XML e 33 scripts Lua em `server/data/npc/`. 6 CSVs de nomes e looks.
 - Lojas de três jeitos: XML, Lua com `ShopModule` e tabelas de ouro nos configs.
 - Muitos NPCs nascem por script no boot, não no mapa: 8 scripts chamam `createNpc`.
 - Textos pt-BR: `i18n_strings.lua` com 10448 linhas, mais pares `{en, pt}` dentro dos configs.

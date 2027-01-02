@@ -147,7 +147,7 @@ Código: `static/editor_mechs.js`, `core/mechs.py`, `server/tools/map_mechs.py`.
 
 ### Aprender com mapas e imagens (O1067)
 
-A Forge vem com o que aprendeu de 257 mapas e 22 imagens: 67 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
+A Forge vem com o que aprendeu de 285 mapas e 22 imagens: 74 milhões de tiles, em `data/map_model.json` (cerca de 420 KB).
 O arquivo guarda só contagens: formas de caverna, costa e montanha, tamanhos de sala, corredores, portas, prédios, ruas e decoração.
 Não guarda posição, nome nem pedaço de mapa, então não dá para refazer um mapa a partir dele.
 
@@ -178,14 +178,14 @@ Para refazer o arquivo com mais mapas: `python3 -I tools/forge/learn_maps.py --l
 | Forma sua | Selecione os tiles com Ctrl ou a varinha e gere: a área se fecha dentro da forma, ligada e com parede ou rocha em volta. |
 | `Criaturas por nível` | Escolha de que nível até que nível, como sobe, quantos, quantas espécies, família, facção, só estes ou nunca estes. `Conferir o que há` mostra densidade, nível médio e teto de experiência. |
 | `Chefes` | Golpes de verdade do servidor. `Gerar arena`, `Pôr aqui`, `Conferir arena` (há espaço e tempo de sair?) e `Ensaiar luta`. Com `Testar andando` ligado, o chefe mira em você. |
-| `Criar os golpes de um chefe` | 11 formas com raio, alcance e força. Ensaia na hora e exporta o perfil em Lua. |
+| `Criar os golpes de um chefe` | 12 formas com raio, alcance e força. Ensaia na hora e exporta o perfil em Lua. |
 | `Temporada e eventos` | Poderes da temporada, calendário, enfeites que entram e saem, 15 lugares prontos, ensaio de invasão e teste do Altar das Brasas. |
 | `Efeitos e clima` | 18 temas de chegada, 17 ordens, ondas, tremor, som, efeitos mágicos do nosso jogo, clima sobre o mapa e o filme da construção, que pode virar vídeo. |
 
 No cenário, "hunt irregular nível 80" ou "caverna com becos sem saída" já usam o contorno e os becos.
 
 Os botões de exportar gravam em `out/editor/NOME/`. O servidor só muda quando alguém colar o texto lá.
-O ensaio usa as formas, os avisos e os intervalos do servidor; o dano dos ajudantes na tela é só ilustrativo.
+O ensaio usa as formas, os avisos e os intervalos do servidor; o dano dos ajudantes na tela é só ilustrativo. Os tiros que andam acertam aqui o caminho todo de uma vez; em `Luta por fases` eles andam.
 
 Depois de mudar um perfil de chefe, uma facção, a temporada ou um evento: `python3 -I tools/forge/gen_mechanics.py`.
 Arquivos: `static/editor_fx.js`, `editor_kinds.js`, `editor_shape.js`, `editor_boss.js`, `editor_more.js` e `data/mechanics.json`.
@@ -569,7 +569,8 @@ O botão de cada linha abre a ferramenta que resolve. `Está certo assim` tira a
 
 Aba `Monstros` > um chefe > `Luta por fases`. Abre a luta do chefe em `boss_mechanics_config.lua`, ou um começo com dois ataques para o chefe que ainda não tem.
 
-1. **O que dá para pôr.** Ataque marcado (11 formas), golpe especial (canalização com totem, círculo para dividir, esconder atrás do pilar), ajudantes, fases com outro elemento, acúmulo e fúria. Um golpe pode aparecer só em algumas fases.
+1. **O que dá para pôr.** Ataque marcado (12 formas), golpe especial (canalização com totem, círculo para dividir, esconder atrás do pilar), ajudantes, fases com outro elemento, acúmulo e fúria. Um golpe pode aparecer só em algumas fases.
+   - **Tiros que andam (O1352).** O aviso marca o caminho. Depois os tiros cruzam os tiles um a um. Escolha quantos, quantos vão em jogadores, o tempo por tile, a largura e quantas vezes voltam na parede. A arena mostra os tiros andando.
 2. **Pela vida do chefe.** Cada mecânica é uma faixa entre 100% e 0% da vida. Arraste para mudar quando começa, clique para editar.
 3. **A luta inteira.** A Forge joga a luta com as regras do próprio servidor: quando cada golpe sai, quanto tempo avisa, quem consegue sair, quando os ajudantes morrem e quando o chefe morre. A arena toca a luta com os efeitos do par. Clique na linha do tempo para ir a um momento.
 4. **Avisos.** Um golpe novo pede o aviso em inglês e em português. `%s` é o nome do chefe. A tradução entra em `i18n_strings.lua` junto.

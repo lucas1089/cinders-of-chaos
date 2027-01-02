@@ -235,8 +235,12 @@ test('learned generators keep the shares and sizes real maps have', () => {
 });
 test('a learned cave never repeats one shape, and a world takes learned caves and town', () => {
   const a = [1, 2, 3, 4].map((s) => G.make('ap_caverna', 60, 60, s, {}).floors[0].join('')); assert.strictEqual(new Set(a).size, 4);
-  const m = new C.World(), tx = new C.Tx(m, cat), got = G.world(tx, 200, 200, 7, 170, 2, { hunts: 3, learned: true }), ch = tx.commit(); assert.strictEqual(got.towns.length, 1); assert.ok(got.spawns.length > 5);
-  allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'learned world');
+  let groups = 0; // one world has 4 to 17 groups by its seed alone, whatever the model: the rule is held over three
+  for (const s of [2, 3, 4]) {
+    const m = new C.World(), tx = new C.Tx(m, cat), got = G.world(tx, 200, 200, 7, 170, s, { hunts: 3, learned: true }), ch = tx.commit(); assert.strictEqual(got.towns.length, 1); assert.ok(got.spawns.length >= 3, 'seed ' + s); groups += got.spawns.length;
+    allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'learned world ' + s);
+  }
+  assert.ok(groups > 15, 'groups ' + groups);
 });
 test('decoration by habit stands beside walls when real maps put it there, and closes no way', () => {
   const m = new C.World(), tx = new C.Tx(m, cat), p = G.make('ap_masmorra', 60, 60, 4, {}); for (const [id, b] of [[90001, 1], [90002, 0]]) cat.learn(id, { n: 'x', o: 5, b });
@@ -257,7 +261,7 @@ test('boss shapes mark the tiles the server marks', () => {
   const rows = JSON.parse(fs.readFileSync(__dirname + '/data/boss_shape_vectors.json', 'utf8')), kinds = new Set(); assert.ok(rows.length > 60);
   for (const v of rows) { const b = mech.bosses.find((q) => q.key === v.boss), t = b.telegraphs[v.i], players = [0, 2, 4, 6].map((i) => ({ x: v.players[i], y: v.players[i + 1] })); let seed = v.seed; const rand = (a, c) => { if (c === undefined) { c = a; a = 1; } seed = (seed * 1103515 + 12345) % 2147483647; return a + (seed % (c - a + 1)); };
     const got = B.shape(B.scaleShape(t, b.size), { list, rect: { x1: 1, y1: 1, x2: 19, y2: 17 }, boss: { x: v.at[0], y: v.at[1] }, size: b.size, target: players[0], players, rand }).map((q) => (q.y - 1) * 19 + q.x - 1); assert.deepStrictEqual(got, v.marks, v.boss + ' ' + t.key); assert.strictEqual(B.warnMs(t, b.difficulty, mech.fair), v.warn); kinds.add(t.kind); }
-  assert.strictEqual(kinds.size, 11); assert.deepStrictEqual([...kinds].sort(), Object.keys(B.KINDS).sort());
+  assert.strictEqual(kinds.size, 12); assert.deepStrictEqual([...kinds].sort(), Object.keys(B.KINDS).sort());
 });
 test('every arena kind built for a boss passes its check, a corridor does not', () => {
   for (const [kind, k] of Object.entries(G.KINDS)) if (k.group === 'Chefes') for (const name of ['talath', 'malgrath, the drowned crown', 'grael']) { const b = mech.bosses.find((q) => q.key === name), [w, h] = B.roomFor(b, k), m = new C.World(), tx = new C.Tx(m, cat), p = G.make(kind, w, h, 5, {}), got = G.paintPlan(tx, p, 50, 50, 7, 'cripta', 5, { boss: b.name || name }); tx.commit(); const s = got.spawns[0], res = B.check((x, y, z) => m.get(x, y, z), cat, { x: s.x, y: s.y, z: 7 }, b, mech.fair, {}); assert.notStrictEqual(res.worst, 'erro', kind + ' ' + name + JSON.stringify(res.rows)); }

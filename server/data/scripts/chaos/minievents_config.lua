@@ -1,8 +1,8 @@
 -- Scheduled mini-events (O829): short world events at fixed Brasilia times through the day (minievents.lua engine glue,
 -- minievents_core.lua pure logic, tests/minievents_test.lua; overview: server/README.md "Scheduled mini-events (O829)").
 -- Every number of the system lives here. Plain data, loaded with dofile as Chaos.miniEventsConfig. Lua 5.1 / LuaJIT and
--- Lua 5.3. Item ids are SERVER ids. Places are existing hunts (professions_config.lua `areas`, by key) and the existing PvP
--- place: nothing is built, no map tile is added.
+-- Lua 5.3. Item ids are SERVER ids. Places are existing hunts (professions_config.lua `areas`, by key), the existing PvP
+-- place and, for three kinds (O1349), one small room built while the server runs (`arena`): the map file is never touched.
 return {
 	enabled = true, -- the automatic schedule (the staff command /minievent works either way)
 
@@ -16,8 +16,9 @@ return {
 	-- that still finds an invasion or a world boss running is skipped (announced), the next one runs as usual.
 	slots = {"00:00", "08:00", "10:00", "12:00", "13:00", "14:00", "16:00", "17:00", "23:00"},
 	-- the kinds in turn: slot i of Brasilia day d (days since 1970-01-01 there) runs rotation[(d x #slots + i - 1) % #rotation + 1].
-	-- 9 slots and 5 kinds: the same hour sees every kind within 5 days.
-	rotation = {"emberrush", "champion", "gathering", "ffa", "surge"},
+	-- 9 slots and 8 kinds: the same hour sees every kind within 8 days, and every kind runs every day. While `arena` below is
+	-- off its three kinds leave the rotation.
+	rotation = {"emberrush", "survival", "champion", "safetiles", "gathering", "firerain", "ffa", "surge"},
 	warnMinutes = {10, 1}, -- broadcast and toast this long before a start
 	openSeconds = 60, -- from the start: the join window (spots announced; the swarm and the champions come at its end)
 	rewardSeconds = 10, -- after the end: the rewards are counted and given, then the event is closed
@@ -56,7 +57,7 @@ return {
 	-- ======================================================================= the hunts (Ember Rush, Champion Hunt)
 	-- area: a key of professions_config.lua `areas` (centre and radius come from there); level: the level the goblins and
 	-- the champion are scaled to; champion: an existing hunt monster of that place, made legendary (ChaosApplyTier).
-	-- The Ember Rush takes one band in turn (band (d + i) % #huntBands + 1), the Champion Hunt all of them at once.
+	-- The Ember Rush takes one band in turn (the next one each time it runs), the Champion Hunt all of them at once.
 	huntBands = {
 		{area = "wolf_meadows", level = 30, champion = "Bear"},
 		{area = "cyclops_crags", level = 80, champion = "Cyclops"},
@@ -81,7 +82,7 @@ return {
 			first = {goldHours = 0.06, items = {{id = 29857, count = 1}}}}, -- the party that slays a champion first
 		gathering = {name = "Gathering Race", minutes = 15, goldMult = 0.8, minScore = 3,
 			text = "Gathering race: the most %s gathered in 15 minutes wins. Any node, any hunt.",
-			-- the profession of the race in turn: professions[(d + i) % #professions + 1] (professions_config.lua keys)
+			-- the profession of the race in turn: the next one each time it runs (professions_config.lua keys)
 			professions = {"delving", "wortcunning", "angling", "flaying"},
 			points = {gather = 1}},
 		ffa = {name = "Arena Free-for-all", minutes = 15, goldMult = 0.8, minScore = 10, minLevel = 150,
@@ -93,7 +94,45 @@ return {
 			points = {hit = 1, kill = 10}},
 		surge = {name = "Profession Surge", minutes = 20, goldMult = 0, minScore = 0, reward = false,
 			text = "Profession Surge: every gather gives double profession experience for 20 minutes.",
-			profXp = 2.0}
+			profXp = 2.0},
+
+		-- the three arena games (O1349; rules: miniarena_core.lua): only where a player stands decides, so a level 8 and a level
+		-- 2000 character play on even terms. points: one a round. fullRounds: the gold grows with the rounds up to here.
+		-- arena: pairs are {first round, round rampRounds and later}
+		survival = {name = "Soot Swarm", minutes = 6, goldMult = 0.4, minScore = 3, minLevel = 8, fullRounds = 12,
+			text = "Press Join for the arena: soot rats hunt you, more of them every round. One touch and you are out. Level and gear do not matter.",
+			points = {round = 1},
+			arena = {game = "survival", roundSeconds = 10, rampRounds = 12, count = {3, 14}, periodMs = {900, 420},
+				stray = 0.2, -- this share of the steps goes anywhere
+				bornMs = 1500}}, -- a new rat waits this long
+		safetiles = {name = "Safe Ground", minutes = 6, goldMult = 0.35, minScore = 3, minLevel = 8, fullRounds = 18,
+			text = "Press Join for the arena: stand on a green tile before the time ends. Fewer tiles every round. Level and gear do not matter.",
+			points = {round = 1},
+			arena = {game = "safetiles", rampRounds = 16, safe = {14, 1}, warnMs = {6000, 2800}, restMs = 1200}},
+		firerain = {name = "Fire Rain", minutes = 6, goldMult = 0.4, minScore = 3, minLevel = 8, fullRounds = 12,
+			text = "Press Join for the arena: leave the red tiles before they burn. More fire every round, and one hit is out. Level and gear do not matter.",
+			points = {round = 1},
+			-- share: of the floor in one burn; aim: the chance that a burn goes for the tile a player stands on
+			arena = {game = "firerain", roundSeconds = 10, rampRounds = 12, share = {0.12, 0.35}, everyMs = {1500, 900},
+				warnMs = {1700, 1000}, aim = 0.5}}
+	},
+
+	-- ======================================================================= the arena of the three games (O1349)
+	-- one room made with Game.createTile at the first join after a start, on coordinates no map uses (the row `miniarena` of
+	-- tools/ci/check_world_coords.py GRIDS keeps a generated world off it); a tile that is already there refuses the build
+	arena = {
+		enabled = true, -- false: the three kinds are out of the rotation and the room is never built
+		origin = {x = 6400, y = 6400, z = 7}, -- the north-west wall corner
+		w = 13, h = 11, -- the floor; from its middle the whole room is on the screen
+		groundId = 407, wallId = "darkstone", -- black marble (stock) and the dark wall set
+		chaser = "Soot Rat", -- data/npc: an NPC, so it drops, fights and counts nothing
+		maxPlayers = 50,
+		speed = 350, -- everybody walks at this speed inside: level, boots, mounts and haste change nothing
+		stepMs = 360, -- one step at that speed (tests/miniarena_test.lua holds it to chaos_speed.lua)
+		readyMs = 2000, -- from the closed door to the first round
+		reactMs = 600, -- the time a player needs to see a mark
+		tickMs = 200,
+		offlineSeconds = 3 -- no connection for this long: out of the game and home
 	},
 
 	-- ======================================================================= engine

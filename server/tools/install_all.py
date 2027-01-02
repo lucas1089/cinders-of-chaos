@@ -606,6 +606,7 @@ Steps, in this order (each one is idempotent on its own; a second run of the who
   realmwar     tools/install_realmwar.py        the Herald of the Frontier NPC files of the Realm War (O864); inert while realmwar_config.lua says enabled = false
   ashrite      tools/install_ashrite.py         Vesk the Ash Tinker, the pedlar NPC files of the Ashen Rite (O922); inert while ashrite_config.lua says enabled = false
   carnaval     tools/install_carnaval.py        King Momo and the Ember Reveler, the NPC files of the Ember Carnival (O923); placed only while the carnival is open
+  miniarena    tools/install_miniarena.py       the Soot Rat, the chaser NPC files of the mini-event Soot Swarm (O1349); created only while it runs
   easter       tools/install_easter.py          Ovidia the Egg Keeper, the exchange NPC files of Ember Easter (O924); placed only while the Easter window is open
   aniversario  tools/install_aniversario.py     Celebrant Ilwen, the NPC files of the Cinders Anniversary (O925); placed only while the anniversary week is open
   wanderingpaths tools/install_wandering_paths.py the Pathwarden, the guide NPC files of the Wandering Paths (O964); placed at startup (the campaign world's spot, else Cinderhold's hub)
@@ -2298,13 +2299,22 @@ def step_carnaval(server, data, ctx):
 STEPS.insert(STEPS.index('ashrite') + 1, 'carnaval')  # the Ember Carnival NPC files (O923)
 
 
+def step_miniarena(server, data, ctx):
+    # the chaser NPC of the mini-event Soot Swarm (O1349): miniarena.lua creates it only while the event runs
+    args = [tool('install_miniarena.py'), data]
+    return tool_result(run_tool(args, 'install_miniarena.py'))
+
+
+STEPS.insert(STEPS.index('carnaval') + 1, 'miniarena')  # the mini-event arena's chaser NPC files (O1349)
+
+
 def step_easter(server, data, ctx):
     # Ember Easter's exchange NPC files (O924): Ovidia is placed by easter_event.lua only while the event is open
     args = [tool('install_easter.py'), data]
     return tool_result(run_tool(args, 'install_easter.py'))
 
 
-STEPS.insert(STEPS.index('carnaval') + 1, 'easter')  # Ember Easter's keeper NPC files (O924), placed only in the window
+STEPS.insert(STEPS.index('miniarena') + 1, 'easter')  # Ember Easter's keeper NPC files (O924), placed only in the window
 
 
 def step_aniversario(server, data, ctx):
