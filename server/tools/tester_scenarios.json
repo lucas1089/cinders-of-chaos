@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 105,
   "out": 27,
-  "passive": 151,
+  "passive": 152,
   "place": 15,
   "staff": 24
  },
@@ -19849,6 +19849,15 @@
   "villain_lines": {
    "files": [
     "villain_lines.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "walkshot": {
+   "files": [
+    "walkshot.lua"
    ],
    "kind": "passive",
    "opcodes": [],
