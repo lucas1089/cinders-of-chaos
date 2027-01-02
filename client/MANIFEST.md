@@ -12397,11 +12397,11 @@ Owner 2027-01-02, on the two pictures of picked art: "Pode". Authors, licences a
   windows, arches, low pieces and ruined ends; two cliff sets; trees, weeds, mushrooms, stones, rune stones; statues, crystal pillars, cradles and
   great gems; barrels, casks, rocks; 23 items to carry; a fire burst, a star burst and a pyre blast.
 - **Tool.** `gen_free_art.py make --src DIR --write` cuts the pieces `art_import/free_art_cuts.csv` names (source by digest), makes the background clear,
-  brings a family to 48 colours and draws the edges of four floors that had none from the floor's own tiles; `check` runs in CI.
+  brings a family to 48 colours or fewer and draws the edges of four floors that had none from the floor's own tiles; `check` runs in CI.
 - **Measured against pair 127.** Every piece against the 1.9 million sprites, recoloured copies too: no copy of base game art. Left out: pieces the
   pair already had (two floors, two walls, thorn trees, ferns, a whirlwind, four trees) and a blood soil rim that follows a base game set too closely.
 - **Build.** `forge_objects.py build P127/Tibia.dat P127/Tibia.spr OUT`, then `live`. md5: dat c887ff794d8056d2d87d340d12e0daa3 (17,339,394 bytes), spr
-  38dcc8cc98a50127f3081223bb109677 (1,795,073,886 bytes).
+  6b726f67532077fe550582ede07507db (1,795,073,886 bytes).
 - **Server.** Step `forgeobjects`; each row waits for `chaosClientPair` 128. The 23 items to carry are looks only: no attack, armour or drop yet.
 - **Editors.** Brushes and the palettes "Cinders open lands" (`gen_editor_brushes.py`); worn tiles are rarer in a brush.
 - **Left.** Publish on windows-assets with the owner's word, then `PAIR_ASSETS` 128 and the pair tables of the client.

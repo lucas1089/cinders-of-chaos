@@ -7,7 +7,7 @@ licences and the credit: docs/CREDITS.md. client/MANIFEST.md "Free community art
 
 art_import/free_art_cuts.csv names each cut: key, src (12 hex of the sha256 of the source picture, found in DIR by its digest), x, y, w, h;
 the lines of one key are its pictures, pattern after pattern, frame after frame. A source's magenta background is clear, alpha is 0 or 255,
-and a family of grounds (or a piece) is brought to at most COLOURS colours (pixel_grid.reduce_colours), nothing else is redrawn.
+and a family of grounds (or a piece) is brought to at most COLOURS colours, or FEWER (pixel_grid.reduce_colours), nothing else is redrawn.
 The pieces named in EDGED have no edges in the source: their 12 are the floor's own tiles inside a shape of realms_rot.py, the rim darkened.
 
 Left out because the pair already holds the same pictures: the swamp moss and red soil floors with their edges, the grey brick and the black
@@ -42,6 +42,7 @@ F = Z.F
 PAIR = 128
 CUTS = os.path.join(HERE, 'art_import', 'free_art_cuts.csv')
 COLOURS = 48
+FEWER = {'plaster': 16, 'log': 24, 'keep': 24, 'fr_tree_dark_02': 16, 'fr_flame_sword': 24, 'fr_winged_axe': 12}   # a painted piece whose 48 shades read as noise (craft_check.py)
 Z.FROM = 'arte livre da comunidade (docs/CREDITS.md), recortada por client/tools/sprites/gen_free_art.py'
 Z.OWNER = '2027-01-02 dono: Pode'
 SRC = None
@@ -200,10 +201,11 @@ def palette(group):
     """(rgb, Lab) of a family or of one piece"""
     keys = [o['key'] for o, how in PLAN if how == ('cut', group)] if group in GROUNDS or group in WALLS else [group]
     px = np.vstack([a[a[..., 3] > 0][:, :3] for k in keys for a in raw(k)])
-    if len(np.unique(px, axis=0)) <= COLOURS:
+    most = FEWER.get(group, COLOURS)
+    if len(np.unique(px, axis=0)) <= most:
         return None
     step = max(1, len(px) // 40000)
-    return pixel_grid.reduce_colours(px[::step], COLOURS, merge=1.0)
+    return pixel_grid.reduce_colours(px[::step], most, merge=1.0)
 
 
 def reduced(a, group):
