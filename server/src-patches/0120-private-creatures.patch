@@ -1,4 +1,4 @@
-# Chaos src-patch 0122 (O1354): private creatures, an NPC or a standing monster that only chosen players see and meet.
+# Chaos src-patch 0120 (O1354): private creatures, an NPC or a standing monster that only chosen players see and meet.
 #
 # What for: a scene, a quest giver or a boss before its fight can stand on the shared map without a copied room.
 # What it is: a creature may have a list of viewers (player guids; src/chaosviewers.h). It has one from before its placement until it
@@ -20,7 +20,7 @@ new file mode 100644
 --- /dev/null
 +++ b/src/chaosviewers.h
 @@ -0,0 +1,68 @@
-+// Chaos (src-patch 0122, O1354): private creatures. The rules without the engine: who sees a creature that has a viewer
++// Chaos (src-patch 0120, O1354): private creatures. The rules without the engine: who sees a creature that has a viewer
 +// list, and where a thing of its tile lies for a client that does not. Test: server/tools/chaosviewers_test.cpp.
 +#ifndef FS_CHAOSVIEWERS_H
 +#define FS_CHAOSVIEWERS_H
@@ -95,7 +95,7 @@ diff --git a/src/combat.cpp b/src/combat.cpp
  
  ReturnValue Combat::canDoCombat(Creature* attacker, Creature* target)
  {
-+	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0122): nobody fights a scene figure
++	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0120): nobody fights a scene figure
 +		return RETURNVALUE_YOUMAYNOTATTACKTHISCREATURE;
 +	}
 +
@@ -106,7 +106,7 @@ diff --git a/src/combat.cpp b/src/combat.cpp
  
  void Combat::doCombat(Creature* caster, Creature* target) const
  {
-+	if (target->isChaosPrivate()) { // Chaos (patch 0122): no healing, no callback either
++	if (target->isChaosPrivate()) { // Chaos (patch 0120): no healing, no callback either
 +		return;
 +	}
 +
@@ -117,7 +117,7 @@ diff --git a/src/combat.cpp b/src/combat.cpp
  			if (CreatureVector* creatures = tile->getCreatures()) {
  				const Creature* topCreature = tile->getTopCreature();
  				for (Creature* creature : *creatures) {
-+					if (creature->isChaosPrivate()) { // Chaos (patch 0122)
++					if (creature->isChaosPrivate()) { // Chaos (patch 0120)
 +						continue;
 +					}
 +
@@ -128,7 +128,7 @@ diff --git a/src/combat.cpp b/src/combat.cpp
  
  void Combat::doTargetCombat(Creature* caster, Creature* target, CombatDamage& damage, const CombatParams& params)
  {
-+	if ((target && target->isChaosPrivate()) || (caster && caster->isChaosPrivate())) { // Chaos (patch 0122)
++	if ((target && target->isChaosPrivate()) || (caster && caster->isChaosPrivate())) { // Chaos (patch 0120)
 +		return;
 +	}
 +
@@ -139,7 +139,7 @@ diff --git a/src/combat.cpp b/src/combat.cpp
  		if (CreatureVector* creatures = tile->getCreatures()) {
  			const Creature* topCreature = tile->getTopCreature();
  			for (Creature* creature : *creatures) {
-+				if (creature->isChaosPrivate()) { // Chaos (patch 0122)
++				if (creature->isChaosPrivate()) { // Chaos (patch 0120)
 +					continue;
 +				}
  				if (params.targetCasterOrTopMost) {
@@ -152,7 +152,7 @@ diff --git a/src/creature.cpp b/src/creature.cpp
  	return canSee(getPosition(), pos, Map::maxViewportX, Map::maxViewportY);
  }
  
-+// Chaos (patch 0122): one of the two is private. A viewer and staff meet it, no other creature does.
++// Chaos (patch 0120): one of the two is private. A viewer and staff meet it, no other creature does.
 +bool Creature::chaosMeetsPrivate(const Creature* other) const
 +{
 +	if (this == other) {
@@ -174,7 +174,7 @@ diff --git a/src/creature.cpp b/src/creature.cpp
 +
  bool Creature::canSeeCreature(const Creature* creature) const
  {
-+	if (!chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!chaosMeets(creature)) { // Chaos (patch 0120)
 +		return false;
 +	}
 +
@@ -185,7 +185,7 @@ diff --git a/src/creature.cpp b/src/creature.cpp
  
  void Creature::changeHealth(int32_t healthChange, bool sendHealthChange/* = true*/)
  {
-+	if (chaosViewers && healthChange < 0) { // Chaos (patch 0122): a scene figure does not die: no corpse, no loot, no kill
++	if (chaosViewers && healthChange < 0) { // Chaos (patch 0120): a scene figure does not die: no corpse, no loot, no kill
 +		return;
 +	}
 +
@@ -196,7 +196,7 @@ diff --git a/src/creature.cpp b/src/creature.cpp
  }
  
  bool Creature::setMaster(Creature* newMaster) {
-+	if (newMaster && (chaosViewers || newMaster->chaosViewers)) { // Chaos (patch 0122): no summon and no master
++	if (newMaster && (chaosViewers || newMaster->chaosViewers)) { // Chaos (patch 0120): no summon and no master
 +		return false;
 +	}
 +
@@ -207,7 +207,7 @@ diff --git a/src/creature.cpp b/src/creature.cpp
  		return false;
  	}
  
-+	if (chaosViewers) { // Chaos (patch 0122): no field, spell or script of the fights around it holds on a scene figure
++	if (chaosViewers) { // Chaos (patch 0120): no field, spell or script of the fights around it holds on a scene figure
 +		delete condition;
 +		return false;
 +	}
@@ -222,7 +222,7 @@ diff --git a/src/creature.h b/src/creature.h
  #include "tile.h"
  #include "enums.h"
  #include "creatureevent.h"
-+#include "chaosviewers.h" // Chaos (patch 0122)
++#include "chaosviewers.h" // Chaos (patch 0120)
  
  using ConditionList = std::list<Condition*>;
  using CreatureEventList = std::list<CreatureEvent*>;
@@ -230,7 +230,7 @@ diff --git a/src/creature.h b/src/creature.h
  		virtual bool canSee(const Position& pos) const;
  		virtual bool canSeeCreature(const Creature* creature) const;
  
-+		// Chaos (patch 0122): a private creature is a figure of a scene. Only its viewers and staff see it; nobody fights
++		// Chaos (patch 0120): a private creature is a figure of a scene. Only its viewers and staff see it; nobody fights
 +		// it and it fights nobody. It is private from before its placement until it is removed. Without a list (every
 +		// creature the server had before) each check is one pointer test.
 +		bool isChaosPrivate() const {
@@ -253,7 +253,7 @@ diff --git a/src/creature.h b/src/creature.h
  		using CountMap = std::map<uint32_t, CountBlock_t>;
  		CountMap damageMap;
  
-+		std::unique_ptr<ChaosViewers::List> chaosViewers; // Chaos (patch 0122): null for a creature everybody sees
++		std::unique_ptr<ChaosViewers::List> chaosViewers; // Chaos (patch 0120): null for a creature everybody sees
 +		bool chaosMeetsPrivate(const Creature* other) const;
 +
  		std::list<Creature*> summons;
@@ -267,7 +267,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  
  			case STACKPOS_USEITEM: {
 -				thing = tile->getUseItem(index);
-+				thing = tile->getUseItem(tile->getServerIndex(player, index)); // Chaos (patch 0122)
++				thing = tile->getUseItem(tile->getServerIndex(player, index)); // Chaos (patch 0120)
  				break;
  			}
  
@@ -276,7 +276,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  				thing = tile->getTopVisibleCreature(player);
  				if (!thing) {
 -					thing = tile->getUseItem(index);
-+					thing = tile->getUseItem(tile->getServerIndex(player, index)); // Chaos (patch 0122)
++					thing = tile->getUseItem(tile->getServerIndex(player, index)); // Chaos (patch 0120)
  				}
  				break;
  			}
@@ -284,7 +284,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	}
  
  	auto equalCreatureName = [&](const std::pair<uint32_t, Creature*>& it) {
-+		if (it.second->isChaosPrivate()) { // Chaos (patch 0122): found by its id only
++		if (it.second->isChaosPrivate()) { // Chaos (patch 0120): found by its id only
 +			return false;
 +		}
  		auto name = it.second->getName();
@@ -295,7 +295,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	const char* npcName = s.c_str();
  	for (const auto& it : npcs) {
 -		if (strcasecmp(npcName, it.second->getName().c_str()) == 0) {
-+		if (!it.second->isChaosPrivate() && strcasecmp(npcName, it.second->getName().c_str()) == 0) { // Chaos (patch 0122)
++		if (!it.second->isChaosPrivate() && strcasecmp(npcName, it.second->getName().c_str()) == 0) { // Chaos (patch 0120)
  			return it.second;
  		}
  	}
@@ -304,7 +304,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  
  	for (Creature* spectator : spectators) {
 -		spectator->onCreatureAppear(creature, true);
-+		if (spectator->chaosMeets(creature)) { // Chaos (patch 0122)
++		if (spectator->chaosMeets(creature)) { // Chaos (patch 0120)
 +			spectator->onCreatureAppear(creature, true);
 +		}
  	}
@@ -314,7 +314,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	return true;
  }
  
-+// Chaos (patch 0122)
++// Chaos (patch 0120)
 +bool Game::setChaosViewers(Creature* creature, const std::vector<uint32_t>& guids)
 +{
 +	if (!creature || !creature->chaosViewers || creature->isRemoved() || !creature->getTile()) {
@@ -389,7 +389,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	}
  
 -	if (movingCreature->isMovementBlocked()) {
-+	if (movingCreature->isMovementBlocked() || movingCreature->isChaosPrivate()) { // Chaos (patch 0122): nobody moves it by hand
++	if (movingCreature->isMovementBlocked() || movingCreature->isChaosPrivate()) { // Chaos (patch 0120): nobody moves it by hand
  		player->sendCancelMessage(RETURNVALUE_NOTMOVEABLE);
  		return;
  	}
@@ -398,7 +398,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  			if (CreatureVector* tileCreatures = toTile->getCreatures()) {
  				for (Creature* tileCreature : *tileCreatures) {
 -					if (!tileCreature->isInGhostMode()) {
-+					if (!tileCreature->isInGhostMode() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0122)
++					if (!tileCreature->isInGhostMode() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0120)
  						player->sendCancelMessage(RETURNVALUE_NOTENOUGHROOM);
  						return;
  					}
@@ -407,7 +407,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  
  	Creature* creature = getCreatureByID(creatureId);
 -	if (!creature) {
-+	if (!creature || !player->chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!creature || !player->chaosMeets(creature)) { // Chaos (patch 0120)
  		return;
  	}
  
@@ -417,7 +417,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	g_dispatcher.addTask(createTask(std::bind(&Game::updateCreatureWalk, this, player->getID())));
 -	player->setFollowCreature(getCreatureByID(creatureId));
 +	Creature* followed = getCreatureByID(creatureId);
-+	player->setFollowCreature(followed && player->chaosMeets(followed) ? followed : nullptr); // Chaos (patch 0122)
++	player->setFollowCreature(followed && player->chaosMeets(followed) ? followed : nullptr); // Chaos (patch 0120)
  }
  
  void Game::playerSetFightModes(uint32_t playerId, fightMode_t fightMode, bool chaseMode, bool secureMode)
@@ -426,7 +426,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	for (Creature* spectator : spectators) {
  		if (Player* tmpPlayer = spectator->getPlayer()) {
 -			if (!ghostMode || tmpPlayer->canSeeCreature(creature)) {
-+			if (tmpPlayer->chaosMeets(creature) && (!ghostMode || tmpPlayer->canSeeCreature(creature))) { // Chaos (patch 0122)
++			if (tmpPlayer->chaosMeets(creature) && (!ghostMode || tmpPlayer->canSeeCreature(creature))) { // Chaos (patch 0120)
  				tmpPlayer->sendCreatureSay(creature, type, text, pos);
  			}
  		}
@@ -434,7 +434,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	//event method
  	if (!echo) {
  		for (Creature* spectator : spectators) {
-+			if (!spectator->chaosMeets(creature)) { // Chaos (patch 0122)
++			if (!spectator->chaosMeets(creature)) { // Chaos (patch 0120)
 +				continue;
 +			}
  			spectator->onCreatureSay(creature, type, text);
@@ -444,7 +444,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  		return true;
  	}
  
-+	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0122): nobody fights a scene figure
++	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0120): nobody fights a scene figure
 +		return true;
 +	}
 +
@@ -456,7 +456,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  bool Game::combatChangeHealth(Creature* attacker, Creature* target, CombatDamage& damage)
  {
 -	if (!target) {
-+	if (!target || target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0122)
++	if (!target || target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0120)
          return false;
      }
  
@@ -464,7 +464,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  	if (!target) {
          return true;
      }
-+	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0122)
++	if (target->isChaosPrivate() || (attacker && attacker->isChaosPrivate())) { // Chaos (patch 0120)
 +		return false;
 +	}
      Player*  targetPlayer    = target->getPlayer();
@@ -474,7 +474,7 @@ diff --git a/src/game.cpp b/src/game.cpp
  
  void Game::updateCreatureType(Creature* creature)
  {
-+	if (creature->isChaosPrivate()) { // Chaos (patch 0122): it has no master, so its type never changes
++	if (creature->isChaosPrivate()) { // Chaos (patch 0120): it has no master, so its type never changes
 +		return;
 +	}
 +
@@ -488,7 +488,7 @@ diff --git a/src/game.h b/src/game.h
  		  */
  		Npc* getNpcByName(const std::string& s);
  
-+		// Chaos (patch 0122): who sees a private creature from now on; its clients get it or lose it at once. false for a
++		// Chaos (patch 0120): who sees a private creature from now on; its clients get it or lose it at once. false for a
 +		// creature everybody sees, a removed one or a list it cannot hold
 +		bool setChaosViewers(Creature* creature, const std::vector<uint32_t>& guids);
 +
@@ -502,8 +502,8 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  	registerMethod("Game", "createItemWithRarity", LuaScriptInterface::luaGameCreateItemWithRarity);
  	registerMethod("Game", "createMonster", LuaScriptInterface::luaGameCreateMonster);
  	registerMethod("Game", "createNpc", LuaScriptInterface::luaGameCreateNpc);
-+	registerMethod("Game", "createPrivateMonster", LuaScriptInterface::luaGameCreatePrivateMonster); // Chaos (patch 0122)
-+	registerMethod("Game", "createPrivateNpc", LuaScriptInterface::luaGameCreatePrivateNpc); // Chaos (patch 0122)
++	registerMethod("Game", "createPrivateMonster", LuaScriptInterface::luaGameCreatePrivateMonster); // Chaos (patch 0120)
++	registerMethod("Game", "createPrivateNpc", LuaScriptInterface::luaGameCreatePrivateNpc); // Chaos (patch 0120)
  	registerMethod("Game", "createTile", LuaScriptInterface::luaGameCreateTile);
  	registerMethod("Game", "createMonsterType", LuaScriptInterface::luaGameCreateMonsterType);
  
@@ -511,10 +511,10 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  	registerMethod("Creature", "isRemoved", LuaScriptInterface::luaCreatureIsRemoved);
  	registerMethod("Creature", "isCreature", LuaScriptInterface::luaCreatureIsCreature);
  	registerMethod("Creature", "isInGhostMode", LuaScriptInterface::luaCreatureIsInGhostMode);
-+	registerMethod("Creature", "getViewers", LuaScriptInterface::luaCreatureGetViewers); // Chaos (patch 0122)
-+	registerMethod("Creature", "setViewers", LuaScriptInterface::luaCreatureSetViewers); // Chaos (patch 0122)
-+	registerMethod("Creature", "addViewer", LuaScriptInterface::luaCreatureAddViewer); // Chaos (patch 0122)
-+	registerMethod("Creature", "removeViewer", LuaScriptInterface::luaCreatureRemoveViewer); // Chaos (patch 0122)
++	registerMethod("Creature", "getViewers", LuaScriptInterface::luaCreatureGetViewers); // Chaos (patch 0120)
++	registerMethod("Creature", "setViewers", LuaScriptInterface::luaCreatureSetViewers); // Chaos (patch 0120)
++	registerMethod("Creature", "addViewer", LuaScriptInterface::luaCreatureAddViewer); // Chaos (patch 0120)
++	registerMethod("Creature", "removeViewer", LuaScriptInterface::luaCreatureRemoveViewer); // Chaos (patch 0120)
  	registerMethod("Creature", "isHealthHidden", LuaScriptInterface::luaCreatureIsHealthHidden);
  	registerMethod("Creature", "isMovementBlocked", LuaScriptInterface::luaCreatureIsMovementBlocked);
  	registerMethod("Creature", "isImmune", LuaScriptInterface::luaCreatureIsImmune);
@@ -522,7 +522,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  
  	int index = 0;
  	for (Creature* creature : spectators) {
-+		if (creature->isChaosPrivate()) { // Chaos (patch 0122): a spell, a radar or an event finds no scene figure
++		if (creature->isChaosPrivate()) { // Chaos (patch 0120): a spell, a radar or an event finds no scene figure
 +			continue;
 +		}
  		pushUserdata<Creature>(L, creature);
@@ -532,7 +532,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  	return 1;
  }
  
-+// Chaos (patch 0122): one guid of a list of viewers, a player or a guid; 0 for anything else
++// Chaos (patch 0120): one guid of a list of viewers, a player or a guid; 0 for anything else
 +static uint32_t chaosViewerGuid(lua_State* L, int32_t arg)
 +{
 +	if (lua_type(L, arg) == LUA_TNUMBER) {
@@ -567,7 +567,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +
 +int LuaScriptInterface::luaGameCreatePrivateMonster(lua_State* L)
 +{
-+	// Game.createPrivateMonster(monsterName, position, viewers[, extended = false[, force = false]])  Chaos (patch 0122)
++	// Game.createPrivateMonster(monsterName, position, viewers[, extended = false[, force = false]])  Chaos (patch 0120)
 +	// viewers: a table of players or guids. The spawn event of the monsters does not run: no elite, no loot, no scaling.
 +	std::vector<uint32_t> guids;
 +	ChaosViewers::List viewers;
@@ -595,7 +595,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +
 +int LuaScriptInterface::luaGameCreatePrivateNpc(lua_State* L)
 +{
-+	// Game.createPrivateNpc(npcName, position, viewers[, extended = false[, force = false]])  Chaos (patch 0122)
++	// Game.createPrivateNpc(npcName, position, viewers[, extended = false[, force = false]])  Chaos (patch 0120)
 +	std::vector<uint32_t> guids;
 +	ChaosViewers::List viewers;
 +	if (!chaosViewerGuids(L, 3, guids) || !viewers.assign(guids)) {
@@ -626,7 +626,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  
  	int index = 0;
  	for (Creature* creature : *creatureVector) {
-+		if (creature->isChaosPrivate()) { // Chaos (patch 0122)
++		if (creature->isChaosPrivate()) { // Chaos (patch 0120)
 +			continue;
 +		}
  		pushUserdata<Creature>(L, creature);
@@ -637,7 +637,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  	}
  
 -	lua_pushnumber(L, tile->getCreatureCount());
-+	lua_pushnumber(L, tile->getPublicCreatureCount()); // Chaos (patch 0122)
++	lua_pushnumber(L, tile->getPublicCreatureCount()); // Chaos (patch 0120)
  	return 1;
  }
  
@@ -647,7 +647,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
  
 +int LuaScriptInterface::luaCreatureGetViewers(lua_State* L)
 +{
-+	// creature:getViewers()  Chaos (patch 0122): the guids of a private creature, nil for one everybody sees
++	// creature:getViewers()  Chaos (patch 0120): the guids of a private creature, nil for one everybody sees
 +	const Creature* creature = getUserdata<const Creature>(L, 1);
 +	if (!creature || !creature->isChaosPrivate()) {
 +		lua_pushnil(L);
@@ -666,7 +666,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +
 +int LuaScriptInterface::luaCreatureSetViewers(lua_State* L)
 +{
-+	// creature:setViewers({players or guids})  Chaos (patch 0122): only for a private creature, else false
++	// creature:setViewers({players or guids})  Chaos (patch 0120): only for a private creature, else false
 +	std::vector<uint32_t> guids;
 +	const bool valid = chaosViewerGuids(L, 2, guids);
 +	pushBoolean(L, valid && g_game.setChaosViewers(getUserdata<Creature>(L, 1), guids));
@@ -675,7 +675,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +
 +int LuaScriptInterface::luaCreatureAddViewer(lua_State* L)
 +{
-+	// creature:addViewer(player or guid)  Chaos (patch 0122)
++	// creature:addViewer(player or guid)  Chaos (patch 0120)
 +	Creature* creature = getUserdata<Creature>(L, 1);
 +	const uint32_t guid = chaosViewerGuid(L, 2);
 +	if (!creature || !creature->isChaosPrivate() || guid == 0) {
@@ -691,7 +691,7 @@ diff --git a/src/luascript.cpp b/src/luascript.cpp
 +
 +int LuaScriptInterface::luaCreatureRemoveViewer(lua_State* L)
 +{
-+	// creature:removeViewer(player or guid)  Chaos (patch 0122)
++	// creature:removeViewer(player or guid)  Chaos (patch 0120)
 +	Creature* creature = getUserdata<Creature>(L, 1);
 +	const uint32_t guid = chaosViewerGuid(L, 2);
 +	if (!creature || !creature->isChaosPrivate() || guid == 0) {
@@ -715,8 +715,8 @@ diff --git a/src/luascript.h b/src/luascript.h
  		static int luaGameCreateItemWithRarity(lua_State* L);
  		static int luaGameCreateContainer(lua_State* L);
  		static int luaGameCreateMonster(lua_State* L);
-+		static int luaGameCreatePrivateMonster(lua_State* L); // Chaos (patch 0122)
-+		static int luaGameCreatePrivateNpc(lua_State* L); // Chaos (patch 0122)
++		static int luaGameCreatePrivateMonster(lua_State* L); // Chaos (patch 0120)
++		static int luaGameCreatePrivateNpc(lua_State* L); // Chaos (patch 0120)
  		static int luaGameCreateNpc(lua_State* L);
  		static int luaGameCreateTile(lua_State* L);
  		static int luaGameCreateMonsterType(lua_State* L);
@@ -724,10 +724,10 @@ diff --git a/src/luascript.h b/src/luascript.h
  		static int luaCreatureIsRemoved(lua_State* L);
  		static int luaCreatureIsCreature(lua_State* L);
  		static int luaCreatureIsInGhostMode(lua_State* L);
-+		static int luaCreatureGetViewers(lua_State* L); // Chaos (patch 0122)
-+		static int luaCreatureSetViewers(lua_State* L); // Chaos (patch 0122)
-+		static int luaCreatureAddViewer(lua_State* L); // Chaos (patch 0122)
-+		static int luaCreatureRemoveViewer(lua_State* L); // Chaos (patch 0122)
++		static int luaCreatureGetViewers(lua_State* L); // Chaos (patch 0120)
++		static int luaCreatureSetViewers(lua_State* L); // Chaos (patch 0120)
++		static int luaCreatureAddViewer(lua_State* L); // Chaos (patch 0120)
++		static int luaCreatureRemoveViewer(lua_State* L); // Chaos (patch 0120)
  		static int luaCreatureIsHealthHidden(lua_State* L);
  		static int luaCreatureIsMovementBlocked(lua_State* L);
  		static int luaCreatureIsImmune(lua_State* L);
@@ -738,7 +738,7 @@ diff --git a/src/map.cpp b/src/map.cpp
  
  	//event method
  	for (Creature* spectator : spectators) {
-+		if (!spectator->chaosMeets(&creature)) { // Chaos (patch 0122)
++		if (!spectator->chaosMeets(&creature)) { // Chaos (patch 0120)
 +			continue;
 +		}
  		spectator->onCreatureMove(&creature, &newTile, newPos, &oldTile, oldPos, teleport);
@@ -751,7 +751,7 @@ diff --git a/src/monster.cpp b/src/monster.cpp
  
  bool Monster::isFriend(const Creature* creature) const
  {
-+	if (isChaosPrivate() || creature->isChaosPrivate()) { // Chaos (patch 0122): a scene figure has no side
++	if (isChaosPrivate() || creature->isChaosPrivate()) { // Chaos (patch 0120): a scene figure has no side
 +		return false;
 +	}
 +
@@ -762,7 +762,7 @@ diff --git a/src/monster.cpp b/src/monster.cpp
  
  bool Monster::isOpponent(const Creature* creature) const
  {
-+	if (isChaosPrivate() || creature->isChaosPrivate()) { // Chaos (patch 0122)
++	if (isChaosPrivate() || creature->isChaosPrivate()) { // Chaos (patch 0120)
 +		return false;
 +	}
 +
@@ -774,7 +774,7 @@ diff --git a/src/monster.cpp b/src/monster.cpp
  bool Monster::isTarget(const Creature* creature) const
  {
 -	if (creature->isRemoved() || !creature->isAttackable() ||
-+	if (isChaosPrivate() || creature->isRemoved() || !creature->isAttackable() || // Chaos (patch 0122): isChaosPrivate
++	if (isChaosPrivate() || creature->isRemoved() || !creature->isAttackable() || // Chaos (patch 0120): isChaosPrivate
  	        creature->getZone() == ZONE_PROTECTION || !canSeeCreature(creature)) {
  		return false;
  	}
@@ -783,7 +783,7 @@ diff --git a/src/monster.cpp b/src/monster.cpp
  		for (size_t i = 0; i < creatures->size();) {
  			Monster* monster = creatures->at(i)->getMonster();
 -			if (monster && monster->isPushable() && !monster->isPassable()) {
-+			if (monster && monster->isPushable() && !monster->isPassable() && !monster->isChaosPrivate()) { // Chaos (patch 0122)
++			if (monster && monster->isPushable() && !monster->isPassable() && !monster->isChaosPrivate()) { // Chaos (patch 0120)
  				if (monster != lastPushedMonster && Monster::pushCreature(monster)) {
  					lastPushedMonster = monster;
  					continue;
@@ -792,7 +792,7 @@ diff --git a/src/monster.cpp b/src/monster.cpp
  
  			if (canPushCreatures()) {
 -				Monster::pushCreatures(tile);
-+				if (!isChaosPrivate()) { // Chaos (patch 0122): a scene figure pushes and kills nobody
++				if (!isChaosPrivate()) { // Chaos (patch 0120): a scene figure pushes and kills nobody
 +					Monster::pushCreatures(tile);
 +				}
  			}
@@ -806,7 +806,7 @@ diff --git a/src/monster.h b/src/monster.h
  		}
  		bool isAttackable() const override {
 -			return mType->info.isAttackable;
-+			return !isChaosPrivate() && mType->info.isAttackable; // Chaos (patch 0122)
++			return !isChaosPrivate() && mType->info.isAttackable; // Chaos (patch 0120)
  		}
  		bool isPassable() const override {
  			return mType->info.isPassable;
@@ -818,7 +818,7 @@ diff --git a/src/npc.cpp b/src/npc.cpp
  	g_game.map.getSpectators(players, getPosition(), true, true);
  	for (const auto& player : players) {
 -		spectators.insert(player->getPlayer());
-+		if (chaosMeets(player)) { // Chaos (patch 0122)
++		if (chaosMeets(player)) { // Chaos (patch 0120)
 +			spectators.insert(player->getPlayer());
 +		}
  	}
@@ -829,7 +829,7 @@ diff --git a/src/npc.cpp b/src/npc.cpp
  		g_game.map.getSpectators(players, getPosition(), true, true);
  		for (const auto& player : players) {
 -			spectators.insert(player->getPlayer());
-+			if (chaosMeets(player)) { // Chaos (patch 0122)
++			if (chaosMeets(player)) { // Chaos (patch 0120)
 +				spectators.insert(player->getPlayer());
 +			}
  		}
@@ -840,7 +840,7 @@ diff --git a/src/npc.cpp b/src/npc.cpp
  void Npc::onCreatureSay(Creature* creature, SpeakClasses type, const std::string& text)
  {
 -	if (creature == this) {
-+	if (creature == this || !chaosMeets(creature)) { // Chaos (patch 0122): it hears its viewers only
++	if (creature == this || !chaosMeets(creature)) { // Chaos (patch 0120): it hears its viewers only
  		return;
  	}
  
@@ -852,7 +852,7 @@ diff --git a/src/npc.h b/src/npc.h
  		}
  		bool isAttackable() const override {
 -			return attackable;
-+			return !isChaosPrivate() && attackable; // Chaos (patch 0122)
++			return !isChaosPrivate() && attackable; // Chaos (patch 0120)
  		}
  		bool getNextStep(Direction& dir, uint32_t& flags) override;
  
@@ -863,7 +863,7 @@ diff --git a/src/player.cpp b/src/player.cpp
  		return true;
  	}
  
-+	if (!chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!chaosMeets(creature)) { // Chaos (patch 0120)
 +		return false;
 +	}
 +
@@ -875,7 +875,7 @@ diff --git a/src/player.cpp b/src/player.cpp
  bool Player::canWalkthrough(const Creature* creature) const
  {
 -	if (group->access || creature->isInGhostMode() || creature->isPassable()) {
-+	if (group->access || creature->isInGhostMode() || creature->isPassable() || !chaosMeets(creature)) { // Chaos (patch 0122)
++	if (group->access || creature->isInGhostMode() || creature->isPassable() || !chaosMeets(creature)) { // Chaos (patch 0120)
  		return true;
  	}
  
@@ -886,7 +886,7 @@ diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
  
  void ProtocolGame::sendChangeSpeed(const Creature* creature, uint32_t speed)
  {
-+	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0120)
 +		return;
 +	}
 +
@@ -897,7 +897,7 @@ diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
  
  void ProtocolGame::sendCreatureHealth(const Creature* creature)
  {
-+	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0120)
 +		return;
 +	}
 +
@@ -909,7 +909,7 @@ diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
  	// reaches the object the client draws whatever its stack position; and the full form removes the creature's own id,
  	// so the client keeps that object and only refreshes it (name, health, outfit, speed).
 -	if (stackpos < 0 || !canSee(pos) || knownCreatureSet.find(creature->getID()) == knownCreatureSet.end()) {
-+	if (stackpos < 0 || !canSee(pos) || !player->chaosMeets(creature) || // Chaos (patch 0122): chaosMeets
++	if (stackpos < 0 || !canSee(pos) || !player->chaosMeets(creature) || // Chaos (patch 0120): chaosMeets
 +	    knownCreatureSet.find(creature->getID()) == knownCreatureSet.end()) {
  		return;
  	}
@@ -918,7 +918,7 @@ diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
  		return;
  	}
  
-+	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0122): not even its id to a client that never got it
++	if (!player || !player->chaosMeets(creature)) { // Chaos (patch 0120): not even its id to a client that never got it
 +		return;
 +	}
 +
@@ -930,7 +930,7 @@ diff --git a/src/protocolgame.cpp b/src/protocolgame.cpp
  void ProtocolGame::sendAddCreature(const Creature* creature, const Position& pos, int32_t stackpos, bool isLogin)
  {
 -	if (!canSee(pos)) {
-+	if (!canSee(pos) || !player->chaosMeets(creature)) { // Chaos (patch 0122)
++	if (!canSee(pos) || !player->chaosMeets(creature)) { // Chaos (patch 0120)
  		return;
  	}
  
@@ -942,7 +942,7 @@ diff --git a/src/spawn.cpp b/src/spawn.cpp
  	// is checked here instead: a ground, no creature (a ghost too), no blocking item, no protection zone.
  	const Tile* tile = g_game.map.getTile(pos);
 -	if (!tile || !tile->getGround() || tile->getCreatureCount() != 0) {
-+	if (!tile || !tile->getGround() || tile->getPublicCreatureCount() != 0) { // Chaos (patch 0122): a scene figure holds up no spawn
++	if (!tile || !tile->getGround() || tile->getPublicCreatureCount() != 0) { // Chaos (patch 0120): a scene figure holds up no spawn
  		return false;
  	}
  	if (tile->hasFlag(TILESTATE_PROTECTIONZONE) || tile->hasFlag(TILESTATE_BLOCKSOLID)) {
@@ -956,7 +956,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
 -		if (!creatures->empty()) {
 -			return *creatures->begin();
 +		for (Creature* creature : *creatures) {
-+			if (!creature->isChaosPrivate()) { // Chaos (patch 0122): never the target of a rune or the like
++			if (!creature->isChaosPrivate()) { // Chaos (patch 0120): never the target of a rune or the like
 +				return creature;
 +			}
  		}
@@ -969,7 +969,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
 -		if (!creatures->empty()) {
 -			return *creatures->rbegin();
 +		for (auto it = creatures->rbegin(), end = creatures->rend(); it != end; ++it) {
-+			if (!(*it)->isChaosPrivate()) { // Chaos (patch 0122)
++			if (!(*it)->isChaosPrivate()) { // Chaos (patch 0120)
 +				return *it;
 +			}
  		}
@@ -980,7 +980,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  		} else {
  			for (Creature* tileCreature : *creatures) {
 -				if (!tileCreature->isInvisible()) {
-+				if (!tileCreature->isInvisible() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0122)
++				if (!tileCreature->isInvisible() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0120)
  					const Player* player = tileCreature->getPlayer();
  					if (!player || !player->isInGhostMode()) {
  						return tileCreature;
@@ -989,7 +989,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  		} else {
  			for (auto it = creatures->rbegin(), end = creatures->rend(); it != end; ++it) {
 -				if (!(*it)->isInvisible()) {
-+				if (!(*it)->isInvisible() && !(*it)->isChaosPrivate()) { // Chaos (patch 0122)
++				if (!(*it)->isInvisible() && !(*it)->isChaosPrivate()) { // Chaos (patch 0120)
  					const Player* player = (*it)->getPlayer();
  					if (!player || !player->isInGhostMode()) {
  						return *it;
@@ -997,7 +997,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  			if (monster->canPushCreatures() && !monster->isSummon()) {
  				if (creatures) {
  					for (Creature* tileCreature : *creatures) {
-+						if (!creature->chaosMeets(tileCreature)) { // Chaos (patch 0122)
++						if (!creature->chaosMeets(tileCreature)) { // Chaos (patch 0120)
 +							continue;
 +						}
 +
@@ -1009,7 +1009,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  			} else if (creatures && !creatures->empty()) {
  				for (const Creature* tileCreature : *creatures) {
 -					if (!tileCreature->isInGhostMode() && !tileCreature->isPassable()) {
-+					if (!tileCreature->isInGhostMode() && !tileCreature->isPassable() && creature->chaosMeets(tileCreature)) { // Chaos (patch 0122)
++					if (!tileCreature->isInGhostMode() && !tileCreature->isPassable() && creature->chaosMeets(tileCreature)) { // Chaos (patch 0120)
  						return RETURNVALUE_NOTENOUGHROOM;
  					}
  				}
@@ -1018,7 +1018,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  		} else if (creatures && !creatures->empty() && !hasBitSet(FLAG_IGNOREBLOCKCREATURE, flags)) {
  			for (const Creature* tileCreature : *creatures) {
 -				if (!tileCreature->isInGhostMode() && !tileCreature->isPassable()) {
-+				if (!tileCreature->isInGhostMode() && !tileCreature->isPassable() && creature->chaosMeets(tileCreature)) { // Chaos (patch 0122)
++				if (!tileCreature->isInGhostMode() && !tileCreature->isPassable() && creature->chaosMeets(tileCreature)) { // Chaos (patch 0120)
  					return RETURNVALUE_NOTENOUGHROOM;
  				}
  			}
@@ -1027,7 +1027,7 @@ diff --git a/src/tile.cpp b/src/tile.cpp
  		if (creatures && !creatures->empty() && item->isBlocking() && !hasBitSet(FLAG_IGNOREBLOCKCREATURE, flags)) {
  			for (const Creature* tileCreature : *creatures) {
 -				if (!tileCreature->isInGhostMode()) {
-+				if (!tileCreature->isInGhostMode() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0122)
++				if (!tileCreature->isInGhostMode() && !tileCreature->isChaosPrivate()) { // Chaos (patch 0120)
  					return RETURNVALUE_NOTENOUGHROOM;
  				}
  			}
@@ -1068,8 +1068,8 @@ diff --git a/src/tile.h b/src/tile.h
  		}
  		// If these return != 0 the associated vectors are guaranteed to exists
  		size_t getCreatureCount() const;
-+		size_t getPublicCreatureCount() const; // Chaos (patch 0122): without the private ones
-+		// Chaos (patch 0122): the index of this tile for an index of the client's, which does not hold what the player does not see
++		size_t getPublicCreatureCount() const; // Chaos (patch 0120): without the private ones
++		// Chaos (patch 0120): the index of this tile for an index of the client's, which does not hold what the player does not see
 +		int32_t getServerIndex(const Player* player, int32_t clientIndex) const;
  		size_t getItemCount() const;
  		uint32_t getTopItemCount() const;

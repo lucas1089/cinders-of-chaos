@@ -1,4 +1,4 @@
-// Private creatures (src-patch 0122, O1354) on the whole engine: the real Game, Map, Tile, Player, Npc, Monster, Combat,
+// Private creatures (src-patch 0120, O1354) on the whole engine: the real Game, Map, Tile, Player, Npc, Monster, Combat,
 // ProtocolGame and Lua functions, linked with this file in place of otserv.cpp's main. No data folder, no database, no
 // network: the players have a ProtocolGame without a connection, whose output buffer is read here.
 // Built with -fno-access-control and run by private_creatures_patch_test.py with SRC_TREE=DIR.

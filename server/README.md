@@ -330,7 +330,7 @@ server/
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
   src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
                                       locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
-  src-patches/0122-private-creatures.patch   engine: an NPC or a standing monster that only chosen players see
+  src-patches/0120-private-creatures.patch   engine: an NPC or a standing monster that only chosen players see
                                       (see "Private creatures (O1354)"; tools/private_creatures_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
@@ -16477,7 +16477,7 @@ two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at th
 `cards.lua` (a thing inside an old deck that lies in the inbox).
 Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
 
-## Private creatures (O1354) (`src-patches/0122-private-creatures.patch`, `data/lib/chaos_private_creatures.lua`)
+## Private creatures (O1354) (`src-patches/0120-private-creatures.patch`, `data/lib/chaos_private_creatures.lua`)
 
 An NPC or a standing monster that only chosen players see, on the shared map and without a copied room: a quest giver of one step, a
 figure of a scene, a boss that talks before its fight. Every other player sees nothing, hears nothing and walks through its tile.

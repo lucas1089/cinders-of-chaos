@@ -10,6 +10,7 @@ with "remove 0". This test reads 0083 and checks that
   * the creature is written with "remove = its own id" (the client keeps its object) and checkCreatureAsKnown is not
     called any more (the refresh must not make a creature known),
   * the stack position is a signed int32_t from player.h to the packet (-1 is not 0xFF) and a creature without a tile is refused,
+  * 0120 (private creatures) only adds one more reason to send nothing, and no other later patch touches the function,
   * the Lua patch 0056 and Monster::setName still go through Player::sendUpdateTileCreature(creature) (no other caller form).
 
 Run: python3 -I server/tools/creature_refresh_patch_test.py (standard library only)."""
@@ -62,13 +63,24 @@ def main():
     callers = []
     for n in names:
         t = open(os.path.join(PATCHES, n), encoding='utf-8').read()
-        if n != mine[0] and 'sendUpdateTileCreature(' in t:
+        if n != mine[0] and any('sendUpdateTileCreature(' in line for line in t.splitlines() if not line.startswith('@@')):
             callers.append(n)
     check(callers == ['0056-summon-display-level-refresh.patch'], 'other patches that call it: %s' % callers)
     check('->sendUpdateTileCreature(monster);' in open(os.path.join(PATCHES, callers[0]), encoding='utf-8').read(),
           '0056 calls the creature form')
     later = [n for n in names if n > mine[0] and 'sendUpdateTileCreature' in open(os.path.join(PATCHES, n), encoding='utf-8').read()]
-    check(not later, 'no later patch edits the function: %s' % later)
+    check(later == ['0120-private-creatures.patch'], 'later patches that edit the function: %s' % later)
+    # 0120 (O1354) may only send less: its one hunk swaps the first line of the refusal for one with a condition more
+    hunks = [h for n in later for h in open(os.path.join(PATCHES, n), encoding='utf-8').read().split('\n@@ ')
+             if 'sendUpdateTileCreature' in h.split('\n', 1)[0]]
+    check(len(hunks) == 1, 'one hunk of 0120 in the function: %d' % len(hunks))
+    for h in hunks:
+        gone = [line[1:].strip() for line in h.split('\n')[1:] if line.startswith('-')]
+        new = [line[1:].strip() for line in h.split('\n')[1:] if line.startswith('+')]
+        check(gone == ['if (stackpos < 0 || !canSee(pos) || knownCreatureSet.find(creature->getID()) == knownCreatureSet.end()) {'],
+              '0120 takes only the refusal line: %s' % gone)
+        check(' '.join(line.split(' //')[0] for line in new) == 'if (stackpos < 0 || !canSee(pos) || !player->chaosMeets(creature) || '
+              'knownCreatureSet.find(creature->getID()) == knownCreatureSet.end()) {', '0120 keeps every refusal and adds one: %s' % new)
 
     print('creature_refresh_patch_test: %s' % ('OK' if not failures else '%d FAILED' % len(failures)))
     return 1 if failures else 0

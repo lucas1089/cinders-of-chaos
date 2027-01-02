@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard for engine src-patch 0122: private creatures, seen by chosen players and staff only (O1354).
+"""Guard for engine src-patch 0120: private creatures, seen by chosen players and staff only (O1354).
 
 Always: the patch applies on its own context, its header keeps the rules of chaosviewers_test.cpp, every door of the engine has its
 check, and a model of two clients is replayed: one that holds the creature and one that does not.
@@ -17,7 +17,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine_patch_check as epc  # noqa: E402
 
-PATCH = '0122-private-creatures.patch'
+PATCH = '0120-private-creatures.patch'
 
 # the doors, by file: what the patch must add there (a door left out is a leak or a fight)
 DOORS = {

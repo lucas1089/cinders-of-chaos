@@ -1,4 +1,4 @@
--- Unit test: the helper of private creatures on an engine with and without src-patch 0122 (data/lib/chaos_private_creatures.lua,
+-- Unit test: the helper of private creatures on an engine with and without src-patch 0120 (data/lib/chaos_private_creatures.lua,
 -- O1354). The engine's side: tools/private_creatures_patch_test.py. Run from server/: luajit tests/private_creatures_test.lua
 local P = dofile("data/lib/chaos_private_creatures.lua")
 local calls = {}

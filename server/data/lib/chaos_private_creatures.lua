@@ -1,4 +1,4 @@
--- chaos_private_creatures.lua: a figure of a scene that only chosen players see (O1354; engine src-patch 0122; server/README.md
+-- chaos_private_creatures.lua: a figure of a scene that only chosen players see (O1354; engine src-patch 0120; server/README.md
 -- "Private creatures (O1354)"). An NPC or a standing monster on the shared map: other players see nothing, hear nothing and walk
 -- through its tile. Staff always sees it. Nobody fights it and it fights nobody: a boss fight still needs its own room.
 --   local P = dofile("data/lib/chaos_private_creatures.lua")
@@ -13,7 +13,7 @@
 
 local P = {}
 
--- true on an engine with src-patch 0122
+-- true on an engine with src-patch 0120
 function P.on()
 	return Game.createPrivateNpc ~= nil and Game.createPrivateMonster ~= nil
 end

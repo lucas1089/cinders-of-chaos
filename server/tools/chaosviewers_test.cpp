@@ -1,4 +1,4 @@
-// Rules of private creatures (src-patch 0122, chaosviewers.h, O1354): who sees one, which guids changed, and where a thing of
+// Rules of private creatures (src-patch 0120, chaosviewers.h, O1354): who sees one, which guids changed, and where a thing of
 // its tile lies for a client that does not hold it. No engine. Build and run: see ci.yml "Private creatures".
 #include "chaosviewers.h"
 

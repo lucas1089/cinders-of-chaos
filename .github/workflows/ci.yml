@@ -2665,13 +2665,13 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/inbox_move_patch_test.py
 
-      - name: Private creatures (C++ rules, doors and client model of server src-patch 0122, O1354; live-pair plays on the whole engine)
+      - name: Private creatures (C++ rules, doors and client model of server src-patch 0120, O1354; live-pair plays on the whole engine)
         if: env.CI_ALL == 'true'
         run: |
           python3 -I server/tools/private_creatures_patch_test.py
           d=$(mktemp -d)
           awk '$0 == "+++ b/src/chaosviewers.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
-            server/src-patches/0122-private-creatures.patch > "$d/chaosviewers.h"
+            server/src-patches/0120-private-creatures.patch > "$d/chaosviewers.h"
           g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I "$d" server/tools/chaosviewers_test.cpp -o "$d/t"
           "$d/t"
 
@@ -4628,7 +4628,7 @@ jobs:
 
       # every engine file compiled and linked, in place of stubs: the packets of each client, the tile indexes and the fights round a
       # private creature are the real ones. About three minutes of g++
-      - name: Private creatures on the whole engine (src-patch 0122, O1354)
+      - name: Private creatures on the whole engine (src-patch 0120, O1354)
         if: env.CI_ALL == 'true'
         run: SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/private_creatures_patch_test.py
 
