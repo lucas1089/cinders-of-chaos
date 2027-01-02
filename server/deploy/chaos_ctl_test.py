@@ -1488,6 +1488,8 @@ def test_revealmap():
 
 WORLDMAP_TOOL_STUB = """import json, os, sys
 a = sys.argv[1:]
+with open(os.path.join(os.environ['STUB'], 'oom'), 'w') as f:
+    f.write(open('/proc/self/oom_score_adj').read().strip())
 with open(os.path.join(os.environ['STUB'], 'calls'), 'a') as f:
     f.write('gen_public_map ' + ' '.join(a) + '\\n')
 if os.environ.get('STUB_WMFAIL'):
@@ -1540,6 +1542,8 @@ def test_worldmap():
         with open(os.path.join(stub, 'calls')) as f:
             check(f.read() == 'gen_public_map %s --site %s --pointer %s --force\n' % (server, site, ptr), 'worldmap-build: the tool and its arguments')
         check(r.returncode == 0 and kv(r).get('worldmap') == 'built', 'worldmap-build: ' + r.stdout + r.stderr)
+        with open(os.path.join(stub, 'oom')) as f:
+            check(f.read() == '1000', 'worldmap-build: the first to go when the memory runs out, never the game')
         k = kv(run('worldmap-status'))
         check(k.get('map') == 'yes' and k.get('floors') == '1' and k.get('places') == '1' and k.get('folder') == 'worldmap-0123456789ab',
               'worldmap-status after a build: %r' % k)

@@ -18802,7 +18802,7 @@ The map tiles and marker positions of the website's world map (website/README.md
 - **Output:** `<site>/worldmap-<digest>/` (public, 6,230 files and 56 MB on the world of 2026-12-30) and `data/chaos_worldmap.json`, which the
   page reads. The same world, items and map art draw nothing again. Only the pointer is written. The old folder goes after the new one is in place.
 - **When:** by itself at every server update (`chaos_kit_update.sh`, `chaos_update.sh`) and after `world-install --write` and
-  `world-revert --write`, there in the background (log `/var/log/chaos/worldmap.log`). A new drawing takes about two minutes and 1.8 GB of
+  `world-revert --write`, there in the background (log `/var/log/chaos/worldmap.log`). It is the first program the system ends when memory runs out, never the game. A new drawing takes about two minutes and 1.8 GB of
   memory, at low priority. A failure is a warning and leaves the map in use. Needs `python3-numpy` and `python3-pil`.
 - **Switch:** `enabled` in `website/tools/worldmap_source.json` (then `gen_worldmap_data.py`). Off, the page says it is closed and the next
   build deletes the tiles. A world without campaign data has no public map either.

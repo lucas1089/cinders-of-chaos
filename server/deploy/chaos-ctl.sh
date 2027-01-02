@@ -7294,6 +7294,8 @@ PY
     fi
     exec 8> "$wmlock" || die "cannot write $wmlock"
     flock -w 600 8 || die "worldmap-build: another build is running"
+    # it takes 1.8 GB for a moment: short of memory, the system ends this and never the game
+    (echo 1000 > /proc/self/oom_score_adj) 2>/dev/null && echo 1000 > /proc/self/oom_score_adj
     nice -n 10 python3 -I "$wmtool" "$SERVER" --site "$wmsite" --pointer "$wmptr" ${wmargs[@]+"${wmargs[@]}"} ||
       die "worldmap-build: gen_public_map.py failed; the map in use is unchanged"
     [ ! -f "$wmptr" ] || chown "$(stat -c %U "$SERVER" 2>/dev/null || echo root)" "$wmptr" 2>/dev/null || true
