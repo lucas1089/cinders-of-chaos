@@ -2669,6 +2669,16 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/inbox_move_patch_test.py
 
+      - name: Private creatures (C++ rules, doors and client model of server src-patch 0120, O1354; live-pair plays on the whole engine)
+        if: env.CI_ALL == 'true'
+        run: |
+          python3 -I server/tools/private_creatures_patch_test.py
+          d=$(mktemp -d)
+          awk '$0 == "+++ b/src/chaosviewers.h" {p=1; next} p&&/^(diff |--- )/{p=0} p&&/^\+/{print substr($0, 2)}' \
+            server/src-patches/0120-private-creatures.patch > "$d/chaosviewers.h"
+          g++ -std=c++17 -Wall -Wextra -Werror -fsanitize=address,undefined -I "$d" server/tools/chaosviewers_test.cpp -o "$d/t"
+          "$d/t"
+
       - name: Send offset of a missile's art, per client (src-patch 0107)
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/missile_art_patch_test.py
@@ -4513,7 +4523,7 @@ jobs:
       ${{ !cancelled() && (github.event_name != 'pull_request' ||
       (github.event.pull_request.head.repo.full_name == github.repository && needs.scope.outputs.live_pair == 'true')) }}
     runs-on: ubuntu-24.04  # the 26.04 image finds no luajit or python3-numpy (2026-12-10)
-    timeout-minutes: 20  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10
+    timeout-minutes: 25  # 5-9 min before O769; the stipple check and the redrawn O735 forms pushed it past 10, the engine build of O1354 adds about 3
     env:
       CI_ALL: ${{ github.event_name != 'pull_request' || needs.scope.outputs.live_pair_all == 'true' }}
       CI_AREAS: ${{ needs.scope.outputs.areas }}
@@ -4623,9 +4633,16 @@ jobs:
             libboost-filesystem-dev libboost-iostreams-dev libfmt-dev libpugixml-dev libcrypto++-dev \
             libluajit-5.1-dev libmariadb-dev libmariadb-dev-compat
           cd "$RUNNER_TEMP/base-server/src"
-          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp database.cpp | xargs -P 4 -I {} \
+          printf '%s\n' game.cpp protocolgame.cpp luascript.cpp combat.cpp protocollogin.cpp configmanager.cpp clientguard.cpp iologindata.cpp creatureevent.cpp player.cpp database.cpp \
+            tile.cpp creature.cpp monster.cpp npc.cpp map.cpp spawn.cpp | xargs -P 4 -I {} \
             g++ -std=c++17 -fsyntax-only -Wall -Wextra -I /usr/include/luajit-2.1 -I /usr/include/mariadb \
               -include otpch.h {}
+
+      # every engine file compiled and linked, in place of stubs: the packets of each client, the tile indexes and the fights round a
+      # private creature are the real ones. About three minutes of g++
+      - name: Private creatures on the whole engine (src-patch 0120, O1354)
+        if: env.CI_ALL == 'true'
+        run: SRC_TREE="$RUNNER_TEMP/base-server" python3 -I chaos/server/tools/private_creatures_patch_test.py
 
       - name: Unpack live pair, install pinned Pillow/numpy and LuaJIT
         run: |
