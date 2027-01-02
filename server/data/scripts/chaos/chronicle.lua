@@ -552,6 +552,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 	if not player then
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	local index = item:getActionId() - cfg.gateAid + 1
 	local area = cfg.areas[index]
 	if not area or not X.world.open[area.key] or not areaBuilt(area) then

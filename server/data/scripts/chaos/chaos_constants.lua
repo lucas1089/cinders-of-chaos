@@ -73,6 +73,27 @@ function Chaos.placeNames(_, value)
 	return value
 end
 
+-- O1353: a caravan cargo goes on foot. The one check every fast way asks (waypoints, portals, scrolls, instance entries; the watch of
+-- caravan.lua catches what has no door of ours). cargoBlock: the refusal in the player's language, or nil; a second try some seconds
+-- later leaves the cargo behind and passes. cargoStep: the same for a tile, the player goes back to `from`. carriesCargo: only asks
+function Chaos.carriesCargo(player)
+	local C = rawget(_G, "ChaosCaravan")
+	return C ~= nil and C.cargo ~= nil and C.cargo(player) ~= nil
+end
+function Chaos.cargoBlock(player)
+	local C = rawget(_G, "ChaosCaravan")
+	return C and C.block and C.block(player) or nil
+end
+function Chaos.cargoStep(player, from)
+	local text = Chaos.cargoBlock(player)
+	if not text then
+		return false
+	end
+	player:teleportTo(from, true)
+	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, text)
+	return true
+end
+
 -- what a character can spend of an item and the taking of it: the engine's walk (slots, bags) plus the pouches in the purse, which
 -- player:getItemCount and player:removeItem never see (pouches.lua countOrbs / removeOrbs; O719, O1168)
 function Chaos.countItem(player, id)

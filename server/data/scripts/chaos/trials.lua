@@ -1418,6 +1418,10 @@ function T.enter(player, tierIdx, opts)
 	if inCombat(player) then
 		return false, Chaos.t(player, "You cannot enter a trial in combat.")
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	if c.enter.needProtectionZone and not inProtectionZone(player) then
 		return false, Chaos.t(player, "Enter the trial from a protection zone.")
 	end

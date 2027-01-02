@@ -458,6 +458,14 @@ Chaos.registerInstance("testplace", {label = "x", inside = function() return fal
 Chaos.miniEventsConfig.arena.maxPlayers = 0
 refused(cid, "full")
 Chaos.miniEventsConfig.arena.maxPlayers = 50
+local cargoAsked = 0
+Chaos.cargoBlock = function(p) cargoAsked = cargoAsked + 1; return p == cid and "cargo" or nil end
+refused(cid, "not with a caravan cargo (O1353): it would be lost in there")
+cid.pzLocked = true
+refused(cid, "a fight refuses first")
+eq(cargoAsked, 1, "so the cargo is only asked for when nothing else stands in the way")
+cid.pzLocked = nil
+Chaos.cargoBlock = nil
 
 -- inside: one speed, no harm, nothing else decides
 eq(V.join(ann), true, "level 8 is in")

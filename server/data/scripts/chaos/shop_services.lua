@@ -328,7 +328,7 @@ function S.teleportBlocked(player)
 	if label then
 		return Chaos.t(player, "You cannot use this inside %s.", label)
 	end
-	return nil
+	return Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
 end
 
 -- ------------------------------------------------------------------------ sex change: outfits by name

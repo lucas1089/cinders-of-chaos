@@ -425,6 +425,9 @@ local function refusal(player, ignoreQueue)
 	if Chaos.isTester(player) and not (ChaosTestersCore and ChaosTestersCore.closedOn()) then
 		return "Closed test mode is off: the testers do not play this."
 	end
+	if Chaos.carriesCargo(player) then -- O1353
+		return "You carry a caravan cargo: it goes on foot only."
+	end
 	if player:getLevel() < cfg.minLevel then
 		return string.format("You need level %d for the battleground.", cfg.minLevel)
 	end
@@ -555,6 +558,11 @@ B.fieldSide = fieldSide
 
 function B.join(player, role, mode)
 	local cfg = C()
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		player:sendCancelMessage(cargo)
+		return false
+	end
 	local members, err = membersOf(player)
 	if not members then
 		player:sendCancelMessage(Chaos.tx(player, err))

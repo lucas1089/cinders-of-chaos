@@ -180,7 +180,7 @@ local function refusal(player)
 	if Chaos.inCombat(player) or not (tile and tile:hasFlag(TILESTATE_PROTECTIONZONE)) then
 		return "You can only join from a protection zone, out of combat."
 	end
-	return nil
+	return Chaos.cargoBlock and Chaos.cargoBlock(player) or nil -- O1353: asked last, a second try leaves the cargo behind
 end
 
 local function schedule(sid)

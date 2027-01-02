@@ -258,6 +258,10 @@ function use.passage(player, m)
 	if Chaos.inCombat(player) then
 		return say(player, false, M.fight)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return say(player, false, cargo)
+	end
 	if walkTo(player, m.to) then
 		P(m.to):sendMagicEffect(cfg.effects.go)
 	end

@@ -444,6 +444,9 @@ function enter.onStepIn(creature, item, position, fromPosition)
 		pushBack(player, fromPosition, "Your guild owns no guild hall.")
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	if not G.enterHall(player) then
 		pushBack(player, fromPosition, "Your guild hall cannot be entered right now.")
 	end
@@ -503,6 +506,9 @@ function hub.onStepIn(creature, item, position, fromPosition)
 		pushBack(player, fromPosition, gate)
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	local to = dest and landing(dest.pos)
 	if not to then
 		pushBack(player, fromPosition, "This portal leads nowhere right now.")
@@ -522,6 +528,9 @@ local hubBack = MoveEvent()
 function hubBack.onStepIn(creature, item, position, fromPosition)
 	local player = creature:getPlayer()
 	if not player then
+		return true
+	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
 		return true
 	end
 	local gid = G.guildOf(player)

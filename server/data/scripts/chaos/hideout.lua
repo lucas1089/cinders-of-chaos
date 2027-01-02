@@ -782,6 +782,10 @@ function M.enter(player, owner, back)
 		if problem then
 			return false, problem
 		end
+		local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+		if cargo then
+			return false, cargo
+		end
 	end
 	local name = nameOf(owner)
 	if not name then

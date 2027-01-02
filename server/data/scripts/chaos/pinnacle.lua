@@ -1120,13 +1120,18 @@ function PN.enter(player, key, uber)
 	if why then
 		return false, say(player, why)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	local group, left = {player}, {}
 	local from = player:getPosition()
 	local range = (cfg.party or {}).range or 8
 	for _, m in ipairs(partyOf(player)) do
 		if m:getId() ~= player:getId() then
 			local mp = m:getPosition()
-			local mwhy = #group >= ((cfg.party or {}).max or 5) and K.T("the arena is full") or K.memberError({boss = boss,
+			local mwhy = Chaos.carriesCargo(m) and K.T("they carry a caravan cargo") -- O1353
+				or #group >= ((cfg.party or {}).max or 5) and K.T("the arena is full") or K.memberError({boss = boss,
 				level = m:getLevel(), instance = instanceOf(m), inFight = inCombat(m),
 				far = mp.z ~= from.z or math.max(math.abs(mp.x - from.x), math.abs(mp.y - from.y)) > range})
 			if mwhy then

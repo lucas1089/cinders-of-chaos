@@ -54,6 +54,8 @@ local slCfg = dofile("data/scripts/chaos/slaughter_config.lua")
 local SK = dofile("data/scripts/chaos/slaughter_core.lua")
 local RK = ChaosAshRiteCore
 
+local caravanCfg = dofile("data/scripts/chaos/caravan_config.lua")
+local CVK = dofile("data/scripts/chaos/caravan_core.lua")
 local wpCfg = dofile("data/scripts/chaos/wandering_paths_config.lua")
 dofile("data/scripts/chaos/wandering_paths_core.lua")
 local WP = ChaosWanderingPathsCore
@@ -695,6 +697,22 @@ function M.oneOffs()
 	return out
 end
 
+-- ------------------------------------------------------------------ the caravans (O1353)
+function M.caravan()
+	local c = caravanCfg
+	local best = c.sizes[1]
+	for _, s in ipairs(c.sizes) do
+		best = s.share > best.share and s or best
+	end
+	local a = c.ambush
+	local perHour = (a.monsters[1] + a.monsters[2]) / 2 * 3600 / ((a.every[1] + a.every[2]) / 2)
+	for _, L in ipairs(BC.levels) do
+		add("caravan", "Caravan, the largest cargo at the fastest paid pace", L, CVK.curve(HUNT, L) * best.share / c.minShare,
+			perHour / lerp(BC.huntKills, L), "a little reputation")
+		rows[#rows].most = BC.caravan.most
+	end
+end
+
 function M.build()
 	rows = {}
 	M.rifts()
@@ -723,6 +741,7 @@ function M.build()
 	M.easter()
 	M.aniversario()
 	M.daily()
+	M.caravan()
 	return rows
 end
 
@@ -751,7 +770,7 @@ function M.main(args)
 			print(string.format("| %s | %d | %s | %.2f | %s | %.2f%s | %s |", r.name, r.level, fmt(r.own), r.kills, fmt(r.hunt),
 				r.ratio, r.ratio > BC.limit + 1e-9 and " OVER" or (r.ratio < BC.low and " low" or ""), r.note))
 		end
-		if r.ratio > BC.limit + 1e-9 then
+		if r.ratio > (r.most or BC.limit) + 1e-9 then
 			bad[#bad + 1] = string.format("%s at level %d: %.2f x the curve (own %s an hour, kills %.2f)", r.name, r.level,
 				r.ratio, fmt(r.own), r.kills)
 		end

@@ -1125,6 +1125,10 @@ function PB.enter(player, key)
 	if why then
 		return false, say(player, why)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	-- the party members near the opener (each spends a charge); the others stay behind and are told why
 	local group, left = {player}, {}
 	local from = player:getPosition()
@@ -1136,6 +1140,7 @@ function PB.enter(player, key)
 			-- the Ember Atlas: Lone Hunt leaves the party behind, Pack Hunt lets it in on the opener's one charge
 			local mcharges = ea and ea.partyOneCharge and {left = 1} or K.charges(cfgFor(ea and atlasOf(m)), rowsOf(mg)[key], t)
 			local mwhy = ea and ea.soloOnly and K.T("the opener hunts alone (Lone Hunt)")
+				or Chaos.carriesCargo(m) and K.T("they carry a caravan cargo") -- O1353
 				or #group >= ((cfg.party or {}).max or 5) and K.T("the pocket is full") or K.memberError({boss = boss,
 				level = m:getLevel(), instance = instanceOf(m), inFight = inCombat(m),
 				far = mp.z ~= from.z or math.max(math.abs(mp.x - from.x), math.abs(mp.y - from.y)) > range,

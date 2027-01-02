@@ -11,7 +11,8 @@ return {
 	--   quests     the first quest goal of the map markers (O410: tales, the spell quest)
 	--   campaign   the open step of the campaign act quest (phase 2): the quest giver, the act entry on the foot path (O974)
 	--              while the character stands in the act before, the zone of a kill / reach step, the act boss
-	order = {"campaign", "mainquest", "quests"},
+	--   caravan    the next place on the road of a caravan cargo (O1353), before everything: the character chose it
+	order = {"caravan", "campaign", "mainquest", "quests"},
 	-- the longest name sent with a target (letters, longer is cut)
 	nameMax = 60,
 	-- the staff group from which the guide never sends (the staff walk no quest)

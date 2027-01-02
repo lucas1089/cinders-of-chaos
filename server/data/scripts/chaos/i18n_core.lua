@@ -330,7 +330,7 @@ function I.you(why)
 	if I.isMsg(why) then
 		key, args, n = why.key, why.args, why.n
 	end
-	key = tostring(key):gsub("^is ", "are "):gsub("^needs ", "need "):gsub("^has ", "have "):gsub(" carries ", " carry ")
+	key = tostring(key):gsub("^is ", "are "):gsub("^needs ", "need "):gsub("^has ", "have "):gsub("^carries ", "carry "):gsub(" carries ", " carry ")
 	return I.msg(key, unpack(args, 1, n))
 end
 
@@ -384,7 +384,7 @@ I.NPC_WORDS = {
 	["provas"] = "trials", ["prova"] = "trial", ["fragmentos"] = "fragments", ["pináculo"] = "pinnacle", ["pinaculo"] = "pinnacle",
 	["avaliar"] = "appraise", ["demanda"] = "demand", ["apostar"] = "gamble", ["chances"] = "odds", ["caixas"] = "crates",
 	["serviços"] = "services", ["servicos"] = "services", ["baú"] = "stash", ["bau"] = "stash", ["chefes"] = "bosses",
-	["cargas"] = "charges",
+	["cargas"] = "charges", ["carga"] = "cargo", ["largar"] = "drop",
 }
 function I.npcWords(msg)
 	if type(msg) ~= "string" then

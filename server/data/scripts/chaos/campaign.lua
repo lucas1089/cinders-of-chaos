@@ -740,6 +740,10 @@ function X.enter(player, zone, back)
 	if not ok then
 		return refuse(M.sealed, boss or "?")
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return refuse(cargo)
+	end
 	local leader, members = partyOf(player)
 	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
 	local st = X.instState(zone.act)
@@ -856,6 +860,10 @@ function X.pickInstance(player, d)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return msg(player, false, cargo)
+	end
 	local zone, cp, stone = pickerSpot(player, d.z)
 	if not zone and stone and type(d.z) == "string" then
 		zone = X.idx.zoneById[d.z:sub(1, 64)]
@@ -915,6 +923,10 @@ function X.go(player, zoneId)
 	if Chaos.inCombat and Chaos.inCombat(player) then
 		return msg(player, false, M.inFight)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return msg(player, false, cargo)
+	end
 	local city = K.cityOf(stone, zoneId)
 	if city then
 		player:getPosition():sendMagicEffect(cfg.effects.go)
@@ -963,6 +975,9 @@ function X.onGate(player, gate, position, fromPosition)
 		return
 	end
 	if kind == "portal" then
+		if ok and Chaos.cargoStep(player, fromPosition) then -- O1353
+			return
+		end
 		if ok then
 			P(position):sendMagicEffect(cfg.effects.go)
 			player:teleportTo(P(gate.to))
@@ -1004,6 +1019,9 @@ function X.overflow(player, cp)
 	end
 	X.placed(player, cp)
 	local zone = cp.zone
+	if Chaos.carriesCargo(player) then
+		return -- O1353: the cities lie in the first copy only, a caravan walks on where it is
+	end
 	local leader, members = partyOf(player)
 	local counts, prefer = K.counts(zone, positions(), player:getId()), K.partyPrefer(zone, leader, members)
 	local st = X.instState(zone.act)

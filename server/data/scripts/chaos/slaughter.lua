@@ -1038,6 +1038,9 @@ local function refusal(player, m)
 	if m:getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT) then
 		return Chaos.t(player, "%s is in a fight.", m:getName())
 	end
+	if Chaos.carriesCargo(m) then -- O1353
+		return Chaos.t(player, "%s carries a caravan cargo.", m:getName())
+	end
 end
 
 function X.active()
@@ -1059,6 +1062,10 @@ function X.start(player)
 	local party = player:getParty()
 	if party and party:getLeader():getId() ~= player:getId() then
 		return no(Chaos.t(player, "Only the party leader can start the slaughter."))
+	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return no(cargo)
 	end
 	local group = groupOf(player)
 	for _, m in ipairs(group) do

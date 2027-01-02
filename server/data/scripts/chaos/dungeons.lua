@@ -638,6 +638,9 @@ local function entryProblem(player, id, dg, difficulty)
 	if other and other ~= "hideout" then
 		return Chaos.t(player, "You cannot enter a dungeon while you are inside another instance.")
 	end
+	if Chaos.carriesCargo(player) then -- O1353: taken while queued
+		return Chaos.t(player, "You carry a caravan cargo: it goes on foot only.")
+	end
 	if Chaos.isMultiClient(player) then
 		if Chaos.mcReport then Chaos.mcReport(player, "dungeon") end
 		return Chaos.t(player, Chaos.multiClient.msgDungeon)
@@ -1836,6 +1839,10 @@ function ChaosDungeons.queueJoin(player, id, difficulty)
 	end
 	-- a dungeon with one difficulty for every run (the Weekly Challenge: one rule for every time on its board)
 	difficulty = extraOf(id).fixedDifficulty or difficulty
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	local problem = entryProblem(player, id, dg, difficulty)
 	if problem then
 		return false, problem

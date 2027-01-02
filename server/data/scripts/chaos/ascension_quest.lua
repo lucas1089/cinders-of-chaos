@@ -865,6 +865,10 @@ function S.enterTrial(player)
 	if inCombat(player) then
 		return false, Chaos.t(player, "You cannot enter the Trial in combat.")
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	local oracle = S.oracleNear(player)
 	if not oracle then
 		return false, Chaos.t(player, "The Trial is entered at the %s.", C().npc.name)

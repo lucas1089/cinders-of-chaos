@@ -54,6 +54,7 @@
 [7101090, 7101099, "base quest chests done", ["server/data/scripts/chaos/chaos_constants.lua", "server/tools/install_all.py", "server/tools/patch_base_chest_storage.py"]],
 [7101100, 7101109, "infinite arrows", ["server/data/lib/chaos_archery_config.lua"]],
 [7101110, 7101139, "the main quest", ["server/data/scripts/chaos/chaos_constants.lua", "server/data/scripts/chaos/mainquest.lua", "server/data/scripts/chaos/mainquest_config.lua", "server/data/scripts/chaos/mainquest_core.lua"]],
+[7101140, 7101159, "caravans", ["server/data/scripts/chaos/caravan_config.lua"]],
 [7101200, 7101299, "quest chests of planned areas", ["server/tools/area_plan_compile.py", "server/tools/area_plan_core.py"]],
 [7101300, 7101309, "guilds", ["server/data/scripts/chaos/bossspawns_config.lua", "server/data/scripts/chaos/chaos_constants.lua", "server/data/scripts/chaos/guild_config.lua"]],
 [7101400, 7101419, "boss points", ["server/data/scripts/chaos/bosspoints_config.lua"]],

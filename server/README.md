@@ -1051,6 +1051,7 @@ names a range outside its own block, and when this table and the list differ. A 
 | 7101080 - 7101089 | level milestones (`milestones_config.lua` `storage`, O378): +0 the highest milestone level whose Milestone Cache was given or skipped (-1 = not seen yet; the first login sets the baseline); +1..9 free |
 | 7101090 - 7101099 | O1038: +0 the looted mark of the base quest chest uid 37121 (`Chaos.storage.chestRemap`, `tools/patch_base_chest_storage.py`, install step `cheststorage`: uid 37121 is also a ship's storage); +1..9 free |
 | 7101110 - 7101139 | the main quest (`mainquest_config.lua` `storage`, `Chaos.storage.mainQuest`, O551): +0 state (-1 never seen, 0 active, 1 done, 2 skipped, 3 quiet), +1 current step index, +2 count of the open step (kills, drops), +3 flag bits 1-30 (bit 1 the talk flag), +4 flag bits 31-60, +5 boss tries, +6 boss door cooldown (os.time), +7 boss won, +8 drop pity counter, +9 free, +10 the step the real quest item rule opened on (O553), +11..+29 free |
+| 7101140 - 7101159 | caravans (`caravan_config.lua` `storage`, O1353): +0 the city the cargo goes to (its number in the campaign data, 0 none), +1 from, +2 size, +3 pay, +4 taken at, +5 planned seconds, +6 ambushes left, +7 .. +9 the last place, +10 the last look (os.time), +11 the game day of +12 and +13, +12 paid deliveries, +13 cargos taken, +14 gold and +15 deliveries the game side has yet to count, +16 the next passage on the road, +17 .. +19 free |
 | 7101100 - 7101109 | infinite arrows (`data/lib/chaos_archery_config.lua` `storage`): +0 the ammunition sweep is done, +1 its stash part is done |
 | 7101200 - 7101299 | quest chests of planned areas (`tools/area_planner.py`, one per quest key; action ids 47960-47999) |
 | 7101300 - 7101309 | guilds (`guild_config.lua`; 7101302 guild boss lockout) |
@@ -47860,6 +47861,33 @@ Owner 2026-12-28: "pode fazer as masmorras de 400, 700 e 1150". Three more queue
 - Boss fights: `boss_mechanics_config.lua`, two marked attacks each; Karrow stacks Shackles, Ysmera hides behind two Silk Anchors at half health,
   Cerevane raises the Last Toast, a circle to stand in. Lengths held by `boss_length_model.py`.
 - Achievements Released Early, Loose Ends and Last to Leave. Banners by `client/tools/gen_dungeon_banners.py`; an older client shows the general one.
+
+## Caravans (O1353) (`data/scripts/chaos/caravan.lua`, `caravan_core.lua`, `caravan_config.lua`, `data/lib/chaos_caravan.lua`, `data/npc/scripts/material_broker.lua`)
+
+A player takes a cargo from the Material Broker of one campaign city to the one of another, on foot, for gold.
+
+- **The talk.** Every campaign city has a Material Broker already, so the topic is his and no new world build is needed: {cargo} lists the
+  cargos of the day (at most three cities whose road is at most `maxTiles` long, size, pay, lowest level), the number takes one, {drop} gives it
+  up. The offers come from the game day, the same for everyone. The lowest level of the campaign's cities beyond the first is 80.
+- **The cargo** is no item, so it cannot be traded or copied. It is a row of storages (7101140) saved with the character: it lives through a
+  relog and a restart. The NPC scripts have a Lua state of their own; the storages are what both sides share.
+- **On foot.** `Chaos.cargoBlock(player)` is the one check every fast way asks: waypoints, instances of an act, portals, Town Portal, NPC travel,
+  temple and guild scrolls, hunt teleports, hideout, guild hall and its hub, and the entry of every instance. `Chaos.cargoStep(player, from)` is the same for
+  a tile, `Chaos.carriesCargo(player)` only asks (party members stay behind). Players type no commands, so the refusal is also the way
+  out: the same fast way asked for again after 3 to 20 seconds leaves the cargo behind and passes. A new door needs one of the three.
+- **The net.** Every second `caravan.lua` holds a carrier's place against the last one. A step no walk makes, or an instance, sends the cargo back
+  with a word. That is what catches the base game's boats and teleports, a pull by staff and whatever door is forgotten. The login and the broker
+  look the same way. An arrival in under half of the planned time (`minShare`) is refused too, whatever made it so fast.
+- **Lost** with a death, or an absence over five minutes (`graceSec`; the time the server was down does not count). There is no debt.
+- **The walk** is 8, 14 or 20 percent slower by size. Carriers are never moved to another copy of an act: the cities lie in the first one.
+- **Ambush.** At most three a run, 75 to 150 seconds apart: two or three monsters of the hunts (`bounty_pool.lua`) at 0.7 to 1.0 of the
+  character's level. Never in a protection zone, a house, a city or a place without room, never in a fight; what is left goes after 90 seconds.
+- **Pay.** An hour of the hunting curve at the level of the pick-up x the planned time x the share of the size, into the bank, plus 15 reputation with the
+  Vigil. Three paid deliveries a day, six cargos taken. Row "Caravan" of `tools/gold_faucets_model.lua`: the largest cargo at the fastest
+  paid pace with its ambushes stays under 1.0 x the curve. The telemetry counts the gold as the faucet `caravan`.
+- **Seen** in the quest guide (source `caravan`, first): the next passage on the road, then the broker. No client change.
+- **Off:** `enabled = false` in `caravan_config.lua`. Nothing is offered and a cargo on the road goes back. A map without the campaign has none.
+- **Tests:** `tests/caravan_test.lua`, `tests/caravan_engine_test.lua` (server loop). Not played live yet.
 
 ## Mechanisms of a sent map (O1147) (`map_mechs.lua`, `map_mechs_core.lua`, `map_mechs_config.lua`, `tools/map_mechs.py`)
 
