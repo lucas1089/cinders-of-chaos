@@ -52,6 +52,7 @@
   function join(p, r, small, wide) {
     if (p.w * p.h > 12000) return joinBig(p, r, small, wide);
     for (let f = 0; f < p.floors.length; f++) {
+      if (p.only && !p.only.includes(f)) continue;
       const keep = new Set(p.links.flatMap((l) => (l.f === f ? [l.y * p.w + l.x] : l.f + l.d === f ? [l.y * p.w + l.x, (l.y + l.out) * p.w + l.x] : [])));
       let stuck = ''; // a carved way stops short of the border, so a sliver on it stays apart: it closes
       for (let guard = 0; guard < 200; guard++) {
@@ -76,6 +77,7 @@
   function joinBig(p, r, small, wide) {
     const { w, h } = p, e = p.edge ? 0 : 1;
     for (let f = 0; f < p.floors.length; f++) {
+      if (p.only && !p.only.includes(f)) continue;
       const keep = new Set(p.links.flatMap((l) => (l.f === f ? [l.y * w + l.x] : l.f + l.d === f ? [l.y * w + l.x, (l.y + l.out) * w + l.x] : [])));
       for (let guard = 0; guard < 12; guard++) {
         const rs = regions(p, f), rest = [];
@@ -435,7 +437,8 @@
   function paintPlan(tx, plan, x0, y0, z0, themeKey, seed, o) {
     if (plan.uppers.length && api.lifted) { const q = api.lifted(plan, z0); z0 -= q.floors.length - plan.floors.length; plan = q; } // the models of a town keep their upper floors
     const cat = tx.cat, theme = typeof themeKey === 'string' ? THEMES[themeKey] : themeKey, r = rng(seed + 7), opt = o || {}, keys = [], walls = [], doorsAt = [];
-    const name = { [FLOOR]: theme.floor, [ROCK]: theme.rock, [WALL]: theme.floor, [DOOR]: theme.floor, [PATH]: theme.path, [WATER]: theme.water, [ALT]: theme.alt, [GARDEN]: theme.garden };
+    const deep = plan.under !== undefined && /grass|loam|prairie/.test(theme.floor + theme.garden) ? THEMES.caverna : theme; // no meadow grows in a cave under one
+    const names = (q) => ({ [FLOOR]: q.floor, [ROCK]: q.rock, [WALL]: q.floor, [DOOR]: q.floor, [PATH]: q.path, [WATER]: q.water, [ALT]: q.alt, [GARDEN]: q.garden }), name = names(theme), low = names(deep);
     const out = { spawns: [], houses: [], towns: [], keys, things: 0 }, ok = opt.allowed || (() => true);
     plan.floors.forEach((cells, f) => {
       for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) {
@@ -443,8 +446,8 @@
         if (!v || !ok(X, Y)) continue;
         const k = key(X, Y, z0 + f);
         // rock beside an open cell is floor that carries the rock's own edge, so the open cell itself stays free
-        const lip = v === ROCK && !plan.noRing && N8.some(([a, b]) => plan.open(x + a, y + b, f));
-        C.setGround(tx, X, Y, z0 + f, cat.grounds[lip ? theme.floor : name[v]].items, r, true);
+        const lip = v === ROCK && !(Array.isArray(plan.noRing) ? plan.noRing[f] : plan.noRing) && N8.some(([a, b]) => plan.open(x + a, y + b, f));
+        C.setGround(tx, X, Y, z0 + f, cat.grounds[f === plan.under ? (lip ? deep.floor : low[v]) : lip ? theme.floor : name[v]].items, r, true);
         keys.push(k);
         if (v === WALL) walls.push(k);
         if (v === DOOR) { walls.push(k); doorsAt.push(k); }
@@ -487,7 +490,7 @@
     plan.houses.forEach((q) => out.houses.push({ x0: x0 + q.x0, y0: y0 + q.y0, x1: x0 + q.x1, y1: y0 + q.y1, z: z0 + plan.ground, entry: [x0 + q.door[0], y0 + q.door[1], z0 + (q.door[2] || 0)], keys: q.cells && q.cells.map((c) => key(x0 + c[0], y0 + c[1], z0 + c[2])) }));
     plan.towns.forEach(([x, y, f]) => out.towns.push([x0 + x, y0 + y, z0 + (f || 0)]));
     if (plan.falls.length && api.layFalls) { const got = api.layFalls(tx, plan, x0, y0, z0, typeof themeKey === 'string' ? themeKey : '', seed); for (const k of got) { const p = C.unkey(k); used.add(plan.k(p[0] - x0, p[1] - y0, p[2] - z0)); } const have = new Set(keys); for (const k of got) if (!have.has(k)) { have.add(k); keys.push(k); } }
-    if (opt.decor !== 0) out.things += dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok);
+    if (opt.decor !== 0) out.things += deep === theme ? dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok) : dress(tx, plan, x0, y0, z0, theme, r, Object.assign({}, opt, { floor: (f) => f !== plan.under }), used, ok) + dress(tx, plan, x0, y0, z0, deep, r, Object.assign({}, opt, { habit: null, floor: (f) => f === plan.under }), used, ok);
     if (plan.boss && opt.boss) out.spawns.push({ x: x0 + plan.boss[0], y: y0 + plan.boss[1], z: z0 + plan.ground, r: 1, m: [[opt.boss, 0, 0, opt.bossTime || 3600, 0, 2]] });
     if (opt.spawns !== false && plan.packs) out.spawns = out.spawns.concat(packs(plan, x0, y0, z0, r, opt.monsters || ['Rat'], opt.spawnTime || 60, used, tx, ok));
     return out;
@@ -496,11 +499,12 @@
   const lay = (tx, x, y, z, id, r) => { const own = C.asKept(tx, x, y, z, id, r); return !!own && C.placeThing(tx, x, y, z, own); };
   function dress(tx, plan, x0, y0, z0, theme, r, opt, used, ok) {
     const cat = tx.cat, kit = (cat.raw.kits || {})[theme.kit] || {}, amount = opt.decor === undefined ? 1 : opt.decor;
-    if (opt.habit && opt.habit.length) return habits(tx, plan, x0, y0, z0, r, amount, opt.habit, used, ok);
+    if (opt.habit && opt.habit.length) return habits(tx, plan, x0, y0, z0, r, amount, opt.habit, used, ok, opt.floor);
     const list = (k) => (kit[k] || []).filter(([g]) => cat.doodads[g] && !/_[hv]$|corner/.test(g)).map(([g, w]) => [g, w]);
     const soft = list('floor').filter(([g]) => !cat.doodads[g].block), solid = [...list('wall_side'), ...list('centre')].filter(([g]) => cat.doodads[g].block);
     let n = 0;
     plan.floors.forEach((_, f) => {
+      if (opt.floor && !opt.floor(f)) return;
       for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) {
         const v = plan.get(x, y, f), k = plan.k(x, y, f);
         if ((v !== FLOOR && v !== GARDEN && v !== ALT) || used.has(k) || !ok(x0 + x, y0 + y)) continue;
@@ -597,10 +601,11 @@
     const f = most(floor), t = Object.values(THEMES).find((q) => [q.floor, q.garden, q.alt, q.path].includes(f) && cat.grounds[q.rock].solid); return t ? t.rock : 'mountain';
   }
   /** decoration by habit: rows of [item id, chance beside a wall, chance in the open], as counted on real maps */
-  function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok) {
+  function habits(tx, plan, x0, y0, z0, r, amount, list, used, ok, floor) {
     const cat = tx.cat, all = [1, 2].map((c) => list.reduce((s, q) => s + q[c], 0));
     let n = 0;
     plan.floors.forEach((_, f) => {
+      if (floor && !floor(f)) return;
       for (let y = 0; y < plan.h; y++) for (let x = 0; x < plan.w; x++) {
         const v = plan.get(x, y, f), k = plan.k(x, y, f);
         if ((v !== FLOOR && v !== GARDEN && v !== ALT) || used.has(k) || !ok(x0 + x, y0 + y)) continue;

@@ -215,6 +215,11 @@ não gravadas ficam em `journal.jsonl` ao lado do mapa (`core/editor_store.py`).
 Destino de teleporte clicado no mapa, ids em muitos itens, régua, retângulo com Shift, comparação de dois mapas com a escolha do que trazer, caminho entre dois pontos,
 imagem de referência, Ctrl+K a qualquer coisa do mapa, mais conferências no diagnóstico, seleção no ateliê e comparação de dois pares. Detalhes: `tools/forge/README.md`.
 
+#### 3.7.8c Região natural, traçado e formas (O1346)
+
+Um gerador faz água, montanha com topo, trilhas, vaus, ruínas, acampamentos e cavernas ligados entre si. Traçado por pontos, formas no arraste, seleção em vários andares,
+quatro modos de ver, troca por item parecido e o minimapa do client. Detalhes: `tools/forge/README.md`.
+
 #### 3.7.9 Agrupar por aparência (O1143)
 
 O painel do editor lê o par inteiro no computador do dono e junta os itens pela imagem: variações de chão, conjuntos de 12 bordas, paredes, decoração e repetidos.
