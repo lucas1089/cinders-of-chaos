@@ -23,6 +23,34 @@
     if (bonus > 0 && !spec.fixedSize) for (const k of ['radius', 'length', 'spread', 'outer', 'inner', 'halfWidth']) if (typeof out[k] === 'number' && !(k === 'radius' && (spec.kind === 'marks' || spec.kind === 'puddles'))) out[k] += bonus;
     return out;
   }
+  // shots that walk (walkshot_core.lua, O1352): the tiles of the true line, a wall ends it or turns it back
+  const WAYS = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+  function shotLanes(P, ctx, body, b0) {
+    const lanes = [], seen = new Set(), count = Math.max(1, Math.min(12, P.count || 1)), most = Math.min(P.onPlayers === undefined ? 1 : P.onPlayers, count), fit = (v, a, b) => Math.max(a, Math.min(b, v));
+    for (const t of [ctx.target, ...(ctx.players || [])]) {
+      if (!t || lanes.length >= most || seen.has(key(t.x, t.y, 0))) continue;
+      seen.add(key(t.x, t.y, 0)); const x = fit(t.x, body.x1, body.x2), y = fit(t.y, body.y1, body.y2);
+      if (x === t.x && y === t.y) { const [dx, dy] = aimFrom(body, b0, t); lanes.push([x - dx, y - dy, dx, dy]); } else lanes.push([x, y, t.x - x, t.y - y]);
+    }
+    const rest = Math.min(8, count - lanes.length), from = rest === 8 ? 1 : rest > 0 ? ctx.rand(1, 8) : 0;
+    for (let i = 0; i < rest; i++) { const [dx, dy] = WAYS[(from - 1 + i * floor(8 / rest)) % 8]; lanes.push([dx > 0 ? body.x2 : dx < 0 ? body.x1 : b0.x, dy > 0 ? body.y2 : dy < 0 ? body.y1 : b0.y, dx, dy]); }
+    return lanes;
+  }
+  /** every tile the shot covers, as 'x,y'; open(x, y) is the floor */
+  function shotTiles([x, y, dx, dy], P, open, out) {
+    let ex = 0, ey = 0, bounce = P.bounce || 0; const half = Math.min(6, P.halfWidth || 0);
+    const next = () => { const ax = Math.abs(dx), ay = Math.abs(dy), m = Math.max(ax, ay); let mx = 0, my = 0; ex += ax; ey += ay; if (2 * ex >= m) { ex -= m; mx = Math.sign(dx); } if (2 * ey >= m) { ey -= m; my = Math.sign(dy); } return [mx, my]; };
+    const free = (mx, my) => open(x + mx, y + my) && (!mx || !my || open(x + mx, y) || open(x, y + my));
+    for (let n = Math.min(40, P.length || 40); n > 0 && (dx || dy); n--) {
+      let [mx, my] = next();
+      if (!free(mx, my)) {
+        if (bounce-- <= 0) return; let bx = mx && !open(x + mx, y), by = my && !open(x, y + my); if (!bx && !by) bx = by = true;
+        if (bx) dx = -dx; if (by) dy = -dy; ex = ey = 0; [mx, my] = next(); if (!free(mx, my)) return;
+      }
+      x += mx; y += my; out.add(x + ',' + y); const across = Math.abs(dx) >= Math.abs(dy);
+      for (const s of [-1, 1]) for (let o = 1; o <= half; o++) { const a = x + (across ? 0 : s * o), b = y + (across ? s * o : 0); if (!open(a, b)) break; out.add(a + ',' + b); }
+    }
+  }
   /** the tiles [{x, y}] of `ctx.list` a telegraph marks. ctx: list, rect, boss, size, target, players, rand(a, b) */
   function shape(P, ctx) {
     const list = ctx.list, rect = ctx.rect, b0 = ctx.boss, body = footprint(b0, ctx.size), rand = ctx.rand, some = (fn) => list.filter((t) => fn(t.x, t.y)), t = ctx.target || b0, players = ctx.players || [];
@@ -44,6 +72,7 @@
       case 'half': { const s = rand(1, 4); return some((x, y) => (s === 1 ? y < body.y1 : s === 3 ? y > body.y2 : s === 2 ? x > body.x2 : x < body.x1)); }
       case 'lines': { const rows = new Set(), cols = new Set(); for (let i = 0; i < (P.count || 3); i++) if (rand(1, 2) === 1) rows.add(rand(rect.y1, rect.y2)); else cols.add(rand(rect.x1, rect.x2)); return some((x, y) => rows.has(y) || cols.has(x)); }
       case 'eye': { const m = (P.safe || 2) + 1, x = rand(rect.x1 + m, rect.x2 - m), s = { x, y: rand(rect.y1 + m, rect.y2 - m) }; return some((a, b) => dist(a, b, s) > P.safe); }
+      case 'shot': { const set = new Set(list.map((q) => q.x + ',' + q.y)), out = new Set(); for (const l of shotLanes(P, ctx, body, b0)) shotTiles(l, P, (x, y) => set.has(x + ',' + y), out); return some((x, y) => out.has(x + ',' + y)); }
       default: return [];
     }
   }
@@ -168,7 +197,7 @@
   const lairLua = (o) => `-- colar em bosslair_config.lua, dentro de lairs\n{\n\tkey = ${q(slug(o.boss))}, monster = ${q(o.boss)}, name = ${q(o.name)},\n\tat = {x = ${o.at[0]}, y = ${o.at[1]}, z = ${o.at[2]}}, -- canto do covil\n\tarrival = {${o.arrival.join(', ')}}, boss = {${o.spot.join(', ')}},\n\tminLevel = ${o.minLevel}, healthLevel = ${o.level}, respawn = ${o.respawn},\n\ttext = ${q(o.text)}\n},\n`;
   const areaLua = (o) => `-- colar em invasion_config.lua, dentro de areas\n{key = ${q(slug(o.name))}, name = ${q(o.name)}, kind = "hunt", level = ${o.level},\n\tfrom = {x = ${o.box[0]}, y = ${o.box[1]}}, to = {x = ${o.box[3]}, y = ${o.box[4]}}, z = ${o.box[2]},\n\ttarget = {x = ${o.target[0]}, y = ${o.target[1]}, z = ${o.target[2]}}, targetName = ${q(o.targetName || o.name)}},\n\n-- colar em professions_config.lua areas e em minievents_config.lua huntBands\n-- {area = ${q(slug(o.name))}, level = ${o.level}, champion = ${q(o.champion || '')}},\n`;
 
-  const KINDS = { circle: ['Círculo no chefe', { radius: 3 }], cone: ['Cone', { length: 7, spread: 3 }], line: ['Raio reto', { halfWidth: 1, length: 12 }], ring: ['Anel', { inner: 3, outer: 7 }], cross: ['Cruz', { halfWidth: 1 }], puddles: ['Poças', { count: 4, onPlayers: 2, radius: 1 }], follow: ['Segue o alvo', { radius: 2 }], marks: ['Marca nos jogadores', { radius: 2 }], half: ['Meia sala', {}], lines: ['Linhas', { count: 3 }], eye: ['Olho da tempestade', { safe: 2 }] };
+  const KINDS = { circle: ['Círculo no chefe', { radius: 3 }], cone: ['Cone', { length: 7, spread: 3 }], line: ['Raio reto', { halfWidth: 1, length: 12 }], ring: ['Anel', { inner: 3, outer: 7 }], cross: ['Cruz', { halfWidth: 1 }], puddles: ['Poças', { count: 4, onPlayers: 2, radius: 1 }], follow: ['Segue o alvo', { radius: 2 }], marks: ['Marca nos jogadores', { radius: 2 }], half: ['Meia sala', {}], lines: ['Linhas', { count: 3 }], eye: ['Olho da tempestade', { safe: 2 }], shot: ['Tiros que andam', { count: 3, onPlayers: 3, length: 12, stepMs: 200, bounce: 0 }] };
   const ELEMENTS = { fire: '#ff7a2a', ice: '#8fd3ff', energy: '#c89bff', earth: '#8fd35a', death: '#a88ac8', holy: '#ffe08a', physical: '#ff5a5a' };
   const api = { shape, scaleShape, warnMs, stepMs, ground, escape, check, roomFor, near, levelSpawns, ORDERS, DRESS, dress, undress, closes, easter, calendar, profileLua, lairLua, areaLua, slug, KINDS, ELEMENTS, footprint, distBody };
   root.ForgeBoss = api;

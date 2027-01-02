@@ -17833,7 +17833,8 @@ resistance, the player lives.
 
 **The kit** (all per profile, all in the core):
 - Telegraphs: circle, cone, line (beam), ring (donut), cross, puddles (on players and at random), follow (a circle that
-  tracks the target for 1.5 s, then locks; the last 1.5 s+ count as the warning), plus uber's marks, half, lines, eye. A
+  tracks the target for 1.5 s, then locks; the last 1.5 s+ count as the warning), plus uber's marks, half, lines, eye, and shot
+  ("Walking shots (O1352)"). A
   danger mark (`warning_zone`) pulses on every tile of the shape every 600 ms from the cast until the hit, the last
   pulse is the filling mark (`warning_fill`), the round ones also get the big warning circle of pair 24
   (`ChaosBigFx.telegraph`, effects 635-637). The hit effect is a big or pack effect of the boss's element (pair 24,
@@ -18038,6 +18039,42 @@ line, puddles and blast and Morvane's ring as 4 x 4 Omen guardians in a rift cha
 and client (the machine had 3.6 GB free, under the 4 GB a test server needs); the `warning_zone` / `warning_fill`
 strips are in the client pair only, so the renders draw a red tile in their place. The attach paths in worldboss.lua,
 uber.lua, guildboss.lua and rift.lua are guarded (`ChaosBossMech` nil in their tests) and not exercised by those tests.
+
+## Walking shots (O1352) (`walkshot.lua`, `walkshot_core.lua`, `walkshot_config.lua`)
+
+Shots that travel tile by tile, so a player sees them come and steps aside. Bosses use them as the telegraph kind `shot`.
+No player spell uses them. No opcode, storage key or table.
+
+**The core** moves one shot: along the eight ways or on the true line to a point, `length` steps, `halfWidth` tiles to
+each side. A wall ends it, or turns it back `bounce` times. It stops at the first one it hits, or goes through (`pierce`),
+or breaks into 2 to 4 pieces (`split`). `homing` turns it an eighth of a circle a step and is off unless asked for.
+
+**The engine part** is `ChaosShots.launch(owner, shots, opts)` and `ChaosShots.stop(owner)`. It draws an engine missile
+from tile to tile (by element, `walkshot_config.lua`) and calls `opts.hit` for who it reaches; the caller deals the damage.
+One volley hits a player once unless `opts.each` is set.
+- Limits: 12 shots a fight, 120 on the server, 40 steps, 12 in one volley.
+- One timer a volley. It ends with the owner (`opts.alive`, asked before every step and after every hit), with `stop`, on an
+  error and on a script reload.
+- `enabled = false`, or a limit reached: `launch` returns nil and nothing flies.
+
+**The boss kind `shot`** (`boss_mechanics_config.lua`): `count` shots, `onPlayers` of them at a player each (the target
+first), the others along the eight ways; `length`, `halfWidth`, `stepMs`, `bounce`. The whole way is marked for the usual
+warning time and then the shots leave. The mark shrinks behind them. The hit is the row's `share`, at most once a player
+and only on a tile that is still marked, so the hit limits of the boss are the ones of before. The next attack waits until
+the shots are through. When no shot can fly, the marked tiles strike at once like any other attack. Homing and split are not
+offered to bosses: their way is not known when the floor is marked. The tester bots read the same marks (`dangerFor`), and
+while shots fly only the tiles still ahead of them.
+
+| Boss | Attack | Shots |
+|---|---|---|
+| Abbess Moldra (100) | Creeping Root | one, three wide, 250 ms a tile |
+| Malchior (300) | Spear Volley | three, at up to three players, 150 ms a tile |
+| Serravine (1500) | Shard Lines | three, at up to three players, turn back once off a wall, 150 ms a tile |
+| Sister Morvane (2000) | Cinder Procession | five, one at the target, 300 ms a tile |
+
+Each replaces the same attack of before, with its name, share and effect. Tests: `tests/walkshot_test.lua`,
+`tests/boss_mechanics_test.lua`; the Forge's copy of the shape is held by `tools/forge/data/boss_shape_vectors.json`.
+Not yet seen in a client.
 
 ## Floor telegraphs (`telegraph.lua`, `telegraph_core.lua`, `telegraph_config.lua`, client `game_telegraph`; O549)
 
@@ -48151,7 +48188,7 @@ startup (Bestiary section, "Renamed monsters"). A server that installed the camp
 | I | Grael | Fortaleza do Dízimo | 80 | 1497 | 19,258 | 30,659 | Tithe Cleave (cone), Coin Rain (puddles), 2 Tithe Coffers at 50% (shield 60%) |
 | II | Velkara | Catedral de Ostenvale | 180 | 1534 | 32,371 | 75,488 | Profane Cross, Censer Ring, Last Rites soak from 80% |
 | III | Ithrael | Casas dos Servos | 240 | 1538 | 35,992 | 99,914 | Falling Feathers, Fallen Judgement (follow), Seraph's Pyre channel from 70% |
-| IV | Malchior | Salão do Coro | 300 | 1537 | 39,371 | 126,776 | Legion Charge (line), Spear Volley (lines), 3 War Banners at 50% (empower), soft enrage at 4 min |
+| IV | Malchior | Salão do Coro | 300 | 1537 | 39,371 | 126,776 | Legion Charge (line), Spear Volley (shot), 3 War Banners at 50% (empower), soft enrage at 4 min |
 | V | Thraxas | Fundo das Fornalhas | 365 | 1536 | 43,770 | 161,993 | Forge Breath (cone), Slag Rain, Hellforge channel from 70%, Molten Brand stacks |
 | VI | Caelith | Trono sem Rosto | 400 | 2126 | 45,868 | 181,636 | three phases (below) |
 

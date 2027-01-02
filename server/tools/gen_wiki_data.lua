@@ -751,7 +751,7 @@ end
 
 -- the boss mechanics of a profile (boss_mechanics_config.lua): rows of {mechanic, warning, counterplay}
 local MECHKIND = {circle = "circle", cone = "cone", line = "line", ring = "ring", cross = "cross", puddles = "puddles",
-	follow = "follows you", marks = "marks", channel = "channel", soak = "soak", los = "line of sight"}
+	follow = "follows you", shot = "walking shots", marks = "marks", channel = "channel", soak = "soak", los = "line of sight"}
 local function mechRows(D, key)
 	local p = D.mech.profiles[key]
 	if not p then

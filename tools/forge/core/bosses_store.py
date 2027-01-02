@@ -27,7 +27,7 @@ ELEMENTS = ("physical", "fire", "ice", "energy", "earth", "death", "holy")
 TOTEM = "WARD"  # the config's own name for the immobile totem
 # (lowest, highest, whole number)
 N = {"share": (0.01, 0.6, 0), "radius": (1, 8, 1), "length": (2, 30, 1), "spread": (1, 10, 1), "halfWidth": (0, 6, 1), "inner": (1, 14, 1), "outer": (2, 20, 1),
-     "count": (1, 20, 1), "perPlayer": (0, 3, 0), "maxCount": (1, 40, 1), "onPlayers": (0, 10, 1), "followMs": (500, 4000, 1), "safe": (1, 5, 1), "warnMs": (1500, 3000, 1),
+     "count": (1, 20, 1), "perPlayer": (0, 3, 0), "maxCount": (1, 40, 1), "onPlayers": (0, 10, 1), "followMs": (500, 4000, 1), "stepMs": (100, 1000, 1), "bounce": (0, 3, 1), "safe": (1, 5, 1), "warnMs": (1500, 3000, 1),
      "minTier": (1, 25, 1), "at": (0.01, 0.99, 0), "below": (0.01, 1, 0), "health": (1, 10 ** 9, 1), "healthPerExtra": (0, 5, 0), "perAdd": (0.0001, 1, 0), "reduce": (0.05, 1, 0),
      "cost": (0, 1, 0), "every": (5000, 300000, 1), "firstMs": (0, 300000, 1), "hideMs": (1500, 10000, 1), "total": (0.05, 5, 0), "min": (1, 40, 1), "missShare": (0.05, 1, 0),
      "channelMs": (3000, 30000, 1), "totemHealth": (1, 10 ** 8, 1), "totemPerExtra": (0, 5, 0), "totemMaxPlayers": (1, 100, 1),
@@ -35,7 +35,8 @@ N = {"share": (0.01, 0.6, 0), "radius": (1, 8, 1), "length": (2, 30, 1), "spread
 MARK = ("key", "label", "kind")
 ALL = ("share", "warnMs", "phases", "below", "minTier", "groupOnly", "hit", "fallback", "tip")
 SHAPE = {"circle": ("radius",), "cone": ("length", "spread"), "line": ("halfWidth", "length"), "ring": ("inner", "outer"), "cross": ("halfWidth",),
-         "puddles": ("count", "perPlayer", "maxCount", "onPlayers", "radius"), "follow": ("radius", "followMs"), "marks": ("radius",), "half": (), "lines": ("count",), "eye": ("safe",)}
+         "puddles": ("count", "perPlayer", "maxCount", "onPlayers", "radius"), "follow": ("radius", "followMs"), "marks": ("radius",), "half": (), "lines": ("count",), "eye": ("safe",),
+         "shot": ("count", "onPlayers", "length", "halfWidth", "stepMs", "bounce")}
 SPECIAL = {"channel": ("channelMs", "totemType", "totemName", "totemHealth", "totemPerExtra", "totemMaxPlayers", "share"),
            "soak": ("radius", "total", "min", "missShare"), "los": ("hideMs", "share", "pillars")}
 MODE = {"immune": (), "shield": ("reduce",), "empower": ("perAdd",), "heal": ("perAdd",)}

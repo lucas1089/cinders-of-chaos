@@ -100,6 +100,23 @@ class BossesTest(unittest.TestCase):
         body["profile"]["telegraphs"][1]["phases"] = [4]
         self.assertIn("A fase 4 não existe", self.store.play(body)["problems"][0])
 
+    def test_shots_that_walk(self) -> None:
+        body = self.body()
+        body["profile"]["telegraphs"] = [{"key": "new_shot", "label": "New Shot", "kind": "shot", "count": 3, "onPlayers": 1, "length": 9, "halfWidth": 1, "stepMs": 200,
+                                          "bounce": 1, "share": 0.3, "hit": "frost_nova", "fallback": "CONST_ME_ICEAREA", "tip": "Leave the lane."}]
+        self.assertIn('kind = "shot", count = 3, onPlayers = 1, length = 9, halfWidth = 1, stepMs = 200, bounce = 1,', " ".join(self.store.diff(body)["diff"].replace("+", " ").split()))
+        got = self.store.play(body)
+        self.assertEqual(got["problems"], [])
+        e = next(q for q in got["events"] if q["kind"] == "telegraph")
+        marked, crossed = {tuple(t) for t in e["tiles"]}, {tuple(t) for s in e["steps"] for t in s}
+        self.assertLessEqual(marked, crossed)
+        self.assertEqual((e["travel"], e["stepMs"]), (len(e["steps"]) * 200, 200))
+        for k, v in (("bounce", 9), ("stepMs", 20)):
+            bad = copy.deepcopy(body)
+            bad["profile"]["telegraphs"][0][k] = v
+            with self.subTest(k), self.assertRaisesRegex(bs.BossError, k):
+                self.store.plan(bad)
+
     def test_a_boss_without_a_fight_gets_one(self) -> None:
         key = self.store.overview()["free"][-1]["key"]
         d = self.store.detail(key)

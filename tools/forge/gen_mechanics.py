@@ -90,7 +90,7 @@ def pick(row: Dict[str, Any], names: str) -> Dict[str, Any]:
     return {k: row[k] for k in names.split() if row.get(k) not in (None, [], {})}
 
 
-SHAPE = ("key label kind radius length spread inner outer halfWidth count perPlayer maxCount onPlayers followMs warnMs safe at share element "
+SHAPE = ("key label kind radius length spread inner outer halfWidth count perPlayer maxCount onPlayers stepMs bounce followMs warnMs safe at share element "
          "phases fixedSize below every")
 TIMED = ("key label kind channelMs hideMs radius total min missShare every below share pillars totemName totemHealth groupOnly phases element")
 

@@ -1,7 +1,7 @@
 -- Boss mechanics: the pure part (no engine calls), shared by boss_mechanics.lua, uber_core.lua (the Ascended Omens,
 -- the Cinderheart and the guild boss use its shapes and timing) and tests/boss_mechanics_test.lua.
 --   grid        the tiles a fight can use (a list of walkable tiles), the boss's footprint (size 1 or 4)
---   shapes      circle, cone, line, ring (donut), cross, puddles, follow, marks, half, lines, eye
+--   shapes      circle, cone, line, ring (donut), cross, puddles, follow, marks, half, lines, eye, shot
 --   timing      the warning time (1.5-3 s by difficulty) and the pulses of the danger mark until the hit
 --   fairness    walking costs (ChaosSpeed: the player step rules of patch 0018), the safe tiles a player reaches in
 --               time, the pockets cut into a telegraph (or into the union of overlapping ones) so one always exists
@@ -9,6 +9,10 @@
 --               enrage, stacking debuffs, soak, channel + totem (interrupt), line of sight (pillars), warnings
 --   balance     the downtime the mechanics add and the health factor that keeps the kill time
 -- Every random number comes from the `rand(a, b)` argument (integer in [a, b]). Lua 5.1 / LuaJIT and Lua 5.3.
+
+if not ChaosShotCore then
+	dofile("data/scripts/chaos/walkshot_core.lua")
+end
 
 ChaosBossMechCore = ChaosBossMechCore or {}
 local G = ChaosBossMechCore
@@ -160,7 +164,7 @@ function G.aimFrom(body, b0, target)
 end
 
 -- ===================================================================== shapes
-G.SHAPES = {"circle", "cone", "line", "ring", "cross", "puddles", "follow", "marks", "half", "lines", "eye"}
+G.SHAPES = {"circle", "cone", "line", "ring", "cross", "puddles", "follow", "marks", "half", "lines", "eye", "shot"}
 
 -- a shape widened for a big boss: +1 sqm per two tiles of size past the first (size 4: +1, on top of its body)
 local GROW = {radius = 1, length = 1, spread = 1, outer = 1, inner = 1, halfWidth = 1}
@@ -178,6 +182,52 @@ function G.scaleShape(spec, size)
 		end
 	end
 	return out
+end
+
+-- the shots of a "shot" telegraph (walkshot_core.lua): `onPlayers` of the `count` fly from the nearest tile of the body at
+-- a player each, the target first, on the true line to that tile and beyond; the others leave along the eight ways, as
+-- far from each other as they can
+function G.shotLanes(P, ctx, body, b0, rand)
+	local lanes, seen = {}, {}
+	local count = math.max(1, math.min(ChaosShotCore.MAX_VOLLEY, P.count or 1))
+	local function add(x, y, dx, dy)
+		lanes[#lanes + 1] = {x = x, y = y, z = ctx.z or b0.z, dx = dx, dy = dy, length = P.length, halfWidth = P.halfWidth, bounce = P.bounce, pierce = true}
+	end
+	local function at(t)
+		if #lanes >= math.min(P.onPlayers or 1, count) or seen[key(t.x, t.y)] then
+			return
+		end
+		seen[key(t.x, t.y)] = true
+		local x, y = max(body.x1, min(body.x2, t.x)), max(body.y1, min(body.y2, t.y))
+		if x == t.x and y == t.y then -- in the body: out on his side of it
+			local dx, dy = G.aimFrom(body, b0, t)
+			add(x - dx, y - dy, dx, dy)
+		else
+			add(x, y, t.x - x, t.y - y)
+		end
+	end
+	if ctx.target then
+		at(ctx.target)
+	end
+	for _, p in ipairs(ctx.players or {}) do
+		at(p)
+	end
+	local rest = math.min(8, count - #lanes)
+	local from = rest == 8 and 1 or (rest > 0 and rand(1, 8) or 0)
+	for i = 0, rest - 1 do
+		local w = ChaosShotCore.WAYS[(from - 1 + i * floor(8 / rest)) % 8 + 1]
+		add(w[1] > 0 and body.x2 or (w[1] < 0 and body.x1 or b0.x), w[2] > 0 and body.y2 or (w[2] < 0 and body.y1 or b0.y), w[1], w[2])
+	end
+	return lanes
+end
+
+-- the ms the shots of a telegraph can fly after its warning; 0 for every other kind
+function G.travelMs(spec, size)
+	if spec.kind ~= "shot" then
+		return 0
+	end
+	local S = ChaosShotCore
+	return math.min(S.MAX_STEPS, G.scaleShape(spec, size).length or S.MAX_STEPS) * S.stepMs(spec.stepMs)
 end
 
 -- a telegraph shape. spec = {kind, ...sizes}; ctx = {list | grid, boss = pos, size, target = pos, players = {pos},
@@ -308,6 +358,16 @@ function G.shape(spec, ctx)
 		info.safe = safe
 		return collect(list, function(x, y)
 			return dist({x = x, y = y}, safe) > P.safe
+		end), info
+	elseif name == "shot" then
+		-- shots that walk: every tile one of them will cross; info.passes: when the last one is through (ms after the launch)
+		local set = ctx.grid and ctx.grid.set or G.tileSet(list)
+		info.lanes = G.shotLanes(P, ctx, body, b0, rand)
+		info.passes, info.travel = ChaosShotCore.passes(info.lanes, function(x, y)
+			return set[key(x, y)] ~= nil
+		end, P.stepMs)
+		return collect(list, function(x, y)
+			return info.passes[key(x, y)] ~= nil
 		end), info
 	end
 	return {}, info
@@ -860,24 +920,40 @@ function G.update(st, now, hp, liveAdds)
 			if spec.kind == "follow" then
 				warn = warn + (spec.followMs or 1500)
 			end
-			st.nextTelegraph = now + G.telegraphEvery(st, warn)
+			st.nextTelegraph = now + G.telegraphEvery(st, warn + G.travelMs(spec, st.size))
 			out[#out + 1] = {kind = "telegraph", spec = spec, warnMs = warn}
 		end
 	end
 	return out
 end
 
--- the pending telegraphs' tiles at `now` (key -> true), dropping the ones that hit already
+-- the tiles of a telegraph that can still hurt: all of them until the hit; once its shots fly, the ones still ahead of them
+function G.liveSet(tel, now)
+	if not tel.passes or now < tel.hitAt then
+		return tel.set
+	end
+	local out = {}
+	for k in pairs(tel.set) do
+		if tel.hitAt + (tel.passes[k] or 0) > now then
+			out[k] = true
+		end
+	end
+	return out
+end
+
+-- the pending telegraphs' tiles at `now` (key -> true), dropping the ones that hit already (or whose shots are through)
 -- and the earliest of their hits (nil when none)
 function G.pendingTiles(st, now)
 	local u = {}
 	local keep = {}
 	local first
 	for _, t in ipairs(st.pending) do
-		if t.hitAt > now then
+		if (t.endAt or t.hitAt) > now then
 			keep[#keep + 1] = t
-			first = math.min(first or t.hitAt, t.hitAt)
-			for k in pairs(t.set) do
+			if t.hitAt > now then
+				first = math.min(first or t.hitAt, t.hitAt)
+			end
+			for k in pairs(G.liveSet(t, now)) do
 				u[k] = true
 			end
 		end
@@ -913,7 +989,8 @@ function G.planTelegraph(st, spec, ctx, now, warnMs)
 	tiles, cut, pockets = G.makeFair(ctx.grid, tiles, ctx.players, budget, straight, diag, ctx.boss, others)
 	local tel = {tiles = tiles, set = G.tileSet(tiles), plan = G.markPlan(tiles), pulses = G.pulses(warnMs, fair.pulseMs, fair.fillMs),
 		hitAt = now + warnMs, warnMs = warnMs, lockAt = now + (warnMs - lockMs), share = spec.share or 0.4, info = info,
-		cut = cut, pockets = pockets, spec = spec}
+		cut = cut, pockets = pockets, spec = spec,
+		passes = info.passes, endAt = info.travel and now + warnMs + info.travel or nil}
 	st.pending[#st.pending + 1] = tel
 	return tel
 end

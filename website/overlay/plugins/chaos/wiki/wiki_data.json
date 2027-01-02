@@ -53283,7 +53283,11 @@
 							"w": [30, 14, 56],
 							"rows": [
 								["Spore Ring (ring)", "2.8 s", "A ring of spores: stand close to her or far away."],
-								["Creeping Root (line)", "2.8 s", "A root runs towards you: sidestep."],
+								[
+									"Creeping Root (walking shots)",
+									"2.8 s",
+									"A root runs towards you, tile by tile: sidestep."
+								],
 								[
 									"Mould (stacks)",
 									"on its hits",
