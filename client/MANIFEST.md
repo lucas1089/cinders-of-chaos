@@ -12387,7 +12387,7 @@ Owner 2026-12-28: "coloque um search nas opções pra encontrar a opção mais r
 - `optionssearch.lua` holds the match (tested). `options.lua` reads the entries from the same rows the pages are drawn from, each time a search starts, so a new option needs no entry of its own.
 - Pictures: the UI tour with `only=settings_search` types seven searches and opens a result of each (stills `settings_search_*`, `settings_found_*`).
 
-## Free community art (O1357; built 2027-01-02; pair 128, not on windows-assets yet)
+## Free community art (O1357; built 2027-01-02; `PAIR_ASSETS` 128; windows-assets d64c16613)
 
 Owner 2027-01-02, on the two pictures of picked art: "Pode". Authors, licences and credit lines: docs/CREDITS.md.
 
@@ -12404,7 +12404,7 @@ Owner 2027-01-02, on the two pictures of picked art: "Pode". Authors, licences a
   6121b3cf15337e7131ed43beddb7a546 (1,795,073,830 bytes).
 - **Server.** Step `forgeobjects`; each row waits for `chaosClientPair` 128. The 23 items to carry are looks only: no attack, armour or drop yet.
 - **Editors.** Brushes and the palettes "Cinders open lands" (`gen_editor_brushes.py`); worn tiles are rarer in a brush.
-- **Left.** Publish on windows-assets with the owner's word, then `PAIR_ASSETS` 128 and the pair tables of the client.
+- **Left.** The Windows package with client build 64; the looks in a running game.
 
 ## Pair 127: the Plague Pit pool and the Caltrop Scatter caltrops (O1252; built 2026-12-28; `PAIR_ASSETS` 127; windows-assets 686ba14c9)
 
