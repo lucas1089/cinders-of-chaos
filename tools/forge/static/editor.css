@@ -81,6 +81,9 @@
 button.ed-item { cursor: pointer; }
 .ed-item > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .ed-item > small { flex: none; }
+#ed-canvas.ed-picking { cursor: cell; }
+.ed-item > span.ed-icon { flex: none; width: 28px; }
+.ed-key { font-size: 12px; } .ed-key i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
 .ed-mech { flex: none; min-width: 20px; height: 20px; border-radius: 4px; color: #14100c; font: 700 11px/20px var(--mono, monospace); text-align: center; }
 .ed-mech-go { flex: 1; min-width: 0; display: grid; gap: 2px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
 button.ed-item:hover, .ed-item.active { background: var(--accent-dim); }

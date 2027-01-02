@@ -93,6 +93,9 @@ STATIC_FILES = {
     "luaform.js": ("luaform.js", "application/javascript; charset=utf-8"),
     "questform.js": ("questform.js", "application/javascript; charset=utf-8"),
     "pair.js": ("pair.js", "application/javascript; charset=utf-8"),
+    "editor_aid_rules.js": ("editor_aid_rules.js", "application/javascript; charset=utf-8"),
+    "editor_aids.js": ("editor_aids.js", "application/javascript; charset=utf-8"),
+    "pixel_piece.js": ("pixel_piece.js", "application/javascript; charset=utf-8"),
     "objects.js": ("objects.js", "application/javascript; charset=utf-8"),
     "atelier.js": ("atelier.js", "application/javascript; charset=utf-8"),
     "editor_review.js": ("editor_review.js", "application/javascript; charset=utf-8"),
@@ -884,9 +887,15 @@ def _make_handler(app: ForgeApp):
                 if path == "/api/pair/thing":
                     self._send_json(app.pair.detail(q("kind", ""), int(q("id", "0") or "0")))
                     return
+                if path == "/api/pair/differs":
+                    self._send_json(app.pair.differs(q("kind", "items"), q("how", ""), int(q("page", "1") or "1")))
+                    return
                 if path == "/api/pair/strip":
                     n = {k: int(q(k, "0") or "0") for k in ("id", "group", "x", "y", "z")}
-                    self._send_bytes(app.pair.strip(q("kind", ""), n["id"], n["group"], n["x"], n["y"], n["z"], q("first", "") == "1"), "image/png", 200)
+                    store = app.pair.beside if q("other", "") == "1" else app.pair
+                    if store is None:
+                        raise KeyError("Compare com outro par antes.")
+                    self._send_bytes(store.strip(q("kind", ""), n["id"], n["group"], n["x"], n["y"], n["z"], q("first", "") == "1"), "image/png", 200)
                     return
                 if path == "/api/sprite/outfit":
                     look = int(q("look", "0") or "0")
@@ -1319,6 +1328,15 @@ def _make_handler(app: ForgeApp):
                     return
                 if path == "/api/objects/check":
                     self._send_json(app.objects.check(body))
+                    return
+                if path == "/api/pair/compare":
+                    folder = str(body.get("folder") or "")
+
+                    def _run_compare(rec: Any) -> None:
+                        def tick(a: int, b: int) -> None:
+                            rec.progress = int(98 * a / max(1, b))
+                        rec.result = app.pair.compare(folder, tick)
+                    self._send_json(app.jobs.start("pair_compare", "Comparar dois pares", _run_compare))
                     return
                 if path == "/api/atelier/render":
                     self._send_json(app.atelier.render(body))

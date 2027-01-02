@@ -20,6 +20,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 import urllib.error
 import urllib.request
 import zlib
@@ -1402,6 +1403,34 @@ class PairStoreTests(unittest.TestCase):
         self.assertEqual(self.pair.browse("missiles")["items"][0]["name"], "CONST_ANI_SPEAR")
         with self.assertRaises(KeyError):
             self.pair.browse("nada")
+
+    def test_beside_another_pair(self) -> None:
+        def sheets(prov, pictures):
+            raw, offs = b"\0" * 16, []
+            for p in pictures:
+                offs.append(len(raw) if p else 0)
+                raw += b"\xff\0\xff" + len(p).to_bytes(2, "little") + p if p else b""
+            prov._spr = SimpleNamespace(m=raw, offs=offs, count=len(offs))
+        t, here, there = self.thing, self.pair.sprites, SpriteProvider(REPO_DIR, None)
+        sheets(here, [b"one", b"two", b"three", b"four"])
+        sheets(there, [b"zero", b"one", b"two", b"three", b"four"])  # every picture one id further: nothing changed by that
+        there._loaded = there._available = True
+        there._dat = SimpleNamespace(items=[t(100, (0,)), t(101, (2,), flags={"light": (7, 206)}), t(102, (2, 4), phases=2, ms=(100, 300)), t(103, (0,))],
+                                     outfits=[t(1, range(2, 6), px=4), t(2, range(2, 6), px=4)], effects=[t(1, (2,)), t(2, (0, 2, 0), phases=3)], missiles=[t(1, (2,)), t(2, (2,))])
+        with tempfile.TemporaryDirectory() as tmp, mock.patch("core.pair_store.SpriteProvider", return_value=there):
+            with self.assertRaises(ValueError):
+                self.pair.compare(tmp)
+            for n in ("Tibia.dat", "Tibia.spr"):
+                (Path(tmp) / n).touch()
+            r = self.pair.compare(f'"{tmp}"')
+        self.assertEqual(r["kinds"]["items"], {"new": 1, "gone": 0, "art": 1, "form": 1})
+        self.assertEqual(r["kinds"]["outfits"], {"new": 1, "gone": 1, "art": 0, "form": 0})
+        self.assertEqual((r["kinds"]["effects"], r["kinds"]["missiles"]), ({"new": 0, "gone": 0, "art": 0, "form": 0},) * 2)
+        self.assertEqual([(q["id"], q["how"]) for q in self.pair.differs("items")["items"]], [(101, "form"), (102, "art"), (103, "new")])
+        self.assertEqual([q["id"] for q in self.pair.differs("outfits", "gone")["items"]], [2])
+        self.pair.forget()
+        with self.assertRaises(ValueError):
+            self.pair.differs("items")
 
     def test_one_thing(self) -> None:
         d = self.pair.detail("items", 102)

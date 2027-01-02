@@ -3,6 +3,7 @@ uses it, and its frames as one picture for the page to play. The pair stays on t
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import re
 import threading
@@ -31,6 +32,8 @@ class PairStore:
         self._servers: Optional[Dict[int, List[int]]] = None
         self._names: Dict[str, Dict[int, Tuple[str, str]]] = {}
         self._moved: Optional[Dict[int, List[str]]] = None
+        self.beside: Optional["PairStore"] = None  # another pair, opened only to be compared (O1345)
+        self.changed: Dict[str, Dict[int, str]] = {}
 
     # ---------------------------------------------------------------- what is known of an id
     def things(self, kind: str) -> List[Any]:
@@ -53,6 +56,7 @@ class PairStore:
         with self._lock:
             self._servers = self._moved = None
             self._names = {}
+            self.beside, self.changed = None, {}
 
     def names(self, kind: str) -> Dict[int, Tuple[str, str]]:
         """id -> (name, more words) of the effects and missiles, from the tables of the repository"""
@@ -142,6 +146,65 @@ class PairStore:
         if not 0 <= i < len(things):
             raise KeyError(f"{kind} {tid} não existe no par")
         return things[i]
+
+    # ---------------------------------------------------------------- beside another pair
+    def _digests(self, kind: str) -> Dict[int, Tuple[str, str]]:
+        """id -> (what it draws, its flags, size and timing); the pictures by their bytes in the file, a sprite id never counts"""
+        spr = self.sprites._spr
+        raw, offs, of = spr.m, [int(o) for o in spr.offs], {}
+
+        def picture(s: int) -> bytes:
+            if s not in of:
+                o = offs[s - 1] if 0 < s <= spr.count else 0
+                of[s] = hashlib.blake2b(raw[o + 3:o + 5 + int.from_bytes(raw[o + 3:o + 5], "little")], digest_size=12).digest() if o and raw[o + 3:o + 5] != b"\0\0" else b""
+            return of[s]
+        out = {}
+        for t in self.things(kind):
+            art, form = hashlib.blake2b(digest_size=12), hashlib.blake2b(repr(sorted((k, str(v)) for k, v in t.flags.items())).encode(), digest_size=12)
+            for g in t.groups:
+                form.update(repr((g[:8], g[9])).encode())
+                art.update(b"|".join(picture(s) for s in g[8]))
+            out[t.id] = (art.hexdigest() if self.drawn(t) else "", form.hexdigest())
+        return out
+
+    def compare(self, folder: str, tick: Any = None) -> Dict[str, Any]:
+        """the open pair against the one in `folder`: new (drawn here only), gone (drawn there only), art (another picture), form (flags, size or time)"""
+        path = Path(str(folder).strip().strip('"')).expanduser()
+        if not ((path / "Tibia.dat").is_file() and (path / "Tibia.spr").is_file()):
+            raise ValueError("A pasta precisa ter Tibia.dat e Tibia.spr.")
+        other = PairStore(self.cfg, SpriteProvider(self.cfg.resolved_repo_dir(), path), self.items_index, self.looks)
+        for store, word in ((self, "aberto"), (other, "da outra pasta")):
+            if not store.sprites._ensure_loaded():
+                raise ValueError(f"O par {word} não abriu. {store.sprites.status().get('reason') or ''}".strip())
+        found: Dict[str, Dict[int, str]] = {}
+        for n, kind in enumerate(KINDS):
+            a, b = self._digests(kind), other._digests(kind)
+            blank = ("", "")
+            found[kind] = {}
+            for i in sorted(set(a) | set(b)):
+                (here, form), (there, was) = a.get(i, blank), b.get(i, blank)
+                how = "" if not here and not there else "gone" if not here else "new" if not there else "art" if here != there else "form" if form != was else ""
+                if how:
+                    found[kind][i] = how
+            if tick:
+                tick(n + 1, len(KINDS))
+        with self._lock:
+            self.beside, self.changed = other, found
+        return {"folder": str(path), "kinds": {k: {h: sum(1 for v in rows.values() if v == h) for h in ("new", "gone", "art", "form")} for k, rows in found.items()}}
+
+    def differs(self, kind: str, how: str = "", page: int = 1, size: int = 60) -> Dict[str, Any]:
+        """one page of what the comparison found"""
+        if self.beside is None:
+            raise ValueError("Compare com outro par antes.")
+        rows = [(i, h) for i, h in self.changed.get(kind, {}).items() if not how or h == how]
+        size = max(12, min(200, int(size)))
+        pages = max(1, (len(rows) + size - 1) // size)
+        page = max(1, min(pages, int(page)))
+        out = []
+        for i, h in rows[(page - 1) * size:page * size]:
+            here = (self if h != "gone" else self.beside)
+            out.append({"id": i, "how": h, "name": here.row(kind, here._thing(kind, i))["name"]})
+        return {"items": out, "total": len(rows), "page": page, "total_pages": pages}
 
     # ---------------------------------------------------------------- one thing
     def detail(self, kind: str, tid: int) -> Dict[str, Any]:

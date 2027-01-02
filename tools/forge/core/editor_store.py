@@ -24,9 +24,11 @@ import threading
 import time
 import zipfile
 from collections import Counter, defaultdict
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
+from . import editor_aids as aids
 from . import editor_catalog as cat
 from . import map_learn, mechs
 from .config import ensure_under
@@ -262,6 +264,8 @@ class EditorStore:
         self.logged = 0
         self.bulk: List[Dict[str, Any]] = []
         self.aux: Optional[Tuple[OtbmDoc, List[Dict[str, Any]], str]] = None
+        self.other: Optional[Tuple[OtbmDoc, List[Dict[str, Any]], List[Dict[str, Any]], str]] = None  # the map it is compared with (O1345)
+        self.diff: List[Dict[str, Any]] = []
 
     def attach(self, cfg: Any, sprites: Any, items: Any) -> None:
         """what it reads from the repository and the pair; the open map stays when the settings are saved"""
@@ -306,6 +310,7 @@ class EditorStore:
         with self.lock:
             self.doc, self.name, self.spawns, self.houses, self.dirty = doc, clean_name(name), spawns, houses, dirty
             self.bulk = []
+            self.other, self.diff = None, []
             self.rev += 1
             self.logged = 0
             folder = self._dir(self.name)
@@ -443,7 +448,7 @@ class EditorStore:
 
     def upload(self, filename: str, raw: bytes, mode: str = "open") -> Dict[str, Any]:
         """mode: open (a new project), xml (spawns or houses of the open map), import (a map to bring into the open one),
-        teach (maps or pictures to learn from), pictureN (a picture read as a grid; N is its tile size in pixels, none finds it)"""
+        compare (a map to put beside the open one), teach (maps or pictures to learn from), pictureN (a picture read as a grid; N is its tile size in pixels, none finds it)"""
         if mode == "teach":
             return self.teach({"filename": filename}, raw)
         if mode.startswith("picture"):
@@ -462,6 +467,10 @@ class EditorStore:
         spawns, houses = self._xmls(xmls)
         if mode == "import":
             return self._set_aux(doc, spawns, filename)
+        if mode == "compare":
+            self._need()
+            self.other = (doc, spawns, houses, os.path.basename(filename))
+            return {"compare": self.other[3]}
         return self._begin(clean_name(re.sub(r"\.(otbm|otgz|zip|tar\.gz|gz)$", "", os.path.basename(filename), flags=re.I)), doc, spawns, houses)
 
     def _set_aux(self, doc: OtbmDoc, spawns: List[Dict[str, Any]], label: str) -> Dict[str, Any]:
@@ -767,7 +776,8 @@ class EditorStore:
     def job(self, kind: str, body: Dict[str, Any]) -> Dict[str, Any]:
         work = {"search": self._search, "diagnose": self._diagnose, "clean": self._clean, "replace": self._replace, "import": self._import,
                 "learn": self._learn, "looks": self._looks, "world": self._world, "send": self._send,
-                "house": self._house, "house-top": self._house_top}.get(kind)
+                "house": self._house, "house-top": self._house_top,
+                **{k: partial(f, self) for k, f in (("compare", aids.compare), ("compare-take", aids.take), ("path", aids.path), ("free-ids", aids.free_ids))}}.get(kind)
         if work is None:
             raise ValueError("Tarefa desconhecida.")
         if kind not in ("world", "looks"):
@@ -780,7 +790,7 @@ class EditorStore:
                     raise RuntimeError("Cancelado.")
             if kind == "world":
                 rec.result = self._world(body, tick, rec)
-            elif kind in ("search", "diagnose", "learn", "looks", "send", "house-top"):  # only reads: the map stays usable meanwhile
+            elif kind in ("search", "diagnose", "learn", "looks", "send", "house-top", "compare", "path", "free-ids"):  # only reads: the map stays usable meanwhile
                 rec.result = work(body, tick)
             else:
                 with self.lock:
@@ -861,23 +871,10 @@ class EditorStore:
     def _reach(self, tick: Callable[[int, int], None], first: Optional[List[Pos]] = None) -> Tuple[Set[Pos], Set[Pos]]:
         """(every tile a player can stand on, the ones reached from `first`, else from the towns, waypoints and teleports); doors count as open"""
         d = self._need()
-        walk: Set[Pos] = set()
-        change: Set[Pos] = set()
+        walk, change, ways, _doors = aids.graph(self, tick)
         start: List[Pos] = list(first) if first else [tuple(t["pos"]) for t in d.towns + d.waypoints]  # type: ignore[misc]
-        ways: Dict[Pos, List[Pos]] = {}
-        door = {i for i, r in self.items.items.items() if "door" in (r.get("name") or "").lower()}
-        for pos, t in d.tiles(tick):
-            ok, ch = self._walk_info([i for i in t[2] if item_id(i) not in door])
-            if ok:
-                walk.add(pos)
-            if ch:
-                change.add(pos)
-            for it in t[2]:
-                if isinstance(it, dict) and it.get("to"):
-                    if first:  # a way only for who can walk to it
-                        ways.setdefault(pos, []).append(tuple(it["to"]))  # type: ignore[arg-type]
-                    else:
-                        start.append(tuple(it["to"]))  # type: ignore[arg-type]
+        if not first:  # every teleport is a place to start from; from `first`, only the ones that can be walked to
+            start += [to for l in ways.values() for to in l]
         seen: Set[Pos] = set()
         todo = [p for p in start if p in walk]
         seen.update(todo)
@@ -986,6 +983,7 @@ class EditorStore:
             t = d.get(tuple(tw["pos"]))  # type: ignore[arg-type]
             if t is None or not self._walk_info(t[2])[0]:
                 issue("town", tuple(tw["pos"]), f"templo de {tw['name']} onde não se anda")  # type: ignore[arg-type]
+        aids.faults(self, issue, tick)
         unreached = None
         if q.get("reach") and (d.towns or d.waypoints):
             walk, seen = self._reach(tick)
@@ -996,7 +994,7 @@ class EditorStore:
             if lost:
                 counts["reach"] = len(lost)
         weight = {"unknown": 3, "tele": 3, "town": 3, "spawn": 2, "spawnstuck": 2, "uid": 2, "house": 2, "noground": 1, "dup": 1, "spawnpz": 1,
-                  "corpse": 0.2, "reach": 0.05}
+                  "corpse": 0.2, "reach": 0.05, **aids.WEIGHT}
         score = max(0, round(100 - sum(min(20.0, 1000.0 * weight[c] * k / max(1000, n)) for c, k in counts.items())))
         grounds = [[i, c] for i, c in ids.most_common() if self.facts.get(i)["o"] == 0][:12]
         loot = [[i, c] for i, c in ids.most_common() if self.facts.get(i).get("pk")][:12]
@@ -1503,6 +1501,9 @@ class EditorStore:
             return self.undo_bulk(str(body.get("op") or ""))
         if path == "import-view":
             return self.import_view()
+        if path == "compare-see":
+            with self.lock:
+                return aids.see(self, int(body.get("id") or 0))
         if path == "import-from":
             return self.import_from(str(body.get("name") or ""))
         if path == "teach":

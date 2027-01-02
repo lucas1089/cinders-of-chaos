@@ -14,10 +14,10 @@
     ['sel', 'Selecionar', 'V', 'Arraste para selecionar. Shift soma, Ctrl tira.'], ['wand', 'Varinha', 'W', 'Seleciona o chão ou a parede tocada. Alt + roda muda a área.'], ['ground', 'Chão', 'B', 'Pinta chão com borda automática.'],
     ['bucket', 'Balde', 'F', 'Preenche uma área fechada com o chão ativo.'], ['wall', 'Parede', 'P', 'Paredes que se alinham sozinhas.'], ['door', 'Porta', 'O', 'Troca um trecho de parede por porta.'], ['doodad', 'Decoração', 'D', 'Espalha decoração. Ctrl + clique na paleta mistura grupos.'],
     ['carpet', 'Tapete', 'T', 'Peças com borda própria sobre o chão.'], ['item', 'Item', 'I', 'Coloca um item qualquer pelo id.'], ['edge', 'Borda à mão', 'L', 'Desenha só a borda em volta do traço, sem chão.'], ['mountain', 'Montanha', 'M', 'Pinta rocha e cria o topo no andar de cima.'],
-    ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'],
+    ['erase', 'Borracha', 'X', 'Apaga coisas, o item do topo ou o tile inteiro.'], ['zone', 'Zona', 'Z', 'Proteção, sem PvP, PvP, sem logout.'], ['house', 'Casa', 'H', 'Marca os tiles da casa ativa.'], ['creature', 'Criatura', 'C', 'Coloca criaturas. Botão direito tira.'], ['note', 'Nota', 'N', 'Arraste uma área e escreva uma nota.'], ['ruler', 'Régua', 'Shift+R', 'Arraste para medir. Esc apaga a medida.'],
   ];
   const TABS = [['ground', 'Chão'], ['wall', 'Paredes'], ['doodad', 'Decoração'], ['item', 'Itens'], ['carpet', 'Tapetes'], ['edge', 'Bordas'], ['creature', 'Criaturas'], ['fav', 'Favoritos'], ['mine', 'Minhas']];
-  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['looks', 'Agrupar por aparência'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['mechs', 'Mecanismos'], ['quest', 'Missões'], ['files', 'Arquivos'], ['send', 'Enviar mapa ao jogo'], ['undo', 'Histórico']];
+  const PANELS = [['mini', 'Minimapa'], ['props', 'Propriedades'], ['scene', 'Cenário'], ['gen', 'Geradores'], ['falls', 'Cachoeiras'], ['models', 'Modelos de prédios'], ['level', 'Criaturas por nível'], ['boss', 'Chefes'], ['season', 'Temporada e eventos'], ['review', 'Revisar composição'], ['rules', 'Decorar por regras'], ['clips', 'Recortes guardados'], ['camera', 'Passeio de câmera'], ['fx', 'Efeitos e clima'], ['select', 'Seleção'], ['search', 'Pesquisar'], ['diag', 'Diagnóstico'], ['compare', 'Comparar mapas'], ['way', 'Caminho entre dois pontos'], ['ref', 'Imagem de referência'], ['teach', 'Aprender'], ['learn', 'Famílias'], ['looks', 'Agrupar por aparência'], ['notes', 'Notas'], ['world', 'Casas e cidades'], ['mechs', 'Mecanismos'], ['quest', 'Missões'], ['files', 'Arquivos'], ['send', 'Enviar mapa ao jogo'], ['undo', 'Histórico']];
 
   let said = ''; // the status bar's message
   // ---------------------------------------------------------------- shared helpers
@@ -292,6 +292,9 @@
       const p = pos(ev), t = E.tileAt(...p);
       if (E.play) { if (ev.button === 0) { E.play.goal = t; } return; }
       if (ev.button === 1 || space || (ev.button === 0 && T.tool === 'hand')) { from = { pan: p, cam: [E.cam.x, E.cam.y] }; cv.setPointerCapture(ev.pointerId); return; }
+      if (E.picking && ev.button === 0) { const f = E.picking.done; E.pick(null); f([...t, E.cam.z]); return; }
+      if (E.picking && ev.button === 2) { E.pick(null); return; }
+      if (T.tool === 'ruler' && ev.button === 0) { from = { ruler: t }; E.ruler = { a: t, b: t, z: E.cam.z }; cv.setPointerCapture(ev.pointerId); E.redraw(); return; }
       if (ev.button === 2) { if (T.tool === 'creature') { E.commit(null, { label: 'Tirar criatura', spawns: dropCreatures((x, y, z) => x === t[0] && y === t[1] && z === E.cam.z) }); return; } if (E.ghost && E.ghost.paste) { E.ghost = null; E.redraw(); return; } menu(ev, t); return; }
       if (ev.button !== 0) return;
       if (E.draft) { E.toast('Confirme ou cancele a prévia antes.', true); return; }
@@ -305,6 +308,7 @@
       if (T.tool === 'edge') { from = { paint: true, last: t, keys: new Set(brush(...t)) }; cv.setPointerCapture(ev.pointerId); return; }
       if (['ground', 'mountain', 'wall', 'doodad', 'item', 'creature'].includes(T.tool) && !{ ground: T.ground, mountain: 1, wall: T.wall, doodad: T.doodads.length, item: T.item, creature: T.creature }[T.tool]) { E.toast('Escolha algo na paleta antes.', true); return; }
       if (T.tool === 'house' && !ev.altKey && !E.houses.some((h) => h.id === T.house)) { T.house = 0; panelTo('world'); E.toast('Crie ou escolha uma casa antes.', true); return; }
+      if (ev.shiftKey && BOXED.has(T.tool)) { from = { box: t }; E.drag = { rect: [...t, ...t] }; cv.setPointerCapture(ev.pointerId); E.redraw(); return; }
       stroke = Date.now(); scatter = C.rng(seed()); from = { paint: true, last: t, seen: new Set() }; cv.setPointerCapture(ev.pointerId); paintAt(t, ev);
     });
     cv.addEventListener('pointermove', (ev) => {
@@ -313,7 +317,8 @@
       E.hover = t; E.mouse = p;
       if (from && from.pan) { E.cam.x = from.cam[0] - (p[0] - from.pan[0]) / E.cam.tile; E.cam.y = from.cam[1] - (p[1] - from.pan[1]) / E.cam.tile; E.redraw(); return; }
       if (!moved) return;
-      if (from && from.rect) { E.drag = { rect: [...from.rect, ...t] }; }
+      if (from && from.ruler) E.ruler.b = t;
+      else if (from && (from.rect || from.box)) { E.drag = { rect: [...(from.rect || from.box), ...t] }; }
       else if (from && from.move) { if (!from.clip) { from.clip = C.copyKeys(E.world, floorSel()); } if (from.clip) { const tx = E.tx('Mover'); floorSel().forEach((k) => tx.set(...unkey(k), null)); const b = from.clip.from; from.to = new Set(C.pasteClip(tx, from.clip, b[0] + t[0] - from.move[0], b[1] + t[1] - from.move[1], b[2], { merge: true })); E.ghost = { tx, keys: from.to }; } }
       else if (from && from.paint) { for (const q of C.line(...from.last, ...t).slice(1)) if (from.keys) brush(...q).forEach((k) => from.keys.add(k)); else paintAt(q, ev); from.last = t; }
       else if (E.ghost && E.ghost.paste) movePaste();
@@ -321,7 +326,8 @@
     });
     cv.addEventListener('pointerup', (ev) => {
       const f = from; from = null;
-      if (!f || f.pan) return;
+      if (!f || f.pan || f.ruler) return;
+      if (f.box) { const b = E.drag.rect; E.drag = null; boxPaint(b, ev).catch(E.fail); E.redraw(); return; }
       if (f.rect) {
         const r = E.drag.rect; E.drag = null;
         if (T.tool === 'note') { newNote([Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3]), E.cam.z]); return; }
@@ -354,6 +360,17 @@
     got.keys.forEach((k) => (ev.ctrlKey ? E.sel.delete(k) : E.sel.add(k)));
     E.toast(`${E.sel.size} tiles selecionados${got.open ? ' (a área continua além do que está carregado)' : ''}.`); panel(); E.redraw();
   }
+  const BOXED = new Set(['ground', 'mountain', 'wall', 'doodad', 'carpet', 'item', 'erase', 'zone', 'house']);
+  /** Shift + drag: the tool over a whole rectangle in one step; a wall goes round its border */
+  async function boxPaint(r, ev) {
+    const z = E.cam.z, n = (Math.abs(r[2] - r[0]) + 1) * (Math.abs(r[3] - r[1]) + 1); if (n > 60000) throw new Error('Retângulo grande demais: até 60 mil tiles por vez.');
+    const keys = T.tool === 'wall' ? window.ForgeAidRules.outline(...r, z) : C.rectKeys(...r, z), e = { altKey: ev.altKey };
+    // the hand may hold another tool, or the view another floor, by the time the map is read
+    const hand = Object.fromEntries(['tool', 'ground', 'wall', 'doodads', 'item', 'carpet', 'eraser', 'zone', 'house', 'density', 'partner'].map((k) => [k, T[k]])); hand.size = n === 1 ? T.size : Math.max(2, T.size);
+    await ready(keys, 2); const now = Object.fromEntries(Object.keys(hand).map((k) => [k, T[k]])), floorNow = E.cam.z; stroke = Date.now(); scatter = C.rng(seed()); E.refused = 0;
+    Object.assign(T, hand); E.cam.z = z; try { dab(keys, e); } finally { Object.assign(T, now); E.cam.z = floorNow; }
+    refusedNote(); status(`${Math.abs(r[2] - r[0]) + 1} x ${Math.abs(r[3] - r[1]) + 1}`);
+  }
   async function bucketAt(t) {
     if (!T.ground) { E.toast('Escolha um chão na paleta antes.', true); return; }
     await E.ensure(t[0] - 120, t[1] - 120, t[0] + 120, t[1] + 120, E.cam.z, E.cam.z, 0);
@@ -364,7 +381,7 @@
   }
   E.cursor = (g, s, z, box) => {
     if (!E.hover || (E.ghost && E.ghost.paste) || from) { if (!(from && from.paint)) return; }
-    const wide = !['sel', 'wand', 'bucket', 'door', 'creature', 'note', 'hand'].includes(T.tool), keys = wide ? brush(...E.hover) : [key(...E.hover, z)];
+    const wide = !['sel', 'wand', 'bucket', 'door', 'creature', 'note', 'hand', 'ruler'].includes(T.tool), keys = wide ? brush(...E.hover) : [key(...E.hover, z)];
     const id = pickedIcon();
     if (id && keys.length === 1 && s >= 10) { const [X, Y] = E.screen(...E.hover); g.globalAlpha = 0.6; E.drawItem(g, id, X, Y, ...E.hover, z, s, 0, 0); g.globalAlpha = 1; }
     for (const k of keys) { const [x, y] = unkey(k); box(g, x, y, s, null, E.world.has(x, y, z) ? '#ffd27a' : '#6b5d4f'); }
@@ -416,20 +433,20 @@
     if (ev.altKey && /^Digit\d$/.test(ev.code) && !E.play) { stop(); E.usePin((Number(ev.code[5]) + 9) % 10); return; }
     if (E.play) { if (k === 'escape') { stop(); togglePlay(); } else if (k === 'l') E.play.torch = !E.play.torch; else if (k === 'e') { const p = E.play; if (hasId(p.x, p.y, p.z, E.cat.pieces.ladder)) E.ensure(p.x, p.y + 1, p.x, p.y + 1, p.z - 1, p.z - 1).then(() => { if (walkOk(p.x, p.y + 1, p.z - 1)) stepTo(p.x, p.y + 1, p.z - 1); }); } else { E.play.keys.add(k); E.play.goal = null; } if (!ctrl) stop(); return; }
     if (ctrl) {
-      const act = { z: () => (ev.shiftKey ? E.doRedo() : E.doUndo()), y: E.doRedo, c: () => copy(false), x: () => copy(true), v: startPaste, a: selectView, d: () => { copy(false); startPaste(); }, g: goDialog, f: () => panelTo('search'), j: finder }[k];
+      const act = { z: () => (ev.shiftKey ? E.doRedo() : E.doUndo()), y: E.doRedo, c: () => copy(false), x: () => copy(true), v: startPaste, a: selectView, d: () => { copy(false); startPaste(); }, g: goDialog, f: () => panelTo('search'), j: finder, k: finder }[k];
       if (act) { stop(); act(); }
       return;
     }
     const act = { escape: escape, delete: del, backspace: del, ' ': () => { space = true; }, r: () => rotateSel(false), y: () => rotateSel(true), '+': () => E.zoom(1), '=': () => E.zoom(1), '-': () => E.zoom(-1), pageup: () => floor(-1), pagedown: () => floor(1), '[': () => { T.size = Math.max(1, T.size - 1); toolOptions(); E.redraw(); }, ']': () => { T.size = Math.min(9, T.size + 1); toolOptions(); E.redraw(); },
       g: () => flip('grid'), q: () => flip('shade'), k: () => flip('walk'), u: () => flip('ids'), e: () => flip('zones'), s: () => flip('spawns'), a: () => edgeSet('auto', !E.edge.auto), j: finder, '?': shortcuts, enter: () => { if (E.draft) keepDraft(); else togglePlay(); }, '1': () => vary(0), '2': () => vary(1), '3': () => vary(2), '4': () => vary(3),
       arrowleft: () => pan(-3, 0), arrowright: () => pan(3, 0), arrowup: () => pan(0, -3), arrowdown: () => pan(0, 3) }[k];
-    if (ev.shiftKey && { l: 1, a: 1, m: 1, b: 1 }[k]) { stop(); ({ l: () => flip('light'), a: () => flip('lower'), m: maskToggle, b: () => setTool('edge') })[k](); return; }
+    if (ev.shiftKey && { l: 1, a: 1, m: 1, b: 1, r: 1 }[k]) { stop(); ({ r: () => setTool('ruler'), l: () => flip('light'), a: () => flip('lower'), m: maskToggle, b: () => setTool('edge') })[k](); return; }
     if (act) { stop(); act(); return; }
     const t = TOOLS.find((q) => q[2].toLowerCase() === k); if (t) { stop(); setTool(t[0]); }
   }
   const pan = (a, b) => { E.cam.x += a; E.cam.y += b; E.redraw(); status(); };
   const vary = (i) => { if (E.draft && E.draft.list[i]) show(i); };
-  function escape() { if (E.draft) dropDraft(); else if (E.ghost) { E.ghost = null; } else if (E.hits.length) E.hits = []; else if (E.sel.size) { E.sel = new Set(); panel(); } else if (E.mask) maskToggle(); hideMenu(); E.redraw(); }
+  function escape() { if (E.picking) E.pick(null); else if (E.draft) dropDraft(); else if (E.ruler) E.ruler = null; else if (E.ghost) { E.ghost = null; } else if (E.hits.length) E.hits = []; else if (E.sel.size) { E.sel = new Set(); panel(); } else if (E.mask) maskToggle(); hideMenu(); E.redraw(); }
   function selectView() { const [a, b, c, d] = E.visible(0); E.sel = new Set(C.rectKeys(a, b, c, d, E.cam.z).filter((k) => E.world.get(...unkey(k)))); panel(); E.redraw(); }
   function maskToggle() { if (E.mask) { E.mask = null; E.toast('Máscara desligada.'); } else if (E.sel.size) { E.mask = new Set(E.sel); E.toast('Agora só se pinta dentro da seleção. Shift+M desliga.'); } else E.toast('Selecione a área da máscara antes.', true); E.redraw(); topbar(); }
   function floor(d) { E.cam.z = Math.max(0, Math.min(15, E.cam.z + d)); if (E.draft) show(E.draft.at); if (E.ghost && E.ghost.paste) movePaste(); E.redraw(); status(); }
@@ -438,22 +455,22 @@
   async function goDialog() { const v = await ask('Ir para', [['pos', 'Posição (X, Y, Z)', `${Math.floor(E.cam.x)}, ${Math.floor(E.cam.y)}, ${E.cam.z}`]], 'Ir'); const p = v && v.pos.match(/\d+/g); if (p && p.length >= 2) E.go(+p[0], +p[1], p[2] === undefined ? undefined : Math.min(15, +p[2])); }
   function goBack() { const p = E.back.pop(); if (p) { [E.cam.x, E.cam.y, E.cam.z] = p; E.redraw(); status(); } else E.toast('Nada para voltar.'); }
   function shortcuts() {
-    const rows = [...TOOLS.map((t) => [t[2], t[1], t[3]]), ['Ctrl+C / X / V', 'Copiar, recortar, colar', 'R gira e Y espelha. Shift + clique cola de novo.'], ['Ctrl+Z / Ctrl+Y', 'Desfazer e refazer', ''], ['Ctrl+S', 'Gravar', ''], ['Ctrl+G', 'Ir para uma posição', ''], ['J', 'Achar pincel ou item', ''], ['Roda', 'Zoom', 'Shift troca de andar, Ctrl muda o tamanho do pincel.'], ['Espaço + arraste', 'Mover a visão', ''], ['PgUp / PgDn', 'Trocar de andar', ''], ['Enter', 'Testar andando, ou confirmar a prévia', ''], ['1 a 4', 'Trocar de variação na prévia', ''],
+    const rows = [...TOOLS.map((t) => [t[2], t[1], t[3]]), ['Ctrl+C / X / V', 'Copiar, recortar, colar', 'R gira e Y espelha. Shift + clique cola de novo.'], ['Ctrl+Z / Ctrl+Y', 'Desfazer e refazer', ''], ['Ctrl+S', 'Gravar', ''], ['Ctrl+G', 'Ir para uma posição', ''], ['Ctrl+K ou J', 'Ir a qualquer coisa', 'Posição em qualquer formato, cidade, casa, nota, criatura, painel, ferramenta, pincel ou item.'], ['Shift + arraste', 'Pintar um retângulo', 'Com a parede, só o contorno.'], ['Roda', 'Zoom', 'Shift troca de andar, Ctrl muda o tamanho do pincel.'], ['Espaço + arraste', 'Mover a visão', ''], ['PgUp / PgDn', 'Trocar de andar', ''], ['Enter', 'Testar andando, ou confirmar a prévia', ''], ['1 a 4', 'Trocar de variação na prévia', ''],
       ['G, Q, K, U, E, S', 'Grade, sombra, passagem, AID/UID, zonas, criaturas', ''], ['Shift+L / Shift+A', 'Luz, andares de baixo', ''], ['Shift+M', 'Pintar só na seleção', ''], ['A', 'Borda automática', ''], ['[ e ]', 'Tamanho do pincel', '']];
     modal('Atalhos', `<table class="ed-table">${rows.map((r) => `<tr><td><kbd>${esc(r[0])}</kbd></td><td>${esc(r[1])}</td><td class="muted">${esc(r[2])}</td></tr>`).join('')}</table>`);
   }
   function finder() {
-    const m = modal('Achar pincel, item ou criatura', '<input class="input" id="ed-find" placeholder="Nome ou id"><div id="ed-find-list" class="ed-list"></div>');
+    const m = modal('Ir a qualquer coisa', '<input class="input" id="ed-find" placeholder="Posição, lugar, painel, pincel, item ou criatura"><div id="ed-find-list" class="ed-list"></div>');
     let rows = [], at = 0;
     const run = async () => {
       const q = C.plain($('ed-find').value.trim()), c = E.cat;
-      rows = [...Object.keys(c.grounds).map((n) => ['ground', n, c.grounds[n].items[0][0]]), ...Object.keys(c.walls).map((n) => ['wall', n, c.walls[n].horizontal[0][0]]), ...Object.keys(c.doodads).map((n) => ['doodad', n, c.doodads[n].items[0][0]]), ...c.creatures.map((k) => ['creature', k.name, 0])].filter((r) => C.plain(r[1].replace(/_/g, ' ')).includes(q)).slice(0, 40);
+      rows = [...(E.places ? E.places($('ed-find').value.trim()) : []), ...Object.keys(c.grounds).map((n) => ['ground', n, c.grounds[n].items[0][0]]), ...Object.keys(c.walls).map((n) => ['wall', n, c.walls[n].horizontal[0][0]]), ...Object.keys(c.doodads).map((n) => ['doodad', n, c.doodads[n].items[0][0]]), ...c.creatures.map((k) => ['creature', k.name, 0])].filter((r) => r[0] === 'go' || C.plain(r[1].replace(/_/g, ' ')).includes(q)).slice(0, 60);
       if (q) { const d = (await window.ForgeBridge.api('/api/items?q=' + encodeURIComponent(q) + '&limit=60')).data, list = d.items || d.results || d; if (Array.isArray(list)) rows.push(...list.map((i) => ['item', i.name || 'item ' + i.id, i.id])); }
       at = 0; draw();
     };
     const label = { ground: 'chão', wall: 'parede', doodad: 'decoração', creature: 'criatura', item: 'item' };
-    const draw = () => { H('ed-find-list', rows.map((r, i) => `<button type="button" class="ed-item${i === at ? ' active' : ''}" data-i="${i}">${r[2] ? icon(r[2], 28) : '<span class="ed-icon"></span>'}<span>${esc(r[1])}</span><small class="muted">${label[r[0]]}${r[0] === 'item' ? ' ' + r[2] : ''}</small></button>`).join('') || '<p class="muted">Nada com esse nome.</p>'); $('ed-find-list').querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => take(rows[b.dataset.i]); }); paintIcons(m); };
-    const take = (r) => { closeModal(); choose(r[0], r[0] === 'item' ? r[2] : r[1]); };
+    const draw = () => { H('ed-find-list', rows.map((r, i) => `<button type="button" class="ed-item${i === at ? ' active' : ''}" data-i="${i}">${r[2] ? icon(r[2], 28) : '<span class="ed-icon"></span>'}<span>${esc(r[1])}</span><small class="muted">${r[0] === 'go' ? esc(r[3]) : label[r[0]]}${r[0] === 'item' ? ' ' + r[2] : ''}</small></button>`).join('') || '<p class="muted">Nada com esse nome.</p>'); $('ed-find-list').querySelectorAll('[data-i]').forEach((b) => { b.onclick = () => take(rows[b.dataset.i]); }); paintIcons(m); };
+    const take = (r) => { closeModal(); if (r[0] === 'go') { r[4](); return; } choose(r[0], r[0] === 'item' ? r[2] : r[1]); };
     $('ed-find').oninput = run;
     $('ed-find').onkeydown = (ev) => { if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { ev.preventDefault(); at = Math.max(0, Math.min(rows.length - 1, at + (ev.key === 'ArrowDown' ? 1 : -1))); draw(); } else if (ev.key === 'Enter' && rows[at]) { ev.preventDefault(); take(rows[at]); } };
     run();
@@ -563,7 +580,7 @@
     rows.push(null, ['Propriedades', () => { E.sel = new Set([key(...t, z)]); panelTo('props'); }], ['Selecionar iguais ligados', () => wandAt(t, {})]);
     if (E.sel.size) rows.push(['Copiar', () => copy(false)], ['Recortar', () => copy(true)], ['Apagar', del], ['Girar 90 graus', () => rotateSel(false)], ['Refazer bordas', () => onSel('Bordas', (tx, k) => { C.borderize(tx, k, E.edge); })], ['Salvar como conceito', saveConcept], ['Salvar como paleta', savePalette], ['Trocar itens', () => panelTo('select')]);
     if (T.clip) rows.push(['Colar aqui', startPaste]);
-    rows.push(null, ['Testar andando daqui', () => { E.hover = t; if (E.play) togglePlay(); togglePlay(); }], ['Testar no jogo daqui', () => E.flush().then(() => window.ForgePlay.open({ x: t[0], y: t[1], z })).catch(E.fail)], ['Nota aqui', () => newNote(E.sel.size ? selArea() : [...t, ...t, z])], [`Copiar posição ${t.join(', ')}, ${z}`, () => window.ForgeBridge.copyText(`${t[0]}, ${t[1]}, ${z}`)]);
+    rows.push(null, ['Caminho daqui até...', () => E.wayFrom([...t, z])], ['Testar andando daqui', () => { E.hover = t; if (E.play) togglePlay(); togglePlay(); }], ['Testar no jogo daqui', () => E.flush().then(() => window.ForgePlay.open({ x: t[0], y: t[1], z })).catch(E.fail)], ['Nota aqui', () => newNote(E.sel.size ? selArea() : [...t, ...t, z])], [`Copiar posição ${t.join(', ')}, ${z}`, () => window.ForgeBridge.copyText(`${t[0]}, ${t[1]}, ${z}`)]);
     popup(ev, rows);
   }
   const selArea = () => { const b = C.boxOf(E.sel); return [b[0], b[1], b[3], b[4], b[2]]; };
@@ -632,7 +649,7 @@
       const one = E.sel.size === 1 ? [...E.sel][0] : null;
       if (one === null) { H('ed-panel', '<p class="muted">Clique em um tile com a ferramenta Selecionar para ver o que ele tem.</p>'); return; }
       const p = unkey(one), t = E.world.get(...p);
-      const f = (i, k, l, v, type) => `<label><small>${l}</small><input class="input" data-i="${i}" data-k="${k}" type="${type || 'number'}" value="${esc(v === undefined ? '' : v)}"></label>`;
+      const f = (i, k, l, v, type) => `<label><small>${l}</small><input class="input" data-i="${i}" data-k="${k}" type="${type || 'number'}" value="${esc(v === undefined ? '' : v)}">${{ a: 1, u: 1, to: 1 }[k] ? `<button class="btn-chip" type="button" data-aid="${k}" data-at="${i}">${k === 'to' ? 'Escolher no mapa' : 'Próximo livre'}</button>` : ''}</label>`;
       const line = (it, i) => { const e = typeof it === 'object' ? it : { i: it }, fact = E.cat.fact(e.i); return `<details class="ed-prop"${typeof it === 'object' ? ' open' : ''}><summary>${icon(e.i, 28)}<span>${esc(itemName(e.i))}</span><small class="muted mono">${e.i}</small></summary><div class="ed-props">${f(i, 'a', 'Action id', e.a)}${f(i, 'u', 'Unique id', e.u)}${f(i, 'n', 'Quantidade', e.n)}${f(i, 'ch', 'Cargas', e.ch)}${f(i, 'dp', 'Depot', e.dp)}${f(i, 'dr', 'Porta de casa', e.dr)}${f(i, 'to', 'Destino X, Y, Z', e.to ? e.to.join(', ') : '', 'text')}${f(i, 's', 'Descrição', e.s, 'text')}</div><label><small>Texto</small><textarea class="input" rows="2" data-i="${i}" data-k="t">${esc(e.t || '')}</textarea></label>${fact.ct || e.c ? `<label><small>Conteúdo, id:quantidade</small><input class="input" type="text" data-i="${i}" data-k="c" value="${esc(C.contentsText(e.c))}">${C.contentsText(e.c).includes('*') ? '<small class="muted">O * marca o que guarda mais que a quantidade: action id, texto ou outros itens dentro. Tirar da lista apaga isso também.</small>' : ''}</label>` : ''}<div class="ed-row"><button class="btn-chip" type="button" data-up="${i}">Subir</button><button class="btn-chip" type="button" data-down="${i}">Descer</button><button class="btn-chip" type="button" data-rm="${i}">Tirar</button>${e.to ? `<button class="btn-chip" type="button" data-go="${e.to.join()}">Ir ao destino</button>` : ''}</div></details>`; };
       const flags = t ? [[1, 'Proteção'], [4, 'Sem PvP'], [16, 'PvP'], [8, 'Sem logout']].filter(([b]) => t[0] & b).map((q) => q[1]) : [];
       H('ed-panel', `<p class="mono">${p.join(', ')}</p><p class="muted">${t ? `${t[2].length} itens${flags.length ? ' · ' + flags.join(', ') : ''}${t[1] ? ' · casa ' + t[1] : ''} · ${E.cat.walkable(t, true) ? 'dá para andar' : 'bloqueado'}` : 'Tile vazio.'}</p>${t ? t[2].map(line).join('') : ''}<div class="ed-row"><input class="input" id="pr-id" type="number" placeholder="id do item"><button class="btn btn-secondary" type="button" id="pr-add">Pôr item</button></div>`);
@@ -808,7 +825,7 @@
   const bodyOf = (s) => ({ what: s.kind, text: s.text, z: s.z === '' ? null : Number(s.z), limit: Number(s.limit), containers: s.containers });
   const questHtml = (q) => `<h3>${esc(q.title)}</h3><ol>${q.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>${q.texts.map((t) => `<blockquote>${esc(t.text).replace(/\n/g, '<br>')}</blockquote>`).join('')}<button class="btn btn-primary" type="button" id="qs-put">Pôr no mapa</button>`;
   function diagHtml(d) {
-    const names = { unknown: 'Ids desconhecidos', tele: 'Teleportes ruins', town: 'Templos', spawn: 'Criaturas fora do mapa', spawnstuck: 'Criaturas presas', spawnpz: 'Monstros em proteção', uid: 'Unique ids repetidos', house: 'Casas', noground: 'Itens sem chão', dup: 'Itens repetidos', corpse: 'Corpos', reach: 'Sem acesso' }, max = Math.max(1, ...Object.values(d.floors)), fmt = window.ForgeBridge.fmtNum;
+    const names = { unknown: 'Ids desconhecidos', tele: 'Teleportes ruins', town: 'Templos', spawn: 'Criaturas fora do mapa', spawnstuck: 'Criaturas presas', spawnpz: 'Monstros em proteção', uid: 'Unique ids repetidos', house: 'Casas', noground: 'Itens sem chão', dup: 'Itens repetidos', corpse: 'Corpos', reach: 'Sem acesso', pile: 'Pilhas altas', housedoor: 'Portas e saídas de casas', depot: 'Depósitos sem cidade', teleloop: 'Teleportes que se devolvem', stairs: 'Escadas e buracos para o nada', waypoint: 'Pontos de referência', creature: 'Criaturas desconhecidas', spawnempty: 'Spawns vazios', spawntwin: 'Criaturas no mesmo tile' }, max = Math.max(1, ...Object.values(d.floors)), fmt = window.ForgeBridge.fmtNum;
     return `<div id="dg-text"><p class="ed-score"><b>${d.score}</b> de 100</p><p>${fmt(d.tiles)} tiles, ${fmt(d.items)} itens de ${fmt(d.kinds)} tipos, ${fmt(d.monsters)} monstros e ${d.npcs} NPCs em ${fmt(d.spawns)} spawns, ${d.houses} casas, ${d.towns.length} cidades.</p><p class="muted">${d.special.door || 0} portas, ${d.special.container || 0} baús e recipientes, ${d.special.teleport || 0} teleportes, ${d.special.aid || 0} action ids, ${d.special.uid || 0} unique ids, ${d.special.text || 0} textos, ${d.special.depot || 0} depósitos, ${fmt(d.zones.pz || 0)} tiles de proteção.</p>${Object.entries(d.issues).map(([k, v]) => `<details><summary>${names[k] || k} <b>${fmt(v.n)}</b></summary><div class="ed-list ed-short">${v.rows.map((r) => `<button type="button" class="ed-item" data-go="${r.pos.join()}"><span>${esc(r.text)}</span><small class="muted mono">${r.pos.join(', ')}</small></button>`).join('')}</div></details>`).join('') || '<p class="ed-good">Nenhum problema achado.</p>'}</div><details><summary>Tiles por andar</summary>${Object.entries(d.floors).map(([z, n]) => `<div class="ed-bar"><span class="mono">${z}</span><i style="width:${(100 * n) / max}%"></i><small>${fmt(n)}</small></div>`).join('')}</details><details><summary>Chãos e itens mais usados</summary>${[...d.grounds, ...d.loot].map(([i, n]) => `<div class="ed-item">${icon(i, 24)}<span>${esc(d.names[i])}</span><small class="muted">${fmt(n)}</small></div>`).join('')}</details><button class="btn-chip" type="button" id="dg-copy">Copiar resumo</button>`;
   }
   /** draws a panel again after a wait, only when it is still the one on screen */
@@ -921,7 +938,7 @@
     $('ed-tools').querySelectorAll('button').forEach((b) => { b.onclick = () => setTool(b.dataset.t); });
   }
   function toolOptions() {
-    const t = T.tool, sized = !['sel', 'wand', 'bucket', 'door', 'creature', 'note'].includes(t), o = [];
+    const t = T.tool, sized = !['sel', 'wand', 'bucket', 'door', 'creature', 'note', 'ruler'].includes(t), o = [];
     if (sized) o.push(`<span class="ed-opt">Tamanho ${[1, 2, 3, 5, 7, 9].map((n) => `<button class="btn-chip${T.size === n ? ' active' : ''}" type="button" data-size="${n}">${n}</button>`).join('')}</span><button class="btn-chip" type="button" id="to-shape">${T.shape === 'circle' ? 'Redondo' : 'Quadrado'}</button>`);
     if (t === 'doodad') o.push(`<label class="ed-opt">Densidade <input type="range" id="to-den" min="0.05" max="1" step="0.05" value="${esc(T.density)}"></label>${T.doodads.length > 1 ? `<span class="muted">mistura de ${T.doodads.length}</span>` : '<button class="btn-chip" type="button" id="to-how">Como fica no mapa</button>'}`);
     if (t === 'wand') o.push(`<select class="select" id="to-wk" aria-label="O que a varinha pega">${opts([['auto', 'Parede ou chão'], ['ground', 'Só chão'], ['item', 'Mesmo item'], ['zone', 'Mesma zona'], ['house', 'Mesma casa']], T.wandKind)}</select>${[0.25, 0.5, 0.75, 1].map((n) => `<button class="btn-chip${T.wandShare === n ? ' active' : ''}" type="button" data-share="${n}">${n * 100}%</button>`).join('')}`);
@@ -993,7 +1010,9 @@
     }
     E.fit(); E.redraw();
   }
+  /** the next click on the map answers `done([x, y, z])`; null takes the question back */
+  E.pick = (say, done) => { E.picking = done ? { done } : null; $('ed-canvas').classList.toggle('ed-picking', !!E.picking); status(E.picking ? say + ' Esc cancela.' : ''); E.redraw(); if (E.picking) $('ed-canvas').focus(); };
   E.palette = palette;
-  E.ui = { esc, H, goRows, itemName, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, againTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, modal, status, onSel, brushName: () => T.ground, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
+  E.ui = { esc, H, files, send, setTool, flip, doSave, togglePlay, TOOLS, PANELS, goRows, itemName, field, opts, check, ask, modal, closeModal, run, on, ready, resolve, active, choose, icon, saveLib, startStamp, movePaste, floorSel, areaKeys, draft, panelTo, againTo, panels, seed, num, note, saveNotes, generate, job, paintIcons, panel, modal, status, onSel, brushName: () => T.ground, walkOk, WORDS, TWORDS, norm: (w) => String(w).toLowerCase().normalize('NFD').replace(/[^a-z0-9 ]/g, '') };
   window.ForgeEditor = { activate, /** where the owner is looking, everything drawn already sent */ async spot() { if (!E.map) return null; await E.flush(); const [x, y] = E.sel.size ? ((b) => [(b[0] + b[2]) >> 1, (b[1] + b[3]) >> 1])(selArea()) : [Math.floor(E.cam.x), Math.floor(E.cam.y)]; return { x, y, z: E.cam.z }; }, sleep() { E.active = false; if (E.map) E.flush().catch(() => {}); } };
 })();

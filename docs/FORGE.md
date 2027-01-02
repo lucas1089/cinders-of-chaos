@@ -210,6 +210,11 @@ Feito. `static/editor_review.js` tem as regras puras (revisão, correções e de
 `static/atelier.js` e `core/atelier_store.py` o ateliê, `client/tools/sprites/forge_recipes.py` as receitas de cor e borda. As edições
 não gravadas ficam em `journal.jsonl` ao lado do mapa (`core/editor_store.py`). O uso está em `tools/forge/README.md` "Revisar, decorar por regras e o ateliê".
 
+#### 3.7.8b Medir, comparar e traçar (O1345)
+
+Destino de teleporte clicado no mapa, ids em muitos itens, régua, retângulo com Shift, comparação de dois mapas com a escolha do que trazer, caminho entre dois pontos,
+imagem de referência, Ctrl+K a qualquer coisa do mapa, mais conferências no diagnóstico, seleção no ateliê e comparação de dois pares. Detalhes: `tools/forge/README.md`.
+
 #### 3.7.9 Agrupar por aparência (O1143)
 
 O painel do editor lê o par inteiro no computador do dono e junta os itens pela imagem: variações de chão, conjuntos de 12 bordas, paredes, decoração e repetidos.
