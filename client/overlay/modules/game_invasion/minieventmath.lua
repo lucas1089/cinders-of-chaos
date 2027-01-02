@@ -8,7 +8,7 @@ MiniEventMath = {}
 
 local COLORS = {
   emberrush = '#ec8233', champion = '#f07a66', gathering = '#5fb35a', ffa = '#b48cff', surge = '#5c93d9',
-  survival = '#a9a3b0', safetiles = '#57c49a', firerain = '#e8635c'
+  survival = '#b0a090', safetiles = '#4fd07f', firerain = '#ec6232'
 }
 
 function MiniEventMath.color(kind)
