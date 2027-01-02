@@ -764,7 +764,7 @@ Auto setup's rotation (`autorotation_data.lua`, written by `server/tools/rotatio
 `game_helpertimers` (`helpertimers.lua`, global `ChaosHelperTimers`, not sandboxed; `helpertimers_test.lua`) keeps the
 helper's timers per cooldown channel, like the server (server/README.md "Cooldown channels", engine src-patch 0042): a
 cast guard per channel (heal 4, attack 4, support 3 casts a second, the same words not within 500 ms) and an object-use
-timer per channel (potion, healRune, attackRune, supportRune, food; 1 s each). `castChannel(groups)` and
+timer per channel (1.1 s for potions, 1 s each for healRune, attackRune, supportRune and food). `castChannel(groups)` and
 `runeChannel(groups)` pick the channel from a spell's or rune's groups. Base patch 0062 (`BASE.md`) makes the helper's
 healing, friend heals, magic shooter, potions, healing rune and special foods use it, so a heal never waits for the attack
 rotation and a potion never for a rune. The test also reads base patch 0062.

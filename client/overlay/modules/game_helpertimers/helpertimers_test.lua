@@ -57,7 +57,8 @@ eq(T.useReady(st, 'potion', 500), false, 'potion exhaust')
 ok(T.useReady(st, 'attackRune', 1000) and T.useReady(st, 'healRune', 500), 'a potion holds no rune')
 T.used(st, 'food', 30, 1500)
 eq(T.useReady(st, 'food', 1529), false, 'food: its own duration')
-ok(T.useReady(st, 'potion', 1020), 'food holds no potion')
+eq(T.useReady(st, 'potion', 1119), false, 'the potion guard includes 100 ms for network jitter')
+ok(T.useReady(st, 'potion', 1120), 'food holds no potion')
 T.reset(st)
 ok(T.useReady(st, 'food', 31), 'reset (logout)')
 
@@ -67,7 +68,7 @@ eq(st.cfg.cast.heal.maxPerSecond, 6, 'heal rate set')
 eq(st.cfg.cast.heal.sameWordsGap, 500, 'heal gap kept')
 eq(st.cfg.cast.attack.maxPerSecond, 4, 'attack untouched')
 eq(st.cfg.use.potion, 900, 'potion ms set')
-eq(T.defaults.use.potion, 600, 'defaults untouched')
+eq(T.defaults.use.potion, 1100, 'defaults untouched')
 
 -- base patch 0062 routes the helper through these channels
 local function read(path)

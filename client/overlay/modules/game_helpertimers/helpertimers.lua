@@ -22,9 +22,9 @@ T.defaults = {
     attack = { sameWordsGap = 500, maxPerSecond = 4 },
     support = { sameWordsGap = 500, maxPerSecond = 3 },
   },
-  -- object uses: the server's channel delays (runeChannelDelay, potionChannelDelay: 500 ms, so the helper waits 100 ms more: two uses a little under the server's delay apart by network jitter were refused; a special food is a
-  -- plain use, the helper keeps its own 1 s)
-  use = { potion = 600, healRune = 1000, attackRune = 1000, supportRune = 1000, food = 1000 },
+  -- The server's potion channel runs at 1000 ms. Leave 100 ms for network jitter so the helper does not
+  -- replace a queued potion on the server. Runes and special food keep their own 1 s timers.
+  use = { potion = 1100, healRune = 1000, attackRune = 1000, supportRune = 1000, food = 1000 },
 }
 
 T.CAST_CHANNELS = { "heal", "attack", "support" }

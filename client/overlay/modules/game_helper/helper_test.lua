@@ -207,6 +207,74 @@ for _ = 1, 6 do
 end
 eq(talked[1], 'exura vita', 'the heal spell was said')
 
+-- Drive the actual helper tick for 15 seconds against the engine's potion channel model.
+-- Server patch 0042 schedules one pending action per channel, replacing the old action if another arrives early.
+do
+  local beforeUse = g_game.useInventoryItemWith
+  local beforePotions = helperConfig.potions
+  local beforeHealth, beforeMana, beforeHeal = player.health, player.mana, helperConfig.spells[1].id
+  helperConfig.spells[1].id = 0
+  helperConfig.potions = {{id = 266, percent = 40, priority = 0}, {id = 268, percent = 70, priority = 0}}
+  counts[266], counts[268] = 100, 100
+
+  local start = now
+  local nextUse, pending = 0, nil
+  local replaced, healthToMana, drinks = 0, 0, {[266] = 0, [268] = 0}
+  local trace = {}
+  local function mark(event, potion, previous)
+    trace[#trace + 1] = table.concat({now - start, event, potion, previous or ''}, '\t')
+  end
+  local function drink(id)
+    drinks[id] = drinks[id] + 1
+    nextUse = now + 1000
+    mark('drink', id)
+  end
+  g_game.useInventoryItemWith = function(id)
+    mark('send', id)
+    if now >= nextUse then
+      drink(id)
+    else
+      if pending then
+        replaced = replaced + 1
+        if pending == 266 and id == 268 then healthToMana = healthToMana + 1 end
+        mark('replace', id, pending)
+      else
+        mark('queue', id)
+      end
+      pending = id
+    end
+  end
+
+  -- Both resources stay low under pressure. A periodic heal briefly raises HP above the 40% rule.
+  for elapsed = 0, 14990, 10 do
+    now = start + elapsed
+    local phase = elapsed % 3000
+    player.health = (phase >= 1000 and phase < 1250) and 45 or 25
+    player.mana = 25
+    if pending and now >= nextUse then
+      local id = pending
+      pending = nil
+      drink(id)
+    end
+    runDue()
+  end
+
+  local report = os.getenv('CHAOS_HELPER_POTION_TRACE')
+  if report then
+    local f = assert(io.open(report, 'w'))
+    f:write('ms\tevent\tpotion\tprevious\n', table.concat(trace, '\n'), '\n')
+    f:close()
+  end
+  eq(drinks[266] > 0 and drinks[268] > 0, true, 'both resources receive potions')
+  eq(healthToMana, 0, 'a mana potion never replaces a queued health potion')
+  eq(replaced, 0, 'helper never replaces a potion in the server queue')
+
+  g_game.useInventoryItemWith = beforeUse
+  helperConfig.potions = beforePotions
+  player.health, player.mana, helperConfig.spells[1].id = beforeHealth, beforeMana, beforeHeal
+  counts[266], counts[268] = nil, nil
+end
+
 -- the shooter and Auto Target against one monster next to the player (an error is logged by the helper: LOG lines)
 spells['Fire Wave'] = { id = 2, name = 'Fire Wave', words = 'exevo flam', group = { [1] = 2000 }, mana = 10, level = 1,
   vocations = { 5 }, range = 0, icon = 'y', area = { { 1 }, { 1 }, { 3 } } }
