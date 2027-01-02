@@ -51709,6 +51709,12 @@ Five pieces of the base data had no giver. They drop now, each at 1 in 1000 kill
 The star had attack 250 and no level, so a new character could have thrown it. Install step `saelithstar` gives it level 2400 and attack 165,
 which is 0.67 of the level 2160 bow because a thrown weapon attacks every 2 s and a bow every 3 s. It drops at 1 in 5000 kills.
 
+## Free community art (O1357) (step `forgeobjects`, client pair 128)
+
+The `fr_*` rows of `data/items/forge_objects.csv`: 338 items (server ids 52748 to 53085), installed from client pair 128 on. Floors, edges, walls, cliffs
+and decoration are for the map editors. The 23 items to carry have a name and a weight only; give them numbers before they drop. The effects are
+sent by key through `data/lib/chaos_forge_fx.lua`: `fr_fire_burst`, `fr_star_burst`, `fr_pyre_blast`. Art and tool: client/MANIFEST.md.
+
 ## Land of rot and blighted crypt (O1170) (areagen_config.lua `rotrealms`, step `forgeobjects`, client pair 125)
 
 Two more places drawn by code (client/MANIFEST.md, same title), rows `rl_*` and `tc_*` of `data/items/forge_objects.csv` (52613-52747). They work

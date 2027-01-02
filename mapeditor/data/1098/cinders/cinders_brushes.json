@@ -822,6 +822,126 @@
    52678,
    52679
   ],
+  "cinders_fr_grass": [
+   0,
+   52763,
+   52764,
+   52765,
+   52766,
+   52767,
+   52768,
+   52769,
+   52770,
+   52771,
+   52772,
+   52773,
+   52774
+  ],
+  "cinders_fr_clay": [
+   0,
+   52785,
+   52786,
+   52787,
+   52788,
+   52789,
+   52790,
+   52791,
+   52792,
+   52793,
+   52794,
+   52795,
+   52796
+  ],
+  "cinders_fr_scree": [
+   0,
+   52805,
+   52806,
+   52807,
+   52808,
+   52809,
+   52810,
+   52811,
+   52812,
+   52813,
+   52814,
+   52815,
+   52816
+  ],
+  "cinders_fr_obsidian": [
+   0,
+   52826,
+   52827,
+   52828,
+   52829,
+   52830,
+   52831,
+   52832,
+   52833,
+   52834,
+   52835,
+   52836,
+   52837
+  ],
+  "cinders_fr_hex": [
+   0,
+   52848,
+   52849,
+   52850,
+   52851,
+   52852,
+   52853,
+   52854,
+   52855,
+   52856,
+   52857,
+   52858,
+   52859
+  ],
+  "cinders_fr_cobble": [
+   0,
+   52869,
+   52870,
+   52871,
+   52872,
+   52873,
+   52874,
+   52875,
+   52876,
+   52877,
+   52878,
+   52879,
+   52880
+  ],
+  "cinders_fr_boulder": [
+   0,
+   52885,
+   52886,
+   52887,
+   52888,
+   52889,
+   52890,
+   52891,
+   52892,
+   52893,
+   52894,
+   52895,
+   52896
+  ],
+  "cinders_fr_dry": [
+   0,
+   52901,
+   52902,
+   52903,
+   52904,
+   52905,
+   52906,
+   52907,
+   52908,
+   52909,
+   52910,
+   52911,
+   52912
+  ],
   "cinders_crypt_bone": [
    0,
    50399,
@@ -2601,6 +2721,433 @@
    "optional": "",
    "solo_optional": false,
    "zorder": 5480
+  },
+  "cinders withered grass": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_grass",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52748,
+     20
+    ],
+    [
+     52749,
+     20
+    ],
+    [
+     52750,
+     20
+    ],
+    [
+     52751,
+     20
+    ],
+    [
+     52752,
+     20
+    ],
+    [
+     52753,
+     20
+    ],
+    [
+     52754,
+     20
+    ],
+    [
+     52755,
+     20
+    ],
+    [
+     52756,
+     4
+    ],
+    [
+     52757,
+     4
+    ],
+    [
+     52758,
+     4
+    ],
+    [
+     52759,
+     4
+    ],
+    [
+     52760,
+     4
+    ],
+    [
+     52761,
+     4
+    ],
+    [
+     52762,
+     4
+    ]
+   ],
+   "lookid": 52748,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3540
+  },
+  "cinders cracked canyon clay": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_clay",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52775,
+     20
+    ],
+    [
+     52776,
+     20
+    ],
+    [
+     52777,
+     20
+    ],
+    [
+     52778,
+     20
+    ],
+    [
+     52779,
+     20
+    ],
+    [
+     52780,
+     20
+    ],
+    [
+     52781,
+     4
+    ],
+    [
+     52782,
+     4
+    ],
+    [
+     52783,
+     4
+    ],
+    [
+     52784,
+     4
+    ]
+   ],
+   "lookid": 52775,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1570
+  },
+  "cinders dark stony soil": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_scree",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52797,
+     20
+    ],
+    [
+     52798,
+     20
+    ],
+    [
+     52799,
+     20
+    ],
+    [
+     52800,
+     20
+    ],
+    [
+     52801,
+     20
+    ],
+    [
+     52802,
+     20
+    ],
+    [
+     52803,
+     20
+    ],
+    [
+     52804,
+     20
+    ]
+   ],
+   "lookid": 52797,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1580
+  },
+  "cinders shattered obsidian": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_obsidian",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52817,
+     20
+    ],
+    [
+     52818,
+     20
+    ],
+    [
+     52819,
+     20
+    ],
+    [
+     52820,
+     20
+    ],
+    [
+     52821,
+     20
+    ],
+    [
+     52822,
+     20
+    ],
+    [
+     52823,
+     20
+    ],
+    [
+     52824,
+     20
+    ],
+    [
+     52825,
+     20
+    ]
+   ],
+   "lookid": 52817,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1590
+  },
+  "cinders hexagon paving": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_hex",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52838,
+     20
+    ],
+    [
+     52839,
+     4
+    ],
+    [
+     52840,
+     4
+    ],
+    [
+     52841,
+     4
+    ],
+    [
+     52842,
+     4
+    ],
+    [
+     52843,
+     4
+    ],
+    [
+     52844,
+     4
+    ],
+    [
+     52845,
+     4
+    ],
+    [
+     52846,
+     4
+    ],
+    [
+     52847,
+     4
+    ]
+   ],
+   "lookid": 52838,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3360
+  },
+  "cinders old brown cobble": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_cobble",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52860,
+     20
+    ],
+    [
+     52861,
+     20
+    ],
+    [
+     52862,
+     20
+    ],
+    [
+     52863,
+     20
+    ],
+    [
+     52864,
+     4
+    ],
+    [
+     52865,
+     4
+    ],
+    [
+     52866,
+     4
+    ],
+    [
+     52867,
+     4
+    ],
+    [
+     52868,
+     4
+    ]
+   ],
+   "lookid": 52860,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3340
+  },
+  "cinders slate boulder floor": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_boulder",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52881,
+     20
+    ],
+    [
+     52882,
+     20
+    ],
+    [
+     52883,
+     20
+    ],
+    [
+     52884,
+     20
+    ]
+   ],
+   "lookid": 52881,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 3350
+  },
+  "cinders dry cracked earth": {
+   "borders": [
+    {
+     "align": "outer",
+     "border": "cinders_fr_dry",
+     "to": "*"
+    }
+   ],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52897,
+     20
+    ],
+    [
+     52898,
+     20
+    ],
+    [
+     52899,
+     20
+    ],
+    [
+     52900,
+     20
+    ]
+   ],
+   "lookid": 52897,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1560
+  },
+  "cinders tangled root floor": {
+   "borders": [],
+   "friends": [],
+   "hate_friends": false,
+   "items": [
+    [
+     52913,
+     20
+    ]
+   ],
+   "lookid": 52913,
+   "optional": "",
+   "solo_optional": false,
+   "zorder": 1550
   },
   "cinders crypt grave earth": {
    "borders": [

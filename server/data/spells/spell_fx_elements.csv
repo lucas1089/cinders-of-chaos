@@ -5141,3 +5141,6 @@ id,name,element
 10442,m5_tf_stealth_crouch,death
 10443,gf_pool_poison_3x3,earth
 10444,gf_caltrops_bold,physical
+10445,fo_fr_fire_burst,fire
+10446,fo_fr_star_burst,ice
+10447,fo_fr_pyre_blast,fire

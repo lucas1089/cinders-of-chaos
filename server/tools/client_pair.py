@@ -318,6 +318,8 @@ PAIR_JEWELRY = 126   # pair 125 plus twenty rings and necklaces drawn again by c
 PAIR_GROUND_FIX = 127  # pair 126 plus the redrawn Plague Pit pool (effect 10443) and Caltrop Scatter caltrops (10444), owner
                        # 2026-12-28 (O1252, client/tools/sprites/gen_ground_fix_fx.py). chaos_mega5_fx.lua answers them from 127.
                        # Built 2026-12-28.
+PAIR_FREE_ART = 128    # pair 127 plus the freely licensed community art, 338 items from 48748 and three effects from 10445 (O1357, owner 2027-01-02
+                       # "Pode"; client/tools/sprites/gen_free_art.py, built by forge_objects.py)
 PAIR_ASSETS = 127
 PAIR_ASSETS_DAT_MD5 = 'e2ecf4c34bb5268bab2094e8317a7a4b'
 PAIR_ASSETS_COMMIT = '686ba14c9bbbb0181abba76cb9e80003ca98108d'   # the commit of windows-assets with this pair; the three change together

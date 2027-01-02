@@ -257,3 +257,341 @@ server_id,client_id,pair,key,name,name_pt,kind,otb_group,otb_flags,top_order,spe
 52745,48745,125,tc_outfall,acid drain,dreno de ácido,solid,0,16777221,0,0,5,30,0
 52746,48746,125,tc_fall,acid fall,cascata de ácido,solid,0,16777221,0,0,6,30,0
 52747,48747,125,tc_matron,blight matron,matrona da praga,tall,0,16785415,2,0,7,30,0
+52748,48748,128,fr_grass_01,withered grass 1,grama murcha 1,ground,1,0,0,130,0,0,0
+52749,48749,128,fr_grass_02,withered grass 2,grama murcha 2,ground,1,0,0,130,0,0,0
+52750,48750,128,fr_grass_03,withered grass 3,grama murcha 3,ground,1,0,0,130,0,0,0
+52751,48751,128,fr_grass_04,withered grass 4,grama murcha 4,ground,1,0,0,130,0,0,0
+52752,48752,128,fr_grass_05,withered grass 5,grama murcha 5,ground,1,0,0,130,0,0,0
+52753,48753,128,fr_grass_06,withered grass 6,grama murcha 6,ground,1,0,0,130,0,0,0
+52754,48754,128,fr_grass_07,withered grass 7,grama murcha 7,ground,1,0,0,130,0,0,0
+52755,48755,128,fr_grass_08,withered grass 8,grama murcha 8,ground,1,0,0,130,0,0,0
+52756,48756,128,fr_grass_09,withered grass 9,grama murcha 9,ground,1,0,0,130,0,0,0
+52757,48757,128,fr_grass_10,withered grass 10,grama murcha 10,ground,1,0,0,130,0,0,0
+52758,48758,128,fr_grass_11,withered grass 11,grama murcha 11,ground,1,0,0,130,0,0,0
+52759,48759,128,fr_grass_12,withered grass 12,grama murcha 12,ground,1,0,0,130,0,0,0
+52760,48760,128,fr_grass_13,withered grass 13,grama murcha 13,ground,1,0,0,130,0,0,0
+52761,48761,128,fr_grass_14,withered grass 14,grama murcha 14,ground,1,0,0,130,0,0,0
+52762,48762,128,fr_grass_15,withered grass 15,grama murcha 15,ground,1,0,0,130,0,0,0
+52763,48763,128,fr_grass_n,"withered grass edge, north","borda de grama murcha, norte",border,0,8192,1,0,0,0,0
+52764,48764,128,fr_grass_e,"withered grass edge, east","borda de grama murcha, leste",border,0,8192,1,0,0,0,0
+52765,48765,128,fr_grass_s,"withered grass edge, south","borda de grama murcha, sul",border,0,8192,1,0,0,0,0
+52766,48766,128,fr_grass_w,"withered grass edge, west","borda de grama murcha, oeste",border,0,8192,1,0,0,0,0
+52767,48767,128,fr_grass_cnw,"withered grass edge, outer north-west","borda de grama murcha, ponta noroeste",border,0,8192,1,0,0,0,0
+52768,48768,128,fr_grass_cne,"withered grass edge, outer north-east","borda de grama murcha, ponta nordeste",border,0,8192,1,0,0,0,0
+52769,48769,128,fr_grass_csw,"withered grass edge, outer south-west","borda de grama murcha, ponta sudoeste",border,0,8192,1,0,0,0,0
+52770,48770,128,fr_grass_cse,"withered grass edge, outer south-east","borda de grama murcha, ponta sudeste",border,0,8192,1,0,0,0,0
+52771,48771,128,fr_grass_dnw,"withered grass edge, inner north-west","borda de grama murcha, canto noroeste",border,0,8192,1,0,0,0,0
+52772,48772,128,fr_grass_dne,"withered grass edge, inner north-east","borda de grama murcha, canto nordeste",border,0,8192,1,0,0,0,0
+52773,48773,128,fr_grass_dse,"withered grass edge, inner south-east","borda de grama murcha, canto sudeste",border,0,8192,1,0,0,0,0
+52774,48774,128,fr_grass_dsw,"withered grass edge, inner south-west","borda de grama murcha, canto sudoeste",border,0,8192,1,0,0,0,0
+52775,48775,128,fr_clay_01,cracked canyon clay 1,argila rachada do cânion 1,ground,1,0,0,120,0,0,0
+52776,48776,128,fr_clay_02,cracked canyon clay 2,argila rachada do cânion 2,ground,1,0,0,120,0,0,0
+52777,48777,128,fr_clay_03,cracked canyon clay 3,argila rachada do cânion 3,ground,1,0,0,120,0,0,0
+52778,48778,128,fr_clay_04,cracked canyon clay 4,argila rachada do cânion 4,ground,1,0,0,120,0,0,0
+52779,48779,128,fr_clay_05,cracked canyon clay 5,argila rachada do cânion 5,ground,1,0,0,120,0,0,0
+52780,48780,128,fr_clay_06,cracked canyon clay 6,argila rachada do cânion 6,ground,1,0,0,120,0,0,0
+52781,48781,128,fr_clay_07,cracked canyon clay 7,argila rachada do cânion 7,ground,1,0,0,120,0,0,0
+52782,48782,128,fr_clay_08,cracked canyon clay 8,argila rachada do cânion 8,ground,1,0,0,120,0,0,0
+52783,48783,128,fr_clay_09,cracked canyon clay 9,argila rachada do cânion 9,ground,1,0,0,120,0,0,0
+52784,48784,128,fr_clay_10,cracked canyon clay 10,argila rachada do cânion 10,ground,1,0,0,120,0,0,0
+52785,48785,128,fr_clay_n,"cracked canyon clay edge, north","borda de argila rachada do cânion, norte",border,0,8192,1,0,0,0,0
+52786,48786,128,fr_clay_e,"cracked canyon clay edge, east","borda de argila rachada do cânion, leste",border,0,8192,1,0,0,0,0
+52787,48787,128,fr_clay_s,"cracked canyon clay edge, south","borda de argila rachada do cânion, sul",border,0,8192,1,0,0,0,0
+52788,48788,128,fr_clay_w,"cracked canyon clay edge, west","borda de argila rachada do cânion, oeste",border,0,8192,1,0,0,0,0
+52789,48789,128,fr_clay_cnw,"cracked canyon clay edge, outer north-west","borda de argila rachada do cânion, ponta noroeste",border,0,8192,1,0,0,0,0
+52790,48790,128,fr_clay_cne,"cracked canyon clay edge, outer north-east","borda de argila rachada do cânion, ponta nordeste",border,0,8192,1,0,0,0,0
+52791,48791,128,fr_clay_csw,"cracked canyon clay edge, outer south-west","borda de argila rachada do cânion, ponta sudoeste",border,0,8192,1,0,0,0,0
+52792,48792,128,fr_clay_cse,"cracked canyon clay edge, outer south-east","borda de argila rachada do cânion, ponta sudeste",border,0,8192,1,0,0,0,0
+52793,48793,128,fr_clay_dnw,"cracked canyon clay edge, inner north-west","borda de argila rachada do cânion, canto noroeste",border,0,8192,1,0,0,0,0
+52794,48794,128,fr_clay_dne,"cracked canyon clay edge, inner north-east","borda de argila rachada do cânion, canto nordeste",border,0,8192,1,0,0,0,0
+52795,48795,128,fr_clay_dse,"cracked canyon clay edge, inner south-east","borda de argila rachada do cânion, canto sudeste",border,0,8192,1,0,0,0,0
+52796,48796,128,fr_clay_dsw,"cracked canyon clay edge, inner south-west","borda de argila rachada do cânion, canto sudoeste",border,0,8192,1,0,0,0,0
+52797,48797,128,fr_scree_01,dark stony soil 1,solo pedregoso escuro 1,ground,1,0,0,120,0,0,0
+52798,48798,128,fr_scree_02,dark stony soil 2,solo pedregoso escuro 2,ground,1,0,0,120,0,0,0
+52799,48799,128,fr_scree_03,dark stony soil 3,solo pedregoso escuro 3,ground,1,0,0,120,0,0,0
+52800,48800,128,fr_scree_04,dark stony soil 4,solo pedregoso escuro 4,ground,1,0,0,120,0,0,0
+52801,48801,128,fr_scree_05,dark stony soil 5,solo pedregoso escuro 5,ground,1,0,0,120,0,0,0
+52802,48802,128,fr_scree_06,dark stony soil 6,solo pedregoso escuro 6,ground,1,0,0,120,0,0,0
+52803,48803,128,fr_scree_07,dark stony soil 7,solo pedregoso escuro 7,ground,1,0,0,120,0,0,0
+52804,48804,128,fr_scree_08,dark stony soil 8,solo pedregoso escuro 8,ground,1,0,0,120,0,0,0
+52805,48805,128,fr_scree_n,"dark stony soil edge, north","borda de solo pedregoso escuro, norte",border,0,8192,1,0,0,0,0
+52806,48806,128,fr_scree_e,"dark stony soil edge, east","borda de solo pedregoso escuro, leste",border,0,8192,1,0,0,0,0
+52807,48807,128,fr_scree_s,"dark stony soil edge, south","borda de solo pedregoso escuro, sul",border,0,8192,1,0,0,0,0
+52808,48808,128,fr_scree_w,"dark stony soil edge, west","borda de solo pedregoso escuro, oeste",border,0,8192,1,0,0,0,0
+52809,48809,128,fr_scree_cnw,"dark stony soil edge, outer north-west","borda de solo pedregoso escuro, ponta noroeste",border,0,8192,1,0,0,0,0
+52810,48810,128,fr_scree_cne,"dark stony soil edge, outer north-east","borda de solo pedregoso escuro, ponta nordeste",border,0,8192,1,0,0,0,0
+52811,48811,128,fr_scree_csw,"dark stony soil edge, outer south-west","borda de solo pedregoso escuro, ponta sudoeste",border,0,8192,1,0,0,0,0
+52812,48812,128,fr_scree_cse,"dark stony soil edge, outer south-east","borda de solo pedregoso escuro, ponta sudeste",border,0,8192,1,0,0,0,0
+52813,48813,128,fr_scree_dnw,"dark stony soil edge, inner north-west","borda de solo pedregoso escuro, canto noroeste",border,0,8192,1,0,0,0,0
+52814,48814,128,fr_scree_dne,"dark stony soil edge, inner north-east","borda de solo pedregoso escuro, canto nordeste",border,0,8192,1,0,0,0,0
+52815,48815,128,fr_scree_dse,"dark stony soil edge, inner south-east","borda de solo pedregoso escuro, canto sudeste",border,0,8192,1,0,0,0,0
+52816,48816,128,fr_scree_dsw,"dark stony soil edge, inner south-west","borda de solo pedregoso escuro, canto sudoeste",border,0,8192,1,0,0,0,0
+52817,48817,128,fr_obsidian_01,shattered obsidian 1,obsidiana estilhaçada 1,ground,1,0,0,110,0,0,0
+52818,48818,128,fr_obsidian_02,shattered obsidian 2,obsidiana estilhaçada 2,ground,1,0,0,110,0,0,0
+52819,48819,128,fr_obsidian_03,shattered obsidian 3,obsidiana estilhaçada 3,ground,1,0,0,110,0,0,0
+52820,48820,128,fr_obsidian_04,shattered obsidian 4,obsidiana estilhaçada 4,ground,1,0,0,110,0,0,0
+52821,48821,128,fr_obsidian_05,shattered obsidian 5,obsidiana estilhaçada 5,ground,1,0,0,110,0,0,0
+52822,48822,128,fr_obsidian_06,shattered obsidian 6,obsidiana estilhaçada 6,ground,1,0,0,110,0,0,0
+52823,48823,128,fr_obsidian_07,shattered obsidian 7,obsidiana estilhaçada 7,ground,1,0,0,110,0,0,0
+52824,48824,128,fr_obsidian_08,shattered obsidian 8,obsidiana estilhaçada 8,ground,1,0,0,110,0,0,0
+52825,48825,128,fr_obsidian_09,shattered obsidian 9,obsidiana estilhaçada 9,ground,1,0,0,110,0,0,0
+52826,48826,128,fr_obsidian_n,"shattered obsidian edge, north","borda de obsidiana estilhaçada, norte",border,0,8192,1,0,0,0,0
+52827,48827,128,fr_obsidian_e,"shattered obsidian edge, east","borda de obsidiana estilhaçada, leste",border,0,8192,1,0,0,0,0
+52828,48828,128,fr_obsidian_s,"shattered obsidian edge, south","borda de obsidiana estilhaçada, sul",border,0,8192,1,0,0,0,0
+52829,48829,128,fr_obsidian_w,"shattered obsidian edge, west","borda de obsidiana estilhaçada, oeste",border,0,8192,1,0,0,0,0
+52830,48830,128,fr_obsidian_cnw,"shattered obsidian edge, outer north-west","borda de obsidiana estilhaçada, ponta noroeste",border,0,8192,1,0,0,0,0
+52831,48831,128,fr_obsidian_cne,"shattered obsidian edge, outer north-east","borda de obsidiana estilhaçada, ponta nordeste",border,0,8192,1,0,0,0,0
+52832,48832,128,fr_obsidian_csw,"shattered obsidian edge, outer south-west","borda de obsidiana estilhaçada, ponta sudoeste",border,0,8192,1,0,0,0,0
+52833,48833,128,fr_obsidian_cse,"shattered obsidian edge, outer south-east","borda de obsidiana estilhaçada, ponta sudeste",border,0,8192,1,0,0,0,0
+52834,48834,128,fr_obsidian_dnw,"shattered obsidian edge, inner north-west","borda de obsidiana estilhaçada, canto noroeste",border,0,8192,1,0,0,0,0
+52835,48835,128,fr_obsidian_dne,"shattered obsidian edge, inner north-east","borda de obsidiana estilhaçada, canto nordeste",border,0,8192,1,0,0,0,0
+52836,48836,128,fr_obsidian_dse,"shattered obsidian edge, inner south-east","borda de obsidiana estilhaçada, canto sudeste",border,0,8192,1,0,0,0,0
+52837,48837,128,fr_obsidian_dsw,"shattered obsidian edge, inner south-west","borda de obsidiana estilhaçada, canto sudoeste",border,0,8192,1,0,0,0,0
+52838,48838,128,fr_hex_01,hexagon paving 1,calçada de hexágonos 1,ground,1,0,0,100,0,0,0
+52839,48839,128,fr_hex_02,hexagon paving 2,calçada de hexágonos 2,ground,1,0,0,100,0,0,0
+52840,48840,128,fr_hex_03,hexagon paving 3,calçada de hexágonos 3,ground,1,0,0,100,0,0,0
+52841,48841,128,fr_hex_04,hexagon paving 4,calçada de hexágonos 4,ground,1,0,0,100,0,0,0
+52842,48842,128,fr_hex_05,hexagon paving 5,calçada de hexágonos 5,ground,1,0,0,100,0,0,0
+52843,48843,128,fr_hex_06,hexagon paving 6,calçada de hexágonos 6,ground,1,0,0,100,0,0,0
+52844,48844,128,fr_hex_07,hexagon paving 7,calçada de hexágonos 7,ground,1,0,0,100,0,0,0
+52845,48845,128,fr_hex_08,hexagon paving 8,calçada de hexágonos 8,ground,1,0,0,100,0,0,0
+52846,48846,128,fr_hex_09,hexagon paving 9,calçada de hexágonos 9,ground,1,0,0,100,0,0,0
+52847,48847,128,fr_hex_10,hexagon paving 10,calçada de hexágonos 10,ground,1,0,0,100,0,0,0
+52848,48848,128,fr_hex_n,"hexagon paving edge, north","borda de calçada de hexágonos, norte",border,0,8192,1,0,0,0,0
+52849,48849,128,fr_hex_e,"hexagon paving edge, east","borda de calçada de hexágonos, leste",border,0,8192,1,0,0,0,0
+52850,48850,128,fr_hex_s,"hexagon paving edge, south","borda de calçada de hexágonos, sul",border,0,8192,1,0,0,0,0
+52851,48851,128,fr_hex_w,"hexagon paving edge, west","borda de calçada de hexágonos, oeste",border,0,8192,1,0,0,0,0
+52852,48852,128,fr_hex_cnw,"hexagon paving edge, outer north-west","borda de calçada de hexágonos, ponta noroeste",border,0,8192,1,0,0,0,0
+52853,48853,128,fr_hex_cne,"hexagon paving edge, outer north-east","borda de calçada de hexágonos, ponta nordeste",border,0,8192,1,0,0,0,0
+52854,48854,128,fr_hex_csw,"hexagon paving edge, outer south-west","borda de calçada de hexágonos, ponta sudoeste",border,0,8192,1,0,0,0,0
+52855,48855,128,fr_hex_cse,"hexagon paving edge, outer south-east","borda de calçada de hexágonos, ponta sudeste",border,0,8192,1,0,0,0,0
+52856,48856,128,fr_hex_dnw,"hexagon paving edge, inner north-west","borda de calçada de hexágonos, canto noroeste",border,0,8192,1,0,0,0,0
+52857,48857,128,fr_hex_dne,"hexagon paving edge, inner north-east","borda de calçada de hexágonos, canto nordeste",border,0,8192,1,0,0,0,0
+52858,48858,128,fr_hex_dse,"hexagon paving edge, inner south-east","borda de calçada de hexágonos, canto sudeste",border,0,8192,1,0,0,0,0
+52859,48859,128,fr_hex_dsw,"hexagon paving edge, inner south-west","borda de calçada de hexágonos, canto sudoeste",border,0,8192,1,0,0,0,0
+52860,48860,128,fr_cobble_01,old brown cobble 1,calçamento marrom antigo 1,ground,1,0,0,100,0,0,0
+52861,48861,128,fr_cobble_02,old brown cobble 2,calçamento marrom antigo 2,ground,1,0,0,100,0,0,0
+52862,48862,128,fr_cobble_03,old brown cobble 3,calçamento marrom antigo 3,ground,1,0,0,100,0,0,0
+52863,48863,128,fr_cobble_04,old brown cobble 4,calçamento marrom antigo 4,ground,1,0,0,100,0,0,0
+52864,48864,128,fr_cobble_05,old brown cobble 5,calçamento marrom antigo 5,ground,1,0,0,100,0,0,0
+52865,48865,128,fr_cobble_06,old brown cobble 6,calçamento marrom antigo 6,ground,1,0,0,100,0,0,0
+52866,48866,128,fr_cobble_07,old brown cobble 7,calçamento marrom antigo 7,ground,1,0,0,100,0,0,0
+52867,48867,128,fr_cobble_08,old brown cobble 8,calçamento marrom antigo 8,ground,1,0,0,100,0,0,0
+52868,48868,128,fr_cobble_09,old brown cobble 9,calçamento marrom antigo 9,ground,1,0,0,100,0,0,0
+52869,48869,128,fr_cobble_n,"old brown cobble edge, north","borda de calçamento marrom antigo, norte",border,0,8192,1,0,0,0,0
+52870,48870,128,fr_cobble_e,"old brown cobble edge, east","borda de calçamento marrom antigo, leste",border,0,8192,1,0,0,0,0
+52871,48871,128,fr_cobble_s,"old brown cobble edge, south","borda de calçamento marrom antigo, sul",border,0,8192,1,0,0,0,0
+52872,48872,128,fr_cobble_w,"old brown cobble edge, west","borda de calçamento marrom antigo, oeste",border,0,8192,1,0,0,0,0
+52873,48873,128,fr_cobble_cnw,"old brown cobble edge, outer north-west","borda de calçamento marrom antigo, ponta noroeste",border,0,8192,1,0,0,0,0
+52874,48874,128,fr_cobble_cne,"old brown cobble edge, outer north-east","borda de calçamento marrom antigo, ponta nordeste",border,0,8192,1,0,0,0,0
+52875,48875,128,fr_cobble_csw,"old brown cobble edge, outer south-west","borda de calçamento marrom antigo, ponta sudoeste",border,0,8192,1,0,0,0,0
+52876,48876,128,fr_cobble_cse,"old brown cobble edge, outer south-east","borda de calçamento marrom antigo, ponta sudeste",border,0,8192,1,0,0,0,0
+52877,48877,128,fr_cobble_dnw,"old brown cobble edge, inner north-west","borda de calçamento marrom antigo, canto noroeste",border,0,8192,1,0,0,0,0
+52878,48878,128,fr_cobble_dne,"old brown cobble edge, inner north-east","borda de calçamento marrom antigo, canto nordeste",border,0,8192,1,0,0,0,0
+52879,48879,128,fr_cobble_dse,"old brown cobble edge, inner south-east","borda de calçamento marrom antigo, canto sudeste",border,0,8192,1,0,0,0,0
+52880,48880,128,fr_cobble_dsw,"old brown cobble edge, inner south-west","borda de calçamento marrom antigo, canto sudoeste",border,0,8192,1,0,0,0,0
+52881,48881,128,fr_boulder_01,slate boulder floor 1,chão de pedras de ardósia 1,ground,1,0,0,120,0,0,0
+52882,48882,128,fr_boulder_02,slate boulder floor 2,chão de pedras de ardósia 2,ground,1,0,0,120,0,0,0
+52883,48883,128,fr_boulder_03,slate boulder floor 3,chão de pedras de ardósia 3,ground,1,0,0,120,0,0,0
+52884,48884,128,fr_boulder_04,slate boulder floor 4,chão de pedras de ardósia 4,ground,1,0,0,120,0,0,0
+52885,48885,128,fr_boulder_n,"slate boulder floor edge, north","borda de chão de pedras de ardósia, norte",border,0,8192,1,0,0,0,0
+52886,48886,128,fr_boulder_e,"slate boulder floor edge, east","borda de chão de pedras de ardósia, leste",border,0,8192,1,0,0,0,0
+52887,48887,128,fr_boulder_s,"slate boulder floor edge, south","borda de chão de pedras de ardósia, sul",border,0,8192,1,0,0,0,0
+52888,48888,128,fr_boulder_w,"slate boulder floor edge, west","borda de chão de pedras de ardósia, oeste",border,0,8192,1,0,0,0,0
+52889,48889,128,fr_boulder_cnw,"slate boulder floor edge, outer north-west","borda de chão de pedras de ardósia, ponta noroeste",border,0,8192,1,0,0,0,0
+52890,48890,128,fr_boulder_cne,"slate boulder floor edge, outer north-east","borda de chão de pedras de ardósia, ponta nordeste",border,0,8192,1,0,0,0,0
+52891,48891,128,fr_boulder_csw,"slate boulder floor edge, outer south-west","borda de chão de pedras de ardósia, ponta sudoeste",border,0,8192,1,0,0,0,0
+52892,48892,128,fr_boulder_cse,"slate boulder floor edge, outer south-east","borda de chão de pedras de ardósia, ponta sudeste",border,0,8192,1,0,0,0,0
+52893,48893,128,fr_boulder_dnw,"slate boulder floor edge, inner north-west","borda de chão de pedras de ardósia, canto noroeste",border,0,8192,1,0,0,0,0
+52894,48894,128,fr_boulder_dne,"slate boulder floor edge, inner north-east","borda de chão de pedras de ardósia, canto nordeste",border,0,8192,1,0,0,0,0
+52895,48895,128,fr_boulder_dse,"slate boulder floor edge, inner south-east","borda de chão de pedras de ardósia, canto sudeste",border,0,8192,1,0,0,0,0
+52896,48896,128,fr_boulder_dsw,"slate boulder floor edge, inner south-west","borda de chão de pedras de ardósia, canto sudoeste",border,0,8192,1,0,0,0,0
+52897,48897,128,fr_dry_01,dry cracked earth 1,terra seca rachada 1,ground,1,0,0,120,0,0,0
+52898,48898,128,fr_dry_02,dry cracked earth 2,terra seca rachada 2,ground,1,0,0,120,0,0,0
+52899,48899,128,fr_dry_03,dry cracked earth 3,terra seca rachada 3,ground,1,0,0,120,0,0,0
+52900,48900,128,fr_dry_04,dry cracked earth 4,terra seca rachada 4,ground,1,0,0,120,0,0,0
+52901,48901,128,fr_dry_n,"dry cracked earth edge, north","borda de terra seca rachada, norte",border,0,8192,1,0,0,0,0
+52902,48902,128,fr_dry_e,"dry cracked earth edge, east","borda de terra seca rachada, leste",border,0,8192,1,0,0,0,0
+52903,48903,128,fr_dry_s,"dry cracked earth edge, south","borda de terra seca rachada, sul",border,0,8192,1,0,0,0,0
+52904,48904,128,fr_dry_w,"dry cracked earth edge, west","borda de terra seca rachada, oeste",border,0,8192,1,0,0,0,0
+52905,48905,128,fr_dry_cnw,"dry cracked earth edge, outer north-west","borda de terra seca rachada, ponta noroeste",border,0,8192,1,0,0,0,0
+52906,48906,128,fr_dry_cne,"dry cracked earth edge, outer north-east","borda de terra seca rachada, ponta nordeste",border,0,8192,1,0,0,0,0
+52907,48907,128,fr_dry_csw,"dry cracked earth edge, outer south-west","borda de terra seca rachada, ponta sudoeste",border,0,8192,1,0,0,0,0
+52908,48908,128,fr_dry_cse,"dry cracked earth edge, outer south-east","borda de terra seca rachada, ponta sudeste",border,0,8192,1,0,0,0,0
+52909,48909,128,fr_dry_dnw,"dry cracked earth edge, inner north-west","borda de terra seca rachada, canto noroeste",border,0,8192,1,0,0,0,0
+52910,48910,128,fr_dry_dne,"dry cracked earth edge, inner north-east","borda de terra seca rachada, canto nordeste",border,0,8192,1,0,0,0,0
+52911,48911,128,fr_dry_dse,"dry cracked earth edge, inner south-east","borda de terra seca rachada, canto sudeste",border,0,8192,1,0,0,0,0
+52912,48912,128,fr_dry_dsw,"dry cracked earth edge, inner south-west","borda de terra seca rachada, canto sudoeste",border,0,8192,1,0,0,0,0
+52913,48913,128,fr_root_01,tangled root floor,chão de raízes,ground,1,0,0,130,0,0,0
+52914,48914,128,fr_root_rim_01,root floor rim 1,beira do chão de raízes 1,border,0,8192,1,0,0,0,0
+52915,48915,128,fr_root_rim_02,root floor rim 2,beira do chão de raízes 2,border,0,8192,1,0,0,0,0
+52916,48916,128,fr_root_rim_03,root floor rim 3,beira do chão de raízes 3,border,0,8192,1,0,0,0,0
+52917,48917,128,fr_root_rim_04,root floor rim 4,beira do chão de raízes 4,border,0,8192,1,0,0,0,0
+52918,48918,128,fr_root_rim_05,root floor rim 5,beira do chão de raízes 5,border,0,8192,1,0,0,0,0
+52919,48919,128,fr_root_rim_06,root floor rim 6,beira do chão de raízes 6,border,0,8192,1,0,0,0,0
+52920,48920,128,fr_root_rim_07,root floor rim 7,beira do chão de raízes 7,border,0,8192,1,0,0,0,0
+52921,48921,128,fr_root_rim_08,root floor rim 8,beira do chão de raízes 8,border,0,8192,1,0,0,0,0
+52922,48922,128,fr_root_rim_09,root floor rim 9,beira do chão de raízes 9,border,0,8192,1,0,0,0,0
+52923,48923,128,fr_root_rim_10,root floor rim 10,beira do chão de raízes 10,border,0,8192,1,0,0,0,0
+52924,48924,128,fr_root_rim_11,root floor rim 11,beira do chão de raízes 11,border,0,8192,1,0,0,0,0
+52925,48925,128,fr_root_rim_12,root floor rim 12,beira do chão de raízes 12,border,0,8192,1,0,0,0,0
+52926,48926,128,fr_rubble_v,"rough cobble wall, facing east","parede de pedra bruta, de norte a sul",tall,0,8199,2,0,0,0,0
+52927,48927,128,fr_rubble_h,"rough cobble wall, facing south","parede de pedra bruta, de leste a oeste",tall,0,8199,2,0,0,0,0
+52928,48928,128,fr_rubble_pole,"rough cobble wall, pillar","parede de pedra bruta, pilar",tall,0,8199,2,0,0,0,0
+52929,48929,128,fr_rubble_corner,"rough cobble wall, corner","parede de pedra bruta, canto",tall,0,8199,2,0,0,0,0
+52930,48930,128,fr_rubble_window_v,"rough cobble wall, window facing east","parede de pedra bruta, janela, de norte a sul",tall,0,8199,2,0,0,0,0
+52931,48931,128,fr_rubble_window_h,"rough cobble wall, window facing south","parede de pedra bruta, janela, de leste a oeste",tall,0,8199,2,0,0,0,0
+52932,48932,128,fr_rubble_arch_v,"rough cobble wall, archway facing east","parede de pedra bruta, arco, de norte a sul",top,0,8192,3,0,0,0,0
+52933,48933,128,fr_rubble_arch_h,"rough cobble wall, archway facing south","parede de pedra bruta, arco, de leste a oeste",top,0,8192,3,0,0,0,0
+52934,48934,128,fr_rubble_ruin_1,"rough cobble wall, ruined end 1","parede de pedra bruta, ponta em ruínas 1",tall,0,8199,2,0,0,0,0
+52935,48935,128,fr_rubble_ruin_2,"rough cobble wall, ruined end 2","parede de pedra bruta, ponta em ruínas 2",tall,0,8199,2,0,0,0,0
+52936,48936,128,fr_rubble_ruin_3,"rough cobble wall, ruined end 3","parede de pedra bruta, ponta em ruínas 3",tall,0,8199,2,0,0,0,0
+52937,48937,128,fr_rubble_ruin_4,"rough cobble wall, ruined end 4","parede de pedra bruta, ponta em ruínas 4",tall,0,8199,2,0,0,0,0
+52938,48938,128,fr_rubble_ruin_5,"rough cobble wall, ruined end 5","parede de pedra bruta, ponta em ruínas 5",tall,0,8199,2,0,0,0,0
+52939,48939,128,fr_rubble_ruin_6,"rough cobble wall, ruined end 6","parede de pedra bruta, ponta em ruínas 6",tall,0,8199,2,0,0,0,0
+52940,48940,128,fr_rubble_ruin_7,"rough cobble wall, ruined end 7","parede de pedra bruta, ponta em ruínas 7",tall,0,8199,2,0,0,0,0
+52941,48941,128,fr_keep_v,"round block wall, facing east","parede de blocos arredondados, de norte a sul",tall,0,8199,2,0,0,0,0
+52942,48942,128,fr_keep_h,"round block wall, facing south","parede de blocos arredondados, de leste a oeste",tall,0,8199,2,0,0,0,0
+52943,48943,128,fr_keep_pole,"round block wall, pillar","parede de blocos arredondados, pilar",tall,0,8199,2,0,0,0,0
+52944,48944,128,fr_keep_corner,"round block wall, corner","parede de blocos arredondados, canto",tall,0,8199,2,0,0,0,0
+52945,48945,128,fr_keep_low_v,"round block wall, low, facing east","parede de blocos arredondados, baixa, de norte a sul",solid,0,5,0,0,0,0,0
+52946,48946,128,fr_keep_low_h,"round block wall, low, facing south","parede de blocos arredondados, baixa, de leste a oeste",solid,0,5,0,0,0,0,0
+52947,48947,128,fr_keep_low_pole,"round block wall, low pillar","parede de blocos arredondados, pilar baixo",solid,0,5,0,0,0,0,0
+52948,48948,128,fr_keep_low_corner,"round block wall, low corner","parede de blocos arredondados, canto baixo",solid,0,5,0,0,0,0,0
+52949,48949,128,fr_keep_window_v,"round block wall, window facing east","parede de blocos arredondados, janela, de norte a sul",tall,0,8199,2,0,0,0,0
+52950,48950,128,fr_keep_window_h,"round block wall, window facing south","parede de blocos arredondados, janela, de leste a oeste",tall,0,8199,2,0,0,0,0
+52951,48951,128,fr_slab_v,"pale slab wall, facing east","parede de lajes claras, de norte a sul",tall,0,8199,2,0,0,0,0
+52952,48952,128,fr_slab_h,"pale slab wall, facing south","parede de lajes claras, de leste a oeste",tall,0,8199,2,0,0,0,0
+52953,48953,128,fr_slab_pole,"pale slab wall, pillar","parede de lajes claras, pilar",tall,0,8199,2,0,0,0,0
+52954,48954,128,fr_slab_corner,"pale slab wall, corner","parede de lajes claras, canto",tall,0,8199,2,0,0,0,0
+52955,48955,128,fr_slab_slit_v,"pale slab wall, arrow slit facing east","parede de lajes claras, seteira, de norte a sul",tall,0,8199,2,0,0,0,0
+52956,48956,128,fr_slab_slit_h,"pale slab wall, arrow slit facing south","parede de lajes claras, seteira, de leste a oeste",tall,0,8199,2,0,0,0,0
+52957,48957,128,fr_ice_v,"ice crystal wall, facing east","parede de cristal de gelo, de norte a sul",tall,0,8199,2,0,0,0,0
+52958,48958,128,fr_ice_h,"ice crystal wall, facing south","parede de cristal de gelo, de leste a oeste",tall,0,8199,2,0,0,0,0
+52959,48959,128,fr_ice_pole,"ice crystal wall, pillar","parede de cristal de gelo, pilar",tall,0,8199,2,0,0,0,0
+52960,48960,128,fr_ice_corner,"ice crystal wall, corner","parede de cristal de gelo, canto",tall,0,8199,2,0,0,0,0
+52961,48961,128,fr_plaster_v,"grey plaster wall, facing east","parede de reboco cinza, de norte a sul",tall,0,8199,2,0,0,0,0
+52962,48962,128,fr_plaster_h,"grey plaster wall, facing south","parede de reboco cinza, de leste a oeste",tall,0,8199,2,0,0,0,0
+52963,48963,128,fr_plaster_pole,"grey plaster wall, pillar","parede de reboco cinza, pilar",tall,0,8199,2,0,0,0,0
+52964,48964,128,fr_plaster_corner,"grey plaster wall, corner","parede de reboco cinza, canto",tall,0,8199,2,0,0,0,0
+52965,48965,128,fr_plaster_cracked_v,"grey plaster wall, cracked, facing east","parede de reboco cinza, rachada, de norte a sul",tall,0,8199,2,0,0,0,0
+52966,48966,128,fr_plaster_cracked_h,"grey plaster wall, cracked, facing south","parede de reboco cinza, rachada, de leste a oeste",tall,0,8199,2,0,0,0,0
+52967,48967,128,fr_plaster_window_v,"grey plaster wall, window facing east","parede de reboco cinza, janela, de norte a sul",tall,0,8199,2,0,0,0,0
+52968,48968,128,fr_plaster_window_h,"grey plaster wall, window facing south","parede de reboco cinza, janela, de leste a oeste",tall,0,8199,2,0,0,0,0
+52969,48969,128,fr_plaster_hole_v,"grey plaster wall, hole facing east","parede de reboco cinza, buraco, de norte a sul",tall,0,8199,2,0,0,0,0
+52970,48970,128,fr_plaster_hole_h,"grey plaster wall, hole facing south","parede de reboco cinza, buraco, de leste a oeste",tall,0,8199,2,0,0,0,0
+52971,48971,128,fr_plaster_breach_v,"grey plaster wall, breach facing east","parede de reboco cinza, brecha, de norte a sul",tall,0,8199,2,0,0,0,0
+52972,48972,128,fr_log_v,"log wall, facing east","parede de troncos, de norte a sul",tall,0,8199,2,0,0,0,0
+52973,48973,128,fr_log_h,"log wall, facing south","parede de troncos, de leste a oeste",tall,0,8199,2,0,0,0,0
+52974,48974,128,fr_log_pole,"log wall, pillar","parede de troncos, pilar",tall,0,8199,2,0,0,0,0
+52975,48975,128,fr_log_corner,"log wall, corner","parede de troncos, canto",tall,0,8199,2,0,0,0,0
+52976,48976,128,fr_vinecliff_01,overgrown sand cliff 1,penhasco de areia com vinhas 1,tall,0,8199,2,0,0,0,0
+52977,48977,128,fr_vinecliff_02,overgrown sand cliff 2,penhasco de areia com vinhas 2,tall,0,8199,2,0,0,0,0
+52978,48978,128,fr_vinecliff_03,overgrown sand cliff 3,penhasco de areia com vinhas 3,tall,0,8199,2,0,0,0,0
+52979,48979,128,fr_vinecliff_04,overgrown sand cliff 4,penhasco de areia com vinhas 4,tall,0,8199,2,0,0,0,0
+52980,48980,128,fr_vinecliff_05,overgrown sand cliff 5,penhasco de areia com vinhas 5,tall,0,8199,2,0,0,0,0
+52981,48981,128,fr_vinecliff_06,overgrown sand cliff 6,penhasco de areia com vinhas 6,tall,0,8199,2,0,0,0,0
+52982,48982,128,fr_vinecliff_07,overgrown sand cliff 7,penhasco de areia com vinhas 7,tall,0,8199,2,0,0,0,0
+52983,48983,128,fr_vinecliff_08,overgrown sand cliff 8,penhasco de areia com vinhas 8,tall,0,8199,2,0,0,0,0
+52984,48984,128,fr_vinecliff_09,overgrown sand cliff 9,penhasco de areia com vinhas 9,tall,0,8199,2,0,0,0,0
+52985,48985,128,fr_vinecliff_10,overgrown sand cliff 10,penhasco de areia com vinhas 10,tall,0,8199,2,0,0,0,0
+52986,48986,128,fr_redcliff_01,red cobble cliff 1,penhasco de pedra vermelha 1,tall,0,8199,2,0,0,0,0
+52987,48987,128,fr_redcliff_02,red cobble cliff 2,penhasco de pedra vermelha 2,tall,0,8199,2,0,0,0,0
+52988,48988,128,fr_redcliff_03,red cobble cliff 3,penhasco de pedra vermelha 3,tall,0,8199,2,0,0,0,0
+52989,48989,128,fr_redcliff_04,red cobble cliff 4,penhasco de pedra vermelha 4,tall,0,8199,2,0,0,0,0
+52990,48990,128,fr_redcliff_05,red cobble cliff 5,penhasco de pedra vermelha 5,tall,0,8199,2,0,0,0,0
+52991,48991,128,fr_tree_dark_01,dark forest tree 1,árvore da mata escura 1,tall,0,8199,2,0,0,0,0
+52992,48992,128,fr_tree_dark_02,dark forest tree 2,árvore da mata escura 2,tall,0,8199,2,0,0,0,0
+52993,48993,128,fr_tree_dark_03,dark forest tree 3,árvore da mata escura 3,tall,0,8199,2,0,0,0,0
+52994,48994,128,fr_tree_dark_04,dark forest tree 4,árvore da mata escura 4,tall,0,8199,2,0,0,0,0
+52995,48995,128,fr_tree_leaf_01,round leaf tree 1,árvore de copa redonda 1,tall,0,8199,2,0,0,0,0
+52996,48996,128,fr_tree_leaf_02,round leaf tree 2,árvore de copa redonda 2,tall,0,8199,2,0,0,0,0
+52997,48997,128,fr_tree_leaf_03,round leaf tree 3,árvore de copa redonda 3,tall,0,8199,2,0,0,0,0
+52998,48998,128,fr_tree_leaf_04,round leaf tree 4,árvore de copa redonda 4,tall,0,8199,2,0,0,0,0
+52999,48999,128,fr_weeds_01,dark water weeds 1,plantas de água escura 1,decor,0,0,0,0,0,0,0
+53000,49000,128,fr_weeds_02,dark water weeds 2,plantas de água escura 2,decor,0,0,0,0,0,0,0
+53001,49001,128,fr_weeds_03,dark water weeds 3,plantas de água escura 3,decor,0,0,0,0,0,0,0
+53002,49002,128,fr_weeds_04,dark water weeds 4,plantas de água escura 4,decor,0,0,0,0,0,0,0
+53003,49003,128,fr_weeds_05,dark water weeds 5,plantas de água escura 5,decor,0,0,0,0,0,0,0
+53004,49004,128,fr_weeds_06,dark water weeds 6,plantas de água escura 6,decor,0,0,0,0,0,0,0
+53005,49005,128,fr_weeds_07,dark water weeds 7,plantas de água escura 7,decor,0,0,0,0,0,0,0
+53006,49006,128,fr_shrooms_01,forest floor growth 1,cogumelos e flores da mata 1,decor,0,0,0,0,0,0,0
+53007,49007,128,fr_shrooms_02,forest floor growth 2,cogumelos e flores da mata 2,decor,0,0,0,0,0,0,0
+53008,49008,128,fr_shrooms_03,forest floor growth 3,cogumelos e flores da mata 3,decor,0,0,0,0,0,0,0
+53009,49009,128,fr_shrooms_04,forest floor growth 4,cogumelos e flores da mata 4,decor,0,0,0,0,0,0,0
+53010,49010,128,fr_shrooms_05,forest floor growth 5,cogumelos e flores da mata 5,decor,0,0,0,0,0,0,0
+53011,49011,128,fr_stone_01,mossy stone 1,pedra com musgo 1,solid,0,5,0,0,0,0,0
+53012,49012,128,fr_stone_02,mossy stone 2,pedra com musgo 2,solid,0,5,0,0,0,0,0
+53013,49013,128,fr_stone_03,mossy stone 3,pedra com musgo 3,solid,0,5,0,0,0,0,0
+53014,49014,128,fr_stone_04,mossy stone 4,pedra com musgo 4,solid,0,5,0,0,0,0,0
+53015,49015,128,fr_stone_05,mossy stone 5,pedra com musgo 5,solid,0,5,0,0,0,0,0
+53016,49016,128,fr_stone_06,mossy stone 6,pedra com musgo 6,solid,0,5,0,0,0,0,0
+53017,49017,128,fr_stone_07,mossy stone 7,pedra com musgo 7,solid,0,5,0,0,0,0,0
+53018,49018,128,fr_stone_08,mossy stone 8,pedra com musgo 8,solid,0,5,0,0,0,0,0
+53019,49019,128,fr_stone_09,mossy stone 9,pedra com musgo 9,solid,0,5,0,0,0,0,0
+53020,49020,128,fr_stone_10,mossy stone 10,pedra com musgo 10,solid,0,5,0,0,0,0,0
+53021,49021,128,fr_stone_11,mossy stone 11,pedra com musgo 11,solid,0,5,0,0,0,0,0
+53022,49022,128,fr_rock_01,dark stone 1,pedra escura 1,solid,0,5,0,0,0,0,0
+53023,49023,128,fr_rock_02,dark stone 2,pedra escura 2,solid,0,5,0,0,0,0,0
+53024,49024,128,fr_rock_03,dark stone 3,pedra escura 3,solid,0,5,0,0,0,0,0
+53025,49025,128,fr_rock_04,dark stone 4,pedra escura 4,solid,0,5,0,0,0,0,0
+53026,49026,128,fr_rock_05,dark stone 5,pedra escura 5,solid,0,5,0,0,0,0,0
+53027,49027,128,fr_runestone_01,blue rune stone 1,pedra rúnica azul 1,solid,0,5,0,0,2,23,0
+53028,49028,128,fr_runestone_02,blue rune stone 2,pedra rúnica azul 2,solid,0,5,0,0,2,23,0
+53029,49029,128,fr_boneangel_01,winged skeleton statue 1,estátua de esqueleto alado 1,tall,0,8199,2,0,0,0,0
+53030,49030,128,fr_boneangel_02,winged skeleton statue 2,estátua de esqueleto alado 2,tall,0,8199,2,0,0,0,0
+53031,49031,128,fr_knight_01,fallen knight statue 1,estátua de cavaleiro 1,tall,0,8199,2,0,0,0,0
+53032,49032,128,fr_knight_02,fallen knight statue 2,estátua de cavaleiro 2,tall,0,8199,2,0,0,0,0
+53033,49033,128,fr_pillar_red_stub,broken red crystal pillar,pilar de cristal vermelho partido,solid,0,5,0,0,0,0,0
+53034,49034,128,fr_pillar_red_cut,chipped red crystal pillar,pilar de cristal vermelho lascado,tall,0,8199,2,0,2,180,0
+53035,49035,128,fr_pillar_red_01,red crystal pillar 1,pilar de cristal vermelho 1,tall,0,8199,2,0,4,180,0
+53036,49036,128,fr_pillar_red_02,red crystal pillar 2,pilar de cristal vermelho 2,tall,0,8199,2,0,4,180,0
+53037,49037,128,fr_pillar_red_03,red crystal pillar 3,pilar de cristal vermelho 3,tall,0,8199,2,0,4,180,0
+53038,49038,128,fr_pillar_blue_stub,broken blue crystal pillar,pilar de cristal azul partido,solid,0,5,0,0,0,0,0
+53039,49039,128,fr_pillar_blue_01,blue crystal pillar 1,pilar de cristal azul 1,tall,0,8199,2,0,4,23,0
+53040,49040,128,fr_pillar_blue_02,blue crystal pillar 2,pilar de cristal azul 2,tall,0,8199,2,0,4,23,0
+53041,49041,128,fr_pillar_blue_03,blue crystal pillar 3,pilar de cristal azul 3,tall,0,8199,2,0,4,23,0
+53042,49042,128,fr_pillar_blue_04,blue crystal pillar 4,pilar de cristal azul 4,tall,0,8199,2,0,4,23,0
+53043,49043,128,fr_cradle_red,red crystal cradle,berço de cristal vermelho,solid,0,5,0,0,4,180,0
+53044,49044,128,fr_cradle_blue,blue crystal cradle,berço de cristal azul,solid,0,5,0,0,4,23,0
+53045,49045,128,fr_gem_red,great red gem,grande gema vermelha,solid,0,5,0,0,5,180,0
+53046,49046,128,fr_gem_blue,great blue gem,grande gema azul,solid,0,5,0,0,5,23,0
+53047,49047,128,fr_barrel_01,alchemy barrel 1,barril de alquimia 1,solid,0,5,0,0,0,0,0
+53048,49048,128,fr_barrel_02,alchemy barrel 2,barril de alquimia 2,solid,0,5,0,0,0,0,0
+53049,49049,128,fr_barrel_03,alchemy barrel 3,barril de alquimia 3,solid,0,5,0,0,0,0,0
+53050,49050,128,fr_barrel_04,alchemy barrel 4,barril de alquimia 4,solid,0,5,0,0,0,0,0
+53051,49051,128,fr_barrel_05,alchemy barrel 5,barril de alquimia 5,solid,0,5,0,0,0,0,0
+53052,49052,128,fr_barrel_06,alchemy barrel 6,barril de alquimia 6,solid,0,5,0,0,0,0,0
+53053,49053,128,fr_barrel_07,alchemy barrel 7,barril de alquimia 7,solid,0,5,0,0,0,0,0
+53054,49054,128,fr_rockpile_01,heap of round rocks 1,monte de pedras redondas 1,solid,0,5,0,0,0,0,0
+53055,49055,128,fr_rockpile_02,heap of round rocks 2,monte de pedras redondas 2,solid,0,5,0,0,0,0,0
+53056,49056,128,fr_bigrock_01,great boulder 1,rochedo 1,solid,0,5,0,0,0,0,0
+53057,49057,128,fr_bigrock_02,great boulder 2,rochedo 2,solid,0,5,0,0,0,0,0
+53058,49058,128,fr_deadtrunk,dead trunk,tronco morto,solid,0,5,0,0,0,0,0
+53059,49059,128,fr_cask_01,steel cask 1,tonel de aço 1,solid,0,5,0,0,0,0,0
+53060,49060,128,fr_cask_02,steel cask 2,tonel de aço 2,solid,0,5,0,0,0,0,0
+53061,49061,128,fr_cask_03,steel cask 3,tonel de aço 3,solid,0,5,0,0,0,0,0
+53062,49062,128,fr_cask_04,steel cask 4,tonel de aço 4,solid,0,5,0,0,0,0,0
+53063,49063,128,fr_spined_sword,spined sword,espada de espinhos,pickup,0,96,0,0,0,0,4200
+53064,49064,128,fr_wave_blade,wave blade,lâmina ondulada,pickup,0,96,0,0,0,0,2400
+53065,49065,128,fr_thorn_sword,thorn sword,espada de espinheiro,pickup,0,96,0,0,0,0,3800
+53066,49066,128,fr_pulse_sword,blood pulse sword,espada do pulso de sangue,pickup,0,16777312,0,0,0,0,4500
+53067,49067,128,fr_spark_sword,blue spark sword,espada da faísca azul,pickup,0,16777312,0,0,0,0,4500
+53068,49068,128,fr_flame_sword,flame tongue sword,espada língua de fogo,pickup,0,96,0,0,0,0,4000
+53069,49069,128,fr_winged_axe,winged axe,machado alado,pickup,0,96,0,0,0,0,6200
+53070,49070,128,fr_twin_axe,dark twin axe,machado duplo sombrio,pickup,0,96,0,0,0,0,7000
+53071,49071,128,fr_hooked_axe,hooked black axe,machado negro de gancho,pickup,0,96,0,0,0,0,5600
+53072,49072,128,fr_violet_mace,violet mace,maça violeta,pickup,0,96,0,0,0,0,5200
+53073,49073,128,fr_flame_wand,blue flame wand,varinha da chama azul,pickup,0,16777312,0,0,0,0,1900
+53074,49074,128,fr_bone_bow,wrapped bone bow,arco de osso enfaixado,pickup,0,96,0,0,0,0,3100
+53075,49075,128,fr_fire_shield,living fire shield,escudo de fogo vivo,pickup,0,16777312,0,0,0,0,6000
+53076,49076,128,fr_ram_helm,ram horn helm,elmo de chifres de carneiro,pickup,0,96,0,0,0,0,4600
+53077,49077,128,fr_bone_cuirass,bone cuirass,couraça de ossos,pickup,0,96,0,0,0,0,11000
+53078,49078,128,fr_black_robe,black night robe,manto da noite negra,pickup,0,96,0,0,0,0,2600
+53079,49079,128,fr_bat_potion,bat wing potion,poção de asa de morcego,pickup,0,96,0,0,0,0,180
+53080,49080,128,fr_serpent_red,red serpent flask,frasco da serpente vermelha,pickup,0,96,0,0,0,0,210
+53081,49081,128,fr_serpent_violet,violet serpent flask,frasco da serpente violeta,pickup,0,96,0,0,0,0,210
+53082,49082,128,fr_tablet_earth,earth tablet,tábua da terra,pickup,0,96,0,0,0,0,300
+53083,49083,128,fr_tablet_fire,fire tablet,tábua do fogo,pickup,0,96,0,0,0,0,300
+53084,49084,128,fr_tablet_ice,ice tablet,tábua do gelo,pickup,0,96,0,0,0,0,300
+53085,49085,128,fr_tablet_energy,energy tablet,tábua da energia,pickup,0,96,0,0,0,0,300
