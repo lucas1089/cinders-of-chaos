@@ -330,6 +330,8 @@ server/
                                       "Shop items that share a look"; tools/shop_item_look_patch_test.py)
   src-patches/0119-inbox-without-a-locker.patch   engine: an item leaves the inbox of a character that opened no depot
                                       locker (see "The inbox without a locker"; tools/inbox_move_patch_test.py)
+  src-patches/0120-private-creatures.patch   engine: an NPC or a standing monster that only chosen players see
+                                      (see "Private creatures (O1354)"; tools/private_creatures_patch_test.py)
     remote_cmd.lua    remote_cmd_core.lua    remote_cmd_config.lua  (remote admin commands by file, see "Remote admin commands")
     spectate.lua      spectate_core.lua      spectate_config.lua    (the admin app's live view of a character, see "Live spectator")
     helpai.lua  helpai_core.lua  helpai_config.lua (Ember answers questions in the Help channel through the sidecar
@@ -16474,6 +16476,43 @@ joins them, and when the pile it found lies past the backpack's nominal size (mo
 two places keep the old behaviour: `death_keep.lua` `DK.restore` (flags 0, at the login: what death kept stays in the inbox) and
 `cards.lua` (a thing inside an old deck that lies in the inbox).
 Test: `tools/inbox_move_patch_test.py` (`SRC_TREE=DIR` runs the real function, job live-pair), `tests/stash_test.lua`.
+
+## Private creatures (O1354) (`src-patches/0120-private-creatures.patch`, `data/lib/chaos_private_creatures.lua`)
+
+An NPC or a standing monster that only chosen players see, on the shared map and without a copied room: a quest giver of one step, a
+figure of a scene, a boss that talks before its fight. Every other player sees nothing, hears nothing and walks through its tile.
+Staff always sees it. **No system uses it yet**, so a server with the patch plays as before.
+
+```lua
+local P = dofile("data/lib/chaos_private_creatures.lua")
+local npc, private = P.npc("Archivist", position, {player}, "none")   -- nil on an engine without the patch
+local boss = P.monster("Name", position, {player, guid})              -- never placed in public
+P.show(npc, friend)   P.hide(npc, friend)                              -- they see it appear or leave at once
+```
+
+- **Viewers** are players or character guids, at most 64, so a viewer who logs in again still sees it. An empty table means staff only.
+  In Lua: `Game.createPrivateNpc`, `Game.createPrivateMonster`, `creature:getViewers()`, `setViewers(list)`, `addViewer(one)`,
+  `removeViewer(one)`. A creature is private from before its placement until it is removed. `setViewers` on any other creature is false.
+- **`without`** says what `P.npc` does on an engine without the patch: `"none"` places nothing and answers nil, `"public"` places it for all.
+- **Keep the id.** `Game.getSpectators`, `Tile:getCreatures`, `getTopCreature`, `getBottomCreature`, `getCreatureCount` and a search by name
+  leave it out. `Tile:getThing` still counts it. The script that placed it removes it by its id. The spawn event of the monsters does not
+  run for it: no elite, no scaling, no loot.
+- **The NPC** hears, answers and trades with its viewers only. When one is removed, its follow and its shop window end.
+
+**Limit, on purpose: no fight.** Nobody can attack, push, heal or curse it, and it has no target, no summon, no master and no corpse. Hit
+effects, damage numbers, fields, corpses and loot lie on the shared tile, where everybody sees and takes them, and 91 of our script files pick
+their creatures by area or tile. So the fight of a quest boss still needs its own room. The figure may stand on the map before it.
+
+What the engine had to learn:
+- Packets: appear, move, turn, speech, health, speed, type and removal go only to who sees it. A stranger's client never gets its id.
+- Tile indexes: what the server sends already left out an unseen creature (`getClientIndexOfCreature`, `getStackposOfItem`). What a client sends
+  did not: the item under an unseen creature could not be used, because the server counted the creature. `Tile::getServerIndex` translates it.
+- A player of staff who loses the access while a private creature is on the screen keeps its picture until the tile is sent again.
+
+Needs a server update with a new engine build. Not yet seen in a running game.
+Tests: `tools/private_creatures_patch_test.py` (two clients replayed, one that holds the creature and one that does not), with `SRC_TREE=DIR`
+also `tools/private_creatures_world_test.cpp` on the whole engine (job live-pair, about three minutes: real map, packets, combat and Lua
+functions), `tools/chaosviewers_test.cpp`, `tests/private_creatures_test.lua`.
 
 ## Forge loot (O1084) (`forge_loot.lua`, `forge_loot_core.lua`, `forge_loot_config.lua`)
 
