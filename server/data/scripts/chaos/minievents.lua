@@ -2,7 +2,7 @@
 -- known hour always has something to join. Engine glue; pure logic in minievents_core.lua, numbers in
 -- minievents_config.lua, tests in tests/minievents_test.lua. Overview: server/README.md "Scheduled mini-events (O829)".
 --
--- Kinds (each reuses existing content and places; nothing is built, no map tile added):
+-- Kinds (the first five reuse existing content and places; no map tile is added):
 --   emberrush   Ember Rush: a swarm of treasure goblins (ChaosTreasureGoblin.spawn, flagged minievent: no hoard of their
 --               own) in the hunt of one level band in turn; hits and kills score, the reward is shared by score
 --   champion    Champion Hunt: a legendary champion (ChaosApplyTier) in the hunt of every band; damage scores, the party
@@ -13,6 +13,8 @@
 --               Marches); kills between the joined count, a lethal hit between two joined knocks out instead of killing.
 --               It enables no fight: outside a PvP place the engine and the places' own rules forbid it as before.
 --   surge       Profession Surge: double profession experience for everyone (professions.lua asks profXpMult); no reward
+--   survival, safetiles, firerain   Soot Swarm, Safe Ground, Fire Rain (O1349): games in a small arena where only the
+--               place a player stands on decides; the room, the way in and out and the games are miniarena.lua
 -- Phases: announce (10 and 1 minutes before: broadcast + toast "worldevent") -> open (join window) -> running -> reward
 -- -> closed. A slot that finds an invasion or a world boss running is skipped (announced).
 -- Joining: walking into the event's place (Ember Rush, Champion Hunt), the first gather (Gathering Race), or the
@@ -201,7 +203,14 @@ local function describe(ev)
 end
 
 -- ======================================================================== client
-local function hudExtra(ev)
+local function isArena(ev)
+	return (C().kinds[ev.kind] or {}).arena ~= nil
+end
+
+local function hudExtra(ev, guid)
+	if isArena(ev) and V.run and ChaosMiniArena then
+		return ChaosMiniArena.hud(V.run, guid)
+	end
 	local extra = {}
 	if ev.kind == "emberrush" or ev.kind == "gathering" or ev.kind == "ffa" then
 		extra.place = placeText(ev)
@@ -219,11 +228,11 @@ end
 local function sendHud(player, ev, phase)
 	local book = V.run and V.run.ev.key == ev.key and V.run.book or nil
 	Chaos.send(player, OPCODE, "mini", M.hud(C(), ev, phase, now(), book, player:getGuid(),
-		Chaos.placeNames(player, hudExtra(ev), {place = true})))
+		Chaos.placeNames(player, hudExtra(ev, player:getGuid()), {place = true})))
 end
 
 local function broadcastHud(ev, phase)
-	local minLevel = C().minLevel or 0
+	local minLevel = M.hudLevel(C(), ev.kind)
 	for _, p in ipairs(Game.getPlayers()) do
 		if p:getLevel() >= minLevel then
 			sendHud(p, ev, phase)
@@ -274,10 +283,24 @@ function V.join(player, why)
 	if Chaos.isTester and Chaos.isTester(player) and not (ChaosTesters and ChaosTesters.closed and ChaosTesters.closed()) then
 		return false, "The mini-events are the players': the testers stay out of them."
 	end
+	local arena = isArena(run.ev)
+	if arena then
+		if run.phase ~= "open" then
+			return false, "This mini-event has started: its arena is closed."
+		end
+		local inside, no = ChaosMiniArena.enter(player, run)
+		if not inside then
+			return false, no
+		end
+	end
 	local e, isNew = M.join(run.book, {guid = player:getGuid(), name = player:getName(), level = player:getLevel(),
 		staff = isStaffPlayer(player)}, now())
 	if isNew then
-		tell(player, ChaosI18n.msg("You joined the %s. Act at least every %d seconds to keep counting.", ChaosI18n.msg(run.ev.name), c.afkSeconds or 60))
+		if arena then
+			tell(player, ChaosI18n.msg("You joined the %s. It starts when the time is up. Logging out takes you back.", ChaosI18n.msg(run.ev.name)))
+		else
+			tell(player, ChaosI18n.msg("You joined the %s. Act at least every %d seconds to keep counting.", ChaosI18n.msg(run.ev.name), c.afkSeconds or 60))
+		end
 		sendHud(player, run.ev, run.phase)
 	end
 	return true, e
@@ -431,6 +454,9 @@ local function finish(reason)
 	V.run = nil
 	V.done[run.ev.key] = true
 	removeMonsters(run)
+	if ChaosMiniArena then
+		ChaosMiniArena.close(run) -- everybody home before the rewards
+	end
 	local c = C()
 	local t = now()
 	M.tick(c, run.book, t)
@@ -498,6 +524,18 @@ function V.start(ev)
 	if V.run then
 		return false, "a mini-event is already running"
 	end
+	if isArena(ev) then
+		local ok, why = false, "no miniarena.lua"
+		if ChaosMiniArena then
+			ok, why = ChaosMiniArena.ready()
+		end
+		if not ok then
+			V.done[ev.key] = true
+			log(ev.name .. " cannot run, the arena: " .. tostring(why))
+			announce(ChaosI18n.msg("The %s was stopped.", ChaosI18n.msg(ev.name)))
+			return false, "its arena cannot open (see the server console)"
+		end
+	end
 	V.run = {ev = ev, phase = "open", book = M.newBook(ev), goblins = {}, champions = {}, hudAt = 0, waveAt = 0}
 	V.done[ev.key] = true
 	announce(ChaosI18n.msg("%s has begun! %s", ChaosI18n.msg(ev.name), describe(ev)))
@@ -520,6 +558,8 @@ local function onRunning(run)
 		end
 		table.sort(names)
 		announce(ChaosI18n.msg("Champion Hunt: the champions are out: %s.", ChaosI18n.msg(table.concat(names, ", "))))
+	elseif isArena(run.ev) then
+		ChaosMiniArena.begin(run)
 	end
 end
 
@@ -555,6 +595,9 @@ local function tickRun(t)
 	if phase == "running" and run.phase ~= "running" then
 		run.phase = "running"
 		onRunning(run)
+		if V.run ~= run then
+			return -- an arena nobody joined
+		end
 	end
 	run.phase = phase
 	M.tick(c, run.book, t)
@@ -601,6 +644,9 @@ local function scheduleTick()
 		lastStatus = t
 		pcall(writeStatus, t)
 	end
+	if ChaosMiniArena then
+		ChaosMiniArena.watch(V.run)
+	end
 	if V.run then
 		tickRun(t)
 		return
@@ -620,8 +666,11 @@ local function scheduleTick()
 		local phase = M.phase(c, ev, t)
 		if not V.done[ev.key] then
 			for _, m in ipairs(M.warningsDue(c, ev, t, V.warned)) do
-				announce(ChaosI18n.msg("%s in %d minute%s! %s Join from its window or walk in.", ChaosI18n.msg(ev.name), m, m == 1 and "" or "s",
-					describe(ev)))
+				local text = "%s in %d minute%s! %s Join from its window or walk in."
+				if isArena(ev) then
+					text = "%s in %d minute%s! %s Wait in a protection zone: the door is open for one minute."
+				end
+				announce(ChaosI18n.msg(text, ChaosI18n.msg(ev.name), m, m == 1 and "" or "s", describe(ev)))
 				broadcastHud(ev, "announce")
 			end
 			if phase == "open" or phase == "running" then
@@ -866,7 +915,7 @@ function opcode.onExtendedOpcode(player, op, buffer)
 	end
 	if msg.action == "minijoin" then
 		joinCommand(player)
-	elseif V.run and player:getLevel() >= (C().minLevel or 0) then
+	elseif V.run and player:getLevel() >= M.hudLevel(C(), V.run.ev.kind) then
 		sendHud(player, V.run.ev, V.run.phase)
 	end
 end
@@ -930,12 +979,13 @@ function gm.onSay(player, words, param)
 	if args[1] == "start" then
 		local ev = M.adhoc(c, args[2] or "", now())
 		if not ev then
-			reply = "Usage: /minievent start emberrush|champion|gathering|ffa|surge"
+			reply = "Usage: /minievent start emberrush|champion|gathering|ffa|surge|survival|safetiles|firerain"
 		elseif V.run then
 			reply = "A mini-event is already running: /minievent stop first."
 		else
-			V.start(ev)
-			reply = "Started: " .. ev.name .. " (open now, running in " .. (c.openSeconds or 60) .. " s)."
+			local ok, why = V.start(ev)
+			reply = ok and "Started: " .. ev.name .. " (open now, running in " .. (c.openSeconds or 60) .. " s)."
+				or ev.name .. " did not start: " .. tostring(why) .. "."
 		end
 	elseif args[1] == "stop" then
 		if V.run then

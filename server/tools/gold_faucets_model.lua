@@ -41,6 +41,7 @@ local gobCfg = dofile("data/scripts/chaos/treasure_goblin_config.lua")
 local towerCfg = dofile("data/scripts/chaos/infinitytower_balance_config.lua")
 local miniCfg = dofile("data/scripts/chaos/minievents_config.lua")
 local MC = dofile("data/scripts/chaos/minievents_core.lua")
+local AR = dofile("data/scripts/chaos/miniarena_core.lua")
 local bargainCfg = dofile("data/scripts/chaos/bargain_config.lua")
 dofile("data/scripts/chaos/bargain_core.lua")
 local BG = ChaosBargainCore
@@ -528,13 +529,15 @@ end
 -- player's level, over the event's minutes
 function M.minievents()
 	local mc = BC.minievents
-	local order = {"emberrush", "champion", "gathering", "ffa"}
+	local order = {"emberrush", "champion", "gathering", "ffa", "survival", "safetiles", "firerain"}
 	for _, kind in ipairs(order) do
 		local k = miniCfg.kinds[kind]
 		if k and k.reward ~= false then
-			for _, L in ipairs(levelsFrom(max(k.minLevel or 0, miniCfg.minLevel))) do
+			-- an arena game alone (O1349) ends when the player is out: the worst rate is out right at the full gold
+			local minutes = k.arena and (miniCfg.openSeconds + AR.secondsTo(k.arena, k.fullRounds)) / 60 or k.minutes
+			for _, L in ipairs(levelsFrom(MC.minLevel(miniCfg, kind))) do
 				local gold = MC.gold(miniCfg, kind, L, 1, 1, true, HUNT)
-				add("event", string.format("Mini-event %s, solo rank 1", k.name), L, gold * 60 / k.minutes,
+				add("event", string.format("Mini-event %s, solo rank 1", k.name), L, gold * 60 / minutes,
 					mc.kills[kind] or 0, "orbs by band, season pass XP; 3 a day")
 			end
 		end

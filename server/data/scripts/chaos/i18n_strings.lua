@@ -10472,6 +10472,37 @@ return {
 		["a mini-event is already running"] = "um mini-evento já está em andamento",
 		["the world boss"] = "o chefe de mundo",
 		["Mini-events"] = "Mini-eventos",
+		-- the arena games (O1349, miniarena.lua, data/npc/Soot Rat.xml)
+		["Soot Swarm"] = "Soot Swarm",
+		["Safe Ground"] = "Safe Ground",
+		["Fire Rain"] = "Fire Rain",
+		["Press Join for the arena: soot rats hunt you, more of them every round. One touch and you are out. Level and gear do not matter."] =
+			"Aperte Entrar para ir à arena: ratos de fuligem caçam você, mais a cada rodada. Um toque e você está fora. Nível e equipamento não importam.",
+		["Press Join for the arena: stand on a green tile before the time ends. Fewer tiles every round. Level and gear do not matter."] =
+			"Aperte Entrar para ir à arena: esteja num piso verde antes de o tempo acabar. Menos pisos a cada rodada. Nível e equipamento não importam.",
+		["Press Join for the arena: leave the red tiles before they burn. More fire every round, and one hit is out. Level and gear do not matter."] =
+			"Aperte Entrar para ir à arena: saia dos pisos vermelhos antes que queimem. Mais fogo a cada rodada, e um acerto tira você. Nível e equipamento não importam.",
+		["%s in %d minute%s! %s Wait in a protection zone: the door is open for one minute."] =
+			"%s em %d minuto%s! %s Espere numa zona de proteção: a porta fica aberta por um minuto.",
+		["You joined the %s. It starts when the time is up. Logging out takes you back."] =
+			"Você entrou em %s. Começa quando o tempo acabar. Sair do jogo leva você de volta.",
+		["This mini-event has started: its arena is closed."] = "Este mini-evento já começou: a arena está fechada.",
+		["The arena of this mini-event is full."] = "A arena deste mini-evento está cheia.",
+		["You cannot join while another character from your connection is online."] =
+			"Você não pode entrar enquanto outro personagem da sua conexão estiver online.",
+		["Leave the place you are in first, then join."] = "Saia primeiro do lugar em que você está e depois entre.",
+		["You can only join from a protection zone, out of combat."] = "Você só pode entrar a partir de uma zona de proteção, fora de combate.",
+		["The arena cannot open right now."] = "A arena não pode abrir agora.",
+		["You are out. Rounds survived: %d. The rewards come when the event ends."] =
+			"Você está fora. Rodadas vencidas: %d. As recompensas chegam no fim do evento.",
+		["You are the last one standing!"] = "Você é o último de pé!",
+		["No spells in this mini-event."] = "Sem magias neste mini-evento.",
+		["Round %d."] = "Rodada %d.",
+		["a mini-event"] = "um mini-evento",
+		["Squeak! This is a {game}, |PLAYERNAME|. Run!"] = "Squick! Isto é um {jogo}, |PLAYERNAME|. Corra!",
+		["One touch and you are out. Squeak!"] = "Um toque e você está fora. Squick!",
+		["its arena cannot open (see the server console)"] = "a arena não pode abrir (veja o console do servidor)",
+		["Squeak!"] = "Squick!",
 		-- Recipe Cube, essences and socket runes (O870, craftcube_core.lua, craftcube.lua, chaos_gems.lua)
 		["Unique items cannot be changed by essences."] = "Itens únicos não podem ser mudados por essências.",
 		["Put a single item in the cube."] = "Coloque um único item no cubo.",

@@ -7,7 +7,7 @@
   const MECH = { sunder: ['Troca de tank', 'cada golpe acumula mais dano no tank'], cleave: ['Cone na frente', 'saia da frente do chefe'], sweep: ['Cone atrás', 'ninguém fica atrás'], soak: ['Círculo dividido', 'o grupo divide o dano dentro dele'],
     adds: ['Ajudantes', 'reduzem o dano no chefe e o curam'], marks: ['Círculo em cada um', 'saia do seu círculo'], totem: ['Efígies', 'acumulam dano em todos até cair'], hex: ['Maldição', 'tire a tempo ou ela explode'] };
   const THEME = { crucible: 'Forja', marrow: 'Cripta de ossos', ossuary: 'Ossuário', sanctum: 'Santuário', throne: 'Corte de fogo', vault: 'Cofre de pedra' };
-  const EVENT = { emberrush: ['Ember Rush', '#e07a3c'], champion: ['Champion Hunt', '#c65f8a'], gathering: ['Gathering Race', '#5f9f63'], ffa: ['Arena Free-for-all', '#a06bd0'], surge: ['Profession Surge', '#4f86c6'] };
+  const EVENT = { emberrush: ['Ember Rush', '#e07a3c'], champion: ['Champion Hunt', '#c65f8a'], gathering: ['Gathering Race', '#5f9f63'], ffa: ['Arena Free-for-all', '#a06bd0'], surge: ['Profession Surge', '#4f86c6'], survival: ['Soot Swarm', '#8f8a94'], safetiles: ['Safe Ground', '#4fae8a'], firerain: ['Fire Rain', '#d9534f'] };
   const st = { d: null, part: 'dungeon', id: '', data: null, words: {}, fresh: false, out: null, base: '', past: [], asked: 0, wait: 0, busy: false, boss: 0, faction: '', area: '', players: 5 };
   const copy = (v) => JSON.parse(JSON.stringify(v)), now = () => JSON.stringify([st.data, st.words]), dirty = () => st.fresh || now() !== st.base;
   const body = () => ({ part: st.part, id: st.id, data: st.data, fresh: st.fresh, words: st.words, faction: st.faction, area: st.area, players: st.players });

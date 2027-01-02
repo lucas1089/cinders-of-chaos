@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 105,
   "out": 27,
-  "passive": 150,
+  "passive": 151,
   "place": 15,
   "staff": 24
  },
@@ -13019,6 +13019,12 @@
   },
   {
    "keywords": [
+    "game"
+   ],
+   "npc": "Soot Rat"
+  },
+  {
+   "keywords": [
     "stash"
    ],
    "npc": "Tavish Coldhand"
@@ -18373,6 +18379,15 @@
   "milestones": {
    "files": [
     "milestones.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
+  },
+  "miniarena": {
+   "files": [
+    "miniarena.lua"
    ],
    "kind": "passive",
    "opcodes": [],
