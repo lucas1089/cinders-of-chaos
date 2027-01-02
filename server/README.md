@@ -18826,6 +18826,25 @@ changes: a waypoint still has to be discovered before a player can travel to it.
 - **Tests:** `tests/revealmap_test.lua`, `tools/gen_revealed_map_test.py`, `chaos_ctl_test.py` test_revealmap,
   `chaos_kit_update_test.py`; client `game_revealmap/revealmap_core_test.lua`.
 
+## Public world map (O1351) (`tools/gen_public_map.py`, `chaos-ctl.sh worldmap-build | worldmap-status`)
+
+The map tiles and marker positions of the website's world map (website/README.md "World map (O1351)").
+
+- **What is drawn:** the staff bot map's drawing (`gen_bot_map_tiles.py`), only inside the continents of the installed campaign world
+  (`data/world/<map>.json` `continents[].rect`). Hunt copies, instance areas, fixed areas and maps sent from the Forge stand outside
+  them and stay out. The staff's `botmap-TOKEN` folder and pointer are not touched.
+- **What is named:** only the places of the committed `worldmap_data.json`, with their position in this world. Later story bosses,
+  tale clues, gathering spots, Chronicle gates and seasonal portals are not in that list, so they reach no public file. The room of a
+  later boss is drawn like the rest of its hunt, with no mark: a dark square there would point at it.
+- **Output:** `<site>/worldmap-<digest>/` (public, 6,230 files and 56 MB on the world of 2026-12-30) and `data/chaos_worldmap.json`, which the
+  page reads. The same world, items and map art draw nothing again. Only the pointer is written. The old folder goes after the new one is in place.
+- **When:** by itself at every server update (`chaos_kit_update.sh`, `chaos_update.sh`) and after `world-install --write` and
+  `world-revert --write`, there in the background (log `/var/log/chaos/worldmap.log`). It is the first program the system ends when memory runs out, never the game. A new drawing takes about two minutes and 1.8 GB of
+  memory, at low priority. A failure is a warning and leaves the map in use. Needs `python3-numpy` and `python3-pil`.
+- **Switch:** `enabled` in `website/tools/worldmap_source.json` (then `gen_worldmap_data.py`). Off, the page says it is closed and the next
+  build deletes the tiles. A world without campaign data has no public map either.
+- **Tests:** `tools/gen_public_map_test.py`, `deploy/chaos_ctl_test.py` test_worldmap, `deploy/chaos_kit_update_test.py`. Not run on the VPS.
+
 ## Scheduled mini-events (O829) (`minievents.lua`, `minievents_core.lua`, `minievents_config.lua`)
 
 Short world events of 6 to 20 minutes at fixed Brasilia times, so a player who logs in at a known hour has something to

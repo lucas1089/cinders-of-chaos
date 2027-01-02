@@ -626,6 +626,15 @@ def test_flow():
         check(rc == 3 and 'RESULT warn' in w.out and 'revealmap' in w.out, 'apply: a failed revealmap-build is a warning', w.out)
         os.remove(reveal)
 
+        # the world map of the website (O1351) too, once the tool is in the repository
+        w.push('World map', {'server/tools/gen_public_map.py': '# x\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site')
+        check(rc == 0 and 'ctl worldmap-build' in w.calls and 'world map of the site: up to date' in w.out,
+              'apply: worldmap-build after the update', w.out)
+        w.push('World map 2', {'server/deploy/discord_bot/bot.py': '# v6\n'})
+        rc = w.run('apply', '--no-client', '--no-downloads', '--no-site', extra={'STUB_BOT_FAIL': '1'})
+        check(rc == 3 and 'RESULT warn' in w.out and 'worldmap' in w.out, 'apply: a failed worldmap-build is a warning', w.out)
+
         # a broken engine: rolled back automatically
         good_commit = w.git('-C', w.repo, 'rev-parse', 'HEAD')
         w.release(48, 'BROKEN engine 48\n')

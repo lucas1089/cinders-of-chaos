@@ -262,6 +262,8 @@ $menu('Starter Builds', 'page?plugin=chaos&p=starterbuilds', 'fa-sitemap', 14);
 $out .= "menu: Starter Builds\n";
 $world = $menu('The World', 'serverinfo?world', 'fa-fire', 15);
 $menu('Server Info', 'serverinfo', 'fa-book', 1, $world);
+// the world map for players (plugins/chaos/pages/worldmap.php, O1351): tiles by chaos-ctl.sh worldmap-build, names by gen_worldmap_data.py
+$menu('World Map', 'page?plugin=chaos&p=worldmap', 'fa-map', 1, $world);
 $menu('Patch Notes', 'page?plugin=chaos&p=patchnotes', 'fa-file-text-o', 2, $world);
 // the news page (plugins/chaos/pages/news.php, O687): the changes of the game by week, from the patch notes and the curated entries
 $menu('What is New', 'page?plugin=chaos&p=news', 'fa-newspaper-o', 2, $world);
@@ -270,7 +272,7 @@ $menu('Leaderboards', 'page?plugin=chaos&p=leaderboards', 'fa-trophy', 3, $world
 $menu('Trending Builds', 'page?plugin=chaos&p=trends', 'fa-line-chart', 3, $world);
 $menu('Seasons', 'page?plugin=chaos&p=seasons', 'fa-hourglass-half', 4, $world);
 $menu('Rules', 'page?p=rules', 'fa-gavel', 5, $world);
-$out .= "menu: The World (Server Info, Patch Notes, Leaderboards, Seasons, Rules)\n";
+$out .= "menu: The World (Server Info, World Map, Patch Notes, Leaderboards, Seasons, Rules)\n";
 // the community goal and the week's world modifiers (plugins/chaos/pages/community.php, read from the game's tables)
 $menu('Community', 'page?plugin=chaos&p=community', 'fa-fire', 6, $world);
 $out .= "menu: The World > Community\n";

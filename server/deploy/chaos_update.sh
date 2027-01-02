@@ -595,6 +595,10 @@ after_start_checks "$FROM" || CHECKS=2
 if [ -d "${CHAOS_SITE_DIR:-/var/www/chaos}" ] && [ -f "$SERVER/data/scripts/chaos/revealmap.lua" ]; then
 	CHAOS_SERVER_DIR="$SERVER" "$REPO/server/deploy/chaos-ctl.sh" revealmap-build || log "WARN: revealmap-build failed (above); the players' maps stay as they are"
 fi
+# and the world map of the website (O1351), by the same rule
+if [ -d "${CHAOS_SITE_DIR:-/var/www/chaos}" ] && [ -f "$REPO/server/tools/gen_public_map.py" ]; then
+	CHAOS_SERVER_DIR="$SERVER" "$REPO/server/deploy/chaos-ctl.sh" worldmap-build || log "WARN: worldmap-build failed (above); the map on the site stays as it is"
+fi
 cat <<EOF
 
 Next (docs/LAUNCH.md "Updating the live server"):

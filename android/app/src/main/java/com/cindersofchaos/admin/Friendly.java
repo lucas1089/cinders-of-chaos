@@ -187,6 +187,14 @@ final class Friendly {
             return t.startsWith("revealmap=off") ? "Mapa revelado desligado no beta_config.lua: cada jogador vê só o que explorou."
                     : "Mapa revelado pronto. Cada jogador recebe na próxima entrada no jogo.";
         }
+        if (t.contains("worldmap-needs-pillow")) {
+            return "A VPS precisa de python3 com numpy e Pillow para desenhar o mapa do site: apt install python3-numpy python3-pil, e toque em Desenhar agora de novo.";
+        }
+        if (t.startsWith("worldmap=")) {
+            return t.startsWith("worldmap=off") ? "Mapa do site desligado em website/tools/worldmap_source.json."
+                    : t.startsWith("worldmap=none") ? "O mapa instalado não é um mundo da campanha: o site mostra só a lista de lugares."
+                    : "Mapa do site pronto. A página O mundo > Mapa do mundo já mostra.";
+        }
         if (t.contains("botmap-needs-pillow")) {
             return "A VPS precisa de python3 com numpy e Pillow para desenhar o mapa: apt install python3-numpy python3-pil, e toque em Montar o mapa de novo.";
         }

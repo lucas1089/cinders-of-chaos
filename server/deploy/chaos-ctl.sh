@@ -501,6 +501,15 @@
 #                               deletes both instead. chaos_update.sh, the update of the Linux kit and world-install / world-revert
 #                               run it by themselves. First line revealmap=built|current|off; needs python3 with numpy
 #   revealmap-status            key=value lines: switch (on|off, beta_config.lua), file (yes|no), name, size_mb, tiles, built. Read only
+#   worldmap-build [--force] [--background]
+#                               the world map of the website (O1351, server/README.md "Public world map (O1351)"): draws the
+#                               continents of the installed campaign world into CHAOS_SITE_DIR/worldmap-<digest> and writes
+#                               data/chaos_worldmap.json, which the page reads. The same world draws nothing again (--force does).
+#                               With `enabled` off in website/tools/worldmap_source.json, or no campaign world, it deletes both.
+#                               chaos_update.sh, the update of the Linux kit and world-install / world-revert run it by themselves
+#                               (world-install with --background: two minutes, log CHAOS_WORLDMAP_LOG). First line
+#                               worldmap=built|current|off|none|started; needs python3 with numpy and Pillow
+#   worldmap-status             key=value lines: map (yes|no), running, built, floors, places, size_mb, folder. Read only
 #   minievent-status            the scheduled mini-events (O829) as key=value lines from data/chaos_minievents.json (the server
 #                               writes it every minute): file, fresh (written in the last 3 minutes), age_s, enabled, now, running
 #                               (kind or none; then name, phase, ends, participants, staff), next and next_1..next_6 (when, kind,
@@ -677,6 +686,7 @@
 # For help-ai: CHAOS_HELPAI_ENV /etc/chaos/helpai.env, CHAOS_HELPAI_VENV $CHAOS_ROOT/helpai-venv, CHAOS_HELPAI_LOG
 # /var/log/chaos/helpai.log, CHAOS_BOT_ENV, CHAOS_BOT_PYTHON.
 # For revealmap-* (O1254): CHAOS_SITE_DIR.
+# For worldmap-* (O1351): CHAOS_SITE_DIR, CHAOS_WORLDMAP_LOG /var/log/chaos/worldmap.log.
 # For oauth-*: CHAOS_OAUTH_ENV /etc/chaos/oauth.env, CHAOS_OAUTH_USER root, CHAOS_OAUTH_GROUP www-data, CHAOS_SITE_ENV.
 # For pay-*: CHAOS_PAY_ENV /etc/chaos/payments.env, CHAOS_PAY_USER root, CHAOS_PAY_GROUP www-data (the file's owner and
 # group), CHAOS_PAYWORKER_LOG /var/log/chaos/payworker.log, CHAOS_SITE_DIR /var/www/chaos, CHAOS_SITE_ENV.
@@ -5405,6 +5415,8 @@ PY
     # the beta's explored map follows the installed world (O1254); a failure is named and changes nothing else
     if [ "$wrc" -eq 0 ] && [ -d "$(setting CHAOS_SITE_DIR /var/www/chaos)" ]; then
       CHAOS_CTL_NO_SUDO=1 "$SELF" revealmap-build 2>&1 || echo "revealmap=failed"
+      # and so does the map on the website (O1351), drawn behind this answer
+      CHAOS_CTL_NO_SUDO=1 "$SELF" worldmap-build --background 2>&1 || echo "worldmap=failed"
     fi
     [ "$wsrv" != start-failed ] || exit 1
     exit 0
@@ -7237,6 +7249,56 @@ PY
     python3 -I "$rmtool" "$SERVER" --out "$rmout" --pointer "$rmptr" ${rmargs[@]+"${rmargs[@]}"} ||
       die "revealmap-build: gen_revealed_map.py failed; the file in use is unchanged"
     chown "$(stat -c %U "$SERVER" 2>/dev/null || echo root)" "$rmptr" 2>/dev/null || true
+    ;;
+  worldmap-build|worldmap-status)
+    wmsite=$(setting CHAOS_SITE_DIR /var/www/chaos)
+    wmptr="$SERVER/data/chaos_worldmap.json" wmlock="$wmsite/.worldmap.lock"
+    if [ "$cmd" = worldmap-status ]; then
+      [ $# -eq 0 ] || die "worldmap-status takes no arguments"
+      if [ -f "$wmlock" ] && ! flock -n "$wmlock" true; then wmrun=yes; else wmrun=no; fi
+      python3 -I - "$wmptr" "$wmsite" "$wmrun" <<'PY'
+import json, os, re, sys, time
+try:
+    d = json.load(open(sys.argv[1]))
+    folder = os.path.join(sys.argv[2], d['url'])
+    there = bool(re.fullmatch(r'worldmap-[0-9a-f]{12}', d['url'])) and os.path.isfile(os.path.join(folder, 'meta.json'))
+    size = sum(os.path.getsize(os.path.join(p, n)) for p, _, names in os.walk(folder) for n in names) if there else 0
+    row = (time.strftime('%F %T', time.localtime(int(d['built']))), len(d['floors']), len(d['places']), '%.1f' % (size / 1e6), d['url'])
+except (OSError, ValueError, TypeError, KeyError):
+    there, row = False, ('', '', '', '', '')
+print('map=%s\nrunning=%s\nbuilt=%s\nfloors=%s\nplaces=%s\nsize_mb=%s\nfolder=%s' % (('yes' if there else 'no', sys.argv[3]) + row))
+PY
+      exit 0
+    fi
+    wmargs=() wmback=0
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --force) wmargs=(--force); shift ;;
+        --background) wmback=1; shift ;;
+        *) die "worldmap-build [--force] [--background]" ;;
+      esac
+    done
+    wmtool="$REPO/server/tools/gen_public_map.py"
+    [ -f "$wmtool" ] || die "no $wmtool (CHAOS_REPO): update the server's repo first (update-apply)"
+    [ -d "$wmsite" ] || die "no site folder $wmsite (CHAOS_SITE_DIR)"
+    command -v python3 >/dev/null 2>&1 || die "python3-not-found"
+    python3 -I -c 'import numpy, PIL' 2>/dev/null || die "worldmap-needs-pillow: the map tiles need python3 with numpy and Pillow (apt install python3-numpy python3-pil)"
+    if [ "$wmback" -eq 1 ]; then
+      wmlog=$(setting CHAOS_WORLDMAP_LOG /var/log/chaos/worldmap.log)
+      mkdir -p "$(dirname "$wmlog")" || die "cannot create the folder of $wmlog"
+      : > "$wmlog" || die "cannot write $wmlog"
+      setsid "$SELF" worldmap-build ${wmargs[@]+"${wmargs[@]}"} >> "$wmlog" 2>&1 < /dev/null &
+      echo "worldmap=started"
+      echo "log=$wmlog"
+      exit 0
+    fi
+    exec 8> "$wmlock" || die "cannot write $wmlock"
+    flock -w 600 8 || die "worldmap-build: another build is running"
+    # it takes 1.8 GB for a moment: short of memory, the system ends this and never the game
+    (echo 1000 > /proc/self/oom_score_adj) 2>/dev/null && echo 1000 > /proc/self/oom_score_adj
+    nice -n 10 python3 -I "$wmtool" "$SERVER" --site "$wmsite" --pointer "$wmptr" ${wmargs[@]+"${wmargs[@]}"} ||
+      die "worldmap-build: gen_public_map.py failed; the map in use is unchanged"
+    [ ! -f "$wmptr" ] || chown "$(stat -c %U "$SERVER" 2>/dev/null || echo root)" "$wmptr" 2>/dev/null || true
     ;;
   minievent-status)
     [ $# -eq 0 ] || die "minievent-status takes no arguments"

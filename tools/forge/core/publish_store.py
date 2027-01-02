@@ -62,6 +62,7 @@ GENERATORS: List[Tuple[str, str, Tuple[str, ...]]] = [
     ("server", "tools/gen_mainquest_script.lua", ("docs/ROTEIRO_QUEST_PRINCIPAL.md",)),
     ("server", "tools/gen_card_descriptions.lua", ("server/data/items/card_descriptions.csv",)),
     (".", "website/tools/gen_calendar_data.py", ("website/overlay/plugins/chaos/calendar/calendar_data.json",)),
+    (".", "website/tools/gen_worldmap_data.py", ("website/overlay/plugins/chaos/worldmap/worldmap_data.json",)),
     (".", "server/tools/gen_tester_scenarios.py", ("server/tools/tester_scenarios.json",)),
 ]
 SECRET_PATH = re.compile(r"(^|/)(\.env[^/]*|[^/]*\.(pem|p12|pfx|key|keystore|jks)|id_(rsa|ed25519)|credentials\.json|forge\.json|config\.lua|settings\.local\.json)$", re.I)
