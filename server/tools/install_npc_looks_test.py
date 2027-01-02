@@ -67,6 +67,9 @@ for r in rows:
 check(all(len(v) == 1 for v in full.values()), 'no two NPCs of the table in the same look and colours: %s' %
       [v for v in full.values() if len(v) > 1][:3])
 # our own NPC files: every look a player outfit that moves, or no monster look at least
+# a creature by design, never in a town: the chaser of the mini-event Soot Swarm, alone with the players in its arena (O1349)
+CREATURES = {'Soot Rat.xml'}
+check(CREATURES <= own, 'every exception is a file of ours: %s' % sorted(CREATURES - own))
 for f in sorted(own):
     if not f.endswith('.xml') or '/' in f:
         continue
@@ -74,7 +77,7 @@ for f in sorted(own):
     m = re.search(r'<look\b[^>]*\btype="(\d+)"', t)
     if m:
         lk = int(m.group(1))
-        check(lk not in monster and lk not in ours_mon, '%s: look %d is no monster look' % (f, lk))
+        check(f in CREATURES or (lk not in monster and lk not in ours_mon), '%s: look %d is no monster look' % (f, lk))
 
 # ---------------------------------------------------------------- no two NPCs on one full look (owner 2026-12-16: "Alguns estão
 # repetidos. Se assegure de não fazer 2 iguais"): the base NPCs of npc_look_base.csv (hashed names) with the rows applied, our
