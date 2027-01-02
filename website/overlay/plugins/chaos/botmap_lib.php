@@ -15,6 +15,7 @@
 if (!function_exists('chaos_botmap_group')) {
 
 require_once __DIR__ . '/reports_lib.php';
+require_once __DIR__ . '/map_lib.php';
 
 define('CHAOS_BOTMAP_GROUP', 4);          // gamemaster: view
 define('CHAOS_BOTMAP_GREY', 120);         // seconds without an update: stale
@@ -155,29 +156,12 @@ function chaos_botmap_read(string $dir, int $now): array {
 	return array_values($out);
 }
 
-/**
- * The map pointer of gen_bot_map_tiles.py (data/chaos_botmap.json), checked: the url is a plain relative path, the numbers are numbers. null
- * when there is no map built yet.
- */
+/** The map pointer of gen_bot_map_tiles.py (data/chaos_botmap.json), checked (map_lib.php), with the towns. null when there is no map built yet. */
 function chaos_botmap_pointer(): ?array {
-	$text = chaos_read_server_file('chaos_botmap.json');
-	$d = $text === '' ? null : json_decode($text, true);
-	if (!is_array($d) || ($d['v'] ?? 0) !== 1 || !isset($d['url']) || !is_string($d['url'])
-		|| !preg_match('#^[A-Za-z0-9._/-]{1,200}$#', $d['url']) || strpos($d['url'], '..') !== false || $d['url'][0] === '/') {
+	$d = chaos_map_pointer_raw('chaos_botmap.json');
+	$map = chaos_map_pointer($d);
+	if ($map === null) {
 		return null;
-	}
-	$origin = $d['origin'] ?? null;
-	$bbox = $d['bbox'] ?? null;
-	if (!is_array($origin) || count($origin) !== 2 || !is_int($origin[0]) || !is_int($origin[1])
-		|| !is_array($bbox) || count($bbox) !== 4 || !isset($d['span0'], $d['maxZoom']) || !is_int($d['span0']) || !is_int($d['maxZoom'])
-		|| $d['span0'] < 32 || $d['maxZoom'] < 0 || $d['maxZoom'] > 8) {
-		return null;
-	}
-	$floors = array();
-	foreach (is_array($d['floors'] ?? null) ? $d['floors'] : array() as $f) {
-		if (is_array($f) && is_int($f['z'] ?? null) && $f['z'] >= 0 && $f['z'] <= 15) {
-			$floors[] = array('z' => $f['z'], 'tiles' => (int)($f['tiles'] ?? 0));
-		}
 	}
 	$towns = array();
 	foreach (is_array($d['towns'] ?? null) ? $d['towns'] : array() as $t) {
@@ -185,11 +169,7 @@ function chaos_botmap_pointer(): ?array {
 			$towns[] = array('name' => chaos_botmap_text($t['name'] ?? '', 60), 'x' => $t['x'], 'y' => $t['y'], 'z' => $t['z']);
 		}
 	}
-	return array(
-		'url' => $d['url'], 'tile' => 256, 'minZoom' => 0, 'maxZoom' => $d['maxZoom'], 'span0' => $d['span0'],
-		'origin' => array((int)$origin[0], (int)$origin[1]), 'bbox' => array_map('intval', array_values($bbox)),
-		'floors' => $floors, 'towns' => $towns, 'built' => (int)($d['built'] ?? 0),
-	);
+	return $map + array('towns' => $towns);
 }
 
 /**

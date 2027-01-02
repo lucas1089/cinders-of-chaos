@@ -345,6 +345,10 @@ jobs:
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_bot_map_tiles_test.py
 
+      - name: 'Public world map (O1351): gen_public_map.py on a synthetic world (only the continents, only the listed places, the skip, the switch)'
+        if: env.CI_ALL == 'true'
+        run: python3 -I server/tools/gen_public_map_test.py
+
       - name: 'Map revealed in the beta (O1254): gen_revealed_map.py on a synthetic world map and items folder (the explored minimap file, the pointer, the skip)'
         if: env.CI_ALL == 'true'
         run: python3 -I server/tools/gen_revealed_map_test.py
@@ -2929,6 +2933,13 @@ jobs:
         run: |
           node website/tests/chaos_botmap_core_test.js
           node website/tests/chaos_botmap_ui_test.js
+
+      - name: 'World map of the website (O1351): the search, the links, what shows at a zoom (node), and the committed names against the game files'
+        if: env.CI_ALL == 'true' || contains(env.CI_AREAS, ' website ')
+        run: |
+          node website/tests/chaos_worldmap_core_test.js
+          python3 -I website/tools/gen_worldmap_data.py --check
+          python3 -I website/tools/gen_worldmap_data_test.py
 
       - name: Network message buffer stays unzeroed (server src-patch 0032)
         if: env.CI_ALL == 'true'

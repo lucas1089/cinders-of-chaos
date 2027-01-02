@@ -1,0 +1,37 @@
+{
+ "enabled": true,
+ "openBossActs": ["prologo", "ato1"],
+ "npcs": [
+  {"name": "Warden Ysolde", "line": {"en": "Gives the quests of the main story.", "pt-BR": "Dá as quests da história principal."}},
+  {"name": "Veyra the Apothecary", "line": {"en": "Sells potions, runes, a rope and a shovel.", "pt-BR": "Vende poções, runas, corda e pá."}},
+  {"name": "Loot Buyer", "line": {"en": "Buys almost everything you bring from a hunt.", "pt-BR": "Compra quase tudo o que você traz da caçada."}},
+  {"name": "Mordecai Ashwager", "line": {"en": "Sells sealed gear for gold: luck picks the rarity.", "pt-BR": "Vende equipamento lacrado por ouro: a sorte escolhe a raridade."}},
+  {"name": "Archivist Maelis", "line": {"en": "Gives side quests, the tales, that pay gold and orbs.", "pt-BR": "Dá quests secundárias, os contos, que pagam ouro e orbes."}},
+  {"name": "Material Broker", "line": {"en": "Buys gathered materials and sells the tools to gather them.", "pt-BR": "Compra materiais coletados e vende as ferramentas de coleta."}},
+  {"name": "Osric the Chandler", "line": {"en": "Trades the Candlemarks you earn by being online.", "pt-BR": "Troca as Candlemarks que você ganha por estar online."}},
+  {"name": "Ascendant Oracle", "line": {"en": "Turns your class into its stronger form at level 100.", "pt-BR": "Leva sua classe à forma mais forte no nível 100."}},
+  {"name": "Keeper of Trials", "line": {"en": "Keeps the trials that give special points of the passive tree.", "pt-BR": "Guarda as provações que dão pontos especiais da árvore de passivas."}},
+  {"name": "Archivist Odrenna", "line": {"en": "Teaches special spells of your class, each for a quest.", "pt-BR": "Ensina magias especiais da sua classe, cada uma por uma quest."}},
+  {"name": "Iselde Varrow", "line": {"en": "Trades Conquest Tokens for gear.", "pt-BR": "Troca Conquest Tokens por equipamento."}},
+  {"name": "Forgemaster Brannoc", "line": {"en": "Paid hunts and the shop of The Cinderforge Compact.", "pt-BR": "Caçadas pagas e a loja do The Cinderforge Compact."}},
+  {"name": "Elder Bramwyn", "line": {"en": "Paid hunts and the shop of The Thornbound Circle.", "pt-BR": "Caçadas pagas e a loja do The Thornbound Circle."}},
+  {"name": "Cantor Velith", "line": {"en": "Paid hunts and the shop of The Veiled Choir.", "pt-BR": "Caçadas pagas e a loja do The Veiled Choir."}},
+  {"name": "Cassian Auric", "line": {"en": "The bank: deposit, withdraw or send gold.", "pt-BR": "O banco: deposite, saque ou envie ouro."}},
+  {"name": "Halvard Deedkeeper", "line": {"en": "Sells houses.", "pt-BR": "Vende casas."}},
+  {"name": "Tavish Coldhand", "line": {"en": "Keeps your stash, a big chest for your items.", "pt-BR": "Guarda o seu stash, um baú grande para os seus itens."}},
+  {"name": "Vessa Hollowmark", "line": {"en": "Tells when each boss comes back.", "pt-BR": "Diz quando cada chefe volta."}},
+  {"name": "Pell Ashmere", "line": {"en": "Changes your name, your class and your looks.", "pt-BR": "Muda seu nome, sua classe e seu visual."}},
+  {"name": "Dorrin Alewright", "line": {"en": "Sells rumours about invasions and rare monsters.", "pt-BR": "Vende boatos sobre invasões e monstros raros."}},
+  {"name": "Keeper of the Pinnacle", "line": {"en": "Opens the fights against the four strongest bosses.", "pt-BR": "Abre as lutas contra os quatro chefes mais fortes."}}
+ ],
+ "portals": [
+  {"spot": "descent", "kind": "dungeon", "name": {"en": "Ember Descent", "pt-BR": "Ember Descent"}, "line": {"en": "A trial that changes every run, for level 100 and up, alone or with up to three friends.", "pt-BR": "Um desafio diferente a cada vez, do nível 100 em diante, sozinho ou com até três amigos."}},
+  {"spot": "raid", "kind": "dungeon", "name": {"en": "Raid: Ashen Sepulchre", "pt-BR": "Raid: Ashen Sepulchre"}, "line": {"en": "Raid for level 800 and up, alone or in a party of up to 15.", "pt-BR": "Raid do nível 800 em diante, sozinho ou em grupo de até 15."}},
+  {"spot": "worldboss", "kind": "dungeon", "name": {"en": "World Boss Arena", "pt-BR": "Arena do Chefe de mundo"}, "line": {"en": "Open while a world boss is awake.", "pt-BR": "Aberta enquanto um chefe de mundo está acordado."}},
+  {"spot": "hideout", "kind": "portal", "name": {"en": "Hideout", "pt-BR": "Hideout"}, "line": {"en": "The way to your own hideout.", "pt-BR": "O caminho para o seu próprio hideout."}},
+  {"spot": "guildhall", "kind": "portal", "name": {"en": "Guild Hall", "pt-BR": "Guild Hall"}, "line": {"en": "For members of a guild that owns a hall.", "pt-BR": "Para membros de uma guilda que tem um salão."}},
+  {"spot": "siege", "kind": "portal", "name": {"en": "Guild Siege", "pt-BR": "Guild Siege"}, "line": {"en": "Open to signed-up guilds while a siege runs.", "pt-BR": "Aberto às guildas inscritas durante um cerco."}},
+  {"spot": "memorial", "kind": "portal", "name": {"en": "Ember Memorial", "pt-BR": "Ember Memorial"}, "line": {"en": "The firsts, the records and the fallen of the season.", "pt-BR": "As primeiras conquistas, os recordes e os caídos da temporada."}},
+  {"spot": "roulettes", "kind": "portal", "name": {"en": "Roulettes", "pt-BR": "Roletas"}, "line": {"en": "The hall of the five roulettes, prizes on show.", "pt-BR": "O salão das cinco roletas, com os prêmios à mostra."}}
+ ]
+}

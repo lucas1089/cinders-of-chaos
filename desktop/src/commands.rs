@@ -456,6 +456,8 @@ pub static ACTIONS: &[Action] = &[
     act(Game, "Mapa", "Voltar ao mapa anterior", "world-revert --write").ask().live(Live::Restarts).t(600).h("Para o servidor, volta o mapName ao mapa de antes do mundo e liga o servidor de novo se estava ligado; os arquivos do mundo ficam (O963)."),
     act(Game, "Mapa", "Mapa revelado: estado", "revealmap-status").t(30).h("Só lê (O1254): se o mapa inteiro está revelado para todos no beta e de quando é o arquivo."),
     act(Game, "Mapa", "Montar o mapa revelado", "revealmap-build --force").t(600).h("Refaz o arquivo do mapa inteiro explorado, sem reiniciar o jogo. A atualização do servidor e a instalação de um mundo já fazem isso."),
+    act(Game, "Mapa", "Mapa do site: estado", "worldmap-status").t(30).h("Só lê (O1351): se o mapa do mundo do site está desenhado, de quando é e quantos lugares mostra."),
+    act(Game, "Mapa", "Desenhar o mapa do site", "worldmap-build --force").t(900).h("Refaz o mapa do mundo que os jogadores veem no site, sem reiniciar o jogo. A atualização do servidor e a instalação de um mundo já fazem isso."),
     act(Game, "Mapa", "Publicar áreas com imagens", "areas-publish --pictures").ask().t(600).h("Também uma imagem de cada área: precisa de numpy, Pillow e dos sprites na VPS (O765)."),
     act(Game, "Mapa", "Ver dados de spawn", "spawn-data").t(300).h("Só compara (O765): o quadro de caçadas (bounty) e o bestiário refeitos do mapa carregado contra os instalados. Nada é gravado."),
     act(Game, "Mapa", "Gravar dados de spawn", "spawn-data --write").ask().live(Live::Restart).t(600).h("Grava o quadro de caçadas, o bestiário e os marcadores do mapa feitos do mapa carregado (O765). Vale no próximo reinício; Atualizar servidor volta à cópia do repositório."),
