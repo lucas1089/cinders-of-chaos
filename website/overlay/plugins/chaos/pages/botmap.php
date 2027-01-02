@@ -19,12 +19,9 @@ $GLOBALS['page_title'] = 'Bot Map';
 $asset = static function (string $path): string {
 	return chaos_h(function_exists('znote_plugin_asset') ? znote_plugin_asset('chaos', $path) : 'plugins/chaos/assets/' . $path);
 };
-// Leaflet 1.9.4 from cdnjs, the sha512 of the files as cdnjs publishes them (api.cdnjs.com/libraries/leaflet/1.9.4?fields=sri)
-$leaflet = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/';
-$sriCss = 'sha512-h9FcoyWjHcOcmEVkxOfTLnmZFWIH0iZhZT1H2TbOq55xssQGEJHEaIm+PgoUaZbRvQTNTluNOEfb1ZRy6D3BOw==';
-$sriJs = 'sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh7CjE7ZJ+/vcRZRkIYIb6p4g==';
 ?>
-<link rel="stylesheet" href="<?= chaos_h($leaflet) ?>leaflet.min.css" integrity="<?= chaos_h($sriCss) ?>" crossorigin="anonymous" referrerpolicy="no-referrer">
+<?= chaos_leaflet_css() ?>
+
 <link rel="stylesheet" href="<?= $asset('css/chaos-botmap.css') ?>">
 <div class="chaos-page" id="chaos-botmap" data-endpoint="chaos_botmap.php" data-poll="<?= (int)CHAOS_BOTMAP_POLL_MS ?>">
 	<div class="chaos-box">
@@ -64,6 +61,7 @@ $sriJs = 'sha512-puJW3E/qXDqYp9IfhAI54BJEaWIfloJ7JWs7OeD5i6ruC9JZL1gERT1wjtwXFlh
 		<noscript><p class="chaos-muted">The map needs JavaScript.</p></noscript>
 	</div>
 </div>
-<script src="<?= chaos_h($leaflet) ?>leaflet.min.js" integrity="<?= chaos_h($sriJs) ?>" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<?= chaos_leaflet_js() ?>
+
 <script src="<?= $asset('js/chaos-botmap-core.js') ?>"></script>
 <script src="<?= $asset('js/chaos-botmap.js') ?>"></script>

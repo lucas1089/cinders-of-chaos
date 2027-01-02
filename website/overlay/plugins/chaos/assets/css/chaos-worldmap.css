@@ -1,0 +1,69 @@
+/*
+ * The public world map (pages/worldmap.php, O1351). Iron surfaces and gold of the site's layout; one colour a kind of place, the same on the
+ * marker, the filter and the list.
+ */
+#chaos-worldmap .chaos-wm__bar { display: flex; flex-wrap: wrap; gap: 0 24px; margin-bottom: 8px; }
+#chaos-worldmap .chaos-tabs { margin: 4px 0; gap: 6px; }
+#chaos-worldmap button.chaos-tab { cursor: pointer; border: 0; background: var(--c-iron1); min-height: 32px; }
+#chaos-worldmap button.chaos-tab.is-active { background: var(--c-raised); }
+#chaos-worldmap .chaos-wm__note { margin: 0 0 12px; padding: 10px 14px; color: var(--c-text2); background: var(--c-iron1); box-shadow: inset 0 0 0 1px var(--c-gold0); }
+#chaos-worldmap [hidden] { display: none !important; }
+
+#chaos-worldmap .chaos-wm__layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+#chaos-worldmap .chaos-wm__layout.is-list { grid-template-columns: minmax(0, 1fr); }
+#chaos-worldmap .chaos-wm__mapwrap { position: relative; }
+#chaos-worldmap .chaos-wm__map { height: min(74vh, 780px); min-height: 380px; background: var(--c-black); box-shadow: inset 0 0 0 1px var(--c-iron3); }
+#chaos-worldmap .chaos-wm__share { position: absolute; right: 10px; bottom: 10px; z-index: 500; margin: 0; background: var(--c-iron1); }
+#chaos-worldmap .chaos-wm__tile { image-rendering: pixelated; }
+
+#chaos-worldmap .leaflet-container { background: var(--c-black); font-family: var(--c-body); font-size: 14px; color: var(--c-text); outline: 0; z-index: 0; }
+#chaos-worldmap .leaflet-container:focus-visible { box-shadow: inset 0 0 0 2px var(--c-gold2); }
+#chaos-worldmap .leaflet-bar { border: 0; box-shadow: 0 0 0 1px var(--c-iron4); }
+#chaos-worldmap .leaflet-bar a { background-color: var(--c-iron1); color: var(--c-gold3) !important; border-bottom: 1px solid var(--c-iron3); width: 36px; height: 36px; line-height: 36px; }
+#chaos-worldmap .leaflet-bar a:hover { background-color: var(--c-iron2); color: var(--c-gold4) !important; }
+#chaos-worldmap .leaflet-popup-content-wrapper, #chaos-worldmap .leaflet-popup-tip { background: var(--c-iron1); color: var(--c-text); border-radius: 0; box-shadow: 0 0 0 1px var(--c-gold0), 0 4px 16px #000; }
+#chaos-worldmap .leaflet-popup-content { margin: 12px 14px; }
+#chaos-worldmap .leaflet-popup-close-button { color: var(--c-text2) !important; width: 28px; height: 28px; line-height: 28px; }
+#chaos-worldmap .chaos-wm-pop strong { display: block; padding-right: 20px; font-family: var(--c-display); font-size: 16px; color: var(--c-gold3); }
+#chaos-worldmap .chaos-wm-pop small { color: var(--c-muted); }
+#chaos-worldmap .chaos-wm-pop p { margin: 4px 0 10px; }
+
+/* one colour a kind */
+.chaos-wm-k--city { --wm-c: var(--c-gold3); }
+.chaos-wm-k--hunt { --wm-c: #d8604a; }
+.chaos-wm-k--dungeon { --wm-c: #b48ae0; }
+.chaos-wm-k--boss { --wm-c: #f0452e; }
+.chaos-wm-k--npc { --wm-c: #7fb6d8; }
+.chaos-wm-k--portal { --wm-c: #8fc98a; }
+#chaos-worldmap .chaos-wm-k::before, #chaos-worldmap .chaos-wm__kind::before { content: ''; display: inline-block; width: 8px; height: 8px; margin-right: 8px; transform: rotate(45deg); background: var(--wm-c); }
+#chaos-worldmap .chaos-wm-k:not(.is-active) { opacity: .6; text-decoration: line-through; }
+
+#chaos-worldmap .chaos-wm-mk-icon { background: none; border: 0; }
+.chaos-wm-mk { position: absolute; left: 12px; top: 12px; width: 0; height: 0; }
+.chaos-wm-mk__sig { position: absolute; left: -7px; top: -7px; width: 14px; height: 14px; box-sizing: border-box; transform: rotate(45deg); background: var(--wm-c); border: 2px solid var(--c-black); box-shadow: 0 0 0 1px var(--wm-c); }
+.chaos-wm-k--city .chaos-wm-mk__sig, .chaos-wm-k--boss .chaos-wm-mk__sig { left: -9px; top: -9px; width: 18px; height: 18px; }
+.chaos-wm-mk__lbl { display: none; position: absolute; left: 14px; top: -10px; white-space: nowrap; padding: 1px 6px; font-size: 12px; line-height: 18px; color: var(--c-text); background: rgba(13,11,14,.88); box-shadow: inset 0 0 0 1px var(--c-iron3); pointer-events: none; }
+.chaos-wm-k--city .chaos-wm-mk__lbl { font-family: var(--c-display); font-size: 14px; color: var(--c-gold3); }
+.chaos-wm-mk.is-named .chaos-wm-mk__lbl, .chaos-wm-mk.is-selected .chaos-wm-mk__lbl, .leaflet-marker-icon:hover .chaos-wm-mk__lbl, .leaflet-marker-icon:focus-visible .chaos-wm-mk__lbl { display: block; }
+.chaos-wm-mk.is-selected .chaos-wm-mk__sig, .leaflet-marker-icon:focus-visible .chaos-wm-mk__sig { box-shadow: 0 0 0 1px var(--wm-c), 0 0 0 4px var(--c-gold4); }
+
+#chaos-worldmap .chaos-wm__search span { display: block; margin-bottom: 4px; color: var(--c-text2); font-size: 14px; }
+#chaos-worldmap .chaos-wm__search input { width: 100%; box-sizing: border-box; padding: 8px 12px; font-size: 16px; color: var(--c-text); background: rgba(5,4,5,.7); border: 1px solid #000; box-shadow: inset 0 0 0 1px var(--c-iron3); }
+#chaos-worldmap .chaos-wm__search input:focus { outline: none; box-shadow: inset 0 0 0 1px var(--c-gold2); }
+#chaos-worldmap .chaos-wm__status { margin: 4px 0; font-size: 14px; }
+#chaos-worldmap .chaos-wm__list { max-height: min(50vh, 520px); overflow-y: auto; background: var(--c-iron0); box-shadow: inset 0 0 0 1px var(--c-iron3); }
+#chaos-worldmap .is-list .chaos-wm__list { max-height: none; }
+#chaos-worldmap .chaos-wm__kind { margin: 0; padding: 10px 12px 4px; font-size: 14px; color: var(--c-gold2); text-transform: none; letter-spacing: 0; }
+#chaos-worldmap .chaos-wm__list ul { list-style: none; margin: 0; padding: 0; }
+#chaos-worldmap .chaos-wm__list li { padding: 6px 12px; border-bottom: 1px solid var(--c-line); }
+#chaos-worldmap .chaos-wm__list li.is-selected { background: var(--c-raised); box-shadow: inset 2px 0 0 var(--c-gold2); }
+#chaos-worldmap .chaos-wm__list li a { display: block; font-weight: 600; }
+#chaos-worldmap .chaos-wm__list li small { font-weight: 400; color: var(--c-muted); }
+#chaos-worldmap .chaos-wm__list li span { display: block; font-size: 13px; color: var(--c-text2); }
+#chaos-worldmap .chaos-wm__foot { margin: 12px 0 0; font-size: 14px; }
+
+@media (max-width: 900px) {
+	#chaos-worldmap .chaos-wm__layout { grid-template-columns: minmax(0, 1fr); }
+	#chaos-worldmap .chaos-wm__map { height: 62vh; min-height: 320px; }
+	#chaos-worldmap button.chaos-tab { min-height: 36px; min-width: 40px; }
+}

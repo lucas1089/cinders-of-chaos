@@ -281,6 +281,7 @@ final class CommandsTab {
         buildHouseStore();
         buildWorld();
         buildRevealMap();
+        buildSiteMap();
         buildSpawnData();
         buildRealmSwap();
         buildReloadFile();
@@ -2665,6 +2666,20 @@ final class CommandsTab {
         status.setOnClickListener(v -> ctl("Mapa revelado", "revealmap-status", 30, null));
         MaterialButton build = ui.secondary("Montar agora", 0);
         build.setOnClickListener(v -> ctl("Montar o mapa revelado", "revealmap-build --force", 600, null));
+        b.addView(ui.evenRow(status, build), ui.gap(4));
+        add(c, R.drawable.ic_search);
+    }
+
+    // the world map of the website (O1351, chaos-ctl.sh worldmap-build / worldmap-status): drawn by itself like the one above
+    private void buildSiteMap() {
+        MaterialCardView c = ui.titledCard("Mapa do site");
+        LinearLayout b = Ui.body(c);
+        b.addView(ui.help("O mapa do mundo que os jogadores veem no site. Ele é desenhado sozinho em cada atualização do servidor e em cada mundo "
+                + "instalado. Desenhar agora refaz tudo sem reiniciar o jogo e leva uns dois minutos."));
+        MaterialButton status = ui.secondary("Estado do mapa", R.drawable.ic_refresh);
+        status.setOnClickListener(v -> ctl("Mapa do site", "worldmap-status", 30, null));
+        MaterialButton build = ui.secondary("Desenhar agora", 0);
+        build.setOnClickListener(v -> ctl("Desenhar o mapa do site", "worldmap-build --force", 900, null));
         b.addView(ui.evenRow(status, build), ui.gap(4));
         add(c, R.drawable.ic_search);
     }

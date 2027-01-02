@@ -1175,7 +1175,7 @@ three steps of each ground class): the same way, one Freesound recording each wh
 - **Leaflet**
   - Author: Volodymyr Agafonkin and the Leaflet contributors
   - Licence: BSD-2-Clause
-  - Used for: the staff's live map of our test bots on the website (version 1.9.4 from cdnjs, pinned with its integrity hash; players never see it, O727)
+  - Used for: the two maps of the website: the world map for players (O1351) and the staff's live map of our test bots (O727); version 1.9.4 from cdnjs, pinned with its integrity hash
   - Source: https://leafletjs.com and https://github.com/Leaflet/Leaflet
 - **PHPMailer**
   - Author: the PHPMailer contributors

@@ -185,7 +185,7 @@ $site = $tmp . '/site';
 mkdir($site . '/engine', 0777, true);
 mkdir($site . '/plugins/chaos', 0777, true);
 copy(__DIR__ . '/../overlay/chaos_botmap.php', $site . '/chaos_botmap.php');
-foreach (array('lib.php', 'botmap_lib.php', 'reports_lib.php') as $f) {
+foreach (array('lib.php', 'botmap_lib.php', 'map_lib.php', 'reports_lib.php') as $f) {
 	copy(__DIR__ . '/../overlay/plugins/chaos/' . $f, $site . '/plugins/chaos/' . $f);
 }
 $harness = $site . '/engine/init.php';

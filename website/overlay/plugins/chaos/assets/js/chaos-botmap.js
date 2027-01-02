@@ -49,7 +49,7 @@
 		state.meta = meta;
 		var b = C.bounds(meta);
 		var map = L.map(el.map, {
-			crs: L.CRS.Simple, minZoom: meta.minZoom, maxZoom: meta.maxZoom + 2, zoomSnap: 0.5, zoomDelta: 1, attributionControl: false,
+			crs: C.crs(L), minZoom: meta.minZoom, maxZoom: meta.maxZoom + 2, zoomSnap: 0.5, zoomDelta: 1, attributionControl: false,
 			maxBounds: L.latLngBounds(b[0], b[1]).pad(0.4), maxBoundsViscosity: 0.7, zoomControl: true
 		});
 		state.map = map;
