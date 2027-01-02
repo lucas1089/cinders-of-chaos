@@ -64,6 +64,8 @@ repository: the installer clones it at a pinned commit and lays our files over i
 | `tests/chaos_botreview_page_test.php` | `php website/tests/chaos_botreview_page_test.php`: access, list, day view, actions and CSRF |
 | `overlay/plugins/chaos/botmap_lib.php`, `pages/botmap.php`, `overlay/chaos_botmap.php`, `assets/js/chaos-botmap-core.js`, `chaos-botmap.js`, `assets/css/chaos-botmap.css` | staff only (admin accounts with a group 4+ character): the live map of our test bots (Leaflet from cdnjs, the tile pyramid of `server/tools/gen_bot_map_tiles.py`, the bots from the game server's `data/chaos_botlive`), see "Bot live map (O727)" |
 | `tests/chaos_botmap_page_test.php`, `chaos_botmap_core_test.js`, `chaos_botmap_ui_test.js` | `php website/tests/chaos_botmap_page_test.php`: access, the bot files and every limit, the map pointer, the endpoint as a request (php-cli with pdo_sqlite); `node website/tests/chaos_botmap_core_test.js` (tile maths, times, lists) and `node website/tests/chaos_botmap_ui_test.js` (the whole page script on a fake DOM, Leaflet and fetch) |
+| `overlay/plugins/chaos/worldmap_lib.php`, `pages/worldmap.php`, `worldmap/worldmap_data.json`, `map_lib.php`, `assets/js/chaos-worldmap-core.js`, `chaos-worldmap.js`, `assets/css/chaos-worldmap.css` | the world map for players at `page?plugin=chaos&p=worldmap` (menu The World > World Map), see "World map (O1351)"; `map_lib.php` is shared with the bot map |
+| `tests/chaos_worldmap_page_test.php`, `chaos_worldmap_core_test.js`, `tools/gen_worldmap_data_test.py` | the page and what it refuses to show (php-cli), the search and links (node), the committed names |
 | `overlay/plugins/chaos/community_lib.php`, `pages/community.php` | the community goal and the week's world modifiers (read only, from the game's `chaos_community_*` tables): a block on the front page and `page?plugin=chaos&p=community` (menu The World > Community) |
 | `overlay/plugins/chaos/chronicle_lib.php`, `pages/chronicle.php` | the Ashen Chronicle (read only, from the game's `chaos_chronicle_*` tables): the running season's chapters with goal bars and top contributors, and the record of past seasons, at `page?plugin=chaos&p=chronicle` (menu The World > Chronicle); names follow the Memorial choice (`chaos_memorial_optin.records`) |
 | `overlay/plugins/chaos/memorial_lib.php`, `pages/memorial.php` | the Capital Memorial (read only, from `chaos_memorial_entries`, rows with `shown` = 1 only): realm firsts, records and the fallen of a season, and the archive of past seasons (`&s=<season key>`), at `page?plugin=chaos&p=memorial` (menu The World > Memorial) |
@@ -1447,7 +1449,31 @@ A live map of our own tester bots for the staff: `page?plugin=chaos&p=botmap` (t
 - **Page.** Leaflet 1.9.4 from cdnjs (`leaflet.min.js` and `.css`, exact version, sha512 integrity hashes of cdnjs's own API; docs/CREDITS.md), simple CRS, the tile layer of the floor shown (floor buttons with the bots on each), a diamond marker for each bot coloured by goal (hunt red, town gold, checks steel, walking beige, stale grey), town and temple labels in the display face, a roster and a panel (Position, Goal and for how long, Why, Spot, Now, Plan, Last logs newest at the bottom with seconds ago), "follow the bot picked". Polls every 3 s, pauses in a hidden tab, says so when the session ended. All server text is written with `textContent`. The pure parts are `chaos-botmap-core.js` (tile maths shared with the Python tool by a vector, times, lists).
 - **CSP.** `write_config.php` adds `https://cdnjs.cloudflare.com` to `script-src` and `style-src` only (the CSP already allows inline script, so this opens no new way in); `chaos_site_security_test.php` holds that it is nowhere else.
 - **Machine endpoint rules.** `chaos_botmap` is on the same lists as `chaos_launcher_feed` (`.htaccess` and `router.php`: no redirect to a clean address; `seo_lib.php`; `chaos_clean_url`), and the page is a private page for search engines.
-- **Tests.** `php website/tests/chaos_botmap_page_test.php` (access for logged out, player, tutor, gamemaster and administrator; every limit of the bot files; the pointer; the endpoint script run as a request with a fake engine; the page shell and that every element the script reads is in it), `node website/tests/chaos_botmap_core_test.js`, `node website/tests/chaos_botmap_ui_test.js`. Not seen in a real browser yet.
+- **Tests.** `php website/tests/chaos_botmap_page_test.php` (access for logged out, player, tutor, gamemaster and administrator; every limit of the bot files; the pointer; the endpoint script run as a request with a fake engine; the page shell and that every element the script reads is in it), `node website/tests/chaos_botmap_core_test.js`, `node website/tests/chaos_botmap_ui_test.js`. Not seen in a real browser with bots yet.
+
+## World map (O1351)
+
+`page?plugin=chaos&p=worldmap` (menu The World > World Map, pt-BR and English): the real map with zoom, floors, regions, a search by name or
+level and a marker with a name and a line for cities, hunts, dungeons, bosses, NPCs and portals. `#m=<place>` opens at a place and
+`#at=x,y,z,zoom` at a view; both have a copy button. The list of places is plain HTML and works without the map.
+
+- **Names:** `worldmap/worldmap_data.json`, written by `python3 -I website/tools/gen_worldmap_data.py` from the campaign world, the place
+  and boss name tables and `website/tools/worldmap_source.json` (the switch `enabled`, the NPCs and portals, the acts whose bosses show).
+  `--check` runs in CI, so a renamed zone needs a new run. It has no position.
+- **Positions and tiles:** drawn on the server by `chaos-ctl.sh worldmap-build`, which runs by itself (server/README.md "Public world map
+  (O1351)"). Until then the page says the map is being drawn and shows the list.
+- **Left out:** the bosses after Act I, clues of the tales, gathering spots, Chronicle gates, seasonal portals, hunt copies. The page reads
+  no database, no account and nothing of the bot map. A place not in the committed file is dropped even if the server's file had it.
+- **Light:** only the tiles in view load, from static files a browser keeps for a year (`.htaccess`; the folder's name changes with the map).
+  A missing tile is a plain 404. On nginx add:
+
+  ```
+  location ~ ^/worldmap-[0-9a-f]+/ { try_files $uri =404; add_header Cache-Control "public, max-age=31536000, immutable"; }
+  ```
+- **Scale:** both maps use `crs()` of `chaos-botmap-core.js`. Leaflet's own simple CRS is 256 times smaller than our tiles, so the bot map
+  had shown the whole world nine pixels wide.
+- **Seen (2027-01-02):** Chromium at 1366 x 900 and 390 x 844 on tiles of the real campaign world: markers, popups, search, links, regions, no
+  sideways scroll. Not seen on the live site.
 
 ## Smoke test
 

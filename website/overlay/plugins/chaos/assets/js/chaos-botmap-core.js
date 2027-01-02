@@ -3,7 +3,8 @@
  * log panel, tested by website/tests/chaos_botmap_core_test.js with node. The Python twin of the tile maths is server/tools/gen_bot_map_tiles.py
  * (to_latlng, tile_of); both read the same meta.json of the tile build.
  *
- * Geometry: Leaflet's simple CRS has 256 px for one map unit at zoom 0. The tile build puts game tile (x, y) at
+ * Geometry: one map unit is 256 px at zoom 0, a tile. Leaflet's own simple CRS has 1 px a unit, so the maps use crs() below (O1351: with the
+ * simple CRS the whole world was nine pixels wide). The tile build puts game tile (x, y) at
  *   lng = (x - origin.x) / span0, lat = -(y - origin.y) / span0     (span0 = game tiles a tile covers at zoom 0)
  * so tile (tx, ty) at zoom z is the square lng [tx, tx + 1] / 2^z, lat [-(ty + 1), -ty] / 2^z, and a floor's tiles are <url>/<floor>/<z>/<tx>/<ty>.png.
  */
@@ -18,6 +19,14 @@
 
 	var TILE = 256;
 	var GROUND_FLOOR = 7;
+
+	/** Leaflet's simple CRS with a tile (256 px) for one map unit at zoom 0 */
+	function crs(L) {
+		return Object.assign({}, L.CRS.Simple, {
+			scale: function (zoom) { return TILE * Math.pow(2, zoom); },
+			zoom: function (scale) { return Math.log(scale / TILE) / Math.LN2; }
+		});
+	}
 
 	function toLatLng(meta, x, y) {
 		return [-(y + 0.5 - meta.origin[1]) / meta.span0, (x + 0.5 - meta.origin[0]) / meta.span0];
@@ -193,7 +202,7 @@
 
 	return {
 		TILE: TILE, GROUND_FLOOR: GROUND_FLOOR,
-		toLatLng: toLatLng, fromLatLng: fromLatLng, bounds: bounds, tileUrl: tileUrl, floorLabel: floorLabel,
+		crs: crs, toLatLng: toLatLng, fromLatLng: fromLatLng, bounds: bounds, tileUrl: tileUrl, floorLabel: floorLabel,
 		ago: ago, span: span, floorOf: floorOf, onFloor: onFloor, countByFloor: countByFloor, pickFloor: pickFloor, sortBots: sortBots,
 		goalKind: goalKind, markerLabel: markerLabel, logRows: logRows, goalFor: goalFor, posText: posText, summary: summary, diff: diff
 	};

@@ -7,6 +7,9 @@ Options -Indexes +FollowSymLinks
 <IfModule mod_headers.c>
 	Header always unset X-Powered-By
 	Header unset X-Powered-By
+	# the tiles of the world map (O1351): the folder's name changes with the map, so a browser keeps them
+	SetEnvIf Request_URI "^/worldmap-[0-9a-f]+/" chaos_tiles
+	Header set Cache-Control "public, max-age=31536000, immutable" env=chaos_tiles
 </IfModule>
 
 # internals: the repository data, schemas, tests, tools, docker files, the special/ scripts, the web installer, the
@@ -40,6 +43,10 @@ RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
 RewriteCond %{REQUEST_FILENAME}.php -f
 RewriteRule "^([A-Za-z0-9_-]+)$" /$1.php [END]
+
+# a map tile that does not exist is a plain 404, not a character
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule "^(worldmap|botmap)-" - [R=404,L]
 
 # 3. ZnoteX's rule: any other path is a character name
 RewriteCond %{REQUEST_FILENAME} !-f
