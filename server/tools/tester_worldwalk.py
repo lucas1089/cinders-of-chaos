@@ -1034,8 +1034,17 @@ async def portal_look(io, kind=None):
 
 
 def portal_said(lines):
-    """what the server answered a cast, for the report"""
-    return next((x[:90] for x in reversed(lines or []) if re.search('portal|protection zone|exhausted', x) and '[tester' not in x), 'no answer')
+    """what the server answered a cast, for the report. O1323: "You are exhausted." only when nothing names the portal: a potion or an attack of the
+    same seconds says it too (the Mystic of 2026-12-30: its last cast was broken by a hit)"""
+    said = [x[:90] for x in reversed(lines or []) if '[tester' not in x]
+    return next((x for words in ('portal|protection zone', 'exhausted') for x in said if re.search(words, x)), 'no answer')
+
+
+def portal_end(io):
+    """O1323: how the last channel ended, as the server tells the client: 'done', 'hit', 'moved' or 'refused'; None when it said nothing. Taken out"""
+    bot = bot_of(io)
+    op = (getattr(getattr(bot, 'args', None), 'ops', None) or {}).get('townPortal')
+    return ((getattr(bot, 'last_ext', None) or {}).pop((op, 'castEnd'), None) or {}).get('result')
 
 
 async def portal_home(io, state, shop):
@@ -1050,7 +1059,7 @@ async def portal_home(io, state, shop):
         if io.now() - began > PORTAL_SECS:
             why += '; no quiet moment in %d s' % PORTAL_SECS
             break
-        await recover_before_pull(io, began + PORTAL_SECS)   # a hit ends the channel
+        await recover_before_pull(io, began + PORTAL_SECS, 1)   # one hit ends the channel, on the mana shield too: no monster on it
         spot = await where(io)
         if not spot or not io.alive() or last_resort(io):
             return None
@@ -1060,8 +1069,9 @@ async def portal_home(io, state, shop):
             began += left
             continue
         opened = io.now()
+        portal_end(io)
         lines = await io.said_and_heard(PORTAL_WORDS, PORTAL_CAST)
-        field = await portal_look(io, 'field')
+        field = await portal_look(io, 'field') if portal_end(io) in (None, 'done') else None   # else an older pair still stands, far from here
         if not field:
             why = 'the channel was broken off or refused: ' + portal_said(lines)
             continue
@@ -2567,9 +2577,9 @@ def shield_recovery(bot, target):
         bot.shield_goal = previous
 
 
-async def recover_before_pull(io, until=None):
+async def recover_before_pull(io, until=None, few=TC.STORY_FEW):
     """Let the normal rotation restore a depleted shield or health, and end the fight with the monsters on the bot, before pulling
-    another pack: at most RECOVER_SECS, and not past `until`."""
+    another pack: at most RECOVER_SECS, and not past `until`. `few`: the monsters on it that still make a fight."""
     bot = bot_of(io)
     retreats = 0
     with shield_recovery(bot, REST_MANA):
@@ -2578,7 +2588,7 @@ async def recover_before_pull(io, until=None):
                 break
             health, mana, top = getattr(bot, 'health', None), getattr(bot, 'mana', None), getattr(bot, 'mana_max', None)
             if (health is None or health >= REST_HEALTH) and (not shield_bot(bot) or not top or mana is None or mana * 100 >= REST_MANA * top) \
-                    and not (hasattr(io, 'foes_on') and io.foes_on() >= TC.STORY_FEW):
+                    and not (hasattr(io, 'foes_on') and io.foes_on() >= few):
                 break
             if hasattr(io, 'retreat_if_due') and await io.retreat_if_due():
                 retreats += 1

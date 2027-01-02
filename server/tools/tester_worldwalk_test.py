@@ -6499,7 +6499,7 @@ class TravelBot(RoadBag):
         super().__init__(at, held, gold, **kw)
         self.__dict__.update(given)
         self.open, self.last_ext, self.portal, self.back, self.casts, self.asks = set(zones), {}, None, None, [], []
-        self.args = type('A', (), {'ops': {'campaign': 131}})()
+        self.args = type('A', (), {'ops': {'campaign': 131, 'townPortal': 239}})()
         self.recent_n = 0
 
     def seal_here(self, r=1):
@@ -6543,9 +6543,11 @@ class TravelBot(RoadBag):
         at, self.clock = self.clock, self.clock + wait
         if self.camp():
             return ['You are already in a protection zone.']
-        if self.hits:
-            self.hits -= 1
-            return ['You were hit: the portal fizzles.', '[tester-helper] a portal']
+        if self.hits or getattr(self, 'near_foe', 0) > at:
+            self.hits -= bool(self.hits)
+            self.last_ext[(239, 'castEnd')] = {'result': 'hit'}
+            return ['You were hit: the portal fizzles.', 'You are exhausted.', '[tester-helper] a portal']
+        self.last_ext[(239, 'castEnd')] = {'result': 'done'}
         self.portal, self.back = ((self.pos[0] + 1, self.pos[1], self.pos[2]), self.pos, at), (40175, 41350, 7)
         return ['A portal to your temple opened beside you.']
 
@@ -6682,6 +6684,18 @@ _b.foes_on = lambda: 5
 _t0 = _b.clock
 eq(asyncio.run(W.portal_home(_b, _st, _VEYRA)), None, 'no portal under a pack')
 ok(_b.clock - _t0 <= W.PORTAL_SECS + 5 and 'no quiet moment' in _st['travel']['refused'][-1]['why'], 'after %d s it gives up: %r' % (_b.clock - _t0, _st['travel']['refused'][-1:]))
+# O1323, the live run of 2026-12-30 (11:02:51): one monster on the Mystic, each cast begun at once and broken by its hit. It waits for that one too
+_b, _st = TravelBot((_MINAS[0] + 90, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas')), travelling(('campos', 'minas'))
+_b.near_foe = _b.clock + 6
+_b.foes_on = lambda: int(_b.near_foe > _b.clock)
+ok(asyncio.run(W.portal_home(_b, _st, _VEYRA)) and len(_b.casts) == 1 and _b.casts[0] >= _b.near_foe, 'one cast, after the last monster: %r' % _b.casts)
+# a pair of an earlier cast still stands: a cast that was hit has opened nothing
+_b, _st = TravelBot((_MINAS[0] + 90, _MINAS[1], 7), (300, 400), 90000, ('campos', 'minas'), hits=10 ** 6), travelling(('campos', 'minas'))
+_old = ((_MINAS[0] + 40, _MINAS[1], 7), (_MINAS[0] + 39, _MINAS[1], 7), _b.clock)
+_b.portal, _b.back = _old, (40175, 41350, 7)
+eq((asyncio.run(W.portal_home(_b, _st, _VEYRA)), _b.pos[0], len(_b.casts)), (None, _MINAS[0] + 90, 3), 'the older portal is not taken for this one')
+eq(_st['travel']['refused'][-1]['why'], 'the channel was broken off or refused: You were hit: the portal fizzles.', 'the reason is the hit, not the potion of the same seconds')
+eq((W.portal_said(['You are exhausted.']), W.portal_said([])), ('You are exhausted.', 'no answer'), 'the other answers as before')
 # the first hunt of a Warrior in the Campos de Varn: north of the camp, in any copy; the shield classes, another zone and a later pick: the nearest
 _cs = _marks['starts']['campos']
 _cz = dict(kind='zone', key='act:ato1:kill:campos_de_varn', act_index=1, step=2, n='Campos', x=_cs[0][0], y=_cs[0][1], z=7)
