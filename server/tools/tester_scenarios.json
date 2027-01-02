@@ -12,7 +12,7 @@
   "closed": 15,
   "opcode": 105,
   "out": 27,
-  "passive": 152,
+  "passive": 153,
   "place": 15,
   "staff": 24
  },
@@ -12981,7 +12981,8 @@
    "keywords": [
     "sell",
     "demand",
-    "trade"
+    "trade",
+    "cargo"
    ],
    "npc": "Material Broker"
   },
@@ -16998,6 +16999,15 @@
    "talkactions": [
     "/candlemarks"
    ]
+  },
+  "caravan": {
+   "files": [
+    "caravan.lua"
+   ],
+   "kind": "passive",
+   "opcodes": [],
+   "talkactions": [],
+   "why": "no request of its own: reached by play (combat, loot, login, death); only server log errors name it"
   },
   "cards": {
    "files": [
