@@ -66,7 +66,9 @@ me = data["miniEvents"]
 check(me["slots"][0] == "00:00" and len(me["slots"]) == 9 and me["utcOffsetHours"] == -3, "mini-events: nine slots, Brasilia")
 check([k["id"] for k in me["kinds"]] == me["rotation"] and all(k["text"]["pt-BR"] and k["text"]["en"] for k in me["kinds"]),
       "mini-events: every kind of the rotation with its texts in both languages")
-check(all(10 <= k["minutes"] <= 20 for k in me["kinds"]), "mini-events: 10-20 minutes")
+GAMES = {"survival", "safetiles", "firerain"}  # the arena games (O1349) are short
+check(all((5 if k["id"] in GAMES else 10) <= k["minutes"] <= (10 if k["id"] in GAMES else 20) for k in me["kinds"]),
+      "mini-events: 10-20 minutes, an arena game 5-10")
 check(me["title"]["pt-BR"] and me["text"]["en"], "mini-events: title and text")
 pm = []
 g.mini_events(pm, {"miniEvents": {"kinds": {}}})

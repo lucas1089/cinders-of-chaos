@@ -18791,15 +18791,17 @@ changes: a waypoint still has to be discovered before a player can travel to it.
 
 ## Scheduled mini-events (O829) (`minievents.lua`, `minievents_core.lua`, `minievents_config.lua`)
 
-Short world events of 10 to 20 minutes at fixed Brasilia times, so a player who logs in at a known hour has something to
+Short world events of 6 to 20 minutes at fixed Brasilia times, so a player who logs in at a known hour has something to
 join. Every number is in `minievents_config.lua`; the pure logic (schedule, phases, joining, scores, anti-AFK, rewards, the
 HUD rows, the calendar rows, the status) is `minievents_core.lua`, tested by `tests/minievents_test.lua` under luajit and
-lua5.3 (the core and the engine file on a mocked engine). Nothing is built and no map tile is added: the events use
-existing hunts (`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place.
+lua5.3 (the core and the engine file on a mocked engine). The map file is never touched: five kinds use existing hunts
+(`professions_config.lua` `areas`), the treasure goblins, the monster tiers and the existing PvP place; the three arena games
+(O1349, "Arena games" below) share one small room made while the server runs.
 
 **When.** Slots of a Brasilia day (UTC-3, the game clock: the UTC clock plus `timezone_config.lua`, so a wrong machine zone does not
 move them; "Game clock on Brasilia time (O439)"): 08:00, 10:00, 12:00, 13:00, 14:00, 16:00, 17:00, 23:00 and 00:00; quiet from 01:00 to 08:00. Slot `i` of Brasilia day `d` runs
-`rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 5 kinds, so the same hour sees every kind within 5 days.
+`rotation[(d x #slots + i - 1) % #rotation + 1]`: 9 slots and 8 kinds, so the same hour sees every kind within 8 days and every kind runs every day.
+The hunt band of an Ember Rush and the profession of a Gathering Race move on by one each time that kind runs (`M.turn`).
 Owner 2026-12-23: every event of the server starts on the full hour, at least 1 hour from the others, so the evening (18:00 to
 22:00) is left to the big ones; `tools/forge/calendar_test.py` holds that for the calendar of two years. A slot that still finds an
 invasion or a world boss running is skipped with a broadcast, and the next one runs as planned.
@@ -18813,6 +18815,35 @@ invasion or a world boss running is skipped with a broadcast, and the next one r
 | Gathering Race (`gathering`) | 15 | gathers of one profession (delving, wortcunning, angling, flaying in turn); `professions.lua` P.reward calls `ChaosMiniEvents.onGather` |
 | Arena Free-for-all (`ffa`) | 15 | level 150+, only inside the PvP place of `places` (the Scorched Marches); hits and kills between the joined; a lethal hit between two joined knocks out (full health, `graceSeconds` without hits from another participant) instead of killing: no loss on death. It enables no fight: outside a PvP place nothing changes |
 | Profession Surge (`surge`) | 20 | double profession experience for everyone (`professions.lua` asks `profXpMult`); no joining, no reward |
+| Soot Swarm (`survival`) | 6 | arena game: soot rats walk after the players, 3 in the first round and 14 from round 12 on, faster every round; a rat on your tile is out; a round of 10 seconds is a point |
+| Safe Ground (`safetiles`) | 6 | arena game: 14 green tiles in the first round and one at the end; who stands elsewhere when the time ends is out |
+| Fire Rain (`firerain`) | 6 | arena game: red tiles burn after a moment, more of them, more often and with less warning every round; who stands on one is out |
+
+**Arena games (O1349)** (`miniarena.lua`, `miniarena_core.lua`, numbers in `minievents_config.lua` `arena` and `kinds[*].arena`,
+`tests/miniarena_test.lua`). Only the tile a player stands on decides, so a level 8 and a level 2000 character play on even terms.
+
+- **The room.** 13 x 11 tiles with walls at 6400, 6400, 7, made with `Game.createTile` at the first start after a restart. A tile that
+  is already there refuses the build and the event. The row `miniarena` of `tools/ci/check_world_coords.py` GRIDS keeps a
+  generated world off it. It is a registered instance (`Chaos.registerInstance`), so the Town Portal and the other doors refuse there.
+- **The way in.** The Join button in the open minute only, level 8 and up, from a protection zone, out of combat, not from another
+  instance, no second character of a connection, at most 50.
+- **Inside.** Everybody walks at speed 350: what is missing or too much is added with `changeSpeed` and given back on the way out. No
+  damage, no death, no spell or rune, no push, nothing laid on the floor; summons are removed, a pet rests, strangers go to their temple.
+- **Fair marks.** The marks are the floor telegraphs (O549). A round's safe tiles are drawn again until every player can walk to one in
+  time. Every burn leaves each player its own tile or one beside it. A rat is always slower than a player.
+- **The end.** The last one standing wins and gets at least the rounds a reward needs. Alone, the game goes on until the player is out
+  or the time ends. Who is out goes home at once. Nobody joined: the event ends.
+- **The way out.** Being out, the end, a logout, 3 seconds without a connection, the server save (5 seconds before its walk lock), a
+  shutdown, `/minievent stop`, any script error: always back to where the player stood, or to the temple when that tile is gone. After a
+  crash the login sends a character saved in the room to its temple.
+- **Score and gold.** A point a round; on equal rounds who stayed longer. The gold grows with the rounds up to `fullRounds`; below level 20
+  there is gold and season pass XP but no band orbs. `tools/gold_faucets_model.lua` takes the worst case, a game alone that ends right
+  at the full gold: 1.28x the hunting curve at most.
+- **The rats** are NPCs (`data/npc/Soot Rat.xml`, install step `miniarena`, `tools/install_miniarena.py`), so they drop, fight and count
+  nothing. Without the file the event stops with a console line.
+- **Off:** `arena.enabled = false` takes the three kinds out of the rotation and builds nothing.
+- **Not run in a live game yet.** Assumed: `Npc:teleportTo(pos, true)` walks a neighbour step (as in the Ember Carnival) and the
+  black marble floor has the normal ground speed.
 
 **Phases.** announce (broadcast and toast `worldevent` on opcode 79, 10 and 1 minutes before) -> open (`openSeconds`, the
 join window; the swarm and the champions come at its end) -> running -> reward (`rewardSeconds`) -> closed.
@@ -18820,7 +18851,7 @@ join window; the swarm and the champions come at its end) -> running -> reward (
 **Joining** is opt-in: the Join button of the event HUD (opcode 251 action `minijoin`), walking into the event's place
 (Ember Rush, Champion Hunt) or the first act that counts (a hit on an event monster, a gather of the race). There is no
 chat command: the owner rule (`tests/no_player_talkactions_test.lua`) leaves the players only `!bless`. Level `minLevel`
-(20) and up; tester characters are refused outside closed test mode, staff characters are never ranked.
+(20) and up, or the kind's own; tester characters are refused outside closed test mode, staff characters are never ranked.
 
 **Anti-AFK.** Only the seconds a participant acted within `afkSeconds` (60) count; a reward needs `minActiveShare` of the
 running time (at most `minActiveSeconds`) and the kind's `minScore`. At most one counted hit a second. A disconnect keeps the
@@ -18842,16 +18873,16 @@ mini-events (`ChaosInvasion.calendar` appends `ChaosMiniEvents.calendar`), and t
 rotation (`website/tools/gen_calendar_data.py` reads `minievents_config.lua`; `calendar_data.json` key `miniEvents`). The
 How it works card `minievents` comes from `tools/howitworks_config.lua`.
 
-**Staff.** In game: `/minievent start KIND` (emberrush, champion, gathering, ffa, surge), `/minievent stop`,
+**Staff.** In game: `/minievent start KIND` (emberrush, champion, gathering, ffa, surge, survival, safetiles, firerain), `/minievent stop`,
 `/minievent next KIND` (the kind of the next slot not yet run), `/minievent status`. On the VPS the admin app shows the state:
 Comandos > Ações rápidas > Jogadores > Mini-eventos > Estado (desktop app: Jogadores > Mini-eventos). Shell fallback:
 `chaos-ctl.sh minievent-status` (key=value lines from `data/chaos_minievents.json`, written every minute by the server, read
 by `server/tools/minievent_status.py`; tested by `minievent_status_test.py` and `chaos_ctl_test.py` test_minievent_status).
 
 **Tester bots.** `tools/tester_events.py` hears the warnings, starts, skips, ends and rewards in English and pt-BR (only the
-five names, so other events are not read as one), checks a start against the slots, and decides: outside closed test mode
+eight names, so other events are not read as one), checks a start against the slots, and decides: outside closed test mode
 the events are the players' (skip with that reason); in closed mode by level and personality (a hunter takes the fights, a
-trader or an explorer the race; the surge needs no joining). It joins through the HUD's opcode, as a player does.
+trader or an explorer the race; the surge needs no joining; the arena games are left to the players). It joins through the HUD's opcode, as a player does.
 
 **Not run in a live game yet.** Assumptions: the hunt areas of `huntBands` exist in `professions_config.lua` (checked by the
 test), the champion names are monsters of those hunts, and the PvP place name is `pvp zone` (`ChaosBlessings.pvpPlace`).

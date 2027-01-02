@@ -70,6 +70,7 @@ GRIDS = [
     ('worldboss', 5000, 5000, 5099, 5099, 'chaos_constants.lua', 'origin = {x = 5000, y = 5000, z = 7}'),
     ('siege', 5100, 5000, 5599, 5199, 'siege_config.lua', 'origin = {x = 5100, y = 5000, z = 7}'),
     ('arena', 6000, 6000, 6119, 6099, 'arena_config.lua', 'grid = {origin = {x = 6000, y = 6000, z = 7}'),
+    ('miniarena', 6400, 6400, 6414, 6412, 'minievents_config.lua', 'origin = {x = 6400, y = 6400, z = 7}'),
     ('ascension', 7000, 7000, 7119, 7099, 'ascension_quest_config.lua', 'grid = {origin = {x = 7000, y = 7000, z = 7}'),
     ('uber', 7600, 7600, 7719, 7719, 'uber_config.lua', 'grid = {origin = {x = 7600, y = 7600, z = 7}'),
     ('trials', 9000, 9000, 9199, 9119, 'trials_config.lua', 'grid = {origin = {x = 9000, y = 9000, z = 7}'),

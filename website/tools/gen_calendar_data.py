@@ -194,6 +194,8 @@ def mini_events(problems, src):
     text = LCK.strip_comments(read(os.path.join(CHAOS, "minievents_config.lua")))
     slots = lua_strings(block(text, "slots"))
     rotation = lua_strings(block(text, "rotation"))
+    if re.search(r"^\tarena\s*=\s*\{\s*enabled\s*=\s*false", text, re.M):  # its games are out of the rotation then (O1349)
+        rotation = [k for k in rotation if not re.search(r"\barena\s*=", block(block(text, "kinds"), k) or "")]
     kinds_text = block(text, "kinds")
     texts = src.get("miniEvents", {})
     kinds = []
@@ -218,7 +220,7 @@ def mini_events(problems, src):
     own = re.search(r"\butcOffsetHours\s*=\s*(-?\d+)", text)
     if own and int(own.group(1)) != -3:
         problems.append("minievents_config.lua: utcOffsetHours is not -3 (Brasilia)")
-    return {"enabled": re.search(r"\benabled\s*=\s*true", text) is not None, "utcOffsetHours": -3, "slots": slots,
+    return {"enabled": re.search(r"\benabled\s*=\s*(\w+)", text).group(1) == "true", "utcOffsetHours": -3, "slots": slots,
             "rotation": rotation, "kinds": kinds, "title": texts.get("title"), "text": texts.get("text")}
 
 

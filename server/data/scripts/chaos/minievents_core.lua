@@ -85,8 +85,21 @@ function M.hhmm(cfg, t)
 end
 
 -- ===================================================================== schedule
+-- the kinds in turn; the arena games (O1349) are out while the arena is switched off
+function M.rotation(cfg)
+	local on = cfg.arena and cfg.arena.enabled
+	local out = {}
+	for _, kind in ipairs(cfg.rotation or {}) do
+		local k = cfg.kinds[kind]
+		if not (k and k.arena and not on) then
+			out[#out + 1] = kind
+		end
+	end
+	return out
+end
+
 function M.kindOf(cfg, d, i)
-	local rot = cfg.rotation or {}
+	local rot = M.rotation(cfg)
 	local n = #(M.slots(cfg))
 	if #rot == 0 or n == 0 then
 		return nil
@@ -193,13 +206,18 @@ function M.warningsDue(cfg, ev, t, done)
 	return out
 end
 
+-- how often the rotation has gone round: one more each time the same kind runs again, so a list turned by it never stands still
+function M.turn(cfg, ev)
+	return floor((ev.day * #(M.slots(cfg)) + ev.slot - 1) / max(1, #(M.rotation(cfg))))
+end
+
 -- ===================================================================== places
 function M.huntBand(cfg, ev)
 	local list = cfg.huntBands or {}
 	if #list == 0 then
 		return nil
 	end
-	return list[(ev.day + ev.slot) % #list + 1]
+	return list[M.turn(cfg, ev) % #list + 1]
 end
 
 function M.profession(cfg, ev)
@@ -207,7 +225,7 @@ function M.profession(cfg, ev)
 	if #list == 0 then
 		return nil
 	end
-	return list[(ev.day + ev.slot) % #list + 1]
+	return list[M.turn(cfg, ev) % #list + 1]
 end
 
 -- true when the free-for-all counts a hit of a on b: both joined, both in a PvP place (names from ChaosBlessings.pvpPlace),
@@ -316,7 +334,16 @@ function M.needActive(cfg, ev)
 	return floor(min(num(cfg.minActiveSeconds, 180), run * num(cfg.minActiveShare, 0.25)))
 end
 
--- score first, then who got there first, then who joined first
+-- the lowest level that takes part in a kind, and the lowest that sees its HUD
+function M.minLevel(cfg, kind)
+	return num((cfg.kinds[kind] or {}).minLevel or cfg.minLevel)
+end
+
+function M.hudLevel(cfg, kind)
+	return min(num(cfg.minLevel), M.minLevel(cfg, kind))
+end
+
+-- score first, then who stayed in an arena game longer (`lasted`), then who got there first, then who joined first
 function M.ranking(book)
 	local list = {}
 	for _, e in pairs(book.entries) do
@@ -328,6 +355,9 @@ function M.ranking(book)
 		if a.score ~= b.score then
 			return a.score > b.score
 		end
+		if (a.lasted or 0) ~= (b.lasted or 0) then
+			return (a.lasted or 0) > (b.lasted or 0)
+		end
 		if (a.at or math.huge) ~= (b.at or math.huge) then
 			return (a.at or math.huge) < (b.at or math.huge)
 		end
@@ -336,12 +366,17 @@ function M.ranking(book)
 	return list
 end
 
+-- the active seconds are in order; an arena game needs none: who stands still there is out soon
+function M.active(cfg, ev, e)
+	return (cfg.kinds[ev.kind] or {}).arena ~= nil or e.activeSec >= M.needActive(cfg, ev)
+end
+
 function M.eligible(cfg, ev, e)
 	local k = cfg.kinds[ev.kind] or {}
 	if k.reward == false or e.staff then
 		return false
 	end
-	return e.score >= num(k.minScore, 1) and e.score > 0 and e.activeSec >= M.needActive(cfg, ev)
+	return e.score >= num(k.minScore, 1) and e.score > 0 and M.active(cfg, ev, e)
 end
 
 -- ===================================================================== rewards
@@ -386,19 +421,24 @@ function M.capOk(cfg, rec, day, key)
 	return true
 end
 
--- the gold of one reward: the curve at the floor of the player's band x hours x the kind's goldMult
-function M.gold(cfg, kind, level, share, rank, first, hunting)
+-- the gold of one reward: the curve at the floor of the player's band x hours x the kind's goldMult; below the first band
+-- the kind's own minLevel is the floor. score: a kind with fullRounds pays its part of them (nil: all)
+function M.gold(cfg, kind, level, share, rank, first, hunting, score)
 	local band = M.band(cfg, level)
-	if not band then
+	local k = cfg.kinds[kind] or {}
+	local from = band and band.min or (k.minLevel and level >= k.minLevel and k.minLevel)
+	if not from then
 		return 0
 	end
-	local k = cfg.kinds[kind] or {}
 	local gh = cfg.goldHours or {}
 	local hours = num(gh.base) + num(gh.pool) * share + num((gh.top or {})[rank])
 	if first and k.first then
 		hours = hours + num(k.first.goldHours)
 	end
-	return floor(M.curve(hunting, band.min) * hours * num(k.goldMult, 1))
+	if k.fullRounds and score then
+		hours = hours * min(1, score / k.fullRounds)
+	end
+	return floor(M.curve(hunting, from) * hours * num(k.goldMult, 1))
 end
 
 -- the rewards of an event: one row per ranked participant {guid, name, rank, share (0..1), score, gold, items, passXp,
@@ -417,7 +457,7 @@ function M.rewards(cfg, ev, book, hunting, caps, day)
 		local row = {guid = e.guid, name = e.name, rank = rank, score = e.score, share = 0, gold = 0, items = {}, passXp = 0,
 			ok = false, first = e.first and true or false}
 		if not M.eligible(cfg, ev, e) then
-			row.why = (k.reward == false) and "none" or ((e.activeSec < M.needActive(cfg, ev)) and "idle" or "low")
+			row.why = (k.reward == false) and "none" or (not M.active(cfg, ev, e) and "idle" or "low")
 		else
 			local ok, why = M.capOk(cfg, caps and caps[e.guid], day, ev.key)
 			if not ok then
@@ -425,7 +465,7 @@ function M.rewards(cfg, ev, book, hunting, caps, day)
 			else
 				row.ok = true
 				row.share = total > 0 and e.score / total or 0
-				row.gold = M.gold(cfg, ev.kind, e.level, row.share, rank, e.first, hunting)
+				row.gold = M.gold(cfg, ev.kind, e.level, row.share, rank, e.first, hunting, e.score)
 				local band = M.band(cfg, e.level)
 				for _, it in ipairs(band and band.items or {}) do
 					row.items[#row.items + 1] = {id = it.id, count = it.count}
@@ -465,11 +505,15 @@ function M.hud(cfg, ev, phase, t, book, guid, extra)
 	local nextAt = ({announce = ev.at, open = ev.runAt, running = ev.endsAt, reward = ev.closeAt})[phase] or t
 	local out = {kind = ev.kind, name = ev.name, phase = phase, time = max(0, nextAt - t), top = top, joined = false,
 		unit = ev.kind == "gathering" and "gathered" or (ev.kind == "ffa" and "kills" or "points")}
+	local arena = (cfg.kinds[ev.kind] or {}).arena
+	if arena then
+		out.unit, out.arena = "rounds", true -- joined only while the door is open (O1349)
+	end
 	local e = book and guid and book.entries[guid]
 	if e then
 		out.joined = true
 		out.score = e.score
-		out.idle = M.idle(cfg, e, t)
+		out.idle = not arena and M.idle(cfg, e, t)
 		for i, r in ipairs(ranked) do
 			if r.guid == guid then
 				out.rank = i

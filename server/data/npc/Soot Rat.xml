@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Soot Rat: the chaser of the mini-event Soot Swarm (O1349, server/data/scripts/chaos/miniarena.lua; server/README.md "Scheduled
+     mini-events (O829)"). miniarena.lua creates a few at the rim of its arena, walks them after the players tile by tile and
+     removes them at the end. An NPC and no monster: it drops, fights and counts nothing. Installed by
+     server/tools/install_miniarena.py. -->
+<npc name="Soot Rat" script="soot_rat.lua" walkinterval="0" floorchange="0" speed="350">
+	<health now="100" max="100" />
+	<look type="56" />
+	<parameters>
+		<parameter key="message_greet" value="Squeak! This is a {game}, |PLAYERNAME|. Run!" />
+		<parameter key="message_farewell" value="Squeak!" />
+		<parameter key="message_walkaway" value="Squeak!" />
+	</parameters>
+</npc>

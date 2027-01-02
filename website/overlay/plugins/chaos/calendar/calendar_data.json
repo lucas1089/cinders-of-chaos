@@ -387,8 +387,11 @@
   ],
   "rotation": [
    "emberrush",
+   "survival",
    "champion",
+   "safetiles",
    "gathering",
+   "firerain",
    "ffa",
    "surge"
   ],
@@ -403,6 +406,15 @@
     }
    },
    {
+    "id": "survival",
+    "name": "Soot Swarm",
+    "minutes": 6,
+    "text": {
+     "pt-BR": "Jogo de arena (nível 8+): ratos de fuligem caçam você, mais a cada rodada. Um toque e você está fora. Nível e equipamento não importam.",
+     "en": "Arena game (level 8+): soot rats hunt you, more of them every round. One touch and you are out. Level and gear do not matter."
+    }
+   },
+   {
     "id": "champion",
     "name": "Champion Hunt",
     "minutes": 15,
@@ -412,12 +424,30 @@
     }
    },
    {
+    "id": "safetiles",
+    "name": "Safe Ground",
+    "minutes": 6,
+    "text": {
+     "pt-BR": "Jogo de arena (nível 8+): esteja num piso verde antes de o tempo acabar. Menos pisos a cada rodada. Nível e equipamento não importam.",
+     "en": "Arena game (level 8+): stand on a green tile before the time ends. Fewer tiles every round. Level and gear do not matter."
+    }
+   },
+   {
     "id": "gathering",
     "name": "Gathering Race",
     "minutes": 15,
     "text": {
      "pt-BR": "Quem mais coletar de uma profissão em 15 minutos.",
      "en": "The most of one profession gathered in 15 minutes."
+    }
+   },
+   {
+    "id": "firerain",
+    "name": "Fire Rain",
+    "minutes": 6,
+    "text": {
+     "pt-BR": "Jogo de arena (nível 8+): saia dos pisos vermelhos antes que queimem. Mais fogo a cada rodada. Nível e equipamento não importam.",
+     "en": "Arena game (level 8+): leave the red tiles before they burn. More fire every round. Level and gear do not matter."
     }
    },
    {
@@ -444,8 +474,8 @@
    "en": "Scheduled mini-events"
   },
   "text": {
-   "pt-BR": "Eventos de 12 a 20 minutos a cada 2 horas, nas meias horas, das 08:30 até 00:30 (horário de Brasília). Aviso 10 e 1 minuto antes; entre pela janela do evento ou indo até o local. Até 3 recompensas por dia por personagem.",
-   "en": "12 to 20 minute events every 2 hours on the half hour, 08:30 to 00:30 (Brasilia time). Warned 10 and 1 minutes before; join from the event window or by walking in. Up to 3 rewards a day per character."
+   "pt-BR": "Eventos de 6 a 20 minutos em horários fixos, das 08:00 até 00:00 (horário de Brasília). Aviso 10 e 1 minuto antes; entre pela janela do evento ou indo até o local. Nos jogos de arena a porta fica aberta só no primeiro minuto. Até 3 recompensas por dia por personagem.",
+   "en": "6 to 20 minute events at fixed hours, 08:00 to 00:00 (Brasilia time). Warned 10 and 1 minutes before; join from the event window or by walking in. The door of an arena game is open in the first minute only. Up to 3 rewards a day per character."
   }
  }
 }
