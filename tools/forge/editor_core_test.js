@@ -235,8 +235,12 @@ test('learned generators keep the shares and sizes real maps have', () => {
 });
 test('a learned cave never repeats one shape, and a world takes learned caves and town', () => {
   const a = [1, 2, 3, 4].map((s) => G.make('ap_caverna', 60, 60, s, {}).floors[0].join('')); assert.strictEqual(new Set(a).size, 4);
-  const m = new C.World(), tx = new C.Tx(m, cat), got = G.world(tx, 200, 200, 7, 170, 2, { hunts: 3, learned: true }), ch = tx.commit(); assert.strictEqual(got.towns.length, 1); assert.ok(got.spawns.length > 5);
-  allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'learned world');
+  let groups = 0; // one world has 4 to 17 groups by its seed alone, whatever the model: the rule is held over three
+  for (const s of [2, 3, 4]) {
+    const m = new C.World(), tx = new C.Tx(m, cat), got = G.world(tx, 200, 200, 7, 170, s, { hunts: 3, learned: true }), ch = tx.commit(); assert.strictEqual(got.towns.length, 1); assert.ok(got.spawns.length >= 3, 'seed ' + s); groups += got.spawns.length;
+    allReached(m, [key(...got.towns[0]), ...ch.map((c) => key(c[0], c[1], c[2]))], 'learned world ' + s);
+  }
+  assert.ok(groups > 15, 'groups ' + groups);
 });
 test('decoration by habit stands beside walls when real maps put it there, and closes no way', () => {
   const m = new C.World(), tx = new C.Tx(m, cat), p = G.make('ap_masmorra', 60, 60, 4, {}); for (const [id, b] of [[90001, 1], [90002, 0]]) cat.learn(id, { n: 'x', o: 5, b });
