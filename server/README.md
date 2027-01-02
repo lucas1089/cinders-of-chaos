@@ -6204,6 +6204,17 @@ Owner 2026-11-25: one daily automatic update at the server save, not several by 
   and last good release(s) (`winpkg-N`, `adminapp-N`). Marks `$AUSTATE/prep-alert.day` only after the DM is actually
   queued in `$BOTDATA/outbox` (at most one DM per day, even with a new run ID), clearing on recovery. Notification only:
   never blocks or alters the server update. Tested in `chaos_ctl_test.py` `test_auto_update`.
+- **Scheduled kit backups, safe signaling, retention & disk guardrails (O1335).** `backup.sh` now proves `SigCgt`
+  (SIGUSR1 caught), executable identity (`--save-exe`), minimum uptime (`--save-min-uptime`), `"Server Online"` in the
+  log, and `PID+starttime`/`pidfd` before signaling (logging `save não confirmado` if no save confirmation appears in
+  the log, or dumping without signal when unproven); enforces a free-space reserve of `max(5 GiB, 10% volume, 3x newest
+  intact copy)` before and during chunked temp-file writes before atomic rename; and retains at least one intact copy
+  (`gzip -t`, min size, `Dump completed` / `tar` contents) even when a newer copy is corrupt. `chaos-ctl.sh backup`
+  uses `set -o pipefail` and passes `--save-exe`/`--save-log` without `--save-service` fallback on the kit.
+  `chaos-ctl.sh backup-timer [status | on | off | check-stale]` installs `chaos-backup.service`/`.timer` directly with
+  real kit paths outside 05:00–08:10 (`02,09,15,21:15:00`, `Persistent=false` on the kit) and alerts via shared
+  `bot_dm_checked` (reused by O1320) on stale/missing intact dumps or failed `SERVICE_RESULT`. Tested in
+  `backup_save_wait_test.py` and `chaos_ctl_test.py` `test_backup_timer`.
   - The kit update runs `apply --at-save`: the install goes on the copy while the game runs, then the run writes
     `KIT/run/stop` and waits for the daily save. `start-server.sh` exits instead of restarting when that file exists, so
     the save is the only restart. The swap, start, SQL, checks and rollback are the kit's (O440 update-apply). No save

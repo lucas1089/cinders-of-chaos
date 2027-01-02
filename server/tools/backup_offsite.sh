@@ -113,6 +113,30 @@ if [ "$ENC" = gpg-pass ]; then
 	GPGTMP=$(mktemp -d /tmp/chaos-gpg.XXXXXX)
 fi
 
+# O1335: enforce free-space reserve = max(5 GiB, 10% of volume, 3x file size) + extra before writing encrypted copy on the same volume
+offsite_space() {
+	local directory=$1 ref_bytes=${2:-0} extra_bytes=${3:-0}
+	python3 -I -c '
+import shutil, sys, os
+
+directory, ref_bytes, extra_bytes = sys.argv[1], int(sys.argv[2]), int(sys.argv[3])
+sim = os.environ.get("CHAOS_BACKUP_SIM_DISK", "").strip()
+if sim:
+    tot_s, free_s = sim.split(":", 1)
+    total, free = int(tot_s), int(free_s)
+else:
+    du = shutil.disk_usage(directory)
+    total, free = du.total, du.free
+
+reserve = max(5 * 1024 * 1024 * 1024, int(total * 0.10), 3 * ref_bytes)
+if free < reserve + extra_bytes:
+    sys.exit(
+        "offsite: insufficient free space in %s: free=%d B, need>=%d B (reserve max(5GiB, 10%%=%d B, 3x_file=%d B) + %d B)"
+        % (directory, free, reserve + extra_bytes, int(total * 0.10), 3 * ref_bytes, extra_bytes)
+    )
+' "$directory" "$ref_bytes" "$extra_bytes"
+}
+
 encrypt() {   # encrypt SRC DEST
 	case "$ENC" in
 		age)
@@ -150,10 +174,25 @@ send() {   # send FILE (already encrypted when it should be); the name on the ta
 for f in "${TODO[@]}"; do
 	out="$f"
 	if [ "$ENC" != none ]; then
+		src_size=$(stat -c %s "$f" 2>/dev/null || echo 0)
+		offsite_space "$WORK" "$src_size" "$src_size" || die "skipping encrypted copy of $(basename "$f"): insufficient free space"
 		out="$WORK/$(basename "$f")$SUFFIX"
-		encrypt "$f" "$out" || die "encrypting $f failed"
+		tmp_out="$out.partial"
+		if ! encrypt "$f" "$tmp_out"; then
+			rm -f -- "$tmp_out"
+			die "encrypting $f failed"
+		fi
+		if ! offsite_space "$WORK" "$src_size" 0; then
+			rm -f -- "$tmp_out"
+			die "insufficient free space after encrypting $(basename "$f")"
+		fi
+		mv -f -- "$tmp_out" "$out"
 	fi
-	send "$out" || die "sending $(basename "$out") failed"
+	if ! send "$out"; then
+		if [ "$ENC" != none ]; then rm -f -- "$out"; fi
+		die "sending $(basename "$out") failed"
+	fi
+	if [ "$ENC" != none ]; then rm -f -- "$out"; fi
 	basename "$out" >> "$SENT"
 done
 # the list only needs the recent names
