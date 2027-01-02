@@ -225,8 +225,12 @@ online[2] = nil
 registry.ChaosQuestGuideThink.onThink(2000)
 ok(Q.watch[2] == nil, "a character gone is dropped")
 
--- the campaign act quest comes first (phase 2)
-eq(Q.cfg.order[1], "campaign", "the campaign source first")
+-- a cargo on the road first (O1353), then the campaign act quest (phase 2)
+eq(Q.cfg.order[1], "caravan", "the caravan source first")
+eq(Q.cfg.order[2], "campaign", "then the campaign source")
+ChaosCaravan = {guideTarget = function() return {pos = {x = 40200, y = 40030, z = 7}, n = "Caravan"} end}
+eq(Q.targetOf(newPlayer(9)).s, "caravan", "a cargo is the target while it is on the road")
+ChaosCaravan = nil
 ChaosCampaign = {guideTarget = function() return {pos = {x = 40145, y = 40030, z = 7}, n = "Ato I"} end}
 local tc = Q.targetOf(newPlayer(9))
 ok(tc and tc.s == "campaign" and tc.x == 40145 and tc.n == "Ato I", "the campaign target wins")

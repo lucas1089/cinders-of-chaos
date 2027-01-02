@@ -821,6 +821,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 			player:sendCancelMessage(Chaos.t(player, "%s is for level %d and above.", entry.def.name, need))
 			return true
 		end
+		if Chaos.cargoStep(player, fromPosition) then -- O1353
+			return true
+		end
 		player:teleportTo(P(entry.model.arrival))
 		player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s: monsters of level %d-%d. The portal beside you leads back.",

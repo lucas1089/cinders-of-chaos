@@ -1416,7 +1416,7 @@ function GB.summon(player)
 	end
 	local group = {}
 	for _, m in ipairs(hallGroup(player, gid)) do
-		if not insideOther(m) and m:getLevel() >= cfg.minLevel then
+		if not insideOther(m) and not Chaos.carriesCargo(m) and m:getLevel() >= cfg.minLevel then
 			group[#group + 1] = m
 		end
 	end

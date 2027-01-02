@@ -889,6 +889,11 @@ function ChaosTowerRun.start(player)
 		player:sendCancelMessage(Chaos.t(player, "You need level %d to enter the Infinity Tower.", cfg.minLevel))
 		return false
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		player:sendCancelMessage(cargo)
+		return false
+	end
 	local held = ChaosUnlocks and ChaosUnlocks.refusal and ChaosUnlocks.refusal(player, "tower") -- O1192: the story's act
 	if held then
 		player:sendCancelMessage(held)
@@ -921,6 +926,10 @@ function ChaosTowerRun.start(player)
 		if Chaos and Chaos.isMultiClient and Chaos.isMultiClient(m) then
 			if Chaos.mcReport then Chaos.mcReport(m, "tower") end
 			player:sendCancelMessage(m:getName() .. ": " .. Chaos.t(player, Chaos.multiClient.msgDungeon))
+			return false
+		end
+		if Chaos.carriesCargo(m) then -- O1353
+			player:sendCancelMessage(Chaos.t(player, "%s carries a caravan cargo.", m:getName()))
 			return false
 		end
 		if m:getCondition(CONDITION_INFIGHT, CONDITIONID_DEFAULT) then

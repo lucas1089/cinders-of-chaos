@@ -479,6 +479,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 		player:teleportTo(fromPosition, true)
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	player:teleportTo(P(to))
 	player:getPosition():sendMagicEffect(CONST_ME_TELEPORT)
 	player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "%s. The portal beside you leads back to the temple.",

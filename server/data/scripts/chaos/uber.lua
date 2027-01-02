@@ -1292,6 +1292,9 @@ local function memberProblem(m, def)
 	if inCombat(m) then
 		return ChaosI18n.msg("is in a fight")
 	end
+	if Chaos.carriesCargo(m) then
+		return ChaosI18n.msg("carries a caravan cargo") -- O1353
+	end
 	if insideOther(m) then
 		return ChaosI18n.msg("is inside a rift, a dungeon, the tower or the world boss arena")
 	end
@@ -1341,6 +1344,11 @@ local function openerOk(player, def)
 	end
 	if Chaos.isMultiClient and Chaos.isMultiClient(player) then
 		player:sendCancelMessage(Chaos.t(player, Chaos.multiClient and Chaos.multiClient.msgDungeon or "Not with a second character online."))
+		return false
+	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		player:sendCancelMessage(cargo)
 		return false
 	end
 	if insideOther(player) then

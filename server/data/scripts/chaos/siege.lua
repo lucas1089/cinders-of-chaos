@@ -1478,6 +1478,9 @@ function enter.onStepIn(creature, item, position, fromPosition)
 		player:sendTextMessage(MESSAGE_EVENT_ADVANCE, Chaos.t(player, "You cannot join the guild siege while another character from your connection is online (multi-client). Log the other character out first."))
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	local br = state.brackets[b]
 	local slot = br.byGuild[guildId]
 	if (cfg.maxPerGuild or 0) > 0 and insideCount(b, guildId) >= cfg.maxPerGuild then

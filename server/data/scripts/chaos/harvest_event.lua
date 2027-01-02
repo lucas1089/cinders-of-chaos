@@ -546,6 +546,9 @@ function portalStep.onStepIn(creature, item, position, fromPosition)
 		player:teleportTo(fromPosition, true)
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	player:teleportTo(P(X.places.surface.arrival))
 	effect(P(X.places.surface.arrival), "CONST_ME_TELEPORT")
 	return true

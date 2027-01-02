@@ -52,6 +52,10 @@ function Q.targetOf(player)
 	end
 	local max = cfg.nameMax
 	return G.pick(cfg.order, {
+		caravan = function()
+			local C = ChaosCaravan
+			return C and C.guideTarget and G.clean(C.guideTarget(player), "caravan", max) or nil
+		end,
 		campaign = function()
 			local C = ChaosCampaign
 			if not C or not C.guideTarget then

@@ -715,6 +715,10 @@ function X.enter(player)
 	if why then
 		return fail(player, why, cfg().minLevel)
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return fail(player, cargo)
+	end
 	local path = X.offer(player)
 	local hunt = path.hunt
 	if not hunt then

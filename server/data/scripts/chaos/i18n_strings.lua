@@ -8,6 +8,44 @@
 
 return {
 	["pt-BR"] = {
+		-- Caravans (O1353: caravan_config.lua messages, the Material Broker, every fast way)
+		["No caravan leaves from here now."] = "Nenhuma caravana sai daqui agora.",
+		["Cargo for the road today, on foot only. Say its number to take one."] =
+			"As cargas de hoje, só a pé. Diga o número para pegar uma.",
+		["{%d}: a %s cargo to %s, %s gold, from level %d."] = "{%d}: uma carga %s para %s, %s de ouro, a partir do nível %d.",
+		["small"] = "pequena",
+		["medium"] = "média",
+		["large"] = "grande",
+		["I have no cargo with that number today."] = "Não tenho carga com esse número hoje.",
+		["That road asks for level %d."] = "Essa estrada pede nível %d.",
+		["The road to %s is still closed to you: %s stands in the way."] =
+			"A estrada para %s ainda está fechada para você: %s está no caminho.",
+		["You already carry a %s cargo to %s. Bring it there, or say {drop} to give it up."] =
+			"Você já leva uma carga %s para %s. Leve até lá, ou diga {largar} para desistir dela.",
+		["You made your %d deliveries of today. Come back tomorrow."] = "Você já fez as suas %d entregas de hoje. Volte amanhã.",
+		["You took %d cargos today. Come back tomorrow."] = "Você já pegou %d cargas hoje. Volte amanhã.",
+		["The cargo is yours: a %s one to %s, %s gold. Walk: waypoints, portals and every other fast way refuse you. If you die or stay away for more than %d minutes, it is lost."] =
+			"A carga é sua: %s, para %s, %s de ouro. Vá a pé: pontos de passagem, portais e todo outro caminho rápido recusam você. Se você morrer ou ficar fora por mais de %d minutos, ela se perde.",
+		["Well carried! %s gold is in your bank account."] = "Boa viagem! %s de ouro estão no seu banco.",
+		["Nobody walks that road so fast. I send this cargo back, without pay."] =
+			"Ninguém anda essa estrada tão rápido. Vou devolver esta carga, sem pagamento.",
+		["You carry no cargo."] = "Você não leva nenhuma carga.",
+		["You carry a %s cargo to %s. The quest guide shows the way when it is on."] =
+			"Você leva uma carga %s para %s. O guia de quest mostra o caminho quando está ligado.",
+		["You gave the cargo up."] = "Você desistiu da carga.",
+		["The caravan cargo was lost with your death."] = "A carga da caravana se perdeu com a sua morte.",
+		["You were away for too long: the caravan cargo is lost."] = "Você ficou fora por tempo demais: a carga da caravana se perdeu.",
+		["You did not walk here, so the cargo went back to its caravan."] = "Você não veio a pé, então a carga voltou para a caravana.",
+		["The caravans rest: your cargo went back."] = "As caravanas estão paradas: a sua carga foi devolvida.",
+		["You carry a caravan cargo: it goes on foot only. Do this again in a few seconds to leave the cargo behind."] =
+			"Você leva uma carga de caravana: ela só vai a pé. Faça isso de novo em alguns segundos para deixar a carga para trás.",
+		["You carry a caravan cargo: it goes on foot only."] = "Você leva uma carga de caravana: ela só vai a pé.",
+		["Ambush! They are after your cargo."] = "Emboscada! Eles querem a sua carga.",
+		["Caravan: %s"] = "Caravana: %s",
+		["carries a caravan cargo"] = "leva uma carga de caravana",
+		["carry a caravan cargo"] = "leva uma carga de caravana",
+		["they carry a caravan cargo"] = "leva uma carga de caravana",
+		["%s carries a caravan cargo."] = "%s leva uma carga de caravana.",
 		-- Marriage (O935: marriage.lua look and login lines, data/lib/chaos_marriage.lua hooks of the priest Melys)
 		["Your spouse is %s."] = "Seu cônjuge é %s.",
 		["He is married to %s."] = "Ele é casado com %s.",
@@ -1537,8 +1575,8 @@ return {
 			"O Material Broker paga melhor pelo que você coleta; deixo isso com ele.",
 		["A plain piece pays the listed price. Uncommon pays half again, magic three times, rare six, legendary twelve, divine twenty-four; each item level adds half a percent."] =
 			"Uma peça comum paga o preço da lista. Incomum paga uma vez e meia, mágica três vezes, rara seis, lendária doze, divina vinte e quatro; cada nível do item soma meio por cento.",
-		["Hello, |PLAYERNAME|. I buy ore, herbs, hides and fish, and sell the tools to gather them. Say {sell} to sell, {demand} for this week's best prices, or {trade} for the tools."] =
-			"Olá, |PLAYERNAME|. Eu compro minério, ervas, couros e peixes, e vendo as ferramentas para coletar. Diga {vender} para vender, {demanda} para os melhores preços da semana, ou {troca} para as ferramentas.",
+		["Hello, |PLAYERNAME|. I buy ore, herbs, hides and fish, and sell the tools to gather them. Say {sell} to sell, {demand} for this week's best prices, {trade} for the tools, or {cargo} to carry goods to another city."] =
+			"Olá, |PLAYERNAME|. Eu compro minério, ervas, couros e peixes, e vendo as ferramentas para coletar. Diga {vender} para vender, {demanda} para os melhores preços da semana, {troca} para as ferramentas, ou {carga} para levar mercadoria a outra cidade.",
 		["Come back with full bags, |PLAYERNAME|."] = "Volte com as bolsas cheias, |PLAYERNAME|.",
 		["Hm. Another time."] = "Hm. Outra hora.",
 		["Picks, sickles, knives and rods. Sell me what you gather with them: ask to {sell}."] =

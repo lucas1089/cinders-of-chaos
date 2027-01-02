@@ -1764,6 +1764,9 @@ local function memberProblem(m)
 	if inCombat(m) then
 		return ChaosI18n.msg("is in a fight")
 	end
+	if Chaos.carriesCargo(m) then
+		return ChaosI18n.msg("carries a caravan cargo") -- O1353
+	end
 	if insideOther(m) then
 		return ChaosI18n.msg("is inside another instance")
 	end
@@ -1813,6 +1816,10 @@ function X.open(player, id, force)
 	end
 	if cfg.needProtectionZone and not inProtectionZone(player) and not force then
 		return false, "You must stand in a protection zone to open the raid."
+	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
 	end
 	local why = memberProblem(player)
 	if why then
@@ -1939,6 +1946,10 @@ function X.join(player, id)
 	end
 	if cfg.needProtectionZone and not inProtectionZone(player) then
 		return false, "You must stand in a protection zone to join the raid."
+	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
 	end
 	local why = memberProblem(player)
 	if why then

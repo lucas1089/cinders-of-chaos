@@ -836,6 +836,12 @@ function Z.enter(player, data)
 		msg(player, why)
 		return false, why
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		send(player, "msg", {text = cargo})
+		msg(player, cargo)
+		return false, cargo
+	end
 	local realm = realmOf(player)
 	local slot = K.slotForRealm(cfg, realm)
 	local inst, err = Z.instance(slot, realm)

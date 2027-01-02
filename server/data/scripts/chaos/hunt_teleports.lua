@@ -380,6 +380,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 	end
 	-- a way back (cfg.returns): in front of the hunt's own teleport of the hall
 	local back = cfg.enabled and H.returnFor(HT.idx, position)
+	if back and Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	if back then
 		position:sendMagicEffect(cfg.effects.go)
 		player:teleportTo(P(back))
@@ -397,6 +400,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 		player:teleportTo(fromPosition, true)
 		position:sendMagicEffect(cfg.effects.refuse)
 		player:sendCancelMessage(msg)
+		return true
+	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
 		return true
 	end
 	position:sendMagicEffect(cfg.effects.go)

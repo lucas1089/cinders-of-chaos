@@ -527,7 +527,7 @@ function MoveEvent()
 	end
 	return m
 end
-Chaos = {lang = function(pl)
+Chaos = {cargoStep = function() return false end, lang = function(pl)
 	return pl.lang
 end}
 RETURNVALUE_NOERROR, RETURNVALUE_NOTPOSSIBLE = 0, 1

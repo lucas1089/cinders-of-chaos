@@ -287,6 +287,9 @@ local function refusal(player, ignoreQueue)
 	if closedWhy then
 		return closedWhy
 	end
+	if Chaos.carriesCargo(player) then -- O1353
+		return "You carry a caravan cargo: it goes on foot only."
+	end
 	if player:getLevel() < C().minLevel then
 		return string.format("You need level %d to fight in the arena.", C().minLevel)
 	end
@@ -406,6 +409,11 @@ end
 
 function S.join(player, mode)
 	local cfg = C()
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		player:sendCancelMessage(cargo)
+		return false
+	end
 	if not cfg.modes[mode] then
 		player:sendCancelMessage(Chaos.t(player, "Arena modes: %s.", table.concat(cfg.modeOrder, ", ")))
 		return false

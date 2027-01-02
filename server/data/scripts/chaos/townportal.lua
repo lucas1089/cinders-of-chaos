@@ -414,6 +414,12 @@ function T.cast(player, source)
 		Chaos.send(player, OPCODE, "castEnd", {result = "refused"})
 		return false
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		player:sendCancelMessage(cargo)
+		Chaos.send(player, OPCODE, "castEnd", {result = "refused"})
+		return false
+	end
 	if ChaosCasting then -- a cast-time spell in progress ends (refunded); data/lib/chaos_casting.lua
 		ChaosCasting.interrupt(player, "portal")
 	end
@@ -463,6 +469,9 @@ local function use(creature, item, position, fromPosition, kind)
 	end, cfg.partyCanUse)
 	if not allowed then
 		pushBack(player, fromPosition, pair.ownerName .. "'s portal does not answer you.")
+		return true
+	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
 		return true
 	end
 	if kind == "field" then

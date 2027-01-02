@@ -200,6 +200,14 @@ return {
 		bossMinutes = 26
 	},
 
+	caravan = {
+		-- the caravans (O1353, caravan_config.lua): the pay is share x the curve for the planned time. The row is the worst case: the
+		-- largest cargo, brought in the shortest time that is still paid (minShare of the planned time), no minute lost at the
+		-- broker, and an ambush at the mean distance of ambush.every with the mean number of monsters, each worth a hunt's kill.
+		-- No better than hunting: most, the model's own limit for this row; paidPerDay keeps it short
+		most = 1.0
+	},
+
 	daily = {
 		-- the reward wall (O929, daily_config.lua `wall`): each day is bank gold, daily_core.lua D.wallGold (goldHours x the
 		-- curve at the character's level), once a day per account. claimMinutes is the time a claim takes, as the Christmas

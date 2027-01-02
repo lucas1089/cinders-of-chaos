@@ -177,6 +177,10 @@ function T.go(player, key)
 	if why then
 		return false, why
 	end
+	local cargo = Chaos.cargoBlock(player) -- O1353: a caravan cargo goes on foot
+	if cargo then
+		return false, cargo
+	end
 	local where, reason = T.locate(key)
 	if not where then
 		log(e.name .. " (" .. tostring(key) .. "): not found (" .. tostring(reason) .. ")")

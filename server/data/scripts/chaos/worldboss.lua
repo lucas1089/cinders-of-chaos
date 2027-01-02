@@ -1651,6 +1651,9 @@ function enter.onStepIn(creature, item, position, fromPosition)
 		pushBack(player, fromPosition, ChaosI18n.msg("You need level %d to face the world boss.", c.minLevel))
 		return true
 	end
+	if Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	if c.maxPlayers > 0 and #playersInside() >= c.maxPlayers then
 		pushBack(player, fromPosition, "The world boss arena is full.")
 		return true

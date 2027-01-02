@@ -124,6 +124,16 @@ local function creatureSayCallback(cid, _type, msg)
 		say(cid, player, "Not while you are in a fight.")
 		return true
 	end
+	if d and d.act == "travel" then -- O1353: a caravan cargo goes on foot
+		if not ChaosCaravan then
+			dofile("data/lib/chaos_caravan.lua")
+		end
+		local cargo = ChaosCaravan.block(player)
+		if cargo then
+			say(cid, player, cargo)
+			return true
+		end
+	end
 	if not pay(player, node) then
 		say(cid, player, node.refuse or "That cannot be done now.")
 		return true

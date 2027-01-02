@@ -139,6 +139,9 @@ function step.onStepIn(creature, item, position, fromPosition)
 		return true
 	end
 	local what, to = L.enter(lair, X.pair, player:getLevel())
+	if what == "enter" and Chaos.cargoStep(player, fromPosition) then -- O1353
+		return true
+	end
 	if what == "enter" then
 		player:teleportTo(P(to))
 		P(to):sendMagicEffect(CONST_ME_TELEPORT)

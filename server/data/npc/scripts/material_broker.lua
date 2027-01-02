@@ -2,7 +2,7 @@
 -- Runs in the NPC's own Lua state. "trade": the stock gathering tools in the trade window (professions_config.lua
 -- broker.tools). "sell" / "demand" / "materials": opens the client's Professions window on its Broker tab (extended
 -- opcode 195, action "npc"); the sale itself is done and checked by professions.lua (a broker close by, the items, the
--- prices of the week, the daily cap), never here.
+-- prices of the week, the daily cap), never here. "cargo": the caravans (O1353, data/lib/chaos_caravan.lua).
 local keywordHandler = KeywordHandler:new()
 local npcHandler = NpcHandler:new(keywordHandler)
 NpcSystem.parseParameters(npcHandler)
@@ -56,6 +56,11 @@ local function openWindow(player)
 	end)
 end
 
+if not ChaosCaravan then
+	dofile("data/lib/chaos_caravan.lua")
+end
+local onCargo = {} -- cid -> true while the player talks about a cargo
+
 local function creatureSayCallback(cid, type, msg)
 	if not npcHandler:isFocused(cid) then
 		return false
@@ -65,6 +70,15 @@ local function creatureSayCallback(cid, type, msg)
 		return false
 	end
 	local text = msg:lower()
+	-- O1353: the caravans (data/lib/chaos_caravan.lua): {cargo}, then a number or {drop} while it is the topic
+	local lines = ChaosCaravan.talk(player, text, onCargo[cid])
+	onCargo[cid] = lines ~= nil or nil
+	if lines then
+		for _, line in ipairs(lines) do
+			npcHandler:say(line, cid)
+		end
+		return true
+	end
 	if has(text, "sell", "material", "demand", "price", "ore", "herb", "hide", "fish", "profession") then
 		openWindow(player)
 		npcHandler:say(t(cid, "Show me what you have. My prices change every week, and I only take so much of one thing a day: see the ledger (Trade > Professions)."), cid)
@@ -77,5 +91,9 @@ local function creatureSayCallback(cid, type, msg)
 end
 
 npcHandler:setCallback(CALLBACK_MESSAGE_DEFAULT, creatureSayCallback)
+npcHandler:setCallback(CALLBACK_GREET, function(cid)
+	onCargo[cid] = nil
+	return true
+end)
 ChaosI18n.npcMessages(npcHandler) -- the XML's greet / farewell / walk away / trade lines in the player's language
 npcHandler:addModule(FocusModule:new())
