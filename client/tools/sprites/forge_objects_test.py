@@ -146,7 +146,8 @@ class Objects(unittest.TestCase):
         self.assertIn('\t[447] = 4,\n', got[F.FX_WIDE])
         self.assertEqual(sum(F.HD_REASON in q for q in got[F.FX_HD].splitlines()), 5)
         none = F.fx_files(dict(lots=[]), F.REPO)
-        self.assertEqual(none[F.FX_TAGS], F.read_bytes(os.path.join(F.REPO, F.FX_TAGS)).decode(), 'the other rows stay as they are')
+        now = F.read_bytes(os.path.join(F.REPO, F.FX_TAGS)).decode().splitlines(True)
+        self.assertEqual(none[F.FX_TAGS], ''.join(q for q in now if ',' + F.FX_PREFIX not in q), 'the other rows stay as they are')
 
     def test_the_server_table(self):
         rows = [r.split(',') for r in F.table_text(F.read(self.root)).splitlines()[1:]]
