@@ -171,6 +171,12 @@ def cuts():
     return out
 
 
+def backdrop(a):
+    """the magenta of a source sheet and its blended rim; no piece has a colour like it (the violet flask and the weeds' blossoms are outside)"""
+    r, g, b = (a[..., n].astype(int) for n in range(3))
+    return (np.minimum(r, b) >= 200) & (g <= 7) & (abs(r - b) < 20)
+
+
 @functools.lru_cache(None)
 def sources(folder):
     """{12 hex of the sha256: the picture as RGBA, its background clear}"""
@@ -182,7 +188,7 @@ def sources(folder):
                     d = hashlib.sha256(f.read()).hexdigest()[:12]
                 if d in want and d not in out:
                     a = np.array(Image.open(os.path.join(top, name)).convert('RGBA'))
-                    a[(a[..., 0] >= 250) & (a[..., 1] <= 5) & (a[..., 2] >= 250)] = 0
+                    a[backdrop(a)] = 0
                     a[a[..., 3] < 128] = 0
                     a[a[..., 3] > 0, 3] = 255
                     out[d] = a

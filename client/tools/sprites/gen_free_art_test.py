@@ -69,6 +69,11 @@ class FreeArt(unittest.TestCase):
             m = np.any([a[:, k * w:k * w + w, 3] > 0 for k in range(o['frames'][0])], axis=0)
             self.assertGreater(m[-32:, -32:].mean(), .2, key)
 
+    def test_no_backdrop_is_left(self):
+        for key in OBJ:
+            a = load(key)
+            self.assertFalse((A.backdrop(a) & (a[..., 3] > 0)).any(), key)
+
     def test_names_are_for_players(self):
         for o in OBJ.values():
             self.assertLessEqual(len(o['name']), 50)

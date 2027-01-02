@@ -12401,7 +12401,7 @@ Owner 2027-01-02, on the two pictures of picked art: "Pode". Authors, licences a
 - **Measured against pair 127.** Every piece against the 1.9 million sprites, recoloured copies too: no copy of base game art. Left out: pieces the
   pair already had (two floors, two walls, thorn trees, ferns, a whirlwind, four trees) and a blood soil rim that follows a base game set too closely.
 - **Build.** `forge_objects.py build P127/Tibia.dat P127/Tibia.spr OUT`, then `live`. md5: dat c887ff794d8056d2d87d340d12e0daa3 (17,339,394 bytes), spr
-  6b726f67532077fe550582ede07507db (1,795,073,886 bytes).
+  6121b3cf15337e7131ed43beddb7a546 (1,795,073,830 bytes).
 - **Server.** Step `forgeobjects`; each row waits for `chaosClientPair` 128. The 23 items to carry are looks only: no attack, armour or drop yet.
 - **Editors.** Brushes and the palettes "Cinders open lands" (`gen_editor_brushes.py`); worn tiles are rarer in a brush.
 - **Left.** Publish on windows-assets with the owner's word, then `PAIR_ASSETS` 128 and the pair tables of the client.
